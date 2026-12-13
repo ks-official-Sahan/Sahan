@@ -35,6 +35,10 @@ import { limit } from "@/lib/cache/ratelimit";
 import { log } from "@/lib/log";
 import { maintenancePageHtml, retryAfterSeconds, type MaintenanceNotice } from "@/lib/admin/maintenance-page";
 import { readKvSetting } from "@/lib/settings/kv";
+import { splitList } from "@/lib/env-rules";
+import { DEFAULT_SITE_URLS, siteUrlCandidates } from "@/lib/site/active-url";
+import { shouldRedirectHost } from "@/lib/site/host-redirect";
+import { activeUrlResolver } from "@/lib/site/resolver";
 import { enforcedIpAllowlist } from "@/lib/settings/schema";
 
 // Optimistic checks only: the proxy reads cookies and never the database. The
@@ -196,11 +200,43 @@ async function unlockForm(request: NextRequest, path: string): Promise<NextRespo
   return response;
 }
 
+/**
+ * 308 to the active site domain (the same one canonicals use, lib/site/resolver.ts),
+ * keeping path and query. Cached for an hour only, because the target moves
+ * when the primary domain goes down or comes back.
+ */
+async function hostRedirect(request: NextRequest): Promise<NextResponse | null> {
+  const origins = siteUrlCandidates({ SITE_URLS: splitList(process.env.SITE_URLS), SITE_URL: process.env.SITE_URL }, DEFAULT_SITE_URLS);
+  // The Host header, not nextUrl: nextUrl can carry the server's own hostname.
+  // A spoofed Host only redirects its own sender, to a domain from the fixed list.
+  const host = (request.headers.get("host") ?? "").replace(/:\d+$/, "");
+  const redirect = shouldRedirectHost({
+    method: request.method,
+    pathname: request.nextUrl.pathname,
+    host,
+    siteOrigins: origins,
+    deploymentHosts: [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL],
+    production: process.env.VERCEL_ENV === "production",
+  });
+  if (!redirect) return null;
+  const active = await activeUrlResolver(origins).resolve().catch(() => "");
+  if (!active || new URL(active).hostname === host) return null;
+  const target = new URL(`${request.nextUrl.pathname}${request.nextUrl.search}`, active);
+  const response = NextResponse.redirect(target, 308);
+  response.headers.set("Cache-Control", "public, max-age=3600");
+  return response;
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
 
   // 1. Scanner paths get a bare 404.
   if (isScannerPath(pathname)) return new NextResponse(null, { status: 404 });
+
+  // 0. A domain attached to the deployment but not one of the site's own
+  // goes to the active site domain (lib/site/host-redirect.ts).
+  const redirect = await hostRedirect(request);
+  if (redirect) return redirect;
 
   // 1a. Short links, before maintenance mode: an emailed link works during it too.
   const short = request.method === "GET" || request.method === "HEAD" ? parseShortLink(pathname, request.nextUrl.search) : null;

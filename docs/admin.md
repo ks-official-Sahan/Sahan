@@ -103,8 +103,18 @@ a password for someone else.
 sign-in links, the new-inquiry button) uses the first domain in `SITE_URLS`
 that answers `/api/health` as this app; if none does yet (for example a
 deployment from before the route existed), the first that answers at all;
-otherwise the first listed. Unset, the list is `SITE_URL`, then
-`https://sahansachintha.com`, then `https://sahansachintha.vercel.app`. The
+otherwise the first listed. The list is `SITE_URLS`, then `SITE_URL`, then
+the site's own domains (`DEFAULT_SITE_URLS` in `lib/site/active-url.ts`):
+`sahansachintha.com`, `sahansac.vercel.app`, `sahansachintha.vercel.app`,
+`sahans.vercel.app`. Canonicals, the sitemap and robots.txt use the same
+active domain. In production, any other domain attached to the Vercel
+project gets a `308` redirect (path and query kept, cached for an hour) to
+the active one; only `GET`/`HEAD` pages, never `/api/*`. To add a domain
+(for example `sahansac.com` once bought and attached), set
+`SITE_URLS=https://sahansachintha.com,https://sahansac.com`: `SITE_URLS`
+goes in front of the defaults, so name the primary first.
+Never list a domain you do not own: every listed domain is trusted for
+sign-in, passkeys and Turnstile. The
 answer is cached for five minutes (one minute when no domain is healthy) in
 Redis, so one probe serves every instance. The request's own Host header is
 never used.
@@ -120,8 +130,8 @@ strong factors. With one of them, signing in asks for it after the password:
 - **Authenticator app:** a 6-digit code (TOTP). Scan the QR code, then
   confirm with a code. Each code works once.
 - **Passkey:** fingerprint, face, device PIN or a security key. Passkeys work
-  on every site domain in `SITE_URLS` (else `SITE_URL` and the defaults:
-  `sahansachintha.com`, with `www.`, and `sahansachintha.vercel.app`), and on
+  on every site domain (`SITE_URLS`, `SITE_URL` and the defaults above;
+  `sahansachintha.com` also with `www.`), and on
   `http://localhost:3000`/`3001` in development. Never on Vercel preview
   domains. A passkey works only on the domain where it was added, so add one
   on each domain: then, when the primary domain is down, you sign in with a

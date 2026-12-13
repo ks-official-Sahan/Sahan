@@ -13,6 +13,19 @@ export const HEALTH_SERVICE = "sahan-site";
 const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])$/;
 
 /**
+ * The site's own domains, primary first, then the backups. SITE_URLS goes in
+ * front of these (a domain added later, e.g. a newly bought one), never
+ * instead of them. Each is trusted: auth origins, passkey relying parties,
+ * Turnstile hostnames. List only domains the owner controls.
+ */
+export const DEFAULT_SITE_URLS: readonly string[] = [
+  "https://sahansachintha.com",
+  "https://sahansac.vercel.app",
+  "https://sahansachintha.vercel.app",
+  "https://sahans.vercel.app",
+];
+
+/**
  * Origins only (`https://host[:port]`), in order, without repeats. SITE_URLS
  * sets the order (primary first, then backups); SITE_URL, when it is not in
  * that list, is kept as the last backup rather than dropped. Without
