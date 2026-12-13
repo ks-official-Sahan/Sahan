@@ -37,6 +37,8 @@ test("anything unknown gets a generic message, never a throw", () => {
 test("relying parties come from https site domains only, apex first, without repeats", () => {
   const ids = relyingParties(["https://www.sahansachintha.com", "https://sahansachintha.vercel.app/", "http://insecure.example", "not a url", "https://sahansachintha.com:443"]);
   assert.deepEqual(ids, ["sahansachintha.com", "sahansachintha.vercel.app"]);
+  // http only on localhost (a secure context); never on an IP.
+  assert.deepEqual(relyingParties(["http://localhost:3100", "http://127.0.0.1:3100"]), ["localhost"]);
 });
 
 test("a request's host maps to its own configured domain, never an unlisted one", () => {

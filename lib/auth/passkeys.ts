@@ -49,7 +49,13 @@ export const passkeys = createPasskeys({
   audit: (event, tx) => (tx ? audit(event, reposFor(tx)) : auditSafe(event)),
   rpName: SiteMetadata.title,
   rpID: PASSKEY_RP_IDS,
-  origin: production ? PASSKEY_RP_IDS.flatMap((id) => [`https://${id}`, `https://www.${id}`]) : ["http://localhost:3000", "http://localhost:3001"],
+  origin: production
+    ? [
+        ...PASSKEY_RP_IDS.filter((id) => id !== "localhost").flatMap((id) => [`https://${id}`, `https://www.${id}`]),
+        // A production build served on localhost (e2e): its exact http origin, port included.
+        ...siteOrigins().filter((origin) => origin.startsWith("http://localhost")),
+      ]
+    : ["http://localhost:3000", "http://localhost:3001"],
   // Passwordless challenges: one Redis key each, taken once (DEL count).
   challengeStore: {
     put: async (key, ttlSeconds) => void (await kv.set(`${authKit.keyPrefix}${key}`, 1, { ttlSeconds })),
