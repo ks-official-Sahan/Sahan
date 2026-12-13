@@ -14,7 +14,9 @@ import type { Project } from "@/types/project";
 
 export async function generateStaticParams(): Promise<Array<{ slug: string }>> {
   const projects = await getProjects(Projects);
-  return projects.map((project) => ({ slug: project.slug }));
+  // Cache Components refuses an empty list, which an empty projects table
+  // (fresh database, e2e) would give. "_" matches no project, so it is a 404.
+  return projects.length > 0 ? projects.map((project) => ({ slug: project.slug })) : [{ slug: "_" }];
 }
 
 async function projectBySlug(slug: string): Promise<Project | undefined> {
