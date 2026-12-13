@@ -111,6 +111,8 @@ export async function updateTrainingEntry(_previous: ActionState, formData: Form
 
     await invalidate(forTraining());
     revalidatePath(TRAINING_PATH);
+    // The edit page too: reopening it from the list must show the saved values.
+    revalidatePath(`${TRAINING_PATH}/${id}`);
     return done("Training entry updated.");
   } catch (error) {
     log.error("update training entry failed", { error: errorMessage(error) });

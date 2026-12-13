@@ -49,7 +49,10 @@ export default async function EditTrainingPage({ params }: { params: Promise<{ i
       </div>
 
       <div className={cardClass}>
+        {/* Keyed by the save time: Next keeps a visited page mounted, so reopening it after
+            a save would otherwise show the field values from before the save. */}
         <TrainingEntryForm
+          key={entry.updatedAt.toISOString()}
           action={update}
           submitLabel="Save Changes"
           initial={{
