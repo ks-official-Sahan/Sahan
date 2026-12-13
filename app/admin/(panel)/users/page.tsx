@@ -140,38 +140,37 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         </h2>
         <UsersToolbar view={view} roles={visibleRoles} total={page.total} />
 
-        {rows.length === 0 ? (
-          isFiltered(view) ? (
-            <EmptyState
-              title="No users match"
-              description="Try another search, or clear the filters."
-              action={
-                <Link href={USERS_PATH} className="text-sm font-medium underline underline-offset-4">
-                  Clear filters
-                </Link>
-              }
-            />
-          ) : view.page > 1 ? (
-            <EmptyState
-              title="This page is empty"
-              action={
-                <Link href={pageHref(1)} className="text-sm font-medium underline underline-offset-4">
-                  Go to the first page
-                </Link>
-              }
-            />
-          ) : (
-            <EmptyState title="No users yet" description="Invite someone to get started." />
-          )
-        ) : (
-          <UsersTable
-            rows={rows}
-            viewKey={userViewSearch(view)}
-            bulk={bulk}
-            sort={sort}
-            canViewSessions={hasPermission(actor, "viewSessions")}
-          />
-        )}
+        <UsersTable
+          rows={rows}
+          viewKey={userViewSearch(view)}
+          bulk={bulk}
+          sort={sort}
+          canViewSessions={hasPermission(actor, "viewSessions")}
+          empty={
+            isFiltered(view) ? (
+              <EmptyState
+                title="No users match"
+                description="Try another search, or clear the filters."
+                action={
+                  <Link href={USERS_PATH} className="text-sm font-medium underline underline-offset-4">
+                    Clear filters
+                  </Link>
+                }
+              />
+            ) : view.page > 1 ? (
+              <EmptyState
+                title="This page is empty"
+                action={
+                  <Link href={pageHref(1)} className="text-sm font-medium underline underline-offset-4">
+                    Go to the first page
+                  </Link>
+                }
+              />
+            ) : (
+              <EmptyState title="No users yet" description="Invite someone to get started." />
+            )
+          }
+        />
 
         {page.total > USER_PAGE_SIZE ? (
           <nav aria-label="Pagination" className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">

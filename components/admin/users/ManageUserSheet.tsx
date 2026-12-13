@@ -144,14 +144,15 @@ export default function ManageUserSheet({
 
           {row.can.roles.length > 0 ? (
             <Section icon={<Icon name="user-check" className="size-4 text-muted-foreground" />} title="Role">
-              {/* Keyed to the role, so the select shows the saved value after a change. */}
-              <ActionForm key={row.role} action={changeRole} className="flex flex-wrap items-end gap-2">
+              {/* The select is keyed to the role, so it shows the saved value after a change. The
+                  form is not: remounting it would drop the result before its toast shows. */}
+              <ActionForm action={changeRole} className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="userId" value={row.id} />
                 <div className="min-w-40 flex-1">
                   <label htmlFor={`sheet-role-${row.id}`} className="sr-only">
                     Role
                   </label>
-                  <RoleSelect id={`sheet-role-${row.id}`} roles={row.can.roles} defaultValue={row.role} />
+                  <RoleSelect key={row.role} id={`sheet-role-${row.id}`} roles={row.can.roles} defaultValue={row.role} />
                 </div>
                 <SubmitButton variant="secondary" pendingLabel="Saving...">
                   Save role
@@ -160,7 +161,7 @@ export default function ManageUserSheet({
             </Section>
           ) : null}
 
-          {row.can.reset || (row.can.signOut && row.activeSessions > 0) ? (
+          {row.can.reset || row.can.signOut ? (
             <Section icon={<Icon name="lock" className="size-4 text-muted-foreground" />} title="Sign-in">
               {row.can.reset ? (
                 row.disabled ? (
@@ -182,11 +183,13 @@ export default function ManageUserSheet({
                   </SubmitButton>
                 </ActionForm>
               ) : null}
-              {row.can.signOut && row.activeSessions > 0 ? (
+              {/* Mounted at 0 sessions too: unmounting on success would drop its toast. */}
+              {row.can.signOut ? (
                 <ActionForm action={forceLogoutUser}>
                   <input type="hidden" name="userId" value={row.id} />
                   <ConfirmSubmitButton
                     variant="secondary"
+                    disabled={row.activeSessions === 0}
                     pendingLabel="Signing out..."
                     confirmMessage={`Sign ${row.email} out of ${row.activeSessions} ${row.activeSessions === 1 ? "session" : "sessions"}? They are told by email.`}
                   >
@@ -211,7 +214,7 @@ export default function ManageUserSheet({
                   ? "This account cannot sign in. Enabling it lets them sign in again with their password."
                   : "Disabling blocks sign-in at once, ends every session and cancels the invitations they sent."}
               </p>
-              <ActionForm key={String(row.disabled)} action={setDisabled}>
+              <ActionForm action={setDisabled}>
                 <input type="hidden" name="userId" value={row.id} />
                 <input type="hidden" name="disabled" value={row.disabled ? "false" : "true"} />
                 {row.disabled ? (

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { startTransition, useState, type ReactNode } from "react";
 
 import Icon from "@/components/icons/Icon";
 import ActionForm, { ConfirmSubmitButton, SubmitButton } from "@/components/admin/ui/ActionForm";
@@ -58,12 +58,18 @@ export default function UsersTable({
   bulk,
   sort,
   canViewSessions,
+  empty,
 }: {
   rows: UserRowView[];
   viewKey: string;
   bulk: BulkCapabilities;
   sort: Record<SortColumn, SortHeader>;
   canViewSessions: boolean;
+  /**
+   * Shown instead of the table when there are no rows. Rendered here, not by the
+   * page, so the sheet stays mounted when its user is deleted and its toast shows.
+   */
+  empty: ReactNode;
 }) {
   const [selection, setSelection] = useState({ key: viewKey, ids: EMPTY as ReadonlySet<string> });
   const [openId, setOpenId] = useState<string | null>(null);
@@ -90,6 +96,10 @@ export default function UsersTable({
   };
 
   const openRow = rows.find((row) => row.id === openId) ?? null;
+  // The sheet keeps showing the last row while it closes, so a deleted user's
+  // form stays mounted long enough to toast its result.
+  const [shownRow, setShownRow] = useState(openRow);
+  if (openRow && openRow !== shownRow) setShownRow(openRow);
   const count = selected.size;
   const users = `${count} ${count === 1 ? "user" : "users"}`;
   const hiddenIds = [...selected].map((id) => <input key={id} type="hidden" name="ids" value={id} />);
@@ -191,113 +201,119 @@ export default function UsersTable({
         </div>
       ) : null}
 
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className={cn(tableClass, "min-w-0 s768:min-w-[40rem]")}>
-          <thead className="border-b border-border bg-muted/40">
-            <tr>
-              {bulkEnabled ? (
-                <th scope="col" className={cn(thClass, "w-10")}>
-                  <input
-                    type="checkbox"
-                    aria-label="Select every user on this page"
-                    checked={allSelected}
-                    disabled={selectable.length === 0}
-                    onChange={toggleAll}
-                    className="size-4 accent-primary"
-                  />
-                </th>
-              ) : null}
-              <th scope="col" className={thClass} aria-sort={sort.name.state}>
-                <SortLink label="User" header={sort.name} />
-              </th>
-              <th scope="col" className={cn(thClass, "hidden s640:table-cell")} aria-sort={sort.role.state}>
-                <SortLink label="Role" header={sort.role} />
-              </th>
-              <th scope="col" className={cn(thClass, "hidden s768:table-cell")}>
-                Status
-              </th>
-              <th scope="col" className={cn(thClass, "hidden lg:table-cell")} aria-sort={sort["last-login"].state}>
-                <SortLink label="Last sign-in" header={sort["last-login"]} />
-              </th>
-              <th scope="col" className={thClass}>
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {rows.map((row) => (
-              <tr key={row.id} className={cn(selected.has(row.id) && "bg-primary/5", row.disabled && "text-muted-foreground")}>
+      {rows.length === 0 ? (
+        empty
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className={cn(tableClass, "min-w-0 s768:min-w-[40rem]")}>
+            <thead className="border-b border-border bg-muted/40">
+              <tr>
                 {bulkEnabled ? (
-                  <td className={tdClass}>
-                    {row.self ? null : (
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${row.name ?? row.email}`}
-                        checked={selected.has(row.id)}
-                        onChange={() => toggle(row.id)}
-                        className="size-4 accent-primary"
-                      />
-                    )}
-                  </td>
+                  <th scope="col" className={cn(thClass, "w-10")}>
+                    <input
+                      type="checkbox"
+                      aria-label="Select every user on this page"
+                      checked={allSelected}
+                      disabled={selectable.length === 0}
+                      onChange={toggleAll}
+                      className="size-4 accent-primary"
+                    />
+                  </th>
                 ) : null}
-                <td className={tdClass}>
-                  <div className="flex items-start gap-3">
-                    <span aria-hidden className="mt-0.5 hidden size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold s640:flex">
-                      {initials(row)}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate font-medium text-foreground">
-                        {row.name ?? row.email}
-                        {row.self ? <span className="ml-2 text-xs font-normal text-muted-foreground">(you)</span> : null}
-                      </div>
-                      {row.name ? <div className="truncate text-xs text-muted-foreground">{row.email}</div> : null}
-                      {/* The columns hidden on small screens, folded under the name. */}
-                      <div className="mt-1 flex flex-wrap gap-1.5 s768:hidden">
-                        <span className={cn(badgeClass, "s640:hidden")}>{ROLE_LABEL[row.role]}</span>
-                        {row.masked ? <span className={cn(badgeClass, "s640:hidden")}>Masked</span> : null}
-                        {row.disabled ? <span className={badgeClass}>Disabled</span> : null}
-                        {row.mustChangePassword ? <span className={badgeClass}>Must change password</span> : null}
+                <th scope="col" className={thClass} aria-sort={sort.name.state}>
+                  <SortLink label="User" header={sort.name} />
+                </th>
+                <th scope="col" className={cn(thClass, "hidden s640:table-cell")} aria-sort={sort.role.state}>
+                  <SortLink label="Role" header={sort.role} />
+                </th>
+                <th scope="col" className={cn(thClass, "hidden s768:table-cell")}>
+                  Status
+                </th>
+                <th scope="col" className={cn(thClass, "hidden lg:table-cell")} aria-sort={sort["last-login"].state}>
+                  <SortLink label="Last sign-in" header={sort["last-login"]} />
+                </th>
+                <th scope="col" className={thClass}>
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {rows.map((row) => (
+                <tr key={row.id} className={cn(selected.has(row.id) && "bg-primary/5", row.disabled && "text-muted-foreground")}>
+                  {bulkEnabled ? (
+                    <td className={tdClass}>
+                      {row.self ? null : (
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${row.name ?? row.email}`}
+                          checked={selected.has(row.id)}
+                          onChange={() => toggle(row.id)}
+                          className="size-4 accent-primary"
+                        />
+                      )}
+                    </td>
+                  ) : null}
+                  <td className={tdClass}>
+                    <div className="flex items-start gap-3">
+                      <span aria-hidden className="mt-0.5 hidden size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold s640:flex">
+                        {initials(row)}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate font-medium text-foreground">
+                          {row.name ?? row.email}
+                          {row.self ? <span className="ml-2 text-xs font-normal text-muted-foreground">(you)</span> : null}
+                        </div>
+                        {row.name ? <div className="truncate text-xs text-muted-foreground">{row.email}</div> : null}
+                        {/* The columns hidden on small screens, folded under the name. */}
+                        <div className="mt-1 flex flex-wrap gap-1.5 s768:hidden">
+                          <span className={cn(badgeClass, "s640:hidden")}>{ROLE_LABEL[row.role]}</span>
+                          {row.masked ? <span className={cn(badgeClass, "s640:hidden")}>Masked</span> : null}
+                          {row.disabled ? <span className={badgeClass}>Disabled</span> : null}
+                          {row.mustChangePassword ? <span className={badgeClass}>Must change password</span> : null}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </td>
-                <td className={cn(tdClass, "hidden s640:table-cell")}>
-                  <span className={badgeClass}>{ROLE_LABEL[row.role]}</span>
-                  {row.masked ? <span className={cn(badgeClass, "ml-1.5")}>Masked</span> : null}
-                </td>
-                <td className={cn(tdClass, "hidden s768:table-cell")}>
-                  <div className="flex flex-wrap gap-1.5">
-                    <span className={badgeClass}>{row.disabled ? "Disabled" : "Active"}</span>
-                    {row.mfaEnabled ? <span className={badgeClass}>Two-factor</span> : null}
-                    {row.mustChangePassword ? <span className={badgeClass}>Must change password</span> : null}
-                  </div>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    {row.activeSessions} active {row.activeSessions === 1 ? "session" : "sessions"}
-                  </div>
-                </td>
-                <td className={cn(tdClass, "hidden lg:table-cell")} title={row.lastLogin.title}>
-                  {row.lastLogin.label}
-                </td>
-                <td className={cn(tdClass, "text-right")}>
-                  <button
-                    type="button"
-                    aria-haspopup="dialog"
-                    onClick={() => setOpenId(row.id)}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {/* Static: one per row, so no animation runtime per row. */}
-                    <Icon lucideIconName="SlidersHorizontal" className="size-3.5" />
-                    {row.self ? "View" : "Manage"}
-                    <span className="sr-only"> {row.name ?? row.email}</span>
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                  </td>
+                  <td className={cn(tdClass, "hidden s640:table-cell")}>
+                    <span className={badgeClass}>{ROLE_LABEL[row.role]}</span>
+                    {row.masked ? <span className={cn(badgeClass, "ml-1.5")}>Masked</span> : null}
+                  </td>
+                  <td className={cn(tdClass, "hidden s768:table-cell")}>
+                    <div className="flex flex-wrap gap-1.5">
+                      <span className={badgeClass}>{row.disabled ? "Disabled" : "Active"}</span>
+                      {row.mfaEnabled ? <span className={badgeClass}>Two-factor</span> : null}
+                      {row.mustChangePassword ? <span className={badgeClass}>Must change password</span> : null}
+                    </div>
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      {row.activeSessions} active {row.activeSessions === 1 ? "session" : "sessions"}
+                    </div>
+                  </td>
+                  <td className={cn(tdClass, "hidden lg:table-cell")} title={row.lastLogin.title}>
+                    {row.lastLogin.label}
+                  </td>
+                  <td className={cn(tdClass, "text-right")}>
+                    <button
+                      type="button"
+                      aria-haspopup="dialog"
+                      // A transition: an icon chunk the sheet loads on first open would otherwise
+                      // suspend to the page's loading.tsx, blanking it and dropping this button's focus.
+                      onClick={() => startTransition(() => setOpenId(row.id))}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {/* Static: one per row, so no animation runtime per row. */}
+                      <Icon lucideIconName="SlidersHorizontal" className="size-3.5" />
+                      {row.self ? "View" : "Manage"}
+                      <span className="sr-only"> {row.name ?? row.email}</span>
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-      <ManageUserSheet row={openRow} open={openRow !== null} onClose={() => setOpenId(null)} canViewSessions={canViewSessions} />
+      <ManageUserSheet row={openRow ?? shownRow} open={openRow !== null} onClose={() => setOpenId(null)} canViewSessions={canViewSessions} />
     </>
   );
 }
