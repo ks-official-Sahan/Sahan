@@ -37,6 +37,7 @@ import { maintenancePageHtml, retryAfterSeconds, type MaintenanceNotice } from "
 import { readKvSetting } from "@/lib/settings/kv";
 import { splitList } from "@/lib/env-rules";
 import { DEFAULT_SITE_URLS, siteUrlCandidates } from "@/lib/site/active-url";
+import { markdownPath, prefersMarkdown } from "@/lib/seo/markdown-negotiation";
 import { shouldRedirectHost } from "@/lib/site/host-redirect";
 import { activeUrlResolver } from "@/lib/site/resolver";
 import { enforcedIpAllowlist } from "@/lib/settings/schema";
@@ -316,6 +317,14 @@ export async function proxy(request: NextRequest) {
     if (maintenance && !isMaintenanceExempt(pathname, hasBypassCookie)) {
       return maintenancePage(maintenance, now);
     }
+
+    // Agents asking for Markdown get the page's /md twin; HTML stays the default
+    // (lib/seo/markdown-negotiation.ts). After maintenance, so it cannot skip it.
+    // shortcut: Next overwrites Vary on prerendered HTML, so only the Markdown
+    // answer says "Vary: Accept". Safe on Vercel (proxy runs before its cache);
+    // a CDN in front that caches HTML must bypass or key on Accept for these paths.
+    const twin = request.method === "GET" || request.method === "HEAD" ? markdownPath(pathname) : null;
+    if (twin && prefersMarkdown(request.headers.get("accept"))) return NextResponse.rewrite(new URL(twin, request.url));
 
     // Public pages continue normally
     return NextResponse.next();

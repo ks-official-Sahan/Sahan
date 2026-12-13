@@ -51,9 +51,10 @@ export function forContentPublish(
   if (page !== "site") paths.push(`/api/content/v1/pages/${page}`);
   if (page === "site" && options.section === "seo") paths.push(...SITEMAP_PATHS);
   // llms-txt.ts's generateLlmsTxt() reads the About page's hero/bento sections
-  // for its "## Author" bio line — publishing either revalidates /llms.txt too.
+  // for its "## Author" bio line — publishing either revalidates /llms.txt too,
+  // and /md, the home page's Markdown twin built from the same function.
   if (page === "about" && (options.section === "hero" || options.section === "bento")) {
-    paths.push("/llms.txt");
+    paths.push("/llms.txt", "/md");
   }
 
   return { tags: unique(tags), paths: unique(paths) };
@@ -76,7 +77,7 @@ export function forCollection(name: CollectionName): InvalidationPlan {
   // llms-txt.ts's generateLlmsTxt() reads getProjects()/getExperience() for its
   // "Featured projects" and "Current role" sections — those two collections
   // feed the file directly. services/skills do not, so they stay off this list.
-  if (name === "projects" || name === "experience") paths.push("/llms.txt");
+  if (name === "projects" || name === "experience") paths.push("/llms.txt", "/md");
   return {
     tags: [TAGS.collection(name), TAGS.chatbotKnowledge],
     paths: [...new Set(paths)],
@@ -90,7 +91,7 @@ export function forPost(slug: string): InvalidationPlan {
     // llms.txt's "Recent updates" section is built from the same bounded
     // indexable-post read as /rss.xml, so a post change revalidates it too
     // (lib/seo/llms-txt.ts, app/llms.txt/route.ts).
-    paths: ["/updates", `/updates/${slug}`, "/api/content/v1/posts", `/api/content/v1/posts/${slug}`, ...SITEMAP_PATHS, "/rss.xml", "/llms.txt"],
+    paths: ["/updates", `/updates/${slug}`, "/api/content/v1/posts", `/api/content/v1/posts/${slug}`, `/md/updates/${slug}`, ...SITEMAP_PATHS, "/rss.xml", "/llms.txt", "/md"],
   };
 }
 
@@ -98,7 +99,7 @@ export function forPost(slug: string): InvalidationPlan {
 export function forPostList(): InvalidationPlan {
   return {
     tags: [TAGS.blogList, TAGS.blogTaxonomy, TAGS.chatbotKnowledge],
-    paths: ["/updates", "/api/content/v1/posts", ...SITEMAP_PATHS, "/rss.xml", "/llms.txt"],
+    paths: ["/updates", "/api/content/v1/posts", ...SITEMAP_PATHS, "/rss.xml", "/llms.txt", "/md"],
   };
 }
 

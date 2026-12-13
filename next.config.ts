@@ -35,6 +35,18 @@ const nextConfig: NextConfig = {
         source: "/((?!admin(?:/|$)|api/admin(?:/|$)).*)",
         headers: [{ key: "Content-Security-Policy", value: buildPublicCsp({ dev }) }],
       },
+      // Agent discovery on the home page (RFC 8288, RFC 9727 section 3).
+      {
+        source: "/",
+        headers: [
+          {
+            key: "Link",
+            value: '</.well-known/api-catalog>; rel="api-catalog", </openapi.json>; rel="service-desc"; type="application/vnd.oai.openapi+json", </llms.txt>; rel="describedby"; type="text/plain"',
+          },
+        ],
+      },
+      // Agents fetch the catalog cross-origin.
+      { source: "/.well-known/api-catalog", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
       // Admin pages and admin APIs: strictly private, no-store, no-cache so proxies and browsers never retain sensitive data
       {
         source: "/admin/:path*",

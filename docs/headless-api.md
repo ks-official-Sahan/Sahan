@@ -2,6 +2,8 @@
 
 The read-only API is versioned under `/api/content/v1`. It returns published CMS content only; draft and preview data are never available here. The API has wildcard CORS because these responses are public and do not accept credentials.
 
+Agents discover it through `/.well-known/api-catalog` (RFC 9727) and the home page's `Link` header. Its OpenAPI description is the hand-written `public/openapi.json`: update it whenever an endpoint, parameter or response shape here changes.
+
 ## Pages
 
 ```http
