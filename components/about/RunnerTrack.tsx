@@ -59,6 +59,9 @@ const RunnerTrack = () => {
         alt=""
         width={72}
         height={72}
+        // Opts out of React's SSR image preload: Next sends it as a Link header on /about's RSC
+        // prefetches too, so every page that prefetches /about preloaded a sprite it never shows.
+        fetchPriority="low"
         className="h-[clamp(52px,7vw,72px)] w-auto select-none"
         draggable={false}
       />
