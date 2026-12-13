@@ -1,15 +1,20 @@
-import { defineConfig, devices } from "@playwright/test";
+import { existsSync } from "node:fs";
+
+import { chromium, defineConfig, devices } from "@playwright/test";
 
 // End-to-end suite (e2e/*.spec.ts) against a production build:
 //   pnpm e2e:fixtures && pnpm build && pnpm e2e
 // Fixtures go in before the build: the sitemap and post pages are prerendered
 // (ISR), so a post added after the build is missing until revalidation.
 // The web server below runs `next start` on E2E_PORT (default 3100). It needs
-// the same environment as the build (see the e2e job in .github/workflows/ci.yml).
+// the same environment as the build (.github/workflows/e2e.yml, scripts/e2e-local.mjs).
 // Base URL is localhost, not 127.0.0.1: browsers treat http://localhost as a
 // secure context, so the Secure session and unlock cookies are kept.
 const port = Number(process.env.E2E_PORT ?? 3100);
 const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${port}`;
+// The bundled Chromium when it is installed (CI), else the installed Google Chrome
+// (macOS 13, where Playwright ships no Chromium). E2E_BROWSER_CHANNEL still overrides.
+const channel = process.env.E2E_BROWSER_CHANNEL || (existsSync(chromium.executablePath()) ? undefined : "chrome");
 
 export default defineConfig({
   testDir: "e2e",
@@ -18,21 +23,41 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 2 : 3,
-  reporter: process.env.CI ? [["github"], ["html", { outputFolder: ".tmp-e2e/report", open: "never" }]] : "list",
+  reporter: [[process.env.CI ? "github" : "list"], ["html", { outputFolder: ".tmp-e2e/report", open: "never" }]],
   use: {
     baseURL,
-    trace: "on-first-retry",
-    screenshot: "only-on-failure",
+    channel,
+    // A missing element fails in 15 s with its locator, not at the test timeout.
+    actionTimeout: 15_000,
+    // Every test's final screen lands in the HTML report (pnpm e2e:report); a failed
+    // test keeps a step-by-step trace. No video: Playwright's ffmpeg is missing on macOS 13.
+    trace: process.env.CI ? "on-first-retry" : "retain-on-failure",
+    screenshot: "on",
   },
   projects: [
     // Signs each role in once and saves the session for the specs that need it.
     { name: "setup", testMatch: /.*\.setup\.ts/, use: { ...devices["Desktop Chrome"] } },
-    { name: "chromium", dependencies: ["setup"], use: { ...devices["Desktop Chrome"] } },
+    { name: "chromium", dependencies: ["setup"], testIgnore: /(global-settings|content)\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
+    // Site-wide switches (maintenance, features, cache): alone, one worker, after
+    // everything else, so no parallel test sees the site in maintenance. Page
+    // content too: a /updates render already running when a publish revalidates
+    // it is stamped at its end, so it is kept as fresh with the old text.
+    {
+      name: "global",
+      dependencies: ["chromium"],
+      testMatch: /(global-settings|content)\.spec\.ts/,
+      fullyParallel: false,
+      workers: 1,
+      use: { ...devices["Desktop Chrome"] },
+    },
   ],
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
-        command: `node node_modules/next/dist/bin/next start -p ${port}`,
+        // The server's output is kept in .tmp-e2e/server.log too: scripts/e2e-local.mjs
+        // fails a run whose server logged an error, even when every test passed.
+        command: `mkdir -p .tmp-e2e && node node_modules/next/dist/bin/next start -p ${port} 2>&1 | tee .tmp-e2e/server.log`,
+        stdout: "pipe",
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,

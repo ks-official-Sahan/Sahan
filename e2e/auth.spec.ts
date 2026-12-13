@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 import { E2E_USERS } from "./data";
 import { signIn, unlock } from "./helpers";
@@ -10,7 +10,8 @@ test("a wrong password is refused with a generic message", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   // The same text for an unknown email and a wrong password (lib/actions/auth.ts),
   // so the form never reveals whether an account exists.
-  await expect(page.getByRole("alert")).toHaveText("The email or password is not correct.");
+  // Filtered: Next's route announcer is also role="alert".
+  await expect(page.getByRole("alert").filter({ hasText: "The email or password is not correct." })).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/login/);
 });
 

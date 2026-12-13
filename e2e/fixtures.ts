@@ -4,6 +4,7 @@
 //   pnpm e2e:fixtures
 // Idempotent. Refuses any database schema but `sahan_test`, so it can never
 // write test accounts into the real site.
+import { sealFactorSecret } from "../packages/auth-kit/src/mfa/sealed";
 import { hashPassword } from "../lib/auth/password";
 import { autoExcerptOf } from "../lib/blog/excerpt";
 import { db } from "../lib/db/prisma";
@@ -17,6 +18,10 @@ async function main() {
   const password = process.env.E2E_PASSWORD;
   if (!password || password.length < 12) throw new Error("Set E2E_PASSWORD (12+ characters) for the test accounts");
 
+  const totpSecret = process.env.E2E_TOTP_SECRET;
+  const authSecret = process.env.AUTH_SECRET;
+  if (!totpSecret || !authSecret) throw new Error("Set E2E_TOTP_SECRET and AUTH_SECRET (the server's) for the owner's authenticator app");
+
   const passwordHash = await hashPassword(password);
   for (const user of Object.values(E2E_USERS)) {
     const fields = {
@@ -27,6 +32,10 @@ async function main() {
       mfaEnabled: false,
       mustChangePassword: false,
       disabledAt: null,
+      // Sealed with AUTH_SECRET, the key lib/auth/mfa.ts opens factors with.
+      ...(user.role === "SUPER_ADMIN" || user.role === "DEVELOPER"
+        ? { totpSecretCipher: sealFactorSecret(totpSecret, authSecret), totpEnabledAt: new Date() }
+        : { totpSecretCipher: null, totpEnabledAt: null }),
     };
     await db.user.upsert({ where: { email: user.email }, update: fields, create: { email: user.email, ...fields } });
   }
