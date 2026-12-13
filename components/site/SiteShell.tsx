@@ -53,8 +53,13 @@ export default function SiteShell({
             {children}
           </div>
           <Footer />
-          <SpeedInsights />
-          <Analytics />
+          {/* Their scripts are served only by Vercel; elsewhere they 404 and log console errors. */}
+          {process.env.VERCEL ? (
+            <>
+              <SpeedInsights />
+              <Analytics />
+            </>
+          ) : null}
         </main>
       </AudioProvider>
     </ThemeProvider>
