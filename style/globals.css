@@ -924,3 +924,26 @@ body:has(dialog[open]) {
     break-after: avoid;
   }
 }
+
+/* Native single-value selects: the browser arrow sits flush against the
+   rounded border (and `appearance-none` removes it). Draw one chevron in the
+   text colour, inset from the edge, with room so long labels never run under
+   it. Outside @layer, and (0,2,1) specificity beats px-* utilities. */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 1.125rem) 50%, calc(100% - 0.8125rem) 50%;
+  background-size: 0.3125rem 0.3125rem;
+  background-repeat: no-repeat;
+  padding-right: 2.25rem;
+  text-overflow: ellipsis;
+}
+
+/* Windows high contrast: keep the system arrow, which follows forced colours. */
+@media (forced-colors: active) {
+  select:not([multiple]):not([size]) {
+    appearance: auto;
+    background-image: none;
+  }
+}
