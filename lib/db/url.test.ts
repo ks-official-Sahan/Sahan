@@ -4,6 +4,7 @@ import {
   assertAllowedSchema,
   deriveCliUrl,
   directHost,
+  localDatabaseHost,
   runtimeConnectionString,
   runtimeSchema,
   schemaFromUrl,
@@ -90,4 +91,14 @@ test("runtimeSchema reads the schema and enforces the allowlist", () => {
   assert.equal(runtimeSchema({ DATABASE_URL: POOLED }), "sahan");
   assert.equal(runtimeSchema({}), "sahan");
   assert.throws(() => runtimeSchema({ DATABASE_URL: "postgresql://u:p@h/db?schema=public" }));
+});
+
+test("localDatabaseHost accepts loopback hosts only", () => {
+  assert.equal(localDatabaseHost("postgres://e2e:e2e@127.0.0.1:54329/e2e"), true);
+  assert.equal(localDatabaseHost("postgres://e2e:e2e@localhost:54329/e2e"), true);
+  assert.equal(localDatabaseHost("postgres://e2e:e2e@[::1]:54329/e2e"), true);
+  assert.equal(localDatabaseHost(POOLED), false);
+  assert.equal(localDatabaseHost("postgres://u:p@localhost.evil.example/db"), false);
+  assert.equal(localDatabaseHost(undefined), false);
+  assert.equal(localDatabaseHost("not a url"), false);
 });

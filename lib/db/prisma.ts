@@ -6,12 +6,23 @@ import { PrismaClient } from "@prisma/client";
 import ws from "ws";
 
 import { dbConfigured, isBuildPhase } from "./state";
-import { runtimeConnectionString, runtimeSchema } from "./url";
+import { localDatabaseHost, runtimeConnectionString, runtimeSchema } from "./url";
 
 export { dbConfigured, isBuildPhase };
 
 // The Neon driver needs a WebSocket implementation on Node.
 neonConfig.webSocketConstructor = ws;
+
+// Local Postgres (the e2e harness, e2e/compose.yaml) is reached through Neon's
+// wsproxy over plain ws://. Honoured only for a loopback database host, so a
+// stray NEON_WS_PROXY can never downgrade a real Neon connection.
+if (process.env.NEON_WS_PROXY && localDatabaseHost(runtimeConnectionString(process.env))) {
+  const proxy = process.env.NEON_WS_PROXY;
+  neonConfig.wsProxy = () => `${proxy}/v1`;
+  neonConfig.useSecureWebSocket = false;
+  neonConfig.pipelineTLS = false;
+  neonConfig.pipelineConnect = false;
+}
 
 const globalForDb = globalThis as unknown as { sahanDb?: PrismaClient };
 
