@@ -40,6 +40,11 @@ const schema = z.object({
   // Days a sign-in link (/s/...) stays valid: 1..90, default 14 (lib/auth/links.ts).
   ADMIN_SIGN_IN_LINK_DAYS: text,
   CRON_SECRET: text,
+  // Cloudflare Turnstile (lib/security/turnstile.ts). Unset: the contact form's API path fails closed (email/WhatsApp
+  // fallback) and admin sign-in/reset skip the check, so a missing secret never locks admins out.
+  TURNSTILE_SECRET: text,
+  // Hostnames the widget may solve on. Unset: the hostnames of the site's origins (lib/site-url.ts siteOrigins).
+  TURNSTILE_HOSTNAMES: list,
 
   // Uptime monitoring (lib/monitoring). Server-only: never stored in the database or sent to the browser.
   VERCEL_API_TOKEN: text,

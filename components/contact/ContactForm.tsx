@@ -6,6 +6,9 @@ import { Site } from "@/config/site";
 import { cn } from "@/lib/utils";
 import React, { useId, useState, useEffect, useRef } from "react";
 
+import TurnstileWidget from "@/components/security/TurnstileWidget";
+import { TURNSTILE_CONTACT_ACTION } from "@/lib/security/turnstile";
+
 type ChannelId = "email" | "whatsapp";
 type Field = "name" | "email" | "message";
 type Errors = Partial<Record<Field, string>>;
@@ -33,6 +36,9 @@ const ContactForm = ({ content }: ContactFormProps) => {
   const [errors, setErrors] = useState<Errors>({});
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error" | "opened" | "copied">("idle");
   const [token, setToken] = useState<string>("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  // Bumped after each POST: remounts the widget, since a Turnstile token is single-use.
+  const [turnstileKey, setTurnstileKey] = useState(0);
   const resetTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // The "sent" state resets after a few seconds; stop that timer on unmount.
@@ -95,7 +101,8 @@ const ContactForm = ({ content }: ContactFormProps) => {
     }
 
     // Try to submit to API first
-    if (token && channel === "email") {
+    // No Turnstile token yet (script blocked or challenge pending): use the fallback channel.
+    if (token && turnstileToken && channel === "email") {
       setStatus("submitting");
       try {
         const res = await fetch("/api/contact", {
@@ -109,6 +116,7 @@ const ContactForm = ({ content }: ContactFormProps) => {
             message: values.message.trim(),
             website: "", // honeypot
             token,
+            turnstileToken,
           }),
         });
 
@@ -123,6 +131,8 @@ const ContactForm = ({ content }: ContactFormProps) => {
         console.error("API submission failed", error);
         setStatus("error");
         // Fall through to fallback
+      } finally {
+        setTurnstileKey((key) => key + 1);
       }
     }
 
@@ -287,6 +297,8 @@ const ContactForm = ({ content }: ContactFormProps) => {
           ))}
         </div>
       </fieldset>
+
+      {channel === "email" && <TurnstileWidget key={turnstileKey} action={TURNSTILE_CONTACT_ACTION} onToken={setTurnstileToken} />}
 
       <div className="flex flex-col gap-3 s480:flex-row">
         <button

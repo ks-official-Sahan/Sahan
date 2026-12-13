@@ -304,7 +304,8 @@ export const authKit = defineAuthKit<RoleName, Permission>({
   strongMfaRoles: [SUPER_ROLE, MASK_ROLE],
   // Every configured media account: where its files are served from, and
   // where the browser sends uploads (Cloudinary's API, or each bucket).
-  csp: mediaCsp(),
+  // challenges.cloudflare.com: the Turnstile iframe on sign-in and password reset.
+  csp: { ...mediaCsp(), frameHosts: ["https://challenges.cloudflare.com"] },
   trustProxy: { hops: trustedProxyHops() },
   onEvent: (event) => log.warn(`auth-kit: ${event.type}`, event),
 });

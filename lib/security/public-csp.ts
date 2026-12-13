@@ -19,7 +19,8 @@ export interface PublicCspOptions {
 }
 
 export function buildPublicCsp({ dev = false }: PublicCspOptions = {}): string {
-  const script = ["'self'", "'unsafe-inline'"];
+  // challenges.cloudflare.com: the contact form's Turnstile script and its iframe.
+  const script = ["'self'", "'unsafe-inline'", "https://challenges.cloudflare.com"];
   const connect = ["'self'"];
   if (dev) {
     script.push("'unsafe-eval'", "https://va.vercel-scripts.com");
@@ -32,6 +33,7 @@ export function buildPublicCsp({ dev = false }: PublicCspOptions = {}): string {
     "object-src 'none'",
     "frame-ancestors 'none'",
     "form-action 'self'",
+    "frame-src https://challenges.cloudflare.com",
     // https: (not an enumerated host list) because CMS-authored content and
     // the media library reference Cloudinary and other https image hosts
     // interchangeably; data:/blob: cover inline and generated previews.

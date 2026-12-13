@@ -95,7 +95,7 @@ function maintenancePage(notice: MaintenanceNotice | null, now: number): NextRes
 /** Nonce CSP for one admin request; Next reads the nonce from the request header. */
 function withCsp(request: NextRequest): NextResponse {
   const nonce = generateNonce();
-  const csp = buildCsp({ nonce, dev: !PRODUCTION, imgHosts: authKit.csp.imgHosts, connectHosts: authKit.csp.connectHosts, allowInlineStyles: authKit.csp.allowInlineStyles });
+  const csp = buildCsp({ nonce, dev: !PRODUCTION, imgHosts: authKit.csp.imgHosts, connectHosts: authKit.csp.connectHosts, frameHosts: authKit.csp.frameHosts, allowInlineStyles: authKit.csp.allowInlineStyles });
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   headers.set("content-security-policy", csp);

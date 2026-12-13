@@ -6,6 +6,7 @@ import { hasValidUnlock } from "@/lib/admin/unlock-request";
 import { getOptionalUser } from "@/lib/auth/dal";
 import { passkeySignInEnabled, requestRelyingParty } from "@/lib/auth/passkeys";
 import { safeCallbackUrl } from "@/lib/auth/safe-callback-url";
+import { turnstileEnabled } from "@/lib/security/turnstile-check";
 
 // The proxy only lets this page render for a visitor who holds the unlock cookie
 // (or a session), so a crawler never gets here. The metadata says the same in
@@ -45,6 +46,7 @@ export default async function LoginPage({
       notice={Object.hasOwn(NOTICES, key) ? NOTICES[key] : null}
       passkeySignIn={await passkeySignInEnabled()}
       rpId={await requestRelyingParty()}
+      turnstile={turnstileEnabled()}
     />
   );
 }

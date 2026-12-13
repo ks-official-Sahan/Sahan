@@ -5,6 +5,7 @@ import ForgotPasswordForm from "@/components/admin/auth/ForgotPasswordForm";
 import { hasValidUnlock } from "@/lib/admin/unlock-request";
 import { LOGIN_PATH } from "@/lib/auth/constants";
 import { getOptionalUser } from "@/lib/auth/dal";
+import { turnstileEnabled } from "@/lib/security/turnstile-check";
 
 // Same anti-crawler gate as the login page: only a visitor holding the unlock
 // cookie (or a session) ever reaches this form. Design: docs/plan/admin-cms-adr.md,
@@ -20,5 +21,5 @@ export default async function ForgotPasswordPage() {
   if (await getOptionalUser()) redirect("/admin");
   if (!(await hasValidUnlock())) notFound();
 
-  return <ForgotPasswordForm loginUrl={LOGIN_PATH} />;
+  return <ForgotPasswordForm loginUrl={LOGIN_PATH} turnstile={turnstileEnabled()} />;
 }

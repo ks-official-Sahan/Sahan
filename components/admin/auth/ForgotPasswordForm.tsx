@@ -1,9 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
+import TurnstileWidget from "@/components/security/TurnstileWidget";
 import { requestPasswordResetAction } from "@/lib/actions/forgot-password";
-import { idleState } from "@/lib/actions/state";
+import { idleState, type ActionState } from "@/lib/actions/state";
+import { TURNSTILE_RESET_ACTION } from "@/lib/security/turnstile";
 
 const field =
   "mt-1.5 block h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -12,8 +14,14 @@ const primary =
 const link =
   "text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-export default function ForgotPasswordForm({ loginUrl }: { loginUrl: string }) {
-  const [state, action, pending] = useActionState(requestPasswordResetAction, idleState);
+export default function ForgotPasswordForm({ loginUrl, turnstile }: { loginUrl: string; turnstile: boolean }) {
+  // Bumped after each attempt: remounts the widget, since a Turnstile token is single-use.
+  const [attempt, setAttempt] = useState(0);
+  const [state, action, pending] = useActionState(async (previous: ActionState, formData: FormData) => {
+    const next = await requestPasswordResetAction(previous, formData);
+    setAttempt((count) => count + 1);
+    return next;
+  }, idleState);
 
   return (
     <div className="rounded-lg border border-border bg-card p-6 text-card-foreground">
@@ -42,6 +50,8 @@ export default function ForgotPasswordForm({ loginUrl }: { loginUrl: string }) {
             />
             {state.fieldErrors?.email ? <p className="mt-1 text-xs text-destructive">{state.fieldErrors.email}</p> : null}
           </div>
+
+          {turnstile ? <TurnstileWidget key={attempt} action={TURNSTILE_RESET_ACTION} /> : null}
 
           {state.error ? (
             <p role="alert" className="text-sm text-destructive">

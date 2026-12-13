@@ -9,6 +9,8 @@ import { RESET_TTL_MINUTES, createToken } from "@/lib/auth/invite-token";
 import { accountLink, signInLink } from "@/lib/auth/links";
 import { limit } from "@/lib/cache/ratelimit";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
+import { TURNSTILE_FIELD, TURNSTILE_RESET_ACTION } from "@/lib/security/turnstile";
+import { checkTurnstile, turnstileEnabled } from "@/lib/security/turnstile-check";
 import { repos, withTx } from "@/lib/data";
 import { sendAccountEmail } from "@/lib/email/account-mail";
 import { passwordReset } from "@/lib/email/templates";
@@ -35,6 +37,10 @@ export async function requestPasswordResetAction(_previous: ActionState, formDat
   // An unknown IP (no TRUSTED_PROXY_HOPS) fails open here too, matching the
   // R22 pattern elsewhere: this form has its own per-email limit as a backstop.
   if (ip !== UNKNOWN_IP && !(await limit("reset:ip", ip)).ok) return fail("Too many attempts. Try again later.");
+  // Before the per-email limit and the lookup, so a bot spends neither.
+  if (turnstileEnabled() && !(await checkTurnstile(formData.get(TURNSTILE_FIELD), TURNSTILE_RESET_ACTION)).ok) {
+    return fail("Finish the security check, then try again.");
+  }
   if (!(await limit("reset:email", email)).ok) return done(GENERIC);
 
   const user = await repos.users.findRefByEmail(email);

@@ -296,6 +296,14 @@ rotated independently, at different costs:
 - `INTERNAL_SIGNING_SECRET`: used for internal HMACs (e.g. the contact form's
   IP hash). Rotating it just means IP hashes from before the rotation no
   longer match hashes computed after — low-stakes, rotate whenever.
+- `TURNSTILE_SECRET`: rotate in the Cloudflare dashboard (Turnstile > widget >
+  Settings), then update Vercel. Until both match, `/api/contact` rejects
+  every submission (fails closed, visitors fall back to email/WhatsApp) and
+  admin sign-in and password reset reject every attempt. If that locks you
+  out, remove `TURNSTILE_SECRET` from Vercel and redeploy: unset, the admin
+  forms skip the check. `TURNSTILE_HOSTNAMES` (default: the hostnames of
+  `SITE_URLS`) must list every hostname the forms are served on, production
+  only, never localhost.
 
 General rule: every secret is read once from `env` at the route/action
 boundary and passed as an explicit parameter into the function that uses it

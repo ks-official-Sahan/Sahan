@@ -18,7 +18,9 @@ import {
   type PasskeyOptionsResult,
   type SignInState,
 } from "@/lib/actions/auth";
+import TurnstileWidget from "@/components/security/TurnstileWidget";
 import { passkeyErrorMessage, unsupportedReason } from "@/lib/auth/passkey-browser";
+import { TURNSTILE_SIGN_IN_ACTION } from "@/lib/security/turnstile";
 
 import { usePasskeySupport, usePreparedOptions } from "./use-passkey";
 
@@ -143,12 +145,15 @@ export default function LoginForm({
   notice,
   passkeySignIn,
   rpId,
+  turnstile,
 }: {
   callbackUrl: string;
   notice: string | null;
   passkeySignIn: boolean;
   /** The passkey relying party (lib/auth/passkeys.ts), to tell whether this address can use one. */
   rpId: string;
+  /** Show the Turnstile check on the password step (on while TURNSTILE_SECRET is set). */
+  turnstile: boolean;
 }) {
   const [failures, setFailures] = useState(0);
   // A wrong answer keeps the second step open with an error: count it.
@@ -460,6 +465,9 @@ export default function LoginForm({
               </label>
               <PasswordInput id="password" name="password" autoComplete="current-password" required maxLength={1024} className="mt-1.5" />
             </div>
+
+            {/* Keyed on each result: a Turnstile token is single-use. */}
+            {turnstile ? <TurnstileWidget key={first.at ?? 0} action={TURNSTILE_SIGN_IN_ACTION} /> : null}
 
             <ErrorText error={state.error} />
 
