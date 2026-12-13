@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { startTransition, useActionState } from "react";
 import type { InquiryEmailEventRow as InquiryEmailEvent, InquiryRow as Inquiry } from "@/lib/data/inquiries";
 
 import { changeInquiryStatus, addInquiryNote } from "@/lib/actions/leads";
@@ -75,17 +75,21 @@ export function LeadDetail({ inquiry }: LeadDetailProps) {
         <div className={cardClass}>
           <div className="space-y-3">
             <div>
-              <div className="mb-2 text-sm font-semibold text-muted-foreground">Status</div>
+              <label htmlFor="lead-status" className="mb-2 block text-sm font-semibold text-muted-foreground">
+                Status
+              </label>
               <form action={statusAction} className="flex gap-2">
                 <input type="hidden" name="inquiryId" value={inquiry.id} />
                 <select
+                  id="lead-status"
                   name="status"
                   defaultValue={inquiry.status}
                   onChange={(e) => {
                     const formData = new FormData();
                     formData.set("inquiryId", inquiry.id);
                     formData.set("status", e.target.value);
-                    statusAction(formData);
+                    // An action dispatched outside a form submit must run in a transition.
+                    startTransition(() => statusAction(formData));
                   }}
                   className={`${fieldClass} h-9 flex-1`}
                 >
@@ -95,7 +99,9 @@ export function LeadDetail({ inquiry }: LeadDetailProps) {
                   <option value="SPAM">Spam</option>
                 </select>
               </form>
-              {statusState.error && <p className="mt-1 text-xs text-destructive">{statusState.error}</p>}
+              <p role="status" className={`mt-1 text-xs ${statusState.error ? "text-destructive" : "text-muted-foreground"}`}>
+                {statusState.error ?? statusState.message}
+              </p>
             </div>
             <div>
               <div className="mb-2 text-sm font-semibold text-muted-foreground">Spam Score</div>

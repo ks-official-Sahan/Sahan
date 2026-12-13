@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/admin/audit";
@@ -59,6 +60,9 @@ export async function changeInquiryStatus(
       );
     });
 
+    // The list shows the status too; the detail page re-renders with the result.
+    revalidatePath(LEADS_PATH);
+    revalidatePath(`${LEADS_PATH}/${inquiry.id}`);
     return done("Status updated.");
   } catch (error) {
     log.error("Failed to update inquiry status", { error: errorMessage(error) });
@@ -108,6 +112,7 @@ export async function addInquiryNote(
       );
     });
 
+    revalidatePath(`${LEADS_PATH}/${inquiry.id}`);
     return done("Note saved.");
   } catch (error) {
     log.error("Failed to add inquiry note", { error: errorMessage(error) });
