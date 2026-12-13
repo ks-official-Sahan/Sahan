@@ -331,5 +331,9 @@ export const can = (matrix: Matrix, role: RoleName, permission: Permission): boo
 export const defaultMatrix = (): Matrix => defaultMatrixGeneric(authKit);
 export const matrixFromRows = (rows: readonly PermissionRow[]): Matrix => matrixFromRowsGeneric(authKit, rows);
 export const matrixToRows = (matrix: Matrix) => matrixToRowsGeneric(authKit, matrix);
-export const diffMatrix = (before: Matrix, after: Matrix) => diffMatrixGeneric(authKit, before, after);
-export const validateMatrix = (matrix: Matrix): MatrixCheck => validateMatrixGeneric(authKit, matrix);
+// `roles` is the live list (roles table): authKit.roles holds only the built-in
+// roles, so without it a custom role's cells are never diffed or validated.
+export const diffMatrix = (before: Matrix, after: Matrix, roles: readonly RoleName[] = authKit.roles) =>
+  diffMatrixGeneric({ ...authKit, roles }, before, after);
+export const validateMatrix = (matrix: Matrix, roles: readonly RoleName[] = authKit.roles): MatrixCheck =>
+  validateMatrixGeneric({ ...authKit, roles }, matrix);

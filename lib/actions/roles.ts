@@ -75,10 +75,10 @@ export async function saveMatrix(_previous: ActionState, formData: FormData): Pr
   };
   const next: Matrix = Object.fromEntries(catalog.names.map((role) => [role, nextFor(role)]));
 
-  const valid = validateMatrix(next);
+  const valid = validateMatrix(next, catalog.names);
   if (!valid.ok) return fail(valid.error);
 
-  const changes = diffMatrix(before, next);
+  const changes = diffMatrix(before, next, catalog.names);
   if (changes.length === 0) return done("No changes to save.");
 
   const snapshot = (matrix: Matrix) => Object.fromEntries(editable.map((role) => [role, [...(matrix[role] ?? [])].sort()]));
