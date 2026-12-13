@@ -46,6 +46,9 @@ interface SectionSpec {
 // behind a Suspense boundary instead of holding up the rest of the page.
 // Design: docs/plan/admin-cms-adr.md, Step 16.
 export default async function SettingsPage() {
+  // headers() starts before the first await: a Server Action's re-render can
+  // outlive its response, and a request API first called after that throws.
+  const headersPromise = headers();
   const user = await requireUser();
 
   const canManageSettings = hasPermission(user, "manageSettings");
@@ -66,7 +69,7 @@ export default async function SettingsPage() {
     canConfigureChatbot ? getSetting("chatbot.config") : Promise.resolve(null),
     canManageSettings ? getSetting("email.routing") : Promise.resolve(null),
     canManageSettings ? getSetting("ai.context") : Promise.resolve(null),
-    headers(),
+    headersPromise,
     canManageAllowlist ? getKnownIps() : Promise.resolve([]),
     canSwitchPasskeySignIn ? getSetting("security.passkeySignIn") : Promise.resolve(null),
   ]);

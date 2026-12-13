@@ -29,6 +29,9 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ callbackUrl?: string; reason?: string; notice?: string }>;
 }) {
+  // headers() starts before the first await: a sign-in action's re-render can
+  // outlive its response, and a request API first called after that throws.
+  const rpId = requestRelyingParty();
   const { callbackUrl, reason, notice } = await searchParams;
   const target = safeCallbackUrl(callbackUrl);
 
@@ -45,7 +48,7 @@ export default async function LoginPage({
       callbackUrl={target}
       notice={Object.hasOwn(NOTICES, key) ? NOTICES[key] : null}
       passkeySignIn={await passkeySignInEnabled()}
-      rpId={await requestRelyingParty()}
+      rpId={await rpId}
       turnstile={turnstileEnabled()}
     />
   );
