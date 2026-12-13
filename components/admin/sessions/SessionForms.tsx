@@ -5,7 +5,7 @@ import { forceLogoutEveryone, forceLogoutUser, revokeSessionAction } from "@/lib
 
 export function RevokeSessionForm({ sessionId }: { sessionId: string }) {
   return (
-    <ActionForm action={revokeSessionAction} showMessage={false}>
+    <ActionForm action={revokeSessionAction} showMessage={false} removesItself>
       <input type="hidden" name="sessionId" value={sessionId} />
       <SubmitButton variant="smallDanger" pendingLabel="Ending...">
         End session

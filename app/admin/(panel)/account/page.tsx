@@ -29,6 +29,9 @@ export const metadata: Metadata = { title: "Account" };
 const clock = () => Date.now();
 
 export default async function AccountPage() {
+  // headers() starts before the first await: a Server Action's re-render can
+  // outlive its response, and a request API first called after that throws.
+  const rpId = requestRelyingParty();
   // A user who must change their password, or set up a strong factor, lands here, so this page lets them in.
   const user = await requireUser({ allowPasswordChange: true, allowMfaSetup: true });
 
@@ -116,7 +119,7 @@ export default async function AccountPage() {
         <p className="mb-4 mt-1 text-sm text-muted-foreground">
           Stronger than an emailed code. With one of these set up, signing in asks for it after your password.
         </p>
-        <SecurityFactors totp={factors?.totp ?? false} passkeys={passkeyViews} recoveryCodesLeft={factors?.recoveryCodesLeft ?? 0} rpId={await requestRelyingParty()} rpIds={PASSKEY_RP_IDS} />
+        <SecurityFactors totp={factors?.totp ?? false} passkeys={passkeyViews} recoveryCodesLeft={factors?.recoveryCodesLeft ?? 0} rpId={await rpId} rpIds={PASSKEY_RP_IDS} />
       </section>
 
       <section className={cardClass} aria-labelledby="mfa-heading">
@@ -139,7 +142,8 @@ export default async function AccountPage() {
           <h2 id="sessions-heading" className="text-base font-medium">
             Your sessions
           </h2>
-          {others.length > 0 ? <EndOtherSessionsButton /> : null}
+          {/* Kept mounted with none left: unmounting it with its own result drops the toast. */}
+          <EndOtherSessionsButton disabled={others.length === 0} />
         </div>
         <ul className="divide-y divide-border">
           {sessions.map((session) => (

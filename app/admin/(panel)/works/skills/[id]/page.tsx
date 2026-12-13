@@ -165,7 +165,7 @@ export default async function EditSkillGroupPage({ params }: { params: Promise<{
                       {skill.published ? "Unpublish" : "Publish"}
                     </SubmitButton>
                   </ActionForm>
-                  <ActionForm action={deleteSkillAction}>
+                  <ActionForm action={deleteSkillAction} removesItself>
                     <input type="hidden" name="id" value={skill.id} />
                     <ConfirmSubmitButton
                       variant="smallDanger"

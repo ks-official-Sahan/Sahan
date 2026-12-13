@@ -102,7 +102,7 @@ function MonitorItem({ monitor, canWrite, productId }: { monitor: MonitorRow; ca
               <MonitorForm productId={productId} defaults={monitorDefaults(monitor)} action={updateMonitorAction} submitLabel="Save Monitor" />
             </div>
           </details>
-          <ActionForm action={deleteMonitorAction} showMessage={true}>
+          <ActionForm action={deleteMonitorAction} removesItself>
             <input type="hidden" name="id" value={monitor.id} />
             <ConfirmSubmitButton variant="smallDanger" confirmMessage={`Delete the Monitor "${monitor.name}" and its history?`} pendingLabel="Deleting...">
               Delete
@@ -160,7 +160,7 @@ export function MonitoringList({
                     <ProductForm action={updateProductAction} works={works} product={product} submitLabel="Save Product" />
                   </div>
                 </details>
-                <ActionForm action={deleteProductAction} showMessage={true}>
+                <ActionForm action={deleteProductAction} removesItself>
                   <input type="hidden" name="id" value={product.id} />
                   <ConfirmSubmitButton variant="smallDanger" confirmMessage={`Delete "${product.name}" and all its Monitors and history?`} pendingLabel="Deleting...">
                     Delete Product

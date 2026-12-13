@@ -150,7 +150,7 @@ export default async function EditServiceGroupPage({ params }: { params: Promise
                       {service.published ? "Unpublish" : "Publish"}
                     </SubmitButton>
                   </ActionForm>
-                  <ActionForm action={deleteServiceAction}>
+                  <ActionForm action={deleteServiceAction} removesItself>
                     <input type="hidden" name="id" value={service.id} />
                     <ConfirmSubmitButton
                       variant="smallDanger"

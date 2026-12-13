@@ -76,7 +76,7 @@ export function EndpointActions({ id, active, url }: { id: string; active: boole
         </ConfirmSubmitButton>
         <SecretReveal />
       </ActionForm>
-      <ActionForm action={deleteWebhookAction} showMessage={false}>
+      <ActionForm action={deleteWebhookAction} showMessage={false} removesItself>
         <Hidden id={id} />
         <ConfirmSubmitButton variant="smallDanger" pendingLabel="Deleting..." confirmMessage={`Delete the endpoint ${url} and its delivery history?`}>
           Delete

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useActionState, useContext, useEffect, useRef, type MouseEvent, type ChangeEvent, type ReactNode } from "react";
+import { createContext, useActionState, useContext, useEffect, useId, useRef, type MouseEvent, type ChangeEvent, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 
 import { idleState, type ActionState } from "@/lib/actions/state";
@@ -38,11 +38,17 @@ const FormState = createContext<ActionState>(idleState);
 /** The result of the surrounding ActionForm, for parts that depend on it. */
 export const useActionResult = () => useContext(FormState);
 
+function announce(state: ActionState) {
+  if (state.message) toast.success(state.message);
+  if (state.error) toast.error(state.error);
+}
+
 export default function ActionForm({
   action,
   children,
   className,
   showMessage = true,
+  removesItself = false,
   onResult,
 }: {
   /** Pass the Server Function itself, so the form still posts without JavaScript. */
@@ -50,17 +56,31 @@ export default function ActionForm({
   children: ReactNode;
   className?: string;
   showMessage?: boolean;
+  /**
+   * A row's own delete or end button: success removes the row, which unmounts
+   * this form in the same render as the result, before the effect below runs.
+   * So the toast fires inside the action instead. Costs the no-JS post.
+   */
+  removesItself?: boolean;
   /** Called with each new result, for a parent that reacts to it (a second step). */
   onResult?: (state: ActionState) => void;
 }) {
   const form = useRef<HTMLFormElement>(null);
   const submitted = useRef<FormData | null>(null);
 
-  const [state, formAction] = useActionState<ActionState, FormData>(action, idleState);
+  const [state, formAction] = useActionState<ActionState, FormData>(
+    removesItself
+      ? async (previous, formData) => {
+          const result = await action(previous, formData);
+          announce(result);
+          return result;
+        }
+      : action,
+    idleState
+  );
 
   useEffect(() => {
-    if (state.message) toast.success(state.message);
-    if (state.error) toast.error(state.error);
+    if (!removesItself) announce(state);
     if (state !== idleState) onResult?.(state);
 
     // React clears the form once the action ends. After a failure, put the typed
@@ -170,7 +190,8 @@ interface FieldProps {
 export function Field({ label, name, hint, multiline, className, defaultValue, value, onChange, ...input }: FieldProps) {
   const state = useActionResult();
   const message = state.fieldErrors?.[name];
-  const id = `f-${name}`;
+  // Unique per instance: two forms on one page can share a field name (email).
+  const id = `f-${name}-${useId()}`;
   const describedBy = [hint ? `${id}-hint` : null, message ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
   const valueProps =
     value !== undefined

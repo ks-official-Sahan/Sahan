@@ -64,7 +64,7 @@ export default function RolesManager({ roles, superRole }: { roles: RoleRow[]; s
                       </button>
                     ) : null}
                     {role.editable && !role.system && role.users === 0 ? (
-                      <ActionForm action={deleteRoleAction} showMessage={false}>
+                      <ActionForm action={deleteRoleAction} showMessage={false} removesItself>
                         <input type="hidden" name="role" value={role.name} />
                         <ConfirmSubmitButton variant="smallDanger" pendingLabel="Deleting..." confirmMessage={`Delete the ${role.label} role? Open invitations for it are cancelled.`}>
                           Delete

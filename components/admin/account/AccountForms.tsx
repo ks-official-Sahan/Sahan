@@ -134,7 +134,7 @@ export function MfaFlow({ enabled, email }: { enabled: boolean; email: string })
 
 export function EndSessionButton({ sessionId }: { sessionId: string }) {
   return (
-    <ActionForm action={revokeMySession} showMessage={false}>
+    <ActionForm action={revokeMySession} showMessage={false} removesItself>
       <input type="hidden" name="sessionId" value={sessionId} />
       <SubmitButton variant="smallDanger" pendingLabel="Ending...">
         Sign out
@@ -143,10 +143,10 @@ export function EndSessionButton({ sessionId }: { sessionId: string }) {
   );
 }
 
-export function EndOtherSessionsButton() {
+export function EndOtherSessionsButton({ disabled = false }: { disabled?: boolean }) {
   return (
     <ActionForm action={revokeOtherSessions} showMessage={false}>
-      <SubmitButton variant="smallDanger" pendingLabel="Ending...">
+      <SubmitButton variant="smallDanger" pendingLabel="Ending..." disabled={disabled}>
         Sign out all other sessions
       </SubmitButton>
     </ActionForm>
