@@ -18,6 +18,9 @@ const nextConfig: NextConfig = {
   // cacheLife/cacheTag replace the revalidate segment config and
   // unstable_cache (lib/cache/cached.ts).
   cacheComponents: true,
+  // Kept off until it is adopted on purpose: it changes what every <Link>
+  // prefetches (node_modules/next/dist/docs/app/guides/adopting-partial-prefetching.md).
+  partialPrefetching: false,
   poweredByHeader: false,
   // Gzip in `next start` only. In dev it buys nothing on localhost, and its
   // per-response gzip stream is what raises MaxListenersExceededWarning [Gzip]
