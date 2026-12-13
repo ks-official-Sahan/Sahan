@@ -15,6 +15,11 @@ const JOBS = [
     description: "Deletes expired and revoked sessions, and expired invite/reset tokens and MFA challenges.",
   },
   {
+    id: "sign-in-links",
+    label: "Renew sign-in links",
+    description: "Emails a fresh sign-in link to active users whose last one expires within 3 days.",
+  },
+  {
     id: "audit-prune",
     label: "Prune audit log",
     description: "Deletes audit rows older than the retention period. Needs the settings permission.",

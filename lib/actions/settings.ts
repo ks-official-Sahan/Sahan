@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { authorizeAction } from "@/lib/actions/guard";
 import { done, fail, fieldErrorsFrom, type ActionState } from "@/lib/actions/state";
 import { blogPublishJob, housekeepingPruneJob, sessionCleanupJob } from "@/lib/cron/jobs";
+import { signInLinkRenewJob } from "@/lib/cron/sign-in-links";
 import { auditSafe } from "@/lib/admin/audit";
 import { hasPermission } from "@/lib/auth/dal";
 import { SUPER_ROLE, type Permission } from "@/lib/auth/permissions";
@@ -249,7 +250,7 @@ export async function clearCacheAction(_previous: ActionState, _formData: FormDa
   return done("Cache cleared.");
 }
 
-const CRON_JOBS = ["blog-publish", "session-cleanup", "audit-prune"] as const;
+const CRON_JOBS = ["blog-publish", "session-cleanup", "sign-in-links", "audit-prune"] as const;
 type CronJobName = (typeof CRON_JOBS)[number];
 
 function isCronJobName(value: string): value is CronJobName {
@@ -257,8 +258,8 @@ function isCronJobName(value: string): value is CronJobName {
 }
 
 /**
- * Runs one cron job on demand from the settings screen. blog-publish and
- * session-cleanup need manageCron (MANAGER holds this by default);
+ * Runs one cron job on demand from the settings screen. blog-publish,
+ * session-cleanup and sign-in-links need manageCron (MANAGER holds this by default);
  * audit-prune deletes audit rows and needs manageSettings as well (DEVELOPER only).
  */
 export async function runCronJobAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
@@ -270,7 +271,13 @@ export async function runCronJobAction(_previous: ActionState, formData: FormDat
   if (job === "audit-prune" && !hasPermission(authz.user, "manageSettings")) return fail("You do not have permission to do that.");
 
   const result =
-    job === "blog-publish" ? await blogPublishJob() : job === "session-cleanup" ? await sessionCleanupJob() : await housekeepingPruneJob();
+    job === "blog-publish"
+      ? await blogPublishJob()
+      : job === "session-cleanup"
+        ? await sessionCleanupJob()
+        : job === "sign-in-links"
+          ? await signInLinkRenewJob()
+          : await housekeepingPruneJob();
 
   if (result.error) return fail(`${job} failed: ${result.error}`);
 
@@ -284,6 +291,7 @@ export async function runCronJobAction(_previous: ActionState, formData: FormDat
   });
 
   revalidatePath(ADMIN_SETTINGS_PATH);
+  if ("sent" in result) return done(`${job} ran: ${result.sent} sign-in link(s) emailed.`);
   const count = "published" in result ? result.published : "deleted" in result ? result.deleted : 0;
   return done(`${job} ran: ${count} row(s) affected.`);
 }

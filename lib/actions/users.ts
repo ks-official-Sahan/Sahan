@@ -20,6 +20,7 @@ import { limit } from "@/lib/cache/ratelimit";
 import { repos, withTx } from "@/lib/data";
 import { sendAccountEmail } from "@/lib/email/account-mail";
 import { invite, passwordReset, signInLinkMail } from "@/lib/email/templates";
+import { recordSignInLinkGiven } from "@/lib/cron/sign-in-links";
 import { getEnv } from "@/lib/env";
 import type { UserRef } from "@/lib/data/users";
 import { log } from "@/lib/log";
@@ -569,6 +570,7 @@ export async function sendUserSignInLink(_previous: ActionState, formData: FormD
     actor: access.user,
   });
   if (!sent.ok) return fail("The sign-in link could not be emailed. Check the email settings and try again.");
+  await recordSignInLinkGiven(target.id, link);
   // Link already emailed; an audit write failure must not report that as a failed send.
   await auditSafe({
     action: "auth.sign_in_link.sent",

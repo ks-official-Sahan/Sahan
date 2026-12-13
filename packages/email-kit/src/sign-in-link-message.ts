@@ -11,20 +11,27 @@ export function signInLinkMessage(input: {
   /** Already formatted, for example "27 Oct 2026, 12:00 UTC". */
   validUntil: string;
   copy?: boolean;
+  /** Sent automatically because the previous link is about to expire. */
+  renewal?: boolean;
 }): Rendered {
   const name = input.name?.trim() ? oneLine(input.name) : "there";
+  const brand = oneLine(input.brand, 80);
   return renderEmail(
-    `Your sign-in link for the ${oneLine(input.brand, 80)} admin`,
+    input.renewal ? `Your new sign-in link for the ${brand} admin` : `Your sign-in link for the ${brand} admin`,
     {
       preheader: "Opens the sign-in page. Your password is still needed.",
-      heading: "Your sign-in link",
+      heading: input.renewal ? "Your new sign-in link" : "Your sign-in link",
       paragraphs: [
-        `Hi ${name}, use this link to open the sign-in page on a new device or browser.`,
+        input.renewal
+          ? `Hi ${name}, your last sign-in link expires soon, so here is a new one. Use it to open the sign-in page on a new device or browser.`
+          : `Hi ${name}, use this link to open the sign-in page on a new device or browser.`,
         "It does not sign you in. Your password is still needed, and a second factor when you have one turned on.",
         `The link works until ${oneLine(input.validUntil, 80)}.`,
       ],
       button: { label: "Open the sign-in page", url: input.url },
-      footnote: "If you did not ask for this, you can ignore this email.",
+      footnote: input.renewal
+        ? "New links are sent automatically while you keep signing in. After a long break they stop; ask an administrator for one."
+        : "If you did not ask for this, you can ignore this email.",
     },
     { brand: input.brand, copy: input.copy },
   );

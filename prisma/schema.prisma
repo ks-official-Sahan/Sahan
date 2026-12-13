@@ -97,6 +97,9 @@ model User {
   masked             Boolean   @default(false)
   passwordChangedAt  DateTime  @default(now())
   lastLoginAt        DateTime?
+  // When this account was last given a sign-in link (emailed or copied by the
+  // owner). Starts the automatic renewal clock (lib/cron/sign-in-links.ts).
+  signInLinkSentAt   DateTime  @default(now())
   disabledAt         DateTime?
   createdById        String?
   createdAt          DateTime  @default(now())

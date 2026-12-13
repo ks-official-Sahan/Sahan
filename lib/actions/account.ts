@@ -18,6 +18,7 @@ import { invalidateSessionState, invalidateUserSessionState, revokeSession, revo
 import { createToken, RESET_TTL_MINUTES } from "@/lib/auth/invite-token";
 import { acceptedSignInLink, emailLink } from "@/lib/auth/links";
 import { limit } from "@/lib/cache/ratelimit";
+import { recordSignInLinkGiven } from "@/lib/cron/sign-in-links";
 import { repos, withTx } from "@/lib/data";
 import { formatDateTime } from "@/lib/admin/format";
 import { sendEmail } from "@/lib/email";
@@ -362,6 +363,18 @@ export async function revokeOtherSessions(_previous: ActionState, _formData: For
   );
 }
 
+/**
+ * Called when the signed-in user copies their own sign-in link on Account, so
+ * the automatic renewal clock starts from that link. Bookkeeping only: no
+ * audit row, nothing reported back.
+ */
+export async function noteMySignInLinkCopied(raw: string): Promise<void> {
+  const access = await authorizeAction(null, OPTIONS);
+  if (!access.ok || typeof raw !== "string" || raw.length > 2048) return;
+  const link = await acceptedSignInLink(raw);
+  if (link?.expiresAt) await recordSignInLinkGiven(access.user.id, link);
+}
+
 export async function sendMySignInLink(_previous: ActionState, formData: FormData): Promise<ActionState> {
   const access = await authorizeAction(null, OPTIONS);
   if (!access.ok) return fail(access.error);
@@ -376,6 +389,7 @@ export async function sendMySignInLink(_previous: ActionState, formData: FormDat
     actor: access.user,
   });
   if (!sent.ok) return fail("The sign-in link could not be emailed. Check the email settings and try again.");
+  await recordSignInLinkGiven(access.user.id, link);
   await auditSafe({
     action: "auth.sign_in_link.sent",
     actor: access.user,

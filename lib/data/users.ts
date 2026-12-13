@@ -108,6 +108,19 @@ export interface UserRepo {
   search(query: UserQuery): Promise<UserPage>;
   /** People with at least one live session, for the force-logout list. */
   listWithLiveSessions(now: Date): Promise<UserRef[]>;
+  /**
+   * Enabled accounts whose last sign-in link was given at or before
+   * `sentBefore` and who signed in (or, never having signed in, were created)
+   * at or after `activeSince`. Oldest link first, at most `limit`.
+   */
+  listDueForSignInLink(input: { sentBefore: Date; activeSince: Date; limit: number }): Promise<Array<UserRef & { signInLinkSentAt: Date }>>;
+  /**
+   * Moves signInLinkSentAt from `from` to `to`, only while it still equals
+   * `from` (compare-and-swap). False when another run got there first.
+   */
+  swapSignInLinkSentAt(id: string, from: Date, to: Date): Promise<boolean>;
+  /** Moves signInLinkSentAt forward to `to`; never back, so an older link cannot delay a renewal. */
+  advanceSignInLinkSentAt(id: string, to: Date): Promise<void>;
   count(): Promise<number>;
   countActiveDevelopers(): Promise<number>;
   /** Every account holding `role` with its own mask flag: a handful of rows. */

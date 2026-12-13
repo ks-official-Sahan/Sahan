@@ -169,10 +169,10 @@ export function passwordReset(
 }
 
 export function signInLinkMail(
-  input: { name?: string | null; url: string; validUntil: string },
+  input: { name?: string | null; url: string; validUntil: string; renewal?: boolean },
   options: CopyOption = {},
 ): Rendered {
-  return signInLinkMessage({ brand, name: input.name, url: input.url, validUntil: input.validUntil, copy: options.copy });
+  return signInLinkMessage({ brand, name: input.name, url: input.url, validUntil: input.validUntil, renewal: input.renewal, copy: options.copy });
 }
 
 export function contactNotify(input: {

@@ -13,7 +13,7 @@ import { fieldClass } from "./styles";
  * A value to copy (a one-time link): read-only, selected on focus so it can
  * be copied by hand too, with a Copy button. `autoCopy` tries the clipboard
  * as soon as the value arrives; browsers that refuse a copy outside a click
- * still have the button.
+ * still have the button. `onCopied` runs after a copy from the button.
  */
 export default function CopyField({
   value,
@@ -21,12 +21,14 @@ export default function CopyField({
   hint,
   autoCopy = false,
   className,
+  onCopied,
 }: {
   value: string;
   label: string;
   hint?: string;
   autoCopy?: boolean;
   className?: string;
+  onCopied?: () => unknown;
 }) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -37,6 +39,7 @@ export default function CopyField({
     if (await copyText(value)) {
       setCopiedValue(value);
       if (!quiet) toast.success("Copied.");
+      void Promise.resolve(onCopied?.()).catch(() => undefined);
       return;
     }
     inputRef.current?.select();

@@ -37,7 +37,8 @@ const OUTSIDE_SCHEMA = new Set([
   "NODE_ENV",
   "MIGRATE_ON_BUILD",
 ]);
-const OUTSIDE_SCHEMA_PATTERN = /^(BACKUP_|MEDIA_ACCOUNT_\d+_|NEON_)/;
+// QSTASH_* are read only by scripts/qstash-schedules.mjs at build time.
+const OUTSIDE_SCHEMA_PATTERN = /^(BACKUP_|MEDIA_ACCOUNT_\d+_|NEON_|QSTASH_)/;
 
 function namesFromEnvTs(): Set<string> {
   const source = readFileSync(`${root}lib/env.ts`, "utf8");

@@ -77,6 +77,20 @@ at most 90) and cannot be revoked one by one: rotating
 `ADMIN_LOGIN_UNLOCK_SECRET` (or `AUTH_SECRET`) ends every link at once.
 The new-inquiry email's "Open in the admin" button is a sign-in link too.
 
+**Automatic renewal.** Each account's last link time (`users.signInLinkSentAt`)
+is set when an admin emails it a link, when its owner emails or copies their
+own link on Account, and on account creation. The daily
+`/api/cron/sign-in-links` job (also **Settings → Renew sign-in links**)
+emails a fresh link once the last one is 3 days from expiry, to enabled
+accounts that signed in (or, never signed in, were created) within 60 days;
+dormant accounts get nothing until someone sends one by hand. At most 50
+emails per run, oldest link first; each account is claimed before its email
+goes out, so a retried or overlapping run never sends twice, and a failed
+send is retried the next day. Renewals have no CC copy and are audited as
+`auth.sign_in_link.renewed`. Off while the hidden-login gate is off. A link
+copied from **Users → Sign-in link** is not tied to anyone, so it does not
+reset a teammate's clock.
+
 Emailed and copied account links are short as well: `/a/<token>` for
 invitations and password resets, `/e/<token>` for email-change
 confirmations. Each redirects to its page (`/admin/set-password`,
@@ -343,10 +357,9 @@ with access leaves:
 Set every `.env.example` variable marked `(admin)` in the Vercel project's
 Environment Variables, scoped to Production (and Preview if you want a
 working admin panel on preview deployments — set `ADMIN_ALLOWED_ORIGINS` to
-include the preview domain pattern if so). `vercel.json` already declares the
-daily cron schedules for `/api/cron/{blog-publish,session-cleanup,audit-prune}`;
-Vercel calls them with `Authorization: Bearer ${CRON_SECRET}` automatically
-once the env var is set — nothing else to configure.
+include the preview domain pattern if so). Scheduled jobs run on Upstash
+QStash, not Vercel Cron (see "Schedule the run" below): `vercel.json` has no
+`crons`, so nothing runs twice.
 
 If you're behind Vercel, `clientIp()` reads Vercel's own forwarded-IP header
 and needs no extra configuration. Behind any other reverse proxy (a
@@ -414,15 +427,22 @@ change sends one email to `RESEND_RECIPIENT_EMAILS`.
 
 ### Schedule the run (Upstash QStash)
 
-The runner is triggered by `GET` or `POST /api/cron/monitors`. The Hobby plan
-allows only daily Vercel Cron, so schedule it with Upstash QStash instead:
+Every `/api/cron/*` route (monitors every 5 minutes; blog-publish,
+session-cleanup, audit-prune, sign-in-links and backup daily from 02:00 UTC)
+is triggered by an Upstash QStash schedule, by `GET` or `POST`, with
+`Authorization: Bearer <CRON_SECRET>` forwarded. Schedules sync themselves: with
+`QSTASH_TOKEN` set on Vercel (Production), every production build ends by
+running `scripts/qstash-schedules.mjs`, which upserts the six schedules under
+fixed ids (`sahan-*`) and deletes any other schedule aimed at this site's
+`/api/cron/*` (a hand-made one, or a job dropped from the list). A rotated
+`CRON_SECRET` reaches QStash on the next deploy. A sync failure only warns;
+the build still ships and the previous schedules keep running. To sync
+without deploying: `QSTASH_TOKEN=<token> pnpm qstash:schedules`.
 
-1. Open the Upstash console, then **Schedules**, then **Create schedule**.
-2. Cron expression: `*/5 * * * *`
-3. Destination URL: `https://sahansachintha.vercel.app/api/cron/monitors`
-4. Add a header: `Upstash-Forward-Authorization` with the value
-   `Bearer <CRON_SECRET>` (the same value as the `CRON_SECRET` environment
-   variable on Vercel).
+Destination is the first `SITE_URLS` entry, else Vercel's
+`VERCEL_PROJECT_PRODUCTION_URL`; https only. `QSTASH_URL` picks a regional
+endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 6 of 10
+schedules, about 293 of 1,000 messages a day.
 
 A run that finds another run in progress answers `200 {"skipped": true}`, so
 QStash does not retry it. Old data is pruned by the daily housekeeping cron:

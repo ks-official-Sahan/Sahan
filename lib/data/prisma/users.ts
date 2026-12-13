@@ -177,6 +177,27 @@ export function userRepo(client: DbClient): UserRepo {
     maskFlags(role) {
       return client.user.findMany({ where: { role }, select: { id: true, masked: true } });
     },
+    async listDueForSignInLink({ sentBefore, activeSince, limit }) {
+      // shortcut: no index on signInLinkSentAt; the admin team is a handful of rows read once a day. Add one past ~10k users.
+      const rows = await client.user.findMany({
+        where: {
+          disabledAt: null,
+          signInLinkSentAt: { lte: sentBefore },
+          OR: [{ lastLoginAt: { gte: activeSince } }, { lastLoginAt: null, createdAt: { gte: activeSince } }],
+        },
+        orderBy: [{ signInLinkSentAt: "asc" }, { id: "asc" }],
+        take: limit,
+        select: { ...ref, signInLinkSentAt: true },
+      });
+      return rows.map(asRole);
+    },
+    async swapSignInLinkSentAt(id, from, to) {
+      const { count } = await client.user.updateMany({ where: { id, signInLinkSentAt: from }, data: { signInLinkSentAt: to } });
+      return count === 1;
+    },
+    async advanceSignInLinkSentAt(id, to) {
+      await client.user.updateMany({ where: { id, signInLinkSentAt: { lt: to } }, data: { signInLinkSentAt: to } });
+    },
     count() {
       return client.user.count();
     },
