@@ -465,25 +465,28 @@ async function AnalyticsPanel({ analytics, range }: { analytics: Promise<SiteAna
         <>
           <div className="mt-6">
             <TrendChartLazy days={site.days} series={TRAFFIC_SERIES} />
-            <table className="sr-only">
-              <caption>Daily visitors and page views for the last {range} days</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Day</th>
-                  <th scope="col">Visitors</th>
-                  <th scope="col">Page views</th>
-                </tr>
-              </thead>
-              <tbody>
-                {site.days.map((day) => (
-                  <tr key={day.day}>
-                    <th scope="row">{day.day}</th>
-                    <td>{day.visitors}</td>
-                    <td>{day.views}</td>
+            {/* A table ignores width:1px and widens the page; the wrapper hides it. */}
+            <div className="sr-only">
+              <table>
+                <caption>Daily visitors and page views for the last {range} days</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Day</th>
+                    <th scope="col">Visitors</th>
+                    <th scope="col">Page views</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {site.days.map((day) => (
+                    <tr key={day.day}>
+                      <th scope="row">{day.day}</th>
+                      <td>{day.visitors}</td>
+                      <td>{day.views}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div className="mt-6 grid gap-6 s768:grid-cols-2 xl:grid-cols-4">
@@ -581,29 +584,31 @@ async function TrendPanel({ series, keys }: { series: Promise<ActivitySeries | n
         ))}
       </ul>
       <TrendChartLazy days={days} series={keys.map((key) => ({ key, ...SERIES_META[key] }))} />
-      <table className="sr-only">
-        <caption>Daily counts for the last 30 days</caption>
-        <thead>
-          <tr>
-            <th scope="col">Day</th>
-            {keys.map((key) => (
-              <th key={key} scope="col">
-                {SERIES_META[key].label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {result.days.map((day) => (
-            <tr key={day.day}>
-              <th scope="row">{day.day}</th>
+      <div className="sr-only">
+        <table>
+          <caption>Daily counts for the last 30 days</caption>
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
               {keys.map((key) => (
-                <td key={key}>{day[key]}</td>
+                <th key={key} scope="col">
+                  {SERIES_META[key].label}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {result.days.map((day) => (
+              <tr key={day.day}>
+                <th scope="row">{day.day}</th>
+                {keys.map((key) => (
+                  <td key={key}>{day[key]}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Panel>
   );
 }

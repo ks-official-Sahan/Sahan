@@ -59,18 +59,16 @@ export default function TrainingEntryForm({
         hint="0-100. Higher numbers appear first in responses."
       />
 
-      <div className="flex items-center gap-2">
+      {/* Wrapped, not id-linked: Next keeps the new and edit pages mounted together. */}
+      <label className="flex w-fit items-center gap-2 text-sm font-medium">
         <input
-          id="f-isActive"
           type="checkbox"
           name="isActive"
           defaultChecked={initial?.isActive ?? true}
           className="size-4 rounded border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
-        <label htmlFor="f-isActive" className="text-sm font-medium">
-          Active
-        </label>
-      </div>
+        Active
+      </label>
 
       <SubmitButton pendingLabel="Saving…">{submitLabel}</SubmitButton>
     </ActionForm>

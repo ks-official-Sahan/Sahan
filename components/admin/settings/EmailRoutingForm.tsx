@@ -12,9 +12,13 @@ const PROVIDERS = [
 
 function ProviderSelect({ name, label, value, hint }: { name: string; label: string; value: string | undefined; hint: string }) {
   return (
-    <label className="block space-y-1 text-sm">
-      <span className="font-medium">{label}</span>
+    // The hint sits outside the label: inside, it became part of the select's name.
+    <div className="space-y-1 text-sm">
+      <label htmlFor={name} className="block font-medium">
+        {label}
+      </label>
       <select
+        id={name}
         name={name}
         defaultValue={value ?? "default"}
         aria-describedby={`${name}-hint`}
@@ -30,7 +34,7 @@ function ProviderSelect({ name, label, value, hint }: { name: string; label: str
       <span id={`${name}-hint`} className="block text-xs text-muted-foreground">
         {hint}
       </span>
-    </label>
+    </div>
   );
 }
 
@@ -71,24 +75,25 @@ export default function EmailRoutingForm({ value, copyRecipients }: { value: Ema
       </label>
       {/* A disabled box posts nothing; keep the saved choice for when EMAIL_CC is set. */}
       {copyRecipients === 0 && value.authCopyEnabled !== false ? <input type="hidden" name="authCopyEnabled" value="on" /> : null}
-      <label className="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          name="authCopyEnabled"
-          defaultChecked={value.authCopyEnabled !== false}
-          disabled={copyRecipients === 0}
-          aria-describedby="auth-copy-hint"
-          className="mt-0.5 size-4 rounded border-input"
-        />
-        <span>
+      {/* The hint sits outside the label: inside, it became part of the checkbox's name. */}
+      <div>
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="authCopyEnabled"
+            defaultChecked={value.authCopyEnabled !== false}
+            disabled={copyRecipients === 0}
+            aria-describedby="auth-copy-hint"
+            className="mt-0.5 size-4 rounded border-input"
+          />
           Copy account emails (invitations, new accounts, password resets) to EMAIL_CC
-          <span id="auth-copy-hint" className="block text-xs text-muted-foreground">
-            {copyRecipients === 0
-              ? "Set EMAIL_CC to one or more addresses to use this."
-              : `Goes to ${copyRecipients} address${copyRecipients === 1 ? "" : "es"}. The copy never includes the link: only the recipient can use it.`}
-          </span>
+        </label>
+        <span id="auth-copy-hint" className="ml-6 mt-1 block text-xs text-muted-foreground">
+          {copyRecipients === 0
+            ? "Set EMAIL_CC to one or more addresses to use this."
+            : `Goes to ${copyRecipients} address${copyRecipients === 1 ? "" : "es"}. The copy never includes the link: only the recipient can use it.`}
         </span>
-      </label>
+      </div>
       <SubmitButton pendingLabel="Saving...">Save</SubmitButton>
     </ActionForm>
   );

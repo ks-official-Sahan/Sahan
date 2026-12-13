@@ -47,6 +47,7 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
       {/* Filters */}
       <div className="flex flex-wrap gap-2">
         <select
+          aria-label="Filter by status"
           value={status || ""}
           onChange={(e) => updateFilter("status", e.target.value)}
           className={cn(fieldClass, "w-auto")}
@@ -59,7 +60,8 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
         </select>
 
         <input
-          type="text"
+          type="search"
+          aria-label="Search leads"
           placeholder="Search..."
           defaultValue={search}
           onKeyDown={(e) => {

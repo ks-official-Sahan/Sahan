@@ -18,7 +18,7 @@ export default async function MediaPage() {
     <Container>
       <Stack gap="lg">
         <div>
-          <Text size="xl" fw={700}>Media Library</Text>
+          <Text component="h1" size="xl" fw={700}>Media Library</Text>
           <Text size="sm" c="dimmed">Search, upload and manage images and documents.</Text>
         </div>
         <MediaLibrary canUpload={hasPermission(user, "uploadMedia")} />

@@ -165,7 +165,8 @@ export default function BlogListClient({ canPublish, canDelete }: { canPublish: 
         </div>
       ) : null}
 
-      <div className="overflow-x-auto" aria-busy={isFetching}>
+      {/* relative: the sr-only header is absolute; without it the scroller cannot clip it and the page widens. */}
+      <div className="relative overflow-x-auto" aria-busy={isFetching}>
         <table className={cn(tableClass, isFetching && "opacity-70 transition-opacity")}>
           <thead>
             <tr className="border-b border-border">

@@ -133,7 +133,9 @@ export function PasswordField({
 }: Omit<PasswordInputProps, "id" | "aria-invalid" | "aria-describedby"> & { label: string; hint?: string }) {
   const state = useActionResult();
   const message = state.fieldErrors?.[name];
-  const id = `f-${name}`;
+  // Unique per instance: the account page has several forms with a "password" field,
+  // and a shared id points every label at the first one.
+  const id = `f-${name}-${useId()}`;
   const describedBy = [hint ? `${id}-hint` : null, message ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
   return (
     <div className={className}>
