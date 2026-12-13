@@ -392,6 +392,9 @@ model Project {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
+  // The portfolio Work a Product stands for (monitoring).
+  products Product[]
+
   @@index([published, sortOrder])
   @@index([featured])
   @@map("projects")
@@ -797,4 +800,89 @@ model WebhookDelivery {
   @@index([endpointId, createdAt])
   @@index([createdAt])
   @@map("webhook_deliveries")
+}
+
+enum MonitorKind {
+  HTTP
+  TCP
+  DNS
+  VERCEL
+  GITHUB_ACTIONS
+}
+
+enum MonitorStatus {
+  UP
+  DOWN
+  UNKNOWN
+}
+
+// A Product is something the owner runs (a site, an app). Monitoring checks its Monitors.
+model Product {
+  id        String    @id @default(cuid())
+  name      String
+  slug      String    @unique
+  // The Work (portfolio project) this Product is, if any. Deleting the Work keeps the Product.
+  workId    String?
+  work      Project?  @relation(fields: [workId], references: [id], onDelete: SetNull)
+  notes     String?   @db.Text
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  monitors  Monitor[]
+
+  @@index([workId])
+  @@map("monitor_products")
+}
+
+model Monitor {
+  id                  String            @id @default(cuid())
+  productId           String
+  product             Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  kind                MonitorKind
+  name                String
+  enabled             Boolean           @default(true)
+  // Per-kind settings, validated with zod (lib/monitoring/config.ts). Never holds secrets.
+  config              Json
+  status              MonitorStatus     @default(UNKNOWN)
+  consecutiveFailures Int               @default(0)
+  lastCheckedAt       DateTime?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  checks              MonitorCheck[]
+  incidents           MonitorIncident[]
+
+  @@index([productId])
+  @@index([enabled])
+  @@map("monitors")
+}
+
+// One run of a Monitor.
+model MonitorCheck {
+  id        String   @id @default(cuid())
+  monitorId String
+  monitor   Monitor  @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  at        DateTime @default(now())
+  ok        Boolean
+  latencyMs Int?
+  // Short, never contains a secret.
+  message   String
+
+  // Dropped after 30 days by the housekeeping prune.
+  @@index([monitorId, at])
+  @@index([at])
+  @@map("monitor_checks")
+}
+
+// A period of consecutive confirmed failures. Closed (endedAt set) on the first pass after it.
+model MonitorIncident {
+  id          String    @id @default(cuid())
+  monitorId   String
+  monitor     Monitor   @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  startedAt   DateTime
+  endedAt     DateTime?
+  lastMessage String
+
+  // Closed incidents older than 90 days are dropped by the housekeeping prune.
+  @@index([monitorId, startedAt])
+  @@index([endedAt])
+  @@map("monitor_incidents")
 }

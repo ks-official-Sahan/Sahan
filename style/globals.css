@@ -883,3 +883,44 @@ body:has(dialog[open]) {
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
   background-color: white;
 } */
+
+/* /cv prints as a plain A4 document: only the CV, black on white, whatever the
+   theme. Scoped with :has(#cv) so printing any other page is unchanged.
+   Outside @layer for the same reason as .post-content above. */
+#cv {
+  page: cv;
+}
+
+@page cv {
+  size: A4;
+  margin: 12mm 14mm;
+}
+
+@media print {
+  body:has(#cv) > :not(main),
+  body:has(#cv) main > :not(#main-content),
+  body:has(#cv) #main-content > :not(#cv) {
+    display: none !important;
+  }
+
+  body:has(#cv),
+  body:has(#cv) main,
+  body:has(#cv) #main-content {
+    min-height: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  body:has(#cv) #cv,
+  body:has(#cv) #cv * {
+    color: #000 !important;
+    background: transparent !important;
+    border-color: #d4d4d4 !important;
+    box-shadow: none !important;
+  }
+
+  body:has(#cv) #cv h2 {
+    break-after: avoid;
+  }
+}

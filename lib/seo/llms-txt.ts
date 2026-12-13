@@ -85,6 +85,7 @@ export async function generateLlmsTxt(): Promise<string> {
     link(origin, "/works", "Works", `${projects.length} projects, each with its own page`),
     link(origin, "/updates", "Updates", "articles and progress notes"),
     link(origin, "/contact", "Contact", "get in touch"),
+    link(origin, "/cv", "CV", "printable résumé: experience, skills, projects, and GitHub"),
     "",
     "## Author",
     `${SiteMetadata.author} — ${Site.myRole} at ${Site.org}, based in ${Site.location}.`,

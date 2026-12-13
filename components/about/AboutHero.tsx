@@ -155,6 +155,13 @@ const AboutHero = ({ content, channels }: AboutHeroProps) => {
               {hero.secondaryLabel}
               <Icon name="arrow-up-right" className="size-[18px]" />
             </Link>
+            <Link
+              href="/cv"
+              className="press arrow-nudge inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold underline-offset-4 hover:underline"
+            >
+              Read my CV
+              <Icon name="file-description" className="size-[18px]" />
+            </Link>
           </div>
 
           <div style={stagger(5)} className="hero-rise w-full max-w-[460px]">

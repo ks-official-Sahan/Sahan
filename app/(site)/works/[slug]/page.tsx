@@ -59,6 +59,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
       image: project.image ? `${origin}${project.image.src}` : undefined,
       author: {
         "@type": "Person",
+        "@id": SiteMetadata.personId,
         name: SiteMetadata.legalName,
         url: origin,
         jobTitle: Site.myRole,

@@ -6,6 +6,7 @@ import type { ContentBlockRepo } from "./content";
 import type { EmailDeliveryRepo } from "./email-deliveries";
 import type { InquiryRepo } from "./inquiries";
 import type { DashboardRepo, MaintenanceRepo } from "./maintenance";
+import type { MonitorRepo } from "./monitoring";
 import type { MediaRepo } from "./media";
 import type { PostRepo, PostRevisionRepo } from "./posts";
 import type { RolePermissionRepo } from "./role-permissions";
@@ -32,6 +33,7 @@ export interface Repos {
   experiences: ExperienceRepo;
   inquiries: InquiryRepo;
   maintenance: MaintenanceRepo;
+  monitors: MonitorRepo;
   media: MediaRepo;
   postRevisions: PostRevisionRepo;
   posts: PostRepo;

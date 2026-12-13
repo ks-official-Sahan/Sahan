@@ -18,7 +18,7 @@ export const PAGE_PATHS: Record<PageSlug, string[]> = {
   works: ["/works"],
   updates: ["/updates"],
   contact: ["/contact"],
-  site: ["/", "/about", "/works", "/updates", "/contact"],
+  site: ["/", "/about", "/works", "/updates", "/contact", "/cv"],
 };
 
 /**
@@ -62,6 +62,8 @@ export function forContentPublish(
 /** Create, update, delete, reorder or publish-toggle in a works collection. */
 export function forCollection(name: CollectionName): InvalidationPlan {
   const paths: string[] = ["/", "/about", "/works"];
+  // app/(site)/cv reads every collection except services.
+  if (name !== "services") paths.push("/cv");
   // Experience affects about and home team/timeline
   if (name === "experience") paths.push("/about");
   paths.push(`/api/content/v1/${name}`);

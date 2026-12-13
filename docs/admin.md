@@ -377,6 +377,42 @@ The first deploy that ships this signs every admin out once, and the unlock
 cookie has to be earned again through the unlock link. Nothing else changes;
 local development keeps the plain names because it runs on plain HTTP.
 
+## Uptime monitoring
+
+Products and their Monitors live at `/admin/monitoring`. A Monitor checks a
+web address (HTTP), a host's TCP port, a DNS record, the latest Vercel
+production deploy, or the latest GitHub Actions run. Two failed checks in a
+row mark it DOWN and open an Incident; the next passing check closes it. Each
+change sends one email to `RESEND_RECIPIENT_EMAILS`.
+
+- **TCP is a connect test, not a ping.** Serverless hosting cannot send ICMP,
+  so a TCP Monitor reports whether the port accepts a connection.
+- **Tokens.** `VERCEL_API_TOKEN` and `GITHUB_MONITOR_TOKEN` are read from the
+  server environment only. They are never stored in the database or shown in
+  the admin. Without them, Vercel and GitHub Actions Monitors report
+  "token is not set".
+- **Private targets are refused.** HTTP and TCP Monitors resolve the host
+  first and refuse loopback, private, link-local and metadata addresses.
+
+### Schedule the run (Upstash QStash)
+
+The runner is triggered by `GET` or `POST /api/cron/monitors`. The Hobby plan
+allows only daily Vercel Cron, so schedule it with Upstash QStash instead:
+
+1. Open the Upstash console, then **Schedules**, then **Create schedule**.
+2. Cron expression: `*/5 * * * *`
+3. Destination URL: `https://sahansachintha.vercel.app/api/cron/monitors`
+4. Add a header: `Upstash-Forward-Authorization` with the value
+   `Bearer <CRON_SECRET>` (the same value as the `CRON_SECRET` environment
+   variable on Vercel).
+
+A run that finds another run in progress answers `200 {"skipped": true}`, so
+QStash does not retry it. Old data is pruned by the daily housekeeping cron:
+Checks older than 30 days and closed Incidents older than 90 days.
+
+Seed the first Products once with `pnpm db:seed-monitoring`. It writes only
+while no Product exists.
+
 ## Break-glass for Redis
 
 Rate limits, the maintenance flag, and the IP allowlist are all mirrored

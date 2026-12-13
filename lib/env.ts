@@ -40,6 +40,10 @@ const schema = z.object({
   // Days a sign-in link (/s/...) stays valid: 1..90, default 14 (lib/auth/links.ts).
   ADMIN_SIGN_IN_LINK_DAYS: text,
   CRON_SECRET: text,
+
+  // Uptime monitoring (lib/monitoring). Server-only: never stored in the database or sent to the browser.
+  VERCEL_API_TOKEN: text,
+  GITHUB_MONITOR_TOKEN: text,
   ADMIN_EMAIL: text,
   ADMIN_NAME: text,
   ADMIN_PASSWORD: text,

@@ -85,6 +85,9 @@ export const PERMISSIONS = [
   "viewChatHistory",
   "manageChatbot",
   "manageChatbotTraining",
+  // Monitoring (lib/monitoring): owner and admin only
+  "monitoring:read",
+  "monitoring:write",
   // Users
   "viewUsers",
   "inviteUser",
@@ -130,6 +133,8 @@ export interface PermissionInfo {
 export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   viewDashboard: { group: "Dashboard", label: "View dashboard", description: "Open the admin dashboard." },
   viewAnalytics: { group: "Dashboard", label: "View site analytics", description: "See visitors, page views, top pages, referrers, devices and countries." },
+  "monitoring:read": { group: "Operations", label: "View monitoring", description: "See Products, Monitors, uptime and recent Checks." },
+  "monitoring:write": { group: "Operations", label: "Manage monitoring", description: "Create, edit and delete Products and Monitors, and run checks now." },
   editPages: { group: "Pages", label: "Edit pages", description: "Save drafts of page sections." },
   publishPages: { group: "Pages", label: "Publish pages", description: "Publish and restore page sections." },
   editCollections: { group: "Works", label: "Edit works data", description: "Create and edit projects, experience, services and skills. Saved unpublished." },
@@ -189,6 +194,8 @@ export const FIXED_GRANTS: Partial<Record<RoleName, readonly Permission[]>> = {
 
 const MANAGER_DENIED: ReadonlySet<Permission> = new Set<Permission>([
   "deleteUser",
+  "monitoring:read",
+  "monitoring:write",
   "manageSettings",
   "manageIpAllowlist",
   "clearSystemCache",
@@ -202,13 +209,18 @@ export const DEFAULT_GRANTS: Record<"MANAGER" | "EDITOR", readonly Permission[]>
 };
 
 /** Bump when a release adds permissions, and record them in PERMISSION_ADDED_IN. */
-export const RBAC_SEED_VERSION = 3;
+export const RBAC_SEED_VERSION = 4;
 
 /**
  * Seed version in which a permission first existed. Permissions missing from
  * this map have existed since version 1.
  */
-export const PERMISSION_ADDED_IN: Partial<Record<Permission, number>> = { manageChatbotTraining: 2, viewAnalytics: 3 };
+export const PERMISSION_ADDED_IN: Partial<Record<Permission, number>> = {
+  manageChatbotTraining: 2,
+  viewAnalytics: 3,
+  "monitoring:read": 4,
+  "monitoring:write": 4,
+};
 
 /**
  * A permission split out of another. On upgrade every role that held the

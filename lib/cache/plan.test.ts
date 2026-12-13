@@ -41,12 +41,12 @@ test("publishing a site section also expires the site config, and seo adds the s
 test("a collection change refreshes home, about and works", () => {
   const plan = forCollection("skills");
   assert.deepEqual(plan.tags, ["collection:skills", "chatbot:knowledge"]);
-  assert.deepEqual(plan.paths, ["/", "/about", "/works", "/api/content/v1/skills"]);
+  assert.deepEqual(plan.paths, ["/", "/about", "/works", "/cv", "/api/content/v1/skills"]);
 });
 
 test("projects and experience also feed llms.txt (its Featured projects and Current role sections)", () => {
-  assert.deepEqual(forCollection("projects").paths, ["/", "/about", "/works", "/api/content/v1/projects", "/llms.txt"]);
-  assert.deepEqual(forCollection("experience").paths, ["/", "/about", "/works", "/api/content/v1/experience", "/llms.txt"]);
+  assert.deepEqual(forCollection("projects").paths, ["/", "/about", "/works", "/cv", "/api/content/v1/projects", "/llms.txt"]);
+  assert.deepEqual(forCollection("experience").paths, ["/", "/about", "/works", "/cv", "/api/content/v1/experience", "/llms.txt"]);
   assert.equal(forCollection("services").paths.includes("/llms.txt"), false);
   assert.equal(forCollection("services").paths.includes("/api/content/v1/services"), true);
   assert.equal(forCollection("skills").paths.includes("/api/content/v1/skills"), true);

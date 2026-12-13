@@ -1,0 +1,88 @@
+import { BlockList, isIP } from "node:net";
+import { lookup as dnsLookup } from "node:dns/promises";
+
+export class UnsafeTargetError extends Error {}
+
+const BLOCKED_IPV4 = [
+  "0.0.0.0/8",
+  "10.0.0.0/8",
+  "100.64.0.0/10",
+  "127.0.0.0/8",
+  "169.254.0.0/16",
+  "172.16.0.0/12",
+  "192.0.0.0/24",
+  "192.168.0.0/16",
+  "198.18.0.0/15",
+  "224.0.0.0/4",
+  "240.0.0.0/4",
+];
+const BLOCKED_IPV6 = ["::/128", "::1/128", "fc00::/7", "fe80::/10", "ff00::/8"];
+
+const blocklist = new BlockList();
+for (const cidr of BLOCKED_IPV4) {
+  const [network, bits] = cidr.split("/");
+  blocklist.addSubnet(network, Number(bits), "ipv4");
+}
+for (const cidr of BLOCKED_IPV6) {
+  const [network, bits] = cidr.split("/");
+  blocklist.addSubnet(network, Number(bits), "ipv6");
+}
+
+export function isPrivateAddress(ip: string): boolean {
+  const family = isIP(ip);
+  if (family === 0) return true;
+  if (family === 4) return blocklist.check(ip, "ipv4");
+
+  // URL rewrites "::ffff:127.0.0.1" to hex form "::ffff:7f00:1", so the hex form is what gets matched.
+  let host: string;
+  try {
+    host = new URL(`http://[${ip}]`).hostname.slice(1, -1);
+  } catch {
+    return true;
+  }
+  const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
+  if (!mapped) return blocklist.check(host, "ipv6");
+  const hi = parseInt(mapped[1], 16);
+  const lo = parseInt(mapped[2], 16);
+  return blocklist.check([hi >> 8, hi & 255, lo >> 8, lo & 255].join("."), "ipv4");
+}
+
+const defaultLookup = async (host: string) =>
+  (await dnsLookup(host, { all: true, verbatim: true })).map((a) => a.address);
+
+export async function resolvePublicAddresses(
+  host: string,
+  lookup: (host: string) => Promise<string[]> = defaultLookup,
+): Promise<string[]> {
+  const bare = host.replace(/^\[(.*)\]$/, "$1");
+  let addresses: string[];
+  if (isIP(bare)) {
+    addresses = [bare];
+  } else {
+    try {
+      addresses = await lookup(bare);
+    } catch {
+      throw new UnsafeTargetError("Host does not resolve");
+    }
+  }
+  if (addresses.length === 0 || addresses.some(isPrivateAddress)) {
+    throw new UnsafeTargetError("Host resolves to a private address");
+  }
+  return addresses;
+}
+
+export function assertHttpUrl(raw: string): URL {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new UnsafeTargetError("Invalid URL");
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new UnsafeTargetError("Only http and https URLs are allowed");
+  }
+  if (url.username || url.password) {
+    throw new UnsafeTargetError("URLs with credentials are not allowed");
+  }
+  return url;
+}

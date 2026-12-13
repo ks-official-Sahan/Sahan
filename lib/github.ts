@@ -118,10 +118,55 @@ async function getStatsViaPublicApi(): Promise<Omit<
   };
 }
 
-async function fetchJson(url: string) {
+export interface GitHubRepo {
+  name: string;
+  url: string;
+  description: string | null;
+  language: string | null;
+  stars: number;
+}
+
+interface RawRepo {
+  name: string;
+  html_url: string;
+  description: string | null;
+  language: string | null;
+  stargazers_count: number;
+  fork: boolean;
+  archived: boolean;
+}
+
+/** Own, live repos, most-starred first (ties: GitHub's order, most recently pushed). */
+export function rankRepos(raw: unknown, limit: number): GitHubRepo[] {
+  if (!Array.isArray(raw)) return [];
+  return (raw as RawRepo[])
+    .filter((repo) => !repo.fork && !repo.archived)
+    .sort((a, b) => b.stargazers_count - a.stargazers_count)
+    .slice(0, limit)
+    .map((repo) => ({
+      name: repo.name,
+      url: repo.html_url,
+      description: repo.description,
+      language: repo.language,
+      stars: repo.stargazers_count,
+    }));
+}
+
+/** Top public repos for the CV; [] when GitHub cannot be reached. Cached like the stats. */
+export async function getTopRepos(limit = 6): Promise<GitHubRepo[]> {
+  const token = process.env.GITHUB_TOKEN;
+  const raw = await fetchJson(
+    `https://api.github.com/users/${GITHUB_USERNAME}/repos?type=owner&sort=pushed&per_page=100`,
+    token ? { Authorization: `Bearer ${token}` } : undefined
+  );
+  return rankRepos(raw, limit);
+}
+
+/** `auth` only ever goes to api.github.com, never to the third-party contributions API. */
+async function fetchJson(url: string, auth?: Record<string, string>) {
   try {
     const res = await fetch(url, {
-      headers: { Accept: "application/vnd.github+json" },
+      headers: { Accept: "application/vnd.github+json", ...auth },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       next: { revalidate: 3600 },
     });

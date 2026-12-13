@@ -113,7 +113,7 @@ export const aboutSections = {
       githubFollowersLabel: "Followers",
       githubNote: "Contributions counted over the last year",
     }),
-    consumers: ["/about"],
+    consumers: ["/about", "/cv"],
   }),
 
   services: defineSection({
@@ -180,6 +180,6 @@ export const aboutSections = {
       typeLabelFreelance: "Freelance",
       currentBadge: "Current",
     }),
-    consumers: ["/about"],
+    consumers: ["/about", "/cv"],
   }),
 } as const;

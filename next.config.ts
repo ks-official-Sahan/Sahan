@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 import { SECURITY_HEADERS } from "./lib/security/headers";
 import { deliveryPatterns, storageAccountsFromEnv } from "./packages/media-kit/src/accounts";
 import { buildPublicCsp } from "./lib/security/public-csp";
+import { WIDTHS } from "./lib/image-loader.mjs";
 
 const dev = process.env.NODE_ENV !== "production";
 
@@ -56,9 +57,21 @@ const nextConfig: NextConfig = {
         source: "/icons/skills/:file*",
         headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
       },
+      {
+        // Resized photo copies (not /works: that prefix is also the HTML case-study pages).
+        // shortcut: names carry no hash, so a replaced photo stays cached for a day; rename it to change it at once.
+        source: "/w/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=2592000" }],
+      },
     ];
   },
   images: {
+    // Vercel's resizer is metered: local photos use build-time copies in public/w and
+    // Cloudinary resizes its own URLs (lib/image-loader.mjs, scripts/resize-photos.mjs).
+    loader: "custom",
+    loaderFile: "./lib/image-loader.mjs",
+    deviceSizes: WIDTHS,
+    imageSizes: [256],
     qualities: [70, 75, 80, 85, 90, 95],
     remotePatterns: [
       {

@@ -117,8 +117,9 @@ function postJsonLd(post: BlogPostView, origin: string) {
       url,
       ...(post.publishedAt ? { datePublished: post.publishedAt } : {}),
       ...(post.updatedAt || post.publishedAt ? { dateModified: post.updatedAt || post.publishedAt } : {}),
-      author: { "@type": "Person", name: author, url: origin },
-      publisher: { "@type": "Person", name: SiteMetadata.author, url: origin },
+      // A guest author is someone else: only Sahan gets the shared Person @id.
+      author: { "@type": "Person", ...(author === SiteMetadata.author ? { "@id": SiteMetadata.personId } : {}), name: author, url: origin },
+      publisher: { "@type": "Person", "@id": SiteMetadata.personId, name: SiteMetadata.author, url: origin },
       ...(post.coverUrl ? { image: post.coverUrl } : {}),
       articleSection: post.topic,
       keywords: post.tags.join(", "),

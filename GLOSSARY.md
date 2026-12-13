@@ -1,0 +1,21 @@
+# Glossary
+
+**Work**:
+A project shown on the portfolio's works page.
+_Avoid_: Project (on its own), case study
+
+**Product**:
+Something Sahan runs live for himself or a client, watched from the admin panel. A Product may be linked to the Work that presents it, and may have no Monitors yet when it is not deployed.
+_Avoid_: Project, app, site
+
+**Monitor**:
+One recurring check on a Product: a web address answering, a host accepting connections, a domain resolving, or the latest deploy succeeding.
+_Avoid_: Check (a Check is one run of a Monitor), probe
+
+**Check**:
+One run of a Monitor at a point in time, with its outcome.
+_Avoid_: Ping, result
+
+**Incident**:
+A period during which a Monitor keeps failing, from the first confirmed failure until it passes again.
+_Avoid_: Outage, downtime, alert

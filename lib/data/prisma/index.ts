@@ -10,6 +10,7 @@ import { contentBlockRepo } from "./content";
 import { emailDeliveryRepo } from "./email-deliveries";
 import { inquiryRepo } from "./inquiries";
 import { dashboardRepo, maintenanceRepo } from "./maintenance";
+import { monitorRepo } from "./monitoring";
 import { mediaRepo } from "./media";
 import { postRepo, postRevisionRepo } from "./posts";
 import { rolePermissionRepo } from "./role-permissions";
@@ -35,6 +36,7 @@ export function createRepos(client: DbClient): Repos {
     experiences: experienceRepo(client),
     inquiries: inquiryRepo(client),
     maintenance: maintenanceRepo(client),
+    monitors: monitorRepo(client),
     media: mediaRepo(client),
     postRevisions: postRevisionRepo(client),
     posts: postRepo(client),

@@ -58,6 +58,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: "/admin/emails", label: "Emails", icon: "send", permission: "manageSettings", group: "system" },
   { href: "/admin/webhooks", label: "Webhooks", icon: "plug-connected", permission: "manageSettings", group: "system" },
   { href: "/admin/backups", label: "Backups", icon: "save", permission: "manageSettings", group: "system" },
+  { href: "/admin/monitoring", label: "Monitoring", icon: "globe", permission: "monitoring:read", group: "system" },
   { href: "/admin/account", label: "Account", icon: "user", permission: null, group: "account" },
 ];
 

@@ -1,0 +1,31 @@
+import { isValidCronSecret } from "@/lib/cron/auth";
+import { runMonitorsLocked } from "@/lib/monitoring/deps";
+import { log } from "@/lib/log";
+
+// Cron route: one monitoring pass over every enabled Monitor (lib/monitoring).
+// Triggered every five minutes by an Upstash QStash schedule, not Vercel Cron
+// (the Hobby plan allows daily only; see docs/admin.md). Requires
+// Authorization: Bearer CRON_SECRET, checked in constant time. A pass that
+// finds the lock held answers 200 { skipped: true }, so QStash does not retry it.
+
+export const maxDuration = 60;
+
+async function run(request: Request): Promise<Response> {
+  if (!isValidCronSecret(request.headers.get("authorization"), process.env.CRON_SECRET)) {
+    return new Response(null, { status: 401 });
+  }
+  try {
+    return Response.json(await runMonitorsLocked({}));
+  } catch (err) {
+    log.error("cron monitors: unexpected error", { error: String(err) });
+    return Response.json({ error: "monitor run failed" }, { status: 500 });
+  }
+}
+
+export function GET(request: Request) {
+  return run(request);
+}
+
+export function POST(request: Request) {
+  return run(request);
+}
