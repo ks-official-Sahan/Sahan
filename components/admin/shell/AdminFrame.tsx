@@ -3,10 +3,8 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 import type { NavSectionView } from "./Nav";
+import { SIDEBAR_COOKIE } from "./sidebar-cookie";
 import Sidebar from "./Sidebar";
-
-/** Cookie the server reads, so the first paint already has the right width. */
-export const SIDEBAR_COOKIE = "admin-sidebar";
 
 /**
  * The sidebar and the content column. The sidebar is fixed, so only the page

@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 
 import Icon from "@/components/icons/Icon";
@@ -7,7 +6,7 @@ import { navFor } from "@/lib/admin/nav";
 import type { Permission } from "@/lib/auth/permissions";
 
 import type { NavSectionView } from "./Nav";
-import AdminFrame, { SIDEBAR_COOKIE } from "./AdminFrame";
+import AdminFrame from "./AdminFrame";
 import SessionHeartbeat from "./SessionHeartbeat";
 import Topbar from "./Topbar";
 import type { UserMenuUser } from "./UserMenu";
@@ -34,14 +33,16 @@ function toView(permissions: readonly Permission[]): NavSectionView[] {
 export default async function AdminShell({
   permissions,
   user,
+  collapsed,
   children,
 }: {
   permissions: readonly Permission[];
   user: UserMenuUser;
+  /** The sidebar starts collapsed (the SIDEBAR_COOKIE, read by the caller). */
+  collapsed: boolean;
   children: ReactNode;
 }) {
   const sections = toView(permissions);
-  const collapsed = (await cookies()).get(SIDEBAR_COOKIE)?.value === "collapsed";
 
   return (
     <div className="admin-root min-h-dvh bg-background text-foreground">
