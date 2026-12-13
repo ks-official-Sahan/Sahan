@@ -15,7 +15,12 @@
 // What it does: upserts each schedule below under a fixed id (no duplicates),
 // then deletes any other schedule that targets /api/cron/* on this site, such
 // as one made by hand in the console or a job removed from this list.
-// Destination: first SITE_URLS entry, else VERCEL_PROJECT_PRODUCTION_URL.
+// Destination: the first reachable https host among SITE_URLS, SITE_URL,
+// VERCEL_PROJECT_PRODUCTION_URL and the site's default domains, where
+// "reachable" means GET /api/cron/monitors answers 401 itself (the live app,
+// no redirect, no dead DNS). The live deployment answers, not this build.
+// shortcut: picked once per deploy; if that host later dies, jobs stop until
+// the next deploy. Prefer a *.vercel.app host first in SITE_URLS to rule it out.
 // A failure warns and never fails the build: the old schedules keep running.
 //
 // Free plan budget: 288 monitor runs + 5 daily jobs = ~293 messages a day of 1,000.
@@ -49,19 +54,46 @@ export function decide(env) {
   return { run: false, reason: "not a production build (set QSTASH_SYNC=true to opt in)" };
 }
 
-/** The https origin QStash calls, or an error message. */
-export function siteOrigin(env) {
-  const raw = env.SITE_URLS?.split(/[\s,]+/).find(Boolean) || env.SITE_URL?.trim() || env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
-  if (!raw) return { error: "no SITE_URLS or VERCEL_PROJECT_PRODUCTION_URL" };
-  let url;
-  try {
-    url = new URL(/^https?:\/\//.test(raw) ? raw : `https://${raw}`);
-  } catch {
-    return { error: `invalid site URL "${raw}"` };
+/** Keep in step with DEFAULT_SITE_URLS in lib/site/active-url.ts (a test checks). */
+export const DEFAULT_ORIGINS = [
+  "https://sahansachintha.com",
+  "https://sahansac.vercel.app",
+  "https://sahansachintha.vercel.app",
+  "https://sahans.vercel.app",
+];
+
+/** Candidate https origins, in preference order, without duplicates. */
+export function candidateOrigins(env) {
+  const raw = [
+    ...(env.SITE_URLS?.split(/[\s,]+/) ?? []),
+    env.SITE_URL,
+    env.VERCEL_PROJECT_PRODUCTION_URL,
+    ...DEFAULT_ORIGINS,
+  ];
+  const out = [];
+  for (const value of raw) {
+    const text = value?.trim();
+    if (!text) continue;
+    try {
+      const url = new URL(/^https?:\/\//.test(text) ? text : `https://${text}`);
+      // The CRON_SECRET header is forwarded there; never over plain http.
+      if (url.protocol === "https:" && !out.includes(url.origin)) out.push(url.origin);
+    } catch {
+      // Not a URL; skip it.
+    }
   }
-  // The CRON_SECRET header is forwarded to this URL; never over plain http.
-  if (url.protocol !== "https:") return { error: "site URL must be https" };
-  return { origin: url.origin };
+  return out;
+}
+
+/** The first candidate whose cron route answers 401 itself, or an error message. */
+export async function pickOrigin(env, fetchImpl = fetch) {
+  for (const origin of candidateOrigins(env)) {
+    const status = await fetchImpl(`${origin}/api/cron/monitors`, { redirect: "manual", signal: AbortSignal.timeout(8_000) })
+      .then((res) => res.status)
+      .catch(() => 0);
+    if (status === 401) return { origin };
+  }
+  return { error: "no site host answered /api/cron/monitors with 401" };
 }
 
 /** Schedules to delete: ours by id prefix, or aimed at this site's /api/cron/*, that the list no longer names. */
@@ -96,7 +128,7 @@ export async function sync(env, log = console) {
     return true;
   }
   const secret = env.CRON_SECRET?.trim();
-  const site = siteOrigin(env);
+  const site = await pickOrigin(env);
   if (!secret || site.error) {
     log.warn(`${TAG} skipped: ${secret ? site.error : "CRON_SECRET is not set"}`);
     return false;

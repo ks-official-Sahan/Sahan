@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { decide, SCHEDULES, siteOrigin, stale, sync } from "../../scripts/qstash-schedules.mjs";
+import { DEFAULT_SITE_URLS } from "@/lib/site/active-url";
+
+import { candidateOrigins, decide, DEFAULT_ORIGINS, pickOrigin, SCHEDULES, stale, sync } from "../../scripts/qstash-schedules.mjs";
 
 test("syncs only on Vercel production with a token, unless forced", () => {
   assert.equal(decide({ VERCEL: "1", VERCEL_ENV: "production" }).run, false);
@@ -12,11 +14,23 @@ test("syncs only on Vercel production with a token, unless forced", () => {
   assert.equal(decide({ QSTASH_TOKEN: "t", QSTASH_SYNC: "false", VERCEL: "1", VERCEL_ENV: "production" }).run, false);
 });
 
-test("site origin: SITE_URLS first, then the Vercel production host; https only", () => {
-  assert.deepEqual(siteOrigin({ SITE_URLS: "https://a.com, https://b.com" }), { origin: "https://a.com" });
-  assert.deepEqual(siteOrigin({ VERCEL_PROJECT_PRODUCTION_URL: "c.com" }), { origin: "https://c.com" });
-  assert.ok(siteOrigin({ SITE_URLS: "http://a.com" }).error);
-  assert.ok(siteOrigin({}).error);
+test("candidates: SITE_URLS, then the Vercel production host, then defaults; https only, no duplicates", () => {
+  assert.deepEqual(DEFAULT_ORIGINS, [...DEFAULT_SITE_URLS]);
+  const list = candidateOrigins({ SITE_URLS: "http://x.com, https://a.com", VERCEL_PROJECT_PRODUCTION_URL: "sahans.vercel.app" });
+  assert.deepEqual(list.slice(0, 2), ["https://a.com", "https://sahans.vercel.app"]);
+  assert.equal(new Set(list).size, list.length);
+  assert.ok(!list.includes("http://x.com"));
+});
+
+test("picks the first host whose cron route answers 401 itself", async () => {
+  const status: Record<string, number> = { "https://a.com": 308, "https://b.com": 401 };
+  const fake = async (url: string | URL | Request) => {
+    const s = status[new URL(String(url)).origin];
+    if (!s) throw new Error("dns");
+    return { status: s } as Response;
+  };
+  assert.deepEqual(await pickOrigin({ SITE_URLS: "https://dead.com https://a.com https://b.com" }, fake), { origin: "https://b.com" });
+  assert.ok((await pickOrigin({}, async () => { throw new Error("offline"); })).error);
 });
 
 test("stale: drops hand-made and removed cron schedules for this site only", () => {

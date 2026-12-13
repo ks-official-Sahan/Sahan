@@ -439,8 +439,10 @@ fixed ids (`sahan-*`) and deletes any other schedule aimed at this site's
 the build still ships and the previous schedules keep running. To sync
 without deploying: `QSTASH_TOKEN=<token> pnpm qstash:schedules`.
 
-Destination is the first `SITE_URLS` entry, else Vercel's
-`VERCEL_PROJECT_PRODUCTION_URL`; https only. `QSTASH_URL` picks a regional
+Destination is the first host, among `SITE_URLS`, Vercel's
+`VERCEL_PROJECT_PRODUCTION_URL` and the default domains, whose
+`/api/cron/monitors` answers 401 itself (live, https, no redirect). It is
+chosen once per deploy, so redeploy after a domain change. `QSTASH_URL` picks a regional
 endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 6 of 10
 schedules, about 293 of 1,000 messages a day.
 
