@@ -51,11 +51,11 @@ export function maintenanceRepo(client: DbClient): MaintenanceRepo {
     },
     pruneSupersededBlocks(keep) {
       return client.$executeRaw`
-        DELETE FROM content_blocks
+        DELETE FROM ${table("content_blocks")}
         WHERE id IN (
           SELECT id FROM (
             SELECT id, row_number() OVER (PARTITION BY "pageSlug", "sectionSlug" ORDER BY version DESC) AS rank
-            FROM content_blocks
+            FROM ${table("content_blocks")}
             WHERE status = 'SUPERSEDED'
           ) ranked
           WHERE ranked.rank > ${keep}
