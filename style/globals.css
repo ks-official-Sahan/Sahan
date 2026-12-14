@@ -1220,10 +1220,11 @@ html[data-nav-open] .floating-audio {
 /* Mantine inputs (admin media and collection editors) only recolour their border on
    focus; give them the same 2px ring as every other admin control. Class doubled to
    outrank Mantine's own :focus rule whatever order the two sheets load in. */
-/* Date inputs: Chrome moves focus into their month/day/year segments, and the input
-   itself then stops matching :focus-visible, so the ring keys off :focus here. */
-input[type="date"]:focus,
-input[type="datetime-local"]:focus,
+/* Date inputs: Chrome moves focus into their month/day/year segments and then into the
+   built-in calendar button, where the input itself no longer matches :focus. Only
+   :focus-within holds across every stop, so the ring keys off it. */
+input[type="date"]:focus-within,
+input[type="datetime-local"]:focus-within,
 .mantine-Input-input.mantine-Input-input:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px hsl(var(--ring));

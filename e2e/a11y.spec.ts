@@ -124,11 +124,14 @@ async function checkTabOrder(page: Page, presses: number, within?: string): Prom
       const el = document.activeElement;
       if (!el || el === document.body) return null;
       if (scope && !el.closest(scope)) return "left";
+      // Cloudflare Turnstile: its own iframe draws the focus ring; the host div cannot show one.
+      if (el.closest("[data-turnstile]")) return { indicator: true, visible: true, label: "turnstile" };
       const style = getComputedStyle(el);
       // An outline or box-shadow is the visible focus ring; either one counts.
       const indicator = (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0) || style.boxShadow !== "none";
       const visible = el.checkVisibility({ visibilityProperty: true }) && el.getBoundingClientRect().width > 0;
-      const label = `${el.tagName.toLowerCase()}.${String(el.className).split(" ").slice(0, 4).join(".")} "${(el.textContent ?? "").trim().slice(0, 30)}"`;
+      const type = el instanceof HTMLInputElement ? `[type=${el.type}]` : "";
+      const label = `${el.tagName.toLowerCase()}${type}#${el.id}.${String(el.className).split(" ").slice(0, 4).join(".")} "${(el.textContent ?? "").trim().slice(0, 30)}"`;
       return { indicator, visible, label };
     }, within ?? null);
     if (stop === null) {
@@ -165,7 +168,10 @@ async function settle(page: Page): Promise<void> {
             animation.cancel(); // infinite or scroll-driven: finish() throws
           }
         }
-        return document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity).length;
+        // Motion's staggered admin reveals start after a delay, so a fade may not exist yet as an
+        // animation; its inline opacity says it has not reached rest.
+        const fading = [...document.querySelectorAll<HTMLElement>("[data-reveal][style*='opacity']")].filter((el) => el.style.opacity !== "" && Number(el.style.opacity) < 1).length;
+        return fading + document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity).length;
       }),
     )
     .toBe(0);

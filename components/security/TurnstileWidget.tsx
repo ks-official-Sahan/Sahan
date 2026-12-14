@@ -84,5 +84,5 @@ export default function TurnstileWidget({ action, onToken = ignore }: TurnstileW
     };
   }, [action, onToken, theme]);
 
-  return <div ref={container} className="min-h-[65px]" />;
+  return <div ref={container} data-turnstile className="min-h-[65px]" />;
 }
