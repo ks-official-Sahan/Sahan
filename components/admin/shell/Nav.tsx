@@ -58,7 +58,7 @@ export default function Nav({
                       href={item.href}
                       aria-current={active ? "page" : undefined}
                       onClick={onNavigate}
-                      title={collapsed ? item.label : undefined}
+                      data-rail-tip={collapsed ? item.label : undefined}
                       className={cn(
                         "flex items-center gap-3 rounded-md py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         collapsed ? "justify-center px-0" : "px-3",

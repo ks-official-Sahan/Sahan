@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import Link from "next/link";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 
 import Icon from "@/components/icons/Icon";
+import { ADMIN_HOME } from "@/lib/admin/active";
+import { useSwipeToClose } from "@/lib/use-swipe-to-close";
 
 import Nav, { type NavSectionView } from "./Nav";
 
@@ -11,11 +14,15 @@ import Nav, { type NavSectionView } from "./Nav";
  * modal <dialog> gives focus trapping, Escape to close and focus return for
  * free. It closes itself when a link is followed or the viewport grows past
  * the sidebar breakpoint, so the page is never left inert behind a hidden
- * dialog.
+ * dialog. It slides in from the left (CSS, `.admin-drawer`) and can be
+ * swiped back out. `footer` holds the account controls, so the drawer is the
+ * whole shell on a phone.
  */
-export default function MobileNav({ sections }: { sections: NavSectionView[] }) {
+export default function MobileNav({ sections, footer }: { sections: NavSectionView[]; footer?: ReactNode }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const close = () => dialogRef.current?.close();
+  useSwipeToClose(dialogRef, { enabled: true, onClose: close });
 
   useEffect(() => {
     const query = window.matchMedia("(min-width: 1024px)");
@@ -42,25 +49,38 @@ export default function MobileNav({ sections }: { sections: NavSectionView[] }) 
         aria-labelledby={titleId}
         onClick={(event) => {
           // A click on the backdrop lands on the dialog element itself.
-          if (event.target === event.currentTarget) event.currentTarget.close();
+          // Checked by position too: after a swipe the click also lands on the dialog itself.
+          const box = event.currentTarget.getBoundingClientRect();
+          if (event.target === event.currentTarget && (event.clientX > box.right || event.clientX < box.left)) event.currentTarget.close();
         }}
-        className="m-0 h-dvh max-h-none w-72 max-w-[85vw] border-r border-border bg-card p-0 text-foreground backdrop:bg-black/50"
+        className="admin-drawer m-0 h-dvh max-h-none w-72 max-w-[85vw] border-r border-border bg-card p-0 text-foreground"
       >
-        <div className="flex h-full flex-col gap-6 overflow-y-auto p-4">
-          <div className="flex items-center justify-between px-3">
-            <span id={titleId} className="text-base font-semibold">
-              Menu
-            </span>
+        <div className="flex h-full flex-col">
+          <div className="flex h-14 shrink-0 items-center justify-between border-b border-border pl-4 pr-2">
+            <Link
+              id={titleId}
+              href={ADMIN_HOME}
+              onClick={close}
+              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Sahan
+              <span className="rounded bg-[#91FF00] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-black">Admin</span>
+            </Link>
             <button
               type="button"
               aria-label="Close navigation"
-              onClick={() => dialogRef.current?.close()}
-              className="inline-flex size-9 items-center justify-center rounded-md transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={close}
+              className="inline-flex size-11 items-center justify-center rounded-md transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Icon name="x" className="size-5" />
             </button>
           </div>
-          <Nav sections={sections} onNavigate={() => dialogRef.current?.close()} />
+          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+            <Nav sections={sections} onNavigate={close} />
+          </div>
+          {footer ? (
+            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>
+          ) : null}
         </div>
       </dialog>
     </div>

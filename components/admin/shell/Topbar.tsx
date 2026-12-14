@@ -15,7 +15,15 @@ export default function Topbar({
 }) {
   return (
     <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-3 s768:px-6">
-      <MobileNav sections={sections} />
+      <MobileNav
+        sections={sections}
+        footer={
+          <>
+            <ThemeToggle />
+            <UserMenu user={user} />
+          </>
+        }
+      />
       <div className="flex-1" />
       <a
         href="/"
