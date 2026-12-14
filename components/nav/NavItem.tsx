@@ -1,5 +1,3 @@
-"use client";
-
 import Link from "next/link";
 import React from "react";
 
@@ -7,7 +5,6 @@ const NavItem = ({
   currentPath,
   title,
   path = title === "Home" ? "" : title.toLowerCase(),
-  isSideBarItem = false,
 }: NavItemProps) => {
   const isCurrentPath = currentPath === title.toLowerCase();
 
@@ -18,13 +15,12 @@ const NavItem = ({
       className={`
         relative flex items-center justify-center select-none
         rounded-full font-medium text-[13.5px] tracking-[-0.01em]
-        transition-all duration-150
-        active:scale-[0.97]
-        ${isSideBarItem ? "w-full h-[40px] px-5" : "h-[33px] px-[18px]"}
+        press transition-colors duration-150
+        h-[33px] px-[18px]
         ${
           isCurrentPath
-            ? "border border-white/15 bg-white/[0.08] text-white font-semibold shadow-[0_1px_3px_rgba(0,0,0,0.3)]"
-            : "text-white/65 hover:text-white border border-transparent"
+            ? "border border-black/10 bg-white font-semibold text-black shadow-[0_1px_2px_rgba(0,0,0,0.08)] dark:border-white/15 dark:bg-white/[0.08] dark:text-white dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+            : "border border-transparent text-black/60 hover:text-black dark:text-white/65 dark:hover:text-white"
         }
       `}
     >

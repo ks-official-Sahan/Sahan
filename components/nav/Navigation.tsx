@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import WrapperBody from "../wrappers/WrapperBody";
 import { usePathname } from "next/navigation";
 import { Site } from "@/config/site";
@@ -19,25 +19,22 @@ const sectionFor = (path: string) => {
 };
 
 const Navigation = () => {
-  const [isVisible, setIsVisible] = useState(true);
+  const [compact, setCompact] = useState(false);
   const currentPath = sectionFor(usePathname());
 
   const [opened, setOpened] = useState(false);
   const toggle = useCallback(() => setOpened((value) => !value), []);
   const close = useCallback(() => setOpened(false), []);
 
-  const lastScrollY = React.useRef(0);
-
+  // Large-title pattern: once the page scrolls the header tightens into a
+  // solid bar instead of hiding, so navigation never vanishes mid-page.
+  // React bails out when the boolean is unchanged, so this is not a render per scroll event.
   useEffect(() => {
-    const handleScroll = () => {
-      const currentScroll = window.scrollY;
-      setIsVisible(currentScroll <= lastScrollY.current || currentScroll < 10);
-      lastScrollY.current = currentScroll;
-    };
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []); // stable — registered once
+    const onScroll = () => setCompact(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
     <>
@@ -59,12 +56,9 @@ const Navigation = () => {
 
       {/* .site-header (style/globals.css) plays the slide-in from CSS, so the
           header is on screen from the first paint rather than after
-          hydration, and transitions this inline transform when scrolling.
-          Both are switched off under prefers-reduced-motion. */}
-      <header
-        style={{ transform: isVisible ? "none" : "translateY(-100%)" }}
-        className="site-header w-full fixed top-0 pt-[30px] z-[100]"
-      >
+          hydration; data-compact drives the scrolled bar. Motion is switched
+          off under prefers-reduced-motion. */}
+      <header data-compact={compact} className="site-header fixed top-0 z-[100] w-full">
         <WrapperBody>
           <NavBar
             title={Site.siteName}

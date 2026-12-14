@@ -2,7 +2,6 @@ type NavItemProps = {
   currentPath: string;
   title: string;
   path?: string;
-  isSideBarItem?: boolean;
 };
 
 type NavBarProps = {
