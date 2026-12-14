@@ -70,5 +70,6 @@ export async function loadProjects(client: { project: { findMany: (arg: any) => 
     image: row.image || undefined,
     year: row.year,
     featured: row.featured,
+    updatedAt: row.updatedAt.toISOString(),
   }));
 }

@@ -95,6 +95,12 @@ export async function generateLlmsTxt(): Promise<string> {
     externalLink(Site.gitHubUrl, "GitHub", Site.gitHubUser),
     externalLink(Site.orgUrl, Site.org, "current organization"),
     "",
+    "## Hire me",
+    "Available for freelance projects: websites, web apps, mobile apps and business systems, from first sketch to production.",
+    link(origin, "/contact", "Start a project", "contact form; replies with questions and a rough scope"),
+    externalLink(Site.whatsAppUrl, "WhatsApp", "chat directly"),
+    externalLink(Site.telegramUrl, "Telegram", "chat directly"),
+    "",
   ];
 
   if (latestRole) {
@@ -122,15 +128,15 @@ export async function generateLlmsTxt(): Promise<string> {
     lines.push("");
   }
 
-  const substantial: typeof posts = [];
-  for (const post of posts) {
-    if (post.readMinutes > 2) {
-      substantial.push(post);
-      continue;
-    }
-    const full = await getPostBySlug(post.slug);
-    if (full && isIndexableArticle(full.contentText)) substantial.push(post);
-  }
+  // Short posts need their full text to judge; fetch those in parallel, not one by one.
+  const keep = await Promise.all(
+    posts.map(async (post) => {
+      if (post.readMinutes > 2) return true;
+      const full = await getPostBySlug(post.slug);
+      return !!full && isIndexableArticle(full.contentText);
+    })
+  );
+  const substantial = posts.filter((_, i) => keep[i]);
 
   if (substantial.length > 0) {
     lines.push("## Recent updates");

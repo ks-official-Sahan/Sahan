@@ -63,4 +63,6 @@ export interface Project {
   image?: ProjectImage;
   year: string;
   featured?: boolean;
+  /** ISO timestamp of the last CMS edit (sitemap lastmod). Absent on file defaults. */
+  updatedAt?: string;
 }

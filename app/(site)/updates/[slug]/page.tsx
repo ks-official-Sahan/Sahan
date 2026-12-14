@@ -120,7 +120,8 @@ function postJsonLd(post: BlogPostView, origin: string) {
       // A guest author is someone else: only Sahan gets the shared Person @id.
       author: { "@type": "Person", ...(author === SiteMetadata.author ? { "@id": SiteMetadata.personId } : {}), name: author, url: origin },
       publisher: { "@type": "Person", "@id": SiteMetadata.personId, name: SiteMetadata.author, url: origin },
-      ...(post.coverUrl ? { image: post.coverUrl } : {}),
+      // Article rich results need an image: fall back to the generated OG card.
+      image: post.coverUrl || `${url}/opengraph-image`,
       articleSection: post.topic,
       keywords: post.tags.join(", "),
       wordCount: post.contentText.split(/\s+/).filter(Boolean).length,

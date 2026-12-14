@@ -10,6 +10,7 @@ const JsonLd = ({ origin }: { origin?: string }) => {
     name: SiteMetadata.legalName,
     alternateName: ["Sahan", SiteMetadata.githubUsername],
     url: origin,
+    image: `${origin}/me/sahan.webp`,
     jobTitle: Site.myRole,
     description: SiteMetadata.description,
     disambiguatingDescription: `${Site.myRole} at ${Site.org}, working remotely from Sri Lanka. GitHub: ${SiteMetadata.githubUsername}.`,

@@ -28,7 +28,7 @@ export const Site = {
 export const SiteMetadata = {
   title: "Sahan Sachintha",
   description:
-    "Sahan Sachintha is a full-stack software engineer at Datalake Creative, building web and mobile products remotely from Sri Lanka.",
+    "Sahan Sachintha is a full-stack software engineer at Datalake Creative, taking freelance Next.js, React and mobile app projects remotely from Sri Lanka.",
   author: "Sahan Sachintha",
   siteUrl: "https://sahansachintha.com",
   /** Schema.org Person @id shared by this site and every client site's Developer Profile. A fixed identifier, not a link: it stays on .com even while the domain is down. */
@@ -56,7 +56,7 @@ export const PageMetadata = {
       "Notes from Sahan Sachintha on shipping software: releases, data fetching, security, and the work behind the products at Datalake Creative.",
   },
   cv: {
-    title: "CV",
+    title: "CV and Résumé",
     description:
       "CV of Sahan Sachintha, full-stack software engineer at Datalake Creative: experience, skills, selected projects and GitHub work. Print or save it as a PDF.",
   },

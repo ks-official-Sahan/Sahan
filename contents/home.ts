@@ -101,9 +101,11 @@ export const HomeContent = {
   hero: {
     status: "Open to freelance projects",
     title: "I build web and mobile products from first sketch to production.",
-    subtitle: `${Site.myRole} at ${Site.org}, working remotely from Sri Lanka.`,
-    primary: { label: "View my work", href: "#works" },
-    secondary: { label: "Get in touch", href: "/contact" },
+    // Name in the visible copy: answer engines quote the first sentence that says who this is.
+    subtitle: `${Site.authorFullName}, ${Site.myRole.toLowerCase()} at ${Site.org}. Working remotely from Sri Lanka with clients worldwide.`,
+    // Clients first: the main action starts a project; the work is one tap away.
+    primary: { label: "Start a project", href: "/contact" },
+    secondary: { label: "See my work", href: "#works" },
   },
   proof: {
     label: "Track record",

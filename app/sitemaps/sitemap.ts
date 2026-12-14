@@ -62,6 +62,7 @@ export default async function sitemap({ id: idPromise }: { id: Promise<string> }
 
   const projectEntries: MetadataRoute.Sitemap = projects.filter((project) => isIndexableProject(project.status)).map((project) => ({
     url: `${origin}/works/${project.slug}`,
+    ...(project.updatedAt ? { lastModified: new Date(project.updatedAt) } : {}),
     changeFrequency: "monthly",
     priority: project.featured ? 0.8 : 0.6,
   }));
