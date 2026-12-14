@@ -31,11 +31,15 @@ export interface PasskeyView {
 }
 
 /** Toasts a result and hands its new recovery codes (if any) up for one-time display. */
+function announce(state: SecurityState, onCodes: (codes: string[]) => void) {
+  if (state.message) toast.success(state.message);
+  if (state.error) toast.error(state.error);
+  if (state.recoveryCodes?.length) onCodes(state.recoveryCodes);
+}
+
 function useResult(state: SecurityState, onCodes: (codes: string[]) => void) {
   useEffect(() => {
-    if (state.message) toast.success(state.message);
-    if (state.error) toast.error(state.error);
-    if (state.recoveryCodes?.length) onCodes(state.recoveryCodes);
+    announce(state, onCodes);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per result
   }, [state]);
 }
@@ -66,8 +70,13 @@ function ConfirmWithPassword({
   onCodes: (codes: string[]) => void;
   danger?: boolean;
 }) {
-  const [state, formAction, pending] = useActionState(action, idle);
-  useResult(state, onCodes);
+  // Announced inside the action, not in an effect: a successful removal unmounts this
+  // form in the same render as its result, so an effect would never see it.
+  const [state, formAction, pending] = useActionState(async (previous: SecurityState, formData: FormData) => {
+    const result = await action(previous, formData);
+    announce(result, onCodes);
+    return result;
+  }, idle);
   return (
     <details className="w-full">
       <summary className={`${danger ? buttonVariants.smallDanger : buttonVariants.small} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>{label}</summary>

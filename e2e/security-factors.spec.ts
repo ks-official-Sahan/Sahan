@@ -171,6 +171,8 @@ test("authenticator app: enrol, sign in with a code, use a recovery code, remove
     await remove.locator("summary").click();
     await remove.getByLabel("Your password", { exact: true }).fill(NEW_PASSWORD);
     await remove.getByRole("button", { name: "Remove the app", exact: true }).click();
+    // The form unmounts with its result; the toast must still show.
+    await toast(me, "Authenticator app removed.");
     await expect(me.getByRole("heading", { name: "Authenticator app", exact: true }).locator("..")).toContainText("Not set up");
   } finally {
     await person?.context.close();
@@ -210,6 +212,7 @@ test("passkey: add and remove with a virtual authenticator", async ({ page, brow
     await item.locator("summary").click();
     await item.getByLabel("Your password", { exact: true }).fill(NEW_PASSWORD);
     await item.getByRole("button", { name: "Remove", exact: true }).click();
+    await toast(me, "Passkey removed.");
     await expect(me.getByRole("listitem").filter({ hasText: "E2E key" })).toHaveCount(0);
   } finally {
     await person?.context.close();
@@ -260,7 +263,7 @@ test("sessions: end other sessions, and an admin revoke signs a device out", asy
 
 // No mail sink here: the production build refuses the capture provider by design
 // (AGENTS.md), and no real provider is configured. So this checks the failure
-// path: a clear error, and the address unchanged. The sent path is unit tested.
+// path: a clear error, and the address unchanged. The sent path needs a real mail sink; not covered here.
 test("email change with no mail provider shows an error and changes nothing", async ({ page, browser }) => {
   test.slow();
   const prefix = `e2e-email-${runId()}`;
