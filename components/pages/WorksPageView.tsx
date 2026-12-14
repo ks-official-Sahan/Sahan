@@ -4,7 +4,7 @@ import CountUp from "@/components/home/CountUp";
 import HeroBackdrop from "@/components/home/HeroBackdrop";
 import { HomeContainer, stagger } from "@/components/home/HomeSection";
 import WorksBehind from "@/components/works/WorksBehind";
-import WorksExplorer from "@/components/works/WorksExplorer";
+import WorksExplorer, { WorksExplorerFromUrl } from "@/components/works/WorksExplorer";
 import type { PageContent } from "@/lib/cms/registry";
 import { teamOf } from "@/contents/projects";
 import type { Project } from "@/types/project";
@@ -80,8 +80,9 @@ export default function WorksPageView({ content, projects, finalCta, skillGroups
         </HeroBackdrop>
       </section>
 
-      <Suspense fallback={<div className="h-24" />}>
-        <WorksExplorer content={content} projects={projects} />
+      {/* The fallback is the server HTML: every project card and link, for crawlers and no-JS. */}
+      <Suspense fallback={<WorksExplorer content={content} projects={projects} />}>
+        <WorksExplorerFromUrl content={content} projects={projects} />
       </Suspense>
       <WorksBehind content={content} skillGroups={skillGroups} />
       {finalCta}

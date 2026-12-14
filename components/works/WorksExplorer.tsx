@@ -28,10 +28,20 @@ const tabParams: Record<TabId, string> = {
 interface WorksExplorerProps {
   content: PageContent<"works">;
   projects: Project[];
+  /** The `wt` query value; null renders the "all" tab. */
+  initialTab?: string | null;
 }
 
-const WorksExplorer = ({ content, projects }: WorksExplorerProps) => {
-  const searchParams = useSearchParams();
+/**
+ * Reads the `wt` query param. useSearchParams makes everything under its Suspense
+ * boundary client-only on a static page, so the page renders <WorksExplorer> (all
+ * tab, every project link in the server HTML) as this component's fallback.
+ */
+export const WorksExplorerFromUrl = (props: Omit<WorksExplorerProps, "initialTab">) => (
+  <WorksExplorer {...props} initialTab={useSearchParams().get("wt")} />
+);
+
+const WorksExplorer = ({ content, projects, initialTab = null }: WorksExplorerProps) => {
   const { tabs, results } = content;
   // Featured first, then newest. The CMS collection is the source of truth.
   const sorted = useMemo(
@@ -47,7 +57,7 @@ const WorksExplorer = ({ content, projects }: WorksExplorerProps) => {
   ];
 
   const [tab, setTab] = useState<TabId>(
-    () => tabsArray.find((t) => t.param === searchParams.get("wt"))?.id ?? "all"
+    () => tabsArray.find((t) => t.param === initialTab)?.id ?? "all"
   );
   const [platform, setPlatform] = useState<PlatformFilter>("all");
   const [team, setTeam] = useState("all");
