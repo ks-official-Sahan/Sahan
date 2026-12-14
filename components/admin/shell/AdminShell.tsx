@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 
+import CommandPalette, { type CommandGroup } from "@/components/common/CommandPalette";
 import Icon from "@/components/icons/Icon";
 import Toaster from "@/components/admin/ui/Toaster";
-import { navFor } from "@/lib/admin/nav";
+import { commandsFor, navFor } from "@/lib/admin/nav";
 import type { Permission } from "@/lib/auth/permissions";
 
 import type { NavSectionView } from "./Nav";
@@ -23,6 +24,23 @@ function toView(permissions: readonly Permission[]): NavSectionView[] {
       icon: <Icon name={icon} />,
     })),
   }));
+}
+
+// Palette groups: the sidebar's pages, then deep pages and "new" forms, all
+// filtered by the same permissions the pages enforce.
+function toCommands(permissions: readonly Permission[], sections: NavSectionView[]): CommandGroup[] {
+  const commands = commandsFor(permissions);
+  const pick = (kind: "create" | "page") =>
+    commands.filter((command) => command.kind === kind).map(({ href, label, keywords }) => ({ id: href, label, href, keywords }));
+  return [
+    { heading: "Create", items: pick("create") },
+    ...sections.map((section) => ({
+      heading: section.label ?? "Go to",
+      items: section.items.map((item) => ({ id: item.href, label: item.label, href: item.href, icon: item.icon })),
+    })),
+    { heading: "Go to", items: pick("page") },
+    { heading: "Site", items: [{ id: "view-site", label: "View public site", href: "/", newTab: true, keywords: "open website home" }] },
+  ];
 }
 
 /**
@@ -58,6 +76,7 @@ export default async function AdminShell({
           {children}
         </main>
       </AdminFrame>
+      <CommandPalette groups={toCommands(permissions, sections)} recentKey="admin:palette-recent" placeholder="Go to a page or run an action…" />
       <SessionHeartbeat />
       <Toaster />
     </div>

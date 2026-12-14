@@ -2,6 +2,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
 import FloatingAudioSwitch from "@/components/common/FloatingAudioSwitch";
+import SitePalette from "@/components/site/SitePalette";
 import Footer from "@/components/foo/Footer";
 import Navigation from "@/components/nav/Navigation";
 import JsonLd from "@/components/seo/JsonLd";
@@ -47,6 +48,7 @@ export default function SiteShell({
             would capture these fixed-position elements. */}
         <Navigation />
         <FloatingAudioSwitch />
+        <SitePalette />
         <main className="site-page flex flex-col min-h-screen w-full overflow-x-hidden">
           <div id="main-content" className="pb-[300px]">
             {children}

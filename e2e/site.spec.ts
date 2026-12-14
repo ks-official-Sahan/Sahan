@@ -41,6 +41,29 @@ test.describe("main navigation", () => {
   }
 });
 
+// The centred nav pill is absolutely positioned, so nothing stops it sliding
+// under the right-hand controls when the header narrows.
+for (const width of [768, 900, 1024, 1180, 1280, 1536]) {
+  test(`header controls never overlap and keep a contact path at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const overlaps = await page.locator("header.site-header").evaluate((header) => {
+      const boxes = [...header.querySelectorAll<HTMLElement>("a, button, [role=radiogroup]")]
+        .filter((el) => el.checkVisibility() && !el.closest("[role=radiogroup] *, [inert]"))
+        .map((el) => ({ el, r: el.getBoundingClientRect() }))
+        .filter(({ r }) => r.width > 0 && r.height > 0);
+      const hits: string[] = [];
+      for (const [i, a] of boxes.entries())
+        for (const b of boxes.slice(i + 1))
+          if (!a.el.contains(b.el) && !b.el.contains(a.el) && a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1)
+            hits.push(`${a.el.textContent?.trim() || a.el.getAttribute("aria-label")} x ${b.el.textContent?.trim() || b.el.getAttribute("aria-label")}`);
+      return hits;
+    });
+    expect(overlaps).toEqual([]);
+    await expect(page.locator('header.site-header a[href="/contact"]').filter({ visible: true })).toHaveCount(1);
+  });
+}
+
 test("unknown url returns 404 with the site not-found page", async ({ page }) => {
   const response = await page.goto("/this-does-not-exist-e2e");
   expect(response?.status()).toBe(404);

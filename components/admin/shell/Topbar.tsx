@@ -1,4 +1,4 @@
-import CommandPalette from "@/components/common/CommandPalette";
+import { CommandPaletteTrigger } from "@/components/common/CommandPalette";
 import Icon from "@/components/icons/Icon";
 
 import MobileNav from "./MobileNav";
@@ -25,18 +25,8 @@ export default function Topbar({
           </>
         }
       />
-      <div className="flex flex-1 justify-center">
-        <CommandPalette
-          placeholder="Go to a page or run an action…"
-          groups={[
-            ...sections.map((section) => ({
-              heading: section.label ?? "Go to",
-              items: section.items.map((item) => ({ id: item.href, label: item.label, href: item.href, icon: item.icon })),
-            })),
-            { heading: "Site", items: [{ id: "view-site", label: "View public site", href: "/", external: true, keywords: "open website home" }] },
-          ]}
-          triggerClassName="w-full max-w-xs"
-        />
+      <div className="flex min-w-0 flex-1 justify-center">
+        <CommandPaletteTrigger collapse="s640" className="s640:max-w-xs" />
       </div>
       <a
         href="/"

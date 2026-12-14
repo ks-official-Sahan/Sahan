@@ -269,10 +269,52 @@ test.describe("command palette", () => {
     await page.keyboard.press("ArrowUp");
     await expect(dialog.getByRole("option").last()).toHaveAttribute("aria-selected", "true");
     await input.fill("zzzz");
-    await expect(dialog.getByText("No results for “zzzz”")).toBeVisible();
+    await expect(dialog.getByRole("status")).toHaveText("No results for “zzzz”");
+    await expect(dialog.getByRole("option")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
+  });
+
+  test("public: the last command leads next time as Recent", async ({ page }) => {
+    await page.goto("/");
+    let { dialog, input } = await openPalette(page);
+    await input.fill("about");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/about$/);
+    ({ dialog, input } = await openPalette(page));
+    const recent = dialog.getByRole("group", { name: "Recent" });
+    await expect(recent.getByRole("option")).toHaveText([/About/]);
+    // The first option is the target, so Enter repeats the last command.
+    await expect(recent.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
+    await input.fill("a");
+    await expect(dialog.getByRole("group", { name: "Recent" })).toHaveCount(0);
+  });
+
+  test("public: posts and projects are searchable, and a click runs the option", async ({ page }) => {
+    await page.goto("/");
+    const { dialog, input } = await openPalette(page);
+    // Content stays out of the way until something is typed.
+    await expect(dialog.getByRole("group", { name: "Posts" })).toHaveCount(0);
+    await input.fill("e2e published");
+    const post = dialog.getByRole("group", { name: "Posts" }).getByRole("option", { name: /E2E published post/ });
+    await post.click();
+    await expect(page).toHaveURL(/\/updates\/e2e-published-post$/);
+  });
+
+  test.describe("phone", () => {
+    test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+
+    test("the header search button opens a palette that fits the screen", async ({ page }) => {
+      await page.goto("/");
+      await page.locator("header.site-header").getByRole("button", { name: /Search/ }).click();
+      const dialog = page.getByRole("dialog", { name: "Command palette" });
+      await expect(dialog).toBeVisible();
+      const box = await dialog.boundingBox();
+      expect(box && box.x >= 0 && box.x + box.width <= 375).toBe(true);
+      await dialog.getByRole("combobox").fill("cv");
+      await expect(dialog.getByRole("option").first()).toHaveText(/View CV/);
+    });
   });
 
   test.describe("admin", () => {
@@ -286,6 +328,24 @@ test.describe("command palette", () => {
       await expect(dialog.getByRole("option").first()).toHaveText(/Leads/);
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(/\/admin\/leads$/);
+    });
+  });
+
+  test.describe("admin editor", () => {
+    test.use({ storageState: STORAGE_STATE.editor });
+
+    test("offers create actions the role holds, never pages it lacks", async ({ page }) => {
+      await page.goto("/admin");
+      const { dialog, input } = await openPalette(page);
+      await input.fill("new");
+      const create = dialog.getByRole("group", { name: "Create" });
+      await expect(create.getByRole("option", { name: /New post/ })).toBeVisible();
+      await expect(create.getByRole("option", { name: /New training entry/ })).toHaveCount(0);
+      await input.fill("settings");
+      await expect(dialog.getByRole("option", { name: /^Settings/ })).toHaveCount(0);
+      await input.fill("new post");
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/admin\/blog\/new$/);
     });
   });
 });

@@ -66,16 +66,49 @@ export interface AdminNavSection extends AdminNavGroup {
   items: AdminNavItem[];
 }
 
+const allows = (needed: AdminNavItem["permission"], allowed: ReadonlySet<Permission>) =>
+  needed === null || (typeof needed === "string" ? allowed.has(needed) : needed.some((permission) => allowed.has(permission)));
+
 /** The sections a user holding these permissions may see. Empty sections are dropped. */
 export function navFor(granted: Iterable<Permission>): AdminNavSection[] {
   const allowed = new Set<Permission>(granted);
   return ADMIN_NAV_GROUPS.map((group) => ({
     ...group,
-    items: ADMIN_NAV.filter(
-      (item) =>
-        item.group === group.id &&
-        (item.permission === null ||
-          (typeof item.permission === "string" ? allowed.has(item.permission) : item.permission.some((permission) => allowed.has(permission))))
-    ),
+    items: ADMIN_NAV.filter((item) => item.group === group.id && allows(item.permission, allowed)),
   })).filter((section) => section.items.length > 0);
+}
+
+export interface AdminCommand {
+  href: string;
+  label: string;
+  /** Extra words the command palette should match (never shown). */
+  keywords: string;
+  /** The permission the target page's requirePermission() asks for (nav.test.ts checks they agree). */
+  permission: Permission;
+  kind: "create" | "page";
+}
+
+/**
+ * Command-palette entries beyond the sidebar: deep pages and "new" forms.
+ * Filtered like the nav, so the palette never offers a page that would 404.
+ */
+export const ADMIN_COMMANDS: readonly AdminCommand[] = [
+  { kind: "create", href: "/admin/blog/new", label: "New post", keywords: "blog write article draft", permission: "editBlog" },
+  { kind: "create", href: "/admin/works/projects/new", label: "New project", keywords: "work portfolio case study", permission: "editCollections" },
+  { kind: "create", href: "/admin/works/experience/new", label: "New experience", keywords: "job role work history cv", permission: "editCollections" },
+  { kind: "create", href: "/admin/works/services/create", label: "New service group", keywords: "offer", permission: "editCollections" },
+  { kind: "create", href: "/admin/works/skills/create", label: "New skill group", keywords: "stack tech", permission: "editCollections" },
+  { kind: "create", href: "/admin/chatbot/training/new", label: "New training entry", keywords: "chatbot answer faq", permission: "manageChatbotTraining" },
+  { kind: "page", href: "/admin/works/projects", label: "Projects", keywords: "works portfolio", permission: "editCollections" },
+  { kind: "page", href: "/admin/works/experience", label: "Experience", keywords: "works jobs cv", permission: "editCollections" },
+  { kind: "page", href: "/admin/works/services", label: "Services", keywords: "works offer", permission: "editCollections" },
+  { kind: "page", href: "/admin/works/skills", label: "Skills", keywords: "works stack", permission: "editCollections" },
+  { kind: "page", href: "/admin/chatbot/conversations", label: "Chat conversations", keywords: "chatbot history transcripts", permission: "viewChatHistory" },
+  { kind: "page", href: "/admin/chatbot/training", label: "Chatbot training", keywords: "answers faq", permission: "manageChatbotTraining" },
+];
+
+/** The palette commands a user holding these permissions may run. */
+export function commandsFor(granted: Iterable<Permission>): AdminCommand[] {
+  const allowed = new Set<Permission>(granted);
+  return ADMIN_COMMANDS.filter((command) => allows(command.permission, allowed));
 }

@@ -1353,6 +1353,10 @@ input[type="datetime-local"]:focus-within,
 .command-palette[open] {
   animation: palette-in 150ms var(--ease-out);
 }
+/* The input is the only field and its row border lights on focus; the global outline would box it in. */
+.command-palette input:focus-visible {
+  outline: none;
+}
 .command-palette::backdrop {
   background: rgb(0 0 0 / 0.45);
   backdrop-filter: blur(2px);
