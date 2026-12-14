@@ -96,7 +96,7 @@ export default async function BackupsPage() {
         {backups.length === 0 ? (
           <EmptyState title="No backups yet" description="The first one is made by tonight's cron, or by the button above." />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className={tableClass}>
               <thead className="border-b border-border text-xs uppercase text-muted-foreground">
                 <tr>

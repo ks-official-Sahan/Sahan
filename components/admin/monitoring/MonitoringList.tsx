@@ -60,7 +60,7 @@ function MonitorItem({ monitor, canWrite, productId }: { monitor: MonitorRow; ca
         </div>
         <Sparkline values={monitor.sparkline} />
       </div>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm s640:grid-cols-4">
         <div>
           <dt className="text-muted-foreground">Uptime 24h</dt>
           <dd>{pct(monitor.uptime24h)}</dd>
@@ -77,7 +77,7 @@ function MonitorItem({ monitor, canWrite, productId }: { monitor: MonitorRow; ca
           <dt className="text-muted-foreground">Last latency</dt>
           <dd>{ms(monitor.latencyMs)}</dd>
         </div>
-        <div className="col-span-2 sm:col-span-4">
+        <div className="col-span-2 s640:col-span-4">
           <dt className="text-muted-foreground">Last result</dt>
           <dd className="break-words">
             {monitor.lastMessage ?? "no checks yet"} <span className="text-muted-foreground">({ago(monitor.lastCheckedAt)})</span>

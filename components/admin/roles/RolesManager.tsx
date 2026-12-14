@@ -31,7 +31,7 @@ export default function RolesManager({ roles, superRole }: { roles: RoleRow[]; s
 
   return (
     <div className="space-y-4">
-      <div className="overflow-x-auto rounded-lg border border-border">
+      <div className="relative overflow-x-auto rounded-lg border border-border">
         <table className={tableClass}>
           <thead className="border-b border-border bg-muted/40 text-xs font-medium uppercase tracking-wide text-muted-foreground">
             <tr>

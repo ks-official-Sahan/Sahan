@@ -42,7 +42,7 @@ function ProviderSelect({ name, label, value, hint }: { name: string; label: str
 export default function EmailRoutingForm({ value, copyRecipients }: { value: EmailRouting; copyRecipients: number }) {
   return (
     <ActionForm action={updateEmailRoutingAction} className="space-y-4">
-      <fieldset className="grid gap-4 sm:grid-cols-2">
+      <fieldset className="grid gap-4 s640:grid-cols-2">
         <legend className="mb-2 text-sm font-medium">Sending order</legend>
         <ProviderSelect
           name="primaryProvider"

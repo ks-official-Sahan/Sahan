@@ -25,7 +25,7 @@ export default function ConversationsClient() {
         </p>
       ) : null}
 
-      <div className="overflow-x-auto rounded-lg border border-border" aria-busy={isFetching}>
+      <div className="relative overflow-x-auto rounded-lg border border-border" aria-busy={isFetching}>
         <table className={cn(tableClass, isFetching && "opacity-80 transition-opacity")}>
           <thead className="border-b border-border bg-muted/40">
             <tr>

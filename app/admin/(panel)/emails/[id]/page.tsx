@@ -33,7 +33,7 @@ export default async function EmailDetailPage({ params }: { params: Promise<{ id
         </div>
       </header>
 
-      <dl className={`${cardClass} grid gap-3 text-sm sm:grid-cols-2`}>
+      <dl className={`${cardClass} grid gap-3 text-sm s640:grid-cols-2`}>
         <div>
           <dt className="text-muted-foreground">Sent</dt>
           <dd>{formatDateTime(delivery.createdAt)}</dd>

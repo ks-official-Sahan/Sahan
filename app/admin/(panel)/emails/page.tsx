@@ -55,7 +55,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
         </p>
       </header>
 
-      <section className={`${cardClass} grid gap-4 sm:grid-cols-3`} aria-label="Sending setup">
+      <section className={`${cardClass} grid gap-4 s640:grid-cols-3`} aria-label="Sending setup">
         <div className="space-y-1">
           <h2 className="text-sm font-medium">Sending order</h2>
           {health.order.length === 0 ? (
@@ -132,7 +132,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
       {page.length === 0 ? (
         <EmptyState title="No emails" description={filtered ? "Nothing matches these filters." : "Sent emails show here."} />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border">
+        <div className="relative overflow-x-auto rounded-lg border border-border">
           <table className={tableClass}>
             <thead className="border-b border-border bg-muted/40">
               <tr>

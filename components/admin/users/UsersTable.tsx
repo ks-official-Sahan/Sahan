@@ -204,7 +204,7 @@ export default function UsersTable({
       {rows.length === 0 ? (
         empty
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border">
+        <div className="relative overflow-x-auto rounded-lg border border-border">
           <table className={cn(tableClass, "min-w-0 s768:min-w-[40rem]")}>
             <thead className="border-b border-border bg-muted/40">
               <tr>

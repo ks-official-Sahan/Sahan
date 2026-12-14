@@ -78,7 +78,7 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
       </div>
 
       {/* Table */}
-      <div className="overflow-x-auto rounded-lg border border-border">
+      <div className="relative overflow-x-auto rounded-lg border border-border">
         <table className={tableClass}>
           <thead className="border-b border-border bg-muted/40">
             <tr>
