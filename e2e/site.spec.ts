@@ -20,12 +20,12 @@ test.describe("public pages", () => {
 });
 
 test.describe("main navigation", () => {
-  // Header links as rendered at desktop width; "Let's Talk" is the header's Contact CTA.
+  // Header links as rendered at desktop width; "Start a project" is the header's Contact CTA.
   const links: Array<[name: string, path: string]> = [
     ["About", "about"],
     ["Works", "works"],
     ["Updates", "updates"],
-    ["Let's Talk", "contact"],
+    ["Start a project", "contact"],
   ];
   for (const [name, path] of links) {
     test(`clicking ${name} navigates to /${path} and shows its h1`, async ({ page }) => {
@@ -46,6 +46,68 @@ test("unknown url returns 404 with the site not-found page", async ({ page }) =>
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Back to homepage" })).toBeVisible();
+});
+
+test("FAQ answer grows open, is reachable only while open, and closes again", async ({ page }) => {
+  await page.goto("/");
+  const trigger = page.locator("#faq-trigger-1");
+  const panel = page.locator("#faq-panel-1");
+  await trigger.scrollIntoViewIfNeeded();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(panel).toHaveAttribute("inert", "");
+
+  await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await expect(panel).not.toHaveAttribute("inert", "");
+  await expect.poll(async () => (await panel.boundingBox())?.height ?? 0).toBeGreaterThan(20);
+
+  await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect.poll(async () => (await panel.boundingBox())?.height ?? 99).toBeLessThan(2);
+});
+
+test("header compacts on scroll instead of hiding, and expands back at the top", async ({ page }) => {
+  await page.goto("/");
+  const header = page.locator("header.site-header");
+  await expect(header).toHaveAttribute("data-compact", "false");
+  await page.mouse.wheel(0, 800);
+  await expect(header).toHaveAttribute("data-compact", "true");
+  await expect(header).toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(header).toHaveAttribute("data-compact", "false");
+});
+
+test("marquee pause toggle stops the scrolling copies (WCAG 2.2.2)", async ({ page }) => {
+  await page.goto("/");
+  const root = page.locator(":has(> .marquee-toggle)").first();
+  const toggle = root.getByRole("checkbox", { name: "Pause scrolling" });
+  await root.scrollIntoViewIfNeeded();
+  await page.mouse.move(0, 0); // hover pauses it too; keep the pointer off the row
+  const track = root.locator(".animate-marquee").first();
+  await expect(track).toHaveCSS("animation-play-state", "running");
+  // Keyboard, not click: a click parks the pointer on the row and hover pauses it too.
+  await toggle.press("Space");
+  await expect(toggle).toBeChecked();
+  await toggle.blur(); // focus inside the row also pauses it (focus-within)
+  await expect(track).toHaveCSS("animation-play-state", "paused");
+  await toggle.press("Space");
+  await expect(toggle).not.toBeChecked();
+  await toggle.blur();
+  await expect(track).toHaveCSS("animation-play-state", "running");
+});
+
+test("theme radios move with arrow keys", async ({ page }) => {
+  await page.goto("/");
+  // The drawer holds a second (inert, opacity 0) switch; take the header one.
+  const group = page.locator("header").getByRole("radiogroup", { name: "Theme" });
+  const checked = group.getByRole("radio", { checked: true });
+  await expect(checked).toHaveCount(1); // hydrated: next-themes has resolved the theme
+  await checked.focus();
+  const before = await checked.getAttribute("aria-label");
+  await page.keyboard.press("ArrowRight");
+  const now = group.getByRole("radio", { checked: true });
+  await expect(now).not.toHaveAttribute("aria-label", before ?? "");
+  await expect(now).toBeFocused();
 });
 
 test("first Tab focuses the skip link and it targets main content", async ({ page }) => {
@@ -70,8 +132,78 @@ test.describe("mobile viewport", () => {
     await expect(page.locator('[aria-controls="mobile-nav-drawer"]')).toHaveAttribute("aria-expanded", "true");
 
     const drawer = page.locator("#mobile-nav-drawer");
+    // Push, don't cover: the page slides aside and scales down under the open drawer.
+    await expect(page.locator("html")).toHaveAttribute("data-nav-open", "");
+    await expect(page.locator(".site-page")).not.toHaveCSS("transform", "none");
     await expect(drawer.getByRole("link", { name: "About", exact: true })).toBeVisible();
     await drawer.getByRole("link", { name: "About", exact: true }).click();
     await expect(page).toHaveURL(/\/about$/);
+  });
+
+  test("Escape closes the drawer, restores the page and returns focus to the menu button", async ({ page }) => {
+    await page.goto("/");
+    const opener = page.getByRole("button", { name: "Open navigation" });
+    await opener.click();
+    await expect(page.locator("#mobile-nav-drawer")).not.toHaveAttribute("inert", "");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#mobile-nav-drawer")).toHaveAttribute("inert", "");
+    await expect(page.locator("html")).not.toHaveAttribute("data-nav-open", "");
+    await expect(opener).toBeFocused();
+  });
+
+  test("drawer keeps its controls on screen, ends on the main action, and a right flick closes it", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    const drawer = page.locator("#mobile-nav-drawer");
+    await expect(drawer).not.toHaveAttribute("inert", "");
+    // Push, don't cover: the page becomes a clipped, rounded card of the viewport it showed.
+    await expect(page.locator("html")).toHaveAttribute("data-nav-clip", "");
+    await expect(page.locator(".site-page")).toHaveCSS("clip-path", /inset\(/);
+    // Every control sits inside the viewport, the theme switch and close button at the top.
+    const viewport = page.viewportSize()!;
+    for (const control of [
+      drawer.getByRole("radiogroup"),
+      drawer.getByRole("button", { name: "Close navigation" }),
+      drawer.getByRole("link", { name: /WhatsApp/ }),
+      drawer.getByRole("link", { name: "Start a project" }),
+    ]) {
+      await expect(control).toBeVisible();
+      const box = (await control.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    }
+    // Peak-end: the last, biggest control is the call to action.
+    expect((await drawer.getByRole("link", { name: "Start a project" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // Follow then fling: a quick drag right from the page card closes it.
+    const y = viewport.height / 2;
+    await page.mouse.move(60, y);
+    await page.mouse.down();
+    for (const dx of [20, 60, 120, 180]) await page.mouse.move(60 + dx, y);
+    await page.mouse.up();
+    await expect(drawer).toHaveAttribute("inert", "");
+    await expect(page.locator("html")).not.toHaveAttribute("data-nav-open", "");
+    await expect(page.locator("html")).not.toHaveAttribute("data-nav-dragging", "");
+    // The clip comes off once the card has settled back to full size.
+    await expect(page.locator("html")).not.toHaveAttribute("data-nav-clip", "");
+  });
+
+  test("a short slow drag springs back open, and a tap on the page card closes it", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    const drawer = page.locator("#mobile-nav-drawer");
+    await expect(drawer).not.toHaveAttribute("inert", "");
+    const y = page.viewportSize()!.height / 2;
+    await page.mouse.move(60, y);
+    await page.mouse.down();
+    await page.mouse.move(80, y, { steps: 4 });
+    await page.waitForTimeout(400); // slow: well under the flick velocity
+    await page.mouse.move(90, y);
+    await page.mouse.up();
+    // Letting go is not a tap: it stays open.
+    await expect(drawer).not.toHaveAttribute("inert", "");
+    await expect(page.locator("html")).toHaveAttribute("data-nav-open", "");
+    await page.mouse.click(60, y);
+    await expect(drawer).toHaveAttribute("inert", "");
   });
 });

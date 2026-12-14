@@ -82,6 +82,8 @@ const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 // Tab stops checked per page: past the header into the page's own controls.
 const TAB_WALK = 12;
+/** Tab stops walked inside main after the shell walk, so page content is reached, not only the nav. */
+const MAIN_WALK = 30;
 
 test.describe.configure({ mode: "parallel" });
 
@@ -104,28 +106,69 @@ function collectErrors(page: Page): string[] {
 }
 
 // Tab order: each focused element must be visible and show a focus indicator.
-async function checkTabOrder(page: Page, presses: number): Promise<string[]> {
+// `within` scopes the walk to one region: it starts at the region and stops once focus leaves it.
+async function checkTabOrder(page: Page, presses: number, within?: string): Promise<string[]> {
   const problems: string[] = [];
-  const focused = page.locator(":focus").first();
+  const tag = within ? `${within} tab` : "tab";
+  if (within) {
+    // Start the sequential-focus point at the region itself, then Tab into its content.
+    await page.locator(within).first().evaluate((el) => {
+      if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+      (el as HTMLElement).focus({ preventScroll: true });
+    });
+  }
   for (let i = 1; i <= presses; i++) {
     await page.keyboard.press("Tab");
-    if ((await focused.count()) === 0) {
+    // One round trip per stop: long admin forms otherwise spend the test timeout on the walk.
+    const stop = await page.evaluate((scope) => {
+      const el = document.activeElement;
+      if (!el || el === document.body) return null;
+      if (scope && !el.closest(scope)) return "left";
+      const style = getComputedStyle(el);
+      // An outline or box-shadow is the visible focus ring; either one counts.
+      const indicator = (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0) || style.boxShadow !== "none";
+      const visible = el.checkVisibility({ visibilityProperty: true }) && el.getBoundingClientRect().width > 0;
+      const label = `${el.tagName.toLowerCase()}.${String(el.className).split(" ").slice(0, 4).join(".")} "${(el.textContent ?? "").trim().slice(0, 30)}"`;
+      return { indicator, visible, label };
+    }, within ?? null);
+    if (stop === null) {
       // Past the last control Tab leaves the page: the end of the walk on a short page.
-      if (i === 1) problems.push("tab 1: no focused element");
+      if (i === 1 && !within) problems.push("tab 1: no focused element");
       break;
     }
-    const visible = await focused.isVisible();
-    // An outline or box-shadow is the visible focus ring; either one counts.
-    const indicator = await focused.evaluate((el) => {
-      const style = getComputedStyle(el);
-      return (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0) || style.boxShadow !== "none";
-    });
-    if (!visible || !indicator) {
-      const label = await focused.evaluate((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(" ").slice(0, 4).join(".")} "${(el.textContent ?? "").trim().slice(0, 30)}"`);
-      problems.push(`tab ${i}: ${label} visible=${visible} indicator=${indicator}`);
-    }
+    if (stop === "left") break;
+    if (!stop.visible || !stop.indicator) problems.push(`${tag} ${i}: ${stop.label} visible=${stop.visible} indicator=${stop.indicator}`);
   }
   return problems;
+}
+
+/**
+ * Waits until the page is the one it will be at rest: the window has focus (headed runs lose
+ * :focus-visible otherwise), streamed content replaced its skeleton, fonts are in, and entrance
+ * animations are finished.
+ */
+async function settle(page: Page): Promise<void> {
+  await page.bringToFront();
+  await expect(page.locator("main [aria-busy='true']")).toHaveCount(0, { timeout: 15_000 });
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  // Contrast is judged at rest: end entrance fades, and drop scroll-driven reveals (whose
+  // progress depends on where the page happens to be scrolled) back to their visible default.
+  // Polled: a fade that starts after a streamed chunk lands is caught on the next pass.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const running = document.getAnimations().filter((a) => a.playState === "running");
+        for (const animation of running) {
+          try {
+            animation.finish();
+          } catch {
+            animation.cancel(); // infinite or scroll-driven: finish() throws
+          }
+        }
+        return document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity).length;
+      }),
+    )
+    .toBe(0);
 }
 
 // Pulls the mobile nav open state: the public drawer is always mounted, so check `inert`; the admin shell uses a native dialog.
@@ -162,34 +205,39 @@ function describe(v: { id: string; nodes: { target: unknown[]; any: { data?: unk
   return `${v.id}: ${v.nodes.length} (${node?.target.join(" ")})${colours}`;
 }
 
-/** The checks every page gets: axe WCAG 2.2 AA, console, duplicate ids, structure, then a Tab walk. */
+/**
+ * The checks every page gets: axe WCAG 2.2 AA, console, duplicate ids, structure, then two Tab
+ * walks: the shell (header, sidebar) from the top of the page, and the page's own content in main.
+ * `presses` 0 skips both walks.
+ */
 async function audit(page: Page, errors: string[], presses = TAB_WALK): Promise<void> {
-  // Contrast is judged at rest: end entrance fades, and drop scroll-driven reveals (whose
-  // progress depends on where the page happens to be scrolled) back to their visible default.
-  await page.evaluate(() => {
-    for (const animation of document.getAnimations()) {
-      try {
-        animation.finish();
-      } catch {
-        animation.cancel(); // infinite or scroll-driven: finish() throws
-      }
-    }
-  });
+  await settle(page);
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   expect(results.violations.map(describe)).toEqual([]);
   expect(errors).toEqual([]);
   expect(await duplicateIds(page)).toEqual([]);
   expect(await structureIssues(page)).toEqual([]);
+  if (presses === 0) return;
   expect(await checkTabOrder(page, presses)).toEqual([]);
+  expect(await checkTabOrder(page, MAIN_WALK, "main")).toEqual([]);
 }
 
 /** First link on `list` whose path matches `href`; fails when the list has none. */
 async function firstLink(page: Page, list: string, href: RegExp): Promise<string> {
   await page.goto(list);
   await expect(page.locator("main").first()).toBeVisible();
-  const paths = await page.locator("main a[href]").evaluateAll((links) => links.map((a) => new URL((a as HTMLAnchorElement).href).pathname));
-  const found = paths.find((path) => href.test(path));
-  expect(found, `no link matching ${href} on ${list}`).toBeTruthy();
+  // Polled: lists stream in after the shell, so the first read can see only the skeleton.
+  let found: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        const paths = await page.locator("main a[href]").evaluateAll((links) => links.map((a) => new URL((a as HTMLAnchorElement).href).pathname));
+        found = paths.find((path) => href.test(path));
+        return found;
+      },
+      { message: `no link matching ${href} on ${list}`, timeout: 15_000 },
+    )
+    .toBeTruthy();
   return found as string;
 }
 

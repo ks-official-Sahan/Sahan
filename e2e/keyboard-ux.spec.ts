@@ -31,7 +31,10 @@ test.describe("admin keyboard contract (owner)", () => {
       await expect(dialog).toBeVisible({ timeout: 5_000 });
     }).toPass({ timeout: 30_000 });
     // A native <dialog> has implicit role=dialog but no attribute, so match dialog[open].
-    const focusInside = () => page.evaluate(() => document.querySelector("dialog[open]")?.contains(document.activeElement) ?? false);
+    // Headed Chrome sends Tab past the last control to the browser UI (document loses focus):
+    // that is still not the page behind, so it counts as trapped.
+    const focusInside = () =>
+      page.evaluate(() => !document.hasFocus() || (document.querySelector("dialog[open]")?.contains(document.activeElement) ?? false));
     await expect.poll(focusInside).toBe(true);
     for (let press = 0; press < 15; press++) {
       await page.keyboard.press("Tab");
@@ -57,6 +60,50 @@ test.describe("admin keyboard contract (owner)", () => {
     // Restore the default for the next run.
     await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
     await expect(page.getByRole("button", { name: "Collapse sidebar", exact: true })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  test("collapsed rail labels each icon on keyboard focus, beside it, then hides the label", async ({ page }) => {
+    await page.goto("/admin/users");
+    const rail = page.locator("#admin-rail");
+    await expect(async () => {
+      await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Expand sidebar", exact: true })).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
+    const link = rail.locator("nav a[data-rail-tip]").first();
+    const label = await link.getAttribute("data-rail-tip");
+    await link.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab"); // keyboard focus, so :focus-visible matches
+    const tip = page.locator(".rail-tip");
+    await expect(tip).toHaveAttribute("data-show", "true");
+    await expect(tip).toHaveText(label ?? "");
+    const [tipBox, linkBox] = [await tip.boundingBox(), await link.boundingBox()];
+    expect(tipBox!.x).toBeGreaterThan(linkBox!.x + linkBox!.width - 1);
+    await page.keyboard.press("Escape");
+    await page.locator("#admin-main").focus();
+    await expect(tip).toHaveAttribute("data-show", "false");
+    await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Collapse sidebar", exact: true })).toBeVisible();
+  });
+
+  test("phone drawer carries the account controls and a left flick closes it", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/admin");
+    const dialog = page.locator("dialog.admin-drawer");
+    await expect(async () => {
+      if (!(await dialog.isVisible())) await page.getByRole("button", { name: "Open navigation" }).click();
+      await expect(dialog).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
+    await expect(dialog.getByRole("button", { name: "Sign out" })).toBeAttached();
+    await expect(dialog.getByRole("group", { name: "Theme" })).toBeVisible();
+    const box = await dialog.boundingBox();
+    if (!box) throw new Error("drawer has no box");
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + box.width - 30, y);
+    await page.mouse.down();
+    for (const dx of [20, 60, 120, 180]) await page.mouse.move(box.x + box.width - 30 - dx, y);
+    await page.mouse.up();
+    await expect(dialog).toBeHidden();
   });
 
   test("theme buttons set aria-pressed and the html class, and persist across reload", async ({ page }) => {
@@ -106,7 +153,7 @@ test.describe("admin keyboard contract (owner)", () => {
     const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Change password", exact: true }) });
     const current = form.getByLabel("Current password", { exact: true });
     // The toggle is the button in the same wrapper as the input.
-    const toggle = current.locator("xpath=..").getByRole("button", { name: /^(Show|Hide) password$/ });
+    const toggle = current.locator("xpath=..").getByRole("button", { name: "Show password", exact: true });
     await expect(current).toHaveAttribute("type", "password");
     // Retried: a click before hydration is lost.
     await expect(async () => {
@@ -114,7 +161,8 @@ test.describe("admin keyboard contract (owner)", () => {
       await expect(toggle).toHaveAttribute("aria-pressed", "true", { timeout: 2_000 });
     }).toPass({ timeout: 15_000 });
     await expect(current).toHaveAttribute("type", "text");
-    await expect(toggle).toHaveAccessibleName("Hide password");
+    // Toggle keeps one name; state lives in aria-pressed.
+    await expect(toggle).toHaveAccessibleName("Show password");
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await expect(current).toHaveAttribute("type", "password");
@@ -134,7 +182,7 @@ test.describe("public keyboard and feedback", () => {
   test("header links are reachable by Tab, each with a visible focus indicator", async ({ page }) => {
     await page.goto("/");
     // Desktop and tablet blocks both render; only the visible links are in the tab order.
-    const links = page.locator("nav").first().getByRole("link").filter({ visible: true });
+    const links = page.locator("header.site-header nav").getByRole("link").filter({ visible: true });
     const count = await links.count();
     expect(count).toBeGreaterThanOrEqual(4);
     for (let index = 0; index < count; index++) {
@@ -149,7 +197,7 @@ test.describe("public keyboard and feedback", () => {
 
   test("Enter on the focused About link navigates to /about", async ({ page }) => {
     await page.goto("/");
-    const about = page.locator("nav").first().getByRole("link", { name: "About", exact: true }).filter({ visible: true });
+    const about = page.locator("header.site-header nav").getByRole("link", { name: "About", exact: true }).filter({ visible: true });
     await tabTo(page, about);
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/about$/);
