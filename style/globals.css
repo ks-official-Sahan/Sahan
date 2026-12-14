@@ -1347,3 +1347,23 @@ input[type="datetime-local"]:focus,
 @media (prefers-reduced-motion: reduce) {
   .copy-morph-from, .copy-morph-to { transition: opacity 150ms ease; transform: none !important; filter: none !important; }
 }
+
+/* Command palette: lifts in within 150ms; the page behind dims so the input is the figure. */
+.command-palette[open] {
+  animation: palette-in 150ms var(--ease-out);
+}
+.command-palette::backdrop {
+  background: rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(2px);
+}
+@keyframes palette-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .command-palette[open] {
+    animation: none;
+  }
+}

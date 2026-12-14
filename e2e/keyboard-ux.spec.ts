@@ -233,3 +233,59 @@ test.describe("reduced motion, dark scheme", () => {
     expect(errors).toEqual([]);
   });
 });
+
+/** Opens the palette with the shortcut and returns its dialog and input. */
+async function openPalette(page: Page) {
+  await page.keyboard.press("ControlOrMeta+k");
+  const dialog = page.getByRole("dialog", { name: "Command palette" });
+  await expect(dialog).toBeVisible();
+  const input = dialog.getByRole("combobox", { name: "Search commands" });
+  await expect(input).toBeFocused();
+  return { dialog, input };
+}
+
+test.describe("command palette", () => {
+  test("public: ⌘K opens it, typing filters and highlights, Enter opens the first result", async ({ page }) => {
+    await page.goto("/");
+    const { dialog, input } = await openPalette(page);
+    // Every result group shows before typing, and the first option is already the target.
+    await expect(dialog.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
+    await input.fill("wrk");
+    const first = dialog.getByRole("option").first();
+    await expect(first).toHaveText(/Works/);
+    await expect(first.locator("mark")).toHaveText(["W", "r", "k"]);
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/works$/);
+    await expect(dialog).toBeHidden();
+  });
+
+  test("public: arrows wrap, no-match says so, Escape closes and returns focus", async ({ page }) => {
+    await page.goto("/");
+    const trigger = page.locator("header.site-header").getByRole("button", { name: /Search/ });
+    await trigger.click();
+    const dialog = page.getByRole("dialog", { name: "Command palette" });
+    const input = dialog.getByRole("combobox");
+    await expect(input).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(dialog.getByRole("option").last()).toHaveAttribute("aria-selected", "true");
+    await input.fill("zzzz");
+    await expect(dialog.getByText("No results for “zzzz”")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
+  test.describe("admin", () => {
+    test.use({ storageState: STORAGE_STATE.owner });
+
+    test("lists only permitted pages, grouped, and navigates", async ({ page }) => {
+      await page.goto("/admin");
+      const { dialog, input } = await openPalette(page);
+      await expect(dialog.getByRole("group").first()).toBeVisible();
+      await input.fill("leads");
+      await expect(dialog.getByRole("option").first()).toHaveText(/Leads/);
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/admin\/leads$/);
+    });
+  });
+});

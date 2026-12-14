@@ -6,6 +6,18 @@ import Link from "next/link";
 import Icon from "@/components/icons/Icon";
 import { SiteNavigations } from "@/config/nav";
 import NavItem from "./NavItem";
+import CommandPalette, { type CommandGroup } from "@/components/common/CommandPalette";
+
+const PALETTE: CommandGroup[] = [
+  { heading: "Pages", items: SiteNavigations.sidebar.map((r) => ({ id: r.path, label: r.title, href: r.path })) },
+  {
+    heading: "Work with me",
+    items: [
+      { id: "start", label: "Start a project", href: "/contact", keywords: "hire contact freelance quote" },
+      { id: "cv", label: "View CV", href: "/cv", keywords: "resume experience" },
+    ],
+  },
+];
 
 const NavBar = ({ title, currentPath, opened, toggle }: NavBarProps) => {
   return (
@@ -45,6 +57,7 @@ const NavBar = ({ title, currentPath, opened, toggle }: NavBarProps) => {
 
       {/* RIGHT */}
       <div className="hidden-sm-flex-lg items-center gap-6 z-[50]">
+        <CommandPalette groups={PALETTE} placeholder="Search pages…" />
         <ThemeSwitch />
         <Link
           href="/contact"
