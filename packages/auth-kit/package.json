@@ -88,14 +88,14 @@
     "ua-parser-js": "^1.0.41"
   },
   "peerDependencies": {
+    "@simplewebauthn/server": "^13.0.0",
     "better-auth": "^1.7.6",
     "drizzle-orm": ">=0.44.0 <1",
     "hono": "^4.6.0",
     "next": "^16.3.5",
     "next-auth": "5.0.0-beta.32",
     "pg": "^8.11.0",
-    "react": "^19.0.0",
-    "@simplewebauthn/server": "^13.0.0"
+    "react": "^19.0.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.8",
@@ -421,5 +421,8 @@
     "@simplewebauthn/server": {
       "optional": true
     }
+  },
+  "optionalDependencies": {
+    "@node-rs/bcrypt": "^2.0.0"
   }
 }

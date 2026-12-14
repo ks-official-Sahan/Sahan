@@ -242,7 +242,7 @@ Layout checks are not authorization: layouts do not re-render on navigation [N12
 
 ### 6.5 Passwords, invites and reset
 
-- bcryptjs cost 12. Policy for every new password: 12 to 128 characters, at least three of lower, upper, digit, symbol, not equal to the email or its local part, not in a built-in list of common passwords. The seeded owner password is exempt and forces `mustChangePassword`.
+- bcrypt cost 12: native `@node-rs/bcrypt` (an optional dependency of `@sahan-sac/auth-kit`, on the libuv threadpool) with pure-JS `bcryptjs` as the fallback where the binary cannot load. Both write `$2b$` hashes that verify with either. Policy for every new password: 12 to 128 characters, at least three of lower, upper, digit, symbol, not equal to the email or its local part, not in a built-in list of common passwords. The seeded owner password is exempt and forces `mustChangePassword`.
 - Invite (72 h) and reset (1 h) share the `AuthToken` table. The link carries `<random>.<tag>`: `random` is 32 random bytes as base64url, `tag` is the first 16 bytes (base64url) of HMAC-SHA256 over `random` under a key derived from `AUTH_SECRET` (label `invite-token:v1`). The database stores the SHA-256 hex of `random`. Single use goes through `updateMany where usedAt is null`. The proxy verifies `tag` without the database (section 6.2, step 4).
 - MANAGER can invite and manage EDITORs only. Nobody changes their own role, disables or deletes themselves, or removes the last DEVELOPER (enforced in the service, checked in tests).
 
@@ -281,7 +281,7 @@ MFA code attempts are counted in Postgres (section 6.4), not here. Break-glass w
 - New variable names introduced by this design (values are not in git): `CRON_SECRET` (Vercel Cron sends it as a bearer token), `SITE_URL` (absolute links in emails; falls back to `SiteMetadata.siteUrl`), `DIRECT_DATABASE_URL` (optional, Prisma CLI), `ADMIN_ALLOWED_ORIGINS` (optional, comma separated), `EMAIL_PROVIDER` (`auto`, `resend`, `brevo-smtp`, or `capture` in test only).
 - Env load order is the Next default; `.env.local` is not read when `NODE_ENV` is `test` [N24], so tests set their own variables.
 - Logs never contain secrets. `lib/log.ts` redacts keys matching `pass|token|secret|hash|code|otp|authorization|cookie|key`.
-- `serverExternalPackages` already contains `@prisma/client`, `prisma`, `bcrypt` and `sharp` [N25]. `bcryptjs` is pure JavaScript and is bundled.
+- `serverExternalPackages` already contains `@prisma/client`, `prisma`, `bcrypt` and `sharp` [N25]. Next's default list also has `@node-rs/bcrypt`, which auth-kit prefers; its `bcryptjs` fallback is pure JavaScript and is bundled.
 
 ### 6.9 Audit
 

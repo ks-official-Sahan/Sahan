@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import bcrypt from "bcryptjs";
-
+import { verifyPassword } from "../auth/password";
 import { PERMISSIONS, RBAC_SEED_VERSION, type Permission } from "../auth/permissions";
 import { runSeed, seedOwner, seedRolePermissions, type SeedDb } from "./seed";
 
@@ -90,7 +89,7 @@ test("seedOwner creates a DEVELOPER with a hashed temporary password", async () 
   assert.equal(owner.mustChangePassword, true);
   assert.equal(owner.name, "Owner");
   assert.notEqual(owner.passwordHash, OWNER_ENV.ADMIN_PASSWORD);
-  assert.equal(await bcrypt.compare(OWNER_ENV.ADMIN_PASSWORD, owner.passwordHash), true);
+  assert.equal(await verifyPassword(OWNER_ENV.ADMIN_PASSWORD, owner.passwordHash), true);
 });
 
 test("seedOwner is idempotent and never overwrites an existing password", async () => {
