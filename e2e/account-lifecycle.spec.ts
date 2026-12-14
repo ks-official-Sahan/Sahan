@@ -93,7 +93,7 @@ test("first login: a one-time password forces a new password, and sign out every
     await person.page.locator('input[name="email"]').fill(email);
     await person.page.locator('input[name="password"]').fill(NEW_PASSWORD);
     await person.page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(person.page).toHaveURL(/\/admin\/?$/);
+    await expect(person.page).toHaveURL(/\/admin\/?$/, { timeout: 15_000 });
   } finally {
     await person.context.close();
   }
@@ -132,7 +132,7 @@ test("invitation: the link sets a password once and the new account signs in", a
     await expect(person.page.getByRole("heading", { name: "This link is no longer valid" })).toBeVisible();
 
     await submitLogin(person.page, email, NEW_PASSWORD);
-    await expect(person.page).toHaveURL(/\/admin\/?$/);
+    await expect(person.page).toHaveURL(/\/admin\/?$/, { timeout: 15_000 });
   } finally {
     await person.context.close();
   }

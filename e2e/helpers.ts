@@ -86,7 +86,8 @@ export async function signIn(page: Page, email: string, totpSecret?: string): Pr
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   if (totpSecret) {
     const code = page.getByLabel("6 digit code");
-    await expect(code).toBeVisible();
+    // The password check is a server round trip; under full-suite load it can pass 5 s.
+    await expect(code).toBeVisible({ timeout: 15_000 });
     // A code is single-use (replay guard): when another worker or run just used
     // this window's code, wait for the next 30 s window and try once more.
     for (let attempt = 0; ; attempt++) {

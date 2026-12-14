@@ -2,10 +2,12 @@
  * Read-only accessibility checks: axe WCAG 2.2 AA scan, console health, keyboard
  * focus, and mobile touch/overflow/nav behaviour. Never mutates data.
  */
+import { CMS_PAGES } from "../lib/cms/registry";
 import AxeBuilder from "@axe-core/playwright";
 
-import { E2E_POSTS } from "./data";
-import { STORAGE_STATE, unlock } from "./helpers";
+import { createToken } from "../packages/auth-kit/src/invite-token";
+import { E2E_POSTS, E2E_ROWS, E2E_USERS } from "./data";
+import { STORAGE_STATE, openUserSheet, unlock } from "./helpers";
 import { expect, test, type Page } from "./test";
 
 const PUBLIC_ROUTES = [
@@ -43,12 +45,43 @@ const ADMIN_ROUTES = [
   "/admin/works/projects",
   "/admin/works/services",
   "/admin/works/skills",
+  "/admin/works/experience/new",
+  "/admin/works/projects/new",
+  "/admin/works/services/create",
+  "/admin/works/skills/create",
+  `/admin/emails/${E2E_ROWS.email.id}`,
+  `/admin/leads/${E2E_ROWS.lead.id}`,
+  `/admin/media/${E2E_ROWS.media.id}`,
 ] as const;
 
-// Mobile checks run only on a subset of admin routes: the shell is shared, so these cover it.
-const MOBILE_ADMIN_ROUTES = ["/admin", "/admin/blog", "/admin/users"] as const;
+// Pages only the developer role renders (SUPER_ADMIN may never hold these permissions),
+// and pages whose sections differ for it: settings shows cache, cron, security and IP allowlist.
+const DEVELOPER_ROUTES = [
+  "/admin/chatbot",
+  "/admin/chatbot/training",
+  "/admin/chatbot/training/new",
+  `/admin/chatbot/training/${E2E_ROWS.training.id}`,
+  "/admin/settings",
+] as const;
+
+// Detail pages reached from their list: the first row link, which must exist.
+const LINKED_DETAILS = [
+  { list: "/admin/blog", href: /^\/admin\/blog\/(?!new$)[^/?#]+$/ },
+  { list: "/admin/content", href: /^\/admin\/content\/[^/?#]+$/ },
+  { list: "/admin/works/experience", href: /^\/admin\/works\/experience\/(?!new$)[^/?#]+$/ },
+  { list: "/admin/works/projects", href: /^\/admin\/works\/projects\/(?!new$)[^/?#]+$/ },
+  { list: "/admin/works/services", href: /^\/admin\/works\/services\/(?!create$)[^/?#]+$/ },
+  { list: "/admin/works/skills", href: /^\/admin\/works\/skills\/(?!create$)[^/?#]+$/ },
+] as const;
+
+// The navigation drawer is shell, shared by every admin page: three routes cover it.
+// Overflow and touch targets come from page content, so those run on every route.
+const MOBILE_ADMIN_NAV_ROUTES = ["/admin", "/admin/blog", "/admin/users"] as const;
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+// Tab stops checked per page: past the header into the page's own controls.
+const TAB_WALK = 12;
 
 test.describe.configure({ mode: "parallel" });
 
@@ -77,8 +110,9 @@ async function checkTabOrder(page: Page, presses: number): Promise<string[]> {
   for (let i = 1; i <= presses; i++) {
     await page.keyboard.press("Tab");
     if ((await focused.count()) === 0) {
-      problems.push(`tab ${i}: no focused element`);
-      continue;
+      // Past the last control Tab leaves the page: the end of the walk on a short page.
+      if (i === 1) problems.push("tab 1: no focused element");
+      break;
     }
     const visible = await focused.isVisible();
     // An outline or box-shadow is the visible focus ring; either one counts.
@@ -87,7 +121,7 @@ async function checkTabOrder(page: Page, presses: number): Promise<string[]> {
       return (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0) || style.boxShadow !== "none";
     });
     if (!visible || !indicator) {
-      const label = await focused.evaluate((el) => `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 30)}"`);
+      const label = await focused.evaluate((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(" ").slice(0, 4).join(".")} "${(el.textContent ?? "").trim().slice(0, 30)}"`);
       problems.push(`tab ${i}: ${label} visible=${visible} indicator=${indicator}`);
     }
   }
@@ -120,6 +154,45 @@ function duplicateIds(page: Page): Promise<string[]> {
   });
 }
 
+/** One line per axe violation; contrast failures carry the colours and ratio, so the fix is obvious. */
+function describe(v: { id: string; nodes: { target: unknown[]; any: { data?: unknown }[] }[] }): string {
+  const node = v.nodes[0];
+  const data = node?.any[0]?.data as { fgColor?: string; bgColor?: string; contrastRatio?: number } | undefined;
+  const colours = data?.fgColor ? ` ${data.fgColor} on ${data.bgColor} = ${data.contrastRatio}` : "";
+  return `${v.id}: ${v.nodes.length} (${node?.target.join(" ")})${colours}`;
+}
+
+/** The checks every page gets: axe WCAG 2.2 AA, console, duplicate ids, structure, then a Tab walk. */
+async function audit(page: Page, errors: string[], presses = TAB_WALK): Promise<void> {
+  // Contrast is judged at rest: end entrance fades, and drop scroll-driven reveals (whose
+  // progress depends on where the page happens to be scrolled) back to their visible default.
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      try {
+        animation.finish();
+      } catch {
+        animation.cancel(); // infinite or scroll-driven: finish() throws
+      }
+    }
+  });
+  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  expect(results.violations.map(describe)).toEqual([]);
+  expect(errors).toEqual([]);
+  expect(await duplicateIds(page)).toEqual([]);
+  expect(await structureIssues(page)).toEqual([]);
+  expect(await checkTabOrder(page, presses)).toEqual([]);
+}
+
+/** First link on `list` whose path matches `href`; fails when the list has none. */
+async function firstLink(page: Page, list: string, href: RegExp): Promise<string> {
+  await page.goto(list);
+  await expect(page.locator("main").first()).toBeVisible();
+  const paths = await page.locator("main a[href]").evaluateAll((links) => links.map((a) => new URL((a as HTMLAnchorElement).href).pathname));
+  const found = paths.find((path) => href.test(path));
+  expect(found, `no link matching ${href} on ${list}`).toBeTruthy();
+  return found as string;
+}
+
 /**
  * Document structure axe leaves to best practice: one visible h1, no skipped
  * heading level going down (h2 to h4), no hint inside its control's label,
@@ -148,6 +221,23 @@ function structureIssues(page: Page): Promise<string[]> {
         if (hint && labels.some((label) => label.contains(hint))) out.push(`#${ref} is inside the label of ${control.getAttribute("name")}`);
       }
     }
+    // Visual hierarchy: a heading is never set larger than its outline parent (the
+    // nearest earlier heading of a lower level) when both sit in the same section.
+    // Unrelated sections (a sidebar, a closing call to action) are not compared.
+    // sr-only headings have no visual size.
+    const sized = headings.filter((h) => !h.matches(".sr-only, .sr-only *"));
+    const size = (el: Element) => parseFloat(getComputedStyle(el).fontSize);
+    const box = (el: Element) => el.parentElement?.closest("section, article, aside, footer, header, nav, form, dialog, [role=dialog], main");
+    const text = (el: Element) => `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 30)}"`;
+    sized.forEach((child, index) => {
+      const level = Number(child.tagName[1]);
+      const parent = sized.slice(0, index).reverse().find((h) => Number(h.tagName[1]) < level);
+      if (parent && box(parent)?.contains(child) && size(child) > size(parent)) {
+        out.push(`${text(child)} ${size(child)}px > its parent ${text(parent)} ${size(parent)}px`);
+      }
+    });
+    const h1 = sized.find((h) => h.tagName === "H1");
+    if (h1 && size(h1) <= parseFloat(getComputedStyle(document.body).fontSize)) out.push(`h1 ${size(h1)}px is not larger than body text`);
     for (const el of document.querySelectorAll("[tabindex]")) {
       if (Number(el.getAttribute("tabindex")) > 0) out.push(`tabindex=${el.getAttribute("tabindex")} on ${el.tagName.toLowerCase()}`);
     }
@@ -165,13 +255,6 @@ test.describe("anonymous", () => {
       await load(page, path);
       await expect(page.locator("main").first()).toBeVisible();
 
-      const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
-      expect(results.violations.map((v) => `${v.id}: ${v.nodes.length} (${v.nodes[0]?.target.join(" ")})`)).toEqual([]);
-
-      expect(errors).toEqual([]);
-      expect(await duplicateIds(page)).toEqual([]);
-      expect(await structureIssues(page)).toEqual([]);
-
       // Skip link is in the public layout only; assert it first so it is the first Tab stop.
       if ((PUBLIC_ROUTES as readonly string[]).includes(path)) {
         await page.keyboard.press("Tab");
@@ -181,9 +264,36 @@ test.describe("anonymous", () => {
         await expect(page.locator("#main-content")).toBeInViewport();
       }
 
-      expect(await checkTabOrder(page, 3)).toEqual([]);
+      await audit(page, errors);
     });
   }
+
+  test("a11y /works/[slug]", async ({ page }) => {
+    test.slow();
+    const path = await firstLink(page, "/works", /^\/works\/[^/?#]+$/);
+    const errors = collectErrors(page);
+    await page.goto(path);
+    await expect(page.locator("main").first()).toBeVisible();
+    await audit(page, errors);
+  });
+
+  // One unlock for all three: the server allows only a few per IP per 10 minutes.
+  test("a11y anonymous auth screens", async ({ page }) => {
+    test.slow();
+    const secret = process.env.AUTH_SECRET;
+    if (!secret) throw new Error("Set AUTH_SECRET for the token screens");
+    await unlock(page);
+    // A well-formed token with no database row renders the "no longer valid" screen.
+    const token = encodeURIComponent(createToken(secret).token);
+    for (const path of ["/admin/forgot-password", `/admin/set-password?token=${token}`, `/admin/confirm-email?token=${token}`]) {
+      await test.step(path.split("?")[0], async () => {
+        const errors = collectErrors(page);
+        await page.goto(path);
+        await expect(page.locator("main").first()).toBeVisible();
+        await audit(page, errors);
+      });
+    }
+  });
 });
 
 test.describe("admin", () => {
@@ -194,24 +304,102 @@ test.describe("admin", () => {
       const errors = collectErrors(page);
       await page.goto(path);
       await expect(page.locator("main").first()).toBeVisible();
-
-      const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
-      expect(results.violations.map((v) => `${v.id}: ${v.nodes.length} (${v.nodes[0]?.target.join(" ")})`)).toEqual([]);
-
-      expect(errors).toEqual([]);
-      expect(await duplicateIds(page)).toEqual([]);
-      expect(await structureIssues(page)).toEqual([]);
-
-      expect(await checkTabOrder(page, 3)).toEqual([]);
+      await audit(page, errors);
     });
   }
+
+  for (const { list, href } of LINKED_DETAILS) {
+    test(`a11y ${list}/[detail]`, async ({ page }) => {
+      const path = await firstLink(page, list, href);
+      const errors = collectErrors(page);
+      await page.goto(path);
+      await expect(page.locator("main").first()).toBeVisible();
+      await audit(page, errors);
+    });
+  }
+
+  // Every content page, not only the first: each has its own section editors.
+  // One test per page (from the registry the panel renders) so they run in parallel.
+  for (const slug of CMS_PAGES) {
+    test(`a11y /admin/content/${slug}`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.goto(`/admin/content/${slug}`);
+      await expect(page.locator("main").first()).toBeVisible();
+      await audit(page, errors, 0);
+    });
+  }
+
+  // Overlays: what the page hides until opened is scanned too.
+  test("a11y open manage-user sheet", async ({ page }) => {
+    const errors = collectErrors(page);
+    const dialog = await openUserSheet(page, E2E_USERS.editor.email);
+    const results = await new AxeBuilder({ page }).include("dialog[open], [role=dialog]").withTags(WCAG_TAGS).analyze();
+    expect(results.violations.map(describe)).toEqual([]);
+    expect(errors).toEqual([]);
+    expect(await duplicateIds(page)).toEqual([]);
+    await expect(dialog).toBeVisible();
+  });
+
+  test("a11y /admin/account with every disclosure open", async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto("/admin/account");
+    await expect(page.locator("main").first()).toBeVisible();
+    // The security section streams in after the shell: wait for its disclosures.
+    await expect(page.locator("main details summary", { hasText: "Remove the app" })).toBeVisible();
+    await page.locator("main details").evaluateAll((all) => all.forEach((d) => ((d as HTMLDetailsElement).open = true)));
+    await audit(page, errors, 0);
+  });
+});
+
+test.describe("developer", () => {
+  test.use({ storageState: STORAGE_STATE.developer });
+
+  for (const path of DEVELOPER_ROUTES) {
+    test(`a11y developer ${path}`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.goto(path);
+      await expect(page.locator("main").first()).toBeVisible();
+      await audit(page, errors);
+    });
+  }
+});
+
+// The default theme is dark (ThemeProvider defaultTheme="dark"), so the sweeps above
+// check dark contrast only. next-themes reads localStorage "theme" before paint.
+test.describe("light theme", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("theme", "light"));
+  });
+
+  for (const path of PUBLIC_ROUTES) {
+    test(`a11y light ${path}`, async ({ page }) => {
+      test.slow();
+      const errors = collectErrors(page);
+      await page.goto(path);
+      await expect(page.locator("html")).toHaveClass(/\blight\b/);
+      await audit(page, errors, 0);
+    });
+  }
+
+  test.describe("admin", () => {
+    test.use({ storageState: STORAGE_STATE.owner });
+    for (const path of ADMIN_ROUTES) {
+      test(`a11y light ${path}`, async ({ page }) => {
+        const errors = collectErrors(page);
+        await page.goto(path);
+        await expect(page.locator("html")).toHaveClass(/\blight\b/);
+        await expect(page.locator("main").first()).toBeVisible();
+        await audit(page, errors, 0);
+      });
+    }
+  });
 });
 
 test.describe("mobile", () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
 
   // Shared mobile assertions for a list of routes; the caller picks the auth state.
-  function defineMobileTests(paths: readonly string[]) {
+  function defineMobileTests(paths: readonly string[], navPaths: readonly string[] = paths) {
     for (const path of paths) {
       test(`mobile ${path}: no horizontal overflow`, async ({ page }) => {
         await page.goto(path);
@@ -224,16 +412,26 @@ test.describe("mobile", () => {
           for (const el of document.body.querySelectorAll("*")) {
             const rect = el.getBoundingClientRect();
             if (rect.right <= width + 1 || rect.width === 0) continue;
-            // Content inside a horizontal scroller is fine; only report what pushes the page.
+            // A fixed element stretches to the already-widened viewport: a symptom, not a cause.
+            if (getComputedStyle(el).position === "fixed") continue;
+            // Content inside a horizontal scroller is fine, unless the scroller itself sticks out;
+            // only report what pushes the page.
             let scroller = el.parentElement;
             while (scroller && scroller !== document.body && !/(auto|scroll|hidden|clip)/.test(getComputedStyle(scroller).overflowX)) scroller = scroller.parentElement;
-            if (scroller && scroller !== document.body) continue;
+            if (scroller && scroller !== document.body && scroller.getBoundingClientRect().right <= width + 1) continue;
             const id = el.id ? `#${el.id}` : "";
             const cls = typeof el.className === "string" ? `.${el.className.trim().split(/\s+/).slice(0, 4).join(".")}` : "";
             out.push(`${el.tagName.toLowerCase()}${id}${cls} right=${Math.round(rect.right)}`);
             if (out.length >= 5) break;
           }
-          return out.length ? out : [`scrollWidth ${document.documentElement.scrollWidth} > ${width}`];
+          if (out.length) return out;
+          // Nothing in flow sticks out: an absolute element escaping its scroller's clip
+          // (its containing block is outside the scroller) is the usual cause.
+          const escaped = [...document.body.querySelectorAll("*")]
+            .filter((el) => el.getBoundingClientRect().right > width + 1 && getComputedStyle(el).position === "absolute")
+            .slice(0, 3)
+            .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).trim().split(/\s+/).slice(0, 3).join(".")} absolute right=${Math.round(el.getBoundingClientRect().right)}`);
+          return [`scrollWidth ${document.documentElement.scrollWidth} > ${width}`, ...escaped];
         });
         expect(wide).toEqual([]);
       });
@@ -291,7 +489,7 @@ test.describe("mobile", () => {
         expect(offenders).toEqual([]);
       });
 
-      test(`mobile ${path}: navigation opens and closes with Escape`, async ({ page }) => {
+      if (navPaths.includes(path)) test(`mobile ${path}: navigation opens and closes with Escape`, async ({ page }) => {
         await page.goto(path);
         await expect(page.locator("main").first()).toBeVisible();
 
@@ -312,6 +510,6 @@ test.describe("mobile", () => {
 
   test.describe("admin", () => {
     test.use({ storageState: STORAGE_STATE.owner });
-    defineMobileTests(MOBILE_ADMIN_ROUTES);
+    defineMobileTests(ADMIN_ROUTES, MOBILE_ADMIN_NAV_ROUTES);
   });
 });

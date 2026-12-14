@@ -25,3 +25,14 @@ export const E2E_POSTS = {
     status: "DRAFT",
   },
 } as const;
+
+// One row per admin list that is otherwise empty on a fresh database, so the
+// detail pages (/admin/emails/[id], /admin/media/[id], /admin/leads/[id],
+// /admin/chatbot/training/[id]) always have something to open. Fixed ids, upserted;
+// lowercase alphanumerics only, like the cuids the detail pages accept.
+export const E2E_ROWS = {
+  email: { id: "e2eemaildelivery", subject: "E2E delivery", recipient: "someone@e2e.test" },
+  media: { id: "e2emediaasset", title: "E2E media asset", url: "/works/ceylonmoss.webp" },
+  lead: { id: "e2elead", name: "E2E Fixture Lead", email: "lead@e2e.test" },
+  training: { id: "e2etrainingentry", question: "E2E fixture question?" },
+} as const;

@@ -10,7 +10,7 @@ import { autoExcerptOf } from "../lib/blog/excerpt";
 import { db } from "../lib/db/prisma";
 import { schemaFromUrl } from "../lib/db/url";
 
-import { E2E_POSTS, E2E_USERS } from "./data";
+import { E2E_POSTS, E2E_ROWS, E2E_USERS } from "./data";
 
 async function main() {
   const schema = schemaFromUrl(process.env.DATABASE_URL);
@@ -60,7 +60,17 @@ async function main() {
     await db.post.upsert({ where: { slug: post.slug }, update: fields, create: { slug: post.slug, ...fields } });
   }
 
-  console.log(`e2e fixtures ready: ${Object.keys(E2E_USERS).length} users, ${Object.keys(E2E_POSTS).length} posts`);
+  const { email, media, lead, training } = E2E_ROWS;
+  const emailFields = { category: "test", recipient: email.recipient, subject: email.subject, status: "FAILED", errorClass: "not_configured", attempts: [] };
+  await db.emailDelivery.upsert({ where: { id: email.id }, update: emailFields, create: { id: email.id, ...emailFields } });
+  const mediaFields = { provider: "LOCAL" as const, accountId: "local", url: media.url, publicId: media.id, format: "webp", width: 1200, height: 800, sizeBytes: 1024, title: media.title, alt: media.title, folder: "e2e" };
+  await db.mediaAsset.upsert({ where: { id: media.id }, update: mediaFields, create: { id: media.id, ...mediaFields } });
+  const leadFields = { name: lead.name, email: lead.email, topic: "General", message: "A fixture inquiry for the detail page." };
+  await db.inquiry.upsert({ where: { id: lead.id }, update: leadFields, create: { id: lead.id, ...leadFields } });
+  const trainingFields = { question: training.question, answer: "A fixture answer.", isActive: false };
+  await db.chatTrainingEntry.upsert({ where: { id: training.id }, update: trainingFields, create: { id: training.id, ...trainingFields } });
+
+  console.log(`e2e fixtures ready: ${Object.keys(E2E_USERS).length} users, ${Object.keys(E2E_POSTS).length} posts, ${Object.keys(E2E_ROWS).length} rows`);
 }
 
 main()

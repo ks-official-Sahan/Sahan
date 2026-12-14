@@ -58,7 +58,7 @@ async function createEditor(page: Page, browser: Browser, email: string, made: {
   const person = await freshPage(browser);
   try {
     await submitLogin(person.page, email, temporaryPassword);
-    await expect(person.page).toHaveURL(/\/admin\/account\?reason=change-password/);
+    await expect(person.page).toHaveURL(/\/admin\/account\?reason=change-password/, { timeout: 15_000 });
     const form = person.page.locator("form").filter({ has: person.page.getByRole("button", { name: "Change password", exact: true }) });
     await form.getByLabel("Password you were given", { exact: true }).fill(temporaryPassword);
     await form.getByLabel("New password", { exact: true }).fill(NEW_PASSWORD);
@@ -167,6 +167,15 @@ test("authenticator app: enrol, sign in with a code, use a recovery code, remove
     await submitLogin(me, email, NEW_PASSWORD);
     await signInWithTotp(me, secret);
     await me.goto("/admin/account");
+    const regenerate = me.locator("details").filter({ hasText: "Make new recovery codes" });
+    await regenerate.locator("summary").click();
+    await regenerate.getByLabel("Your password", { exact: true }).fill(NEW_PASSWORD);
+    await regenerate.getByRole("button", { name: "Make new recovery codes", exact: true }).click();
+    await toast(me, "New recovery codes made. The old ones no longer work.");
+    await expect(codes).toBeVisible();
+    expect((await codes.locator("li").allInnerTexts())[0]).not.toBe(recovery);
+    await codes.getByRole("button", { name: "I saved them", exact: true }).click();
+
     const remove = me.locator("details").filter({ hasText: "Remove the app" });
     await remove.locator("summary").click();
     await remove.getByLabel("Your password", { exact: true }).fill(NEW_PASSWORD);
@@ -230,7 +239,7 @@ test("sessions: end other sessions, and an admin revoke signs a device out", asy
     a = await createEditor(page, browser, email, made);
     b = await freshPage(browser);
     await submitLogin(b.page, email, NEW_PASSWORD);
-    await expect(b.page).toHaveURL(/\/admin\/?$/);
+    await expect(b.page).toHaveURL(/\/admin\/?$/, { timeout: 15_000 });
 
     // Device A keeps its session and ends the other one (device B).
     await a.page.goto("/admin/account");
@@ -242,7 +251,7 @@ test("sessions: end other sessions, and an admin revoke signs a device out", asy
 
     // Device B signs in again; A signs out so the owner's list holds only B's session.
     await submitLogin(b.page, email, NEW_PASSWORD);
-    await expect(b.page).toHaveURL(/\/admin\/?$/);
+    await expect(b.page).toHaveURL(/\/admin\/?$/, { timeout: 15_000 });
     await signOut(a.page);
 
     await page.goto(`/admin/sessions?q=${encodeURIComponent(email)}`);

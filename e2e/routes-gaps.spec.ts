@@ -129,10 +129,8 @@ test.describe("owner admin detail routes", () => {
   test("email detail opens the first listed delivery", async ({ page }) => {
     await page.goto("/admin/emails");
     const first = page.locator('a[href^="/admin/emails/"]').first();
-    if ((await first.count()) === 0) {
-      test.info().annotations.push({ type: "note", description: "no email deliveries yet; detail check skipped" });
-      return;
-    }
+    // e2e/fixtures.ts adds a row, so the list is never empty here.
+    await expect(first).toBeVisible();
     const href = await first.getAttribute("href");
     await first.click();
     await expect(page).toHaveURL(new RegExp(`${href}$`));
@@ -147,14 +145,12 @@ test.describe("owner admin detail routes", () => {
   test("media detail opens the first listed asset", async ({ page }) => {
     await page.goto("/admin/media");
     const first = page.locator('a[href^="/admin/media/"]').first();
-    if ((await first.count()) === 0) {
-      test.info().annotations.push({ type: "note", description: "no media assets yet; detail check skipped" });
-      return;
-    }
+    // e2e/fixtures.ts adds a row, so the list is never empty here.
+    await expect(first).toBeVisible();
     const href = await first.getAttribute("href");
     await first.click();
     await expect(page).toHaveURL(new RegExp(`${href}$`));
-    await expect(page.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/admin/media");
+    await expect(page.getByRole("link", { name: "Back", exact: true })).toHaveAttribute("href", "/admin/media");
   });
 });
 

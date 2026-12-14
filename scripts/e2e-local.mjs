@@ -168,6 +168,8 @@ try {
   run("migrate", "pnpm", ["exec", "prisma", "migrate", "deploy"]);
   run("drift check", "pnpm", ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema.prisma", "--exit-code"]);
   run("seed", "pnpm", ["db:seed"]);
+  // The works collections production holds, so every works list and detail page has rows.
+  run("seed collections", "pnpm", ["db:seed-collections"]);
   run("fixtures", "pnpm", ["e2e:fixtures"]);
   run("build", "pnpm", ["build"]);
   if (serve) {
