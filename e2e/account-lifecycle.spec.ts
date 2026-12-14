@@ -1,4 +1,4 @@
-import { openUserSheet, STORAGE_STATE, unlock } from "./helpers";
+import { openUserSheet, STORAGE_STATE, unlock, waitForHydratedPage } from "./helpers";
 import { expect, hydrating, test, type Browser, type Page } from "./test";
 
 // Whole account lifecycles, each across two browsers: the owner, and the new
@@ -61,11 +61,14 @@ test("first login: a one-time password forces a new password, and sign out every
     await expect(person.page).toHaveURL(/\/admin\/account\?reason=change-password/, { timeout: 20_000 });
     await person.page.goto("/admin/blog");
     await expect(person.page).toHaveURL(/\/admin\/account\?reason=change-password/);
+    // The redirect is a client navigation after goto's hydration wait: wait again, or a fill can be lost.
+    await waitForHydratedPage(person.page);
 
     const form = person.page.locator("form").filter({ has: person.page.getByRole("button", { name: "Change password", exact: true }) });
     await form.getByLabel("Password you were given", { exact: true }).fill(temporaryPassword);
     await form.getByLabel("New password", { exact: true }).fill(NEW_PASSWORD);
     await form.getByLabel("Repeat the new password", { exact: true }).fill(NEW_PASSWORD);
+    await expect(form.getByLabel("Password you were given", { exact: true })).toHaveValue(temporaryPassword);
     await form.getByRole("button", { name: "Change password", exact: true }).click();
     await toast(person.page, "Password changed. Your other sessions were signed out.");
 
