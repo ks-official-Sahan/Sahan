@@ -24,14 +24,15 @@ export const metadata: Metadata = pageMetadata("/cv", PageMetadata.cv);
 const EDUCATION = "BEng (Hons) Software Engineering — IIC University (via Java Institute), graduated April 2026";
 const LINKEDIN = "https://www.linkedin.com/in/sahan-sachintha";
 
-const link = "underline-offset-4 hover:underline";
+// Always underlined: a link inside running text must not rely on colour alone (WCAG 1.4.1).
+const link = "underline underline-offset-4";
 const chip = "rounded-full border border-bBORDERFADE px-2.5 py-0.5 text-xs font-medium opacity-80";
 const bare = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
     <section aria-labelledby={`cv-${id}`} className="border-b border-bBORDERFADE py-8 last:border-b-0 print:py-4">
-      <h2 id={`cv-${id}`} className="mb-4 text-sm font-semibold uppercase tracking-[0.14em] text-bICON print:mb-2">
+      <h2 id={`cv-${id}`} className="mb-4 text-base font-semibold uppercase tracking-[0.14em] text-bICON print:mb-2">
         {title}
       </h2>
       {children}

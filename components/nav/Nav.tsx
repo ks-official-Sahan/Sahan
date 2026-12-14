@@ -12,7 +12,7 @@ const NavBar = ({ title, currentPath, opened, toggle }: NavBarProps) => {
     <nav className="flex items-center justify-between w-full relative ">
       {/* LEFT */}
       <div className="z-[50]">
-        <Link href={"/"} className="font-bold uppercase text-xl text-green-500">
+        <Link href={"/"} className="font-bold uppercase text-xl text-green-700 dark:text-green-500">
           {title}
         </Link>
       </div>
@@ -48,7 +48,7 @@ const NavBar = ({ title, currentPath, opened, toggle }: NavBarProps) => {
         <ThemeSwitch />
         <Link
           href="/contact"
-          className="md:hidden text-[14px] font-semibold dark:text-black text-white bg-[#19cf31] dark:bg-[#91FF00] h-[37px] px-[20px] rounded-[15px] flex justify-center items-center"
+          className="md:hidden text-[14px] font-semibold text-black bg-[#19cf31] dark:bg-[#91FF00] h-[37px] px-[20px] rounded-[15px] flex justify-center items-center"
         >
           Let&apos;s Talk
         </Link>

@@ -31,8 +31,9 @@ export default function Marquee({
       {Array.from({ length: repeat }, (_, i) => (
         <div
           key={i}
-          // Copies after the first only exist to make the loop seamless.
-          aria-hidden={i > 0 ? true : undefined}
+          // Copies after the first only exist to make the loop seamless. inert, not just
+          // aria-hidden: their links would otherwise stay in the Tab order, unannounced.
+          inert={i > 0 || undefined}
           className={cn(
             "flex shrink-0 justify-around [gap:var(--gap)] motion-reduce:animate-none",
             {

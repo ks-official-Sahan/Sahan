@@ -62,9 +62,9 @@ const FloatingAudioSwitch = () => {
   return (
     <div className="fixed bottom-8 right-10 z-[2000]">
       <div className="flex items-center gap-4">
-        <div className="text-[12px] font-medium opacity-80 ">
+        <div className="text-[12px] font-medium">
           AUDIO{" "}
-          <span className="text-lime-500">{isPlaying ? "ON" : "OFF"}</span>
+          <span className="text-lime-700 dark:text-lime-500">{isPlaying ? "ON" : "OFF"}</span>
         </div>
         <button
           type="button"

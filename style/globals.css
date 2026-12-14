@@ -24,7 +24,8 @@
     --secondary: 240 4.8% 95.9%;
     --secondary-foreground: 240 5.9% 10%;
     --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
+    /* 43%, not 46.1%: 4.9:1 on --muted (badges, chips), where 46.1% gave 4.4:1 (WCAG 1.4.3). */
+    --muted-foreground: 240 3.8% 43%;
     --accent: 240 4.8% 95.9%;
     --accent-foreground: 240 5.9% 10%;
     /* 45% lightness: 5.6:1 as text on white and under white button text (WCAG AA). */
