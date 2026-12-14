@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import SetPasswordForm from "@/components/admin/auth/SetPasswordForm";
 import { hashToken, tokenState, verifyTokenTag } from "@/lib/auth/invite-token";
 import { repos } from "@/lib/data";
+import { linkClass } from "@/components/admin/ui/styles";
 import { getEnv } from "@/lib/env";
 
 export const metadata: Metadata = {
@@ -35,6 +37,11 @@ export default async function SetPasswordPage({ searchParams }: { searchParams: 
         <h1 className="text-xl font-semibold tracking-tight">This link is no longer valid</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           It was already used, was cancelled or has expired. Ask the person who invited you for a new one.
+        </p>
+        <p className="mt-4 flex flex-wrap gap-4 text-sm">
+          {/* An expired link is a dead end without a way forward, and leaves nothing to Tab to. */}
+          <Link href="/admin/forgot-password" className={linkClass}>Request a new reset link</Link>
+          <Link href="/admin/login" className={linkClass}>Back to sign in</Link>
         </p>
       </div>
     );

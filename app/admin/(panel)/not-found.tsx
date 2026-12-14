@@ -13,6 +13,7 @@ export default function PanelNotFound() {
     <div className="mx-auto w-full max-w-5xl">
       <EmptyState
         icon={<Icon lucideIconName="SearchX" className="size-6" />}
+        heading="h1"
         title="Page not found"
         description="This admin page does not exist, or it is not available to you."
         action={

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Alert, Badge, Button, Card, CardSection, Container, Grid, GridCol, Group, List, ListItem, Stack, Text } from "@mantine/core";
+import { Alert, Badge, Card, CardSection, Container, Grid, GridCol, Group, List, ListItem, Stack, Text } from "@mantine/core";
 
 import Icon from "@/components/icons/Icon";
+import { buttonVariants } from "@/components/ui/button";
 import MediaDetailsForm from "@/components/admin/media/MediaDetailsForm";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
@@ -27,10 +28,13 @@ export default async function MediaDetailPage({ params }: { params: Promise<{ id
   return (
     <Container>
       <Group mb="lg">
-        <Button component={Link} href="/admin/media" leftSection={<Icon name="arrow-narrow-left" className="size-4" />} variant="light">
+        {/* A plain Link: Mantine's polymorphic `component={Link}` passes a function to a
+            client component from this server page, which throws at render. */}
+        <Link href="/admin/media" className={buttonVariants({ variant: "outline" })}>
+          <Icon name="arrow-narrow-left" className="size-4" />
           Back
-        </Button>
-        <Text size="lg" fw={700}>{asset.title || asset.publicId || "Media"}</Text>
+        </Link>
+        <Text component="h1" size="lg" fw={700}>{asset.title || asset.publicId || "Media"}</Text>
       </Group>
 
       <Grid>

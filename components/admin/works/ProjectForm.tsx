@@ -80,9 +80,9 @@ export default function ProjectForm({
               <Field label="Title" name="title" required defaultValue={initial.title} />
               {isEdit ? (
                 <div>
-                  <span className="text-sm font-medium">Slug</span>
-                  <input value={initial.slug} disabled className={cn(fieldClass, "mt-1.5")} />
-                  <p className="mt-1 text-xs text-muted-foreground">Slugs cannot be changed after creation.</p>
+                  <label htmlFor="project-slug" className="text-sm font-medium">Slug</label>
+                  <input id="project-slug" value={initial.slug} disabled aria-describedby="project-slug-hint" className={cn(fieldClass, "mt-1.5")} />
+                  <p id="project-slug-hint" className="mt-1 text-xs text-muted-foreground">Slugs cannot be changed after creation.</p>
                 </div>
               ) : (
                 <Field

@@ -448,7 +448,7 @@ export default function BlogEditorForm({
           <Icon name="arrow-narrow-left" className="size-4" />
         </Link>
         <div className="min-w-0">
-          <h1 className="truncate text-sm font-medium">{title || (post?.id ? "Edit post" : "New post")}</h1>
+          <h1 className="truncate text-lg font-semibold">{title || (post?.id ? "Edit post" : "New post")}</h1>
           <SaveState dirty={dirty} savedAt={savedAt} />
         </div>
 

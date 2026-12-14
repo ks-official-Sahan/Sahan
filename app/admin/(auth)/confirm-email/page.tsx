@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import ConfirmEmailForm from "@/components/admin/auth/ConfirmEmailForm";
 import { hashToken, tokenState, verifyTokenTag } from "@/lib/auth/invite-token";
 import { repos } from "@/lib/data";
+import { linkClass } from "@/components/admin/ui/styles";
 import { getEnv } from "@/lib/env";
 
 export const metadata: Metadata = {
@@ -33,6 +35,10 @@ export default async function ConfirmEmailPage({ searchParams }: { searchParams:
         <p className="mt-2 text-sm text-muted-foreground">
           It was already used, was cancelled or has expired. Ask for a new one from your account page.
         </p>
+        {/* An expired link is a dead end without a way forward, and leaves nothing to Tab to. */}
+        <Link href="/admin/login" className={`${linkClass} mt-4 inline-block text-sm`}>
+          Back to sign in
+        </Link>
       </div>
     );
   }

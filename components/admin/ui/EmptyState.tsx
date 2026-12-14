@@ -9,12 +9,15 @@ export default function EmptyState({
   description,
   action,
   className,
+  heading: Heading = "h2",
 }: {
   icon?: ReactNode;
   title: string;
   description?: string;
   action?: ReactNode;
   className?: string;
+  /** h1 when the empty state is the whole page (a 404), h2 inside a page. */
+  heading?: "h1" | "h2";
 }) {
   return (
     <div
@@ -28,7 +31,7 @@ export default function EmptyState({
           {icon}
         </div>
       ) : null}
-      <h2 className="text-base font-medium">{title}</h2>
+      <Heading className="text-base font-medium">{title}</Heading>
       {description ? <p className="max-w-md text-sm text-muted-foreground">{description}</p> : null}
       {action ? <div className="pt-2">{action}</div> : null}
     </div>
