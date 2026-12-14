@@ -1,15 +1,21 @@
 name: Release packages
 
-# Publishes packages/* to npm with Changesets. Runs only when started by hand
-# (Actions > Release packages > Run workflow), never on a push: running on
-# every push to master failed at the "Version packages" pull request and
-# filled the inbox, and each attempt pushed bot branches that Vercel built.
-# A run with pending changesets opens (or updates) a "Version packages" pull
-# request; merging it bumps versions, and the next run publishes. Publishing
-# uses npm Trusted Publishing (OIDC): configure this repository and this
-# workflow file as the trusted publisher of each package on npmjs.com. No
-# NPM_TOKEN secret. Packages can also be versioned and published locally with
-# `pnpm changeset version` and `pnpm changeset publish`.
+# Versions and publishes packages/* to npm with Changesets in one run, started
+# by hand (Actions > Release packages > Run workflow). It applies pending
+# changesets, commits the version bumps and changelogs straight to master,
+# pushes, then publishes every package whose version is not on npm yet. No
+# "Version packages" pull request: GitHub Actions may not open pull requests in
+# this repository, which left earlier bumps stranded on a bot branch.
+#
+# Order matters: the push happens before the publish, so a push rejected
+# because master moved during the run publishes nothing; run it again. A
+# publish that fails after the push is safe to re-run, because publish skips
+# versions already on npm.
+#
+# npm auth, set up once: either add an NPM_TOKEN repository secret (a granular
+# token that can publish @sahan-sac/*), or configure this repository and this
+# workflow file as the Trusted Publisher (OIDC) of each package on npmjs.com.
+# Locally: `pnpm changeset version`, commit, then `pnpm changeset publish`.
 
 on:
   workflow_dispatch:
@@ -24,15 +30,13 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-      pull-requests: write
       id-token: write
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          # changesets/action v2 pushes through the GitHub API with github-token.
-          persist-credentials: false
+          ref: master
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -54,16 +58,30 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Version packages
+        run: |
+          pnpm changeset version
+          # Keep the lockfile in step with any bumped workspace versions.
+          pnpm install --lockfile-only
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No pending changesets; publishing what is on master."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore: version packages"
+          git push origin HEAD:master
+
+      # After versioning, so the packed artifacts are the ones being published.
       - name: Verify packed package artifacts
         run: npm run verify:packages
 
-      - name: Version PR or publish
-        # Opening the version PR needs Settings > Actions > General >
-        # "Allow GitHub Actions to create and approve pull requests".
-        uses: changesets/action@v2
-        with:
-          version-script: pnpm changeset version
-          publish-script: pnpm changeset publish
-          pr-title: "chore: version packages"
-          commit-message: "chore: version packages"
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish
+        env:
+          # Empty when the secret is not set; npm then uses Trusted Publishing.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          pnpm changeset publish
+          tags=$(git tag --points-at HEAD)
+          if [ -n "$tags" ]; then git push origin $tags; fi
