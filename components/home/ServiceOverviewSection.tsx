@@ -27,7 +27,7 @@ const ServiceOverviewSection = ({ content: home, serviceGroups }: ServiceOvervie
         action={
           <Link
             href="/about#services"
-            className="press arrow-nudge inline-flex min-h-11 items-center gap-2 rounded-full border border-bBORDERFADE bg-bCARD px-5 text-sm font-semibold"
+            className="btn btn-quiet btn-sm arrow-nudge"
           >
             View all services
             <Icon name="arrow-up-right" className="size-4" />

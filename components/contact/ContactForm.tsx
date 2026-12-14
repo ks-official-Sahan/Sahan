@@ -169,7 +169,7 @@ const ContactForm = ({ content }: ContactFormProps) => {
 
   const error = (field: Field) =>
     errors[field] && (
-      <p id={`${id}-${field}-error`} className="mt-2 text-sm text-red-500">
+      <p id={`${id}-${field}-error`} className="mt-2 text-sm text-red-700 dark:text-red-400">
         {errors[field]}
       </p>
     );
@@ -303,7 +303,7 @@ const ContactForm = ({ content }: ContactFormProps) => {
       <div className="flex flex-col gap-3 s480:flex-row">
         <button
           type="submit"
-          className="press inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-bCHIPSELECTED px-7 text-[15px] font-semibold text-white dark:text-black"
+          className="btn btn-primary flex-1"
         >
           <Icon name="send" className="size-[18px]" />
           {content.form.submitButtonText}
@@ -311,7 +311,7 @@ const ContactForm = ({ content }: ContactFormProps) => {
         <button
           type="button"
           onClick={copyMessage}
-          className="press inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-bBORDERFADE bg-bFCARD px-6 text-[15px] font-semibold"
+          className="btn btn-quiet"
         >
           {status === "copied" ? (
             <Icon name="checked" className="size-[18px]" />
@@ -324,12 +324,12 @@ const ContactForm = ({ content }: ContactFormProps) => {
 
       <p role="status" className="text-sm leading-relaxed opacity-80">
         {status === "success" && (
-          <span className="text-green-600 dark:text-green-400">
+          <span className="text-green-700 dark:text-green-400">
             Thanks! Your message was received. I&apos;ll get back to you soon.
           </span>
         )}
         {status === "error" && (
-          <span className="text-yellow-600 dark:text-yellow-400">
+          <span className="text-yellow-800 dark:text-yellow-400">
             Could not connect to the server. Using email as fallback—your message is open there.
           </span>
         )}

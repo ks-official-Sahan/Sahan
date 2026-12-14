@@ -151,7 +151,7 @@ const WorksExplorer = ({ content, projects, initialTab = null }: WorksExplorerPr
                   <span
                     className={cn(
                       "ml-2 tabular-nums",
-                      selected ? "opacity-80" : "opacity-60"
+                      selected ? "opacity-100" : "opacity-75"
                     )}
                   >
                     {count}

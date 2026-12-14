@@ -126,7 +126,7 @@ const ProjectCard = ({ project, variant = "default", priority = false }: Project
               type="button"
               onClick={open}
               aria-haspopup="dialog"
-              className="press min-h-11 rounded-full border border-bBORDERFADE bg-bFCARD px-5 text-sm font-semibold"
+              className="btn btn-quiet btn-sm"
             >
               Details
               <span className="sr-only"> for {project.title}</span>
@@ -136,7 +136,7 @@ const ProjectCard = ({ project, variant = "default", priority = false }: Project
                 href={primary.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="press arrow-nudge inline-flex min-h-11 items-center gap-1.5 rounded-full bg-bCHIPSELECTED px-5 text-sm font-semibold text-white dark:text-black"
+                className="btn btn-primary btn-sm arrow-nudge"
               >
                 {primaryLabels[primary.kind]}
                 <Icon name="arrow-up-right" className="size-4" />

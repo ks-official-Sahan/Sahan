@@ -107,7 +107,7 @@ const FinalCta = ({ content: finalCta, channels }: FinalCtaProps) => {
             <div className="flex w-full flex-col gap-3 s480:w-auto s480:flex-row s480:items-center">
               <Link
                 href={finalCta.primary.href}
-                className="press arrow-nudge inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-bCHIPSELECTED px-7 text-[15px] font-semibold text-white dark:text-black"
+                className="btn btn-primary arrow-nudge"
               >
                 {finalCta.primary.label}
                 <Icon name="arrow-up-right" className="size-[18px]" />
@@ -116,7 +116,7 @@ const FinalCta = ({ content: finalCta, channels }: FinalCtaProps) => {
               <button
                 type="button"
                 onClick={copyEmail}
-                className="press inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-bBORDERFADE bg-bFCARD px-6 text-[15px] font-semibold"
+                className="btn btn-quiet"
               >
                 {copied ? (
                   <Icon name="checked" className="size-[18px]" />

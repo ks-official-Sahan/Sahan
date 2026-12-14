@@ -38,8 +38,9 @@ const TeamsMarquee = ({ content: teams, experience }: TeamsMarqueeProps) => {
           ))}
         </ul>
 
-        <div aria-hidden="true" className={`motion-reduce:hidden ${fade}`}>
-          <Marquee pauseOnHover className="p-0 [--duration:50s] [--gap:3rem]">
+        {/* aria-hidden on Marquee covers the copies but not its pause toggle. */}
+        <div className="motion-reduce:hidden">
+          <Marquee aria-hidden="true" fadeClassName={fade} pauseOnHover className="p-0 [--duration:50s] [--gap:3rem]">
             {names.map((name) => (
               <span
                 key={name}

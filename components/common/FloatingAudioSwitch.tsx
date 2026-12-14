@@ -60,7 +60,7 @@ const FloatingAudioSwitch = () => {
   const { isPlaying, toggleAudio } = useAudio(); // Get audio state and actions from context
 
   return (
-    <div className="fixed bottom-8 right-10 z-[2000]">
+    <div className="floating-audio fixed bottom-8 right-10 z-[2000]">
       <div className="flex items-center gap-4">
         <div className="text-[12px] font-medium">
           AUDIO{" "}

@@ -25,7 +25,7 @@ const FeaturedWorksSection = ({ content: home, projects }: FeaturedWorksSectionP
         action={
           <Link
             href="/works"
-            className="press arrow-nudge inline-flex min-h-11 items-center gap-2 rounded-full border border-bBORDERFADE bg-bCARD px-5 text-sm font-semibold"
+            className="btn btn-quiet btn-sm arrow-nudge"
           >
             {home.works.buttonTitle}
             <Icon name="arrow-up-right" className="size-4" />

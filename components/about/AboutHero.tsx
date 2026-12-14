@@ -143,14 +143,14 @@ const AboutHero = ({ content, channels }: AboutHeroProps) => {
           >
             <Link
               href="/contact"
-              className="press arrow-nudge inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-bCHIPSELECTED px-7 text-[15px] font-semibold text-white dark:text-black"
+              className="btn btn-primary arrow-nudge"
             >
               {hero.primaryLabel}
               <Icon name="arrow-up-right" className="size-[18px]" />
             </Link>
             <Link
               href="/works"
-              className="press arrow-nudge inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-bBORDERFADE bg-bCARD px-7 text-[15px] font-semibold"
+              className="btn btn-quiet arrow-nudge"
             >
               {hero.secondaryLabel}
               <Icon name="arrow-up-right" className="size-[18px]" />

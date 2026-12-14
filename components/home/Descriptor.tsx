@@ -1,7 +1,6 @@
 "use client";
 
 import Icon from "@/components/icons/Icon";
-import { cn } from "@/lib/utils";
 import type { FAQItem } from "@/types/faq";
 import React from "react";
 
@@ -40,27 +39,26 @@ const Descriptor = ({ item, isOpen, onToggle, index }: DescriptorProps) => {
 
           <span
             aria-hidden="true"
-            className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[8px] bg-bCHIP opacity-70"
+            className="faq-icon flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[8px] bg-bCHIP opacity-70"
           >
-            {isOpen ? <Icon lucideIconName="Minus" className="size-5" /> : <Icon lucideIconName="Plus" className="size-5" />}
+            <Icon lucideIconName="Plus" className="size-5" />
           </span>
         </button>
       </h3>
 
-      {/* `hidden` must sit on an element without a display utility, otherwise
-          the utility wins over the [hidden] rule and the panel never hides. */}
+      {/* Grid rows 0fr -> 1fr grows the panel and pushes siblings down
+          (accordion: grow, make room). `inert` keeps the closed answer out of
+          the tab order and the accessibility tree while it stays measurable. */}
       <div
         id={`faq-panel-${position}`}
         role="region"
         aria-labelledby={`faq-trigger-${position}`}
-        hidden={!isOpen}
+        inert={!isOpen}
+        data-open={isOpen}
+        className="faq-panel grid"
       >
-        <div
-          className={cn(
-            "flex flex-col gap-3 px-5 pb-5 text-[14px] leading-relaxed opacity-85",
-            "animate-in fade-in-0 slide-in-from-top-1 duration-200 motion-reduce:animate-none"
-          )}
-        >
+        <div className="min-h-0 overflow-hidden">
+        <div className="flex flex-col gap-3 px-5 pb-5 text-[14px] leading-relaxed opacity-85">
           <p>{answer.intro}</p>
 
           {answer.points && answer.points.length > 0 && (
@@ -72,6 +70,7 @@ const Descriptor = ({ item, isOpen, onToggle, index }: DescriptorProps) => {
           )}
 
           {answer.outro && <p>{answer.outro}</p>}
+        </div>
         </div>
       </div>
     </div>

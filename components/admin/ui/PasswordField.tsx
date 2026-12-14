@@ -111,7 +111,8 @@ export function PasswordInput({ id, name, generate = false, className, disabled,
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => setVisible((shown) => !shown)}
           disabled={disabled}
-          aria-label={visible ? "Hide password" : "Show password"}
+          // Fixed name + aria-pressed: a toggle button must not also flip its label.
+          aria-label="Show password"
           aria-pressed={visible}
           aria-controls={inputId}
           title={visible ? "Hide" : "Show"}

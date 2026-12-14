@@ -155,7 +155,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
         {/* Messages: role="log" + aria-live="polite" announces each new
             message (and the typing indicator below) to screen readers as it
             arrives, without re-reading the whole history every time. */}
-        <div role="log" aria-live="polite" aria-label="Conversation" className="flex-1 space-y-3 overflow-y-auto p-4">
+        <div role="log" aria-live="polite" aria-label="Conversation" className="flex-1 space-y-1 overflow-y-auto p-4">
           {messages.length === 0 && !isLoading && (
             <div className="flex h-full flex-col items-center justify-center gap-1.5 text-center opacity-70">
               <p className="text-sm font-semibold">{config.greeting}</p>
@@ -163,7 +163,12 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
             </div>
           )}
           {messages.map((msg, idx) => (
-            <div key={idx} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+            <div
+              key={idx}
+              className={`chat-msg flex ${msg.role === "user" ? "justify-end" : "justify-start"} ${
+                idx > 0 && messages[idx - 1].role !== msg.role ? "!mt-3" : ""
+              }`}
+            >
               <div
                 className={`max-w-[85%] rounded-[16px] px-3.5 py-2 text-sm ${
                   msg.role === "user"
@@ -185,15 +190,15 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
                 <span className="sr-only">Portfolio assistant is typing…</span>
                 <span
                   aria-hidden="true"
-                  className="h-1.5 w-1.5 animate-bounce rounded-full bg-current opacity-60 [animation-delay:0ms]"
+                  className="h-1.5 w-1.5 typing-dot rounded-full bg-current opacity-60 [animation-delay:0ms]"
                 />
                 <span
                   aria-hidden="true"
-                  className="h-1.5 w-1.5 animate-bounce rounded-full bg-current opacity-60 [animation-delay:120ms]"
+                  className="h-1.5 w-1.5 typing-dot rounded-full bg-current opacity-60 [animation-delay:120ms]"
                 />
                 <span
                   aria-hidden="true"
-                  className="h-1.5 w-1.5 animate-bounce rounded-full bg-current opacity-60 [animation-delay:240ms]"
+                  className="h-1.5 w-1.5 typing-dot rounded-full bg-current opacity-60 [animation-delay:240ms]"
                 />
               </div>
             </div>
@@ -203,7 +208,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
 
         {/* Input */}
         <div className="border-t border-bBORDERFADE p-3">
-          <div className="flex items-end gap-2 rounded-full border border-bBORDERFADE bg-bFCARD px-2 py-1.5 focus-within:border-bICON">
+          <div className="flex items-end gap-2 rounded-full border border-bBORDERFADE bg-bFCARD px-2 py-1.5 focus-within:border-bICON focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--b-icon)]">
             <input
               ref={inputRef}
               type="text"
@@ -230,7 +235,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
               <Icon name="send" className="size-3.5" />
             </button>
           </div>
-          <p className="mt-1.5 px-1 text-[11px] opacity-50">{input.length}/1000</p>
+          <p className="mt-1.5 px-1 text-[11px] text-secondaryT">{input.length}/1000</p>
         </div>
       </div>
 

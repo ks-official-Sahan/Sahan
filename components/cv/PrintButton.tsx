@@ -8,7 +8,7 @@ export default function PrintButton() {
     <button
       type="button"
       onClick={() => window.print()}
-      className="press inline-flex min-h-12 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-bCHIPSELECTED px-7 text-[15px] font-semibold text-white dark:text-black print:hidden"
+      className="btn btn-primary shrink-0 print:hidden"
     >
       Print / Save PDF
       <Icon name="file-description" className="size-[18px]" />

@@ -217,7 +217,7 @@ const UpdatesExplorer = ({ content, posts: initialPosts, nextCursor: initialCurs
                 <button
                   type="button"
                   onClick={clear}
-                  className="press min-h-11 rounded-full border border-bBORDERFADE bg-bFCARD px-5 text-sm font-semibold"
+                  className="btn btn-quiet btn-sm"
                 >
                   Clear filters
                 </button>
