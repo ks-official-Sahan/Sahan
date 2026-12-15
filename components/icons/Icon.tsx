@@ -42,6 +42,8 @@ export type IconSpec = Pick<IconProps, "name" | "lucideIconName">;
  * target, not the few pixels of the SVG. Reduced motion keeps it still. Each
  * animated icon is its own chunk, so a page loads only the icons it shows.
  */
+const TAP_PLAY_MS = 900;
+
 export default function Icon({ name, lucideIconName, className, label, strokeWidth, size }: IconProps) {
   const wrapper = useRef<HTMLSpanElement>(null);
   const handle = useRef<AnimatedIconHandle>(null);
@@ -53,22 +55,37 @@ export default function Icon({ name, lucideIconName, className, label, strokeWid
     const own = wrapper.current;
     if (!Animated || reduced || !own) return;
     const target = own.parentElement?.closest<HTMLElement>(TRIGGER) ?? own;
-    const start = () => handle.current?.startAnimation();
-    const stop = () => handle.current?.stopAnimation();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const start = () => {
+      clearTimeout(timer);
+      handle.current?.startAnimation();
+    };
+    const stop = () => {
+      clearTimeout(timer);
+      handle.current?.stopAnimation();
+    };
+    // A tap fires pointerleave right after pointerup, which would cut the
+    // animation off before it is seen: let it play out first.
+    const leave = (event: PointerEvent) => {
+      if (event.pointerType !== "touch") return stop();
+      clearTimeout(timer);
+      timer = setTimeout(() => handle.current?.stopAnimation(), TAP_PLAY_MS);
+    };
     // The focused element, not the trigger: focus may land on a child
     // (an input inside a label).
     const focusIn = (event: FocusEvent) => {
       if (event.target instanceof Element && event.target.matches(":focus-visible")) start();
     };
     target.addEventListener("pointerenter", start);
-    target.addEventListener("pointerleave", stop);
+    target.addEventListener("pointerleave", leave);
     target.addEventListener("focusin", focusIn);
     target.addEventListener("focusout", stop);
     return () => {
       target.removeEventListener("pointerenter", start);
-      target.removeEventListener("pointerleave", stop);
+      target.removeEventListener("pointerleave", leave);
       target.removeEventListener("focusin", focusIn);
       target.removeEventListener("focusout", stop);
+      clearTimeout(timer);
     };
   }, [Animated, reduced]);
 

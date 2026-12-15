@@ -7,7 +7,7 @@ export interface CheckResult {
   message: string;
   // Deploy or run still in progress. Neither a pass nor a fail for state purposes.
   pending?: boolean;
-  /** Final response headers of an HTTP check that got a response. */
+  /** Final response headers of a passing HTTP check (a bot wall's or error page's headers say nothing about the real site). */
   headers?: Headers;
 }
 

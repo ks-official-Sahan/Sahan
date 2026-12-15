@@ -88,7 +88,7 @@ export async function runHttpCheck(
       await response.body?.cancel();
       return statusOk
         ? { ...done(started, true, `HTTP ${status} in ${elapsedMs(started)} ms`), headers: response.headers }
-        : { ...done(started, false, `HTTP ${status}`), headers: response.headers };
+        : done(started, false, `HTTP ${status}`);
     }
 
     const body = await readCapped(response, MAX_BODY_BYTES);
