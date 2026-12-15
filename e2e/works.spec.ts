@@ -57,3 +57,21 @@ test("an invalid project is refused with field errors and nothing is created", a
   await expect(page.getByText("Some fields need attention.").first()).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/works\/projects\/new$/);
 });
+
+test("a project with a slug that is already taken is refused and nothing is created", async ({ page }) => {
+  // Any public project's slug is taken.
+  await page.goto("/works");
+  const taken = (await page.locator('main a[href^="/works/"]').first().getAttribute("href"))!.split("/").pop()!;
+
+  await page.goto("/admin/works/projects/new");
+  await waitForHydration(page);
+  await page.getByLabel("Title").fill(`Duplicate ${taken}`);
+  await page.getByLabel("Slug").fill(taken);
+  await page.getByLabel("Tagline").fill("Should never be saved");
+  await page.getByLabel("Description").fill("e2e/works.spec.ts duplicate-slug check.");
+  await page.getByLabel("Role").fill("Engineer");
+  await page.getByLabel("Year").fill("2026");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByText("A project with this slug already exists.").first()).toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/works\/projects\/new$/);
+});

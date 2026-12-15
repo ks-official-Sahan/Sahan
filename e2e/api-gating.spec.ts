@@ -8,7 +8,7 @@ import { E2E_POSTS } from "./data";
 
 const CONTENT_LISTS = ["posts", "projects", "services", "skills", "experience"] as const;
 const CRON_PURE_DB = ["audit-prune", "blog-publish", "session-cleanup"] as const;
-const CRON_ALL = [...CRON_PURE_DB, "backup", "monitors", "sign-in-links"] as const;
+const CRON_ALL = [...CRON_PURE_DB, "backup", "link-health", "monitors", "sign-in-links"] as const;
 const WEBHOOKS = ["resend", "brevo"] as const;
 const ADMIN_GET = ["blog", "chatbot/sessions", "email/diagnostics", "export/audit", "export/leads", "media", "uploads/sign"] as const;
 const ADMIN_AI_POST = ["cover", "draft", "generate-full", "generate-image", "generate-post", "seo"] as const;

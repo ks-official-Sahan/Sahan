@@ -392,6 +392,10 @@ model Project {
   featured        Boolean  @default(false)
   sortOrder       Int      @default(0)
   published       Boolean  @default(false)
+  /// Extra screenshots for the project page: { src, alt, fit?, background?, position? }[].
+  gallery         Json     @default("[]")
+  /// Last link check per URL, written by the link-health cron: { [url]: { up, checkedAt, embed? } }.
+  linkHealth      Json     @default("{}")
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

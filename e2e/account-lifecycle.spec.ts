@@ -89,8 +89,8 @@ test("first login: a one-time password forces a new password, and sign out every
     // The old one-time password no longer works; the new one does.
     await submitLogin(person.page, email, temporaryPassword);
     await expect(person.page.getByRole("alert").filter({ hasText: "The email or password is not correct." })).toBeVisible();
-    // A failed submit resets the form (React 19), email included: fill both again.
-    await person.page.locator('input[name="email"]').fill(email);
+    // A failed submit clears only the password; the email is kept.
+    await expect(person.page.locator('input[name="email"]')).toHaveValue(email);
     await person.page.locator('input[name="password"]').fill(NEW_PASSWORD);
     await person.page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(person.page).toHaveURL(/\/admin\/?$/, { timeout: 15_000 });

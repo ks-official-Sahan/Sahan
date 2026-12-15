@@ -52,7 +52,7 @@ export default function Sheet({
       className={cn(
         "m-0 mt-auto max-h-[88dvh] w-full max-w-none overflow-hidden rounded-t-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/50",
         "s768:ml-auto s768:mt-0 s768:h-dvh s768:max-h-none s768:w-[28rem] s768:rounded-none s768:border-y-0 s768:border-r-0",
-        "open:flex open:flex-col open:animate-in open:fade-in-0 open:duration-150 motion-reduce:open:animate-none"
+        "admin-sheet open:flex open:flex-col"
       )}
     >
       <div className="flex items-start gap-3 border-b border-border px-5 py-4">

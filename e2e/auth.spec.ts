@@ -13,6 +13,9 @@ test("a wrong password is refused with a generic message", async ({ page }) => {
   // Filtered: Next's route announcer is also role="alert".
   await expect(page.getByRole("alert").filter({ hasText: "The email or password is not correct." })).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/login/);
+  // Only the password clears; the email stays so a retry is one field.
+  await expect(page.locator('input[name="email"]')).toHaveValue(E2E_USERS.editor.email);
+  await expect(page.locator('input[name="password"]')).toHaveValue("");
 });
 
 test("an editor signs in, reaches the dashboard and signs out", async ({ page }) => {

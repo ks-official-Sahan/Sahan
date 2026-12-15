@@ -1,4 +1,4 @@
-import { Project } from "@/types/project";
+import type { Project, ProjectLink } from "@/types/project";
 
 // Every project below is real work, grouped by where it was built. Links only
 // point at things that were checked to be reachable; anything unpublished,
@@ -120,18 +120,29 @@ const datalakeProducts: Project[] = [
     title: "Hatchy",
     tagline: "Multi-tenant project management for teams",
     description:
-      "A cross-platform project management tool with multi-tenant workspaces: task boards, support and messaging, all in one app for Android, iOS and web. Built and tested; the apps are not published yet.",
+      "A cross-platform project management tool with multi-tenant workspaces: task boards, support and messaging, all in one app for Android, iOS and web, with in-app calls and a daily team update. The apps are heading to Google Play and the App Store; the web demo is live now.",
     role: "Software Engineer",
     organization: DATALAKE,
     organizationUrl: DATALAKE_URL,
     category: "product",
-    status: "unpublished",
+    status: "upcoming",
     platforms: ["android", "ios", "web"],
+    links: [{ kind: "demo", url: "https://hatchy.datalakecreative.com" }],
     image: {
       src: "/works/hatchy.webp",
-      alt: "Hatchy mobile app: dashboard and task board in dark mode",
-      position: "50% 35%",
+      alt: "Hatchy mobile app dashboard: daily update, tasks, support and delivery counts",
+      fit: "contain",
+      background: "#f6f8fc",
     },
+    gallery: [
+      { src: "/works/hatchy-dark.webp", alt: "Hatchy dashboard in dark mode", fit: "contain" },
+      { src: "/works/hatchy-tasks.webp", alt: "Hatchy task list with status, type, priority and tags", fit: "contain" },
+      { src: "/works/hatchy-tasks-dark.webp", alt: "Hatchy task list in dark mode", fit: "contain" },
+      { src: "/works/hatchy-menu.webp", alt: "Hatchy side menu with products and projects", fit: "contain" },
+      { src: "/works/hatchy-chat.webp", alt: "Hatchy direct chat with call history and recordings", fit: "contain" },
+      { src: "/works/hatchy-call.webp", alt: "Hatchy in-app call with mute, camera, record and share controls", fit: "contain" },
+      { src: "/works/hatchy-daily-update.webp", alt: "Hatchy daily update form with linked tasks and blockers", fit: "contain" },
+    ],
     year: "2025",
   },
 ];
@@ -375,7 +386,10 @@ const freelanceProjects: Project[] = [
     category: "freelance",
     status: "live",
     platforms: ["web"],
-    links: [{ kind: "website", url: "https://valorem.ae" }],
+    links: [
+      { kind: "website", url: "https://d.valoremrealestate.ae" },
+      { kind: "mirror", url: "https://valorem-ae.vercel.app" },
+    ],
     image: {
       src: "/works/valorem.webp",
       alt: "Valorem real estate brokers home page: Find your dream home",
@@ -393,7 +407,10 @@ const freelanceProjects: Project[] = [
     category: "freelance",
     status: "live",
     platforms: ["web"],
-    links: [{ kind: "website", url: "https://valoremrealestate.ae" }],
+    links: [
+      { kind: "website", url: "https://valoremrealestate.ae" },
+      { kind: "mirror", url: "https://valoremealestate.vercel.app" },
+    ],
     image: {
       src: "/works/valorem-real-estate.webp",
       alt: "Valorem Real Estate home page",
@@ -411,7 +428,10 @@ const freelanceProjects: Project[] = [
     category: "freelance",
     status: "live",
     platforms: ["web"],
-    links: [{ kind: "website", url: "https://questside.ae" }],
+    links: [
+      { kind: "website", url: "https://questside.ae" },
+      { kind: "mirror", url: "https://questside-ae.vercel.app" },
+    ],
     image: {
       src: "/works/questside.webp",
       alt: "QuestSide Real Estate home page",
@@ -429,7 +449,10 @@ const freelanceProjects: Project[] = [
     category: "freelance",
     status: "live",
     platforms: ["web"],
-    links: [{ kind: "website", url: "https://distresspropertiesindubai.com" }],
+    links: [
+      { kind: "website", url: "https://distresspropertiesindubai.com" },
+      { kind: "mirror", url: "https://valoremdistress.vercel.app" },
+    ],
     image: {
       src: "/works/distress-properties.webp",
       alt: "Distress Properties in Dubai home page",
@@ -442,46 +465,198 @@ const freelanceProjects: Project[] = [
     title: "Lake View Villa Tangalle",
     tagline: "Boutique villa website that sells the stay",
     description:
-      "A booking-focused website for a private lagoon villa in Tangalle, Sri Lanka: gallery, stays, visitor info and FAQ. A second, motion-rich design and a developer page sit alongside the main site.",
+      "A booking-focused website for a family-hosted lagoon villa in Tangalle, Sri Lanka: the stay, a gallery, local guides, directions and questions, with booking through WhatsApp. Redesigned with a live sea scene, light and dark themes and a developer page.",
     role: "Freelance Full-Stack Developer",
     category: "freelance",
     status: "live",
     platforms: ["web"],
     links: [
-      { kind: "website", url: "https://lakeviewvillatangalle.com" },
-      {
-        kind: "website",
-        url: "https://d.lakeviewvillatangalle.com/",
-        label: "Alternate design",
-      },
-      {
-        kind: "website",
-        url: "https://lakeviewvillatangalle.com/developer/",
-        label: "Developer page",
-      },
+      { kind: "website", url: "https://lakeviewtangalle.com" },
+      { kind: "mirror", url: "https://lakeviewtangalle.vercel.app" },
+      { kind: "website", url: "https://lakeviewtangalle.com/developer", label: "Developer page" },
     ],
     image: {
       src: "/works/lakeview-villa.webp",
-      alt: "Lake View Villa Tangalle home page",
+      alt: "Lake View Villa Tangalle home page: the villa name over a lagoon photo strip, with Check dates and Booking.com rating",
       position: "50% 30%",
     },
+    gallery: [
+      { src: "/works/lakeview-villa-section.webp", alt: "Lake View Villa house section: two bedrooms, two bathrooms, 600 m to the sea" },
+      { src: "/works/lakeview-villa-mobile.webp", alt: "Lake View Villa home page on a phone", fit: "contain" },
+      { src: "/works/lakeview-villa-mobile-menu.webp", alt: "Lake View Villa phone menu open: Stay, Gallery, Guides, Find us, Questions", fit: "contain" },
+    ],
     year: "2023",
   },
 ];
 
+const newProjects: Project[] = [
+  {
+    slug: "encyclos",
+    title: "Encyclos",
+    tagline: "AI agents for customer support and staff questions",
+    description:
+      "Encyclos trains AI agents on a business's own documents, websites and product data, then runs them on website chat, WhatsApp and email. A shared inbox, lead capture and handover rules let staff take over any conversation.",
+    role: "Software Engineer",
+    organization: DATALAKE,
+    organizationUrl: DATALAKE_URL,
+    category: "product",
+    status: "live",
+    platforms: ["web", "web-admin"],
+    links: [{ kind: "website", url: "https://encyclos.com" }],
+    image: { src: "/works/encyclos.webp", alt: "Encyclos home page: Give your people their time back, with a live support inbox preview" },
+    gallery: [
+      { src: "/works/encyclos-section.webp", alt: "Encyclos problem section: support questions that repeat every day" },
+      { src: "/works/encyclos-mobile.webp", alt: "Encyclos home page on a phone", fit: "contain" },
+    ],
+    year: "2026",
+  },
+  {
+    slug: "carp-intelligence",
+    title: "Carp Intelligence",
+    tagline: "Carp fishing assistant and fishery platform",
+    description:
+      "A platform for carp anglers and fishery owners: condition tracking, tactical insights, session logs and gear management for anglers, with tools for the fisheries they visit. The Android and iOS apps are on the way.",
+    role: "Software Engineer",
+    organization: DATALAKE,
+    organizationUrl: DATALAKE_URL,
+    category: "product",
+    status: "live",
+    platforms: ["web", "android", "ios"],
+    links: [{ kind: "website", url: "https://www.carpintelligence.co.uk" }],
+    image: { src: "/works/carp-intelligence.webp", alt: "Carp Intelligence home page: an angler holding a large mirror carp" },
+    gallery: [
+      { src: "/works/carp-intelligence-section.webp", alt: "Carp Intelligence about section: smarter fishing, stronger fisheries" },
+      { src: "/works/carp-intelligence-mobile.webp", alt: "Carp Intelligence home page on a phone", fit: "contain" },
+    ],
+    year: "2026",
+  },
+  {
+    slug: "valorem-property-finder",
+    title: "Valorem Property Finder",
+    tagline: "Dubai property search for buyers, renters and investors",
+    description:
+      "A property search site for Valorem Real Estate Brokers: Dubai listings to buy, rent or lease commercially, with filters up front, buyer guides and the brokerage's RERA and DLD details on every page.",
+    role: "Freelance Full-Stack Developer",
+    category: "freelance",
+    status: "live",
+    platforms: ["web"],
+    links: [{ kind: "website", url: "https://valorempropertyfinder.com" }],
+    image: { src: "/works/valorem-property-finder.webp", alt: "Valorem Property Finder home page: property search with buy, rent and commercial filters" },
+    gallery: [
+      { src: "/works/valorem-property-finder-section.webp", alt: "Valorem Property Finder listings grid with prices, beds, baths and area" },
+      { src: "/works/valorem-property-finder-mobile.webp", alt: "Valorem Property Finder on a phone", fit: "contain" },
+    ],
+    year: "2025",
+  },
+  {
+    slug: "green-roamer",
+    title: "Green Roamer",
+    tagline: "Travel and hiking videos from Sri Lanka and Europe",
+    description:
+      "A home for the Green Roamer travel channel: featured adventures, videos, shorts and destinations from Sri Lanka and Europe, pulled together around the YouTube channel.",
+    role: "Freelance Full-Stack Developer",
+    category: "freelance",
+    status: "live",
+    platforms: ["web"],
+    links: [
+      { kind: "website", url: "https://greenroamer.vercel.app" },
+      { kind: "youtube", url: "https://www.youtube.com/@GreenRoamer" },
+    ],
+    year: "2025",
+  },
+  {
+    slug: "evision-it",
+    title: "Evision IT",
+    tagline: "Company website for an IT services firm",
+    description:
+      "The website for Evision IT, a Sri Lankan IT company: web, mobile, e-commerce, marketing, managed IT and security services, with case studies, a blog, language selection and a WhatsApp contact button.",
+    role: "Software Engineer",
+    organization: "Evision IT PVT Ltd",
+    organizationUrl: "https://evision-it.com",
+    category: "contract",
+    status: "live",
+    platforms: ["web"],
+    links: [
+      { kind: "website", url: "https://www.evision-it.com/en" },
+      { kind: "mirror", url: "https://evision-it.vercel.app" },
+    ],
+    image: { src: "/works/evision-it.webp", alt: "Evision IT home page: Digital transformation for growing businesses" },
+    gallery: [
+      { src: "/works/evision-it-section.webp", alt: "Evision IT solution finder quiz: What are you building?" },
+      { src: "/works/evision-it-mobile.webp", alt: "Evision IT home page on a phone", fit: "contain" },
+    ],
+    year: "2025",
+  },
+  {
+    slug: "ppa-rcc",
+    title: "PPA: Rajapaksha Central College",
+    tagline: "Past pupils' association website, built as a free service",
+    description:
+      "The website of the Past Pupils' Association of Rajapaksha Central College, Weerakatiya, built and hosted free of charge, with light and dark themes and a developer page.",
+    role: "Freelance Full-Stack Developer (free service)",
+    category: "freelance",
+    status: "live",
+    platforms: ["web"],
+    links: [
+      { kind: "website", url: "https://ppa-rcc.vercel.app" },
+      { kind: "website", url: "https://ppa-rcc.vercel.app/developer", label: "Developer page" },
+    ],
+    image: { src: "/works/ppa-rcc.webp", alt: "Past Pupils' Association of Rajapaksha Central College home page with the college crest" },
+    gallery: [
+      { src: "/works/ppa-rcc-mobile.webp", alt: "PPA Rajapaksha Central College home page on a phone", fit: "contain" },
+    ],
+    year: "2025",
+  },
+];
+
+// Display order, best work first. A project missing here falls to the end in
+// file order, so a new entry never disappears.
+const ORDER = [
+  "wizzie-words", "reaktu", "hatchy", "lakeview-villa-tangalle", "encyclos", "valorem", "carp-intelligence",
+  "valorem-real-estate", "meto", "questside", "channel-direct", "distress-properties", "valorem-property-finder",
+  "green-roamer", "teamalpha", "ppa-rcc", "ceylonmoss", "serene-hiriketiya", "weeraman-finance",
+  "codyzea-luxury-pos", "evision-it", "ceylon-harvest-pos", "d-bone", "udocs", "ceynap", "downsouth-lms", "ascaorigin",
+];
+const rank = (slug: string) => {
+  const index = ORDER.indexOf(slug);
+  return index === -1 ? ORDER.length : index;
+};
+
 export const Projects: Project[] = [
   ...datalakeProducts,
+  ...newProjects,
   ...evisionProjects,
   ...codyzeaProjects,
   ...imaginecorexProjects,
   ...quantumCodProjects,
   ...freelanceProjects,
-];
+].sort((a, b) => rank(a.slug) - rank(b.slug));
 
 // "Datalake Creative Ltd" becomes "Datalake Creative"; no organization means
 // it was a freelance engagement.
 export const teamOf = (project: Project) =>
   (project.organization ?? "Freelance").replace(/\s+(PVT\s+)?Ltd\.?$/i, "");
 
-// The first link is the primary action, so the card and the dialog agree.
-export const primaryLink = (project: Project) => project.links?.[0];
+export type ResolvedLink = ProjectLink & { down: boolean };
+
+// Links in display order with the last health check applied. A link is down
+// only when the check said so; never checked counts as up. When the main
+// link is down and a mirror is up, the mirror leads, so the first working
+// link is always the primary action on the card, the dialog and the page.
+export function resolveLinks(project: Pick<Project, "links" | "linkHealth">): ResolvedLink[] {
+  const links = (project.links ?? []).map((link) => ({ ...link, down: project.linkHealth?.[link.url]?.up === false }));
+  const first = links[0];
+  if (!first?.down) return links;
+  const mirror = links.find((link) => link.kind === "mirror" && !link.down);
+  return mirror ? [mirror, ...links.filter((link) => link !== mirror)] : links;
+}
+
+// The first working link is the primary action, so the card and the dialog agree.
+export const primaryLink = (project: Project) => resolveLinks(project).find((link) => !link.down);
+
+const PREVIEWABLE = new Set(["website", "webapp", "demo", "mirror"]);
+// The first working site link whose headers allow an iframe here, for the live preview.
+export const previewLink = (project: Pick<Project, "links" | "linkHealth">) =>
+  resolveLinks(project).find(
+    (link) => !link.down && PREVIEWABLE.has(link.kind) && project.linkHealth?.[link.url]?.embed === true
+  );

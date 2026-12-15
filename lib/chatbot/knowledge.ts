@@ -11,7 +11,7 @@ import { getRecentPosts } from "@/lib/blog/queries";
 import { getPageContent } from "@/lib/cms/loaders";
 import { getExperience, getProjects } from "@/lib/collections";
 import { Experience } from "@/contents/experience";
-import { Projects } from "@/contents/projects";
+import { primaryLink, Projects } from "@/contents/projects";
 
 import { chatSite } from "./site";
 
@@ -63,7 +63,8 @@ async function siteContent(): Promise<string> {
     for (const project of projects.slice(0, 25)) {
       const meta = [project.role, project.organization, project.status].filter(Boolean).join(", ");
       const tech = project.tech?.length ? ` Tech: ${project.tech.slice(0, 10).join(", ")}.` : "";
-      const link = project.links?.[0]?.url ? ` Link: ${project.links[0].url}` : "";
+      const url = primaryLink(project)?.url;
+      const link = url ? ` Link: ${url}` : "";
       parts.push(`- **${project.title}** (${meta}): ${project.tagline}.${tech}${link} Page: /works/${project.slug}\n`);
     }
   }

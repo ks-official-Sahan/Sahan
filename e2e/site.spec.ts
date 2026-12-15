@@ -100,6 +100,24 @@ test("header compacts on scroll instead of hiding, and expands back at the top",
   await expect(header).toHaveAttribute("data-compact", "false");
 });
 
+test("hero mascot looks toward the pointer and follows it to the other side", async ({ page }) => {
+  await page.goto("/");
+  const mascot = page.getByRole("button", { name: "Boop the monitor mascot" });
+  await expect(mascot).toBeVisible();
+  // The visible direction sprite is the first aria-hidden layer; its background
+  // position is the cell for the current direction.
+  const sprite = mascot.locator("[aria-hidden='true']").first();
+  const box = (await mascot.boundingBox())!;
+  const cy = box.y + box.height / 2;
+
+  await page.mouse.move(box.x - 300, cy);
+  // Pointer reads are coalesced to one per frame, so poll rather than read once.
+  await expect.poll(() => sprite.evaluate((el) => getComputedStyle(el).backgroundPosition)).not.toBe("");
+  const left = await sprite.evaluate((el) => getComputedStyle(el).backgroundPosition);
+  await page.mouse.move(box.x + box.width + 300, cy);
+  await expect.poll(() => sprite.evaluate((el) => getComputedStyle(el).backgroundPosition)).not.toBe(left);
+});
+
 test("marquee pause toggle stops the scrolling copies (WCAG 2.2.2)", async ({ page }) => {
   await page.goto("/");
   const root = page.locator(":has(> .marquee-toggle)").first();
@@ -229,4 +247,77 @@ test.describe("mobile viewport", () => {
     await page.mouse.click(60, y);
     await expect(drawer).toHaveAttribute("inert", "");
   });
+});
+
+test("Lake View Villa project page shows its live coastal scene; other projects do not", async ({ page }) => {
+  await page.goto("/works/lakeview-villa-tangalle");
+  const figure = page.locator("figure", { has: page.locator(".coast-scene canvas") });
+  await expect(figure).toBeVisible();
+  await expect(figure.locator("figcaption")).toContainText("Tangalle");
+  // Decorative: hidden from assistive tech, explained by the caption.
+  await expect(figure.locator(".coast-scene")).toHaveAttribute("aria-hidden", "true");
+  const box = (await figure.locator("canvas").boundingBox())!;
+  expect(box.width).toBeGreaterThan(200);
+  expect(box.height).toBeGreaterThan(100);
+
+  await page.goto("/works");
+  const other = await page.locator('main a[href^="/works/"]:not([href="/works/lakeview-villa-tangalle"])').first().getAttribute("href");
+  await page.goto(other!);
+  await expect(page.locator(".coast-scene")).toHaveCount(0);
+});
+
+test("project page: links are real buttons, facts sit beside the story, next project is one click away", async ({ page }) => {
+  await page.goto("/works/questside");
+  const links = page.getByRole("list", { name: "Links" });
+  const main = links.getByRole("link", { name: /Website.*opens in a new tab/ });
+  await expect(main).toHaveAttribute("href", "https://questside.ae");
+  await expect(main).toHaveClass(/btn-primary/);
+  // The Vercel deployment is always offered as a secondary mirror.
+  const mirror = links.getByRole("link", { name: /Mirror/ });
+  await expect(mirror).toHaveAttribute("href", "https://questside-ae.vercel.app");
+  await expect(mirror).toHaveClass(/btn-quiet/);
+  const box = (await main.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(44);
+
+  const facts = page.getByRole("complementary", { name: "Project facts" });
+  await expect(facts.getByText("Role", { exact: true })).toBeVisible();
+  await expect(facts.getByText("Year", { exact: true })).toBeVisible();
+
+  const next = page.getByRole("link", { name: /^Next:/ });
+  const href = (await next.getAttribute("href"))!;
+  expect(href).toMatch(/^\/works\/[a-z0-9-]+$/);
+  expect(href).not.toBe("/works/questside");
+  await next.click();
+  await expect(page).toHaveURL(new RegExp(`${href}$`));
+});
+
+test("project page shows extra screens when a project has them, and none otherwise", async ({ page }) => {
+  await page.goto("/works/hatchy");
+  const gallery = page.getByRole("region", { name: "Screens" });
+  await expect(gallery).toBeVisible();
+  const shots = gallery.getByRole("img");
+  await expect(shots).toHaveCount(7);
+  for (const alt of await shots.evaluateAll((images) => images.map((image) => image.getAttribute("alt")))) {
+    expect(alt?.length ?? 0).toBeGreaterThan(10);
+  }
+  await page.goto("/works/questside");
+  await expect(page.getByRole("region", { name: "Screens" })).toHaveCount(0);
+  // questside.ae sends frame-ancestors 'none', so it never gets an empty live-preview frame.
+  await expect(page.getByRole("region", { name: "Live preview" })).toHaveCount(0);
+});
+
+test("works list follows the curated order and lists the new projects", async ({ page }) => {
+  await page.goto("/works");
+  const hrefs = await page.locator('main a[href^="/works/"]').evaluateAll((anchors) => [
+    ...new Set(anchors.map((anchor) => anchor.getAttribute("href"))),
+  ]);
+  expect(hrefs.slice(0, 4)).toEqual(["/works/wizzie-words", "/works/reaktu", "/works/hatchy", "/works/lakeview-villa-tangalle"]);
+  for (const slug of ["encyclos", "carp-intelligence", "valorem-property-finder", "green-roamer", "evision-it", "ppa-rcc"]) {
+    expect(hrefs).toContain(`/works/${slug}`);
+  }
+  await page.goto("/works/green-roamer");
+  await expect(page.getByRole("list", { name: "Links" }).getByRole("link", { name: /YouTube channel/ })).toHaveAttribute(
+    "href",
+    "https://www.youtube.com/@GreenRoamer"
+  );
 });

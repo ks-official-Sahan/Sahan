@@ -34,6 +34,8 @@ export const linkLabels: Record<ProjectLinkKind, string> = {
   demo: "Live demo",
   casestudy: "Case study",
   facebook: "Facebook page",
+  youtube: "YouTube channel",
+  mirror: "Mirror",
 };
 
 export const linkIcons = {
@@ -44,6 +46,8 @@ export const linkIcons = {
   demo: { name: "player" },
   casestudy: { name: "file-description" },
   facebook: { name: "globe" },
+  youtube: { lucideIconName: "Video" },
+  mirror: { lucideIconName: "Database" },
 } as const;
 
 export const statusLabels: Record<ProjectStatus, string> = {

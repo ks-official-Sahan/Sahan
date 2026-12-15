@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import Icon from "@/components/icons/Icon";
 import { copyText } from "@/lib/admin/copy-text";
 import { generatePassword } from "@/lib/admin/generate-password";
+import { PASSWORD_MIN_LENGTH, checkPassword } from "@/lib/auth/password-policy";
 import { toast } from "@/lib/admin/toast";
 import { cn } from "@/lib/utils";
 
@@ -124,27 +125,82 @@ export function PasswordInput({ id, name, generate = false, className, disabled,
   );
 }
 
+/**
+ * Live feedback for a new password, from the same checkPassword the server
+ * runs (so it can never promise more than the action accepts): a bar that
+ * fills to the minimum length, and the first rule still unmet. The server
+ * also checks the email, which this field does not know.
+ */
+function PolicyMeter({ id, value, hint }: { id: string; value: string; hint?: string }) {
+  const check = value ? checkPassword(value) : null;
+  const ok = check?.ok ?? false;
+  return (
+    <div className="mt-1.5">
+      <div aria-hidden className="h-1 overflow-hidden rounded-full bg-muted">
+        <div
+          data-testid="password-meter"
+          className={cn(
+            "h-full origin-left rounded-full transition-[transform,background-color] duration-200 ease-out motion-reduce:transition-colors",
+            ok ? "bg-emerald-500" : "bg-amber-500"
+          )}
+          style={{ transform: `scaleX(${Math.min(1, value.length / PASSWORD_MIN_LENGTH)})` }}
+        />
+      </div>
+      {/* Polite: it only changes when a rule flips, not on every keystroke. */}
+      <p id={id} aria-live="polite" className={cn("mt-1 text-xs", ok ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground")}>
+        {!check ? hint : ok ? "Meets the password policy." : check.problems[0]}
+      </p>
+    </div>
+  );
+}
+
 /** Label, password input and the field message from the surrounding ActionForm (same layout as Field). */
 export function PasswordField({
   label,
   name,
   hint,
   className,
+  policy = false,
   ...input
-}: Omit<PasswordInputProps, "id" | "aria-invalid" | "aria-describedby"> & { label: string; hint?: string }) {
+}: Omit<PasswordInputProps, "id" | "aria-invalid" | "aria-describedby"> & {
+  label: string;
+  hint?: string;
+  /** Shows the live password-policy meter (fields that set a new password). */
+  policy?: boolean;
+}) {
   const state = useActionResult();
   const message = state.fieldErrors?.[name];
   // Unique per instance: the account page has several forms with a "password" field,
   // and a shared id points every label at the first one.
   const id = `f-${name}-${useId()}`;
-  const describedBy = [hint ? `${id}-hint` : null, message ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
+  const wrapper = useRef<HTMLDivElement>(null);
+  const [value, setValue] = useState("");
+
+  // The form clears itself after a successful action; clear the meter with it.
+  useEffect(() => {
+    if (!policy) return;
+    const form = wrapper.current?.querySelector("input")?.form;
+    if (!form) return;
+    const onReset = () => setValue("");
+    form.addEventListener("reset", onReset);
+    return () => form.removeEventListener("reset", onReset);
+  }, [policy]);
+
+  const describedBy = [hint || policy ? `${id}-hint` : null, message ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
   return (
-    <div className={className}>
+    <div
+      ref={wrapper}
+      className={className}
+      // Typing and the Generate button both fire input events that bubble here.
+      onInput={policy ? (event) => setValue((event.target as HTMLInputElement).value) : undefined}
+    >
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
       <PasswordInput id={id} name={name} className="mt-1.5" aria-invalid={message ? true : undefined} aria-describedby={describedBy} {...input} />
-      {hint ? (
+      {policy ? (
+        <PolicyMeter id={`${id}-hint`} value={value} hint={hint} />
+      ) : hint ? (
         <p id={`${id}-hint`} className="mt-1 text-xs text-muted-foreground">
           {hint}
         </p>

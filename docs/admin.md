@@ -428,11 +428,12 @@ change sends one email to `RESEND_RECIPIENT_EMAILS`.
 ### Schedule the run (Upstash QStash)
 
 Every `/api/cron/*` route (monitors every 5 minutes; blog-publish,
-session-cleanup, audit-prune, sign-in-links and backup daily from 02:00 UTC)
+session-cleanup, audit-prune, sign-in-links, backup and link-health daily from
+02:00 UTC)
 is triggered by an Upstash QStash schedule, by `GET` or `POST`, with
 `Authorization: Bearer <CRON_SECRET>` forwarded. Schedules sync themselves: with
 `QSTASH_TOKEN` set on Vercel (Production), every production build ends by
-running `scripts/qstash-schedules.mjs`, which upserts the six schedules under
+running `scripts/qstash-schedules.mjs`, which upserts the seven schedules under
 fixed ids (`sahan-*`) and deletes any other schedule aimed at this site's
 `/api/cron/*` (a hand-made one, or a job dropped from the list). A rotated
 `CRON_SECRET` reaches QStash on the next deploy. A sync failure only warns;
@@ -443,8 +444,8 @@ Destination is the first host, among `SITE_URLS`, Vercel's
 `VERCEL_PROJECT_PRODUCTION_URL` and the default domains, whose
 `/api/cron/monitors` answers 401 itself (live, https, no redirect). It is
 chosen once per deploy, so redeploy after a domain change. `QSTASH_URL` picks a regional
-endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 6 of 10
-schedules, about 293 of 1,000 messages a day.
+endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 7 of 10
+schedules, about 294 of 1,000 messages a day.
 
 A run that finds another run in progress answers `200 {"skipped": true}`, so
 QStash does not retry it. Old data is pruned by the daily housekeeping cron:
@@ -452,6 +453,34 @@ Checks older than 30 days and closed Incidents older than 90 days.
 
 Seed the first Products once with `pnpm db:seed-monitoring`. It writes only
 while no Product exists.
+
+## Project links and the works list
+
+- **Link checks.** `/api/cron/link-health` runs daily at 02:25 UTC. It checks
+  every published project's links, a few at a time, through the same
+  SSRF-guarded HTTP check as the Monitors. A link counts as down only when it
+  is unreachable or answers 5xx, 404 or 410; a 403 or a bot wall counts as up.
+  Results are stored per project in `linkHealth`, and the cache is cleared
+  only when a result changed. A down link shows as "unreachable right now"
+  instead of a button. If the main website is down and a `mirror` link is up,
+  the mirror becomes the main button.
+- **Live preview.** The same check records whether each site may be shown
+  in an iframe here (no `X-Frame-Options`, and a `frame-ancestors` list that
+  names one of this site's domains). Project pages offer a click-to-load,
+  sandboxed "Live preview" only for those sites. To enable it for a site you
+  control, drop `X-Frame-Options` and send
+  `Content-Security-Policy: frame-ancestors 'self' https://sahansachintha.com https://sahansachintha.vercel.app`
+  (name exact domains, not `*.vercel.app`, which would let any Vercel site frame it);
+  the preview appears after the next daily check.
+- **Order.** The works list follows each project's sort order. Change it with
+  the up and down arrows at `/admin/works/projects`.
+- **Sync from `contents/projects.ts`.** `pnpm db:sync-projects` copies the
+  file's projects into the database by slug: it updates existing rows, adds
+  new ones, sets the order to the file's order and moves admin-only projects
+  after them. New projects are published; existing rows keep their published
+  and featured flags. It
+  writes to the database in `DATABASE_URL`, so run it deliberately, once per
+  content change, after the deploy that adds the matching images.
 
 ## Break-glass for Redis
 

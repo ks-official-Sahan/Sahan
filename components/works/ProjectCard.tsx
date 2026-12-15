@@ -1,10 +1,7 @@
 "use client";
 
-import ProjectPreview, {
-  linkIcons,
-  linkLabels,
-  platformLabels,
-} from "@/components/works/ProjectPreview";
+import ProjectLinks from "@/components/works/ProjectLinks";
+import ProjectPreview, { platformLabels } from "@/components/works/ProjectPreview";
 import Icon from "@/components/icons/Icon";
 import { primaryLink } from "@/contents/projects";
 import { cn } from "@/lib/utils";
@@ -29,6 +26,8 @@ const primaryLabels: Record<ProjectLinkKind, string> = {
   playstore: "Google Play",
   appstore: "App Store",
   facebook: "Facebook page",
+  youtube: "Watch on YouTube",
+  mirror: "Visit site",
 };
 
 // Honest context for anything a visitor cannot open themselves.
@@ -254,33 +253,7 @@ const ProjectCard = ({ project, variant = "default", priority = false }: Project
             </p>
           )}
 
-          {project.links && project.links.length > 0 && (
-            <ul aria-label="Links" className="flex flex-wrap gap-3">
-              {project.links.map((link, index) => {
-                const linkIcon = linkIcons[link.kind];
-                return (
-                  <li key={link.url}>
-                    <Link
-                      href={link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={cn(
-                        "press arrow-nudge inline-flex min-h-12 items-center gap-2 rounded-full px-5 text-[15px] font-semibold",
-                        index === 0
-                          ? "bg-bCHIPSELECTED text-white dark:text-black"
-                          : "border border-bBORDERFADE bg-bFCARD"
-                      )}
-                    >
-                      <Icon {...linkIcon} size={17} />
-                      {link.label ?? linkLabels[link.kind]}
-                      <Icon name="arrow-up-right" className="size-4" />
-                      <span className="sr-only"> (opens in a new tab)</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          <ProjectLinks project={project} />
 
           <div className="flex flex-wrap gap-3">
             <Link

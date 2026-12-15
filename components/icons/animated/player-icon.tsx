@@ -45,7 +45,6 @@ const PlayerIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
     return (
       <m.span
         ref={scope}
-        onTap={start}
         className={`inline-flex size-full ${className}`}
       >
         <svg

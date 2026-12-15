@@ -7,6 +7,8 @@ export interface CheckResult {
   message: string;
   // Deploy or run still in progress. Neither a pass nor a fail for state purposes.
   pending?: boolean;
+  /** Final response headers of an HTTP check that got a response. */
+  headers?: Headers;
 }
 
 export const MAX_MESSAGE = 200;

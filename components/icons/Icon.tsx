@@ -1,6 +1,6 @@
 "use client";
 
-import { LazyMotion, domAnimation, useReducedMotion } from "motion/react";
+import { LazyMotion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, type ComponentType, type RefAttributes } from "react";
 
 import { cn } from "@/lib/utils";
@@ -15,6 +15,9 @@ type AnimatedComponent = ComponentType<AnimatedIconProps & RefAttributes<Animate
 
 /** The control whose hover or keyboard focus plays the icon's animation. */
 const TRIGGER = "a, button, summary, label, [role='button'], [role='menuitem'], [role='tab'], [data-icon-trigger]";
+
+/** Module-level so every icon shares one import; the bundler caches the chunk. */
+const loadFeatures = () => import("./motion-features").then((mod) => mod.default);
 
 export interface IconProps {
   /** An animated itshover icon (components/icons/animated). Wins over `lucideIconName`. */
@@ -77,7 +80,7 @@ export default function Icon({ name, lucideIconName, className, label, strokeWid
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
     >
       {Animated ? (
-        <LazyMotion features={domAnimation}>
+        <LazyMotion features={loadFeatures}>
           <Animated ref={handle} size="100%" strokeWidth={strokeWidth} />
         </LazyMotion>
       ) : Static ? (

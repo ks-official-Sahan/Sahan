@@ -5,6 +5,7 @@ import { useFormStatus } from "react-dom";
 
 import { idleState, type ActionState } from "@/lib/actions/state";
 import { toast } from "@/lib/admin/toast";
+import Icon from "@/components/icons/Icon";
 import { cn } from "@/lib/utils";
 
 import { buttonVariants, fieldClass, textareaClass, type ButtonVariant } from "./styles";
@@ -128,6 +129,10 @@ interface SubmitButtonProps {
   disabled?: boolean;
 }
 
+const LABEL =
+  "col-start-1 row-start-1 inline-flex items-center justify-center gap-2 transition-[opacity,filter,transform,visibility] duration-200 ease-out motion-reduce:transition-[opacity,visibility]";
+const LABEL_OFF = "invisible opacity-0 blur-[2px] scale-95 motion-reduce:scale-100 motion-reduce:blur-none";
+
 export function SubmitButton({ children, pendingLabel, variant = "primary", className, name, value, onClick, disabled = false }: SubmitButtonProps) {
   const { pending } = useFormStatus();
   return (
@@ -137,9 +142,19 @@ export function SubmitButton({ children, pendingLabel, variant = "primary", clas
       value={value}
       disabled={pending || disabled}
       onClick={onClick}
-      className={cn(buttonVariants[variant], className)}
+      aria-busy={pending || undefined}
+      className={cn(buttonVariants[variant], "grid place-items-center", className)}
     >
-      {pending ? (pendingLabel ?? "Working...") : children}
+      {/* Both labels share one grid cell, so the button keeps the wider one's
+          width and the swap crossfades instead of jumping. Only the shown one
+          is in the accessible name. */}
+      <span aria-hidden={pending || undefined} className={cn(LABEL, pending && LABEL_OFF)}>
+        {children}
+      </span>
+      <span aria-hidden={!pending || undefined} className={cn(LABEL, !pending && LABEL_OFF)}>
+        <Icon lucideIconName="Loader2" className="animate-spin motion-reduce:animate-none" />
+        {pendingLabel ?? "Working..."}
+      </span>
     </button>
   );
 }

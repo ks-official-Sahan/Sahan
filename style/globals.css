@@ -1372,3 +1372,30 @@ input[type="datetime-local"]:focus-within,
     animation: none;
   }
 }
+
+/* Lake View Villa's bay (components/works/CoastScene.tsx), shown on that
+   project's page. The shader reads --ground and --sea from this box, so the
+   sand matches the page and the water tint follows the theme. The gradient
+   shows until the shader draws, and stays where WebGL2 is missing. */
+.coast-scene {
+  --ground: hsl(var(--background));
+  --sea: #3f7471;
+  position: relative;
+  overflow: hidden;
+  background: var(--ground);
+}
+.dark .coast-scene {
+  --sea: #7fb3ad;
+}
+.coast-scene canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--sea) 34%, transparent),
+    color-mix(in srgb, var(--sea) 14%, transparent) 62%,
+    transparent 72%
+  );
+}

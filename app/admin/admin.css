@@ -42,3 +42,61 @@
   color: hsl(var(--foreground));
   line-height: 1.5;
 }
+
+/* Sheet (components/admin/ui/Sheet.tsx): the native <dialog> slides in from
+   its edge (bottom on phones, right from 768px) and back out, exit faster
+   than enter. `display`/`overlay` transition discretely so the close plays
+   before the dialog leaves the top layer; browsers without @starting-style
+   just show and hide it. Reduced motion keeps the fade, drops the slide. */
+.admin-sheet {
+  --sheet-from: translateY(100%);
+  transform: var(--sheet-from);
+  transition:
+    transform 200ms cubic-bezier(0.32, 0.72, 0, 1),
+    display 200ms allow-discrete,
+    overlay 200ms allow-discrete;
+}
+.admin-sheet[open] {
+  transform: none;
+  transition-duration: 320ms;
+}
+@starting-style {
+  .admin-sheet[open] {
+    transform: var(--sheet-from);
+  }
+}
+.admin-sheet::backdrop {
+  opacity: 0;
+  transition:
+    opacity 200ms ease-out,
+    display 200ms allow-discrete,
+    overlay 200ms allow-discrete;
+}
+.admin-sheet[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  .admin-sheet[open]::backdrop {
+    opacity: 0;
+  }
+}
+@media (min-width: 768px) {
+  .admin-sheet {
+    --sheet-from: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-sheet {
+    --sheet-from: none;
+    opacity: 0;
+    transition-property: opacity, display, overlay;
+  }
+  .admin-sheet[open] {
+    opacity: 1;
+  }
+  @starting-style {
+    .admin-sheet[open] {
+      opacity: 0;
+    }
+  }
+}

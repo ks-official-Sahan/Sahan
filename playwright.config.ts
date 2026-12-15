@@ -37,15 +37,17 @@ export default defineConfig({
   projects: [
     // Signs each role in once and saves the session for the specs that need it.
     { name: "setup", testMatch: /.*\.setup\.ts/, use: { ...devices["Desktop Chrome"] } },
-    { name: "chromium", dependencies: ["setup"], testIgnore: /(global-settings|content)\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
+    { name: "chromium", dependencies: ["setup"], testIgnore: /(global-settings|content|auth-flows)\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
     // Site-wide switches (maintenance, features, cache): alone, one worker, after
     // everything else, so no parallel test sees the site in maintenance. Page
     // content too: a /updates render already running when a publish revalidates
     // it is stamped at its end, so it is kept as fresh with the old text.
+    // Sign-in failures too: each wrong password costs a cost-12 bcrypt check,
+    // and a burst of them beside parallel workers stalls every server action.
     {
       name: "global",
       dependencies: ["chromium"],
-      testMatch: /(global-settings|content)\.spec\.ts/,
+      testMatch: /(global-settings|content|auth-flows)\.spec\.ts/,
       fullyParallel: false,
       workers: 1,
       use: { ...devices["Desktop Chrome"] },

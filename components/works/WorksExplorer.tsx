@@ -43,11 +43,8 @@ export const WorksExplorerFromUrl = (props: Omit<WorksExplorerProps, "initialTab
 
 const WorksExplorer = ({ content, projects, initialTab = null }: WorksExplorerProps) => {
   const { tabs, results } = content;
-  // Featured first, then newest. The CMS collection is the source of truth.
-  const sorted = useMemo(
-    () => [...projects].sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || Number(b.year) - Number(a.year)),
-    [projects]
-  );
+  // Curated order: the collection arrives sorted by the admin's sortOrder.
+  const sorted = projects;
 
   // Reconstruct tabs array from the three label strings and fixed ids/params
   const tabsArray = [

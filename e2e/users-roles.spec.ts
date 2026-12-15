@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "./test";
 
+import { E2E_USERS } from "./data";
 import { expectAdminNotFound, openUserSheet, STORAGE_STATE } from "./helpers";
 
 // Users, invitations and roles, as the owner (SUPER_ADMIN). Every row is
@@ -171,6 +172,38 @@ test.describe("users and roles (owner)", () => {
     await row.getByRole("button", { name: "Cancel", exact: true }).click();
     // Checked on the list, not the toast: the row unmounts with the cancel, which drops the toast.
     await expectNoRow(page, "/admin/users", inviteEmail);
+  });
+
+  test("creating or inviting an email that already has an account is refused on the email field", async ({ page }) => {
+    const taken = E2E_USERS.editor.email;
+    await page.goto("/admin/users");
+
+    const create = page.locator("form").filter({ has: page.getByRole("button", { name: "Create user", exact: true }) });
+    await create.getByLabel("Name", { exact: true }).fill("Duplicate");
+    await create.locator('input[name="email"]').fill(taken);
+    await create.getByLabel("Role", { exact: true }).selectOption("EDITOR");
+    await create.getByLabel("Show me a one-time password").check();
+    await create.getByRole("button", { name: "Create user", exact: true }).click();
+    await expect(create.getByText("Already has an account.")).toBeVisible();
+
+    const invite = page.locator("form").filter({ has: page.getByRole("button", { name: "Create invitation", exact: true }) });
+    await invite.getByLabel("Email", { exact: true }).fill(taken);
+    await invite.getByLabel("Role", { exact: true }).selectOption("EDITOR");
+    await invite.getByRole("checkbox", { name: /^Email the invitation/ }).uncheck();
+    await invite.getByRole("button", { name: "Create invitation", exact: true }).click();
+    await expect(invite.getByText("Already has an account.")).toBeVisible();
+  });
+
+  test("deleting a user needs their email typed exactly", async ({ page }) => {
+    await page.goto("/admin/users");
+    const dialog = await openUserSheet(page, E2E_USERS.editor.email);
+    await dialog.getByLabel(`Type ${E2E_USERS.editor.email} to confirm`, { exact: true }).fill("someone-else@e2e.test");
+    page.once("dialog", (confirm) => confirm.accept());
+    await dialog.getByRole("button", { name: "Delete user", exact: true }).click();
+    await expect(dialog.getByText("Does not match.")).toBeVisible();
+    // Still there.
+    await page.goto("/admin/users");
+    await expect(page.getByRole("row").filter({ hasText: E2E_USERS.editor.email })).toBeVisible();
   });
 
   test("add a role, then delete it", async ({ page }) => {

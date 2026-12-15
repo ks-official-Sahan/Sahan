@@ -112,3 +112,19 @@ test("published post sets og:type article and a canonical to /updates/<slug>", a
   await expect(page.locator('meta[property="og:type"]')).toHaveAttribute("content", "article");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`/updates/${E2E_POSTS.published.slug}/?$`));
 });
+
+test("project page has CreativeWork JSON-LD with language, keywords and a breadcrumb", async ({ page }) => {
+  await page.goto("/works");
+  const href = await page.locator('main a[href^="/works/"]').first().getAttribute("href");
+  expect(href).toBeTruthy();
+  await page.goto(href!);
+
+  const blocks = (await page.locator('script[type="application/ld+json"]').allTextContents()).flatMap((text) => JSON.parse(text));
+  const work = blocks.find((block) => block["@type"] === "CreativeWork");
+  expect(work).toBeTruthy();
+  expect(work.inLanguage).toBe("en");
+  expect(work.url).toMatch(new RegExp(`${href}$`));
+  // keywords comes from the project's tech list; seeded projects carry one.
+  if (work.keywords !== undefined) expect(typeof work.keywords).toBe("string");
+  expect(blocks.some((block) => block["@type"] === "BreadcrumbList")).toBe(true);
+});

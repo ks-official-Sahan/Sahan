@@ -26,6 +26,7 @@ export default function SetPasswordForm({
         required
         maxLength={128}
         autoFocus
+        policy
         hint="At least 12 characters, mixing three of: lower case, upper case, digits, symbols."
       />
       <PasswordField label="Repeat the password" name="confirm" autoComplete="new-password" required maxLength={128} />

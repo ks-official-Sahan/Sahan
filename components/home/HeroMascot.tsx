@@ -92,16 +92,26 @@ export default function HeroMascot({ directions, reactions, label, className }: 
       setDirection(CLOCKWISE[sector]);
     };
 
+    // One layout read per frame: pointermove fires at 120Hz+ on fast mice and
+    // high-refresh screens, scroll on every wheel tick.
+    let frame = 0;
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(() => {
+        frame = 0;
+        aim();
+      });
+    };
     const onPointerMove = (event: PointerEvent) => {
       pointer = { x: event.clientX, y: event.clientY };
-      aim();
+      schedule();
     };
 
     window.addEventListener("pointermove", onPointerMove, { passive: true });
-    window.addEventListener("scroll", aim, { passive: true });
+    window.addEventListener("scroll", schedule, { passive: true });
     return () => {
+      cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("scroll", aim);
+      window.removeEventListener("scroll", schedule);
     };
   }, []);
 

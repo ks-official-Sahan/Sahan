@@ -50,7 +50,7 @@ Product truth lives in `PRODUCT.md`.
 ## Findings and slices
 
 Each slice: change, rebuild, run affected specs. Work is on branch
-`redesign/ux-motion-seo`, not yet committed.
+`redesign/ux-motion-seo`; the first pass is merged to `master`.
 
 ### Shipped in this pass
 
@@ -83,9 +83,53 @@ Each slice: change, rebuild, run affected specs. Work is on branch
   freelance Next.js/React/mobile; llms.txt gains a "Hire me" section with
   contact channels; footer handle reads from config.
 
+### Second pass (2026-12-15)
+
+Measured on the production build before changing anything.
+
+- **ChatWidget lazy-load: dropped.** Already split: `ChatWidgetLoader` uses
+  `next/dynamic` with `ssr: false`, and the widget chunk is 3.5 KB gzip.
+  Gating it on interaction would need a second launcher outside the chunk and
+  a focus hand-off, for no measurable gain.
+- **Icon motion bundle:** each animated icon was already its own dynamic
+  chunk using `m.*`, but `Icon.tsx` imported `domAnimation` statically, so
+  the feature bundle rode in every page's first load. `LazyMotion` now takes
+  an async loader (`components/icons/motion-features.ts`, supported since
+  motion 14.1), so it arrives with the first animated icon.
+- **HeroMascot:** pointer and scroll reads coalesce to one
+  `getBoundingClientRect` per animation frame (was one per event; 120Hz+
+  pointers fire faster than frames).
+- **Submit morph:** `SubmitButton` stacks idle and pending labels in one grid
+  cell and crossfades them (opacity, 2px blur, 0.95 scale, 200ms ease-out),
+  so the button never changes width; the pending label gets a spinner and
+  `aria-busy`. Every admin button presses to 0.97 (motion-safe).
+- **Sheet motion:** the native `<dialog>` slides from its edge (bottom on
+  phones, right from 768px) with `@starting-style` and discrete
+  `display`/`overlay` transitions, so close animates too (exit 200ms, enter
+  320ms, drawer curve). Reduced motion keeps only the fade.
+- **Password meter:** fields that set a new password run the same
+  `checkPassword` as the server and show the first unmet rule as the field's
+  description, plus a bar that fills to the minimum length.
+- **CreativeWork:** `inLanguage` and `keywords` (from the tech list).
+
 ### Deferred
 
-ChatWidget lazy-load on interaction, HeroMascot event throttling, Icon's
-motion bundle, ActionForm submit morph, admin toast/sheet motion, password
-strength meter, FAQ answer length, about lead copy, CreativeWork
-`inLanguage`/`keywords`.
+- **Toast exit motion:** needs a "leaving" state in `lib/admin/toast.ts`
+  before removal; enter already animates.
+- **FAQ answer length, about lead copy:** content changes. Defaults in code
+  never reach rows already in the database, so edit them in the CMS.
+
+## Works update (2026-12-15)
+
+- **Curated order.** `/works` shows projects in sortOrder (admin up/down,
+  or `pnpm db:sync-projects` from `contents/projects.ts`); the explorer no
+  longer re-sorts by featured and year.
+- **Link health.** A daily QStash job (`/api/cron/link-health`) marks dead
+  links and promotes a live `mirror`. Only unreachable, 5xx, 404 and 410
+  count as down, so a bot wall never hides a working site.
+- **Live preview.** Click-to-load, sandboxed iframe, shown only where the
+  link check saw headers that allow framing here. `frame-src` widened to
+  `https:` for it; rich text still strips iframes.
+- **Project page.** Header with status, links as real buttons (primary and
+  quiet), facts beside the story from 768px, a "Screens" gallery, and a
+  next-project link.

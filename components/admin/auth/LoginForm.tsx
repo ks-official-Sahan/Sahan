@@ -165,7 +165,16 @@ export default function LoginForm({
       return next;
     };
 
-  const [first, startAction, startPending] = useActionState(startSignIn, initial);
+  // React resets a form's uncontrolled fields after its action runs, which
+  // restores each to its defaultValue. Feeding the submitted email back as the
+  // email field's default keeps it while the password clears: a wrong password
+  // or a typo should never cost retyping the address. Uncontrolled on purpose,
+  // so text typed before hydration is not lost.
+  const [email, setEmail] = useState("");
+  const [first, startAction, startPending] = useActionState(async (previous: SignInState, formData: FormData) => {
+    setEmail(String(formData.get("email") ?? ""));
+    return startSignIn(previous, formData);
+  }, initial);
   const [emailed, codeAction, codePending] = useActionState(counted(completeSignIn), initial);
   const [factor, factorAction, factorPending] = useActionState(counted(completeFactorSignIn), initial);
   const [resent, resendAction, resendPending] = useActionState(resendSignInCode, initial);
@@ -455,6 +464,7 @@ export default function LoginForm({
                 autoFocus
                 required
                 maxLength={254}
+                defaultValue={email}
                 className={field}
               />
             </div>

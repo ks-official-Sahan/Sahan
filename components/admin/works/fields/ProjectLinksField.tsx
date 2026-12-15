@@ -8,7 +8,7 @@ import { toJsonField } from "@/lib/forms/array-fields";
 import { cn } from "@/lib/utils";
 import type { ProjectLink, ProjectLinkKind } from "@/types/project";
 
-const KINDS: ProjectLinkKind[] = ["website", "webapp", "playstore", "appstore", "demo", "casestudy", "facebook"];
+const KINDS: ProjectLinkKind[] = ["website", "webapp", "playstore", "appstore", "demo", "casestudy", "facebook", "youtube", "mirror"];
 
 const EMPTY_LINK: ProjectLink = { kind: "website", url: "", label: "" };
 
