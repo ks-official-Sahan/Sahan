@@ -574,7 +574,7 @@ const newProjects: Project[] = [
     title: "Evision IT",
     tagline: "Company website for an IT services firm",
     description:
-      "The website for Evision IT, a Sri Lankan IT company: web, mobile, e-commerce, marketing, managed IT and security services, with case studies, a blog, language selection and a WhatsApp contact button.",
+      "The website for Evision IT, an IT company in Nugegoda, Sri Lanka: websites, apps and online stores, cloud and infrastructure, security checks and IT support, laid out as tiers a business can add one at a time. It has a \"where should we start?\" guide, case studies, a blog, language selection, light and dark themes, and booking and WhatsApp contact.",
     role: "Software Engineer",
     organization: "Evision IT PVT Ltd",
     organizationUrl: "https://evision-it.com",
@@ -585,9 +585,9 @@ const newProjects: Project[] = [
       { kind: "website", url: "https://www.evision-it.com/en" },
       { kind: "mirror", url: "https://evision-it.vercel.app" },
     ],
-    image: { src: "/works/evision-it.webp", alt: "Evision IT home page: Digital transformation for growing businesses" },
+    image: { src: "/works/evision-it.webp", alt: "Evision IT home page: Websites, apps and IT for growing businesses" },
     gallery: [
-      { src: "/works/evision-it-section.webp", alt: "Evision IT solution finder quiz: What are you building?" },
+      { src: "/works/evision-it-section.webp", alt: "What we build and look after: service cards for websites, cloud and security" },
       { src: "/works/evision-it-mobile.webp", alt: "Evision IT home page on a phone", fit: "contain" },
     ],
     year: "2025",
