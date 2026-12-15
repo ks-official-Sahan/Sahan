@@ -10,7 +10,9 @@ import { db } from "@/lib/db/prisma";
 // any project in the admin panel, or wait for the next revalidation.
 
 async function main() {
-  const result = await withTx((tx) => syncProjects(tx, Projects));
+  // ~30 sequential writes; over a slow link to Neon they outlast Prisma's 15 s
+  // default, which rolls the whole sync back. Manual script, so a long tx is fine.
+  const result = await withTx((tx) => syncProjects(tx, Projects), { timeout: 120_000, maxWait: 20_000 });
   console.log(`✓ Projects synced: ${result.created.length} created, ${result.updated.length} updated`);
   if (result.created.length) console.log(`  created: ${result.created.join(", ")}`);
 }
