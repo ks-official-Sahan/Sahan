@@ -35,7 +35,7 @@ test("resolveLinks: with main and mirror both down, the first live link is prima
 test("Projects: unique slugs, display order starts with the requested lead projects", () => {
   const slugs = Projects.map((project) => project.slug);
   assert.equal(new Set(slugs).size, slugs.length);
-  assert.deepEqual(slugs.slice(0, 7), ["wizzie-words", "reaktu", "hatchy", "lakeview-villa-tangalle", "encyclos", "valorem", "carp-intelligence"]);
+  assert.deepEqual(slugs.slice(0, 7), ["wizzie-words", "reaktu", "hatchy", "lakeview-villa-tangalle", "encyclos", "valorem", "ppa-rcc"]);
   assert.equal(slugs.at(-1), "ascaorigin");
 });
 
