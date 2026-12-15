@@ -608,7 +608,7 @@ const newProjects: Project[] = [
     ],
     image: { src: "/works/ppa-rcc.webp", alt: "Past Pupils' Association home page with the association medallion over the college flag" },
     gallery: [
-      { src: "/works/ppa-rcc-welcome.webp", alt: "PPA welcome page with the association logo and an Enter the site button" },
+      { src: "/works/ppa-rcc-welcome.webp", alt: "PPA welcome page: the association logo, the college motto and an Enter the site button" },
       { src: "/works/ppa-rcc-section.webp", alt: "Our heritage timeline from 1935, beside an aerial photo of the college" },
       { src: "/works/ppa-rcc-mobile.webp", alt: "PPA home page on a phone", fit: "contain" },
     ],
