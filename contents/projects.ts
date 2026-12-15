@@ -553,7 +553,7 @@ const newProjects: Project[] = [
     title: "Green Roamer",
     tagline: "Travel and hiking videos from Sri Lanka and Europe",
     description:
-      "A home for the Green Roamer travel channel: hiking and travel films from Sri Lanka and Europe, with featured adventures, videos, shorts, destinations, a community menu and light and dark themes, all pulled together around the YouTube channel.",
+      "A home for the Green Roamer walking channel: long walks through Sri Lanka, Italy and Switzerland, filmed as they happen and told in Sinhala. Each film is a postage stamp in a growing album, with the newest film up front, places by country, shorts, search, and light and dark themes, all pulled from the YouTube channel.",
     role: "Freelance Full-Stack Developer",
     category: "freelance",
     status: "live",
@@ -562,9 +562,9 @@ const newProjects: Project[] = [
       { kind: "website", url: "https://greenroamer.vercel.app" },
       { kind: "youtube", url: "https://www.youtube.com/@GreenRoamer" },
     ],
-    image: { src: "/works/green-roamer.webp", alt: "Green Roamer home page: Unveiling Natural Beauty, with the hiker logo" },
+    image: { src: "/works/green-roamer.webp", alt: "Green Roamer home page: A walking channel from Sri Lanka, with the newest film as a postage stamp" },
     gallery: [
-      { src: "/works/green-roamer-section.webp", alt: "Green Roamer featured adventure: the Budubawa video with views and a Watch Now button" },
+      { src: "/works/green-roamer-section.webp", alt: "Where we have walked: film stamps for Sri Lanka, Italy and Switzerland, above the Shorts row" },
       { src: "/works/green-roamer-mobile.webp", alt: "Green Roamer home page on a phone", fit: "contain" },
     ],
     year: "2025",
@@ -597,7 +597,7 @@ const newProjects: Project[] = [
     title: "PPA: Rajapaksha Central College",
     tagline: "Past pupils' association website, built as a free service",
     description:
-      "The website of the Past Pupils' Association of Rajapaksha Central College, Weeraketiya, built and hosted free of charge: a welcome gate, the college's history from 1935, its four houses, membership and a Join the PPA form, with light and dark themes.",
+      "The website of the Past Pupils' Association of Rajapaksha Central College, Weeraketiya, built and hosted free of charge: a welcome gate, a home page with a turning 3D medallion, the college's heritage timeline from 1935, a photo hall, proud moments, its four houses, membership and a Join the PPA form, with light and dark themes.",
     role: "Freelance Full-Stack Developer (free service)",
     category: "freelance",
     status: "live",
@@ -606,10 +606,10 @@ const newProjects: Project[] = [
       { kind: "website", url: "https://ppa-rcc.vercel.app" },
       { kind: "website", url: "https://ppa-rcc.vercel.app/developer", label: "Developer page" },
     ],
-    image: { src: "/works/ppa-rcc.webp", alt: "Past Pupils' Association home page: Rajapaksha Central College, Weeraketiya, since 1940" },
+    image: { src: "/works/ppa-rcc.webp", alt: "Past Pupils' Association home page with the association medallion over the college flag" },
     gallery: [
-      { src: "/works/ppa-rcc-welcome.webp", alt: "PPA welcome page with the association crest and an Enter the site button" },
-      { src: "/works/ppa-rcc-section.webp", alt: "College facts and the Our heritage timeline from 1935" },
+      { src: "/works/ppa-rcc-welcome.webp", alt: "PPA welcome page with the association logo and an Enter the site button" },
+      { src: "/works/ppa-rcc-section.webp", alt: "Our heritage timeline from 1935, beside an aerial photo of the college" },
       { src: "/works/ppa-rcc-mobile.webp", alt: "PPA home page on a phone", fit: "contain" },
     ],
     year: "2025",
