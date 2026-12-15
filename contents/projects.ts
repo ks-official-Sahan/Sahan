@@ -619,10 +619,11 @@ const newProjects: Project[] = [
 // Display order, best work first. A project missing here falls to the end in
 // file order, so a new entry never disappears.
 const ORDER = [
-  "wizzie-words", "reaktu", "hatchy", "lakeview-villa-tangalle", "encyclos", "valorem", "carp-intelligence",
-  "valorem-real-estate", "meto", "questside", "channel-direct", "distress-properties", "valorem-property-finder",
-  "green-roamer", "teamalpha", "ppa-rcc", "ceylonmoss", "serene-hiriketiya", "weeraman-finance",
-  "codyzea-luxury-pos", "evision-it", "ceylon-harvest-pos", "d-bone", "udocs", "ceynap", "downsouth-lms", "ascaorigin",
+  "wizzie-words", "reaktu", "hatchy", "lakeview-villa-tangalle", "encyclos", "valorem", "ppa-rcc",
+  "carp-intelligence", "valorem-real-estate", "green-roamer", "meto", "questside", "evision-it", "channel-direct",
+  "distress-properties", "valorem-property-finder", "teamalpha", "ceylonmoss", "serene-hiriketiya",
+  "weeraman-finance", "codyzea-luxury-pos", "ceylon-harvest-pos", "d-bone", "udocs", "ceynap", "downsouth-lms",
+  "ascaorigin",
 ];
 const rank = (slug: string) => {
   const index = ORDER.indexOf(slug);
