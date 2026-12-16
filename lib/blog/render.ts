@@ -1,5 +1,6 @@
 import { extractChartSpec, renderChartSvg, stripTags, unescapeHtml } from "@sahan-sac/blog-kit/chart";
 import { slugify } from "@sahan-sac/blog-kit/slug";
+import { cloudinaryImageUrl, cloudinarySrcSet } from "@sahan-sac/media-kit/delivery";
 
 // Presentation-time post-processing of already-sanitized post HTML, shared
 // by the public post page (app/(site)/updates/[slug]/page.tsx) and the admin
@@ -17,6 +18,17 @@ const CHART_FIGURE_RE = /<figure data-chart="(?:bar|line|pie)">[\s\S]*?<\/figure
 // the page. The wrapper is added here, never stored: sanitizeRich keeps
 // <table> bare, so this exact tag is the only shape it can have.
 const TABLE_OPEN = '<div class="post-table" role="region" aria-label="Table" tabindex="0"><table>';
+
+// Body images sit below the fold and were served as the stored originals (1-2 MB PNGs), so each one
+// gets Cloudinary's format/quality/width transform, a srcset sized to the
+// ~720px article column, and lazy loading.
+const IMG_SRC_RE = /<img\b([^>]*?)\ssrc="([^"]*)"/g;
+const BODY_IMAGE_WIDTHS = [480, 960, 1440] as const;
+const withImageDelivery = (_: string, before: string, src: string) => {
+  const srcSet = cloudinarySrcSet(src, BODY_IMAGE_WIDTHS);
+  const responsive = srcSet ? ` srcset="${srcSet}" sizes="(min-width: 800px) 720px, 100vw"` : "";
+  return `<img${before} src="${cloudinaryImageUrl(src, { width: 960 })}"${responsive} loading="lazy" decoding="async"`;
+};
 
 /**
  * Draws each chart figure's SVG from the numbers already in its own
@@ -36,6 +48,7 @@ export function renderPostContent(html: string): string {
       return figureHtml.includes("<details>") ? figureHtml.replace("<details>", `${svg}<details>`) : figureHtml;
     })
     .replace(/<table>/g, TABLE_OPEN)
+    .replace(IMG_SRC_RE, withImageDelivery)
     .replace(/<\/table>/g, "</table></div>");
 }
 

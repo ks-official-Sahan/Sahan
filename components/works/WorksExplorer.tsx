@@ -7,8 +7,7 @@ import { teamOf } from "@/contents/projects";
 import { cn } from "@/lib/utils";
 import type { PageContent } from "@/lib/cms/registry";
 import type { Project, ProjectPlatform } from "@/types/project";
-import { useSearchParams } from "next/navigation";
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useSyncExternalStore } from "react";
 
 type TabId = "all" | "products" | "client";
 type PlatformFilter = "all" | ProjectPlatform;
@@ -28,20 +27,20 @@ const tabParams: Record<TabId, string> = {
 interface WorksExplorerProps {
   content: PageContent<"works">;
   projects: Project[];
-  /** The `wt` query value; null renders the "all" tab. */
-  initialTab?: string | null;
 }
 
-/**
- * Reads the `wt` query param. useSearchParams makes everything under its Suspense
- * boundary client-only on a static page, so the page renders <WorksExplorer> (all
- * tab, every project link in the server HTML) as this component's fallback.
- */
-export const WorksExplorerFromUrl = (props: Omit<WorksExplorerProps, "initialTab">) => (
-  <WorksExplorer {...props} initialTab={useSearchParams().get("wt")} />
-);
+// The `wt` query param, read from the browser after hydration. useSearchParams
+// made this whole section a client-only hole on the static page: its server
+// HTML was thrown away and ~2.5k nodes re-rendered on every load. The server
+// snapshot (null, the "all" tab) matches the prerendered HTML, so hydration
+// reuses it and React re-renders only when a ?wt= link asks for another tab.
+const noSubscribe = () => () => {};
+const urlTabParam = () => new URLSearchParams(window.location.search).get("wt");
+const serverTabParam = () => null;
+const tabFromParam = (param: string | null): TabId =>
+  (Object.keys(tabParams) as TabId[]).find((id) => tabParams[id] === param) ?? "all";
 
-const WorksExplorer = ({ content, projects, initialTab = null }: WorksExplorerProps) => {
+const WorksExplorer = ({ content, projects }: WorksExplorerProps) => {
   const { tabs, results } = content;
   // Curated order: the collection arrives sorted by the admin's sortOrder.
   const sorted = projects;
@@ -53,9 +52,10 @@ const WorksExplorer = ({ content, projects, initialTab = null }: WorksExplorerPr
     { id: "client" as const, label: tabs.clientLabel, param: "des" as const },
   ];
 
-  const [tab, setTab] = useState<TabId>(
-    () => tabsArray.find((t) => t.param === initialTab)?.id ?? "all"
-  );
+  const initialTab = useSyncExternalStore(noSubscribe, urlTabParam, serverTabParam);
+  // The visitor's own pick wins over the URL once they choose a tab.
+  const [picked, setTab] = useState<TabId | null>(null);
+  const tab = picked ?? tabFromParam(initialTab);
   const [platform, setPlatform] = useState<PlatformFilter>("all");
   const [team, setTeam] = useState("all");
 

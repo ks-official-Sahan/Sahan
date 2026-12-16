@@ -11,9 +11,12 @@ const SECTIONS = new Set(["about", "works", "updates", "blog", "contact"]);
 
 // Active nav section from the first path segment, so nested pages such as
 // /updates/<slug> keep their section lit. Derived during render, so the
-// server HTML already carries the active state.
+// server HTML already carries the active state. On Vercel, the ISR re-render of
+// `/` sees its canonical URL as `/index` (a local `next build` does not);
+// matching only `/` made the drawer's active dot differ from the client, a
+// #418 that threw away and re-rendered the whole body.
 const sectionFor = (path: string) => {
-  if (path === "/") return "home";
+  if (path === "/" || path === "/index") return "home";
   const first = path.split("/")[1] ?? "";
   return SECTIONS.has(first) ? first : "";
 };

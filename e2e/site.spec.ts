@@ -17,6 +17,25 @@ test.describe("public pages", () => {
       await expect(page).toHaveTitle(/.+/);
     });
   }
+
+  // A hydration mismatch at the root makes React discard the server HTML and
+  // re-render the whole body on the client (React #418/#423/#425), which is
+  // invisible in the UI but doubles the page's main-thread cost.
+  for (const path of PUBLIC_PAGES) {
+    test(`${path} hydrates without a mismatch`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("console", (msg) => msg.type() === "error" && errors.push(msg.text()));
+      await page.goto(path, { waitUntil: "load" });
+      await page.waitForTimeout(1500);
+      expect(errors.filter((e) => /hydrat|#41[89]|#42[35]/i.test(e))).toEqual([]);
+    });
+  }
+
+  test("home marks Home as the current page in the server HTML", async ({ request }) => {
+    const html = await (await request.get("/")).text();
+    expect(html).toMatch(/aria-current="page"[^>]*>(?:<[^>]+>)*\s*Home/);
+  });
 });
 
 test.describe("main navigation", () => {
@@ -120,7 +139,9 @@ test("hero mascot looks toward the pointer and follows it to the other side", as
 
 test("marquee pause toggle stops the scrolling copies (WCAG 2.2.2)", async ({ page }) => {
   await page.goto("/");
-  const root = page.locator(":has(> .marquee-toggle)").first();
+  // The toggle's parent is the marquee root. Not `:has(> .marquee-toggle)`: that
+  // scans every node on the page per poll and cost 3-6s per step.
+  const root = page.locator(".marquee-toggle").first().locator("..");
   const toggle = root.getByRole("checkbox", { name: "Pause scrolling" });
   await root.scrollIntoViewIfNeeded();
   await page.mouse.move(0, 0); // hover pauses it too; keep the pointer off the row
@@ -338,4 +359,22 @@ test("works list follows the curated order and lists the new projects", async ({
     "href",
     "https://www.youtube.com/@GreenRoamer"
   );
+});
+
+// The works tabs are server-rendered on the "all" tab and pick up ?wt= after
+// hydration, so a shared link still opens on its tab.
+test.describe("works tabs", () => {
+  test("a ?wt= link opens on its tab and a click updates the URL", async ({ page }) => {
+    await page.goto("/works?wt=pro");
+    await expect(page.locator("#works-tab-products")).toHaveAttribute("aria-selected", "true");
+    await page.locator("#works-tab-client").click();
+    await expect(page.locator("#works-tab-client")).toHaveAttribute("aria-selected", "true");
+    await expect(page).toHaveURL(/[?&]wt=des\b/);
+  });
+
+  test("/works server HTML carries the project list", async ({ request }) => {
+    const html = await (await request.get("/works")).text();
+    expect(html).toContain('id="works-tab-all"');
+    expect(html).toMatch(/id="works-tab-all"[^>]*aria-selected="true"|aria-selected="true"[^>]*id="works-tab-all"/);
+  });
 });

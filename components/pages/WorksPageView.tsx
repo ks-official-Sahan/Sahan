@@ -4,12 +4,12 @@ import CountUp from "@/components/home/CountUp";
 import HeroBackdrop from "@/components/home/HeroBackdrop";
 import { HomeContainer, stagger } from "@/components/home/HomeSection";
 import WorksBehind from "@/components/works/WorksBehind";
-import WorksExplorer, { WorksExplorerFromUrl } from "@/components/works/WorksExplorer";
+import WorksExplorer from "@/components/works/WorksExplorer";
 import type { PageContent } from "@/lib/cms/registry";
 import { teamOf } from "@/contents/projects";
 import type { Project } from "@/types/project";
 import type { SkillCategory } from "@/types/skills";
-import React, { ReactNode, Suspense } from "react";
+import React, { ReactNode } from "react";
 
 interface WorksPageViewProps {
   content: PageContent<"works">;
@@ -80,10 +80,7 @@ export default function WorksPageView({ content, projects, finalCta, skillGroups
         </HeroBackdrop>
       </section>
 
-      {/* The fallback is the server HTML: every project card and link, for crawlers and no-JS. */}
-      <Suspense fallback={<WorksExplorer content={content} projects={projects} />}>
-        <WorksExplorerFromUrl content={content} projects={projects} />
-      </Suspense>
+      <WorksExplorer content={content} projects={projects} />
       <WorksBehind content={content} skillGroups={skillGroups} />
       {finalCta}
     </div>
