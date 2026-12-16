@@ -18,7 +18,17 @@ import { getSessionState, touchSession } from "./session-store";
  */
 const requestSession = (async (...args: Parameters<typeof sessionSource>) => {
   await connection();
-  return sessionSource(...args);
+  try {
+    return await sessionSource(...args);
+  } catch (error) {
+    // The render after a Server Action can outlive its request when the client
+    // goes away. If Better Auth then refreshes the session cookie, its
+    // nextCookies() hook calls cookies() in Next's "after" phase, which throws.
+    // Nobody is left to answer: treat it as signed out (deny) rather than log
+    // an unhandled error for a response that will never be sent.
+    if (error instanceof Error && error.message.includes("used `cookies()` inside `after()`")) return null;
+    throw error;
+  }
 }) as typeof sessionSource;
 
 const dal = createAuthDal({

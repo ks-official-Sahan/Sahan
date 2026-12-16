@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { startTransition, useActionState } from "react";
 import type { InquiryEmailEventRow as InquiryEmailEvent, InquiryRow as Inquiry } from "@/lib/data/inquiries";
 
-import { changeInquiryStatus, addInquiryNote } from "@/lib/actions/leads";
+import { changeInquiryStatus, addInquiryNote, deleteInquiry } from "@/lib/actions/leads";
+import type { ActionState } from "@/lib/actions/state";
+import ActionForm, { ConfirmSubmitButton } from "@/components/admin/ui/ActionForm";
 import { badgeClass, buttonVariants, cardClass, fieldClass, textareaClass } from "@/components/admin/ui/styles";
 
 interface LeadDetailProps {
@@ -20,6 +23,13 @@ const spamBadgeClass =
   "inline-flex items-center rounded-full border border-destructive/40 bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive";
 
 export function LeadDetail({ inquiry }: LeadDetailProps) {
+  const router = useRouter();
+  // The lead is gone once this succeeds, so leave its page for the list.
+  const deleteAndLeave = async (previous: ActionState, formData: FormData) => {
+    const result = await deleteInquiry(previous, formData);
+    if (result.ok) router.replace("/admin/leads");
+    return result;
+  };
   const [statusState, statusAction] = useActionState(changeInquiryStatus, {
     ok: false,
     message: null,
@@ -39,9 +49,17 @@ export function LeadDetail({ inquiry }: LeadDetailProps) {
           <h1 className="text-2xl font-semibold tracking-tight">{inquiry.name}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{inquiry.email}</p>
         </div>
-        <Link href="/admin/leads" className={buttonVariants.secondary}>
-          Back to list
-        </Link>
+        <div className="flex items-start gap-2">
+          <Link href="/admin/leads" className={buttonVariants.secondary}>
+            Back to list
+          </Link>
+          <ActionForm action={deleteAndLeave} removesItself>
+            <input type="hidden" name="inquiryId" value={inquiry.id} />
+            <ConfirmSubmitButton variant="danger" pendingLabel="Deleting..." confirmMessage={`Delete the lead from ${inquiry.name}? This cannot be undone.`}>
+              Delete lead
+            </ConfirmSubmitButton>
+          </ActionForm>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 s768:grid-cols-3">

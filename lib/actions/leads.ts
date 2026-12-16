@@ -225,6 +225,7 @@ export async function deleteInquiry(
       );
     });
 
+    revalidatePath(LEADS_PATH);
     return done("Inquiry deleted.");
   } catch (error) {
     log.error("Failed to delete inquiry", { error: errorMessage(error) });

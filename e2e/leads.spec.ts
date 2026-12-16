@@ -137,7 +137,25 @@ test.describe("owner lead triage", () => {
     }
   });
 
-  // No delete control exists for leads in the admin UI (deleteInquiry in
-  // lib/actions/leads.ts has no caller), so "Inquiry deleted." cannot be reached here.
-  test.fixme("deleting a lead shows Inquiry deleted. and removes it", async () => {});
+  test("deleting a lead asks first, shows Inquiry deleted. and removes it", async ({ page }) => {
+    const lead = uniqueLead();
+    const leadId = seedLead(lead);
+    await page.goto(`/admin/leads/${leadId}`);
+    await expect(page.getByRole("heading", { name: lead.name })).toBeVisible();
+    await waitForHydration(page, 'form textarea[name="note"]');
+    const remove = page.getByRole("button", { name: "Delete lead" });
+
+    // Cancelling the confirm leaves the lead alone.
+    page.once("dialog", (dialog) => void dialog.dismiss());
+    await remove.click();
+    await expect(page).toHaveURL(new RegExp(`/admin/leads/${leadId}$`));
+
+    page.once("dialog", (dialog) => void dialog.accept());
+    await remove.click();
+    await expect(page.getByText("Inquiry deleted.")).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/leads$/);
+
+    await page.goto(`/admin/leads?search=${encodeURIComponent(lead.email)}`);
+    await expect(page.getByRole("link", { name: lead.name })).toHaveCount(0);
+  });
 });
