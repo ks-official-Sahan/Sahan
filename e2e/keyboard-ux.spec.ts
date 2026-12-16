@@ -133,11 +133,13 @@ test.describe("admin keyboard contract (owner)", () => {
   test("account password form: mismatch is announced and the field is marked invalid", async ({ page }) => {
     await page.goto("/admin/account");
     const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Change password", exact: true }) });
-    await form.getByLabel("Current password", { exact: true }).fill("not-checked-on-mismatch");
-    await form.getByLabel("New password", { exact: true }).fill("Aa1!aaaaaaaa");
-    await form.getByLabel("Repeat the new password", { exact: true }).fill("Bb1!bbbbbbbb");
     // Retried: a submit before hydration is lost. The server rejects a mismatch before any write.
+    // Filled on every try: a failed submit resets the form (React 19), and a
+    // retry with empty fields gets "Choose a stronger password." instead.
     await expect(async () => {
+      await form.getByLabel("Current password", { exact: true }).fill("not-checked-on-mismatch");
+      await form.getByLabel("New password", { exact: true }).fill("Aa1!aaaaaaaa");
+      await form.getByLabel("Repeat the new password", { exact: true }).fill("Bb1!bbbbbbbb");
       await form.getByRole("button", { name: "Change password", exact: true }).click();
       await expect(form.getByRole("alert")).toContainText("The two new passwords differ.", { timeout: 2_000 });
     }).toPass({ timeout: 15_000 });

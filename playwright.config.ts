@@ -21,8 +21,12 @@ export default defineConfig({
   outputDir: ".tmp-e2e/results",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 2 : 3,
+  // Locally one `next start` serves every worker. Three workers overloaded it
+  // (saves outran their 5 s waits); a failure then also skips the whole
+  // "global" project, which depends on "chromium". Two workers plus one retry
+  // keeps a slow moment as "flaky" in the report instead of a failed run.
+  retries: process.env.CI ? 2 : 1,
+  workers: 2,
   reporter: [[process.env.CI ? "github" : "list"], ["html", { outputFolder: ".tmp-e2e/report", open: "never" }]],
   use: {
     baseURL,
