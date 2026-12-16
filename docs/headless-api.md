@@ -89,3 +89,47 @@ export function verify(secret: string, rawBody: string, header: string | null, t
 - Redirects are not followed, and a 3xx counts as a failure.
 - A failed delivery is retried once a few seconds later. Further retries happen in the daily housekeeping cron, up to 6 attempts. An admin can retry any delivery from the page.
 - URLs must be https, and the host must resolve to public addresses only. This is checked again before every send.
+
+## GitHub feed
+
+`GET /api/github/v1` returns the owner's GitHub profile, repositories, recent activity and contribution calendar, filtered by the choices made at `/admin/api-clients`. It is for the owner's other sites, so every request must be signed by an API client. An unsigned or wrongly signed request gets `401 {"error":"Unauthorized."}`, the same body for every reason. A caller without credentials should fall back to GitHub's public API.
+
+**Clients.** An admin with `manageSettings` creates a client at `/admin/api-clients`. It gets a public key id (`ak_...`) and a secret (`ask_...`), shown once. The site stores the secret encrypted with `INTERNAL_SIGNING_SECRET`. "Rotate secret" replaces it and "Revoke" deletes the client; both take effect on the next request.
+
+**Signing.** Send two headers:
+
+- `X-Sahan-Key: <key id>`
+- `X-Sahan-Signature: t=<unix seconds>,v1=<hex>`, where `v1` is HMAC-SHA256 with the secret over `` `${t}.${canonical}` ``.
+
+`canonical` is `METHOD\npath\nquery`, where the query is the sorted, URL-encoded `key=value` pairs joined by `&`. With no query string it is `GET\n/api/github/v1\n`. A signature older than 5 minutes fails, so keep the caller's clock in sync. The secret itself never travels.
+
+```ts
+import { createHmac } from "node:crypto";
+
+export async function fetchGitHubFeed(keyId: string, secret: string) {
+  const t = Math.floor(Date.now() / 1000);
+  const v1 = createHmac("sha256", secret).update(`${t}.GET\n/api/github/v1\n`).digest("hex");
+  const res = await fetch(`${process.env.PORTFOLIO_URL}/api/github/v1`, { // e.g. https://sahansachintha.vercel.app
+    headers: { "X-Sahan-Key": keyId, "X-Sahan-Signature": `t=${t},v1=${v1}` },
+    next: { revalidate: 3600 },
+  });
+  if (!res.ok) return null; // fall back to GitHub's public API
+  return res.json();
+}
+```
+
+Keep the key id and secret in server-only environment variables on the calling site. Never sign in the browser.
+
+**Response.** Field names follow GitHub's REST API so an existing consumer can switch with few changes:
+
+- `user`: `login`, `name`, `html_url`, `avatar_url`, `bio`, `followers`, `following`, `public_repos`, `private_repos` (null without a token).
+- `repos`: `id`, `name`, `html_url` (null for a private repo), `description`, `language`, `topics`, `stargazers_count`, `forks_count`, `updated_at`, `pushed_at`, `private`, `fork`, `archived`, `featured`. Featured repos come first in the chosen order, then the rest by last push.
+- `events`: `id`, `type`, `repo.name` (null for a private event), `created_at`, `private`.
+- `contributions`: `{ total, weeks: [[{ date, count }]] }`, or null without a token.
+- `source` (`"token"` or `"public"`) and `generated_at`.
+
+**Visibility.** Private repos are hidden until the admin ticks "Show" for each one, and a shown private repo never carries a link. Private events appear only when "Show private events" is on, and always as "a private repository": no repo name. Hidden repos and their public events are left out.
+
+**Caching and limits.** The site fetches GitHub at most once an hour ("Refresh GitHub data" in the admin fetches again on the next request). Responses are `Cache-Control: private, no-store`, so cache on the calling site. Each client may make 30 requests a minute and each IP 60; over that is `429` with `Retry-After`. If GitHub cannot be reached, the last good copy (up to 7 days old) is served instead, and `generated_at` says when it was fetched; only with no copy at all is the answer `503` with `Retry-After: 300`. In maintenance mode this endpoint answers `503` with an HTML maintenance page, so the calling site should check the status before parsing JSON and fall back on any non-200.
+
+**Token.** Without `GITHUB_TOKEN` the feed holds only public repos and events and no contribution calendar. For private data, set `GITHUB_TOKEN` to a classic token of the owner's account with `repo` scope. That scope also allows writes, so treat the token as a full credential; the site only ever reads with it, and only sends it to `api.github.com`. A fine-grained token has not been tested here.

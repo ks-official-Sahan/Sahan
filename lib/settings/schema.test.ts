@@ -30,6 +30,7 @@ describe("setting keys", () => {
         "ai.context",
         "chatbot.config",
         "email.routing",
+        "github.feed",
         "features",
         "maintenance",
         "rbac.seedVersion",

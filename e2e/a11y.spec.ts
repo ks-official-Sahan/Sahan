@@ -40,6 +40,7 @@ const ADMIN_ROUTES = [
   "/admin/trash",
   "/admin/users",
   "/admin/webhooks",
+  "/admin/api-clients",
   "/admin/works",
   "/admin/works/experience",
   "/admin/works/projects",

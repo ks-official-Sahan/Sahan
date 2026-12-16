@@ -770,6 +770,23 @@ model TrashItem {
 // ─── Outgoing webhooks ────────────────────────────────────────────────────────
 // Signed POSTs to external consumers when public content changes. The signing
 // secret is shown once and stored encrypted (lib/webhooks/secret.ts).
+// Callers of the signed GitHub feed (/api/github/v1), made in /admin/api-clients.
+// keyId is public (sent with every request); the secret is shown once and kept
+// sealed with INTERNAL_SIGNING_SECRET (lib/webhooks/secret-box.ts). Deleting the
+// row revokes the client on its next request.
+model ApiClient {
+  id           String    @id @default(cuid())
+  name         String
+  keyId        String    @unique
+  secretCipher String
+  lastUsedAt   DateTime?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("api_clients")
+}
+
 model WebhookEndpoint {
   id           String   @id @default(cuid())
   url          String

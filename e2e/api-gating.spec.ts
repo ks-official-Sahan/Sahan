@@ -39,6 +39,22 @@ test.describe("headless content API", () => {
   });
 });
 
+test.describe("GitHub feed refuses unsigned callers", () => {
+  const cases: Array<[string, Record<string, string>]> = [
+    ["no headers", {}],
+    ["a malformed key", { "X-Sahan-Key": "nope", "X-Sahan-Signature": "t=1,v1=00" }],
+    ["an unknown key", { "X-Sahan-Key": "ak_AAAAAAAAAAAAAAAA", "X-Sahan-Signature": `t=${Math.floor(Date.now() / 1000)},v1=00` }],
+  ];
+  for (const [label, headers] of cases) {
+    test(`GET /api/github/v1 with ${label} is 401 with no-store`, async ({ request }) => {
+      const response = await request.get("/api/github/v1", { headers });
+      expect(response.status()).toBe(401);
+      expect(response.headers()["cache-control"]).toContain("no-store");
+      expect(await response.json()).toEqual({ error: "Unauthorized." });
+    });
+  }
+});
+
 test("health check returns ok JSON", async ({ request }) => {
   const response = await request.get("/api/health");
   expect(response.status()).toBe(200);

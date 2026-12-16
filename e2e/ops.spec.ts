@@ -1,5 +1,7 @@
 // Operations screens: dashboard and ops pages render, webhooks, monitoring products,
 // settings (chatbot greeting, maintenance read-only), backups, and editor denials.
+import { createHmac } from "node:crypto";
+
 import { expect, test, type Page } from "./test";
 
 import { expectAdminNotFound, STORAGE_STATE, waitForHydration } from "./helpers";
@@ -40,6 +42,7 @@ const OPS_PAGES: Array<{ path: string; title: string; asHeading: boolean }> = [
   { path: "/admin/trash", title: "Trash", asHeading: true },
   { path: "/admin/settings", title: "Settings", asHeading: true },
   { path: "/admin/webhooks", title: "Webhooks", asHeading: true },
+  { path: "/admin/api-clients", title: "API clients", asHeading: true },
   { path: "/admin/monitoring", title: "Monitoring", asHeading: true },
   { path: "/admin/backups", title: "Backups", asHeading: true },
   { path: "/admin/emails", title: "Emails", asHeading: true },
@@ -85,6 +88,47 @@ test.describe("webhooks", () => {
     page.once("dialog", (dialog) => dialog.accept());
     await row.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(page.getByRole("listitem").filter({ hasText: url })).toHaveCount(0);
+  });
+});
+
+// Signs like a calling site would (docs/headless-api.md): HMAC-SHA256 over `${t}.GET\n<path>\n<query>`.
+function signedFeedHeaders(keyId: string, secret: string) {
+  const t = Math.floor(Date.now() / 1000);
+  const v1 = createHmac("sha256", secret).update(`${t}.GET\n/api/github/v1\n`).digest("hex");
+  return { "X-Sahan-Key": keyId, "X-Sahan-Signature": `t=${t},v1=${v1}` };
+}
+
+test.describe("API clients", () => {
+  test("a client is created, signs a feed request, and is refused once revoked", async ({ page }) => {
+    const name = `E2E client ${uniqueId()}`;
+
+    await page.goto("/admin/api-clients");
+    await openDetails(page, "Create a client");
+    await page.getByLabel("Name", { exact: true }).fill(name);
+    await page.getByRole("button", { name: "Create client" }).click();
+    await expect(page.getByText(/Client added\. Key id: ak_/).first()).toBeVisible();
+    const secret = await page.getByLabel("Secret", { exact: true }).inputValue();
+    expect(secret).toMatch(/^ask_/);
+
+    const row = page.getByRole("listitem").filter({ hasText: name });
+    const keyId = (await row.locator("code").first().textContent())?.trim() ?? "";
+    expect(keyId).toMatch(/^ak_/);
+
+    // Signed: past auth. 200 with GitHub reachable, 503 without; never 401.
+    const signed = await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, secret) });
+    expect([200, 503]).toContain(signed.status());
+    expect(signed.headers()["cache-control"]).toContain("no-store");
+
+    // A wrong secret for a real key is refused like any other failure.
+    const forged = await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, `${secret}x`) });
+    expect(forged.status()).toBe(401);
+
+    page.once("dialog", (dialog) => dialog.accept());
+    await row.getByRole("button", { name: "Revoke" }).click();
+    await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
+
+    const revoked = await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, secret) });
+    expect(revoked.status()).toBe(401);
   });
 });
 
@@ -148,11 +192,14 @@ test.describe("settings", () => {
     await expect(page.getByRole("heading", { name: "Maintenance mode" })).toBeVisible();
   });
 
-  // The cache section is gated by clearSystemCache, which SUPER_ADMIN may never hold
-  // (SUPER_ADMIN_EXCLUDED in lib/auth/kit-config.ts). Owner cannot see "Clear cache".
-  test.fixme("clearing the cache shows Cache cleared.", async () => {
-    // Needs a DEVELOPER storage state: SUPER_ADMIN has no clearSystemCache.
+  test("the owner has no Clear cache button", async ({ page }) => {
+    // clearSystemCache is excluded from SUPER_ADMIN (SUPER_ADMIN_EXCLUDED in lib/auth/kit-config.ts).
+    await page.goto("/admin/settings");
+    await expect(page.locator("#maintenance")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Clear cache" })).toHaveCount(0);
   });
+  // The developer's "Clear cache" success path is in global-settings.spec.ts: it
+  // purges every tag, so it runs in the one-worker "global" project.
 });
 
 test.describe("backups", () => {
@@ -177,6 +224,10 @@ test.describe("editor role", () => {
 
   test("webhooks is not found for an editor", async ({ page }) => {
     await expectAdminNotFound(page, "/admin/webhooks");
+  });
+
+  test("API clients is not found for an editor", async ({ page }) => {
+    await expectAdminNotFound(page, "/admin/api-clients");
   });
 
   test("backups is not found for an editor", async ({ page }) => {

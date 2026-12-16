@@ -49,6 +49,10 @@ const schema = z.object({
   // Uptime monitoring (lib/monitoring). Server-only: never stored in the database or sent to the browser.
   VERCEL_API_TOKEN: text,
   GITHUB_MONITOR_TOKEN: text,
+  // Read-only token for the GitHub feed (lib/github-feed) and lib/github.ts. Classic
+  // "repo" scope (or a fine-grained token with read access to all repos) unlocks
+  // private repos, private events and the full contribution calendar.
+  GITHUB_TOKEN: text,
   ADMIN_EMAIL: text,
   ADMIN_NAME: text,
   ADMIN_PASSWORD: text,

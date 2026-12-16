@@ -134,13 +134,15 @@ interface RawRepo {
   stargazers_count: number;
   fork: boolean;
   archived: boolean;
+  private?: boolean;
 }
 
 /** Own, live repos, most-starred first (ties: GitHub's order, most recently pushed). */
 export function rankRepos(raw: unknown, limit: number): GitHubRepo[] {
   if (!Array.isArray(raw)) return [];
   return (raw as RawRepo[])
-    .filter((repo) => !repo.fork && !repo.archived)
+    // GITHUB_TOKEN may carry repo scope for the GitHub feed; the CV never lists a private repo.
+    .filter((repo) => !repo.fork && !repo.archived && !repo.private)
     .sort((a, b) => b.stargazers_count - a.stargazers_count)
     .slice(0, limit)
     .map((repo) => ({

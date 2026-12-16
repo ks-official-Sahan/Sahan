@@ -1,0 +1,136 @@
+import type { Metadata } from "next";
+
+import { ApiClientActions, CreateApiClientForm, GitHubFeedForm, RefreshGitHubForm, type RepoRow } from "@/components/admin/api-clients/ApiClientForms";
+import EmptyState from "@/components/admin/ui/EmptyState";
+import { cardClass } from "@/components/admin/ui/styles";
+import { formatDateTime, relativeTime } from "@/lib/admin/format";
+import { requirePermission } from "@/lib/auth/dal";
+import { repos } from "@/lib/data";
+import { env } from "@/lib/env";
+import { getGitHubSnapshot } from "@/lib/github-feed/source";
+import type { GitHubSnapshot } from "@/lib/github-feed/types";
+import { log } from "@/lib/log";
+import { getSetting } from "@/lib/settings/service";
+
+/** The feed refreshes hourly; a copy older than this means GitHub fetches are failing. */
+const STALE_AFTER_MS = 2 * 3600 * 1000;
+
+export const metadata: Metadata = { title: "API clients" };
+
+// Read outside the component: a server render is one request, and this is its clock.
+const clock = () => Date.now();
+
+async function snapshotOrNull(): Promise<GitHubSnapshot | null> {
+  try {
+    return await getGitHubSnapshot();
+  } catch (error) {
+    log.warn("github snapshot unavailable in admin", { error: error instanceof Error ? error.message : String(error) });
+    return null;
+  }
+}
+
+export default async function ApiClientsPage() {
+  await requirePermission("manageSettings");
+  const nowMs = clock();
+  const [clients, feed, snapshot] = await Promise.all([repos.apiClients.list(), getSetting("github.feed"), snapshotOrNull()]);
+  const configured = Boolean(env.INTERNAL_SIGNING_SECRET);
+
+  const featured = new Map(feed.featured.map((id, index) => [id, index + 1]));
+  const hidden = new Set(feed.hidden);
+  const shownPrivate = new Set(feed.shownPrivate);
+  const rows: RepoRow[] = (snapshot?.repos ?? []).map((repo) => ({
+    id: repo.id,
+    name: repo.name,
+    isPrivate: repo.isPrivate,
+    isFork: repo.isFork,
+    isArchived: repo.isArchived,
+    language: repo.language,
+    featuredAt: featured.get(repo.id) ?? null,
+    hidden: hidden.has(repo.id),
+    shownPrivate: shownPrivate.has(repo.id),
+  }));
+
+  return (
+    <div className="space-y-6">
+      <header className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight">API clients</h1>
+        <p className="text-sm text-muted-foreground">
+          Keys for your other sites to read the GitHub feed at <code>/api/github/v1</code>. Each request is signed with the client&apos;s secret;
+          see docs/headless-api.md.
+        </p>
+      </header>
+
+      {!configured ? (
+        <p role="alert" className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">
+          INTERNAL_SIGNING_SECRET is not set on the server, so no client can be created or verified.
+        </p>
+      ) : null}
+
+      <section className={`${cardClass} space-y-4`} aria-labelledby="clients-heading">
+        <h2 id="clients-heading" className="text-lg font-semibold">
+          Clients
+        </h2>
+        {clients.length === 0 ? (
+          <EmptyState title="No clients yet" description="Create one below, then give its key and secret to the calling site." />
+        ) : (
+          <ul className="divide-y divide-border">
+            {clients.map((client) => (
+              <li key={client.id} className="space-y-2 py-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{client.name}</span>
+                  <code className="break-all text-xs">{client.keyId}</code>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Created <span title={formatDateTime(client.createdAt)}>{relativeTime(client.createdAt, nowMs)}</span>
+                  {" · "}
+                  {client.lastUsedAt ? (
+                    <>
+                      last used <span title={formatDateTime(client.lastUsedAt)}>{relativeTime(client.lastUsedAt, nowMs)}</span>
+                    </>
+                  ) : (
+                    "never used"
+                  )}
+                </p>
+                <ApiClientActions id={client.id} name={client.name} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <details className="rounded-md border border-border p-4">
+          <summary className="cursor-pointer text-sm font-medium">Create a client</summary>
+          <div className="mt-4">
+            <CreateApiClientForm />
+          </div>
+        </details>
+      </section>
+
+      <section className={`${cardClass} space-y-4`} aria-labelledby="feed-heading">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="feed-heading" className="text-lg font-semibold">
+            GitHub feed
+          </h2>
+          <RefreshGitHubForm />
+        </div>
+        {snapshot ? (
+          <p className="text-sm text-muted-foreground">
+            {snapshot.source === "token"
+              ? "Read with GITHUB_TOKEN: private repos, private events and the contribution graph are available."
+              : "GITHUB_TOKEN is not set, so only public repos and events are read and there is no contribution graph."}{" "}
+            Fetched <span title={formatDateTime(snapshot.fetchedAt)}>{relativeTime(new Date(snapshot.fetchedAt), nowMs)}</span>; refreshed hourly. Private repos
+            stay hidden until you tick Show, and never carry a link.
+          </p>
+        ) : (
+          <p role="alert" className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">
+            GitHub could not be reached, so the repo settings are hidden until it answers. Saving without the repo list would clear them.
+          </p>
+        )}
+        {snapshot && nowMs - Date.parse(snapshot.fetchedAt) > STALE_AFTER_MS ? (
+          <p role="alert" className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">
+            GitHub has not answered for over two hours, so callers get this older copy. Check that GITHUB_TOKEN has not expired or been revoked.
+          </p>
+        ) : null}
+        {snapshot ? <GitHubFeedForm rows={rows} showPublicEvents={feed.showPublicEvents} showPrivateEvents={feed.showPrivateEvents} /> : null}
+      </section>
+    </div>
+  );
+}

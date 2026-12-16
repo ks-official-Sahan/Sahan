@@ -16,3 +16,11 @@ test("rankRepos returns [] for a failed or odd response", () => {
   assert.deepEqual(rankRepos(null, 6), []);
   assert.deepEqual(rankRepos({ message: "API rate limit exceeded" }, 6), []);
 });
+
+test("rankRepos never lists a private repo", () => {
+  const raw = [
+    { name: "open", html_url: "u", description: null, language: null, stargazers_count: 1, fork: false, archived: false },
+    { name: "secret", html_url: "u", description: null, language: null, stargazers_count: 9, fork: false, archived: false, private: true },
+  ];
+  assert.deepEqual(rankRepos(raw, 5).map((r) => r.name), ["open"]);
+});

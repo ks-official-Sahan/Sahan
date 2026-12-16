@@ -482,6 +482,14 @@ while no Product exists.
   writes to the database in `DATABASE_URL`, so run it deliberately, once per
   content change, after the deploy that adds the matching images.
 
+## API clients and the GitHub feed
+
+`/admin/api-clients` (needs `manageSettings`) holds the keys your other sites use to read `/api/github/v1`. Create a client, copy its key id and secret into the calling site's server environment, and revoke it when that site no longer needs it. The secret is shown once; "Rotate secret" makes a new one and the old one stops working at once.
+
+The same page chooses what the feed shows: a feature position for each repo, which repos to hide, which private repos to show (by name, never with a link), and whether public and private activity appear. Private activity always shows as "a private repository".
+
+Private repos, private activity and the contribution calendar need `GITHUB_TOKEN` in Vercel: a classic token of your GitHub account with `repo` scope. That scope can also write, so keep it secret; the site only reads with it. Without it the feed is public data only. The signing recipe for the calling site is in `docs/headless-api.md`.
+
 ## Break-glass for Redis
 
 Rate limits, the maintenance flag, and the IP allowlist are all mirrored

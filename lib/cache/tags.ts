@@ -34,6 +34,8 @@ export const TAGS = {
   /** Every setting read (getSetting, getAllSettings); each key also has settings:<key>. */
   settings: "settings",
   chatbotKnowledge: "chatbot:knowledge",
+  /** The owner's GitHub data behind /api/github/v1 (lib/github-feed). */
+  githubFeed: "github:feed",
 } as const;
 
 /** Every tag that does not depend on a post slug. "Clear cache" expires these. */
@@ -48,5 +50,6 @@ export function staticTags(): string[] {
     TAGS.settingsPublic,
     TAGS.settings,
     TAGS.chatbotKnowledge,
+    TAGS.githubFeed,
   ];
 }

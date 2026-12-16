@@ -1,3 +1,4 @@
+import type { ApiClientRepo } from "./api-clients";
 import type { AuditRepo } from "./audit";
 import type { AuthTokenRepo } from "./auth-tokens";
 import type { ChatRepo, ChatTrainingRepo } from "./chat";
@@ -23,6 +24,7 @@ import type { UserRepo } from "./users";
  * and its audit row commit or roll back together.
  */
 export interface Repos {
+  apiClients: ApiClientRepo;
   audit: AuditRepo;
   authTokens: AuthTokenRepo;
   chat: ChatRepo;

@@ -1,6 +1,7 @@
 import { db } from "@/lib/db/prisma";
 
 import type { Repos, TxOptions } from "../repos";
+import { apiClientRepo } from "./api-clients";
 import { auditRepo } from "./audit";
 import { authTokenRepo } from "./auth-tokens";
 import { chatRepo, chatTrainingRepo } from "./chat";
@@ -27,6 +28,7 @@ export { isDbUnavailable } from "./errors";
 export function createRepos(client: DbClient): Repos {
   return {
     audit: auditRepo(client),
+    apiClients: apiClientRepo(client),
     authTokens: authTokenRepo(client),
     chat: chatRepo(client),
     chatTraining: chatTrainingRepo(client),

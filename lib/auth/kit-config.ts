@@ -261,6 +261,10 @@ export const LIMITS = {
   "chat:session": { windowSeconds: 60, max: 6, failMode: "closed" },
   // Uncached deep-archive pages of the public content API (cursor requests).
   "content:ip": { windowSeconds: 60, max: 60, failMode: "open" },
+  // Signed GitHub feed (/api/github/v1): per IP before the key is looked up,
+  // then per key once the signature checks out.
+  "github:ip": { windowSeconds: 60, max: 60, failMode: "open" },
+  "github:key": { windowSeconds: 60, max: 30, failMode: "open" },
   // Page-view beacon, keyed by the daily visitor hash (never the raw IP).
   // Open: analytics must never block or slow a page.
   "collect:visitor": { windowSeconds: 60, max: 60, failMode: "open" },
