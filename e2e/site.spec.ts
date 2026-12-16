@@ -163,6 +163,24 @@ test("first Tab focuses the skip link and it targets main content", async ({ pag
 test.describe("mobile viewport", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
+  // Regression: the closed chat panel's wrapper once covered most of the
+  // screen and swallowed every tap below the top ~20%.
+  test("no hidden overlay blocks taps anywhere on the page", async ({ page }) => {
+    await page.goto("/works");
+    await expect(visibleH1(page)).toHaveCount(1);
+    const blockers = await page.evaluate(() => {
+      const hits: string[] = [];
+      for (let y = 40; y < innerHeight; y += 80) {
+        for (const x of [40, 195, 350]) {
+          const el = document.elementFromPoint(x, y);
+          if (el?.closest("[id='chat-widget-panel'], [inert]") || el?.matches("div.fixed")) hits.push(`${x},${y}`);
+        }
+      }
+      return hits;
+    });
+    expect(blockers).toEqual([]);
+  });
+
   test("home renders and the menu button opens the navigation drawer", async ({ page }) => {
     await page.goto("/");
     await expect(visibleH1(page)).toHaveCount(1);

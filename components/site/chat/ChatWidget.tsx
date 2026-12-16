@@ -113,8 +113,10 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
     setMessages((prev) => [...prev, { role: "assistant" as const, content }]);
   };
 
+  // The wrapper ignores taps: it keeps the hidden panel's size and would
+  // otherwise block the page under it. Panel and launcher opt back in.
   return (
-    <div className="fixed bottom-20 right-10 z-50 flex flex-col items-end s768:bottom-20 s768:right-10">
+    <div className="pointer-events-none fixed bottom-20 right-10 z-50 flex flex-col items-end s768:bottom-20 s768:right-10">
       {/* Panel: scales in from the trigger, never from scale(0) (see
           style/globals.css's .press/.lift for the same easing convention).
           Kept mounted so the exit transition can play instead of unmounting
@@ -247,7 +249,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
         aria-expanded={isOpen}
         aria-controls="chat-widget-panel"
         aria-label={isOpen ? "Close chat" : "Open chat"}
-        className="press flex h-11 w-11 items-center justify-center rounded-full bg-bICON text-white shadow-lg shadow-black/20 transition-transform dark:text-black"
+        className="press pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-bICON text-white shadow-lg shadow-black/20 transition-transform dark:text-black"
       >
         <span className="relative grid h-6 w-6 place-items-center">
           <Icon name="brain-circuit" className={`size-6 ${`absolute transition-[opacity,transform] duration-200 ${
