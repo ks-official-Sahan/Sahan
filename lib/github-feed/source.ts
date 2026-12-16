@@ -37,6 +37,10 @@ async function github<T>(path: string, token: string | undefined, init?: Request
 }
 
 const REPO_FIELDS = `databaseId name url description primaryLanguage { name } stargazerCount forkCount updatedAt pushedAt isPrivate isFork isArchived repositoryTopics(first: 10) { nodes { topic { name } } }`;
+// One page of the owner's repos, newest push first; the first query and every next page share it.
+const REPO_PAGE = `repositories(first: 100, after: $after, ownerAffiliations: OWNER, orderBy: { field: PUSHED_AT, direction: DESC }) {
+  pageInfo { hasNextPage endCursor } nodes { ${REPO_FIELDS} }
+}`;
 
 interface GqlRepo {
   databaseId: number;
@@ -113,9 +117,7 @@ async function withToken(token: string): Promise<GitHubSnapshot> {
       followers { totalCount } following { totalCount }
       publicRepos: repositories(ownerAffiliations: OWNER, privacy: PUBLIC) { totalCount }
       privateRepos: repositories(ownerAffiliations: OWNER, privacy: PRIVATE) { totalCount }
-      repositories(first: 100, after: $after, ownerAffiliations: OWNER, orderBy: { field: PUSHED_AT, direction: DESC }) {
-        pageInfo { hasNextPage endCursor } nodes { ${REPO_FIELDS} }
-      }
+      ${REPO_PAGE}
       contributionsCollection { contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } } }
     } }`,
     { after: null }
@@ -126,8 +128,7 @@ async function withToken(token: string): Promise<GitHubSnapshot> {
   for (let i = 1; i < MAX_REPO_PAGES && page.hasNextPage; i++) {
     const next = await graphql<{ viewer: { repositories: GqlViewer["repositories"] } }>(
       token,
-      `query($after: String) { viewer { repositories(first: 100, after: $after, ownerAffiliations: OWNER, orderBy: { field: PUSHED_AT, direction: DESC }) {
-        pageInfo { hasNextPage endCursor } nodes { ${REPO_FIELDS} } } } }`,
+      `query($after: String) { viewer { ${REPO_PAGE} } }`,
       { after: page.endCursor }
     );
     repos.push(...next.viewer.repositories.nodes);

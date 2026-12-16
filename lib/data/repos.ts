@@ -58,4 +58,6 @@ export interface TxOptions {
   timeout?: number;
   /** Longest to wait for a connection, in ms. */
   maxWait?: number;
+  /** Serializable for a check-then-write (a count cap): a concurrent writer fails instead of slipping past. */
+  isolationLevel?: "Serializable";
 }

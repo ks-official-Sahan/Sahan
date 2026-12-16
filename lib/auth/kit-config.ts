@@ -263,8 +263,8 @@ export const LIMITS = {
   "content:ip": { windowSeconds: 60, max: 60, failMode: "open" },
   // Signed GitHub feed (/api/github/v1): per IP before the key is looked up,
   // then per key once the signature checks out.
-  "github:ip": { windowSeconds: 60, max: 60, failMode: "open" },
-  "github:key": { windowSeconds: 60, max: 30, failMode: "open" },
+  "github:ip": { windowSeconds: 60, max: 60, failMode: "closed" },
+  "github:key": { windowSeconds: 60, max: 30, failMode: "closed" },
   // Page-view beacon, keyed by the daily visitor hash (never the raw IP).
   // Open: analytics must never block or slow a page.
   "collect:visitor": { windowSeconds: 60, max: 60, failMode: "open" },

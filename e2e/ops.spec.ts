@@ -92,8 +92,8 @@ test.describe("webhooks", () => {
 });
 
 // Signs like a calling site would (docs/headless-api.md): HMAC-SHA256 over `${t}.GET\n<path>\n<query>`.
-function signedFeedHeaders(keyId: string, secret: string) {
-  const t = Math.floor(Date.now() / 1000);
+function signedFeedHeaders(keyId: string, secret: string, ageSeconds = 0) {
+  const t = Math.floor(Date.now() / 1000) - ageSeconds;
   const v1 = createHmac("sha256", secret).update(`${t}.GET\n/api/github/v1\n`).digest("hex");
   return { "X-Sahan-Key": keyId, "X-Sahan-Signature": `t=${t},v1=${v1}` };
 }
@@ -122,6 +122,10 @@ test.describe("API clients", () => {
     // A wrong secret for a real key is refused like any other failure.
     const forged = await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, `${secret}x`) });
     expect(forged.status()).toBe(401);
+
+    // A correctly signed request older than the 5-minute window is a replay.
+    const replayed = await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, secret, 600) });
+    expect(replayed.status()).toBe(401);
 
     page.once("dialog", (dialog) => dialog.accept());
     await row.getByRole("button", { name: "Revoke" }).click();

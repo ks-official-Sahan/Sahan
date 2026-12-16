@@ -7,7 +7,7 @@ import { done, fail, type ActionState } from "@/lib/actions/state";
 import { audit } from "@/lib/admin/audit";
 import { invalidate } from "@/lib/cache/invalidate";
 import { TAGS } from "@/lib/cache/tags";
-import { repos, withTx } from "@/lib/data";
+import { withTx } from "@/lib/data";
 import { newApiCredentials } from "@/lib/github-feed/signing";
 import { log } from "@/lib/log";
 import { githubFeedSchema } from "@/lib/settings/schema";
@@ -37,12 +37,18 @@ export async function createApiClientAction(_previous: ActionState, formData: Fo
   if (name.length > NAME_MAX) return fail("The name is too long.", { name: `Keep it under ${NAME_MAX} characters.` });
 
   try {
-    if ((await repos.apiClients.count()) >= MAX_CLIENTS) return fail(`You can have up to ${MAX_CLIENTS} clients.`);
     const { keyId, secret } = newApiCredentials();
-    await withTx(async (tx) => {
-      const client = await tx.apiClients.create({ name, keyId, secretCipher: sealSecret(secret, master), createdById: auth.user.id });
-      await audit({ action: "apiClient.created", actor: auth.user, entityType: "ApiClient", entityId: client.id, after: { name, keyId } }, tx);
-    });
+    // Count and create in one serializable transaction, so two creates at once cannot pass the cap.
+    const created = await withTx(
+      async (tx) => {
+        if ((await tx.apiClients.count()) >= MAX_CLIENTS) return false;
+        const client = await tx.apiClients.create({ name, keyId, secretCipher: sealSecret(secret, master), createdById: auth.user.id });
+        await audit({ action: "apiClient.created", actor: auth.user, entityType: "ApiClient", entityId: client.id, after: { name, keyId } }, tx);
+        return true;
+      },
+      { isolationLevel: "Serializable" }
+    );
+    if (!created) return fail(`You can have up to ${MAX_CLIENTS} clients.`);
     revalidatePath(PAGE_PATH);
     return done(`Client added. Key id: ${keyId}. Copy the secret now: it is not shown again.`, { secret });
   } catch (error) {
@@ -114,6 +120,7 @@ export async function updateGitHubFeedAction(_previous: ActionState, formData: F
   }
   // The form lists only the repos GitHub returned this time (no private ones
   // without a token). Choices for repos it didn't list are kept, not cleared.
+  // shortcut: read-then-write, so two admins saving at once keep the later save; add a version check if several people manage this.
   const known = new Set(ids(formData, "known"));
   const current = await getSetting("github.feed");
   const unlisted = (list: number[]) => list.filter((id) => !known.has(id));
