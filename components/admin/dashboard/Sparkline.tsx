@@ -7,7 +7,9 @@ const ROWS = 5;
 const STEP = 4;
 
 export default function Sparkline({ values, className }: { values: number[]; className?: string }) {
-  if (values.length < 2) return null;
+  // A trend needs a few busy days to read as one; a lone spike at the edge is
+  // three stacked dots that look like a menu button.
+  if (values.filter((value) => value > 0).length < 3) return null;
   const max = Math.max(...values, 1);
   const last = values.length - 1;
   return (

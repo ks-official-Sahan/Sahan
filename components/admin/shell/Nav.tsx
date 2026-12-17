@@ -142,7 +142,6 @@ export default function Nav({
                       >
                         {item.icon}
                         <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>{item.label}</span>
-                        {active && !collapsed ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-primary" /> : null}
                         {/* Teach the keys where people already look: on hover or focus, fine pointers only. */}
                         {item.shortcut && !active && !collapsed ? (
                           <ShortcutKeys

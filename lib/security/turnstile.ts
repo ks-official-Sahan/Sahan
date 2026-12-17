@@ -35,6 +35,9 @@ export interface TurnstileCheck {
 
 export type TurnstileResult = { ok: true } | { ok: false; reason: string };
 
+/** True when a failed check means Cloudflare could not be reached or answered 5xx, not that it refused the token. */
+export const turnstileOutage = (result: TurnstileResult): boolean => !result.ok && (result.reason === "network" || /^http-5\d\d$/.test(result.reason));
+
 /** Fails closed: any missing input, network error or mismatch is a rejection. */
 export async function verifyTurnstile({
   token,

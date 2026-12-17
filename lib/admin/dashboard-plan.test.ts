@@ -24,11 +24,11 @@ test("each built-in role gets its own focus; quick actions lead, then its own fi
 
   const owner = planDashboard(viewer("SUPER_ADMIN", PERMISSIONS));
   assert.equal(owner.focus, "overview");
-  assert.deepEqual(ids(owner).slice(0, 2), ["quickActions", "analytics"]);
+  assert.deepEqual(ids(owner).slice(0, 2), ["quickActions", "inbox"]);
 
   const manager = planDashboard(viewer("MANAGER", DEFAULT_GRANTS.MANAGER));
   assert.equal(manager.focus, "growth");
-  assert.deepEqual(ids(manager).slice(0, 2), ["quickActions", "analytics"]);
+  assert.deepEqual(ids(manager).slice(0, 2), ["quickActions", "inbox"]);
 
   const editor = planDashboard(viewer("EDITOR", DEFAULT_GRANTS.EDITOR));
   assert.equal(editor.focus, "content");

@@ -31,4 +31,9 @@ export const thClass = "px-3 py-2.5 text-xs font-semibold text-muted-foreground"
 export const tdClass = "px-3 py-3.5 align-top";
 export const badgeClass =
   "inline-flex items-center rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground";
-export const linkClass = `rounded-sm font-semibold text-primary underline-offset-4 hover:underline ${focus}`;
+// Status in colour and words: mint means fine, amber means look here.
+export const badgeSuccessClass = "inline-flex items-center gap-1.5 rounded-full border border-success/40 bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success";
+export const badgeWarningClass = "inline-flex items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 px-2.5 py-0.5 text-xs font-semibold text-warning";
+// Ink, not violet: the accent is kept for actions and the current item, and a
+// table full of violet links spends it.
+export const linkClass = `rounded-sm font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground ${focus}`;

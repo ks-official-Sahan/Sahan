@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import ActionForm, { ConfirmSubmitButton, SubmitButton } from "@/components/admin/ui/ActionForm";
-import { badgeClass, buttonVariants, fieldClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeSuccessClass, buttonVariants, fieldClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import type { ActionState } from "@/lib/actions/state";
 import { bulkArchivePostsAction, bulkDeletePostsAction, bulkPostStatusAction } from "@/lib/actions/blog";
 import { useAdminBlogPosts, useInvalidateAdminBlogPosts } from "@/lib/admin/hooks/use-blog-posts";
@@ -105,7 +105,7 @@ export default function BlogListClient({ canPublish, canDelete }: { canPublish: 
           value={params.status}
           onChange={(event) => navigate({ ...params, status: event.target.value as AdminPostStatusFilter, page: 1 }, "push")}
           aria-label="Filter by status"
-          className={fieldClass}
+          className={cn(fieldClass, "w-auto min-w-40")}
         >
           {ADMIN_POST_STATUS_FILTERS.map((value) => (
             <option key={value} value={value}>
@@ -210,7 +210,7 @@ export default function BlogListClient({ canPublish, canDelete }: { canPublish: 
                 </td>
                 <td className={tdClass}>{post.topic}</td>
                 <td className={tdClass}>
-                  <span className={badgeClass}>{STATUS_LABEL[post.status]}</span>
+                  <span className={post.status === "PUBLISHED" ? badgeSuccessClass : badgeClass}>{STATUS_LABEL[post.status]}</span>
                 </td>
                 <td className={cn(tdClass, "text-sm text-muted-foreground")}>{new Date(post.updatedAt).toLocaleDateString()}</td>
                 <td className={tdClass}>

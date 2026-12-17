@@ -17,19 +17,24 @@ export default function Topbar({
 }) {
   return (
     <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border/70 bg-background/95 px-3 s768:px-6">
-      <MobileNav
-        sections={sections}
-        footer={
-          <>
-            <ThemeToggle />
-            <UserMenu user={user} />
-          </>
-        }
-      />
-      <TopbarTitle />
-      <div className="flex min-w-0 flex-1 justify-center">
+      {/* Equal side columns from 1024px, so the search stays on the bar's centre
+          whatever the title or the user's name measure. */}
+      <div className="flex min-w-0 items-center gap-2 lg:flex-1 lg:basis-0">
+        <MobileNav
+          sections={sections}
+          footer={
+            <>
+              <ThemeToggle />
+              <UserMenu user={user} />
+            </>
+          }
+        />
+        <TopbarTitle />
+      </div>
+      <div className="flex min-w-0 flex-1 justify-center lg:w-80 lg:flex-none">
         <CommandPaletteTrigger collapse="s640" className="s640:max-w-xs" />
       </div>
+      <div className="flex shrink-0 items-center justify-end gap-2 lg:flex-1 lg:basis-0">
       <a
         href="/"
         target="_blank"
@@ -42,6 +47,7 @@ export default function Topbar({
       </a>
       <ThemeToggle />
       <UserMenu user={user} />
+      </div>
     </header>
   );
 }

@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import type { InquiryRow as Inquiry } from "@/lib/data/inquiries";
 
 import { cn } from "@/lib/utils";
-import { badgeClass, buttonVariants, fieldClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeWarningClass, linkClass, buttonVariants, fieldClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
 
 // A neutral badge matches every other admin list (see users/sessions pages);
 // SPAM alone gets a destructive tint so it still stands out at a glance.
@@ -104,7 +104,31 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
       </div>
 
       {/* Table */}
-      <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
+      {/* Under 640px a six-column table hides its last columns off screen; each
+          lead is a row that shows what triage needs: who, what, state, when. */}
+      <ul className="admin-cascade divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--admin-lift)] s640:hidden">
+        {inquiries.length === 0 ? (
+          <li className="px-4 py-8 text-center text-sm text-muted-foreground">No inquiries match these filters.</li>
+        ) : (
+          inquiries.map((inquiry) => (
+            <li key={inquiry.id}>
+              <Link href={`/admin/leads/${inquiry.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 transition-colors active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{inquiry.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {inquiry.topic || "General"} · {inquiry.createdAt.toLocaleDateString()}
+                  </span>
+                </span>
+                <span className={inquiry.status === "SPAM" ? spamBadgeClass : inquiry.status === "NEW" ? badgeWarningClass : badgeClass}>
+                  {STATUS_FILTERS.find((filter) => filter.value === inquiry.status)?.label ?? inquiry.status}
+                </span>
+              </Link>
+            </li>
+          ))
+        )}
+      </ul>
+
+      <div className="relative hidden overflow-x-auto s640:block rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
         <table className={tableClass}>
           <thead className="border-b border-border bg-muted/40">
             <tr>
@@ -139,21 +163,24 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
               inquiries.map((inquiry) => (
                 <tr key={inquiry.id} className="transition-colors duration-100 hover:bg-muted/60">
                   <td className={tdClass}>
-                    <Link href={`/admin/leads/${inquiry.id}`} className="font-medium text-primary hover:underline">
+                    <Link href={`/admin/leads/${inquiry.id}`} className={linkClass}>
                       {inquiry.name}
                     </Link>
                   </td>
                   <td className={`${tdClass} text-muted-foreground`}>{inquiry.email}</td>
                   <td className={tdClass}>{inquiry.topic || "-"}</td>
                   <td className={tdClass}>
-                    <span className={inquiry.status === "SPAM" ? spamBadgeClass : badgeClass}>{inquiry.status}</span>
+                    <span className={inquiry.status === "SPAM" ? spamBadgeClass : inquiry.status === "NEW" ? badgeWarningClass : badgeClass}>
+                      {STATUS_FILTERS.find((filter) => filter.value === inquiry.status)?.label ?? inquiry.status}
+                    </span>
                   </td>
                   <td className={tdClass}>
-                    <div className="h-2 w-16 overflow-hidden rounded-full bg-muted">
-                      <div
-                        className="h-full rounded-full bg-destructive"
-                        style={{ width: `${Math.min(inquiry.spamScore, 100)}%` }}
-                      />
+                    {/* The number is the content; the bar only shows it at a glance. */}
+                    <div className="flex items-center gap-2">
+                      <span className="w-6 text-right text-xs tabular-nums text-muted-foreground">{inquiry.spamScore}</span>
+                      <div aria-hidden="true" className="h-1.5 w-12 overflow-hidden rounded-full bg-muted">
+                        <div className="h-full rounded-full bg-destructive" style={{ width: `${Math.min(inquiry.spamScore, 100)}%` }} />
+                      </div>
                     </div>
                   </td>
                   <td className={`${tdClass} text-xs text-muted-foreground`}>

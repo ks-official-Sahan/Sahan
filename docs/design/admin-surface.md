@@ -21,7 +21,7 @@ are all the same 12px grid.
 STORY: The owner opens the admin, sees what needs a reply, acts in one or two
 taps, and leaves knowing it landed.
 
-FIRST VIEWPORT: Rail left (248px, collapsible) with the dot-matrix S; sticky
+FIRST VIEWPORT: Rail left (256px, collapsible) with the dot-matrix S; sticky
 56px top bar with the ⌘K search centred; page title 32px; four stat tiles with
 one light 40px number each and a dot-matrix trend; panels below.
 

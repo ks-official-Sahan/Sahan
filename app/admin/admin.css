@@ -362,3 +362,13 @@
   border-color: hsl(var(--ring));
   box-shadow: 0 0 0 2px hsl(var(--ring) / 0.4);
 }
+
+/* Browser-drawn controls (checkbox, radio, date picker, select menu) follow
+   the theme and take the admin's accent, not the browser's blue. */
+:root:has(.admin-root) {
+  accent-color: hsl(var(--primary));
+  color-scheme: light;
+}
+:root.dark:has(.admin-root) {
+  color-scheme: dark;
+}

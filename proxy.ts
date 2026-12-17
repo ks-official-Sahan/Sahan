@@ -16,7 +16,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { UNLOCK_COOKIE } from "@/lib/admin/login-unlock";
 import { UNLOCK_FORM_MAX_BYTES, unlockFormHeaders, unlockFormHtml, unlockFormPath, type UnlockFailure } from "@/lib/admin/unlock-form";
-import { TURNSTILE_FIELD, TURNSTILE_UNLOCK_ACTION, turnstileHostnames, verifyTurnstile } from "@/lib/security/turnstile";
+import { TURNSTILE_FIELD, TURNSTILE_UNLOCK_ACTION, turnstileHostnames, turnstileOutage, verifyTurnstile } from "@/lib/security/turnstile";
 import {
   bypassKeysFromEnv,
   BYPASS_COOKIE,
@@ -199,14 +199,20 @@ async function unlockForm(request: NextRequest, path: string): Promise<NextRespo
   if (body && turnstile) {
     const hostnames = turnstileHostnames((process.env.TURNSTILE_HOSTNAMES ?? "").split(/[\s,]+/).filter(Boolean), process.env.SITE_URL ? [process.env.SITE_URL] : []);
     if (!PRODUCTION) hostnames.push("localhost");
-    const check = await verifyTurnstile({
-      token: body.get(TURNSTILE_FIELD),
-      secret: turnstileSecret,
-      action: TURNSTILE_UNLOCK_ACTION,
-      hostnames,
-      remoteip: callerIp === UNKNOWN_IP ? undefined : callerIp,
-    });
-    if (!check.ok) {
+    const verify = (token: FormDataEntryValue | null, timeoutMs?: number) =>
+      verifyTurnstile({ token, secret: turnstileSecret, action: TURNSTILE_UNLOCK_ACTION, hostnames, remoteip: callerIp === UNKNOWN_IP ? undefined : callerIp, timeoutMs });
+    let check = await verify(body.get(TURNSTILE_FIELD));
+    // This page is the way in when other things are broken, so a Cloudflare
+    // outage must not close it. The server decides what an outage is, never
+    // the caller: with no token (the widget cannot load in an outage, and a
+    // script simply omits it) the server asks Cloudflare itself. If Cloudflare
+    // answers, it is up and the missing token is refused; only when it cannot
+    // be reached or answers 5xx does the check step aside. The secret and the
+    // rate limit below still apply.
+    if (!check.ok && check.reason === "bad-token") check = await verify("outage-probe", 3_000);
+    if (turnstileOutage(check)) {
+      log.warn("admin unlock form: turnstile unreachable, check skipped", { ip: callerIp, reason: check.ok ? "" : check.reason });
+    } else if (!check.ok) {
       log.warn("admin unlock form: turnstile rejected", { ip: callerIp, reason: check.reason });
       return page("check");
     }

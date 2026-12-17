@@ -1,7 +1,7 @@
 import assert from "node:assert";
 import { test } from "node:test";
 
-import { turnstileHostnames, verifyTurnstile, TURNSTILE_VERIFY_URL } from "./turnstile";
+import { turnstileHostnames, turnstileOutage, verifyTurnstile, TURNSTILE_VERIFY_URL } from "./turnstile";
 
 const base = { secret: "s3cret", action: "contact", hostnames: ["example.com"] };
 
@@ -81,4 +81,13 @@ test("retries once on a 5xx or a network error, with the same idempotency key", 
   );
   assert.equal(keys.length, 4);
   assert.ok(keys[0] && keys[0] === keys[1] && keys[2] === keys[3] && keys[0] !== keys[2]);
+});
+
+test("an outage is a network failure or a 5xx, never a refusal", () => {
+  assert.equal(turnstileOutage({ ok: false, reason: "network" }), true);
+  assert.equal(turnstileOutage({ ok: false, reason: "http-503" }), true);
+  for (const reason of ["bad-token", "http-400", "failed:invalid-input-response", "action-mismatch", "hostname-mismatch", "no-secret"]) {
+    assert.equal(turnstileOutage({ ok: false, reason }), false, reason);
+  }
+  assert.equal(turnstileOutage({ ok: true }), false);
 });

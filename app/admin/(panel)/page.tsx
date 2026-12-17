@@ -121,12 +121,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <AccountAlerts user={user} />
       </Suspense>
 
+      {plan.widgets.some(({ id }) => id === "quickActions") ? <QuickActions user={user} /> : null}
+
       <Suspense fallback={<TilesSkeleton count={tiles.length} />}>
         <Tiles user={user} tiles={tiles} can={can} series={series} analytics={analytics} range={range} />
       </Suspense>
 
       <div className="grid gap-6 lg:grid-cols-6">
-        {plan.widgets.map(({ id, span }) => (
+        {plan.widgets.filter(({ id }) => id !== "quickActions").map(({ id, span }) => (
           <div key={id} className={`min-w-0 ${SPAN_CLASS[span]}`}>
             {widget[id]()}
           </div>
@@ -301,28 +303,24 @@ async function Tiles({
   );
 }
 
+// The things people came to do, first on the page: a flat row of pills under
+// the title, not one more bordered panel among the panels.
 function QuickActions({ user }: { user: AuthUser }) {
   const actions = quickActionsFor(user);
   if (actions.length === 0) return null;
   return (
-    <Panel title="Quick actions">
-      <ul className="grid gap-2 s640:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+    <nav aria-label="Quick actions">
+      <ul className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 s768:mx-0 s768:flex-wrap s768:px-0">
         {actions.map((action) => (
-          <li key={action.href}>
-            <Link
-              href={action.href}
-              prefetch={false}
-              className="flex h-full items-center gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm font-medium transition-colors hover:border-foreground/20 hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                <Icon name={action.icon} className="size-4" />
-              </span>
+          <li key={action.href} className="shrink-0">
+            <Link href={action.href} prefetch={false} className={`${buttonVariants.small} h-11 gap-2 px-4 text-sm`}>
+              <Icon name={action.icon} className="size-4 text-muted-foreground" />
               {action.label}
             </Link>
           </li>
         ))}
       </ul>
-    </Panel>
+    </nav>
   );
 }
 
