@@ -17,7 +17,11 @@ export const metadata: Metadata = {
 };
 
 const clock = () => Date.now();
-const card = "rounded-lg border border-border bg-card p-6 text-card-foreground";
+const card = "rounded-3xl border border-border bg-card p-6 text-card-foreground shadow-[var(--admin-pop)] s480:p-8";
+
+// Opened from an emailed link, never by a <Link>, so there is no navigation
+// to make instant: the page blocks and answers with its final content.
+export const instant = false;
 
 export default async function ConfirmEmailPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const { token } = await searchParams;

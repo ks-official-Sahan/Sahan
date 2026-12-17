@@ -18,8 +18,12 @@ const nextConfig: NextConfig = {
   // cacheLife/cacheTag replace the revalidate segment config and
   // unstable_cache (lib/cache/cached.ts).
   cacheComponents: true,
-  // Kept off until it is adopted on purpose: it changes what every <Link>
-  // prefetches (node_modules/next/dist/docs/app/guides/adopting-partial-prefetching.md).
+  // Off globally on purpose. With it on, Next serves an App Shell for a slug
+  // it has not prerendered, so /updates/[slug] and /works/[slug] answer 200
+  // before notFound() runs (a soft 404) and /works/[slug] fails its prerender:
+  // 10 e2e failures. Routes opt in one by one with `export const prefetch =
+  // "partial"` instead; the admin does, in app/admin/layout.tsx
+  // (node_modules/next/dist/docs/app/guides/adopting-partial-prefetching.md, "Adopting incrementally").
   partialPrefetching: false,
   poweredByHeader: false,
   // Gzip in `next start` only. In dev it buys nothing on localhost, and its

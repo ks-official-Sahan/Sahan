@@ -1,4 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+
+import AuthSkeleton from "@/components/admin/auth/AuthSkeleton";
+
 import { notFound, redirect } from "next/navigation";
 
 import LoginForm from "@/components/admin/auth/LoginForm";
@@ -24,11 +28,20 @@ const NOTICES: Record<string, string> = {
   "password-set": "Your password is saved. Sign in with it.",
 };
 
-export default async function LoginPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ callbackUrl?: string; reason?: string; notice?: string }>;
-}) {
+// Asserted, not assumed: a navigation here must show UI at once. Everything
+// that reads the request sits under the <Suspense> below (AuthSkeleton is the fallback). app/admin/layout.tsx
+// opts the admin root out, so this export keeps the sign-in pages checked.
+export const instant = true;
+
+export default function LoginPage({ searchParams }: { searchParams: Promise<{ callbackUrl?: string; reason?: string; notice?: string }> }) {
+  return (
+    <Suspense fallback={<AuthSkeleton />}>
+      <Login searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function Login({ searchParams }: { searchParams: Promise<{ callbackUrl?: string; reason?: string; notice?: string }> }) {
   // headers() starts before the first await: a sign-in action's re-render can
   // outlive its response, and a request API first called after that throws.
   const rpId = requestRelyingParty();

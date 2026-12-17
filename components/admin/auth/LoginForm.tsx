@@ -6,6 +6,7 @@ import { useActionState, useId, useState, useSyncExternalStore, useTransition } 
 
 import Icon, { type IconSpec } from "@/components/icons/Icon";
 import { PasswordInput } from "@/components/admin/ui/PasswordField";
+import { buttonVariants } from "@/components/admin/ui/styles";
 import {
   completeFactorSignIn,
   completePasskeySignIn,
@@ -48,15 +49,15 @@ const clock = () => Date.now();
 const UNREACHABLE = "Could not reach the server. Check your connection and try again.";
 
 const field =
-  "mt-1.5 block h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "mt-2 block h-14 w-full rounded-xl border border-input bg-background px-4 text-base text-foreground transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground hover:border-foreground/50 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
 const primary =
-  "inline-flex h-10 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
+  `${buttonVariants.primary} w-full`;
 const secondary =
-  "inline-flex h-10 w-full items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
+  `${buttonVariants.secondary} w-full`;
 const link =
-  "text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
+  "rounded-sm py-1 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
 const option =
-  "flex w-full items-center gap-3 rounded-md border border-border bg-background p-3 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-background";
+  "flex w-full items-center gap-3 rounded-xl border border-border bg-background p-3.5 text-left transition-colors hover:border-foreground/30 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-background";
 
 function rememberedMethod(): Method | null {
   try {
@@ -104,7 +105,7 @@ function ErrorText({ error }: { error: string | null | undefined }) {
 function CodeField({ id, label, numeric, autoFocus }: { id: string; label: string; numeric: boolean; autoFocus: boolean }) {
   return (
     <div>
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-sm font-semibold">
         {label}
       </label>
       <input
@@ -123,7 +124,7 @@ function CodeField({ id, label, numeric, autoFocus }: { id: string; label: strin
 
 function MethodBadge({ choice }: { choice: Choice }) {
   return (
-    <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-foreground" aria-hidden="true">
+    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-foreground" aria-hidden="true">
       <Icon {...METHOD_INFO[choice].icon} className="size-4" />
     </span>
   );
@@ -334,18 +335,18 @@ export default function LoginForm({
               : "None of this account's sign-in methods works on this device.";
 
   return (
-    <div className="rounded-lg border border-border bg-card p-6 text-card-foreground">
+    <div className="rounded-3xl border border-border bg-card p-6 text-card-foreground shadow-[var(--admin-pop)] s480:p-8">
       <h1 className="text-xl font-semibold tracking-tight">{challengeId ? "Confirm it is you" : "Sign in"}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{lead}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{lead}</p>
 
       {shownNotice ? (
-        <p role="status" className="mt-4 rounded-md border border-border bg-muted px-3 py-2 text-sm">
+        <p role="status" className="mt-4 rounded-xl border border-border bg-muted px-4 py-3 text-sm">
           {shownNotice}
         </p>
       ) : null}
 
       {challengeId && methods ? (
-        <div className="mt-5 space-y-4">
+        <div className="mt-6 space-y-4">
           {active ? (
             <div className="flex items-center gap-3">
               <MethodBadge choice={active} />
@@ -448,12 +449,12 @@ export default function LoginForm({
           </div>
         </div>
       ) : (
-        <div className="mt-5 space-y-4">
-          <form action={startAction} className="space-y-4" noValidate>
+        <div className="mt-6 space-y-4">
+          <form action={startAction} className="space-y-4 [&>button]:!mt-8" noValidate>
             <input type="hidden" name="callbackUrl" value={callbackUrl} />
 
             <div>
-              <label htmlFor="email" className="text-sm font-medium">
+              <label htmlFor="email" className="text-sm font-semibold">
                 Email
               </label>
               <input
@@ -470,10 +471,10 @@ export default function LoginForm({
             </div>
 
             <div>
-              <label htmlFor="password" className="text-sm font-medium">
+              <label htmlFor="password" className="text-sm font-semibold">
                 Password
               </label>
-              <PasswordInput id="password" name="password" autoComplete="current-password" required maxLength={1024} className="mt-1.5" />
+              <PasswordInput id="password" name="password" autoComplete="current-password" required maxLength={1024} className="mt-2 [&_input]:h-14 [&_input]:rounded-xl [&_input]:px-4 [&_input]:text-base" />
             </div>
 
             {/* Keyed on each result: a Turnstile token is single-use. */}

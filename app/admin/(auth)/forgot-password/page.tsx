@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { Suspense } from "react";
+
+import AuthSkeleton from "@/components/admin/auth/AuthSkeleton";
+
 
 import ForgotPasswordForm from "@/components/admin/auth/ForgotPasswordForm";
 import { hasValidUnlock } from "@/lib/admin/unlock-request";
@@ -17,7 +21,20 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false, nocache: true },
 };
 
-export default async function ForgotPasswordPage() {
+// Asserted, not assumed: a navigation here must show UI at once. Everything
+// that reads the request sits under the <Suspense> below (AuthSkeleton is the fallback). app/admin/layout.tsx
+// opts the admin root out, so this export keeps the sign-in pages checked.
+export const instant = true;
+
+export default function ForgotPasswordPage() {
+  return (
+    <Suspense fallback={<AuthSkeleton />}>
+      <ForgotPassword />
+    </Suspense>
+  );
+}
+
+async function ForgotPassword() {
   if (await getOptionalUser()) redirect("/admin");
   if (!(await hasValidUnlock())) notFound();
 

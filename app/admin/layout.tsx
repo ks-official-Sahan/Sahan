@@ -26,6 +26,11 @@ import { AdminQueryProvider } from "@/lib/cache/react-query";
 // allowed to block instead of prerendering a static shell.
 export const instant = false;
 
+// Partial Prefetching for every admin route (the global flag stays off, see
+// next.config.ts): a <Link> into the admin prefetches the route's shell and
+// the session-bound content streams in after the click.
+export const prefetch = "partial";
+
 export default async function AdminLayout({
   children,
 }: Readonly<{

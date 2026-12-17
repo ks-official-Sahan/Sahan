@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 
 import { cookies } from "next/headers";
+import { Suspense } from "react";
 
 import { SIDEBAR_COOKIE } from "@/components/admin/shell/sidebar-cookie";
+import PanelLoading from "./loading";
 import AdminShell from "@/components/admin/shell/AdminShell";
 import { requireUser } from "@/lib/auth/dal";
 
@@ -19,7 +21,34 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false, nocache: true },
 };
 
-export default async function PanelLayout({
+// The session lookup is a database read. It sits under <Suspense>, so the
+// first bytes carry the frame of the panel (rail, bar, a page skeleton) instead
+// of waiting on it. No data is in that frame. Access is unchanged: proxy.ts
+// answers a request without a signed session cookie before anything renders,
+// requireUser() below still redirects, and every page checks its own permission.
+export default function PanelLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <Suspense fallback={<ShellSkeleton />}>
+      <Panel>{children}</Panel>
+    </Suspense>
+  );
+}
+
+function ShellSkeleton() {
+  return (
+    <div className="admin-root min-h-dvh bg-background text-foreground">
+      <div aria-hidden="true" className="fixed inset-y-0 left-0 hidden w-64 border-r border-border bg-card lg:block" />
+      <div className="flex min-h-dvh flex-col lg:pl-64">
+        <div aria-hidden="true" className="h-14 shrink-0 border-b border-border/70" />
+        <main className="flex-1 px-4 py-6 s768:px-8 s768:py-8">
+          <PanelLoading />
+        </main>
+      </div>
+    </div>
+  );
+}
+
+async function Panel({
   children,
 }: Readonly<{
   children: React.ReactNode;
@@ -40,7 +69,9 @@ export default async function PanelLayout({
       user={{ name: user.name, email: user.email, role: user.role }}
       collapsed={collapsed}
     >
-      {children}
+      {/* The same boundary loading.tsx gives each page, stated here so instant
+          validation sees it on every panel route. */}
+      <Suspense fallback={<PanelLoading />}>{children}</Suspense>
     </AdminShell>
   );
 }
