@@ -7,6 +7,7 @@ import { useActionState, useId, useState, useSyncExternalStore, useTransition } 
 import Icon, { type IconSpec } from "@/components/icons/Icon";
 import { PasswordInput } from "@/components/admin/ui/PasswordField";
 import { buttonVariants } from "@/components/admin/ui/styles";
+import { cn } from "@/lib/utils";
 import {
   completeFactorSignIn,
   completePasskeySignIn,
@@ -96,7 +97,7 @@ async function reach<T>(call: () => Promise<T>): Promise<T | null> {
 
 function ErrorText({ error }: { error: string | null | undefined }) {
   return error ? (
-    <p role="alert" className="text-sm text-destructive">
+    <p role="alert" className="animate-[admin-rise_180ms_var(--ease-out)] text-sm text-destructive motion-reduce:animate-none">
       {error}
     </p>
   ) : null;
@@ -118,6 +119,67 @@ function CodeField({ id, label, numeric, autoFocus }: { id: string; label: strin
         maxLength={20}
         className={`${field} ${numeric ? "tracking-[0.3em]" : "tracking-[0.15em]"}`}
       />
+    </div>
+  );
+}
+
+/**
+ * A 6 digit one-time code: six cells, one real input lying over them. One
+ * input keeps what a code field needs for free (paste, the keyboard's code
+ * suggestion, `autocomplete="one-time-code"`, a single label) and the cells
+ * show how many digits are still missing. Anything that is not a digit is
+ * dropped, so "123 456" pastes cleanly, and the sixth digit submits the form:
+ * nobody has to find the button.
+ */
+function OtpField({ id, label, autoFocus, busy }: { id: string; label: string; autoFocus: boolean; busy: boolean }) {
+  const [value, setValue] = useState("");
+  return (
+    <div>
+      <label htmlFor={id} className="text-sm font-semibold">
+        {label}
+      </label>
+      <div className="relative mt-2">
+        <input
+          id={id}
+          name="code"
+          value={value}
+          inputMode="numeric"
+          pattern="[0-9]*"
+          autoComplete="one-time-code"
+          autoFocus={autoFocus}
+          required
+          // Above 6 on purpose: a paste with spaces must arrive whole to be cleaned.
+          maxLength={20}
+          onChange={(event) => {
+            const digits = event.target.value.replace(/\D/g, "").slice(0, 6);
+            // The DOM value is what the form submits; set it before submitting.
+            event.target.value = digits;
+            setValue(digits);
+            if (digits.length === 6 && digits !== value && !busy) event.target.form?.requestSubmit();
+          }}
+          className="peer absolute inset-0 z-10 size-full cursor-text rounded-xl bg-transparent text-transparent caret-transparent outline-none"
+        />
+        <div aria-hidden="true" className="grid grid-cols-6 gap-2 s480:gap-2.5">
+          {Array.from({ length: 6 }, (_, index) => {
+            const current = index === Math.min(value.length, 5);
+            return (
+              <span
+                key={index}
+                data-current={current || undefined}
+                className={cn(
+                  "grid h-14 place-items-center rounded-xl border bg-background text-xl font-semibold tabular-nums transition-[border-color,box-shadow,opacity] duration-150",
+                  value[index] ? "border-foreground/50" : "border-input",
+                  value.length === 6 && "border-primary",
+                  busy && "opacity-60",
+                  current && "otp-current"
+                )}
+              >
+                {value[index] ?? ""}
+              </span>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }
@@ -373,13 +435,12 @@ export default function LoginForm({
             <form action={factorAction} className="space-y-4" noValidate>
               {hidden}
               <input type="hidden" name="method" value={active} />
-              <CodeField
-                key={active}
-                id="factor-code"
-                label={active === "totp" ? "6 digit code" : "Recovery code"}
-                numeric={active === "totp"}
-                autoFocus
-              />
+              {/* Keyed on each result: a refused code clears, ready for the next one. */}
+              {active === "totp" ? (
+                <OtpField key={factor.at ?? 0} id="factor-code" label="6 digit code" autoFocus busy={factorPending} />
+              ) : (
+                <CodeField key={active} id="factor-code" label="Recovery code" numeric={false} autoFocus />
+              )}
               <button type="submit" disabled={factorPending} className={primary}>
                 {factorPending ? "Checking..." : "Verify and sign in"}
               </button>
@@ -389,7 +450,7 @@ export default function LoginForm({
           {active === "email" && state.emailSent ? (
             <form action={codeAction} className="space-y-4" noValidate>
               {hidden}
-              <CodeField id="email-code" label="6 digit code" numeric autoFocus />
+              <OtpField key={emailed.at ?? 0} id="email-code" label="6 digit code" autoFocus busy={codePending} />
               <button type="submit" disabled={codePending} className={primary}>
                 {codePending ? "Checking..." : "Verify and sign in"}
               </button>
@@ -478,9 +539,11 @@ export default function LoginForm({
             </div>
 
             {/* Keyed on each result: a Turnstile token is single-use. */}
-            {turnstile ? <TurnstileWidget key={first.at ?? 0} action={TURNSTILE_SIGN_IN_ACTION} /> : null}
-
+            {/* The message sits under the fields it is about; the person check
+                below is a separate matter and must not come between them. */}
             <ErrorText error={state.error} />
+
+            {turnstile ? <TurnstileWidget key={first.at ?? 0} action={TURNSTILE_SIGN_IN_ACTION} /> : null}
 
             <button type="submit" disabled={startPending} className={primary}>
               {startPending ? "Signing in..." : "Sign in"}

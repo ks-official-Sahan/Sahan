@@ -88,7 +88,7 @@ async function signInWithTotp(page: Page, secret: string) {
   await expect(code).toBeVisible();
   await codeUntil(secret, async (value) => {
     await code.fill(value);
-    await page.getByRole("button", { name: "Verify and sign in", exact: true }).click();
+    // The sixth digit submits the form by itself (OtpField): no button click.
     return Promise.race([
       page.waitForURL(/\/admin\/?$/).then(() => "ok" as const),
       rejectedAlert(page).waitFor().then(() => "rejected" as const),
@@ -103,7 +103,7 @@ async function signInWithRecoveryCode(page: Page, email: string, recovery: strin
   await expect(page.getByLabel("6 digit code", { exact: true })).toBeVisible();
   for (let i = 0; i < 2; i++) {
     await page.getByLabel("6 digit code", { exact: true }).fill(WRONG_CODE);
-    await page.getByRole("button", { name: "Verify and sign in", exact: true }).click();
+    // The sixth digit submits the form by itself (OtpField): no button click.
     await expect(rejectedAlert(page)).toBeVisible();
   }
   // The other-ways list opens by itself after repeated failures.

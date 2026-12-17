@@ -12,7 +12,7 @@ export default function RollingNumber({ value, className }: { value: string; cla
       <span aria-hidden="true" className="inline-flex h-[1em] overflow-hidden leading-none">
         {[...value].map((char, index) =>
           DIGITS.includes(char) ? (
-            <span key={index} className="admin-roll flex flex-col" style={{ transform: `translateY(-${Number(char) * 10}%)`, animationDelay: `${index * 40}ms` }}>
+            <span key={index} className="admin-roll flex flex-col" style={{ transform: `translateY(-${Number(char) * 10}%)`, animationDelay: `${index * 25}ms` }}>
               {[...DIGITS].map((digit) => (
                 <span key={digit} className="block h-[1em]">
                   {digit}

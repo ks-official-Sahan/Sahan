@@ -52,13 +52,13 @@ export default function ForgotPasswordForm({ loginUrl, turnstile }: { loginUrl: 
             {state.fieldErrors?.email ? <p className="mt-1 text-xs text-destructive">{state.fieldErrors.email}</p> : null}
           </div>
 
-          {turnstile ? <TurnstileWidget key={attempt} action={TURNSTILE_RESET_ACTION} /> : null}
-
           {state.error ? (
             <p role="alert" className="text-sm text-destructive">
               {state.error}
             </p>
           ) : null}
+
+          {turnstile ? <TurnstileWidget key={attempt} action={TURNSTILE_RESET_ACTION} /> : null}
 
           <button type="submit" disabled={pending} className={primary}>
             {pending ? "Sending..." : "Send reset link"}

@@ -331,7 +331,7 @@
    starts a few digits short of its place, never at zero. */
 .admin-roll {
   height: 10em;
-  animation: admin-roll 700ms var(--ease-out) backwards;
+  animation: admin-roll 300ms var(--ease-out) backwards;
 }
 @keyframes admin-roll {
   from {
@@ -352,4 +352,13 @@
 :root:has(.admin-root) .command-palette::backdrop {
   background: hsl(165 30% 4% / 0.55);
   backdrop-filter: none;
+}
+
+/* One-time code (components/admin/auth/LoginForm.tsx, OtpField): the real
+   input lies over six cells; the cell the next digit lands in takes the focus
+   ring while the input has keyboard focus. */
+.peer:focus-visible ~ div > .otp-current,
+.peer:focus ~ div > .otp-current {
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 2px hsl(var(--ring) / 0.4);
 }

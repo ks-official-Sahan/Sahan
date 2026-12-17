@@ -119,7 +119,7 @@ test.describe("sign-in failures (signed out)", () => {
 
     // A code from an hour ago is never inside the accepted window.
     await code.fill(totpAt(secret!, Date.now() - 3_600_000));
-    await page.getByRole("button", { name: "Verify and sign in" }).click();
+    // The sixth digit submits the form by itself (OtpField): no button click.
     await expect(alert(page, "That code is not correct.")).toBeVisible();
     await expect(page).toHaveURL(/\/admin\/login/);
     await expect(code).toBeVisible();
@@ -128,7 +128,7 @@ test.describe("sign-in failures (signed out)", () => {
     // used this window's code (replay guard): then wait for the next window.
     for (let attempt = 0; ; attempt++) {
       await code.fill(totpAt(secret!, Date.now()));
-      await page.getByRole("button", { name: "Verify and sign in" }).click();
+      // The sixth digit submits the form by itself (OtpField): no button click.
       // Judged by the URL alone: the wrong-code alert above is still on screen,
       // so waiting for it would read a stale refusal.
       const outcome = await page.waitForURL(/\/admin\/?$/, { timeout: 10_000 }).then(

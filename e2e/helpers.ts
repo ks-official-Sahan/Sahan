@@ -94,7 +94,7 @@ export async function signIn(page: Page, email: string, totpSecret?: string): Pr
     // this window's code, wait for the next 30 s window and try once more.
     for (let attempt = 0; ; attempt++) {
       await code.fill(totpAt(totpSecret, Date.now()));
-      await page.getByRole("button", { name: "Verify and sign in" }).click();
+      // The sixth digit submits the form by itself (OtpField): no button click.
       const rejected = page.getByRole("alert").filter({ hasText: "That code is not correct." });
       const outcome = await Promise.race([
         page.waitForURL(/\/admin\/?$/).then(() => "signed-in"),
