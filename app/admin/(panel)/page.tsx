@@ -295,7 +295,7 @@ async function Tiles({
   };
 
   return (
-    <RevealGroup className="grid gap-4 s640:grid-cols-2 xl:grid-cols-4">
+    <RevealGroup className="grid gap-4 s640:grid-cols-2 [@media(min-width:1280px)]:grid-cols-4">
       {ids.map((id) => (
         <RevealItem key={id}>{build[id]()}</RevealItem>
       ))}
@@ -859,7 +859,7 @@ function Panel({ id, title, aside, children }: { id?: string; title: string; asi
 
 function TilesSkeleton({ count }: { count: number }) {
   return (
-    <div className="grid gap-4 s640:grid-cols-2 xl:grid-cols-4" aria-hidden="true">
+    <div className="grid gap-4 s640:grid-cols-2 [@media(min-width:1280px)]:grid-cols-4" aria-hidden="true">
       {Array.from({ length: count }, (_, index) => (
         <div key={index} className="h-[164px] admin-skeleton rounded-2xl border border-border" />
       ))}
