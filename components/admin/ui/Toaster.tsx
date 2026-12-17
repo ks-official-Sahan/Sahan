@@ -13,7 +13,7 @@ import Icon, { type IconSpec } from "@/components/icons/Icon";
 import { cn } from "@/lib/utils";
 
 const kinds: Record<Exclude<ToastKind, "success">, { spec: IconSpec; icon: string }> = {
-  error: { spec: { name: "triangle-alert" }, icon: "text-red-600 dark:text-red-400" },
+  error: { spec: { name: "triangle-alert" }, icon: "text-destructive" },
   info: { spec: { name: "info-circle" }, icon: "text-muted-foreground" },
 };
 

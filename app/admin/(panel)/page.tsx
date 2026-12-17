@@ -442,7 +442,7 @@ async function AnalyticsPanel({ analytics, range }: { analytics: Promise<SiteAna
         </div>
       }
     >
-      <div className="grid gap-3 s640:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 s640:grid-cols-2 [@media(min-width:1280px)]:grid-cols-4">
         <Kpi label="Visitors" value={compactFormat.format(totals.visitors)} hint={period} delta={change(totals.visitors, totals.previousVisitors)} />
         <Kpi label="Page views" value={compactFormat.format(totals.views)} hint={period} delta={change(totals.views, totals.previousViews)} />
         <Kpi label="Views per visitor" value={perVisitor.toFixed(1)} hint={`last ${range} days`} />
@@ -485,7 +485,7 @@ async function AnalyticsPanel({ analytics, range }: { analytics: Promise<SiteAna
             </div>
           </div>
 
-          <div className="mt-6 grid gap-6 s768:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-6 grid gap-6 s768:grid-cols-2 [@media(min-width:1280px)]:grid-cols-4">
             <Breakdown title="Top pages">
               <BarList
                 items={rankedItems(site.pages, (item) => (
