@@ -203,7 +203,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         {invites.length === 0 ? (
           <EmptyState title="No open invitations" description="An invitation shows here until it is accepted, cancelled or expires." />
         ) : (
-          <div className="relative overflow-x-auto rounded-lg border border-border">
+          <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
             <table className={tableClass}>
               <thead className="border-b border-border bg-muted/40">
                 <tr>

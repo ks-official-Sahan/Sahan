@@ -66,7 +66,7 @@ export default async function EmailDetailPage({ params }: { params: Promise<{ id
               <span className="font-medium">
                 {index + 1}. {attempt.provider}
               </span>
-              <span className={attempt.ok ? "text-emerald-700 dark:text-emerald-300" : "text-destructive"}>
+              <span className={attempt.ok ? "text-success" : "text-destructive"}>
                 {attempt.ok ? "accepted" : (attempt.errorClass ?? "failed")}
               </span>
               <span className="tabular-nums text-muted-foreground">{attempt.ms} ms</span>

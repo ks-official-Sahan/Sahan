@@ -66,7 +66,7 @@ export default async function AccountPage() {
       </div>
 
       {user.mustChangePassword ? (
-        <div role="alert" className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-4 text-sm">
+        <div role="alert" className="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm">
           <p className="font-medium">Choose your own password to continue.</p>
           <p className="mt-1 text-muted-foreground">
             The password you signed in with was set by someone else. Until you change it, this is the only page you
@@ -76,7 +76,7 @@ export default async function AccountPage() {
       ) : null}
 
       {user.mfaSetupRequired && !user.mustChangePassword ? (
-        <div role="alert" className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-4 text-sm">
+        <div role="alert" className="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm">
           <p className="font-medium">Set up an authenticator app or a passkey to continue.</p>
           <p className="mt-1 text-muted-foreground">
             Your role can change everything on this site, so it needs a stronger second factor than an emailed code.

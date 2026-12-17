@@ -1,29 +1,34 @@
 // Shared class names for admin forms and tables, so every screen looks alike.
+// Tokens, shadows and easings come from app/admin/admin.css.
+
+const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 export const fieldClass =
-  "block h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
+  "block h-11 w-full rounded-md border border-input bg-background px-3.5 text-sm text-foreground transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground hover:border-foreground/50 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60";
 
 export const textareaClass =
-  "block min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "block min-h-24 w-full rounded-md border border-input bg-background px-3.5 py-2.5 text-sm text-foreground transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground hover:border-foreground/50 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
 
-const buttonBase =
-  "inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-[color,background-color,border-color,transform] duration-150 ease-out motion-safe:enabled:active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
+// Press feedback on touch-down (:active), 160ms; a pill; label says what happens.
+const buttonBase = `inline-flex shrink-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-full font-semibold transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-[var(--ease-out)] motion-safe:enabled:active:scale-[0.97] ${focus} disabled:cursor-not-allowed disabled:opacity-60`;
+// The small sizes stay 36px for a mouse and grow to a 44px target under a finger.
+const smallBase = `${buttonBase} h-9 px-3.5 text-[13px] [@media(pointer:coarse)]:h-11`;
 
 export const buttonVariants = {
-  primary: `${buttonBase} h-10 bg-primary px-4 text-primary-foreground hover:bg-primary/90`,
-  secondary: `${buttonBase} h-10 border border-input bg-background px-4 hover:bg-muted`,
-  danger: `${buttonBase} h-10 bg-destructive px-4 text-destructive-foreground hover:bg-destructive/90`,
-  small: `${buttonBase} h-8 border border-input bg-background px-3 text-xs hover:bg-muted`,
-  smallDanger: `${buttonBase} h-8 border border-destructive/40 bg-background px-3 text-xs text-destructive hover:bg-destructive/10`,
+  primary: `${buttonBase} h-12 bg-primary px-6 text-[1.0625rem] text-primary-foreground shadow-[var(--admin-glow)] hover:brightness-110`,
+  secondary: `${buttonBase} h-12 border border-input bg-card px-6 text-[0.9375rem] hover:border-foreground/50 hover:bg-muted`,
+  danger: `${buttonBase} h-12 bg-destructive px-6 text-[0.9375rem] text-destructive-foreground hover:brightness-110`,
+  small: `${smallBase} border border-input bg-card hover:border-foreground/50 hover:bg-muted`,
+  smallDanger: `${smallBase} border border-destructive/50 bg-card text-destructive hover:bg-destructive/10`,
 } as const;
 
 export type ButtonVariant = keyof typeof buttonVariants;
 
-export const cardClass = "rounded-lg border border-border bg-card p-5 text-card-foreground";
+// Corners agree: 16px outside, 24px padding, 8-12px inside.
+export const cardClass = "rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-[var(--admin-lift)]";
 export const tableClass = "w-full min-w-[40rem] text-left text-sm";
-export const thClass = "px-3 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground";
-export const tdClass = "px-3 py-3 align-top";
+export const thClass = "px-3 py-2.5 text-xs font-semibold text-muted-foreground";
+export const tdClass = "px-3 py-3.5 align-top";
 export const badgeClass =
-  "inline-flex items-center rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground";
-export const linkClass =
-  "font-medium underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex items-center rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground";
+export const linkClass = `rounded-sm font-semibold text-primary underline-offset-4 hover:underline ${focus}`;

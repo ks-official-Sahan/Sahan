@@ -38,7 +38,7 @@ function Diff({ before, after, meta }: { before: unknown; after: unknown; meta: 
                   <td className="py-1 pr-3 font-mono text-red-700 dark:text-red-400">
                     {row.kind === "added" ? "" : row.before}
                   </td>
-                  <td className="py-1 font-mono text-emerald-700 dark:text-emerald-400">
+                  <td className="py-1 font-mono text-success">
                     {row.kind === "removed" ? "" : row.after}
                   </td>
                 </tr>
@@ -146,7 +146,7 @@ export default async function AuditPage({
           }
         />
       ) : (
-        <div className="relative overflow-x-auto rounded-lg border border-border">
+        <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
           <table className={tableClass}>
             <thead className="border-b border-border bg-muted/40">
               <tr>

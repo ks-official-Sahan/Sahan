@@ -19,7 +19,7 @@ function FieldCounter({ id, value, max, aim }: { id: string; value: string; max:
   const length = value.length;
   const warn = aim ? length > aim.max || (aim.min !== undefined && length > 0 && length < aim.min) : false;
   return (
-    <p id={id} className={cn("mt-1 text-right text-xs tabular-nums", warn ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
+    <p id={id} className={cn("mt-1 text-right text-xs tabular-nums", warn ? "text-warning" : "text-muted-foreground")}>
       {length}/{max}
     </p>
   );

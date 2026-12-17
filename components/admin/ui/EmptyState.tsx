@@ -22,16 +22,16 @@ export default function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-6 py-12 text-center",
+        "admin-dots flex flex-col items-center gap-3 rounded-2xl border border-border px-6 py-14 text-center",
         className
       )}
     >
       {icon ? (
-        <div aria-hidden="true" className="text-muted-foreground [&_svg]:size-8">
+        <div aria-hidden="true" className="grid size-14 place-items-center rounded-full border border-border bg-card text-primary [&_svg]:size-6">
           {icon}
         </div>
       ) : null}
-      <Heading className="text-base font-medium">{title}</Heading>
+      <Heading className="text-lg font-semibold tracking-tight">{title}</Heading>
       {description ? <p className="max-w-md text-sm text-muted-foreground">{description}</p> : null}
       {action ? <div className="pt-2">{action}</div> : null}
     </div>

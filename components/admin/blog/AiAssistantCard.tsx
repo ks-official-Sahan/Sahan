@@ -81,7 +81,7 @@ function StepRow({ state, label }: { state: StepState; label: string }) {
   return (
     <li className="flex items-center gap-2 text-xs">
       {state === "done" ? (
-        <Icon name="checked" className="size-[13px] shrink-0 text-emerald-600 dark:text-emerald-400" />
+        <Icon name="checked" className="size-[13px] shrink-0 text-success" />
       ) : state === "active" ? (
         <Icon lucideIconName="Loader2" className="size-[13px] shrink-0 animate-spin text-primary motion-reduce:animate-none" />
       ) : state === "stopped" ? (
@@ -455,7 +455,7 @@ export default function AiAssistantCard({
       </div>
 
       {askReplaceInsert ? (
-        <div role="alertdialog" aria-label="Replace or insert" className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+        <div role="alertdialog" aria-label="Replace or insert" className="mt-3 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
           <p>The body already has content. Replace it, or insert the new draft below what&apos;s there?</p>
           <div className="mt-2 flex gap-2">
             <button type="button" onClick={() => chooseAndGenerate(false)} className="rounded-md border border-input bg-background px-3 py-1 text-xs font-medium hover:bg-muted">
@@ -475,8 +475,8 @@ export default function AiAssistantCard({
         <ul aria-live="polite" className="mt-3 space-y-1.5 rounded-md border border-border bg-muted/20 p-3">
           <StepRow state={draftStep} label="Drafting & structuring the post" />
           {draftStep === "active" && providerStatus ? (
-            <li className="ml-5 flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400">
-              <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500 motion-reduce:animate-none" />
+            <li className="ml-5 flex items-center gap-1.5 text-[11px] text-warning">
+              <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-warning motion-reduce:animate-none" />
               {providerStatus}
             </li>
           ) : null}
@@ -488,10 +488,10 @@ export default function AiAssistantCard({
                 className={cn(
                   "h-1.5 w-1.5 rounded-full",
                   status === "done"
-                    ? "bg-emerald-500"
+                    ? "bg-success"
                     : status === "start"
                       ? "animate-pulse bg-primary motion-reduce:animate-none"
-                      : "bg-amber-500"
+                      : "bg-warning"
                 )}
               />
               {imageLabel(token)}: {IMAGE_STATUS_LABEL[status]}

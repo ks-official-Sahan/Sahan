@@ -33,7 +33,7 @@ export default function MatrixForm({ superLabel, roles, groups }: { superLabel: 
   const columns = roles.length + (superLabel ? 2 : 1);
   return (
     <ActionForm action={saveMatrix} className="space-y-6">
-      <div className="relative overflow-x-auto rounded-lg border border-border">
+      <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
         <table className="w-full text-left text-sm" style={{ minWidth: `${20 + columns * 6}rem` }}>
           <thead className="border-b border-border bg-muted/40 text-xs font-medium uppercase tracking-wide text-muted-foreground">
             <tr>

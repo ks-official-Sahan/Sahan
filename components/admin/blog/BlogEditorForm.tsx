@@ -158,7 +158,7 @@ function SaveState({ dirty, savedAt }: { dirty: boolean; savedAt: Date | null })
 
   const text = pending ? "Saving…" : dirty ? "Unsaved changes" : savedAt ? `Saved • ${relativeTime(savedAt, new Date())}` : "Not saved yet";
   return (
-    <span role="status" aria-live="polite" className={cn("text-xs", dirty && !pending ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
+    <span role="status" aria-live="polite" className={cn("text-xs", dirty && !pending ? "text-warning" : "text-muted-foreground")}>
       {text}
     </span>
   );
@@ -478,7 +478,7 @@ export default function BlogEditorForm({
       </div>
 
       {pendingDraft ? (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
           <span>
             You have unsaved changes from {new Date(pendingDraft.savedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.
           </span>

@@ -97,7 +97,7 @@ function ConfirmWithPassword({
 function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const text = codes.join("\n");
   return (
-    <div role="region" aria-label="Your new recovery codes" className="space-y-3 rounded-lg border border-amber-500/50 bg-amber-500/10 p-4">
+    <div role="region" aria-label="Your new recovery codes" className="space-y-3 rounded-lg border border-warning/40 bg-warning/10 p-4">
       <p className="text-sm font-medium">Save these recovery codes now. They are shown only once.</p>
       <p className="text-sm text-muted-foreground">
         Each one signs you in once if you lose your authenticator app or passkey. Keep them somewhere safe, like a password manager.

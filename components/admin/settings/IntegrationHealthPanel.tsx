@@ -19,7 +19,7 @@ function state(status: IntegrationStatus) {
   if (!status.configured) return { label: "Not configured", icon: "MinusCircle" as const, tone: "text-muted-foreground" };
   if (status.reachable === null && status.check) return { label: "Configured", icon: "CircleHelp" as const, tone: "text-muted-foreground" };
   if (status.reachable === null) return { label: "Configured, not checked", icon: "CircleHelp" as const, tone: "text-muted-foreground" };
-  if (status.reachable) return { label: "Reachable", icon: "CheckCircle2" as const, tone: "text-emerald-700 dark:text-emerald-400" };
+  if (status.reachable) return { label: "Reachable", icon: "CheckCircle2" as const, tone: "text-success" };
   return { label: "Unreachable", icon: "XCircle" as const, tone: "text-red-700 dark:text-red-400" };
 }
 

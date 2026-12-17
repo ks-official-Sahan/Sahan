@@ -79,7 +79,7 @@ export default function CopyField({
           {/* Both icons stay mounted so the swap is a morph (scale + blur), not a cut. */}
           <span aria-hidden="true" className="relative inline-grid size-4 place-items-center">
             <Icon name="copy" className="copy-morph-from pointer-events-none col-start-1 row-start-1" />
-            <Icon name="checked" className="copy-morph-to pointer-events-none col-start-1 row-start-1 text-emerald-600 dark:text-emerald-400" />
+            <Icon name="checked" className="copy-morph-to pointer-events-none col-start-1 row-start-1 text-success" />
           </span>
           {copied ? "Copied" : "Copy"}
         </button>

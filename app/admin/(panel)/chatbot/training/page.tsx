@@ -41,7 +41,7 @@ export default async function TrainingPage() {
           }
         />
       ) : (
-        <div className="relative overflow-x-auto rounded-lg border border-border">
+        <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
           <table className={tableClass}>
             <thead className="border-b border-border bg-muted/40">
               <tr>

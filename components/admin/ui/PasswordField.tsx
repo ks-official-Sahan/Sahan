@@ -19,7 +19,7 @@ import { fieldClass } from "./styles";
 // failed submit, even while it is shown as text.
 
 const iconButton =
-  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
+  "inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 
 export interface PasswordInputProps {
   id?: string;
@@ -102,7 +102,7 @@ export function PasswordInput({ id, name, generate = false, className, disabled,
               <Icon name="sparkles" className="pointer-events-none size-[15px]" />
             </button>
             <button type="button" className={iconButton} onMouseDown={(event) => event.preventDefault()} onClick={copy} disabled={disabled} aria-label="Copy password" title="Copy">
-              {copied ? <Icon name="checked" className="pointer-events-none size-[15px] text-emerald-600 dark:text-emerald-400" /> : <Icon name="copy" className="pointer-events-none size-[15px]" />}
+              {copied ? <Icon name="checked" className="pointer-events-none size-[15px] text-success" /> : <Icon name="copy" className="pointer-events-none size-[15px]" />}
             </button>
           </>
         ) : null}
@@ -141,13 +141,13 @@ function PolicyMeter({ id, value, hint }: { id: string; value: string; hint?: st
           data-testid="password-meter"
           className={cn(
             "h-full origin-left rounded-full transition-[transform,background-color] duration-200 ease-out motion-reduce:transition-colors",
-            ok ? "bg-emerald-500" : "bg-amber-500"
+            ok ? "bg-success" : "bg-warning"
           )}
           style={{ transform: `scaleX(${Math.min(1, value.length / PASSWORD_MIN_LENGTH)})` }}
         />
       </div>
       {/* Polite: it only changes when a rule flips, not on every keystroke. */}
-      <p id={id} aria-live="polite" className={cn("mt-1 text-xs", ok ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground")}>
+      <p id={id} aria-live="polite" className={cn("mt-1 text-xs", ok ? "text-success" : "text-muted-foreground")}>
         {!check ? hint : ok ? "Meets the password policy." : check.problems[0]}
       </p>
     </div>

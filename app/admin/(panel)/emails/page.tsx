@@ -132,7 +132,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
       {page.length === 0 ? (
         <EmptyState title="No emails" description={filtered ? "Nothing matches these filters." : "Sent emails show here."} />
       ) : (
-        <div className="relative overflow-x-auto rounded-lg border border-border">
+        <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
           <table className={tableClass}>
             <thead className="border-b border-border bg-muted/40">
               <tr>

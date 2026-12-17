@@ -50,16 +50,16 @@ export default function Sheet({
         if (event.target === event.currentTarget) event.currentTarget.close();
       }}
       className={cn(
-        "m-0 mt-auto max-h-[88dvh] w-full max-w-none overflow-hidden rounded-t-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/50",
-        "s768:ml-auto s768:mt-0 s768:h-dvh s768:max-h-none s768:w-[28rem] s768:rounded-none s768:border-y-0 s768:border-r-0",
+        "m-0 mt-auto max-h-[88dvh] w-full max-w-none overflow-hidden rounded-t-3xl border border-border bg-card p-0 text-foreground shadow-[var(--admin-pop)]",
+        "s768:ml-auto s768:mt-0 s768:h-dvh s768:max-h-none s768:w-[28rem] s768:rounded-none s768:rounded-l-3xl s768:border-y-0 s768:border-r-0",
         "admin-sheet open:flex open:flex-col"
       )}
     >
-      <div className="flex items-start gap-3 border-b border-border px-5 py-4">
+      <div className="flex items-start gap-3 border-b border-border px-6 py-5">
         {/* A grab handle tells a phone user this is a sheet; it is decoration only. */}
         <span aria-hidden className="absolute left-1/2 top-1.5 h-1 w-10 -translate-x-1/2 rounded-full bg-muted-foreground/30 s768:hidden" />
         <div className="min-w-0 flex-1">
-          <h2 id={titleId} className="truncate text-base font-semibold">
+          <h2 id={titleId} className="truncate text-lg font-semibold tracking-tight">
             {title}
           </h2>
           {description ? (
@@ -72,13 +72,13 @@ export default function Sheet({
           type="button"
           aria-label="Close"
           onClick={() => dialogRef.current?.close()}
-          className="-mr-2 -mt-1 inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="-mr-2 -mt-1 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Icon name="x" className="size-5" />
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">{children}</div>
-      {footer ? <div className="border-t border-border px-5 py-3">{footer}</div> : null}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-6">{children}</div>
+      {footer ? <div className="border-t border-border px-6 py-4">{footer}</div> : null}
     </dialog>
   );
 }

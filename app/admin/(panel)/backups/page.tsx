@@ -67,7 +67,7 @@ export default async function BackupsPage() {
         </p>
       ) : null}
       {stale ? (
-        <p role="alert" className="rounded-md border border-amber-500/40 p-3 text-sm text-amber-700 dark:text-amber-400">
+        <p role="alert" className="rounded-md border border-warning/40 p-3 text-sm text-warning">
           {newest ? `The newest backup is ${relativeTime(new Date(newest.createdAt), nowMs)} old.` : "There is no complete backup yet."} Check
           the cron logs, or back up now.
         </p>
@@ -79,7 +79,7 @@ export default async function BackupsPage() {
         </h2>
         {status ? (
           <p className="text-sm">
-            <span className={status.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}>{status.ok ? "Succeeded" : "Failed"}</span>{" "}
+            <span className={status.ok ? "text-success" : "text-destructive"}>{status.ok ? "Succeeded" : "Failed"}</span>{" "}
             {relativeTime(new Date(status.at), nowMs)} ({status.trigger}, {Math.round(status.durationMs / 100) / 10} s)
             {status.ok ? `: ${status.tables} tables, ${status.rows} rows, ${size(status.bytes ?? 0)}.` : `: ${status.error}`}
           </p>

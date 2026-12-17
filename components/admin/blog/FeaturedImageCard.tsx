@@ -104,7 +104,7 @@ export default function FeaturedImageCard({
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- in-memory preview of an image not stored yet */}
             <img src={unsavedUrl} alt={alt || "Generated image, not saved"} className="h-full w-full object-cover" />
-            <span className="absolute left-2 top-2 rounded bg-amber-500 px-1.5 py-0.5 text-xs font-medium text-black">Not saved</span>
+            <span className="absolute left-2 top-2 rounded bg-warning px-1.5 py-0.5 text-xs font-semibold text-background">Not saved</span>
           </>
         ) : src ? (
           // eslint-disable-next-line @next/next/no-img-element -- admin preview of a Cloudinary/LOCAL asset

@@ -10,7 +10,7 @@ import MonitorForm, { type MonitorDefaults } from "./MonitorForm";
 type MonitorRow = MonitorRecord & MonitorStats;
 
 const STATUS: Record<MonitorRecord["status"], { label: string; dot: string }> = {
-  UP: { label: "Up", dot: "bg-emerald-600" },
+  UP: { label: "Up", dot: "bg-success" },
   DOWN: { label: "Down", dot: "bg-destructive" },
   UNKNOWN: { label: "Unknown", dot: "bg-muted-foreground" },
 };
