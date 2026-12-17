@@ -59,3 +59,26 @@ test("hostnames come from TURNSTILE_HOSTNAMES, else the site origins", () => {
   assert.deepStrictEqual(turnstileHostnames([], ["https://c.com", "https://c.com/"]), ["c.com"]);
   assert.deepStrictEqual(turnstileHostnames([], []), []);
 });
+
+test("retries once on a 5xx or a network error, with the same idempotency key", async () => {
+  const keys: (string | null)[] = [];
+  const flaky = (first: () => Response) =>
+    (async (_url: string, init: RequestInit) => {
+      keys.push(new URLSearchParams(String(init.body)).get("idempotency_key"));
+      if (keys.length % 2 === 1) return first();
+      return new Response(JSON.stringify(good), { status: 200 });
+    }) as unknown as typeof fetch;
+  assert.deepStrictEqual(await verifyTurnstile({ ...base, token: "t", fetchImpl: flaky(() => new Response("", { status: 503 })) }), { ok: true });
+  assert.deepStrictEqual(
+    await verifyTurnstile({
+      ...base,
+      token: "t",
+      fetchImpl: flaky(() => {
+        throw new Error("offline");
+      }),
+    }),
+    { ok: true }
+  );
+  assert.equal(keys.length, 4);
+  assert.ok(keys[0] && keys[0] === keys[1] && keys[2] === keys[3] && keys[0] !== keys[2]);
+});

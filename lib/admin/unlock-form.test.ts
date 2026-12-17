@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { UNLOCK_FORM_HEADERS, unlockFormHtml, unlockFormPath } from "./unlock-form";
+import { unlockFormHeaders, unlockFormHtml, unlockFormPath } from "./unlock-form";
+
+const UNLOCK_FORM_HEADERS = unlockFormHeaders(false);
 
 test("a usable unlock path is accepted and normalized", () => {
   assert.equal(unlockFormPath("/k/3f9a7c2e"), "/k/3f9a7c2e");
@@ -23,7 +25,7 @@ test("the form posts a password field to its own path and never puts the secret 
   assert.match(html, /<form method="post" action="\/k\/3f9a7c2e"/);
   assert.match(html, /name="secret" type="password" autocomplete="current-password"/);
   assert.doesNotMatch(html, /role="alert"/);
-  assert.match(unlockFormHtml({ action: "/k/3f9a7c2e", failed: true }), /role="alert"/);
+  assert.match(unlockFormHtml({ action: "/k/3f9a7c2e", failed: "secret" }), /role="alert"/);
 });
 
 test("the page is never cached, indexed, framed or referred on", () => {
@@ -32,4 +34,20 @@ test("the page is never cached, indexed, framed or referred on", () => {
   assert.equal(UNLOCK_FORM_HEADERS["Referrer-Policy"], "same-origin");
   assert.match(UNLOCK_FORM_HEADERS["Content-Security-Policy"], /form-action 'self'/);
   assert.match(UNLOCK_FORM_HEADERS["Content-Security-Policy"], /frame-ancestors 'none'/);
+});
+
+test("turnstile adds the widget and opens the policy to Cloudflare only", () => {
+  const off = unlockFormHtml({ action: "/k/3f9a7c2e", failed: false });
+  assert.doesNotMatch(off, /class="cf-turnstile"|<script/);
+  assert.doesNotMatch(UNLOCK_FORM_HEADERS["Content-Security-Policy"], /script-src/);
+
+  const on = unlockFormHtml({ action: "/k/3f9a7c2e", failed: "check", turnstile: true });
+  assert.match(on, /class="cf-turnstile" data-sitekey="[^"]+" data-action="admin-unlock"/);
+  assert.match(on, /<script src="https:\/\/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js" async defer><\/script>/);
+  // A failed person check must not read as a wrong secret.
+  assert.doesNotMatch(on, /Check the secret/);
+  const csp = unlockFormHeaders(true)["Content-Security-Policy"];
+  assert.match(csp, /script-src https:\/\/challenges\.cloudflare\.com;/);
+  assert.match(csp, /frame-src https:\/\/challenges\.cloudflare\.com;/);
+  assert.doesNotMatch(csp, /script-src[^;]*'unsafe-inline'/);
 });

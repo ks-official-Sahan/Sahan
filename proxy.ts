@@ -15,7 +15,8 @@ import { buildCsp, clientIp, generateNonce, isAllowedOrigin, isScannerPath, pars
 import { NextResponse, type NextRequest } from "next/server";
 
 import { UNLOCK_COOKIE } from "@/lib/admin/login-unlock";
-import { UNLOCK_FORM_HEADERS, UNLOCK_FORM_MAX_BYTES, unlockFormHtml, unlockFormPath } from "@/lib/admin/unlock-form";
+import { UNLOCK_FORM_MAX_BYTES, unlockFormHeaders, unlockFormHtml, unlockFormPath, type UnlockFailure } from "@/lib/admin/unlock-form";
+import { TURNSTILE_FIELD, TURNSTILE_UNLOCK_ACTION, turnstileHostnames, verifyTurnstile } from "@/lib/security/turnstile";
 import {
   bypassKeysFromEnv,
   BYPASS_COOKIE,
@@ -158,7 +159,12 @@ async function shortLink(request: NextRequest, link: ShortLink, now: number): Pr
 async function unlockForm(request: NextRequest, path: string): Promise<NextResponse> {
   const keys = unlockKeysFromEnv();
   if (!loginUnlockEnabled() || !keys) return locked(request);
-  const page = (failed: boolean) => new NextResponse(unlockFormHtml({ action: path, failed }), { status: failed ? 401 : 200, headers: UNLOCK_FORM_HEADERS });
+  // On whenever the site has a Turnstile secret (read here from process.env:
+  // lib/env.ts is server-only and cannot load in the proxy).
+  const turnstileSecret = process.env.TURNSTILE_SECRET?.trim();
+  const turnstile = Boolean(turnstileSecret);
+  const page = (failed: UnlockFailure | false) =>
+    new NextResponse(unlockFormHtml({ action: path, failed, turnstile }), { status: failed ? 401 : 200, headers: unlockFormHeaders(turnstile) });
   if (request.method === "GET" || request.method === "HEAD") return page(false);
   if (request.method !== "POST") return locked(request);
 
@@ -188,11 +194,28 @@ async function unlockForm(request: NextRequest, path: string): Promise<NextRespo
   const limited = callerIp === UNKNOWN_IP ? false : !(await limit("unlock:ip", callerIp)).ok;
   const raw = limited ? null : await request.text().catch(() => null);
   const body = raw !== null && raw.length <= UNLOCK_FORM_MAX_BYTES ? new URLSearchParams(raw) : null;
+  // The person check comes before the secret: a script without a token never
+  // gets to test a guess. Its failure says nothing about the secret.
+  if (body && turnstile) {
+    const hostnames = turnstileHostnames((process.env.TURNSTILE_HOSTNAMES ?? "").split(/[\s,]+/).filter(Boolean), process.env.SITE_URL ? [process.env.SITE_URL] : []);
+    if (!PRODUCTION) hostnames.push("localhost");
+    const check = await verifyTurnstile({
+      token: body.get(TURNSTILE_FIELD),
+      secret: turnstileSecret,
+      action: TURNSTILE_UNLOCK_ACTION,
+      hostnames,
+      remoteip: callerIp === UNKNOWN_IP ? undefined : callerIp,
+    });
+    if (!check.ok) {
+      log.warn("admin unlock form: turnstile rejected", { ip: callerIp, reason: check.reason });
+      return page("check");
+    }
+  }
   const secret = body?.get("secret");
   const accepted = typeof secret === "string" && secret.length <= 512 && isUnlockSecret(secret, keys);
   if (!accepted) {
     log.warn("admin unlock form refused", { ip: callerIp, limited });
-    return page(true);
+    return page("secret");
   }
   const response = NextResponse.redirect(new URL(LOGIN_PATH, request.url), 303);
   response.cookies.set(UNLOCK_COOKIE, signUnlockCookie(Date.now(), keys), unlockCookieOptions(PRODUCTION));
