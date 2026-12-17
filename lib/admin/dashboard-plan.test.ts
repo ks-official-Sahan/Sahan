@@ -16,19 +16,19 @@ const rowsFill = (plan: ReturnType<typeof planDashboard>) => {
   assert.equal(used, 0, "last row ends short");
 };
 
-test("each built-in role gets its own focus and first widget", () => {
+test("each built-in role gets its own focus; quick actions lead, then its own first widget", () => {
   const developer = planDashboard(viewer("DEVELOPER", PERMISSIONS));
   assert.equal(developer.focus, "operations");
-  assert.equal(ids(developer)[0], "trend");
+  assert.deepEqual(ids(developer).slice(0, 2), ["quickActions", "trend"]);
   assert.ok(ids(developer).includes("health"));
 
   const owner = planDashboard(viewer("SUPER_ADMIN", PERMISSIONS));
   assert.equal(owner.focus, "overview");
-  assert.equal(ids(owner)[0], "analytics");
+  assert.deepEqual(ids(owner).slice(0, 2), ["quickActions", "analytics"]);
 
   const manager = planDashboard(viewer("MANAGER", DEFAULT_GRANTS.MANAGER));
   assert.equal(manager.focus, "growth");
-  assert.equal(ids(manager)[0], "analytics");
+  assert.deepEqual(ids(manager).slice(0, 2), ["quickActions", "analytics"]);
 
   const editor = planDashboard(viewer("EDITOR", DEFAULT_GRANTS.EDITOR));
   assert.equal(editor.focus, "content");

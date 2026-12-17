@@ -44,12 +44,12 @@ export function LeadDetail({ inquiry }: LeadDetailProps) {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       {/* Header */}
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{inquiry.name}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{inquiry.email}</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="break-words text-2xl font-semibold tracking-tight">{inquiry.name}</h1>
+          <p className="mt-1 break-all text-sm text-muted-foreground">{inquiry.email}</p>
         </div>
-        <div className="flex items-start gap-2">
+        <div className="flex flex-wrap items-start gap-2">
           <Link href="/admin/leads" className={buttonVariants.secondary}>
             Back to list
           </Link>

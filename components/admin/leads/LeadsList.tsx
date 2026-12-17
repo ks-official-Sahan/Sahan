@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef } from "react";
 import type { InquiryRow as Inquiry } from "@/lib/data/inquiries";
 
 import { cn } from "@/lib/utils";
@@ -21,9 +22,19 @@ interface LeadsListProps {
   search?: string;
 }
 
+const STATUS_FILTERS = [
+  { value: "", label: "All" },
+  { value: "NEW", label: "New" },
+  { value: "CONTACTED", label: "Contacted" },
+  { value: "CLOSED", label: "Closed" },
+  { value: "SPAM", label: "Spam" },
+] as const;
+
 export function LeadsList({ inquiries, total, page, totalPages, status, search }: LeadsListProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const searchTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(searchTimer.current), []);
 
   const updateFilter = (key: string, value: string | undefined) => {
     const params = new URLSearchParams(searchParams);
@@ -45,28 +56,43 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
   return (
     <div className="space-y-4">
       {/* Filters */}
-      <div className="flex flex-wrap gap-2">
-        <select
-          aria-label="Filter by status"
-          value={status || ""}
-          onChange={(e) => updateFilter("status", e.target.value)}
-          className={cn(fieldClass, "w-auto")}
-        >
-          <option value="">All statuses</option>
-          <option value="NEW">New</option>
-          <option value="CONTACTED">Contacted</option>
-          <option value="CLOSED">Closed</option>
-          <option value="SPAM">Spam</option>
-        </select>
+      <div className="flex flex-wrap items-center gap-3">
+        {/* Five choices fit on screen, so they are shown, not hidden in a menu. */}
+        <div role="group" aria-label="Filter by status" className="no-scrollbar flex max-w-full gap-1 overflow-x-auto rounded-full border border-border bg-card p-1">
+          {STATUS_FILTERS.map((filter) => {
+            const current = (status || "") === filter.value;
+            return (
+              <button
+                key={filter.value}
+                type="button"
+                aria-pressed={current}
+                onClick={() => updateFilter("status", filter.value)}
+                className={cn(
+                  "h-9 shrink-0 rounded-full px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-11",
+                  current ? "bg-primary/[0.15] text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                )}
+              >
+                {filter.label}
+              </button>
+            );
+          })}
+        </div>
 
         <input
           type="search"
           aria-label="Search leads"
-          placeholder="Search..."
+          placeholder="Name, email or message"
           defaultValue={search}
+          // Filters as you type (300ms after the last key); Enter still works at once.
+          onChange={(e) => {
+            const value = e.target.value;
+            window.clearTimeout(searchTimer.current);
+            searchTimer.current = window.setTimeout(() => updateFilter("search", value.trim()), 300);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
-              updateFilter("search", (e.target as HTMLInputElement).value);
+              window.clearTimeout(searchTimer.current);
+              updateFilter("search", (e.target as HTMLInputElement).value.trim());
             }
           }}
           className={cn(fieldClass, "min-w-[12rem] flex-1")}
@@ -78,7 +104,7 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
       </div>
 
       {/* Table */}
-      <div className="relative overflow-x-auto rounded-lg border border-border">
+      <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
         <table className={tableClass}>
           <thead className="border-b border-border bg-muted/40">
             <tr>
@@ -95,23 +121,23 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
                 Status
               </th>
               <th scope="col" className={thClass}>
-                Spam Score
+                Spam score
               </th>
               <th scope="col" className={thClass}>
                 Date
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody className="admin-cascade divide-y divide-border">
             {inquiries.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-3 py-8 text-center text-sm text-muted-foreground">
-                  No inquiries found
+                  No inquiries match these filters.
                 </td>
               </tr>
             ) : (
               inquiries.map((inquiry) => (
-                <tr key={inquiry.id} className="hover:bg-muted/40">
+                <tr key={inquiry.id} className="transition-colors duration-100 hover:bg-muted/60">
                   <td className={tdClass}>
                     <Link href={`/admin/leads/${inquiry.id}`} className="font-medium text-primary hover:underline">
                       {inquiry.name}
@@ -141,7 +167,7 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
       </div>
 
       {/* Pagination */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-sm text-muted-foreground">
           Showing {inquiries.length === 0 ? 0 : (page - 1) * 50 + 1} to {Math.min(page * 50, total)} of {total}{" "}
           inquiries
@@ -154,7 +180,7 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
           >
             Previous
           </button>
-          <span className="px-3 py-2 text-sm">
+          <span className="whitespace-nowrap px-1 py-2 text-sm tabular-nums">
             {page} of {totalPages}
           </span>
           <button

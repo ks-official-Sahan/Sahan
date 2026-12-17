@@ -7,6 +7,7 @@ import BarList from "@/components/admin/dashboard/BarList";
 import RefreshButton from "@/components/admin/dashboard/RefreshButton";
 import { RevealGroup, RevealItem } from "@/components/admin/dashboard/Reveal";
 import StatTile from "@/components/admin/dashboard/StatTile";
+import { buttonVariants } from "@/components/admin/ui/styles";
 import TrendChartLazy from "@/components/admin/dashboard/TrendChartLazy";
 import { ANALYTICS_RANGES, parseRange, type AnalyticsRange, type Ranked, type SiteAnalytics } from "@sahan-sac/analytics-kit";
 import {
@@ -171,19 +172,16 @@ async function AccountAlerts({ user }: { user: AuthUser }) {
         <div
           key={alert.title}
           role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300/60 bg-amber-50 px-4 py-3 text-sm dark:border-amber-500/30 dark:bg-amber-500/10"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-warning/40 bg-card px-5 py-4 text-sm shadow-[var(--admin-lift)]"
         >
           <div className="flex items-start gap-3">
-            <Icon name="triangle-alert" className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 rounded-full bg-warning" />
             <div>
-              <p className="font-medium text-amber-950 dark:text-amber-100">{alert.title}</p>
-              <p className="text-amber-900/80 dark:text-amber-200/80">{alert.body}</p>
+              <p className="font-semibold">{alert.title}</p>
+              <p className="text-muted-foreground">{alert.body}</p>
             </div>
           </div>
-          <Link
-            href={alert.href}
-            className="rounded-md bg-amber-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
+          <Link href={alert.href} className={buttonVariants.small}>
             {alert.action}
           </Link>
         </div>
@@ -386,7 +384,7 @@ function Kpi({ label, value, hint, delta }: { label: string; value: string; hint
         {delta ? (
           <span
             className={`text-xs font-medium tabular-nums ${
-              delta.up === null ? "text-muted-foreground" : delta.up ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"
+              delta.up === null ? "text-muted-foreground" : delta.up ? "text-success" : "text-destructive"
             }`}
           >
             {delta.text}
@@ -616,7 +614,7 @@ async function TrendPanel({ series, keys }: { series: Promise<ActivitySeries | n
 const STATUS_STYLE: Record<DashboardPostStatus, string> = {
   DRAFT: "bg-muted text-muted-foreground",
   SCHEDULED: "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300",
-  PUBLISHED: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
+  PUBLISHED: "bg-success/10 text-success",
   ARCHIVED: "bg-muted text-muted-foreground",
 };
 
@@ -756,7 +754,7 @@ async function SecurityPanel({ can, now }: { can: DashboardCan; now: number }) {
           const body = (
             <>
               <span className="text-muted-foreground">{row.label}</span>
-              <span className={`font-semibold tabular-nums ${row.warn ? "text-red-600 dark:text-red-400" : ""}`}>{numberFormat.format(row.value)}</span>
+              <span className={`font-semibold tabular-nums ${row.warn ? "text-destructive" : ""}`}>{numberFormat.format(row.value)}</span>
             </>
           );
           return (
@@ -777,7 +775,7 @@ async function SecurityPanel({ can, now }: { can: DashboardCan; now: number }) {
 }
 
 const PROBE_TEXT: Record<Probe["state"], string> = { up: "Online", down: "Not answering", off: "In-memory" };
-const PROBE_DOT: Record<Probe["state"], string> = { up: "bg-emerald-500", down: "bg-red-500", off: "bg-amber-500" };
+const PROBE_DOT: Record<Probe["state"], string> = { up: "bg-success", down: "bg-destructive", off: "bg-warning" };
 
 async function HealthPanel() {
   const [health, email] = await Promise.all([getSystemHealth(), getEmailHealth()]);
@@ -851,9 +849,9 @@ async function ActivityPanel({ user }: { user: AuthUser }) {
 
 function Panel({ id, title, aside, children }: { id?: string; title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section id={id} aria-label={title} className="h-full scroll-mt-20 rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm">
+    <section id={id} aria-label={title} className="h-full scroll-mt-20 rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-[var(--admin-lift)]">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold">{title}</h2>
+        <h2 className="text-base font-semibold tracking-tight">{title}</h2>
         {aside}
       </div>
       {children}
@@ -865,12 +863,12 @@ function TilesSkeleton({ count }: { count: number }) {
   return (
     <div className="grid gap-4 s640:grid-cols-2 xl:grid-cols-4" aria-hidden="true">
       {Array.from({ length: count }, (_, index) => (
-        <div key={index} className="h-[132px] animate-pulse rounded-xl border border-border bg-muted/40 motion-reduce:animate-none" />
+        <div key={index} className="h-[164px] admin-skeleton rounded-2xl border border-border" />
       ))}
     </div>
   );
 }
 
 function PanelSkeleton({ height }: { height: string }) {
-  return <div className={`${height} animate-pulse rounded-xl border border-border bg-muted/40 motion-reduce:animate-none`} aria-hidden="true" />;
+  return <div className={`${height} admin-skeleton rounded-2xl border border-border`} aria-hidden="true" />;
 }
