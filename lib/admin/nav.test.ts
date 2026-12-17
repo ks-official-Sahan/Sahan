@@ -89,3 +89,9 @@ test("palette commands follow the user's permissions", () => {
   assert.deepEqual(editor, ["/admin/blog/new"]);
   assert.deepEqual(commandsFor([]), []);
 });
+
+test("keyboard shortcuts are unique two-key sequences", () => {
+  const shortcuts = [...ADMIN_NAV, ...ADMIN_COMMANDS].flatMap((item) => (item.shortcut ? [item.shortcut] : []));
+  assert.equal(new Set(shortcuts).size, shortcuts.length);
+  for (const shortcut of shortcuts) assert.match(shortcut, /^[a-z] [a-z,]$/, shortcut);
+});

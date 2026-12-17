@@ -7,6 +7,7 @@ import Icon from "@/components/icons/Icon";
 import { ADMIN_HOME } from "@/lib/admin/active";
 import { useSwipeToClose } from "@/lib/use-swipe-to-close";
 
+import BrandMark from "./BrandMark";
 import Nav, { type NavSectionView } from "./Nav";
 
 /**
@@ -40,7 +41,7 @@ export default function MobileNav({ sections, footer }: { sections: NavSectionVi
         aria-label="Open navigation"
         aria-haspopup="dialog"
         onClick={() => dialogRef.current?.showModal()}
-        className="inline-flex size-9 items-center justify-center rounded-md text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Icon lucideIconName="Menu" className="size-5" />
       </button>
@@ -53,7 +54,7 @@ export default function MobileNav({ sections, footer }: { sections: NavSectionVi
           const box = event.currentTarget.getBoundingClientRect();
           if (event.target === event.currentTarget && (event.clientX > box.right || event.clientX < box.left)) event.currentTarget.close();
         }}
-        className="admin-drawer m-0 h-dvh max-h-none w-72 max-w-[85vw] border-r border-border bg-card p-0 text-foreground"
+        className="admin-drawer m-0 h-dvh max-h-none w-72 max-w-[85vw] rounded-r-2xl border-r border-border bg-card p-0 text-foreground"
       >
         <div className="flex h-full flex-col">
           <div className="flex h-14 shrink-0 items-center justify-between border-b border-border pl-4 pr-2">
@@ -61,16 +62,17 @@ export default function MobileNav({ sections, footer }: { sections: NavSectionVi
               id={titleId}
               href={ADMIN_HOME}
               onClick={close}
-              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-base font-bold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
+              <BrandMark />
               Sahan
-              <span className="rounded bg-[#91FF00] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-black">Admin</span>
+              <span className="text-sm font-medium text-muted-foreground">Admin</span>
             </Link>
             <button
               type="button"
               aria-label="Close navigation"
               onClick={close}
-              className="inline-flex size-11 items-center justify-center rounded-md transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex size-11 items-center justify-center rounded-full transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Icon name="x" className="size-5" />
             </button>

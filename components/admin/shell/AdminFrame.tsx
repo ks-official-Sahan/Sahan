@@ -47,7 +47,7 @@ export default function AdminFrame({
   return (
     <div style={{ "--admin-sidebar": collapsed ? "4.25rem" : "16rem" } as CSSProperties}>
       <Sidebar sections={sections} collapsed={collapsed} onToggle={toggle} />
-      <div className="flex min-h-dvh min-w-0 flex-col transition-[padding] duration-200 motion-reduce:transition-none lg:pl-[var(--admin-sidebar)]">
+      <div className="flex min-h-dvh min-w-0 flex-col transition-[padding] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none lg:pl-[var(--admin-sidebar)]">
         {children}
       </div>
     </div>

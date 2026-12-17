@@ -20,6 +20,21 @@ export interface Command {
   /** Opens in a new tab. */
   newTab?: boolean;
   perform?: () => void;
+  /** Two keys pressed in turn outside any field, e.g. "g l". Shown on the row, so the list teaches it. */
+  shortcut?: string;
+}
+
+/** Keys as people read them: "g l" renders as G then L. */
+export function ShortcutKeys({ shortcut, className }: { shortcut: string; className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn("flex shrink-0 items-center gap-1", className)}>
+      {shortcut.split(" ").map((key, index) => (
+        <kbd key={index} className="grid h-5 min-w-5 place-items-center rounded border border-border px-1 font-sans text-[11px] font-medium uppercase text-muted-foreground">
+          {key}
+        </kbd>
+      ))}
+    </span>
+  );
 }
 
 export type CommandGroup = RankableGroup<Command>;
@@ -51,7 +66,7 @@ function Highlight({ text, indices }: { text: string; indices: number[] }) {
     <>
       {Array.from(text, (ch, i) =>
         hit.has(i) ? (
-          <mark key={i} className="bg-transparent font-semibold text-foreground underline decoration-[#91FF00] decoration-2 underline-offset-2">
+          <mark key={i} className="bg-transparent font-semibold text-foreground underline decoration-[var(--palette-accent,#91FF00)] decoration-2 underline-offset-2">
             {ch}
           </mark>
         ) : (
@@ -206,6 +221,47 @@ export default function CommandPalette({
     [close, router, recentKey]
   );
 
+  // Two-key shortcuts ("g l"): work anywhere outside a field or an open dialog.
+  // The first key waits one second for the second, then is forgotten.
+  const shortcuts = useMemo(() => {
+    const map = new Map<string, Command>();
+    for (const group of all) for (const item of group.items) if (item.shortcut) map.set(item.shortcut, item);
+    return map;
+  }, [all]);
+  useEffect(() => {
+    if (!shortcuts.size) return;
+    let first = "";
+    let timer = 0;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (event.metaKey || event.ctrlKey || event.altKey || event.key.length !== 1 || event.repeat) return;
+      if (target?.closest("input, textarea, select, [contenteditable='true'], .ProseMirror, dialog[open], [role='dialog']")) return;
+      const key = event.key.toLowerCase();
+      const item = first ? shortcuts.get(`${first} ${key}`) : undefined;
+      window.clearTimeout(timer);
+      if (item) {
+        event.preventDefault();
+        first = "";
+        run(item);
+        return;
+      }
+      first = [...shortcuts.keys()].some((keys) => keys.startsWith(`${key} `)) ? key : "";
+      if (first) timer = window.setTimeout(() => (first = ""), 1000);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [shortcuts, run]);
+
+  // Warm the highlighted page, so Enter lands on something already fetched.
+  const activeHref = flat[active]?.item.href;
+  const activeNewTab = flat[active]?.item.newTab;
+  useEffect(() => {
+    if (dialogRef.current?.open && activeHref?.startsWith("/") && !activeHref.startsWith("//") && !activeNewTab) router.prefetch(activeHref);
+  }, [activeHref, activeNewTab, router]);
+
   const onInputKey = (event: React.KeyboardEvent) => {
     if (!flat.length) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -240,7 +296,7 @@ export default function CommandPalette({
       onClick={(event) => event.target === event.currentTarget && close()}
       className="command-palette m-0 mx-auto mt-[12vh] w-[min(640px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-border bg-background p-0 text-foreground shadow-[0_24px_64px_-12px_rgba(0,0,0,0.45)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_24px_64px_-12px_rgba(0,0,0,0.8)]"
     >
-      <div className="flex items-center gap-3 border-b border-border px-4 transition-colors focus-within:border-[#91FF00]/60">
+      <div className="flex items-center gap-3 border-b border-border px-4 transition-colors focus-within:border-[var(--palette-accent,#91FF00)]">
         <Icon lucideIconName="Search" className="size-5 shrink-0 text-muted-foreground" />
         <input
           autoFocus
@@ -291,7 +347,8 @@ export default function CommandPalette({
                   <Highlight text={item.label} indices={indices} />
                 </span>
                 {item.newTab ? <span className="text-xs">New tab</span> : null}
-                {index === active ? <kbd aria-hidden="true" className="text-xs">↵</kbd> : null}
+                {item.shortcut ? <ShortcutKeys shortcut={item.shortcut} /> : null}
+                {index === active ? <kbd aria-hidden="true" className="w-3 text-xs">↵</kbd> : null}
               </div>
             ))}
           </div>

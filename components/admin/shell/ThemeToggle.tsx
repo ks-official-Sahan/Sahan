@@ -26,7 +26,7 @@ export default function ThemeToggle() {
   );
 
   return (
-    <div role="group" aria-label="Theme" className="flex items-center rounded-md border border-border p-0.5">
+    <div role="group" aria-label="Theme" className="flex items-center rounded-full border border-border bg-card p-0.5">
       {options.map(({ value, label, icon }) => {
         const selected = hydrated && theme === value;
         return (
@@ -37,9 +37,9 @@ export default function ThemeToggle() {
             aria-pressed={selected}
             onClick={() => setTheme(value)}
             className={cn(
-              "inline-flex size-8 items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex size-9 items-center justify-center rounded-full transition-[color,background-color,transform] duration-150 motion-safe:active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               selected
-                ? "bg-accent text-accent-foreground"
+                ? "bg-primary/[0.15] text-primary"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >

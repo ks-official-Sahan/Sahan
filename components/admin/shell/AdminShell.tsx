@@ -18,8 +18,9 @@ function toView(permissions: readonly Permission[]): NavSectionView[] {
   return navFor(permissions).map((section) => ({
     id: section.id,
     label: section.label,
-    items: section.items.map(({ href, label, icon }) => ({
+    items: section.items.map(({ href, label, icon, shortcut }) => ({
       href,
+      shortcut,
       label,
       icon: <Icon name={icon} />,
     })),
@@ -31,12 +32,12 @@ function toView(permissions: readonly Permission[]): NavSectionView[] {
 function toCommands(permissions: readonly Permission[], sections: NavSectionView[]): CommandGroup[] {
   const commands = commandsFor(permissions);
   const pick = (kind: "create" | "page") =>
-    commands.filter((command) => command.kind === kind).map(({ href, label, keywords }) => ({ id: href, label, href, keywords }));
+    commands.filter((command) => command.kind === kind).map(({ href, label, keywords, shortcut }) => ({ id: href, label, href, keywords, shortcut }));
   return [
     { heading: "Create", items: pick("create") },
     ...sections.map((section) => ({
       heading: section.label ?? "Go to",
-      items: section.items.map((item) => ({ id: item.href, label: item.label, href: item.href, icon: item.icon })),
+      items: section.items.map((item) => ({ id: item.href, label: item.label, href: item.href, icon: item.icon, shortcut: item.shortcut })),
     })),
     { heading: "Go to", items: pick("page") },
     { heading: "Site", items: [{ id: "view-site", label: "View public site", href: "/", newTab: true, keywords: "open website home" }] },
@@ -66,7 +67,7 @@ export default async function AdminShell({
     <div className="admin-root min-h-dvh bg-background text-foreground">
       <a
         href="#admin-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-foreground focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-background focus:outline-none"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-foreground focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-background focus:outline-none"
       >
         Skip to content
       </a>
