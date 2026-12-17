@@ -114,7 +114,7 @@ export default function FeaturedImageCard({
         )}
         {generating || busy ? (
           <span className="absolute inset-0 flex items-center justify-center gap-2 bg-background/70 text-sm font-medium backdrop-blur-sm">
-            <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-primary" />
+            <span aria-hidden className="h-2 w-2 animate-pulse motion-reduce:animate-none rounded-full bg-primary" />
             Generating image…
           </span>
         ) : null}
@@ -176,7 +176,7 @@ export default function FeaturedImageCard({
             title="Generate featured image with AI"
             className={cn(buttonVariants.primary, "h-10 w-10 shrink-0 px-0")}
           >
-            {busy ? <span aria-hidden className="animate-pulse">…</span> : <span aria-hidden>✨</span>}
+            {busy ? <span aria-hidden className="animate-pulse motion-reduce:animate-none">…</span> : <span aria-hidden>✨</span>}
           </button>
         </div>
         <p className="mt-1.5 text-xs text-muted-foreground">Generates a fresh media asset with AI and sets it as featured.</p>

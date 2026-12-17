@@ -27,7 +27,7 @@ export default function Sidebar({
   return (
     <aside
       id="admin-rail"
-      className="fixed inset-y-0 left-0 z-40 hidden w-[var(--admin-sidebar)] flex-col border-r border-border bg-card transition-[width] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none lg:flex"
+      className="fixed inset-y-0 left-0 z-40 hidden w-[var(--admin-sidebar)] flex-col border-r border-border bg-card motion-reduce:transition-none lg:flex"
       aria-label="Admin sidebar"
     >
       <div className={cn("flex h-14 shrink-0 items-center", collapsed ? "justify-center px-2" : "px-4")}>

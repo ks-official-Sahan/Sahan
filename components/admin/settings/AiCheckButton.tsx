@@ -27,7 +27,7 @@ export default function AiCheckButton({ id, name }: { id: string; name: string }
   return (
     <>
       <Button type="button" variant="outline" size="sm" onClick={run} disabled={pending} aria-label={`Check ${name} now`}>
-        {pending ? <Icon lucideIconName="Loader2" className="size-3.5 animate-spin" /> : null}
+        {pending ? <Icon lucideIconName="Loader2" className="size-3.5 animate-spin motion-reduce:animate-none" /> : null}
         {pending ? "Checking…" : "Check"}
       </Button>
       <p
