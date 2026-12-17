@@ -39,8 +39,9 @@ export type IconSpec = Pick<IconProps, "name" | "lucideIconName">;
 /**
  * One icon for the whole app. An animated icon plays when the surrounding
  * link or button is hovered or keyboard-focused, so the whole control is the
- * target, not the few pixels of the SVG. Reduced motion keeps it still. Each
- * animated icon is its own chunk, so a page loads only the icons it shows.
+ * target, not the few pixels of the SVG. Reduced motion keeps it still. The
+ * icons ship as one static map (animated-registry.ts), never lazily: a lazy
+ * icon suspends a client-side navigation until its chunk arrives.
  */
 const TAP_PLAY_MS = 900;
 

@@ -7,6 +7,7 @@ import { useSwipeToClose } from "@/lib/use-swipe-to-close";
 import ThemeSwitch from "../theme/theme-switch";
 import { SiteNavigations } from "@/config/nav";
 import { Site } from "@/config/site";
+import LinkPendingHint from "./LinkPendingHint";
 
 // Push, don't cover: the menu is a full-screen layer underneath <main>, its items in a
 // right-hand column by the burger. Opening lifts the page off it as a rounded card of
@@ -156,10 +157,11 @@ const SideBar = ({ currentPath, title, opened, close }: SideBarProps) => {
                   <Link
                     href={item.path}
                     aria-current={current ? "page" : undefined}
-                    className="press flex min-h-14 items-center justify-end gap-3 py-2 text-right text-[26px] font-bold uppercase leading-none tracking-[-0.01em] text-black/50 transition-colors hover:text-black aria-[current=page]:text-black dark:text-white/50 dark:hover:text-white dark:aria-[current=page]:text-white"
+                    className="press relative flex min-h-14 items-center justify-end gap-3 py-2 text-right text-[26px] font-bold uppercase leading-none tracking-[-0.01em] text-black/50 transition-colors hover:text-black aria-[current=page]:text-black dark:text-white/50 dark:hover:text-white dark:aria-[current=page]:text-white"
                   >
                     {current && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-[#91FF00] shadow-[0_0_12px_#91FF00]" />}
                     {item.title}
+                    <LinkPendingHint />
                   </Link>
                 </li>
               );

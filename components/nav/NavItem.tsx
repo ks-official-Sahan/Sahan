@@ -1,6 +1,8 @@
 import Link from "next/link";
 import React from "react";
 
+import LinkPendingHint from "./LinkPendingHint";
+
 const NavItem = ({
   currentPath,
   title,
@@ -26,6 +28,7 @@ const NavItem = ({
       `}
     >
       {title}
+      <LinkPendingHint />
     </Link>
   );
 };
