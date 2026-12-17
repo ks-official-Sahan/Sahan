@@ -41,6 +41,20 @@ const experienceSchema = z.object({
   currentBadge: str(20),
 });
 
+const githubSchema = z.object({
+  title: str(60),
+  description: long(250),
+  profileLabel: str(40),
+  contributionsLabel: str(40),
+  streakLabel: str(40),
+  starsLabel: str(40),
+  reposLabel: str(40),
+  languagesTitle: str(40),
+  reposTitle: str(40),
+  activityTitle: str(40),
+  updatedLabel: str(40),
+});
+
 const servicesSchema = z.object({
   title: str(60),
   subtitle: str(100),
@@ -181,5 +195,39 @@ export const aboutSections = {
       currentBadge: "Current",
     }),
     consumers: ["/about", "/cv"],
+  }),
+  github: defineSection({
+    page: "about",
+    key: "github",
+    label: "GitHub Section",
+    description: "Live GitHub activity: contribution calendar, top languages, public repos and recent work. Which repos appear is set at API clients > GitHub feed; private repos never show here.",
+    schema: githubSchema,
+    fields: [
+      text("title", "Section Title", { maxLength: 60, placeholder: "On GitHub" }),
+      longtext("description", "Section Description", { maxLength: 250, rows: 2 }),
+      text("profileLabel", "Profile Link Label", { maxLength: 40, placeholder: "View profile" }),
+      text("contributionsLabel", "Contributions Label", { maxLength: 40, placeholder: "Contributions in the last year" }),
+      text("streakLabel", "Longest Streak Label", { maxLength: 40, placeholder: "Longest streak" }),
+      text("starsLabel", "Stars Label", { maxLength: 40, placeholder: "Stars earned" }),
+      text("reposLabel", "Public Repos Label", { maxLength: 40, placeholder: "Public repos" }),
+      text("languagesTitle", "Languages Title", { maxLength: 40, placeholder: "Most used" }),
+      text("reposTitle", "Repositories Title", { maxLength: 40, placeholder: "Repositories" }),
+      text("activityTitle", "Activity Title", { maxLength: 40, placeholder: "Recent activity" }),
+      text("updatedLabel", "Updated Label", { maxLength: 40, placeholder: "Updated" }),
+    ],
+    defaults: () => ({
+      title: "On GitHub",
+      description: "What I have been building lately, straight from GitHub and refreshed every hour.",
+      profileLabel: "View profile",
+      contributionsLabel: "Contributions in the last year",
+      streakLabel: "Longest streak",
+      starsLabel: "Stars earned",
+      reposLabel: "Public repos",
+      languagesTitle: "Most used",
+      reposTitle: "Repositories",
+      activityTitle: "Recent activity",
+      updatedLabel: "Updated",
+    }),
+    consumers: ["/about"],
   }),
 } as const;

@@ -1,12 +1,14 @@
 import AboutBento from "@/components/about/AboutBento";
 import AboutHero from "@/components/about/AboutHero";
 import ExperienceSection from "@/components/about/ExperienceSection";
+import GitHubSection from "@/components/about/GitHubSection";
 import ServiceSection from "@/components/about/ServiceSection";
 import SkillSection from "@/components/about/SkillSection";
 import FinalCta from "@/components/home/FinalCta";
 import ProofStrip from "@/components/home/ProofStrip";
 import type { PageContent } from "@/lib/cms/registry";
 import type { GitHubStats } from "@/lib/github";
+import type { GitHubShowcase } from "@/lib/github-feed/showcase";
 import type { Project } from "@/types/project";
 import type { ExperienceEntry } from "@/types/experience";
 import type { ServiceCategory } from "@/types/service";
@@ -17,6 +19,8 @@ interface AboutPageViewProps {
   content: PageContent<"about">;
   home: PageContent<"home">;
   githubStats: GitHubStats;
+  /** Null when GitHub is unreachable: the section is left out. */
+  github: GitHubShowcase | null;
   projects: Project[];
   experience: ExperienceEntry[];
   serviceGroups: ServiceCategory[] | null;
@@ -24,8 +28,8 @@ interface AboutPageViewProps {
 }
 
 // Story order: who -> proof -> the person behind it -> what I do -> what I
-// use -> where I have done it -> how to reach me.
-const AboutPageView = ({ content, home, githubStats, projects, experience, serviceGroups, skillGroups }: AboutPageViewProps) => (
+// use -> where I have done it -> what I am building now -> how to reach me.
+const AboutPageView = ({ content, home, githubStats, github, projects, experience, serviceGroups, skillGroups }: AboutPageViewProps) => (
   <div className="w-full overflow-hidden font-medium">
     <AboutHero content={content} channels={home.channels} />
     <ProofStrip content={home.proof} projects={projects} />
@@ -33,6 +37,7 @@ const AboutPageView = ({ content, home, githubStats, projects, experience, servi
     <ServiceSection content={content} home={home} serviceGroups={serviceGroups} />
     <SkillSection content={content} categories={skillGroups} />
     <ExperienceSection content={content} entries={experience} />
+    {github && <GitHubSection data={github} content={content.github} />}
     <FinalCta content={home.finalCta} channels={home.channels} />
   </div>
 );

@@ -237,16 +237,23 @@ export function fetchGitHubSnapshot(token: string | undefined): Promise<GitHubSn
 // v1: the copy outlives deploys; bump it when GitHubSnapshot changes shape.
 const lastGoodKey = (tokenSet: boolean) => `github:feed:last-good:v1:${tokenSet ? "token" : "public"}`;
 
-const cachedSnapshot = cached(
-  async (tokenSet: boolean) => {
-    await assertNoBackoff(kv, lastGoodKey(tokenSet));
-    const snapshot = await fetchGitHubSnapshot(tokenSet ? env.GITHUB_TOKEN : undefined);
-    await rememberLastGood(kv, lastGoodKey(tokenSet), snapshot);
-    return snapshot;
-  },
-  ["github", "feed"],
-  { tags: [TAGS.githubFeed], revalidate: 3600 }
-);
+async function fetchAndRemember(tokenSet: boolean): Promise<GitHubSnapshot> {
+  await assertNoBackoff(kv, lastGoodKey(tokenSet));
+  const snapshot = await fetchGitHubSnapshot(tokenSet ? env.GITHUB_TOKEN : undefined);
+  await rememberLastGood(kv, lastGoodKey(tokenSet), snapshot);
+  return snapshot;
+}
+
+const cachedSnapshot = cached(fetchAndRemember, ["github", "feed"], { tags: [TAGS.githubFeed], revalidate: 3600 });
+
+function withLastGood(tokenSet: boolean, load: () => Promise<GitHubSnapshot>): Promise<GitHubSnapshot> {
+  return loadWithLastGood(kv, lastGoodKey(tokenSet), load, (error, copy) =>
+    log.warn("github feed serving last good copy", {
+      error: error instanceof Error ? error.message : String(error),
+      fetchedAt: copy.fetchedAt,
+    })
+  );
+}
 
 /**
  * The owner's GitHub data, refreshed at most hourly. When GitHub cannot be
@@ -255,10 +262,15 @@ const cachedSnapshot = cached(
  */
 export function getGitHubSnapshot(): Promise<GitHubSnapshot> {
   const tokenSet = Boolean(env.GITHUB_TOKEN);
-  return loadWithLastGood(kv, lastGoodKey(tokenSet), () => cachedSnapshot(tokenSet), (error, copy) =>
-    log.warn("github feed serving last good copy", {
-      error: error instanceof Error ? error.message : String(error),
-      fetchedAt: copy.fetchedAt,
-    })
-  );
+  return withLastGood(tokenSet, () => cachedSnapshot(tokenSet));
+}
+
+/**
+ * getGitHubSnapshot without its own cache entry, for a caller that runs inside
+ * its own "use cache" scope: a nested fill that throws fails the prerender even
+ * when the caller catches it, so the error must stay in the caller's scope.
+ */
+export function readGitHubSnapshot(): Promise<GitHubSnapshot> {
+  const tokenSet = Boolean(env.GITHUB_TOKEN);
+  return withLastGood(tokenSet, () => fetchAndRemember(tokenSet));
 }

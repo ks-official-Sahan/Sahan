@@ -322,3 +322,39 @@ test.describe("operations as the developer", () => {
     await expect(integrations.locator("ul li").first()).toBeVisible();
   });
 });
+
+test("hiding a repo in the GitHub feed settings removes it from the public /about section", async ({ page, browser }) => {
+  const anon = await browser.newContext(visitor);
+  const firstPublicRepo = async () => {
+    const visitorPage = await anon.newPage();
+    await visitorPage.goto("/about");
+    const cards = visitorPage.locator("#github ul a[href^='https://github.com/']");
+    const names = await cards.locator("span.font-semibold").allTextContents();
+    await visitorPage.close();
+    return names;
+  };
+
+  try {
+    const before = await firstPublicRepo();
+    test.skip(before.length === 0, "GitHub section not rendered (GitHub unreachable from this environment)");
+    const target = before[0];
+
+    await page.goto("/admin/api-clients");
+    const hide = page.getByLabel(`Hide ${target}`, { exact: true });
+    const save = page.getByRole("button", { name: "Save feed settings" });
+    try {
+      await hide.check();
+      await save.click();
+      await toast(page, "GitHub feed saved.");
+      await expect.poll(firstPublicRepo, { timeout: 15_000 }).not.toContain(target);
+    } finally {
+      await page.goto("/admin/api-clients");
+      await hide.uncheck();
+      await save.click();
+      await toast(page, "GitHub feed saved.");
+    }
+    await expect.poll(firstPublicRepo, { timeout: 15_000 }).toContain(target);
+  } finally {
+    await anon.close();
+  }
+});

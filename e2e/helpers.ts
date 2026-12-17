@@ -41,7 +41,9 @@ export async function waitForHydration(page: Page, selector = "form"): Promise<v
  * Waits until every interactive element on a Next page is hydrated, so the first
  * click or keystroke is never lost. HTML from `dangerouslySetInnerHTML` (rich
  * text) is never hydrated and is skipped. Pages without Next's scripts (raw API
- * responses) return at once. A page that never finishes hydrating fails here.
+ * responses) return at once. Hidden inputs are skipped: React adds `$ACTION_*`
+ * ones for bound Server Actions that never hydrate and take no input. A page
+ * that never finishes hydrating fails here.
  */
 export async function waitForHydratedPage(page: Page): Promise<void> {
   await page.waitForFunction(
@@ -56,7 +58,7 @@ export async function waitForHydratedPage(page: Page): Promise<void> {
         }
         return false;
       };
-      return [...document.querySelectorAll("form, button, select, textarea, input, summary, [role=button]")].every(
+      return [...document.querySelectorAll("form, button, select, textarea, input:not([type=hidden]), summary, [role=button]")].every(
         (node) => hydrated(node) || insideRawHtml(node),
       );
     },

@@ -20,6 +20,8 @@ import { sealSecret } from "@/lib/webhooks/secret-box";
 // secret is shown once, in the action's response, and stored sealed.
 
 const PAGE_PATH = "/admin/api-clients";
+/** The public page with the GitHub section. */
+const PUBLIC_GITHUB_PATH = "/about";
 const NO_KEY = "API clients need INTERNAL_SIGNING_SECRET to be set on the server.";
 const MAX_CLIENTS = 10;
 const NAME_MAX = 80;
@@ -134,6 +136,8 @@ export async function updateGitHubFeedAction(_previous: ActionState, formData: F
   if (!parsed.success) return fail("Could not save the GitHub feed settings.");
 
   await updateSetting("github.feed", parsed.data, auth.user);
+  // /about's GitHub section reads these settings (lib/github-feed/public.ts).
+  await invalidate({ tags: [TAGS.githubFeed], paths: [PUBLIC_GITHUB_PATH] });
   revalidatePath(PAGE_PATH);
   return done("GitHub feed saved. Callers see it on their next request.");
 }
@@ -142,7 +146,7 @@ export async function updateGitHubFeedAction(_previous: ActionState, formData: F
 export async function refreshGitHubFeedAction(_previous: ActionState, _formData: FormData): Promise<ActionState> {
   const auth = await authorizeAction("manageSettings");
   if (!auth.ok) return fail(auth.error);
-  await invalidate({ tags: [TAGS.githubFeed], paths: [] });
+  await invalidate({ tags: [TAGS.githubFeed], paths: [PUBLIC_GITHUB_PATH] });
   revalidatePath(PAGE_PATH);
   return done("GitHub data refreshed.");
 }
