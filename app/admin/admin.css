@@ -372,3 +372,40 @@
 :root.dark:has(.admin-root) {
   color-scheme: dark;
 }
+
+/* Disclosures: class on a plain-text <summary>: one chevron instead of the browser's triangle. */
+.admin-disclosure {
+  display: flex;
+  cursor: pointer;
+  align-items: center;
+  gap: 0.5rem;
+  list-style: none;
+  border-radius: 0.375rem;
+  font-weight: 600;
+}
+.admin-disclosure::-webkit-details-marker {
+  display: none;
+}
+.admin-disclosure::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  flex: none;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  opacity: 0.7;
+  transform: rotate(-45deg);
+  transition: transform 150ms var(--ease-out);
+}
+details[open] > .admin-disclosure::before {
+  transform: rotate(45deg);
+}
+.admin-disclosure:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-disclosure::before {
+    transition: none;
+  }
+}
