@@ -42,7 +42,7 @@ export default function SidebarCard({
         </button>
         {actions}
       </div>
-      <div id={panelId} hidden={!open} className="p-5 pt-3">
+      <div id={panelId} hidden={!open} className="admin-reveal p-5 pt-3">
         {children}
       </div>
     </div>

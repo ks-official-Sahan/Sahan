@@ -213,8 +213,11 @@ Font: Manrope variable (weight 200 to 800), self-hosted. Two `@font-face` rules 
 - **Breakpoints** (`tailwind.config.ts`): `xs` max 479px; `sm` max 767px; `s480` 480px; `s640` 640px; `s768` 768px; `lg` 1024px; `s1280` 1280px. The `s` steps are min-width and are the ones to use. `theme.screens` replaces Tailwind's defaults, so `xl:` is not generated. Use `[@media(min-width:1280px)]:` for 1280px.
 - **Rail**: fixed, 256px (16rem) at 1024px and up. Collapsed, 68px (4.25rem), icons only with tooltips. Hidden below 1024px, replaced by a drawer (`MobileNav`). Collapse state is a cookie; Ctrl/Cmd+B toggles it.
 - **Top bar**: sticky, 56px (`h-14`), `z-30`, `bg-background/95`. From 1024px the two side columns are equal (`lg:flex-1 lg:basis-0`), and the search sits in the centre at 288px (`lg:w-72`) so it stays centred.
-- **Content column**: `px-4 py-6`; from 768px `px-8 py-8`. Content is offset by the rail width from 1024px.
-- **Stat tiles**: 1 column; 2 columns from 640px; 4 columns from 1280px on the dashboard row (`[@media(min-width:1280px)]:grid-cols-4`, `app/admin/(panel)/page.tsx` line 298 and the tiles skeleton at line 862). Two other dashboard grids use `xl:grid-cols-4`, which generates no CSS; they stay at 2 columns. Drift, not canonized.
+- **Content column**: `px-4 py-6`; from 768px `px-8 py-8`. Content is offset by the rail width from 1024px. Every page sits in one centred column capped at 1400px (`AdminShell`), so titles share a left edge and nothing stretches across a wide display. Pages do not centre or cap themselves; a form may set a narrower reading width (`max-w-2xl` to `max-w-5xl`) with the left edge kept.
+- **Page header** (`components/admin/ui/PageHeader.tsx`): parent link above the title on any page below a list, title with optional badges, one sentence of description (70ch), actions right-aligned and wrapping under the title on narrow screens. At most one primary button per view.
+- **Tables**: one bordered, rounded wrapper. Below 640px a table shows the row's name, state and actions; other columns are hidden (`hidden s640:table-cell`) and their key facts repeat as a small second line under the name. Columns that only fit a desktop table (project category, status and order; audit target) hide below 1024px. The permission matrix is the exception: every column stays, the first column is sticky and the table scrolls sideways.
+- **Account**: two columns from 1280px (identity left, sign-in methods right).
+- **Stat tiles**: 1 column; 2 columns from 640px; 4 columns from 1280px on the dashboard row (`[@media(min-width:1280px)]:grid-cols-4`, `app/admin/(panel)/page.tsx` line 298 and the tiles skeleton at line 862). The traffic panel grids use the same 1280px media query.
 - **Leads**: stacked rows below 640px (`s640:hidden` list); table from 640px (`hidden s640:block`).
 - **Forms**: one column; two or more columns from 640px (`s640:grid-cols-2`); some filter rows five columns at 1024px.
 - **Settings**: two columns (12rem side, flexible content) from 1024px.
@@ -298,6 +301,8 @@ Dot-matrix ground (`.admin-dots`), 16px radius, 1px border, 24px side padding, 5
 ### Skeleton
 `.admin-skeleton`: card fill, the same 12px dot grid, and a violet-tinted sweep (1.4s, `--ease-in-out`, infinite). Shapes match the content they stand in for (heading bars 28px on auth, 32px on panel; 164px for stat tiles; 144px for panels). Used in `app/admin/(panel)/loading.tsx`, `AuthSkeleton` (24px card), and streamed tile placeholders. A wait shows layout, not a spinner.
 
+`PanelLoading` takes a `variant` that mirrors the page it stands in for: `table` (action, filter row, rows), `form`, `formAside` (fields with an image and save column), `sections` (stacked form cards), `editor`, `dashboard`, `detail`, `cards`, and `title` for the shell before the page is known. Each panel page wraps its content in `<Suspense fallback={<PanelLoading variant=… />}>`; a new page picks the variant that matches its layout.
+
 ### One-time code (six cells)
 Shared by email code and authenticator code (`OtpField` in `components/admin/auth/LoginForm.tsx`).
 - Six cells in a 6-column grid, 8px gap (10px from 480px). Each cell 56px (`h-14`), 12px radius, 1px `input` border, background fill, 20px weight 600 tabular text.
@@ -327,7 +332,8 @@ One 12px grid, used in every place a surface waits, is empty or identifies the p
 
 ### Named animations
 - **Cascade** (`.admin-cascade`): list items rise 6px with opacity 0 to 1, 280ms. The first eight step in at 35 to 145ms; the rest arrive with the last one (158ms).
-- **Rise** (`admin-rise`): error text, 180ms.
+- **Rise** (`admin-rise`): error text, 180ms. Also the content of an opened `<details>` and of an editor card (`.admin-reveal`), 200ms.
+- **Disclosure chevron** (`.admin-disclosure` on a plain-text `<summary>`): rotates 90 degrees, 150ms.
 - **Roll** (`.admin-roll`, `RollingNumber`): each digit strip starts 70% up at 0.4 opacity and settles, 300ms, staggered 25ms per digit.
 - **Sweep** (`.admin-skeleton::after`): highlight moves across, infinite, 1.4s.
 - **Toast slide**: transform and opacity transition, 300ms. A `@starting-style` gives the entry.

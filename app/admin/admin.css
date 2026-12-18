@@ -441,3 +441,16 @@ details[open] > .admin-disclosure::before {
 :root:has(.admin-root) .mantine-InputWrapper-description {
   color: hsl(var(--muted-foreground));
 }
+
+/* Opening a disclosure or an editor card: the content rises in (transform and
+   opacity only, so nothing below it is re-laid-out per frame). */
+#admin-main details[open] > :not(summary),
+.admin-reveal {
+  animation: admin-rise 200ms var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  #admin-main details[open] > :not(summary),
+  .admin-reveal {
+    animation: none;
+  }
+}

@@ -531,7 +531,7 @@ export default function BlogEditorForm({
                   required
                   maxLength={96}
                   aria-label="Slug"
-                  className="min-w-0 flex-1 border-0 bg-transparent font-mono text-sm text-primary focus-visible:outline-none"
+                  className="min-w-0 flex-1 border-0 bg-transparent font-mono text-sm text-foreground focus-visible:outline-none"
                 />
               </div>
             </div>
