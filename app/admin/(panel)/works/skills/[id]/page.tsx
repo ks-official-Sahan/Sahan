@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import ActionForm, { ConfirmSubmitButton, Field, SubmitButton } from "@/components/admin/ui/ActionForm";
 import VersionField from "@/components/admin/ui/VersionField";
-import { badgeClass, buttonVariants, cardClass, fieldClass } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { badgeClass, badgeSuccessClass, buttonVariants, cardClass, fieldClass } from "@/components/admin/ui/styles";
 import {
   createSkillAction,
   deleteSkillAction,
@@ -45,17 +45,15 @@ async function EditSkillGroupPageContent({ params }: { params: Promise<{ id: str
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{group.label}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+      <PageHeader
+        back={{ href: "/admin/works/skills", label: "Skills" }}
+        title={group.label}
+        description={
+          <>
             <span className="font-mono">{group.key}</span> · {group.skills.length} skill(s)
-          </p>
-        </div>
-        <Link href="/admin/works/skills" className={buttonVariants.secondary}>
-          Back to Skills
-        </Link>
-      </div>
+          </>
+        }
+      />
 
       <div className={cardClass}>
         <h2 className="mb-3 text-sm font-semibold">Group</h2>
@@ -93,7 +91,7 @@ async function EditSkillGroupPageContent({ params }: { params: Promise<{ id: str
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium">{skill.name}</span>
                 <div className="flex items-center gap-2">
-                  <span className={badgeClass}>{skill.published ? "Published" : "Draft"}</span>
+                  <span className={skill.published ? badgeSuccessClass : badgeClass}>{skill.published ? "Published" : "Draft"}</span>
                   {canPublish ? (
                     <div className="flex items-center gap-1">
                       {index === 0 ? (

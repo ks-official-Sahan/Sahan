@@ -6,7 +6,8 @@ import Link from "next/link";
 
 import DeliveryStatusBadge, { DELIVERY_STATUS_LABEL } from "@/components/admin/email/DeliveryStatusBadge";
 import EmptyState from "@/components/admin/ui/EmptyState";
-import { badgeClass, cardClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { badgeClass, buttonVariants, cardClass, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { requirePermission } from "@/lib/auth/dal";
 import { kv } from "@/lib/cache/redis";
@@ -48,14 +49,11 @@ async function EmailsPageContent({ searchParams }: { searchParams: Promise<Recor
   const filtered = Boolean(query.status || query.category);
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Emails</h1>
-        <p className="text-sm text-muted-foreground">
-          Every email the site sent, the provider that took it, and what happened next. Provider webhooks update the status.
-          Recipients are masked. Message bodies are never stored.
-        </p>
-      </header>
+    <div className="space-y-8">
+      <PageHeader
+        title="Emails"
+        description="Every email the site sent, the provider that took it, and what happened next. Provider webhooks update the status. Recipients are masked. Message bodies are never stored."
+      />
 
       <section className={`${cardClass} grid gap-4 s640:grid-cols-3`} aria-label="Sending setup">
         <div className="space-y-1">
@@ -74,7 +72,7 @@ async function EmailsPageContent({ searchParams }: { searchParams: Promise<Recor
           )}
           <p className="text-xs text-muted-foreground">
             Change it in{" "}
-            <Link href="/admin/settings" className="underline underline-offset-2">
+            <Link href="/admin/settings" className={linkClass}>
               Settings
             </Link>
             .
@@ -121,11 +119,11 @@ async function EmailsPageContent({ searchParams }: { searchParams: Promise<Recor
             ))}
           </select>
         </label>
-        <button type="submit" className="h-9 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted">
+        <button type="submit" className={buttonVariants.small}>
           Filter
         </button>
         {filtered ? (
-          <Link href="/admin/emails" className="py-2 text-sm underline underline-offset-2">
+          <Link href="/admin/emails" className={`${linkClass} py-2 text-sm`}>
             Clear
           </Link>
         ) : null}
@@ -134,7 +132,7 @@ async function EmailsPageContent({ searchParams }: { searchParams: Promise<Recor
       {page.length === 0 ? (
         <EmptyState title="No emails" description={filtered ? "Nothing matches these filters." : "Sent emails show here."} />
       ) : (
-        <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
+        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
           <table className={tableClass}>
             <thead className="border-b border-border bg-muted/40">
               <tr>
@@ -161,8 +159,8 @@ async function EmailsPageContent({ searchParams }: { searchParams: Promise<Recor
             <tbody className="divide-y divide-border">
               {page.map((row) => (
                 <tr key={row.id} className="hover:bg-muted/30">
-                  <td className={tdClass} title={formatDateTime(row.createdAt)}>
-                    <Link href={`/admin/emails/${row.id}`} className="underline-offset-2 hover:underline">
+                  <td className={`${tdClass} tabular-nums`} title={formatDateTime(row.createdAt)}>
+                    <Link href={`/admin/emails/${row.id}`} className={linkClass}>
                       {relativeTime(row.createdAt, nowMs)}
                     </Link>
                   </td>
@@ -196,12 +194,12 @@ async function EmailsPageContent({ searchParams }: { searchParams: Promise<Recor
 
       <nav aria-label="Pages" className="flex gap-3 text-sm">
         {query.before ? (
-          <Link href={logHref({ ...query, before: undefined })} className="underline underline-offset-2">
+          <Link href={logHref({ ...query, before: undefined })} className={linkClass}>
             Newest
           </Link>
         ) : null}
         {next ? (
-          <Link href={logHref(query, cursorOf(next))} className="underline underline-offset-2">
+          <Link href={logHref(query, cursorOf(next))} className={linkClass}>
             Older
           </Link>
         ) : null}

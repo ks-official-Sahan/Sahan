@@ -1,6 +1,7 @@
 "use client";
 
 import ActionForm, { SubmitButton } from "@/components/admin/ui/ActionForm";
+import { thClass } from "@/components/admin/ui/styles";
 import { saveMatrix } from "@/lib/actions/roles";
 
 export interface MatrixRole {
@@ -35,18 +36,18 @@ export default function MatrixForm({ superLabel, roles, groups }: { superLabel: 
     <ActionForm action={saveMatrix} className="space-y-6">
       <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
         <table className="w-full text-left text-sm" style={{ minWidth: `${20 + columns * 6}rem` }}>
-          <thead className="border-b border-border bg-muted/40 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <thead className="border-b border-border bg-muted/40">
             <tr>
-              <th scope="col" className="sticky left-0 z-10 bg-muted px-3 py-2">
+              <th scope="col" className={`${thClass} sticky left-0 z-10 bg-muted`}>
                 Permission
               </th>
               {superLabel ? (
-                <th scope="col" className="w-24 px-3 py-2 text-center">
+                <th scope="col" className={`${thClass} w-24 text-center`}>
                   {superLabel}
                 </th>
               ) : null}
               {roles.map((role) => (
-                <th key={role.name} scope="col" className="w-24 px-3 py-2 text-center">
+                <th key={role.name} scope="col" className={`${thClass} w-24 text-center`}>
                   {role.label}
                 </th>
               ))}
@@ -54,8 +55,8 @@ export default function MatrixForm({ superLabel, roles, groups }: { superLabel: 
           </thead>
           {groups.map((group) => (
             <tbody key={group.group} className="divide-y divide-border border-b border-border last:border-b-0">
-              <tr className="bg-muted/20">
-                <th scope="colgroup" colSpan={columns} className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wide">
+              <tr className="bg-muted/50">
+                <th scope="colgroup" colSpan={columns} className="px-3 py-1.5 text-left text-xs font-semibold text-muted-foreground">
                   {group.group}
                 </th>
               </tr>

@@ -380,7 +380,7 @@ export default function AiAssistantCard({
         </div>
       </details>
 
-      <div className="mt-3 grid gap-3 s640:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-3 grid gap-3 s640:grid-cols-2 [@media(min-width:1280px)]:grid-cols-4">
         <div>
           <label htmlFor="ai-tone" className="text-xs font-medium text-muted-foreground">
             Tone
@@ -446,7 +446,7 @@ export default function AiAssistantCard({
             type="button"
             onClick={startGenerate}
             disabled={busy || !prompt.trim()}
-            className={cn(buttonVariants.primary, "gap-2")}
+            className={cn(buttonVariants.secondary, "gap-2")}
           >
             {busy ? <Icon lucideIconName="Loader2" className="size-[15px] animate-spin motion-reduce:animate-none" /> : <Icon name="sparkles" className="size-[15px]" />}
             {busy ? "Generating…" : "Generate post"}

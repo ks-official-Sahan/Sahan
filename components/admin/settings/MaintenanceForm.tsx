@@ -32,17 +32,19 @@ export default function MaintenanceForm({
         defaultValue={value.estimatedEndTime ? value.estimatedEndTime.slice(0, 16) : undefined}
       />
 
-      <div className="rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-        {bypassConfigured
-          ? "MAINTENANCE_BYPASS_SECRET is set. Open any URL once with ?bypass-secret=<the secret> to get a two hour bypass cookie for the real site, the same way the hidden admin unlock link works."
-          : "MAINTENANCE_BYPASS_SECRET is not set, so there is no way to preview the live site while maintenance is on except from /admin itself."}
-      </div>
+      {bypassConfigured ? (
+        <p className="text-xs text-muted-foreground">
+          <code className="font-mono text-xs">MAINTENANCE_BYPASS_SECRET</code> is set. Open any URL once with <code className="font-mono text-xs">?bypass-secret=&lt;the secret&gt;</code> to get a two hour bypass cookie for the real site, the same way the hidden admin unlock link works.
+        </p>
+      ) : (
+        <p role="note" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+          <code className="font-mono text-xs">MAINTENANCE_BYPASS_SECRET</code> is not set, so there is no way to preview the live site while maintenance is on except from /admin itself.
+        </p>
+      )}
 
-      <p className="text-xs text-muted-foreground">
-        /admin, /api/admin and /api/cron keep working while maintenance is on.
-      </p>
+      <p className="text-xs text-muted-foreground">/admin, /api/admin and /api/cron keep working while maintenance is on.</p>
 
-      <SubmitButton pendingLabel="Saving...">Save</SubmitButton>
+      <SubmitButton variant="secondary" pendingLabel="Saving...">Save maintenance mode</SubmitButton>
     </ActionForm>
   );
 }

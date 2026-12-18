@@ -5,7 +5,7 @@ import { startTransition, useState, type ReactNode } from "react";
 
 import Icon from "@/components/icons/Icon";
 import ActionForm, { ConfirmSubmitButton, SubmitButton } from "@/components/admin/ui/ActionForm";
-import { badgeClass, fieldClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, fieldClass, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { bulkUsers } from "@/lib/actions/users";
 import type { ActionState } from "@/lib/actions/state";
 import { ROLE_LABEL } from "@/lib/admin/roles";
@@ -110,13 +110,13 @@ export default function UsersTable({
         <div
           role="region"
           aria-label="Bulk actions"
-          className="sticky top-16 z-20 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-border bg-background/95 p-3 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85"
+          className="sticky top-16 z-20 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-border bg-background p-3 shadow-sm"
         >
           <div className="flex items-center gap-3">
             <span className="text-sm font-medium" aria-live="polite">
               {count} selected
             </span>
-            <button type="button" onClick={() => setSelected(new Set())} className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+            <button type="button" onClick={() => setSelected(new Set())} className={linkClass}>
               Clear
             </button>
           </div>

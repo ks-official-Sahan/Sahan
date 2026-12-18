@@ -28,6 +28,7 @@ export interface EditableExperience {
   current: boolean;
 }
 
+const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 const EMPTY_EXPERIENCE: EditableExperience = {
   company: "",
   companyUrl: "",
@@ -61,12 +62,12 @@ export default function ExperienceForm({
     // sidePanel holds its own forms (publish, delete), so it sits outside this
     // one: a nested <form> is dropped by the HTML parser and its buttons would
     // submit the update instead. `contents` keeps both in the same grid.
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:grid-rows-[auto_1fr]">
       <ActionForm action={action} className="contents">
         {experience?.id ? <input type="hidden" name="id" defaultValue={experience.id} /> : null}
         {experience?.updatedAt ? <VersionField value={experience.updatedAt} /> : null}
 
-        <div className="space-y-6 lg:row-span-2">
+        <div className="space-y-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <div className={cn(cardClass, "space-y-4")}>
             <div className="grid grid-cols-1 gap-4 s768:grid-cols-2">
               <Field label="Company" name="company" required defaultValue={initial.company} />
@@ -87,7 +88,7 @@ export default function ExperienceForm({
                 <select id="experience-type" name="type" defaultValue={initial.type} className={cn(fieldClass, "mt-1.5")}>
                   {TYPES.map((value) => (
                     <option key={value} value={value}>
-                      {value}
+                      {capitalize(value)}
                     </option>
                   ))}
                 </select>
@@ -117,15 +118,13 @@ export default function ExperienceForm({
           </div>
         </div>
 
-        <div className="space-y-6">
-          <div className={cardClass}>
-            <SubmitButton pendingLabel="Saving…" className="w-full">
-              {isEdit ? "Save changes" : "Create experience entry"}
-            </SubmitButton>
-          </div>
+        <div className={cn(cardClass, "lg:col-start-2 lg:row-start-1")}>
+          <SubmitButton pendingLabel="Saving…" className="w-full">
+            {isEdit ? "Save changes" : "Create experience entry"}
+          </SubmitButton>
         </div>
       </ActionForm>
-      {sidePanel ? <div className="space-y-6 lg:col-start-2">{sidePanel}</div> : null}
+      {sidePanel ? <div className="space-y-6 lg:col-start-2 lg:row-start-2">{sidePanel}</div> : null}
     </div>
   );
 }

@@ -46,7 +46,7 @@ export default function CronManager({
           </div>
           <ActionForm action={runCronJobAction} showMessage={false}>
             <input type="hidden" name="job" value={job.id} />
-            <SubmitButton variant="secondary" pendingLabel="Running...">
+            <SubmitButton variant="small" pendingLabel="Running...">
               Run now
             </SubmitButton>
           </ActionForm>

@@ -51,7 +51,7 @@ export default function ProjectLinksField({
         <span id={`${groupId}-label`} className="text-sm font-medium">
           Links
         </span>
-        <button type="button" onClick={() => onChange([...links, { ...EMPTY_LINK }])} className={buttonVariants.secondary}>
+        <button type="button" onClick={() => onChange([...links, { ...EMPTY_LINK }])} className={buttonVariants.small}>
           Add link
         </button>
       </div>
@@ -69,7 +69,7 @@ export default function ProjectLinksField({
           {links.map((link, index) => {
             const rowId = `${groupId}-${index}`;
             return (
-              <li key={rowId} className="rounded-md border border-border p-3">
+              <li key={rowId} className="rounded-xl border border-border p-3">
                 <div className="flex flex-wrap items-end gap-2">
                   <div>
                     <label htmlFor={`${rowId}-kind`} className="text-xs font-medium text-muted-foreground">

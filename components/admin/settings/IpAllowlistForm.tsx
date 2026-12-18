@@ -105,7 +105,7 @@ export default function IpAllowlistForm({
 
       <Field label="Note (optional)" name="description" defaultValue={value.description} />
 
-      <SubmitButton pendingLabel="Saving...">Save</SubmitButton>
+      <SubmitButton variant="secondary" pendingLabel="Saving...">Save IP allowlist</SubmitButton>
     </ActionForm>
   );
 }

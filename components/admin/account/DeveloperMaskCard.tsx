@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import ActionForm, { ConfirmSubmitButton, Field, SubmitButton } from "@/components/admin/ui/ActionForm";
+import { linkClass } from "@/components/admin/ui/styles";
 import { confirmMaskChangeAction, requestMaskChangeAction } from "@/lib/actions/mask";
 
 type Scope = "self" | "global";
@@ -42,11 +43,11 @@ export default function DeveloperMaskCard({ masked, global, email }: { masked: b
         </p>
         <Field label="6 digit code" name="code" inputMode="numeric" autoComplete="one-time-code" required maxLength={10} autoFocus />
         <div className="flex items-center gap-3">
-          <SubmitButton pendingLabel="Checking...">Confirm</SubmitButton>
+          <SubmitButton variant="secondary" pendingLabel="Checking...">Confirm</SubmitButton>
           <button
             type="button"
             onClick={() => setPending(null)}
-            className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={linkClass}
           >
             Cancel
           </button>
@@ -71,7 +72,7 @@ export default function DeveloperMaskCard({ masked, global, email }: { masked: b
         <p className="text-xs text-muted-foreground">{on ? COPY[scope].on : COPY[scope].off}</p>
       </div>
       <ConfirmSubmitButton
-        variant={on ? "secondary" : "primary"}
+        variant="secondary"
         pendingLabel="Sending code..."
         confirmMessage={on ? COPY[scope].confirmOff : COPY[scope].confirmOn}
       >

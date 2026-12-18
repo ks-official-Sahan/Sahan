@@ -130,7 +130,7 @@ export default function SeoCard({
       <FieldCounter id="seoDescription-counter" value={seoDescription} max={200} aim={{ min: 120, max: 160 }} />
 
       <div className="mt-4 rounded-md border border-border bg-background p-3">
-        <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Google search preview</p>
+        <p className="mb-2 text-xs font-medium text-muted-foreground">Google search preview</p>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">
             {siteUrl.slice(0, 1).toUpperCase()}
@@ -139,6 +139,7 @@ export default function SeoCard({
             {siteUrl} › updates › {slug || "…"}
           </span>
         </div>
+        {/* Hex colours on purpose: they imitate Google's result snippet, not admin chrome. */}
         <p className="mt-1 truncate text-lg text-[#1a0dab] dark:text-[#8ab4f8]">{seoTitle || title || "Untitled post"}</p>
         <p className="mt-0.5 line-clamp-2 text-sm text-[#4d5156] dark:text-[#bdc1c6]">{seoDescription || excerpt || "No description yet."}</p>
       </div>

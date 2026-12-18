@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import ActionForm, { ConfirmSubmitButton, Field, SubmitButton } from "@/components/admin/ui/ActionForm";
+import PageHeader from "@/components/admin/ui/PageHeader";
 import VersionField from "@/components/admin/ui/VersionField";
-import { badgeClass, buttonVariants, cardClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeSuccessClass, buttonVariants, cardClass } from "@/components/admin/ui/styles";
 import {
   createServiceAction,
   deleteServiceAction,
@@ -44,15 +44,11 @@ async function EditServiceGroupPageContent({ params }: { params: Promise<{ id: s
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{group.name}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{group.services.length} service(s)</p>
-        </div>
-        <Link href="/admin/works/services" className={buttonVariants.secondary}>
-          Back to Services
-        </Link>
-      </div>
+      <PageHeader
+        back={{ href: "/admin/works/services", label: "Services" }}
+        title={group.name}
+        description={`${group.services.length} service(s)`}
+      />
 
       <div className={cardClass}>
         <h2 className="mb-3 text-sm font-semibold">Group</h2>
@@ -90,7 +86,7 @@ async function EditServiceGroupPageContent({ params }: { params: Promise<{ id: s
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-xs text-muted-foreground">{service.key}</span>
                 <div className="flex items-center gap-2">
-                  <span className={badgeClass}>{service.published ? "Published" : "Draft"}</span>
+                  <span className={service.published ? badgeSuccessClass : badgeClass}>{service.published ? "Published" : "Draft"}</span>
                   {canPublish ? (
                     <div className="flex items-center gap-1">
                       {index === 0 ? (

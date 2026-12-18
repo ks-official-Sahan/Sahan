@@ -32,12 +32,12 @@ export default function PageHeader({
         </Link>
       ) : null}
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-        <div className="min-w-0 max-w-[70ch]">
+        <div className="min-w-0 flex-1 basis-72">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
             {meta}
           </div>
-          {description ? <p className="mt-1.5 text-sm text-muted-foreground">{description}</p> : null}
+          {description ? <p className="mt-1.5 max-w-[70ch] text-sm text-muted-foreground">{description}</p> : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>

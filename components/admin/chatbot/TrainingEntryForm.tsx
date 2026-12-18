@@ -23,7 +23,7 @@ export default function TrainingEntryForm({
   submitLabel: string;
 }) {
   return (
-    <ActionForm action={action} className="space-y-5">
+    <ActionForm action={action} className="space-y-4">
       {initial?.id ? <input type="hidden" name="id" value={initial.id} /> : null}
 
       <Field label="Category" name="category" required maxLength={100} defaultValue={initial?.category ?? "FAQ"} />

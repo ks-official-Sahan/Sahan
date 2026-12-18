@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import Icon from "@/components/icons/Icon";
 import ActionForm, { ConfirmSubmitButton, Field, SubmitButton } from "@/components/admin/ui/ActionForm";
 import Sheet from "@/components/admin/ui/Sheet";
-import { badgeClass } from "@/components/admin/ui/styles";
+import { badgeClass, linkClass } from "@/components/admin/ui/styles";
 import { changeRole, deleteUser, sendReset, sendUserSignInLink, setDisabled } from "@/lib/actions/users";
 import { forceLogoutUser } from "@/lib/actions/sessions";
 import { ROLE_LABEL } from "@/lib/admin/roles";
@@ -90,7 +90,7 @@ export default function ManageUserSheet({
       {row ? (
         <div className="space-y-5">
           <div className="flex items-center gap-3">
-            <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+            <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold text-foreground">
               {initials(row)}
             </span>
             <div className="flex flex-wrap gap-1.5">
@@ -120,7 +120,7 @@ export default function ManageUserSheet({
                 {canViewSessions ? (
                   <Link
                     href={`/admin/sessions?status=all&user=${encodeURIComponent(row.id)}`}
-                    className="inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
+                    className={`inline-flex items-center gap-1 ${linkClass}`}
                   >
                     View sessions
                     <Icon name="arrow-narrow-right" className="size-3.5" />

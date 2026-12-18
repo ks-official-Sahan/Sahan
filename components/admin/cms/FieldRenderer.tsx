@@ -84,7 +84,7 @@ export default function FieldRenderer({
   ...shared
 }: { fields: readonly FieldDescriptor[]; path?: Path } & Shared) {
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {fields.map((field) => (
         <One key={field.key} field={field} path={[...path, field.key]} {...shared} />
       ))}

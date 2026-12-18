@@ -170,14 +170,14 @@ export default function SectionEditor(props: Props) {
   return (
     <div className="space-y-6">
       {props.ignoredReason ? (
-        <p role="status" className="rounded-md border border-border bg-muted p-3 text-sm">
+        <p role="status" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
           The saved version no longer fits the rules ({props.ignoredReason}). The form shows what the site has today.
           Saving replaces it.
         </p>
       ) : null}
 
       {conflict ? (
-        <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
+        <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           <p>Someone else saved this section after you opened it. Your changes were not saved.</p>
           <button type="button" className={cn(buttonVariants.secondary, "mt-3")} onClick={() => window.location.reload()}>
             Reload the latest version
@@ -206,7 +206,7 @@ export default function SectionEditor(props: Props) {
           </p>
         ) : null}
 
-        <div className="sticky bottom-0 -mx-1 space-y-3 border-t border-border bg-background/95 px-1 py-3 backdrop-blur">
+        <div className="sticky bottom-0 -mx-1 space-y-3 border-t border-border bg-background/95 px-1 py-3">
           <p role="status" aria-live="polite" className={cn("text-xs", dirty ? "text-foreground" : "text-muted-foreground")}>
             {statusText}
           </p>
@@ -221,7 +221,7 @@ export default function SectionEditor(props: Props) {
                 type="submit"
                 formAction={publish}
                 disabled={busy || (!dirty && !hasDraft)}
-                className={buttonVariants.primary}
+                className={buttonVariants.secondary}
               >
                 {publishing ? "Publishing..." : "Publish"}
               </button>
@@ -254,7 +254,7 @@ export default function SectionEditor(props: Props) {
       </form>
 
       {canEdit && hasDraft ? (
-        <form action={discard} className="rounded-md border border-border p-3">
+        <form action={discard} className="border-t border-border pt-5">
           <input type="hidden" name="page" value={page} />
           <input type="hidden" name="section" value={section} />
           <input type="hidden" name="base" value={base ?? ""} />
@@ -273,17 +273,17 @@ export default function SectionEditor(props: Props) {
       ) : null}
 
       {canPublish && props.history.length > 0 ? (
-        <form action={restore} className="rounded-md border border-border p-3">
+        <form action={restore} className="border-t border-border pt-5">
           <input type="hidden" name="page" value={page} />
           <input type="hidden" name="section" value={section} />
           <input type="hidden" name="base" value={base ?? ""} />
           <label htmlFor={`${idPrefix}-version`} className="text-sm font-medium">
             Earlier versions
           </label>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1.5 text-xs text-muted-foreground">
             Restoring copies a version into your draft. Nothing changes for visitors until you publish.
           </p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <select
               id={`${idPrefix}-version`}
               name="version"
@@ -301,7 +301,7 @@ export default function SectionEditor(props: Props) {
             <button
               type="submit"
               disabled={busy || dirty}
-              className={buttonVariants.secondary}
+              className={buttonVariants.smallDanger}
               onClick={(event) => {
                 if (!window.confirm("Replace your draft with this version?")) event.preventDefault();
               }}

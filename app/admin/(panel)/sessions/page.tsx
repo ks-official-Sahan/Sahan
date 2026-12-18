@@ -5,7 +5,8 @@ import { ForceLogoutEveryoneForm, ForceLogoutUserForm } from "@/components/admin
 import SessionsTable, { type SessionRowView } from "@/components/admin/sessions/SessionsTable";
 import SessionsToolbar from "@/components/admin/sessions/SessionsToolbar";
 import EmptyState from "@/components/admin/ui/EmptyState";
-import { cardClass } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { cardClass, linkClass } from "@/components/admin/ui/styles";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { SUPER_ROLE } from "@/lib/auth/permissions";
@@ -67,16 +68,11 @@ async function SessionsPageContent({ searchParams }: { searchParams: Promise<Sea
   const narrowed = Boolean(view.q || view.user || view.status !== "active");
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Sessions</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Every signed-in browser. An ended session is signed out on its next request, and an idle tab within 30 seconds.
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader title="Sessions" description="Every signed-in browser. An ended session is signed out on its next request, and an idle tab within 30 seconds." />
 
       <section aria-labelledby="sessions-heading" className="space-y-3">
-        <h2 id="sessions-heading" className="text-base font-medium">
+        <h2 id="sessions-heading" className="text-base font-semibold">
           Browsers and devices
         </h2>
         <SessionsToolbar view={view} userLabel={person ? (person.name ?? person.email) : null} shown={rows.length} />
@@ -87,7 +83,7 @@ async function SessionsPageContent({ searchParams }: { searchParams: Promise<Sea
             description={narrowed ? "Try another search or status." : "Nobody is signed in."}
             action={
               narrowed ? (
-                <Link href={SESSIONS_PATH} className="text-sm font-medium underline underline-offset-4">
+                <Link href={SESSIONS_PATH} className={linkClass}>
                   Show active sessions
                 </Link>
               ) : undefined
@@ -123,7 +119,7 @@ async function SessionsPageContent({ searchParams }: { searchParams: Promise<Sea
 
       {mayForce ? (
         <section className={cardClass} aria-labelledby="force-heading">
-          <h2 id="force-heading" className="text-base font-medium">
+          <h2 id="force-heading" className="text-base font-semibold">
             Force logout
           </h2>
           <p className="mb-4 mt-1 text-sm text-muted-foreground">Ends every session of one person at once, for example when a device is lost.</p>
@@ -144,7 +140,7 @@ async function SessionsPageContent({ searchParams }: { searchParams: Promise<Sea
 
       {mayForce && actor.role === SUPER_ROLE ? (
         <section className={cardClass} aria-labelledby="everyone-heading">
-          <h2 id="everyone-heading" className="text-base font-medium">
+          <h2 id="everyone-heading" className="text-base font-semibold">
             Sign everyone out
           </h2>
           <p className="mb-4 mt-1 text-sm text-muted-foreground">For an incident, for example a leaked password. Everyone signs in again.</p>

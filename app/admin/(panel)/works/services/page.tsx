@@ -4,6 +4,7 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import EmptyState from "@/components/admin/ui/EmptyState";
+import PageHeader from "@/components/admin/ui/PageHeader";
 import { buttonVariants, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { Suspense } from "react";
 import PanelLoading from "@/app/admin/(panel)/loading";
@@ -16,31 +17,28 @@ async function ServicesPageContent() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-8">
-      <Link href="/admin/works" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Back to Works
-      </Link>
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Services</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Manage service groups and the services inside them</p>
-        </div>
-        <Link href="/admin/works/services/create" className={buttonVariants.primary}>
-          New Service Group
-        </Link>
-      </div>
+      <PageHeader
+        back={{ href: "/admin/works", label: "Works" }}
+        title="Services"
+        actions={
+          <Link href="/admin/works/services/create" className={buttonVariants.primary}>
+            New service group
+          </Link>
+        }
+      />
 
       {groups.length === 0 ? (
         <EmptyState
           title="No service groups yet"
           description="Create a group, then add services to it."
           action={
-            <Link href="/admin/works/services/create" className={buttonVariants.primary}>
+            <Link href="/admin/works/services/create" className={buttonVariants.secondary}>
               Create your first group
             </Link>
           }
         />
       ) : (
-        <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
+        <div className="relative overflow-x-auto rounded-2xl border border-border bg-card">
           <table className={tableClass}>
             <thead className="border-b border-border bg-muted/40">
               <tr>
@@ -67,10 +65,7 @@ async function ServicesPageContent() {
                     {group.services.filter((service) => service.published).length} / {group.services.length}
                   </td>
                   <td className={`${tdClass} text-right`}>
-                    <Link
-                      href={`/admin/works/services/${group.id}`}
-                      className="text-sm font-medium text-primary hover:underline"
-                    >
+                    <Link href={`/admin/works/services/${group.id}`} className={buttonVariants.small}>
                       Edit
                     </Link>
                   </td>

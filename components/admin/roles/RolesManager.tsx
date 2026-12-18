@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import ActionForm, { ConfirmSubmitButton, Field, SubmitButton } from "@/components/admin/ui/ActionForm";
-import { buttonVariants, tableClass } from "@/components/admin/ui/styles";
+import { badgeClass, buttonVariants, tableClass, thClass } from "@/components/admin/ui/styles";
 import { createRoleAction, deleteRoleAction, updateRoleAction } from "@/lib/actions/roles";
 
 export interface RoleRow {
@@ -33,12 +33,12 @@ export default function RolesManager({ roles, superRole }: { roles: RoleRow[]; s
     <div className="space-y-4">
       <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
         <table className={tableClass}>
-          <thead className="border-b border-border bg-muted/40 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <thead className="border-b border-border bg-muted/40">
             <tr>
-              <th scope="col" className="px-3 py-2">Role</th>
-              <th scope="col" className="w-20 px-3 py-2 text-right">Rank</th>
-              <th scope="col" className="w-20 px-3 py-2 text-right">Users</th>
-              <th scope="col" className="w-44 px-3 py-2">
+              <th scope="col" className={thClass}>Role</th>
+              <th scope="col" className={`${thClass} w-20 text-right`}>Rank</th>
+              <th scope="col" className={`${thClass} w-20 text-right`}>Users</th>
+              <th scope="col" className={`${thClass} w-44`}>
                 <span className="sr-only">Actions</span>
               </th>
             </tr>
@@ -50,7 +50,7 @@ export default function RolesManager({ roles, superRole }: { roles: RoleRow[]; s
                   <div className="font-medium">
                     {role.label}{" "}
                     <span className="font-mono text-xs text-muted-foreground">{role.name}</span>
-                    {role.system ? <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">Built in</span> : null}
+                    {role.system ? <span className={`${badgeClass} ml-2`}>Built in</span> : null}
                   </div>
                   {role.description ? <div className="text-xs text-muted-foreground">{role.description}</div> : null}
                 </th>
@@ -85,7 +85,7 @@ export default function RolesManager({ roles, superRole }: { roles: RoleRow[]; s
       </p>
 
       {mode === null ? (
-        <button type="button" className={buttonVariants.secondary} onClick={() => setMode({ kind: "add" })}>
+        <button type="button" className={buttonVariants.small} onClick={() => setMode({ kind: "add" })}>
           Add a role
         </button>
       ) : mode.kind === "add" ? (
@@ -121,7 +121,7 @@ function RoleForm({ title, role, lockedRank, onDone }: { title: string; role?: R
         )}
         <Field label="Description" name="description" multiline maxLength={300} defaultValue={role?.description ?? ""} className="s640:col-span-2" />
         <div className="flex gap-2 s640:col-span-2">
-          <SubmitButton pendingLabel="Saving...">{role ? "Save role" : "Add role"}</SubmitButton>
+          <SubmitButton variant="secondary" pendingLabel="Saving...">{role ? "Save role" : "Add role"}</SubmitButton>
           <button type="button" className={buttonVariants.secondary} onClick={onDone}>
             Cancel
           </button>

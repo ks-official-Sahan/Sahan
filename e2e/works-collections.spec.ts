@@ -27,7 +27,7 @@ async function gotoReady(page: Page, url: string) {
 
 // Opens a row's edit page by URL. Clicking the link raced client navigation.
 async function openEdit(page: Page, row: Locator) {
-  const href = await row.getByRole("link", { name: "Edit" }).getAttribute("href");
+  const href = await row.getByRole("link", { name: "Edit", exact: true }).getAttribute("href");
   await gotoReady(page, href ?? "");
 }
 
@@ -65,11 +65,11 @@ test("an experience entry goes draft, public, then draft again", async ({ page }
   await createExperience(page, company, `E2E Role ${id}`);
 
   const row = page.getByRole("row").filter({ hasText: company });
-  await expect(row.getByRole("button", { name: "Draft", exact: true })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Publish", exact: true })).toBeVisible();
 
   // Publish from the list; the status button toggles.
-  await row.getByRole("button", { name: "Draft", exact: true }).click();
-  await expect(row.getByRole("button", { name: "Published", exact: true })).toBeVisible();
+  await row.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(row.getByRole("button", { name: "Unpublish", exact: true })).toBeVisible();
 
   // Published experience renders on /about.
   await expect(async () => {
@@ -79,8 +79,8 @@ test("an experience entry goes draft, public, then draft again", async ({ page }
 
   // Unpublish from the list; it leaves /about.
   await gotoReady(page, "/admin/works/experience");
-  await row.getByRole("button", { name: "Published", exact: true }).click();
-  await expect(row.getByRole("button", { name: "Draft", exact: true })).toBeVisible();
+  await row.getByRole("button", { name: "Unpublish", exact: true }).click();
+  await expect(row.getByRole("button", { name: "Publish", exact: true })).toBeVisible();
   await expect(async () => {
     await gotoReady(page, "/about");
     await expect(page.getByText(company)).toHaveCount(0, { timeout: 1_000 });
@@ -178,10 +178,10 @@ test("a project is created, edited, featured and unfeatured", async ({ page }) =
   // Feature from the list, then unfeature. The button text is the state.
   await gotoReady(page, "/admin/works/projects");
   await row.getByRole("button", { name: "Feature", exact: true }).click();
-  await expect(row.getByRole("button", { name: "Featured", exact: true })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Unfeature", exact: true })).toBeVisible();
   // Wait for the unfeature action to finish before reloading; a reload mid-action cancels it.
   const unfeatured = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/admin/works/projects"));
-  await row.getByRole("button", { name: "Featured", exact: true }).click();
+  await row.getByRole("button", { name: "Unfeature", exact: true }).click();
   await unfeatured;
   await page.reload();
   await expect(page.getByRole("row").filter({ hasText: title }).getByRole("button", { name: "Feature", exact: true })).toBeVisible();

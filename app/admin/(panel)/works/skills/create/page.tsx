@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import ActionForm, { Field, SubmitButton } from "@/components/admin/ui/ActionForm";
-import { buttonVariants, cardClass } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { cardClass } from "@/components/admin/ui/styles";
 import { createSkillGroupAction } from "@/lib/actions/works";
 import type { ActionState } from "@/lib/actions/state";
 import { requirePermission } from "@/lib/auth/dal";
@@ -24,15 +24,11 @@ async function NewSkillGroupPageContent() {
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">New Skill Group</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Add skills to it after creating the group.</p>
-        </div>
-        <Link href="/admin/works/skills" className={buttonVariants.secondary}>
-          Back to Skills
-        </Link>
-      </div>
+      <PageHeader
+        back={{ href: "/admin/works/skills", label: "Skills" }}
+        title="New skill group"
+        description="Add skills to it after creating the group."
+      />
 
       <ActionForm action={create} className={`${cardClass} space-y-4`}>
         <Field label="Key" name="key" required placeholder="e.g. SC1" hint="Stable identifier, cannot be changed later." />

@@ -94,7 +94,7 @@ export default function EmailRoutingForm({ value, copyRecipients }: { value: Ema
             : `Goes to ${copyRecipients} address${copyRecipients === 1 ? "" : "es"}. The copy never includes the link: only the recipient can use it.`}
         </span>
       </div>
-      <SubmitButton pendingLabel="Saving...">Save</SubmitButton>
+      <SubmitButton variant="secondary" pendingLabel="Saving...">Save email routing</SubmitButton>
     </ActionForm>
   );
 }

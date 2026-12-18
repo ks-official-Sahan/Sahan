@@ -174,7 +174,7 @@ export default function FeaturedImageCard({
             disabled={busy || !prompt.trim()}
             aria-label="Generate featured image with AI"
             title="Generate featured image with AI"
-            className={cn(buttonVariants.primary, "h-10 w-10 shrink-0 px-0")}
+            className={cn(buttonVariants.secondary, "h-10 w-10 shrink-0 px-0")}
           >
             {busy ? <span aria-hidden className="animate-pulse motion-reduce:animate-none">…</span> : <span aria-hidden>✨</span>}
           </button>

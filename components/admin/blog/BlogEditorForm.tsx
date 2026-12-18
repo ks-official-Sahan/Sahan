@@ -8,6 +8,7 @@ import Icon from "@/components/icons/Icon";
 import ActionForm, { Field, SubmitButton } from "@/components/admin/ui/ActionForm";
 import type { ActionState } from "@/lib/actions/state";
 import { buttonVariants, cardClass } from "@/components/admin/ui/styles";
+import { formatDateTime } from "@/lib/admin/format";
 import { draftStorageKey, isDraftNewer } from "@sahan-sac/blog-kit/draft";
 import { slugify } from "@sahan-sac/blog-kit/slug";
 import { cn } from "@/lib/utils";
@@ -439,15 +440,15 @@ export default function BlogEditorForm({
       <input type="hidden" name="generatedByAI" value={generatedByAI ? "1" : "0"} />
 
       {/* Sticky top bar: breadcrumb, save state, Preview toggle, the primary/secondary submit actions. Sits just under AdminShell's own Topbar (h-14, z-30). */}
-      <div className="sticky top-14 z-20 -mx-4 flex flex-wrap items-center gap-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur s768:-mx-8 s768:px-8">
-        <Link
-          href="/admin/blog"
-          aria-label="Back to posts"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground hover:text-foreground"
-        >
-          <Icon name="arrow-narrow-left" className="size-4" />
-        </Link>
-        <div className="min-w-0">
+      <div className="sticky top-14 z-20 -mx-4 flex flex-wrap items-center gap-3 border-b border-border bg-background px-4 py-3 s768:-mx-8 s768:px-8">
+        <div className="flex min-w-0 flex-col gap-1">
+          <Link
+            href="/admin/blog"
+            className="inline-flex w-fit items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            <span aria-hidden="true">←</span>
+            Blog
+          </Link>
           <h1 className="truncate text-lg font-semibold">{title || (post?.id ? "Edit post" : "New post")}</h1>
           <SaveState dirty={dirty} savedAt={savedAt} />
         </div>
@@ -480,7 +481,7 @@ export default function BlogEditorForm({
       {pendingDraft ? (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
           <span>
-            You have unsaved changes from {new Date(pendingDraft.savedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.
+            You have unsaved changes from {formatDateTime(pendingDraft.savedAt)}.
           </span>
           <div className="flex gap-2">
             <button type="button" onClick={applyDraft} className={buttonVariants.small}>
@@ -501,7 +502,7 @@ export default function BlogEditorForm({
       <div>
         {/* One column below xl; from xl the sidebar sits beside the main
             column and scrolls on its own, so long posts keep it in reach. */}
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="grid gap-6 [@media(min-width:1280px)]:grid-cols-[minmax(0,1fr)_360px] [@media(min-width:1536px)]:grid-cols-[minmax(0,1fr)_400px]">
           {/* Main column */}
           <div className="min-w-0 space-y-6">
             <div className={cardClass}>
@@ -550,7 +551,7 @@ export default function BlogEditorForm({
           </div>
 
           {/* Sidebar: two columns of cards on tablets, one sticky column from xl. */}
-          <div className="grid content-start gap-6 lg:grid-cols-2 xl:sticky xl:top-[8.5rem] xl:max-h-[calc(100dvh-9.5rem)] xl:grid-cols-1 xl:overflow-y-auto xl:overscroll-contain xl:pb-2 xl:pr-1">
+          <div className="grid content-start items-start gap-6 lg:grid-cols-2 [@media(min-width:1280px)]:sticky [@media(min-width:1280px)]:top-[8.5rem] [@media(min-width:1280px)]:max-h-[calc(100dvh-9.5rem)] [@media(min-width:1280px)]:grid-cols-1 [@media(min-width:1280px)]:overflow-y-auto [@media(min-width:1280px)]:overscroll-contain [@media(min-width:1280px)]:pb-2 [@media(min-width:1280px)]:pr-1">
             <FeaturedImageCard
               canGenerate={canGenerateImages}
               generating={coverBusy}

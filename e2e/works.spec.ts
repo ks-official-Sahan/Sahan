@@ -23,15 +23,15 @@ test("a project goes from draft to the public site and back", async ({ page }) =
   // A created project lands in the list as a draft.
   await expect(page).toHaveURL(/\/admin\/works\/projects$/);
   const row = page.getByRole("row").filter({ hasText: title });
-  await expect(row.getByRole("button", { name: "Draft" })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Publish", exact: true })).toBeVisible();
 
   // Drafts are never public.
   const hidden = await page.request.get(`/works/${slug}`);
   expect(hidden.status()).toBe(404);
 
   // Publish from the list: the status button toggles it.
-  await row.getByRole("button", { name: "Draft" }).click();
-  await expect(row.getByRole("button", { name: "Published" })).toBeVisible();
+  await row.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(row.getByRole("button", { name: "Unpublish", exact: true })).toBeVisible();
 
   // invalidate() reached the public page and the list.
   await expect(async () => {
@@ -43,8 +43,8 @@ test("a project goes from draft to the public site and back", async ({ page }) =
 
   // Unpublish: the public page goes away again.
   await page.goto("/admin/works/projects");
-  await row.getByRole("button", { name: "Published" }).click();
-  await expect(row.getByRole("button", { name: "Draft" })).toBeVisible();
+  await row.getByRole("button", { name: "Unpublish", exact: true }).click();
+  await expect(row.getByRole("button", { name: "Publish", exact: true })).toBeVisible();
   await expect(async () => {
     const gone = await page.request.get(`/works/${slug}`);
     expect(gone.status()).toBe(404);

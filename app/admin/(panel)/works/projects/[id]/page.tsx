@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import ActionForm, { ConfirmSubmitButton, SubmitButton } from "@/components/admin/ui/ActionForm";
 import ProjectForm, { type EditableProject } from "@/components/admin/works/ProjectForm";
-import { badgeClass, buttonVariants, cardClass } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { badgeClass, badgeSuccessClass, cardClass } from "@/components/admin/ui/styles";
 import {
   deleteProjectAction,
   featureProjectAction,
@@ -74,7 +74,7 @@ async function EditProjectPageContent({ params }: { params: Promise<{ id: string
             <SubmitButton variant="secondary" pendingLabel="Working…">
               {project.published ? "Unpublish" : "Publish"}
             </SubmitButton>
-            <span className={badgeClass}>{project.published ? "Published" : "Draft"}</span>
+            <span className={project.published ? badgeSuccessClass : badgeClass}>{project.published ? "Published" : "Draft"}</span>
           </ActionForm>
           <ActionForm action={featureProjectAction} className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="id" value={project.id} />
@@ -86,7 +86,7 @@ async function EditProjectPageContent({ params }: { params: Promise<{ id: string
           </ActionForm>
         </div>
       ) : (
-        <span className={badgeClass}>{project.published ? "Published" : "Draft"}</span>
+        <span className={project.published ? badgeSuccessClass : badgeClass}>{project.published ? "Published" : "Draft"}</span>
       )}
 
       {canPublish ? (
@@ -107,15 +107,11 @@ async function EditProjectPageContent({ params }: { params: Promise<{ id: string
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{project.title}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">/works/{project.slug}</p>
-        </div>
-        <Link href="/admin/works/projects" className={buttonVariants.secondary}>
-          Back to Projects
-        </Link>
-      </div>
+      <PageHeader
+        back={{ href: "/admin/works/projects", label: "Projects" }}
+        title={project.title}
+        description={`/works/${project.slug}`}
+      />
 
       <ProjectForm action={update} project={editable} sidePanel={sidePanel} />
     </div>

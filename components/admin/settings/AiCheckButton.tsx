@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 
 import Icon from "@/components/icons/Icon";
 import { checkAiProviderAction, type AiCheckState } from "@/lib/actions/integrations";
-import { Button } from "@/components/admin/ui/button";
+import { buttonVariants } from "@/components/admin/ui/styles";
 import { cn } from "@/lib/utils";
 
 // Manual AI reachability check for one Integration health row. Sends one
@@ -26,16 +26,16 @@ export default function AiCheckButton({ id, name }: { id: string; name: string }
 
   return (
     <>
-      <Button type="button" variant="outline" size="sm" onClick={run} disabled={pending} aria-label={`Check ${name} now`}>
+      <button type="button" className={buttonVariants.small} onClick={run} disabled={pending} aria-label={`Check ${name} now`}>
         {pending ? <Icon lucideIconName="Loader2" className="size-3.5 animate-spin motion-reduce:animate-none" /> : null}
         {pending ? "Checking…" : "Check"}
-      </Button>
+      </button>
       <p
         role="status"
         className={cn(
           result
             ? "order-last flex basis-full items-start gap-1.5 text-xs " +
-                (result.reachable ? "text-success" : "text-red-700 dark:text-red-400")
+                (result.reachable ? "text-success" : "text-destructive")
             : "sr-only"
         )}
       >

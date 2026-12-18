@@ -16,7 +16,7 @@ export default async function SignInLinkCard({ audience }: { audience: "self" | 
 
   return (
     <section className={cardClass} aria-labelledby="sign-in-link-heading">
-      <h2 id="sign-in-link-heading" className="text-base font-medium">
+      <h2 id="sign-in-link-heading" className="text-base font-semibold">
         Sign-in link
       </h2>
       <p className="mb-4 mt-1 text-sm text-muted-foreground">

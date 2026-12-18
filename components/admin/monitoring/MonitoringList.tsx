@@ -1,23 +1,25 @@
 import ActionForm, { ConfirmSubmitButton, Field, SubmitButton } from "@/components/admin/ui/ActionForm";
 import EmptyState from "@/components/admin/ui/EmptyState";
-import { badgeClass, buttonVariants, cardClass, fieldClass, textareaClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeSuccessClass, badgeWarningClass, buttonVariants, cardClass, fieldClass, textareaClass } from "@/components/admin/ui/styles";
 import { createProductAction, deleteMonitorAction, deleteProductAction, runChecksAction, createMonitorAction, updateMonitorAction, updateProductAction } from "@/lib/actions/monitoring";
 import type { MonitorRecord, MonitorStats, ProductWithMonitors } from "@/lib/data/monitoring";
+import { formatDateTime } from "@/lib/admin/format";
 import { cn } from "@/lib/utils";
 
 import MonitorForm, { type MonitorDefaults } from "./MonitorForm";
 
 type MonitorRow = MonitorRecord & MonitorStats;
 
-const STATUS: Record<MonitorRecord["status"], { label: string; dot: string }> = {
-  UP: { label: "Up", dot: "bg-success" },
-  DOWN: { label: "Down", dot: "bg-destructive" },
-  UNKNOWN: { label: "Unknown", dot: "bg-muted-foreground" },
+const badgeDownClass = "inline-flex items-center gap-1.5 rounded-full border border-destructive/40 bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive";
+
+const STATUS: Record<MonitorRecord["status"], { label: string; badge: string; dot: string }> = {
+  UP: { label: "Up", badge: badgeSuccessClass, dot: "bg-success" },
+  DOWN: { label: "Down", badge: badgeDownClass, dot: "bg-destructive" },
+  UNKNOWN: { label: "Unknown", badge: badgeWarningClass, dot: "bg-warning" },
 };
 
 const pct = (value: number | null) => (value === null ? "no data" : `${value.toFixed(2)}%`);
 const ms = (value: number | null) => (value === null ? "no data" : `${Math.round(value)} ms`);
-const ago = (date: Date | null) => (date ? new Date(date).toLocaleString("en-GB", { timeZone: "UTC", hour12: false }) + " UTC" : "never");
 
 /** Inline SVG latency line for the last 24 hours. No chart library: one polyline, with a text summary for screen readers. */
 function Sparkline({ values }: { values: number[] }) {
@@ -27,7 +29,7 @@ function Sparkline({ values }: { values: number[] }) {
   const points = values.map((v, i) => `${(i * step).toFixed(1)},${(28 - (v / max) * 26).toFixed(1)}`).join(" ");
   const min = Math.min(...values);
   return (
-    <svg role="img" aria-label={`Latency, last 24 hours: ${Math.round(min)} to ${Math.round(max)} ms average per hour`} width="120" height="28" viewBox="0 0 120 28" className="text-primary">
+    <svg role="img" aria-label={`Latency, last 24 hours: ${Math.round(min)} to ${Math.round(max)} ms average per hour`} width="120" height="28" viewBox="0 0 120 28" className="text-foreground">
       <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" />
     </svg>
   );
@@ -36,8 +38,8 @@ function Sparkline({ values }: { values: number[] }) {
 function Status({ status }: { status: MonitorRecord["status"] }) {
   const s = STATUS[status];
   return (
-    <span className="inline-flex items-center gap-2 text-sm">
-      <span aria-hidden="true" className={cn("h-2.5 w-2.5 rounded-full", s.dot)} />
+    <span className={s.badge}>
+      <span aria-hidden="true" className={cn("size-2 rounded-full", s.dot)} />
       {s.label}
     </span>
   );
@@ -80,7 +82,7 @@ function MonitorItem({ monitor, canWrite, productId }: { monitor: MonitorRow; ca
         <div className="col-span-2 s640:col-span-4">
           <dt className="text-muted-foreground">Last result</dt>
           <dd className="break-words">
-            {monitor.lastMessage ?? "no checks yet"} <span className="text-muted-foreground">({ago(monitor.lastCheckedAt)})</span>
+            {monitor.lastMessage ?? "no checks yet"}{monitor.lastCheckedAt ? <span className="text-muted-foreground"> ({formatDateTime(monitor.lastCheckedAt)})</span> : null}
           </dd>
         </div>
         <div>
@@ -92,14 +94,14 @@ function MonitorItem({ monitor, canWrite, productId }: { monitor: MonitorRow; ca
         <div className="flex flex-wrap items-start gap-3">
           <ActionForm action={runChecksAction} showMessage={true}>
             <input type="hidden" name="monitorId" value={monitor.id} />
-            <SubmitButton variant="secondary" pendingLabel="Checking...">
+            <SubmitButton variant="small" pendingLabel="Checking...">
               Check now
             </SubmitButton>
           </ActionForm>
           <details className="w-full">
             <summary className={cn(buttonVariants.small, "cursor-pointer")}>Edit {monitor.name}</summary>
             <div className="mt-3">
-              <MonitorForm productId={productId} defaults={monitorDefaults(monitor)} action={updateMonitorAction} submitLabel="Save Monitor" />
+              <MonitorForm productId={productId} defaults={monitorDefaults(monitor)} action={updateMonitorAction} submitLabel="Save monitor" />
             </div>
           </details>
           <ActionForm action={deleteMonitorAction} removesItself>
@@ -111,6 +113,28 @@ function MonitorItem({ monitor, canWrite, productId }: { monitor: MonitorRow; ca
         </div>
       ) : null}
     </li>
+  );
+}
+
+/** Page header actions: run every check (the one primary, only once there is something to run) and add a Product. */
+export function MonitoringActions({
+  products,
+  works,
+  canWrite,
+}: {
+  products: ProductWithMonitors[];
+  works: Array<{ id: string; title: string }>;
+  canWrite: boolean;
+}) {
+  if (!canWrite) return null;
+  return (
+    <>
+      <ActionForm action={runChecksAction} showMessage={true}>
+        <SubmitButton variant={products.length > 0 ? "primary" : "secondary"} pendingLabel="Running...">
+          Run all checks
+        </SubmitButton>
+      </ActionForm>
+    </>
   );
 }
 
@@ -126,17 +150,14 @@ export function MonitoringList({
   return (
     <div className="space-y-6">
       {canWrite ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <ActionForm action={runChecksAction} showMessage={true}>
-            <SubmitButton pendingLabel="Running...">Run all</SubmitButton>
-          </ActionForm>
-          <details>
-            <summary className={cn(buttonVariants.secondary, "cursor-pointer")}>New Product</summary>
-            <ProductForm action={createProductAction} works={works} submitLabel="Create Product" />
-          </details>
-        </div>
+        // Opens in the page flow: a floating panel here covered the product cards below it.
+        <details>
+          <summary className={cn(buttonVariants.small, "cursor-pointer")}>New product</summary>
+          <div className={cn(cardClass, "mt-3 max-w-xl")}>
+            <ProductForm action={createProductAction} works={works} submitLabel="Create product" />
+          </div>
+        </details>
       ) : null}
-
       {products.length === 0 ? <EmptyState title="No Products yet" description="Add a Product, then give it Monitors." /> : null}
 
       {products.map((product) => (
@@ -155,15 +176,15 @@ export function MonitoringList({
             {canWrite ? (
               <div className="flex flex-wrap gap-2">
                 <details>
-                  <summary className={cn(buttonVariants.small, "cursor-pointer")}>Edit Product</summary>
+                  <summary className={cn(buttonVariants.small, "cursor-pointer")}>Edit product</summary>
                   <div className="mt-3 w-[min(100vw-3rem,28rem)]">
-                    <ProductForm action={updateProductAction} works={works} product={product} submitLabel="Save Product" />
+                    <ProductForm action={updateProductAction} works={works} product={product} submitLabel="Save product" />
                   </div>
                 </details>
                 <ActionForm action={deleteProductAction} removesItself>
                   <input type="hidden" name="id" value={product.id} />
                   <ConfirmSubmitButton variant="smallDanger" confirmMessage={`Delete "${product.name}" and all its Monitors and history?`} pendingLabel="Deleting...">
-                    Delete Product
+                    Delete product
                   </ConfirmSubmitButton>
                 </ActionForm>
               </div>
@@ -182,9 +203,9 @@ export function MonitoringList({
 
           {canWrite ? (
             <details>
-              <summary className={cn(buttonVariants.small, "cursor-pointer")}>Add Monitor</summary>
+              <summary className={cn(buttonVariants.small, "cursor-pointer")}>Add monitor</summary>
               <div className="mt-3">
-                <MonitorForm productId={product.id} action={createMonitorAction} submitLabel="Add Monitor" />
+                <MonitorForm productId={product.id} action={createMonitorAction} submitLabel="Add monitor" />
               </div>
             </details>
           ) : null}
@@ -231,7 +252,7 @@ function ProductForm({
         <textarea id={`notes-${product?.id ?? "new"}`} name="notes" defaultValue={product?.notes ?? ""} className={cn(textareaClass, "mt-1.5")} maxLength={2000} />
       </div>
       <div>
-        <SubmitButton pendingLabel="Saving...">{submitLabel}</SubmitButton>
+        <SubmitButton variant="secondary" pendingLabel="Saving...">{submitLabel}</SubmitButton>
       </div>
     </ActionForm>
   );

@@ -28,7 +28,7 @@ test("maintenance mode: visitors get the maintenance page, the admin keeps worki
   const reasonBox = page.getByLabel("Message shown to visitors", { exact: true });
   const originalEnabled = await enabledBox.isChecked();
   const originalReason = await reasonBox.inputValue();
-  const save = formWith(page, "Message shown to visitors").getByRole("button", { name: "Save", exact: true });
+  const save = formWith(page, "Message shown to visitors").getByRole("button", { name: "Save maintenance mode", exact: true });
   const message = "E2E maintenance window";
 
   try {
@@ -58,7 +58,7 @@ test("maintenance mode: visitors get the maintenance page, the admin keeps worki
     await openSettings(page);
     await enabledBox.setChecked(originalEnabled);
     await reasonBox.fill(originalReason);
-    await formWith(page, "Message shown to visitors").getByRole("button", { name: "Save", exact: true }).click();
+    await formWith(page, "Message shown to visitors").getByRole("button", { name: "Save maintenance mode", exact: true }).click();
     await toast(page, originalEnabled ? "Maintenance mode is on." : "Maintenance mode is off.");
 
     if (!originalEnabled) {
@@ -89,7 +89,7 @@ test.describe("features as the developer", () => {
     const readMore = page.getByLabel('Enable "read more" expansion on long content', { exact: true });
     const originalChatbot = await chatbot.isChecked();
     const originalReadMore = await readMore.isChecked();
-    const save = formWith(page, "Show the chatbot widget on the public site").getByRole("button", { name: "Save", exact: true });
+    const save = formWith(page, "Show the chatbot widget on the public site").getByRole("button", { name: "Save feature flags", exact: true });
 
     try {
       // Off is the observable case: the chat launcher only renders when the flag is on and AI is configured.
@@ -109,7 +109,7 @@ test.describe("features as the developer", () => {
       await openSettings(page);
       await chatbot.setChecked(originalChatbot);
       await readMore.setChecked(originalReadMore);
-      await formWith(page, "Show the chatbot widget on the public site").getByRole("button", { name: "Save", exact: true }).click();
+      await formWith(page, "Show the chatbot widget on the public site").getByRole("button", { name: "Save feature flags", exact: true }).click();
       await toast(page, "Feature flags updated.");
     }
   });
@@ -123,7 +123,7 @@ test("email routing saves the provider order and validates override emails", asy
   const originalPrimary = await primary.inputValue();
   const originalSecondary = await secondary.inputValue();
   const originalInbox = await inbox.inputValue();
-  const saveButton = () => formWith(page, "Inbox email (optional override)").getByRole("button", { name: "Save", exact: true });
+  const saveButton = () => formWith(page, "Inbox email (optional override)").getByRole("button", { name: "Save email routing", exact: true });
 
   try {
     await primary.selectOption("resend");

@@ -38,7 +38,7 @@ export default function ChatbotConfigForm({ value, canToggle }: { value: Chatbot
         Training data version: {value.trainingDataVersion} (managed on the chatbot training screen).
       </p>
 
-      <SubmitButton pendingLabel="Saving...">Save</SubmitButton>
+      <SubmitButton variant="secondary" pendingLabel="Saving...">Save chatbot</SubmitButton>
     </ActionForm>
   );
 }

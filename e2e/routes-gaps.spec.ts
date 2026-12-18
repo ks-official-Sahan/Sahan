@@ -108,7 +108,7 @@ test.describe("works hub", () => {
       try {
         const page = hydrating(await context.newPage());
         await page.goto("/admin/works");
-        await expect(page.getByRole("heading", { name: "Works Collections" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Works", exact: true })).toBeVisible();
         for (const name of ["Projects", "Experience", "Services", "Skills"]) {
           await expect(page.getByRole("link", { name: new RegExp(name) })).toHaveAttribute("href", `/admin/works/${name.toLowerCase()}`);
         }
@@ -150,7 +150,7 @@ test.describe("owner admin detail routes", () => {
     const href = await first.getAttribute("href");
     await first.click();
     await expect(page).toHaveURL(new RegExp(`${href}$`));
-    await expect(page.getByRole("link", { name: "Back", exact: true })).toHaveAttribute("href", "/admin/media");
+    await expect(page.getByRole("link", { name: "Media", exact: true }).last()).toHaveAttribute("href", "/admin/media");
   });
 });
 

@@ -131,11 +131,11 @@ export default function MonitorForm({
       ) : null}
 
       <label className="flex items-center gap-2 text-sm s640:col-span-2">
-        <input type="checkbox" name="enabled" defaultChecked={defaults?.enabled ?? true} className="h-4 w-4" />
+        <input type="checkbox" name="enabled" defaultChecked={defaults?.enabled ?? true} className="size-4 rounded border-input" />
         Enabled
       </label>
       <div className="s640:col-span-2">
-        <SubmitButton pendingLabel="Saving...">{submitLabel}</SubmitButton>
+        <SubmitButton variant="secondary" pendingLabel="Saving...">{submitLabel}</SubmitButton>
       </div>
     </ActionForm>
   );

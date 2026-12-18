@@ -4,7 +4,7 @@ import { startRegistration } from "@simplewebauthn/browser";
 import { useActionState, useEffect, useState, useTransition, type ReactNode } from "react";
 
 import { PasswordField } from "@/components/admin/ui/PasswordField";
-import { buttonVariants, fieldClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeSuccessClass, badgeWarningClass, buttonVariants, fieldClass } from "@/components/admin/ui/styles";
 import {
   beginTotpSetupAction,
   confirmTotpSetupAction,
@@ -135,8 +135,8 @@ function Row({ title, status, children }: { title: string; status: ReactNode; ch
   return (
     <div className="space-y-3 border-t border-border pt-4 first:border-0 first:pt-0">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-medium">{title}</h3>
-        <span className="text-xs text-muted-foreground">{status}</span>
+        <h3 className="text-sm font-semibold">{title}</h3>
+        {status}
       </div>
       {children}
     </div>
@@ -151,14 +151,14 @@ function AuthenticatorApp({ enabled, onCodes }: { enabled: boolean; onCodes: (co
 
   if (enabled) {
     return (
-      <Row title="Authenticator app" status="Set up">
+      <Row title="Authenticator app" status={<span className={badgeSuccessClass}>Set up</span>}>
         <p className="text-sm text-muted-foreground">Signing in asks for the 6 digit code your app shows.</p>
         <ConfirmWithPassword label="Remove the app" action={removeTotpAction} onCodes={onCodes} />
       </Row>
     );
   }
   return (
-    <Row title="Authenticator app" status="Not set up">
+    <Row title="Authenticator app" status={<span className={badgeClass}>Not set up</span>}>
       <p className="text-sm text-muted-foreground">Use an app such as 1Password, Google Authenticator or Authy to make sign-in codes.</p>
       {started.ok && started.secret ? (
         <div className="space-y-3">
@@ -242,7 +242,7 @@ function Passkeys({ list, onCodes, rpId, rpIds }: { list: PasskeyView[]; onCodes
   const blocked = support !== null && support !== "ready" ? unsupportedReason(support, rpId) : null;
 
   return (
-    <Row title="Passkeys" status={list.length === 0 ? "None" : `${list.length} added`}>
+    <Row title="Passkeys" status={list.length === 0 ? <span className={badgeClass}>None</span> : <span className={badgeSuccessClass}>{`${list.length} added`}</span>}>
       <p className="text-sm text-muted-foreground">Sign in with your fingerprint, face or device PIN, or a security key.</p>
       {rpIds.length > 1 ? (
         <p className="text-sm text-muted-foreground">
@@ -306,7 +306,7 @@ export default function SecurityFactors({
       <AuthenticatorApp enabled={totp} onCodes={setCodes} />
       <Passkeys list={passkeys} onCodes={setCodes} rpId={rpId} rpIds={rpIds} />
       {strong ? (
-        <Row title="Recovery codes" status={`${recoveryCodesLeft} left`}>
+        <Row title="Recovery codes" status={<span className={recoveryCodesLeft > 0 ? badgeSuccessClass : badgeWarningClass}>{`${recoveryCodesLeft} left`}</span>}>
           <p className="text-sm text-muted-foreground">
             {recoveryCodesLeft > 0 ? "Each code signs you in once if you lose your app or passkey." : "You have no recovery codes left. Make new ones."}
           </p>

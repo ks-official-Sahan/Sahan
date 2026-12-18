@@ -27,8 +27,8 @@ export default function SeoToolsPanel({ indexNowConfigured }: { indexNowConfigur
       </ActionForm>
 
       {!indexNowConfigured ? (
-        <p className="w-full text-xs text-muted-foreground">
-          INDEXNOW_KEY is not set — the ping button will fail until it is configured.
+        <p role="note" className="w-full rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+          <code className="font-mono text-xs">INDEXNOW_KEY</code> is not set. The ping button will fail until it is configured.
         </p>
       ) : null}
     </div>

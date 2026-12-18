@@ -36,9 +36,8 @@ async function openDetails(page: Page, summaryText: string) {
   return details;
 }
 
-// Pages with a real h1 use the heading role; /admin/media titles itself with a styled Text, not an h1.
 const OPS_PAGES: Array<{ path: string; title: string; asHeading: boolean }> = [
-  { path: "/admin/media", title: "Media Library", asHeading: false },
+  { path: "/admin/media", title: "Media", asHeading: true },
   { path: "/admin/trash", title: "Trash", asHeading: true },
   { path: "/admin/settings", title: "Settings", asHeading: true },
   { path: "/admin/webhooks", title: "Webhooks", asHeading: true },
@@ -143,21 +142,21 @@ test.describe("monitoring", () => {
 
     await page.goto("/admin/monitoring");
     // Scope to the create form: existing products render their own Name fields.
-    const details = await openDetails(page, "New Product");
+    const details = await openDetails(page, "New product");
     const create = details.locator("form").first();
     await create.getByLabel("Name", { exact: true }).fill(name);
     await create.getByLabel("Slug", { exact: true }).fill(id);
-    await create.getByRole("button", { name: "Create Product" }).click();
+    await create.getByRole("button", { name: "Create product" }).click();
     await expect(page.getByText("Product created.")).toBeVisible();
 
     // Smallest container holding this product's heading and its own Delete button.
     const card = page
       .locator("div")
       .filter({ has: page.getByRole("heading", { name, exact: true }) })
-      .filter({ has: page.getByRole("button", { name: "Delete Product" }) })
+      .filter({ has: page.getByRole("button", { name: "Delete product" }) })
       .last();
     page.once("dialog", (dialog) => dialog.accept());
-    await card.getByRole("button", { name: "Delete Product" }).click();
+    await card.getByRole("button", { name: "Delete product" }).click();
     // Regression: the card's form unmounted with the product and dropped this toast (ActionForm removesItself).
     await expect(page.getByRole("region", { name: "Notifications" }).getByText("Product deleted.")).toBeVisible();
     await expect(page.getByRole("heading", { name, exact: true })).toHaveCount(0);
@@ -174,7 +173,7 @@ test.describe("settings", () => {
     const form = page.locator("form").filter({ has: greeting });
     try {
       await greeting.fill(`Hello from ${id}`);
-      await form.getByRole("button", { name: "Save", exact: true }).click();
+      await form.getByRole("button", { name: "Save chatbot", exact: true }).click();
       await expect(page.getByText("Chatbot configuration updated.")).toBeVisible();
     } finally {
       await page.goto("/admin/settings");
@@ -183,7 +182,7 @@ test.describe("settings", () => {
       await page
         .locator("form")
         .filter({ has: page.getByLabel("Greeting", { exact: true }) })
-        .getByRole("button", { name: "Save", exact: true })
+        .getByRole("button", { name: "Save chatbot", exact: true })
         .click();
       await expect(page.getByText("Chatbot configuration updated.")).toBeVisible();
     }

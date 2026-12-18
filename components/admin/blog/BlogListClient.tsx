@@ -5,9 +5,11 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import ActionForm, { ConfirmSubmitButton, SubmitButton } from "@/components/admin/ui/ActionForm";
-import { badgeClass, badgeSuccessClass, buttonVariants, fieldClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import EmptyState from "@/components/admin/ui/EmptyState";
+import { badgeClass, badgeSuccessClass, badgeWarningClass, buttonVariants, fieldClass, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import type { ActionState } from "@/lib/actions/state";
 import { bulkArchivePostsAction, bulkDeletePostsAction, bulkPostStatusAction } from "@/lib/actions/blog";
+import { formatDateTime } from "@/lib/admin/format";
 import { useAdminBlogPosts, useInvalidateAdminBlogPosts } from "@/lib/admin/hooks/use-blog-posts";
 import {
   ADMIN_POST_STATUS_FILTERS,
@@ -28,6 +30,12 @@ const STATUS_LABEL: Record<AdminPostStatusFilter, string> = {
   SCHEDULED: "Scheduled",
   PUBLISHED: "Published",
   ARCHIVED: "Archived",
+};
+
+// Published is the "fine" state (mint), scheduled needs a look (amber), the rest is neutral ink.
+const STATUS_BADGE: Record<string, string> = {
+  PUBLISHED: badgeSuccessClass,
+  SCHEDULED: badgeWarningClass,
 };
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -166,7 +174,10 @@ export default function BlogListClient({ canPublish, canDelete }: { canPublish: 
       ) : null}
 
       {/* relative: the sr-only header is absolute; without it the scroller cannot clip it and the page widens. */}
-      <div className="relative overflow-x-auto" aria-busy={isFetching}>
+      {posts.length === 0 && !isFetching ? (
+        <EmptyState title="No posts match" description="Try another search or status." />
+      ) : (
+      <div className="relative overflow-x-auto rounded-2xl border border-border bg-card" aria-busy={isFetching}>
         <table className={cn(tableClass, isFetching && "opacity-70 transition-opacity")}>
           <thead>
             <tr className="border-b border-border">
@@ -184,9 +195,6 @@ export default function BlogListClient({ canPublish, canDelete }: { canPublish: 
               <th className={thClass}>Topic</th>
               <th className={thClass}>Status</th>
               <th className={thClass}>Updated</th>
-              <th className={thClass}>
-                <span className="sr-only">Actions</span>
-              </th>
             </tr>
           </thead>
           <tbody>
@@ -203,27 +211,22 @@ export default function BlogListClient({ canPublish, canDelete }: { canPublish: 
                   </td>
                 ) : null}
                 <td className={tdClass}>
-                  <Link href={`/admin/blog/${post.id}`} className="font-medium hover:underline">
+                  <Link href={`/admin/blog/${post.id}`} className={linkClass}>
                     {post.title}
                   </Link>
                   <div className="text-xs text-muted-foreground">/updates/{post.slug}</div>
                 </td>
                 <td className={tdClass}>{post.topic}</td>
                 <td className={tdClass}>
-                  <span className={post.status === "PUBLISHED" ? badgeSuccessClass : badgeClass}>{STATUS_LABEL[post.status]}</span>
+                  <span className={STATUS_BADGE[post.status] ?? badgeClass}>{STATUS_LABEL[post.status]}</span>
                 </td>
-                <td className={cn(tdClass, "text-sm text-muted-foreground")}>{new Date(post.updatedAt).toLocaleDateString()}</td>
-                <td className={tdClass}>
-                  <Link href={`/admin/blog/${post.id}`} className="text-sm text-primary hover:underline">
-                    Open
-                  </Link>
-                </td>
+                <td className={cn(tdClass, "text-sm text-muted-foreground tabular-nums")}>{formatDateTime(post.updatedAt)}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        {posts.length === 0 && !isFetching ? <p className="py-8 text-center text-sm text-muted-foreground">No posts match.</p> : null}
       </div>
+      )}
 
       {totalPages > 1 ? (
         <nav aria-label="Pagination" className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">

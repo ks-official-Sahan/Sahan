@@ -6,7 +6,8 @@ import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import { SiteMetadata } from "@/config/site";
 import ActionForm, { ConfirmSubmitButton } from "@/components/admin/ui/ActionForm";
-import { badgeClass } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { badgeClass, cardClass } from "@/components/admin/ui/styles";
 import { deletePostAction, updatePostAction } from "@/lib/actions/blog";
 import { listPostRevisions } from "@/lib/blog/revision-queries";
 
@@ -55,18 +56,24 @@ async function EditBlogPostPageContent({ params }: { params: Promise<{ id: strin
   const editorKey = revisions.find((revision) => revision.reason === "restore")?.id ?? "base";
 
   return (
-    <div className="mx-auto w-full max-w-[1800px] space-y-6">
+    <div className="w-full space-y-8">
       {post.status !== "DRAFT" && !canPublish ? (
-        <section aria-labelledby="post-readonly-title" className="space-y-4 rounded-lg border border-border p-6">
+        <div className="space-y-8">
+          <PageHeader
+            title={post.title}
+            back={{ href: "/admin/blog", label: "Blog" }}
+            meta={<span className={badgeClass}>{post.status.charAt(0) + post.status.slice(1).toLowerCase()}</span>}
+          />
           <p role="status" className="text-sm text-muted-foreground">
             This post is {post.status.toLowerCase()}. Your role can edit drafts only.
           </p>
-          <h1 id="post-readonly-title" className="text-2xl font-semibold">{post.title}</h1>
-          <article
-            className="post-content"
-            dangerouslySetInnerHTML={{ __html: sanitizeRich(post.contentHtml) }}
-          />
-        </section>
+          <div className={cardClass}>
+            <article
+              className="post-content"
+              dangerouslySetInnerHTML={{ __html: sanitizeRich(post.contentHtml) }}
+            />
+          </div>
+        </div>
       ) : (
       <BlogEditorForm
         key={editorKey}
@@ -84,7 +91,7 @@ async function EditBlogPostPageContent({ params }: { params: Promise<{ id: strin
             canPublish={canPublish}
             canDelete={canDelete}
           />
-        ) : <span className={badgeClass}>{post.status}</span>}
+        ) : <span className={badgeClass}>{post.status.charAt(0) + post.status.slice(1).toLowerCase()}</span>}
         historyPanel={
           <>
             <ShareLinkCard postId={post.id} />

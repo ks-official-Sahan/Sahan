@@ -69,7 +69,7 @@ export default function PostStatusControls({
 
       {canPublish ? (
         <details>
-          <summary className="cursor-pointer text-xs text-muted-foreground">Schedule for later</summary>
+          <summary className="admin-disclosure text-sm">Schedule for later</summary>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <label htmlFor="post-publish-at" className="sr-only">
               Publish at

@@ -2,7 +2,7 @@
 
 import ActionForm, { ConfirmSubmitButton, SubmitButton, useActionResult } from "@/components/admin/ui/ActionForm";
 import CopyField from "@/components/admin/ui/CopyField";
-import { fieldClass } from "@/components/admin/ui/styles";
+import { fieldClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import {
   createApiClientAction,
   deleteApiClientAction,
@@ -26,9 +26,9 @@ function Hidden({ id }: { id: string }) {
 export function CreateApiClientForm() {
   return (
     <ActionForm action={createApiClientAction} className="space-y-4">
-      <label className="grid gap-1 text-sm">
-        <span>Name</span>
-        <input name="name" required maxLength={80} placeholder="Developer site" className={fieldClass} />
+      <label className="block text-sm font-medium">
+        Name
+        <input name="name" required maxLength={80} placeholder="Developer site" className={`${fieldClass} mt-1.5 font-normal`} />
       </label>
       <SubmitButton pendingLabel="Creating...">Create client</SubmitButton>
       <SecretReveal />
@@ -92,21 +92,21 @@ export function GitHubFeedForm({
         </label>
       </fieldset>
 
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[36rem] text-left text-sm">
+      <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+        <table className={tableClass}>
           <caption className="sr-only">Repositories and how the feed shows them</caption>
-          <thead className="border-b border-border text-xs uppercase text-muted-foreground">
+          <thead className="border-b border-border bg-muted/40">
             <tr>
-              <th scope="col" className="py-2 pr-4 font-medium">Repository</th>
-              <th scope="col" className="py-2 pr-4 font-medium">Feature #</th>
-              <th scope="col" className="py-2 pr-4 font-medium">Hide</th>
-              <th scope="col" className="py-2 font-medium">Show (private)</th>
+              <th scope="col" className={thClass}>Repository</th>
+              <th scope="col" className={thClass}>Feature #</th>
+              <th scope="col" className={thClass}>Hide</th>
+              <th scope="col" className={thClass}>Show (private)</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-border">
             {rows.map((repo) => (
-              <tr key={repo.id} className="border-b border-border last:border-0">
-                <th scope="row" className="py-2 pr-4 font-normal">
+              <tr key={repo.id} className="hover:bg-muted/30">
+                <th scope="row" className={`${tdClass} font-normal`}>
                   <input type="hidden" name="known" value={repo.id} />
                   <span className="font-medium">{repo.name}</span>
                   <span className="ml-2 text-xs text-muted-foreground">
@@ -115,7 +115,7 @@ export function GitHubFeedForm({
                       .join(" · ")}
                   </span>
                 </th>
-                <td className="py-2 pr-4">
+                <td className={tdClass}>
                   <input
                     type="number"
                     name={`feature:${repo.id}`}
@@ -126,10 +126,10 @@ export function GitHubFeedForm({
                     className={`${fieldClass} w-20`}
                   />
                 </td>
-                <td className="py-2 pr-4">
+                <td className={tdClass}>
                   <input type="checkbox" name="hidden" value={repo.id} defaultChecked={repo.hidden} aria-label={`Hide ${repo.name}`} className="size-4 accent-primary" />
                 </td>
-                <td className="py-2">
+                <td className={tdClass}>
                   {repo.isPrivate ? (
                     <input
                       type="checkbox"
@@ -148,7 +148,7 @@ export function GitHubFeedForm({
           </tbody>
         </table>
       </div>
-      <SubmitButton pendingLabel="Saving...">Save feed settings</SubmitButton>
+      <SubmitButton variant="secondary" pendingLabel="Saving...">Save feed settings</SubmitButton>
     </ActionForm>
   );
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import ActionForm, { Field, SubmitButton } from "@/components/admin/ui/ActionForm";
+import { linkClass } from "@/components/admin/ui/styles";
 import { PasswordField } from "@/components/admin/ui/PasswordField";
 import {
   changePassword,
@@ -22,7 +23,7 @@ export function ProfileForm({ name, bio }: { name: string; bio: string }) {
     <ActionForm action={updateProfile} className="space-y-4">
       <Field label="Name" name="name" defaultValue={name} autoComplete="name" required maxLength={80} />
       <Field label="Bio" name="bio" defaultValue={bio} multiline maxLength={500} hint="Shown on posts you write. Optional." />
-      <SubmitButton pendingLabel="Saving...">Save profile</SubmitButton>
+      <SubmitButton variant="secondary" pendingLabel="Saving...">Save profile</SubmitButton>
     </ActionForm>
   );
 }
@@ -48,7 +49,7 @@ export function PasswordForm({ email, forced }: { email: string; forced: boolean
         hint="At least 12 characters, mixing three of: lower case, upper case, digits, symbols."
       />
       <PasswordField label="Repeat the new password" name="confirm" autoComplete="new-password" required maxLength={128} />
-      <SubmitButton pendingLabel="Changing...">Change password</SubmitButton>
+      <SubmitButton variant="secondary" pendingLabel="Changing...">Change password</SubmitButton>
     </ActionForm>
   );
 }
@@ -68,7 +69,7 @@ export function EmailChangeForm({ email }: { email: string }) {
         maxLength={128}
         hint="We email a confirmation link to the new address; nothing changes until you open it."
       />
-      <SubmitButton pendingLabel="Sending...">Send confirmation link</SubmitButton>
+      <SubmitButton variant="secondary" pendingLabel="Sending...">Send confirmation link</SubmitButton>
     </ActionForm>
   );
 }
@@ -95,7 +96,7 @@ export function MfaFlow({ enabled, email }: { enabled: boolean; email: string })
         }}
       >
         <PasswordField label="Your password" name="password" autoComplete="current-password" required maxLength={128} />
-        <SubmitButton variant={enabled ? "danger" : "primary"} pendingLabel="Sending code...">
+        <SubmitButton variant={enabled ? "danger" : "secondary"} pendingLabel="Sending code...">
           {enabled ? "Email me a code to turn it off" : "Email me a code to turn it on"}
         </SubmitButton>
       </ActionForm>
@@ -118,13 +119,13 @@ export function MfaFlow({ enabled, email }: { enabled: boolean; email: string })
         autoFocus
       />
       <div className="flex items-center gap-3">
-        <SubmitButton variant={enabled ? "danger" : "primary"} pendingLabel="Checking...">
+        <SubmitButton variant={enabled ? "danger" : "secondary"} pendingLabel="Checking...">
           {enabled ? "Turn off two-factor" : "Turn on two-factor"}
         </SubmitButton>
         <button
           type="button"
           onClick={() => setChallengeId(null)}
-          className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={linkClass}
         >
           Start over
         </button>

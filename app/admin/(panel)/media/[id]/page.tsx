@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Alert, Badge, Card, CardSection, Container, Grid, GridCol, Group, List, ListItem, Stack, Text } from "@mantine/core";
+import { Suspense, type ReactNode } from "react";
 
-import Icon from "@/components/icons/Icon";
-import { buttonVariants } from "@/components/ui/button";
 import MediaDetailsForm from "@/components/admin/media/MediaDetailsForm";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { badgeClass, cardClass } from "@/components/admin/ui/styles";
+import { formatDateTime } from "@/lib/admin/format";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
-import { Suspense } from "react";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
@@ -27,74 +26,87 @@ async function MediaDetailPageContent({ params }: { params: Promise<{ id: string
   const canEdit = hasPermission(user, "uploadMedia");
   const canDelete = asset.usages.length === 0 && hasPermission(user, "deleteMedia");
 
+  const facts: Array<[string, ReactNode]> = [
+    ["Kind", <span key="kind" className={badgeClass}>{asset.kind}</span>],
+    ["Folder", asset.folder],
+    ["Size", `${(asset.sizeBytes / 1024 / 1024).toFixed(2)} MB`],
+    ...(asset.width && asset.height ? [["Dimensions", `${asset.width} × ${asset.height}`] as [string, ReactNode]] : []),
+    ["Provider", asset.provider],
+    ["Created", formatDateTime(asset.createdAt)],
+  ];
+
   return (
-    <Container>
-      <Group mb="lg">
-        {/* A plain Link: Mantine's polymorphic `component={Link}` passes a function to a
-            client component from this server page, which throws at render. */}
-        <Link href="/admin/media" className={buttonVariants({ variant: "outline" })}>
-          <Icon name="arrow-narrow-left" className="size-4" />
-          Back
-        </Link>
-        <Text component="h1" size="lg" fw={700}>{asset.title || asset.publicId || "Media"}</Text>
-      </Group>
+    <div className="space-y-8">
+      <PageHeader
+        title={asset.title || asset.publicId || "Media"}
+        back={{ href: "/admin/media", label: "Media" }}
+      />
 
-      <Grid>
-        <GridCol span={{ base: 12, md: 8 }}>
-          <Stack gap="lg">
-            {asset.kind === "IMAGE" && asset.url ? (
-              <Card withBorder>
-                <CardSection>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- admin preview of a Cloudinary/LOCAL asset */}
-                  <img src={asset.url} alt={asset.alt || asset.title || asset.publicId || "Uploaded image"} style={{ maxWidth: "100%", maxHeight: 400 }} />
-                </CardSection>
-              </Card>
-            ) : null}
-
-            <Card withBorder>
-              <MediaDetailsForm
-                mediaId={asset.id}
-                kind={asset.kind}
-                initialAlt={asset.alt || ""}
-                initialTitle={asset.title || ""}
-                initialTags={asset.tags}
-                canEdit={canEdit}
-                canDelete={canDelete}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="space-y-6">
+          {asset.kind === "IMAGE" && asset.url ? (
+            <div className={`${cardClass} overflow-hidden p-0`}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- admin preview of a Cloudinary/LOCAL asset */}
+              <img
+                src={asset.url}
+                alt={asset.alt || asset.title || asset.publicId || "Uploaded image"}
+                className="max-h-[28rem] w-full bg-muted/40 object-contain"
               />
-            </Card>
-          </Stack>
-        </GridCol>
+            </div>
+          ) : null}
 
-        <GridCol span={{ base: 12, md: 4 }}>
-          <Stack gap="lg">
-            {asset.usages.length > 0 ? (
-              <Alert icon={<Icon name="triangle-alert" className="size-4" />} color="yellow" title="In use">
-                This media is referenced in {asset.usages.length} place{asset.usages.length === 1 ? "" : "s"}; remove those references before deleting it.
-                <List size="sm" mt="xs">
-                  {asset.usages.slice(0, 5).map((usage) => (
-                    <ListItem key={usage.id}>{usage.entityType} ({usage.field})</ListItem>
-                  ))}
-                  {asset.usages.length > 5 ? <ListItem>{asset.usages.length - 5} more</ListItem> : null}
-                </List>
-              </Alert>
-            ) : null}
+          <section className={cardClass} aria-labelledby="media-facts-heading">
+            <h2 id="media-facts-heading" className="text-base font-semibold">
+              Details
+            </h2>
+            <dl className="mt-4 divide-y divide-border text-sm">
+              {facts.map(([label, value]) => (
+                <div key={label} className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="min-w-0 truncate text-right tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        </div>
 
-            <Card withBorder>
-              <Stack gap="xs">
-                <Group justify="space-between"><Text size="sm" fw={600}>Kind</Text><Badge>{asset.kind}</Badge></Group>
-                <Group justify="space-between"><Text size="sm" fw={600}>Folder</Text><Badge variant="light">{asset.folder}</Badge></Group>
-                <Group justify="space-between"><Text size="sm" fw={600}>Size</Text><Text size="sm">{(asset.sizeBytes / 1024 / 1024).toFixed(2)} MB</Text></Group>
-                {asset.width && asset.height ? (
-                  <Group justify="space-between"><Text size="sm" fw={600}>Dimensions</Text><Text size="sm">{asset.width} × {asset.height}</Text></Group>
-                ) : null}
-                <Group justify="space-between"><Text size="sm" fw={600}>Provider</Text><Text size="sm">{asset.provider}</Text></Group>
-                <Text size="xs" c="dimmed">Created {asset.createdAt.toLocaleDateString()} {asset.createdAt.toLocaleTimeString()}</Text>
-              </Stack>
-            </Card>
-          </Stack>
-        </GridCol>
-      </Grid>
-    </Container>
+        <div className="space-y-6">
+          {asset.usages.length > 0 ? (
+            <div role="status" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+              <p className="font-semibold">In use</p>
+              <p className="mt-1">
+                This media is referenced in {asset.usages.length} place{asset.usages.length === 1 ? "" : "s"}; remove those
+                references before deleting it.
+              </p>
+              <p className="mt-3 font-semibold">Used by</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                {asset.usages.slice(0, 5).map((usage) => (
+                  <li key={usage.id}>
+                    {usage.entityType} ({usage.field})
+                  </li>
+                ))}
+                {asset.usages.length > 5 ? <li>{asset.usages.length - 5} more</li> : null}
+              </ul>
+            </div>
+          ) : null}
+
+          <section className={cardClass} aria-labelledby="media-edit-heading">
+            <h2 id="media-edit-heading" className="mb-5 text-base font-semibold">
+              Edit details
+            </h2>
+            <MediaDetailsForm
+              mediaId={asset.id}
+              kind={asset.kind}
+              initialAlt={asset.alt || ""}
+              initialTitle={asset.title || ""}
+              initialTags={asset.tags}
+              canEdit={canEdit}
+              canDelete={canDelete}
+            />
+          </section>
+        </div>
+      </div>
+    </div>
   );
 }
 

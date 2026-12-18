@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import ActionForm, { ConfirmSubmitButton } from "@/components/admin/ui/ActionForm";
-import { badgeClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { endSessions } from "@/lib/actions/sessions";
 import type { ActionState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
@@ -60,12 +60,12 @@ export default function SessionsTable({ rows, viewKey, mayRevoke }: { rows: Sess
         <div
           role="region"
           aria-label="Bulk actions"
-          className="sticky top-16 z-20 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-background/95 p-3 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85"
+          className="sticky top-16 z-20 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-background p-3 shadow-sm"
         >
           <span className="text-sm font-medium" aria-live="polite">
             {count} selected
           </span>
-          <button type="button" onClick={() => setSelected(new Set())} className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+          <button type="button" onClick={() => setSelected(new Set())} className={linkClass}>
             Clear
           </button>
           <ActionForm action={endSessions} onResult={afterBulk} showMessage={false} className="ml-auto">

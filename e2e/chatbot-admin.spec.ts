@@ -11,7 +11,7 @@ function uniqueId() {
 
 test("the chatbot hub links to conversations, and hides training from SUPER_ADMIN", async ({ page }) => {
   await page.goto("/admin/chatbot");
-  await expect(page.getByRole("heading", { name: "Chatbot Management" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Chatbot", exact: true })).toBeVisible();
   // SUPER_ADMIN lacks manageChatbotTraining (lib/auth/kit-config.ts SUPER_ADMIN_EXCLUDED).
   await expect(page.getByRole("link", { name: "Manage Training Data" })).toHaveCount(0);
 

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import EmptyState from "@/components/admin/ui/EmptyState";
-import { buttonVariants, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { buttonVariants, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { Suspense } from "react";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
@@ -16,31 +17,28 @@ async function SkillsPageContent() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-8">
-      <Link href="/admin/works" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Back to Works
-      </Link>
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Skills</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Manage skill groups and the skills inside them</p>
-        </div>
-        <Link href="/admin/works/skills/create" className={buttonVariants.primary}>
-          New Skill Group
-        </Link>
-      </div>
+      <PageHeader
+        back={{ href: "/admin/works", label: "Works" }}
+        title="Skills"
+        actions={
+          <Link href="/admin/works/skills/create" className={buttonVariants.primary}>
+            New skill group
+          </Link>
+        }
+      />
 
       {groups.length === 0 ? (
         <EmptyState
           title="No skill groups yet"
           description="Create a group, then add skills to it."
           action={
-            <Link href="/admin/works/skills/create" className={buttonVariants.primary}>
+            <Link href="/admin/works/skills/create" className={buttonVariants.secondary}>
               Create your first group
             </Link>
           }
         />
       ) : (
-        <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
+        <div className="relative overflow-x-auto rounded-2xl border border-border bg-card">
           <table className={tableClass}>
             <thead className="border-b border-border bg-muted/40">
               <tr>
@@ -71,10 +69,7 @@ async function SkillsPageContent() {
                     {group.skills.filter((skill) => skill.published).length} / {group.skills.length}
                   </td>
                   <td className={`${tdClass} text-right`}>
-                    <Link
-                      href={`/admin/works/skills/${group.id}`}
-                      className="text-sm font-medium text-primary hover:underline"
-                    >
+                    <Link href={`/admin/works/skills/${group.id}`} className={buttonVariants.small}>
                       Edit
                     </Link>
                   </td>

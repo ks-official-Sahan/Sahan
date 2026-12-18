@@ -27,7 +27,7 @@ export default function FeaturesForm({ value, canToggleChatbot }: { value: Featu
         />
         Enable &quot;read more&quot; expansion on long content
       </label>
-      <SubmitButton pendingLabel="Saving...">Save</SubmitButton>
+      <SubmitButton variant="secondary" pendingLabel="Saving...">Save feature flags</SubmitButton>
     </ActionForm>
   );
 }

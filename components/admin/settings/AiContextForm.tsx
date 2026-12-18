@@ -36,7 +36,7 @@ export default function AiContextForm({ value }: { value: AiContext }) {
       <p className="text-xs text-muted-foreground">
         Added after each prompt&apos;s own rules, which always win. Never paste secrets or keys here: the models see this text.
       </p>
-      <SubmitButton pendingLabel="Saving...">Save</SubmitButton>
+      <SubmitButton variant="secondary" pendingLabel="Saving...">Save AI context</SubmitButton>
     </ActionForm>
   );
 }

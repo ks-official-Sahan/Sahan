@@ -57,7 +57,7 @@ function ToggleGroup<T extends string>({
           onClick={() => onChange(option.value)}
           className={cn(
             "flex h-7 items-center gap-1.5 rounded px-2 text-xs font-medium transition-colors",
-            value === option.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+            value === option.value ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
           )}
         >
           {option.icon}

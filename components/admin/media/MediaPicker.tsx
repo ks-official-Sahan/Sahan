@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { Alert, Button, Group, Image, Modal, SimpleGrid, Stack, Text, TextInput } from "@mantine/core";
+import { Modal, Stack, TextInput } from "@mantine/core";
 
 import { MEDIA_CONFIG } from "@sahan-sac/media-kit/config";
 import { uploadToMediaLibrary } from "@sahan-sac/media-kit/upload-client";
@@ -132,19 +132,21 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
         centered
       >
         <Stack gap="md">
-          {error ? <Alert color="red" icon={<Icon lucideIconName="AlertCircle" className="size-[18px]" />} role="alert">{error}</Alert> : null}
+          {error ? (
+            <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              {error}
+            </div>
+          ) : null}
 
           {uploadOnly ? null : (
-            <Group>
-              <Button.Group aria-label="Media source">
-                <Button type="button" aria-pressed={mode === "browse"} variant={mode === "browse" ? "filled" : "light"} onClick={() => setMode("browse")}>
-                  Browse
-                </Button>
-                <Button type="button" aria-pressed={mode === "upload"} variant={mode === "upload" ? "filled" : "light"} onClick={() => setMode("upload")}>
-                  Upload
-                </Button>
-              </Button.Group>
-            </Group>
+            <div role="group" aria-label="Media source" className="flex gap-2">
+              <button type="button" aria-pressed={mode === "browse"} className={cn(buttonVariants.small, mode === "browse" && "bg-muted")} onClick={() => setMode("browse")}>
+                Browse
+              </button>
+              <button type="button" aria-pressed={mode === "upload"} className={cn(buttonVariants.small, mode === "upload" && "bg-muted")} onClick={() => setMode("upload")}>
+                Upload
+              </button>
+            </div>
           )}
 
           {altRequired ? (
@@ -173,9 +175,9 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
                   setAlt("");
                 }}
               />
-              {loading ? <Text role="status" aria-live="polite" size="sm">Loading media…</Text> : null}
-              {!loading && items.length === 0 ? <Text size="sm" c="dimmed">No media matches this search.</Text> : null}
-              <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
+              {loading ? <p role="status" aria-live="polite" className="text-sm text-muted-foreground">Loading media…</p> : null}
+              {!loading && items.length === 0 ? <p className="text-sm text-muted-foreground">No media matches this search.</p> : null}
+              <div className="grid grid-cols-2 gap-3 s640:grid-cols-3">
                 {items.map((item) => (
                   <button
                     key={item.mediaId}
@@ -186,25 +188,34 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
                       setError(null);
                     }}
                     aria-pressed={selected?.mediaId === item.mediaId}
-                    className="rounded-md border border-border p-2 text-left aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-primary/40"
+                    className="overflow-hidden rounded-xl border border-border bg-card p-2 text-left transition-colors duration-150 hover:bg-muted/40 aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-primary/40"
                   >
                     {item.kind === "IMAGE" ? (
-                      <Image src={item.src} alt="" h={92} fit="cover" radius="sm" />
+                      // eslint-disable-next-line @next/next/no-img-element -- admin thumbnail of a Cloudinary/LOCAL asset
+                      <img src={item.src} alt="" loading="lazy" className="h-[92px] w-full rounded-md object-cover" />
                     ) : (
-                      <span className="flex h-[92px] items-center justify-center rounded bg-muted/50">
+                      <span className="flex h-[92px] items-center justify-center rounded-md bg-muted/50">
                         <Icon name="file-description" className="size-7" />
                       </span>
                     )}
-                    <Text size="xs" fw={500} mt="xs" lineClamp={1}>{item.title || item.mediaId}</Text>
-                    <Text size="xs" c="dimmed" lineClamp={1}>{item.folder}</Text>
+                    <span className="mt-2 block truncate text-sm font-medium">{item.title || item.mediaId}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{item.folder}</span>
                   </button>
                 ))}
-              </SimpleGrid>
-              {nextCursor ? <Button type="button" variant="light" onClick={() => void loadMore()} loading={loadingMore}>Load more</Button> : null}
+              </div>
+              {nextCursor ? (
+                <div className="flex justify-center">
+                  <button type="button" className={buttonVariants.small} onClick={() => void loadMore()} disabled={loadingMore}>
+                    {loadingMore ? "Loading..." : "Load more"}
+                  </button>
+                </div>
+              ) : null}
               {selected ? (
-                <Button type="button" onClick={() => choose(selected)} disabled={altRequired && !alt.trim()}>
-                  Use selected {kind.toLowerCase()}
-                </Button>
+                <div>
+                  <button type="button" className={buttonVariants.primary} onClick={() => choose(selected)} disabled={altRequired && !alt.trim()}>
+                    Use selected {kind.toLowerCase()}
+                  </button>
+                </div>
               ) : null}
             </>
           ) : (
@@ -217,8 +228,8 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
                 disabled={uploading}
                 aria-label={`Upload ${kind.toLowerCase()}`}
               />
-              <Text size="xs" c="dimmed">Formats: {formats.join(", ")} • Max {maxSizeMB} MB</Text>
-              {uploading ? <Text role="status" aria-live="polite" size="sm">Uploading…</Text> : null}
+              <p className="text-xs text-muted-foreground">Formats: {formats.join(", ")} • Max {maxSizeMB} MB</p>
+              {uploading ? <p role="status" aria-live="polite" className="text-sm">Uploading…</p> : null}
             </>
           )}
         </Stack>

@@ -47,6 +47,7 @@ const EMPTY_PROJECT: EditableProject = {
   links: [],
 };
 
+const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 const CATEGORIES: ProjectCategory[] = ["product", "freelance", "contract", "internship", "internal"];
 const STATUSES: ProjectStatus[] = ["live", "demo", "upcoming", "unpublished", "offline", "private"];
 
@@ -73,12 +74,15 @@ export default function ProjectForm({
     // sidePanel holds its own forms (publish, delete), so it sits outside this
     // one: a nested <form> is dropped by the HTML parser and its buttons would
     // submit the update instead. `contents` keeps both in the same grid.
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+    // Explicit rows on lg: the fields span all three; the image card, save card and
+    // side panel stack in the right column, and the last 1fr row takes the slack so no
+    // card is stretched to match the long left column.
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_auto_1fr]">
       <ActionForm action={action} className="contents">
         {project?.id ? <input type="hidden" name="id" defaultValue={project.id} /> : null}
         {project?.updatedAt ? <VersionField value={project.updatedAt} /> : null}
 
-        <div className="space-y-6 lg:row-span-2">
+        <div className="space-y-6 lg:col-start-1 lg:row-span-3 lg:row-start-1">
           <div className={cn(cardClass, "space-y-4")}>
             <div className="grid grid-cols-1 gap-4 s768:grid-cols-2">
               <Field label="Title" name="title" required defaultValue={initial.title} />
@@ -124,7 +128,7 @@ export default function ProjectForm({
                 <select id="project-category" name="category" defaultValue={initial.category} className={cn(fieldClass, "mt-1.5")}>
                   {CATEGORIES.map((value) => (
                     <option key={value} value={value}>
-                      {value}
+                      {capitalize(value)}
                     </option>
                   ))}
                 </select>
@@ -136,7 +140,7 @@ export default function ProjectForm({
                 <select id="project-status" name="status" defaultValue={initial.status} className={cn(fieldClass, "mt-1.5")}>
                   {STATUSES.map((value) => (
                     <option key={value} value={value}>
-                      {value}
+                      {capitalize(value)}
                     </option>
                   ))}
                 </select>
@@ -162,20 +166,17 @@ export default function ProjectForm({
           </div>
         </div>
 
-        <div className="space-y-6">
-          <div className={cardClass}>
-            <ProjectImageField name="image" image={image} onChange={setImage} />
-          </div>
+        <div className={cn(cardClass, "lg:col-start-2 lg:row-start-1")}>
+          <ProjectImageField name="image" image={image} onChange={setImage} />
+        </div>
 
-
-          <div className={cardClass}>
-            <SubmitButton pendingLabel="Saving…" className="w-full">
-              {isEdit ? "Save changes" : "Create project"}
-            </SubmitButton>
-          </div>
+        <div className={cn(cardClass, "lg:col-start-2 lg:row-start-2")}>
+          <SubmitButton pendingLabel="Saving…" className="w-full">
+            {isEdit ? "Save changes" : "Create project"}
+          </SubmitButton>
         </div>
       </ActionForm>
-      {sidePanel ? <div className="space-y-6 lg:col-start-2">{sidePanel}</div> : null}
+      {sidePanel ? <div className="space-y-6 lg:col-start-2 lg:row-start-3">{sidePanel}</div> : null}
     </div>
   );
 }

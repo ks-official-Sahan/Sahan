@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import ActionForm, { ConfirmSubmitButton, SubmitButton } from "@/components/admin/ui/ActionForm";
 import ExperienceForm, { type EditableExperience } from "@/components/admin/works/ExperienceForm";
-import { badgeClass, buttonVariants, cardClass } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { badgeClass, badgeSuccessClass, cardClass } from "@/components/admin/ui/styles";
 import {
   deleteExperienceAction,
   publishExperienceAction,
@@ -64,10 +64,10 @@ async function EditExperiencePageContent({ params }: { params: Promise<{ id: str
           <SubmitButton variant="secondary" pendingLabel="Working…">
             {experience.published ? "Unpublish" : "Publish"}
           </SubmitButton>
-          <span className={badgeClass}>{experience.published ? "Published" : "Draft"}</span>
+          <span className={experience.published ? badgeSuccessClass : badgeClass}>{experience.published ? "Published" : "Draft"}</span>
         </ActionForm>
       ) : (
-        <span className={badgeClass}>{experience.published ? "Published" : "Draft"}</span>
+        <span className={experience.published ? badgeSuccessClass : badgeClass}>{experience.published ? "Published" : "Draft"}</span>
       )}
 
       {canPublish ? (
@@ -88,15 +88,11 @@ async function EditExperiencePageContent({ params }: { params: Promise<{ id: str
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{experience.company}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{experience.role}</p>
-        </div>
-        <Link href="/admin/works/experience" className={buttonVariants.secondary}>
-          Back to Experience
-        </Link>
-      </div>
+      <PageHeader
+        back={{ href: "/admin/works/experience", label: "Experience" }}
+        title={experience.company}
+        description={experience.role}
+      />
 
       <ExperienceForm action={update} experience={editable} sidePanel={sidePanel} />
     </div>

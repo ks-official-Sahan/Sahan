@@ -6,7 +6,8 @@ import { publishExperienceAction, reorderExperienceAction } from "@/lib/actions/
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import EmptyState from "@/components/admin/ui/EmptyState";
-import { badgeClass, buttonVariants, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { badgeClass, badgeSuccessClass, buttonVariants, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { Suspense } from "react";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
@@ -20,25 +21,22 @@ async function ExperiencePageContent() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-8">
-      <Link href="/admin/works" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Back to Works
-      </Link>
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Experience</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Manage work history and experience entries</p>
-        </div>
-        <Link href="/admin/works/experience/new" className={buttonVariants.primary}>
-          Add Experience
-        </Link>
-      </div>
+      <PageHeader
+        back={{ href: "/admin/works", label: "Works" }}
+        title="Experience"
+        actions={
+          <Link href="/admin/works/experience/new" className={buttonVariants.primary}>
+            Add experience
+          </Link>
+        }
+      />
 
       {experiences.length === 0 ? (
         <EmptyState
           title="No experience entries yet"
           description="Create your first work history entry."
           action={
-            <Link href="/admin/works/experience/new" className={buttonVariants.primary}>
+            <Link href="/admin/works/experience/new" className={buttonVariants.secondary}>
               Create your first entry
             </Link>
           }
@@ -74,22 +72,27 @@ async function ExperiencePageContent() {
             <tbody className="divide-y divide-border">
               {experiences.map((exp, index) => (
                 <tr key={exp.id} className="hover:bg-muted/40">
-                  <td className={`${tdClass} font-medium`}>{exp.company}</td>
+                  <td className={tdClass}>
+                    <Link href={`/admin/works/experience/${exp.id}`} className={linkClass}>
+                      {exp.company}
+                    </Link>
+                  </td>
                   <td className={tdClass}>{exp.role}</td>
                   <td className={`${tdClass} text-muted-foreground`}>{exp.period}</td>
                   <td className={`${tdClass} capitalize`}>{exp.type}</td>
                   <td className={tdClass}>
-                    {canPublish ? (
-                      <ActionForm action={publishExperienceAction} showMessage={false}>
-                        <input type="hidden" name="id" value={exp.id} />
-                        <input type="hidden" name="publish" value={exp.published ? "false" : "true"} />
-                        <SubmitButton variant="small" pendingLabel="…">
-                          {exp.published ? "Published" : "Draft"}
-                        </SubmitButton>
-                      </ActionForm>
-                    ) : (
-                      <span className={badgeClass}>{exp.published ? "Published" : "Draft"}</span>
-                    )}
+                    <div className="flex items-center gap-2 whitespace-nowrap">
+                      <span className={exp.published ? badgeSuccessClass : badgeClass}>{exp.published ? "Published" : "Draft"}</span>
+                      {canPublish ? (
+                        <ActionForm action={publishExperienceAction} showMessage={false}>
+                          <input type="hidden" name="id" value={exp.id} />
+                          <input type="hidden" name="publish" value={exp.published ? "false" : "true"} />
+                          <SubmitButton variant="small" pendingLabel="…">
+                            {exp.published ? "Unpublish" : "Publish"}
+                          </SubmitButton>
+                        </ActionForm>
+                      ) : null}
+                    </div>
                   </td>
                   <td className={tdClass}>
                     {canPublish ? (
@@ -126,10 +129,7 @@ async function ExperiencePageContent() {
                     ) : null}
                   </td>
                   <td className={`${tdClass} text-right`}>
-                    <Link
-                      href={`/admin/works/experience/${exp.id}`}
-                      className="text-sm font-medium text-primary hover:underline"
-                    >
+                    <Link href={`/admin/works/experience/${exp.id}`} className={buttonVariants.small}>
                       Edit
                     </Link>
                   </td>

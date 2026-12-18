@@ -24,21 +24,21 @@ function SecretReveal() {
 export function CreateWebhookForm() {
   return (
     <ActionForm action={createWebhookAction} className="space-y-4">
-      <label className="grid gap-1 text-sm">
-        <span>Endpoint URL</span>
-        <input name="url" type="url" required inputMode="url" placeholder="https://example.com/api/sahan-webhook" className={fieldClass} />
+      <label className="block text-sm font-medium">
+        Endpoint URL
+        <input name="url" type="url" required inputMode="url" placeholder="https://example.com/api/sahan-webhook" className={`${fieldClass} mt-1.5 font-normal`} />
       </label>
-      <label className="grid gap-1 text-sm">
-        <span>Description (optional)</span>
-        <input name="description" maxLength={200} className={fieldClass} />
+      <label className="block text-sm font-medium">
+        Description (optional)
+        <input name="description" maxLength={200} className={`${fieldClass} mt-1.5 font-normal`} />
       </label>
       <fieldset className="space-y-2 text-sm">
-        <legend className="mb-1">Events (leave all off to receive every event)</legend>
+        <legend className="mb-1 font-medium">Events (leave all off to receive every event)</legend>
         {WEBHOOK_EVENTS.map((event) => (
           <label key={event} className="flex items-start gap-2">
             <input type="checkbox" name="events" value={event} className="mt-0.5 size-4 accent-primary" />
             <span>
-              <code>{event}</code>: {WEBHOOK_EVENT_LABEL[event]}
+              <code className="font-mono text-xs">{event}</code>: {WEBHOOK_EVENT_LABEL[event]}
             </span>
           </label>
         ))}

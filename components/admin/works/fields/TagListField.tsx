@@ -81,7 +81,7 @@ export default function TagListField({
             aria-describedby={hint ? `${inputId}-hint` : undefined}
           />
         )}
-        <button type="button" onClick={commit} disabled={!draft.trim()} className={buttonVariants.secondary}>
+        <button type="button" onClick={commit} disabled={!draft.trim()} className={cn(buttonVariants.small, "h-11")}>
           Add
         </button>
       </div>

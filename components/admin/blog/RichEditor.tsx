@@ -105,7 +105,7 @@ export default function RichEditor({ value, onChange, className }: RichEditorPro
   };
 
   const buttonClass = (active: boolean) =>
-    `rounded border px-2 py-1 text-xs font-medium ${active ? "border-primary bg-primary/10" : "border-input bg-background hover:bg-muted"}`;
+    `inline-flex h-9 min-w-9 items-center justify-center rounded-md border border-input px-2 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "bg-muted text-foreground" : "bg-background text-foreground hover:bg-muted"}`;
 
   return (
     <div className="space-y-2">

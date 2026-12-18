@@ -20,7 +20,7 @@ function state(status: IntegrationStatus) {
   if (status.reachable === null && status.check) return { label: "Configured", icon: "CircleHelp" as const, tone: "text-muted-foreground" };
   if (status.reachable === null) return { label: "Configured, not checked", icon: "CircleHelp" as const, tone: "text-muted-foreground" };
   if (status.reachable) return { label: "Reachable", icon: "CheckCircle2" as const, tone: "text-success" };
-  return { label: "Unreachable", icon: "XCircle" as const, tone: "text-red-700 dark:text-red-400" };
+  return { label: "Unreachable", icon: "XCircle" as const, tone: "text-destructive" };
 }
 
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
@@ -36,13 +36,13 @@ export default function IntegrationHealthPanel({ statuses }: { statuses: Integra
       <p className="text-xs text-muted-foreground" aria-live="polite">
         {statuses.filter((status) => status.configured).length} of {statuses.length} configured
         {problems > 0 ? (
-          <span className="font-medium text-red-700 dark:text-red-400">, {problems} unreachable</span>
+          <span className="font-medium text-destructive">, {problems} unreachable</span>
         ) : null}
         . Results are cached for a minute. AI providers are checked only when you press Check, which spends a few tokens.
       </p>
       {groups.map(({ group, items }) => (
         <section key={group} aria-labelledby={`health-${group}`}>
-          <h3 id={`health-${group}`} className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <h3 id={`health-${group}`} className="mb-2 text-xs font-medium text-muted-foreground">
             {group}
           </h3>
           <ul className="divide-y divide-border rounded-md border border-border">

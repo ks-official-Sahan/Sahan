@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import EmptyState from "@/components/admin/ui/EmptyState";
-import { badgeClass, buttonVariants, fieldClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { badgeClass, buttonVariants, fieldClass, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { auditQueryString, parseAuditFilters } from "@/lib/admin/audit-filters";
 import { auditActionNames, auditScope, queryAudit } from "@/lib/admin/audit-query";
 import { diffValues } from "@/lib/admin/diff";
@@ -20,7 +21,7 @@ function Diff({ before, after, meta }: { before: unknown; after: unknown; meta: 
 
   return (
     <details className="text-xs">
-      <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+      <summary className="admin-disclosure text-sm">
         {rows.length > 0 ? `${rows.length} ${rows.length === 1 ? "change" : "changes"}` : "Details"}
       </summary>
       <div className="mt-2 space-y-2">
@@ -28,16 +29,16 @@ function Diff({ before, after, meta }: { before: unknown; after: unknown; meta: 
           <table className="w-full text-left">
             <thead>
               <tr className="text-muted-foreground">
-                <th scope="col" className="pr-3 font-medium">Field</th>
-                <th scope="col" className="pr-3 font-medium">Before</th>
-                <th scope="col" className="font-medium">After</th>
+                <th scope="col" className={`${thClass} pl-0`}>Field</th>
+                <th scope="col" className={thClass}>Before</th>
+                <th scope="col" className={thClass}>After</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={row.path} className="border-t border-border">
                   <th scope="row" className="py-1 pr-3 font-mono font-normal">{row.path}</th>
-                  <td className="py-1 pr-3 font-mono text-red-700 dark:text-red-400">
+                  <td className="py-1 pr-3 font-mono text-destructive">
                     {row.kind === "added" ? "" : row.before}
                   </td>
                   <td className="py-1 font-mono text-success">
@@ -72,29 +73,26 @@ async function AuditPageContent({
   const filtered = Object.keys(filters).length > 0;
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Audit log</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Who did what, and when. Rows are never edited. Passwords, tokens and codes are removed before a row is
-            written.
-          </p>
-        </div>
-        {mayExport ? (
-          <a href={`/api/admin/export/audit${auditQueryString(filters)}`} className={buttonVariants.secondary} download>
-            Export CSV
-          </a>
-        ) : null}
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title="Audit log"
+        description="Who did what, and when. Rows are never edited. Passwords, tokens and codes are removed before a row is written."
+        actions={
+          mayExport ? (
+            <a href={`/api/admin/export/audit${auditQueryString(filters)}`} className={buttonVariants.secondary} download>
+              Export CSV
+            </a>
+          ) : null
+        }
+      />
 
-      <form method="get" className="grid gap-3 rounded-lg border border-border bg-card p-4 s640:grid-cols-2 lg:grid-cols-5">
-        <div>
-          <label htmlFor="actor" className="text-xs font-medium">Actor email</label>
-          <input id="actor" name="actor" defaultValue={filters.actor} maxLength={254} className={`${fieldClass} mt-1`} />
+      <form method="get" className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-4">
+        <div className="min-w-44 flex-1">
+          <label htmlFor="actor" className="text-sm font-medium">Actor email</label>
+          <input id="actor" name="actor" defaultValue={filters.actor} maxLength={254} className={`${fieldClass} mt-1.5`} />
         </div>
-        <div>
-          <label htmlFor="action" className="text-xs font-medium">Action</label>
+        <div className="min-w-44 flex-1">
+          <label htmlFor="action" className="text-sm font-medium">Action</label>
           <input
             id="action"
             name="action"
@@ -102,7 +100,7 @@ async function AuditPageContent({
             defaultValue={filters.action}
             maxLength={100}
             placeholder="auth.* or user.created"
-            className={`${fieldClass} mt-1`}
+            className={`${fieldClass} mt-1.5`}
           />
           <datalist id="audit-actions">
             {actions.map((name) => (
@@ -110,27 +108,27 @@ async function AuditPageContent({
             ))}
           </datalist>
         </div>
-        <div>
-          <label htmlFor="from" className="text-xs font-medium">From</label>
+        <div className="min-w-44 flex-1">
+          <label htmlFor="from" className="text-sm font-medium">From</label>
           <input
             id="from"
             name="from"
             type="date"
             defaultValue={filters.from?.toISOString().slice(0, 10)}
-            className={`${fieldClass} mt-1`}
+            className={`${fieldClass} mt-1.5`}
           />
         </div>
-        <div>
-          <label htmlFor="to" className="text-xs font-medium">To</label>
+        <div className="min-w-44 flex-1">
+          <label htmlFor="to" className="text-sm font-medium">To</label>
           <input
             id="to"
             name="to"
             type="date"
             defaultValue={filters.to?.toISOString().slice(0, 10)}
-            className={`${fieldClass} mt-1`}
+            className={`${fieldClass} mt-1.5`}
           />
         </div>
-        <div className="flex items-end gap-2">
+        <div className="flex flex-wrap items-end gap-2">
           <button type="submit" className={buttonVariants.primary}>Filter</button>
           {filtered ? (
             <Link href="/admin/audit" className={buttonVariants.secondary}>Clear</Link>
@@ -184,11 +182,11 @@ async function AuditPageContent({
         </div>
       )}
 
-      <nav aria-label="Pages" className="flex items-center justify-between text-sm">
+      <nav aria-label="Pages" className="flex items-center justify-between gap-3 text-sm">
         {cursor ? (
           <Link
             href={`/admin/audit${auditQueryString(filters)}`}
-            className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            className={linkClass}
           >
             Back to newest
           </Link>
@@ -198,7 +196,7 @@ async function AuditPageContent({
         {nextCursor ? (
           <Link
             href={`/admin/audit${auditQueryString(filters, { cursor: nextCursor })}`}
-            className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            className={linkClass}
           >
             Older rows
           </Link>

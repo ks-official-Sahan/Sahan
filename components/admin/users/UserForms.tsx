@@ -103,7 +103,7 @@ export function CreateUserForm({ roles }: { roles: readonly RoleName[] }) {
           </span>
         </label>
       </fieldset>
-      <SubmitButton pendingLabel="Creating...">Create user</SubmitButton>
+      <SubmitButton variant="secondary" pendingLabel="Creating...">Create user</SubmitButton>
       <CreatedAccess />
     </ActionForm>
   );

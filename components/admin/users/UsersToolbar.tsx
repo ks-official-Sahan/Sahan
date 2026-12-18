@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
 import Icon from "@/components/icons/Icon";
-import { fieldClass } from "@/components/admin/ui/styles";
+import { fieldClass, linkClass } from "@/components/admin/ui/styles";
 import { ROLE_LABEL } from "@/lib/admin/roles";
 import type { RoleName } from "@/lib/auth/permissions";
 import type { UserStatusFilter } from "@/lib/data/users";
@@ -166,7 +166,7 @@ export default function UsersToolbar({ view, roles, total }: { view: UserView; r
         )}
       </span>
       {isFiltered(view) ? (
-        <Link href={pathname} scroll={false} className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+        <Link href={pathname} scroll={false} className={linkClass}>
           Clear filters
         </Link>
       ) : null}
