@@ -89,33 +89,43 @@ async function ApiClientsPageContent() {
         {clients.length === 0 ? (
           <EmptyState title="No clients yet" description="Create one below, then give its key and secret to the calling site." />
         ) : (
-          <ul className="divide-y divide-border rounded-2xl border border-border bg-card px-5">
+          <ul className="grid items-start gap-4 s1280:grid-cols-2">
             {clients.map((client) => (
-              <li key={client.id} className="space-y-2 py-4">
-                <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
-                  <Link href={`/admin/api-clients/${client.id}`} className={`${linkClass} pb-2.5`}>
-                    {client.name}
-                  </Link>
-                  <CopyField className="w-full s640:w-80" label="Key id" value={client.keyId} />
+              <li key={client.id} className="flex min-w-0 flex-col gap-5 rounded-2xl border border-border bg-card p-5 s768:p-6">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <h3 className="min-w-0 break-words text-base font-semibold">
+                    <Link href={`/admin/api-clients/${client.id}`} className={linkClass}>
+                      {client.name}
+                    </Link>
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {client.lastUsedAt ? (
+                      <>
+                        Last used <span title={formatDateTime(client.lastUsedAt)}>{relativeTime(client.lastUsedAt, nowMs)}</span>
+                      </>
+                    ) : (
+                      "Never used"
+                    )}
+                  </p>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Created <span title={formatDateTime(client.createdAt)}>{relativeTime(client.createdAt, nowMs)}</span>
-                  {" · "}
-                  {client.lastUsedAt ? (
-                    <>
-                      last used <span title={formatDateTime(client.lastUsedAt)}>{relativeTime(client.lastUsedAt, nowMs)}</span>
-                    </>
-                  ) : (
-                    "never used"
-                  )}
-                  {" · "}
-                  <span className="tabular-nums">{requestCount(usage.get(client.id)).toLocaleString("en-GB")}</span> requests in 30 days
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <ApiClientActions id={client.id} name={client.name} />
+                <CopyField label="Key id" value={client.keyId} />
+                <dl className="grid grid-cols-2 gap-4">
+                  <div>
+                    <dt className="text-xs font-medium text-muted-foreground">Requests, 30 days</dt>
+                    <dd className="mt-1 text-xl font-semibold tabular-nums">{requestCount(usage.get(client.id)).toLocaleString("en-GB")}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-medium text-muted-foreground">Created</dt>
+                    <dd className="mt-1 text-sm" title={formatDateTime(client.createdAt)}>
+                      {relativeTime(client.createdAt, nowMs)}
+                    </dd>
+                  </div>
+                </dl>
+                <div className="flex flex-wrap items-start gap-2 border-t border-border pt-4">
                   <Link href={`/admin/api-clients/${client.id}`} className={buttonVariants.small}>
                     Usage and history
                   </Link>
+                  <ApiClientActions id={client.id} name={client.name} />
                 </div>
               </li>
             ))}
