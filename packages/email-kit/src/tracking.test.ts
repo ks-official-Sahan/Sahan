@@ -6,6 +6,7 @@ import { classifyBrevoError, createBrevoApiProvider, toBrevoMailbox, type FetchL
 import { createDailyQuota, createMemoryQuotaStore, quotaKey } from "./quota";
 import { createEmailService, maskAddress, type DeliveryRecord } from "./service";
 import {
+  messageIdForms,
   nextStatus,
   parseBrevoEvents,
   parseResendEvent,
@@ -55,6 +56,10 @@ test("brevo-api: account errors fall through, message errors stop", async () => 
   assert.equal(classifyBrevoError(402, "not_enough_credits").retryable, true);
   assert.equal(classifyBrevoError(429, undefined).retryable, true);
   assert.equal(classifyBrevoError(401, "unauthorized").retryable, true);
+  assert.equal(classifyBrevoError(401, "unauthorized", "Key not found").errorClass, "brevo_unauthorized");
+  // A good key used from an address outside the authorised list reads as its own cause.
+  const blockedIp = classifyBrevoError(401, "unauthorized", "We have detected you are using an unrecognised IP address 203.0.113.7.");
+  assert.deepEqual([blockedIp.errorClass, blockedIp.retryable], ["brevo_ip_not_authorised", true]);
   assert.equal(classifyBrevoError(503, undefined).errorClass, "brevo_http_503");
   assert.deepEqual(classifyBrevoError(400, "invalid_parameter"), { ok: false, errorClass: "brevo_invalid_parameter", retryable: false, status: 400 });
 
@@ -142,6 +147,8 @@ test("maskAddress keeps the first letter and the domain", () => {
 // ── Status rules ─────────────────────────────────────────────────────────────
 
 test("nextStatus never moves backwards, and a complaint after an open wins", () => {
+  assert.deepEqual(messageIdForms("<1.2@smtp-relay.mailin.fr>"), ["1.2@smtp-relay.mailin.fr", "<1.2@smtp-relay.mailin.fr>"]);
+  assert.deepEqual(messageIdForms("1.2@smtp-relay.mailin.fr"), ["1.2@smtp-relay.mailin.fr", "<1.2@smtp-relay.mailin.fr>"]);
   assert.equal(nextStatus("opened", "delivered"), "opened");
   assert.equal(nextStatus("delivered", "opened"), "opened");
   assert.equal(nextStatus("opened", "complained"), "complained");
@@ -196,6 +203,19 @@ test("verifyBrevoWebhook checks the bearer token", () => {
   assert.equal(verifyBrevoWebhook({ token: "fake-token", authorization: "Bearer other" }), false);
   assert.equal(verifyBrevoWebhook({ token: "fake-token", authorization: null }), false);
   assert.equal(verifyBrevoWebhook({ token: "", authorization: "Bearer " }), false);
+});
+
+test("parseBrevoEvents maps every Brevo spelling of an event to a status", () => {
+  const statusOf = (event: string) => parseBrevoEvents({ event, "message-id": "<1@smtp-relay.mailin.fr>" })[0]?.status;
+  assert.deepEqual(
+    ["request", "delivered", "deferred", "soft_bounce", "softBounce", "unique_opened", "uniqueOpened", "proxy_open", "unique_proxy_open"].map(statusOf),
+    ["sent", "delivered", "delayed", "delayed", "delayed", "opened", "opened", "opened", "opened"]
+  );
+  assert.deepEqual(
+    ["click", "hard_bounce", "hardBounce", "invalid_email", "invalid", "spam", "blocked", "error", "unsubscribed"].map(statusOf),
+    ["clicked", "bounced", "bounced", "bounced", "bounced", "complained", "blocked", "failed", "unsubscribed"]
+  );
+  assert.equal(statusOf("list_addition"), undefined);
 });
 
 test("parseBrevoEvents handles one event or a batch, and finds the ref tag", () => {

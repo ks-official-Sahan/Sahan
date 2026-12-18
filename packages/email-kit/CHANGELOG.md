@@ -1,5 +1,15 @@
 # @sahan-sac/email-kit
 
+## 0.8.0
+
+### Minor Changes
+
+- Brevo SMTP sends now record the id Brevo queued the message under (from its `queued as <id>` reply), which is the id Brevo's webhooks report, so delivered, opened and clicked events find the delivery. `messageIdForms` (tracking) gives both spellings of an id for the lookup. A Brevo `unauthorized` answer caused by the authorised-IP restriction is classed `brevo_ip_not_authorised`, and Resend's `validation_error` is refined to `resend_domain_not_verified` or `resend_testing_recipients_only` when its message says so.
+  
+  One sender display name for every provider: `BREVO_SENDER_NAME`, falling back to `RESEND_SENDER_NAME`, now names the Brevo API and SMTP senders whenever their address carries no name of its own (before, `BREVO_SENDER_NAME` applied only together with `BREVO_SENDER_EMAIL`, and the SMTP sender never got a name).
+  
+  `parseBrevoEvents` also accepts the event names Brevo's webhook form uses (`hardBounce`, `softBounce`, `invalid`) and `unique_proxy_open`.
+
 ## 0.7.0
 
 ### Minor Changes

@@ -43,15 +43,27 @@ const ACCOUNT_LEVEL = new Set([
   "security_error",
 ]);
 
+/**
+ * Resend files several different causes under `validation_error`; the message
+ * is the only thing that separates them. The message itself is never stored.
+ */
+function resendErrorName(name: string, message: string | undefined): string {
+  if (name !== "validation_error" || !message) return name;
+  if (/domain is not verified/i.test(message)) return "domain_not_verified";
+  if (/only send testing emails/i.test(message)) return "testing_recipients_only";
+  return name;
+}
+
 export function classifyResendError(error: {
   statusCode: number | null;
   name: string;
+  message?: string;
 }): Extract<ProviderOutcome, { ok: false }> {
   const status = error.statusCode ?? undefined;
   // 403 is what Resend answers for a sender domain that is not verified.
   const retryable =
     status === undefined || status >= 500 || status === 401 || status === 403 || status === 429 || ACCOUNT_LEVEL.has(error.name);
-  return { ok: false, errorClass: `resend_${error.name}`, retryable, status };
+  return { ok: false, errorClass: `resend_${resendErrorName(error.name, error.message)}`, retryable, status };
 }
 
 export function createResendProvider(config: ResendConfig, client?: ResendClient): EmailProvider {

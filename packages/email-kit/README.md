@@ -43,7 +43,7 @@ Templates, the audit store and when to send stay in your app.
 | `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Brevo API. Falls back to `EMAIL_BREVO_API_KEY` and `DEFAULT_FROM_EMAIL`. |
 | `BREVO_DAILY_LIMIT` | Sends per UTC day before the Brevo API is skipped. Read it into `createDailyQuota`; 0 turns it off. |
 | `RESEND_WEBHOOK_SECRET`, `BREVO_WEBHOOK_TOKEN` | Pass to `verifyResendWebhook` / `verifyBrevoWebhook`. |
-| `RESEND_API_KEY`, `RESEND_SENDER_EMAIL`, `RESEND_SENDER_NAME` | Resend. |
+| `RESEND_API_KEY`, `RESEND_SENDER_EMAIL`, `RESEND_SENDER_NAME` | Resend. `RESEND_SENDER_NAME` also names the Brevo API and SMTP senders unless `BREVO_SENDER_NAME` is set or the address carries its own name. |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL` (or `EMAIL_SENDER_USER`) | SMTP. Port 465 is implicit TLS; other ports must upgrade with STARTTLS while `EMAIL_USE_TLS` is on. |
 | `EMAIL_BREVO_API_KEY` | Brevo diagnostics; also the Brevo API key when `BREVO_API_KEY` is empty. |
 | `EMAIL_CC` | Comma-separated addresses for redacted copies of account emails. |

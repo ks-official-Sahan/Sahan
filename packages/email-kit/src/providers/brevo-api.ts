@@ -32,9 +32,19 @@ const ACCOUNT_LEVEL = new Set(["unauthorized", "not_enough_credits", "permission
  * no credits, rate limit, sender not allowed) let the next provider try; a
  * malformed message would fail everywhere, so it stops the chain.
  */
-export function classifyBrevoError(status: number, code: string | undefined): Extract<ProviderOutcome, { ok: false }> {
+export function classifyBrevoError(
+  status: number,
+  code: string | undefined,
+  message?: string
+): Extract<ProviderOutcome, { ok: false }> {
   const retryable =
     status >= 500 || status === 401 || status === 402 || status === 403 || status === 429 || (code !== undefined && ACCOUNT_LEVEL.has(code));
+  // Brevo answers `unauthorized` both for a bad key and for a good key used from
+  // an address outside the account's authorised IP list. Only the message tells
+  // them apart, and the fix differs, so the second gets its own class.
+  if (code === "unauthorized" && message !== undefined && /unrecogni[sz]ed IP/i.test(message)) {
+    return { ok: false, errorClass: "brevo_ip_not_authorised", retryable, status };
+  }
   return { ok: false, errorClass: code ? `brevo_${code}` : `brevo_http_${status}`, retryable, status };
 }
 
@@ -64,14 +74,18 @@ export function createBrevoApiProvider(config: BrevoApiConfig, fetchImpl: FetchL
         // Network failure, DNS, TLS: nothing reached Brevo.
         return { ok: false, errorClass: "brevo_transport", retryable: true };
       }
-      let payload: { messageId?: unknown; code?: unknown } = {};
+      let payload: { messageId?: unknown; code?: unknown; message?: unknown } = {};
       try {
         payload = (await response.json()) as typeof payload;
       } catch {
         // Empty or non-JSON body: the status code alone decides.
       }
       if (!response.ok) {
-        return classifyBrevoError(response.status, typeof payload.code === "string" ? payload.code : undefined);
+        return classifyBrevoError(
+          response.status,
+          typeof payload.code === "string" ? payload.code : undefined,
+          typeof payload.message === "string" ? payload.message : undefined
+        );
       }
       return { ok: true, messageId: typeof payload.messageId === "string" ? payload.messageId : undefined };
     },

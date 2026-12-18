@@ -45,7 +45,7 @@ test("port 587 uses STARTTLS and port 465 uses implicit TLS", () => {
 });
 
 test("the SMTP sender falls back to EMAIL_SENDER_USER", () => {
-  const config = emailConfigFromEnv(env({ DEFAULT_FROM_EMAIL: undefined, EMAIL_SENDER_USER: "fallback@example.com" }));
+  const config = emailConfigFromEnv(env({ DEFAULT_FROM_EMAIL: undefined, EMAIL_SENDER_USER: "fallback@example.com", RESEND_SENDER_NAME: undefined }));
   assert.equal(config.smtp?.from, "fallback@example.com");
 });
 
@@ -90,6 +90,23 @@ test("the Brevo API comes first in auto mode, SMTP stays last", () => {
 test("the Brevo API falls back to EMAIL_BREVO_API_KEY and DEFAULT_FROM_EMAIL", () => {
   const config = emailConfigFromEnv(env({ EMAIL_BREVO_API_KEY: "fake-brevo-key" }));
   assert.equal(config.brevoApi?.from, '"Sahan" <sender@example.com>');
+});
+
+test("one sender name for every provider: RESEND_SENDER_NAME names the Brevo senders that have none", () => {
+  const bare = { EMAIL_BREVO_API_KEY: "fake-brevo-key", DEFAULT_FROM_EMAIL: "sender@example.com" };
+  const shared = emailConfigFromEnv(env(bare));
+  assert.equal(shared.brevoApi?.from, '"Sahan" <sender@example.com>');
+  assert.equal(shared.smtp?.from, '"Sahan" <sender@example.com>');
+
+  // BREVO_SENDER_NAME wins for the Brevo senders, with or without BREVO_SENDER_EMAIL.
+  const own = emailConfigFromEnv(env({ ...bare, BREVO_SENDER_NAME: "Studio" }));
+  assert.equal(own.brevoApi?.from, '"Studio" <sender@example.com>');
+  assert.equal(own.smtp?.from, '"Studio" <sender@example.com>');
+  assert.equal(own.resend?.from, '"Sahan" <noreply@example.com>');
+
+  // An address that already carries a name keeps it, and no name at all stays bare.
+  assert.equal(emailConfigFromEnv(env({ ...bare, DEFAULT_FROM_EMAIL: "Own Name <sender@example.com>" })).smtp?.from, '"Own Name" <sender@example.com>');
+  assert.equal(emailConfigFromEnv(env({ ...bare, RESEND_SENDER_NAME: undefined })).brevoApi?.from, "sender@example.com");
 });
 
 test("EMAIL_PROVIDER_ORDER moves providers to the front; a setting wins over it", () => {

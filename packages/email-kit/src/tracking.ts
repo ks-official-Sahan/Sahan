@@ -45,6 +45,16 @@ export function nextStatus(current: DeliveryStatus, incoming: DeliveryStatus): D
 }
 
 /** True for a status that means the mail did not, or will not, arrive. */
+/**
+ * Both spellings of one provider message id, bare and in angle brackets. Brevo
+ * writes the id with brackets in some answers and without in others, so a
+ * lookup has to accept either.
+ */
+export function messageIdForms(id: string): [string, string] {
+  const bare = id.trim().replace(/^<|>$/g, "");
+  return [bare, `<${bare}>`];
+}
+
 export function isFailureStatus(status: DeliveryStatus): boolean {
   return status === "bounced" || status === "blocked" || status === "failed" || status === "complained";
 }
@@ -174,10 +184,16 @@ const BREVO_STATUS: Record<string, DeliveryStatus> = {
   unique_opened: "opened",
   uniqueopened: "opened",
   proxy_open: "opened",
+  unique_proxy_open: "opened",
   click: "clicked",
   clicked: "clicked",
   hard_bounce: "bounced",
   invalid_email: "bounced",
+  // The names Brevo's webhook form and API use (hardBounce, softBounce, invalid),
+  // in case a payload carries those instead of the documented snake_case.
+  hardbounce: "bounced",
+  softbounce: "delayed",
+  invalid: "bounced",
   spam: "complained",
   complaint: "complained",
   unsubscribed: "unsubscribed",

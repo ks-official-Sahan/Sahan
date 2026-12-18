@@ -78,14 +78,20 @@ function mailbox(value: string, label: string, problems: string[]): string | nul
   }
 }
 
+/** `Name <address>`, unless there is no name or the address already carries one. */
+function named(address: string, name: string | undefined): string {
+  return name && !address.includes("<") ? `${name} <${address}>` : address;
+}
+
 export function emailConfigFromEnv(env: ProviderEnv): EmailConfig {
   const problems: string[] = [];
+  // One display name for every provider, so a message reads the same whichever
+  // provider carried it. BREVO_SENDER_NAME wins for the Brevo senders.
+  const brevoName = env.BREVO_SENDER_NAME ?? env.RESEND_SENDER_NAME;
 
   let resend: ResendConfig | null = null;
   if (env.RESEND_API_KEY && env.RESEND_SENDER_EMAIL) {
-    const sender = env.RESEND_SENDER_NAME
-      ? `${env.RESEND_SENDER_NAME} <${env.RESEND_SENDER_EMAIL}>`
-      : env.RESEND_SENDER_EMAIL;
+    const sender = named(env.RESEND_SENDER_EMAIL, env.RESEND_SENDER_NAME);
     const from = mailbox(sender, "RESEND_SENDER_EMAIL", problems);
     if (from) resend = { apiKey: env.RESEND_API_KEY, from };
   } else {
@@ -96,8 +102,7 @@ export function emailConfigFromEnv(env: ProviderEnv): EmailConfig {
   const brevoKey = env.BREVO_API_KEY ?? env.EMAIL_BREVO_API_KEY;
   const brevoFrom = env.BREVO_SENDER_EMAIL ?? env.DEFAULT_FROM_EMAIL ?? env.EMAIL_SENDER_USER;
   if (brevoKey && brevoFrom) {
-    const sender = env.BREVO_SENDER_EMAIL && env.BREVO_SENDER_NAME ? `${env.BREVO_SENDER_NAME} <${env.BREVO_SENDER_EMAIL}>` : brevoFrom;
-    const from = mailbox(sender, "BREVO_SENDER_EMAIL", problems);
+    const from = mailbox(named(brevoFrom, brevoName), "BREVO_SENDER_EMAIL", problems);
     if (from) brevoApi = { apiKey: brevoKey, from };
   } else if (env.BREVO_API_KEY || env.BREVO_SENDER_EMAIL || env.EMAIL_PROVIDER === "brevo-api" || env.EMAIL_PROVIDER_ORDER?.includes("brevo-api")) {
     // Only worth reporting when the Brevo API is meant to be used: an app that
@@ -108,7 +113,7 @@ export function emailConfigFromEnv(env: ProviderEnv): EmailConfig {
   let smtp: SmtpConfig | null = null;
   const fromValue = env.DEFAULT_FROM_EMAIL ?? env.EMAIL_SENDER_USER;
   if (env.EMAIL_HOST && env.EMAIL_HOST_USER && env.EMAIL_HOST_PASSWORD && fromValue) {
-    const from = mailbox(fromValue, "DEFAULT_FROM_EMAIL", problems);
+    const from = mailbox(named(fromValue, brevoName), "DEFAULT_FROM_EMAIL", problems);
     const port = env.EMAIL_PORT ?? 587;
     const secure = port === 465;
     if (from) {

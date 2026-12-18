@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { SmtpConfig } from "../config";
 import type { PreparedMessage } from "../types";
-import { createSmtpProvider, type SmtpTransport } from "./brevo-smtp";
+import { createSmtpProvider, type SmtpTransport, brevoQueuedId } from "./brevo-smtp";
 import { capturedEmails, clearCapturedEmails, createCaptureProvider } from "./capture";
 import { classifyResendError, createResendProvider, type ResendClient } from "./resend";
 
@@ -52,6 +52,15 @@ test("Resend: a successful send returns the message id and passes the fields thr
 test("Resend: API errors are classified, and account or sender errors are retryable", async () => {
   const unverified = classifyResendError({ statusCode: 403, name: "validation_error" });
   assert.deepEqual([unverified.retryable, unverified.errorClass, unverified.status], [true, "resend_validation_error", 403]);
+  // The message separates the causes Resend files under one name.
+  const domain = classifyResendError({ statusCode: 403, name: "validation_error", message: "The example.com domain is not verified." });
+  assert.deepEqual([domain.retryable, domain.errorClass], [true, "resend_domain_not_verified"]);
+  const sandbox = classifyResendError({
+    statusCode: 403,
+    name: "validation_error",
+    message: "You can only send testing emails to your own email address.",
+  });
+  assert.equal(sandbox.errorClass, "resend_testing_recipients_only");
   assert.equal(classifyResendError({ statusCode: 500, name: "internal_server_error" }).retryable, true);
   assert.equal(classifyResendError({ statusCode: null, name: "application_error" }).retryable, true);
   assert.equal(classifyResendError({ statusCode: 429, name: "rate_limit_exceeded" }).retryable, true);
@@ -73,6 +82,22 @@ test("Resend: a thrown network error is a retryable transport failure", async ()
     errorClass: "resend_transport",
     retryable: true,
   });
+});
+
+test("Brevo SMTP: the id Brevo queued the message under is the one recorded, since its webhooks report that id", async () => {
+  const reply = "250 2.0.0 OK: queued as <202612180904.41234567890@smtp-relay.mailin.fr>";
+  assert.equal(brevoQueuedId(reply), "<202612180904.41234567890@smtp-relay.mailin.fr>");
+  assert.equal(brevoQueuedId("250 OK"), undefined);
+  assert.equal(brevoQueuedId(undefined), undefined);
+
+  const transport: SmtpTransport = {
+    sendMail: async () => ({ messageId: "<local@example.com>", response: reply, accepted: ["owner@example.com"], rejected: [] }),
+  };
+  const brevo = await createSmtpProvider(smtpConfig, transport).send(message);
+  assert.deepEqual(brevo, { ok: true, messageId: "<202612180904.41234567890@smtp-relay.mailin.fr>" });
+  // Another relay's reply is not Brevo's, so its own Message-ID stays.
+  const other = await createSmtpProvider(smtpConfig, transport, "smtp").send(message);
+  assert.deepEqual(other, { ok: true, messageId: "<local@example.com>" });
 });
 
 test("SMTP: a delivered message returns its id and passes cc, bcc and reply-to", async () => {
