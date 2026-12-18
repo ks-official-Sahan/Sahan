@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { ApiClientActions, CreateApiClientForm, GitHubFeedForm, RefreshGitHubForm, type RepoRow } from "@/components/admin/api-clients/ApiClientForms";
 import CopyField from "@/components/admin/ui/CopyField";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import PageHeader from "@/components/admin/ui/PageHeader";
+import { buttonVariants, linkClass } from "@/components/admin/ui/styles";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
@@ -24,6 +26,9 @@ export const metadata: Metadata = { title: "API clients" };
 // Read outside the component: a server render is one request, and this is its clock.
 const clock = () => Date.now();
 
+const requestCount = (counts: { ok: number; limited: number; failed: number } | undefined) =>
+  counts ? counts.ok + counts.limited + counts.failed : 0;
+
 async function snapshotOrNull(): Promise<GitHubSnapshot | null> {
   try {
     return await getGitHubSnapshot();
@@ -36,7 +41,12 @@ async function snapshotOrNull(): Promise<GitHubSnapshot | null> {
 async function ApiClientsPageContent() {
   await requirePermission("manageApiClients");
   const nowMs = clock();
-  const [clients, feed, snapshot] = await Promise.all([repos.apiClients.list(), getSetting("github.feed"), snapshotOrNull()]);
+  const [clients, feed, snapshot, usage] = await Promise.all([
+    repos.apiClients.list(),
+    getSetting("github.feed"),
+    snapshotOrNull(),
+    repos.apiClients.usageTotals(new Date(clock() - 29 * 86_400_000)),
+  ]);
   const configured = Boolean(env.INTERNAL_SIGNING_SECRET);
 
   const featured = new Map(feed.featured.map((id, index) => [id, index + 1]));
@@ -83,7 +93,9 @@ async function ApiClientsPageContent() {
             {clients.map((client) => (
               <li key={client.id} className="space-y-2 py-4">
                 <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
-                  <span className="pb-2.5 font-medium">{client.name}</span>
+                  <Link href={`/admin/api-clients/${client.id}`} className={`${linkClass} pb-2.5`}>
+                    {client.name}
+                  </Link>
                   <CopyField className="w-full s640:w-80" label="Key id" value={client.keyId} />
                 </div>
                 <p className="text-xs text-muted-foreground">
@@ -96,8 +108,15 @@ async function ApiClientsPageContent() {
                   ) : (
                     "never used"
                   )}
+                  {" · "}
+                  <span className="tabular-nums">{requestCount(usage.get(client.id)).toLocaleString("en-GB")}</span> requests in 30 days
                 </p>
-                <ApiClientActions id={client.id} name={client.name} />
+                <div className="flex flex-wrap items-center gap-2">
+                  <ApiClientActions id={client.id} name={client.name} />
+                  <Link href={`/admin/api-clients/${client.id}`} className={buttonVariants.small}>
+                    Usage and history
+                  </Link>
+                </div>
               </li>
             ))}
           </ul>

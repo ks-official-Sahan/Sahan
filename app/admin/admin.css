@@ -172,6 +172,15 @@
   }
 }
 
+/* Below 1024px a form's Save card is pinned to the bottom of the screen
+   (formSaveClass in components/admin/ui/styles.ts). Scrolling a field into
+   view, by Tab or by a jump link, stops clear of it (WCAG 2.4.11). */
+@media (max-width: 1023px) {
+  :root:has(.admin-root [data-pinned-save]) {
+    scroll-padding-bottom: 6.5rem;
+  }
+}
+
 /* Toasts (components/admin/ui/Toaster.tsx): slide in from the edge they sit
    on; a transition, not a keyframe, so a burst of toasts retargets cleanly. */
 .admin-toast {

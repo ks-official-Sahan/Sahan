@@ -42,7 +42,8 @@ export const tableFrameClass = "relative overflow-x-auto rounded-2xl border bord
 export const tableCheckClass = "block size-4 cursor-pointer accent-primary disabled:cursor-default";
 /**
  * A form with an aside. One column on phones and tablets, where the save card
- * (`formSaveClass`) stays at the bottom of the screen; two columns from 1024px.
+ * (`formSaveClass`, with a `data-pinned-save` attribute so admin.css keeps
+ * focused fields clear of it) stays at the bottom of the screen; two columns from 1024px.
  * Flex below 1024px on purpose: a grid item cannot stick outside its own row.
  */
 export const formAsideClass = "flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] s1280:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]";

@@ -503,6 +503,13 @@ while no Product exists.
 
 `/admin/api-clients` (needs `manageApiClients`) holds the keys your other sites use to read `/api/github/v1`. Create a client, copy its key id and secret into the calling site's server environment, and revoke it when that site no longer needs it. The secret is shown once; "Rotate secret" makes a new one and the old one stops working at once.
 
+Each client has its own page (**Usage and history**): its key id, requests
+today, in the last 7 days and in the last 30, split into answered, rate
+limited and failed, a per-day table, and what was done to the client (created,
+secret rotated) from the audit log. Requests are counted per UTC day in
+`api_client_usage`; answers are never stored. A request with a wrong signature
+is refused before it is tied to a client, so it is not counted.
+
 The same page chooses what the feed shows: a feature position for each repo, which repos to hide, which private repos to show (by name, never with a link), and whether public and private activity appear. Private activity always shows as "a private repository".
 
 Private repos, private activity and the contribution calendar need `GITHUB_TOKEN` in Vercel: a classic token of your GitHub account with `repo` scope. That scope can also write, so keep it secret; the site only reads with it. Without it the feed is public data only. The signing recipe for the calling site is in `docs/headless-api.md`.
@@ -641,8 +648,8 @@ without a redirect, for `<site>`.
 8. Opened and clicked need tracking turned on in Brevo.
 
 One Brevo webhook covers the Brevo API and Brevo SMTP. Mail sent through
-Brevo SMTP is matched by the id in Brevo's `queued as` reply, which is the id
-its webhooks report. Through the API the same call is
+Brevo SMTP is matched by its own Message-ID, which Brevo keeps and reports
+back. Through the API the same call is
 `POST https://api.brevo.com/v3/webhooks` with `type: "transactional"`,
 `channel: "email"` and `auth: { "type": "bearer", "token": "<token>" }`.
 

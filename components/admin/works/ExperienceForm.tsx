@@ -118,7 +118,7 @@ export default function ExperienceForm({
           </div>
         </div>
 
-        <div className={cn(cardClass, formSaveClass, "lg:col-start-2 lg:row-start-1")}>
+        <div data-pinned-save className={cn(cardClass, formSaveClass, "lg:col-start-2 lg:row-start-1")}>
           <SubmitButton pendingLabel="Saving…" className="w-full">
             {isEdit ? "Save changes" : "Create experience entry"}
           </SubmitButton>

@@ -154,6 +154,26 @@ test.describe("API clients", () => {
     await expect(row).toBeVisible();
     await expect(shownSecret).toHaveCount(0);
 
+    // Usage: the one signed request that got past the signature is counted; the two refused ones are not.
+    await row.getByRole("link", { name: "Usage and history" }).click();
+    await expect(page).toHaveURL(/\/admin\/api-clients\/[^/]+$/);
+    await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+    // The list page stays mounted and hidden behind this one, with its own Key id field.
+    await expect(page.getByLabel("Key id", { exact: true }).and(page.locator(":visible"))).toHaveValue(keyId);
+    const today = page.locator("dl > div:visible").filter({ hasText: "Today (UTC)" });
+    await expect
+      .poll(
+        async () => {
+          await page.reload();
+          return (await today.locator("dd").first().textContent())?.trim();
+        },
+        { timeout: 15_000 }
+      )
+      .toBe("1");
+    await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
+    await expect(page.getByText("Created", { exact: true }).and(page.locator(":visible"))).toBeVisible();
+    await page.goto("/admin/api-clients");
+
     page.once("dialog", (dialog) => dialog.accept());
     await row.getByRole("button", { name: "Revoke" }).click();
     await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);

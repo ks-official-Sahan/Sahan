@@ -9,21 +9,10 @@ import type { EmailProvider, PreparedMessage, ProviderOutcome } from "../types";
 // is the reliable fallback.
 
 interface SmtpInfo {
+  /** The Message-ID header nodemailer wrote. Brevo keeps it, and its webhooks report it as `message-id`. */
   messageId?: string;
-  /** The server's last reply, such as `250 2.0.0 OK: queued as <id@smtp-relay.mailin.fr>`. */
-  response?: string;
   accepted?: unknown[];
   rejected?: unknown[];
-}
-
-/**
- * The id Brevo's relay gave the message, read from its `queued as <id>` reply.
- * Brevo's webhooks report this id, not the Message-ID header nodemailer wrote,
- * so it is the one that lets delivered, opened and clicked events find the
- * delivery record. Undefined for a reply in any other shape.
- */
-export function brevoQueuedId(response: string | undefined): string | undefined {
-  return /queued as\s+(<[^<>\s]+>)/i.exec(response ?? "")?.[1];
 }
 
 export interface SmtpTransport {
@@ -70,7 +59,7 @@ export function createSmtpProvider(config: SmtpConfig, transport?: SmtpTransport
         if ((info.accepted?.length ?? 0) === 0 && (info.rejected?.length ?? 0) > 0) {
           return { ok: false, errorClass: "smtp_rejected", retryable: false };
         }
-        return { ok: true, messageId: (name === "brevo-smtp" ? brevoQueuedId(info.response) : undefined) ?? info.messageId };
+        return { ok: true, messageId: info.messageId };
       } catch (error) {
         const { code, responseCode } = error as { code?: string; responseCode?: number };
         return {

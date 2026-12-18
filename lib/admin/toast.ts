@@ -51,9 +51,11 @@ export function getToasts(): readonly ToastItem[] {
 /** Marks the toast as leaving, then removes it once its exit has played. */
 export function dismissToast(id: number): void {
   const target = items.find((item) => item.id === id);
-  if (!target || target.leaving) return;
+  if (target?.leaving) return;
   const timer = timers.get(id);
   if (timer !== undefined) clearTimeout(timer);
+  timers.delete(id);
+  if (!target) return;
   publish(items.map((item) => (item.id === id ? { ...item, leaving: true as const } : item)));
   timers.set(
     id,

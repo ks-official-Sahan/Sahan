@@ -170,7 +170,7 @@ export default function ProjectForm({
           <ProjectImageField name="image" image={image} onChange={setImage} />
         </div>
 
-        <div className={cn(cardClass, formSaveClass, "lg:col-start-2 lg:row-start-2")}>
+        <div data-pinned-save className={cn(cardClass, formSaveClass, "lg:col-start-2 lg:row-start-2")}>
           <SubmitButton pendingLabel="Saving…" className="w-full">
             {isEdit ? "Save changes" : "Create project"}
           </SubmitButton>

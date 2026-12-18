@@ -1,4 +1,4 @@
-import type { ApiClientRepo } from "../api-clients";
+import { usageDay, type ApiClientRepo } from "../api-clients";
 import type { DbClient } from "./client";
 
 const VIEW = { id: true, name: true, keyId: true, lastUsedAt: true, createdAt: true } as const;
@@ -29,6 +29,32 @@ export function apiClientRepo(client: DbClient): ApiClientRepo {
     },
     async touch(id, at) {
       await client.apiClient.updateMany({ where: { id }, data: { lastUsedAt: at } });
+    },
+    find(id) {
+      return client.apiClient.findUnique({ where: { id }, select: VIEW });
+    },
+    async recordUse(id, at, outcome) {
+      const day = usageDay(at);
+      await client.apiClientUsage.upsert({
+        where: { clientId_day: { clientId: id, day } },
+        create: { clientId: id, day, [outcome]: 1 },
+        update: { [outcome]: { increment: 1 } },
+      });
+    },
+    usage(id, since) {
+      return client.apiClientUsage.findMany({
+        where: { clientId: id, day: { gte: usageDay(since) } },
+        orderBy: { day: "desc" },
+        select: { day: true, ok: true, limited: true, failed: true },
+      });
+    },
+    async usageTotals(since) {
+      const rows = await client.apiClientUsage.groupBy({
+        by: ["clientId"],
+        where: { day: { gte: usageDay(since) } },
+        _sum: { ok: true, limited: true, failed: true },
+      });
+      return new Map(rows.map((row) => [row.clientId, { ok: row._sum.ok ?? 0, limited: row._sum.limited ?? 0, failed: row._sum.failed ?? 0 }]));
     },
   };
 }

@@ -89,12 +89,16 @@ export function GitHubFeedForm({
 }) {
   // One switch per repo. The stored settings are two lists (public repos that
   // are hidden, private repos that are shown); the hidden inputs below keep them.
-  const [shown, setShown] = useState(() => new Set(rows.filter((repo) => !repo.hidden && (!repo.isPrivate || repo.shownPrivate)).map((repo) => repo.id)));
+  // Only the repos the user flipped are remembered; every other row follows the
+  // saved settings, so a repo GitHub lists for the first time gets its default.
+  const [flipped, setFlipped] = useState<ReadonlySet<number>>(new Set());
+  const savedShown = (repo: RepoRow) => !repo.hidden && (!repo.isPrivate || repo.shownPrivate);
+  const shown = new Set(rows.filter((repo) => savedShown(repo) !== flipped.has(repo.id)).map((repo) => repo.id));
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<RepoFilter>("all");
 
   const toggle = (id: number) =>
-    setShown((current) => {
+    setFlipped((current) => {
       const next = new Set(current);
       if (!next.delete(id)) next.add(id);
       return next;

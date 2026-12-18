@@ -114,7 +114,8 @@ async function EditProjectPageContent({ params }: { params: Promise<{ id: string
         description={`/works/${project.slug}`}
       />
 
-      <ProjectForm action={update} project={editable} sidePanel={sidePanel} />
+      {/* A newer version from the server (a save here or elsewhere) replaces whatever the form held, even on browser Back. */}
+      <ProjectForm key={editable.updatedAt} action={update} project={editable} sidePanel={sidePanel} />
     </div>
   );
 }

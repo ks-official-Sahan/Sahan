@@ -4,6 +4,7 @@ import { after, NextResponse, type NextRequest } from "next/server";
 import { authKit } from "@/lib/auth/kit-config";
 import { limit } from "@/lib/cache/ratelimit";
 import { repos } from "@/lib/data";
+import type { ApiUseOutcome } from "@/lib/data/api-clients";
 import { env } from "@/lib/env";
 import { canonicalRequest, KEY_HEADER, KEY_ID_PATTERN, SIGNATURE_HEADER, verifyRequest } from "@/lib/github-feed/signing";
 import { getGitHubSnapshot } from "@/lib/github-feed/source";
@@ -55,19 +56,28 @@ export const GET = timed(async function GET(request: NextRequest) {
   const canonical = canonicalRequest(request.method, request.nextUrl.pathname, request.nextUrl.searchParams);
   if (!verifyRequest(secret, canonical, request.headers.get(SIGNATURE_HEADER))) return unauthorized();
 
-  const keyRate = await limit("github:key", client.id);
-  if (!keyRate.ok && !keyRate.degraded) return tooMany(keyRate.resetSeconds);
-
   const now = new Date();
+  // Counted after the response is sent, so the count never slows or fails a request.
+  const count = (outcome: ApiUseOutcome) => after(() => repos.apiClients.recordUse(client.id, now, outcome).catch(() => undefined));
+
+  const keyRate = await limit("github:key", client.id);
+  if (!keyRate.ok && !keyRate.degraded) {
+    count("limited");
+    return tooMany(keyRate.resetSeconds);
+  }
+
   if (!client.lastUsedAt || now.getTime() - client.lastUsedAt.getTime() > TOUCH_EVERY_MS) {
     after(() => repos.apiClients.touch(client.id, now).catch(() => undefined));
   }
 
   try {
     const [snapshot, settings] = await Promise.all([getGitHubSnapshot(), getSetting("github.feed")]);
-    return json(buildFeed(snapshot, settings), 200);
+    const feed = buildFeed(snapshot, settings);
+    count("ok");
+    return json(feed, 200);
   } catch (error) {
     log.error("github feed unavailable", { error: error instanceof Error ? error.message : String(error) });
+    count("failed");
     return json({ error: "GitHub data is unavailable. Try again later." }, 503, { "Retry-After": "300" });
   }
 });

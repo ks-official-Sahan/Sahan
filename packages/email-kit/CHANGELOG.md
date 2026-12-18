@@ -4,7 +4,7 @@
 
 ### Minor Changes
 
-- Brevo SMTP sends now record the id Brevo queued the message under (from its `queued as <id>` reply), which is the id Brevo's webhooks report, so delivered, opened and clicked events find the delivery. `messageIdForms` (tracking) gives both spellings of an id for the lookup. A Brevo `unauthorized` answer caused by the authorised-IP restriction is classed `brevo_ip_not_authorised`, and Resend's `validation_error` is refined to `resend_domain_not_verified` or `resend_testing_recipients_only` when its message says so.
+- `messageIdForms` (tracking) gives both spellings of a provider message id, bare and in angle brackets, so a delivery event finds its record whichever one the provider sends. A Brevo `unauthorized` answer caused by the authorised-IP restriction is classed `brevo_ip_not_authorised`, and Resend's `validation_error` is refined to `resend_domain_not_verified` or `resend_testing_recipients_only` when its message says so.
   
   One sender display name for every provider: `BREVO_SENDER_NAME`, falling back to `RESEND_SENDER_NAME`, now names the Brevo API and SMTP senders whenever their address carries no name of its own (before, `BREVO_SENDER_NAME` applied only together with `BREVO_SENDER_EMAIL`, and the SMTP sender never got a name).
   

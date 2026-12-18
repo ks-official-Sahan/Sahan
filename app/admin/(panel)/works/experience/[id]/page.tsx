@@ -95,7 +95,8 @@ async function EditExperiencePageContent({ params }: { params: Promise<{ id: str
         description={experience.role}
       />
 
-      <ExperienceForm action={update} experience={editable} sidePanel={sidePanel} />
+      {/* A newer version from the server (a save here or elsewhere) replaces whatever the form held, even on browser Back. */}
+      <ExperienceForm key={editable.updatedAt} action={update} experience={editable} sidePanel={sidePanel} />
     </div>
   );
 }

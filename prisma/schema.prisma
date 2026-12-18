@@ -783,8 +783,22 @@ model ApiClient {
   createdById  String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+  usage        ApiClientUsage[]
 
   @@map("api_clients")
+}
+
+// Requests per client per UTC day, by outcome. One row a day, so it stays small.
+model ApiClientUsage {
+  clientId String
+  day      DateTime  @db.Date
+  ok       Int       @default(0)
+  limited  Int       @default(0)
+  failed   Int       @default(0)
+  client   ApiClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@id([clientId, day])
+  @@map("api_client_usage")
 }
 
 model WebhookEndpoint {
