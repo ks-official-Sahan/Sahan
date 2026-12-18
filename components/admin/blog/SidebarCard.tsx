@@ -28,14 +28,14 @@ export default function SidebarCard({
   const panelId = useId();
 
   return (
-    <div className="rounded-lg border border-border bg-card text-card-foreground">
-      <div className="flex items-center justify-between gap-2 px-5 pt-4">
+    <div className="rounded-2xl border border-border bg-card text-card-foreground">
+      <div className={cn("flex items-center justify-between gap-2 px-5 pt-4", !open && "pb-4")}>
         <button
           type="button"
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => setOpen((value) => !value)}
-          className="flex flex-1 items-center gap-1.5 text-left text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="-my-2 flex min-h-11 flex-1 items-center gap-1.5 rounded-md text-left text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Icon name="down-chevron" className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
           {title}
