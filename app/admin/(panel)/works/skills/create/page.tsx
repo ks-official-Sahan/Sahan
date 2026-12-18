@@ -8,6 +8,7 @@ import { createSkillGroupAction } from "@/lib/actions/works";
 import type { ActionState } from "@/lib/actions/state";
 import { requirePermission } from "@/lib/auth/dal";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "New Skill Group", robots: "noindex, nofollow, nocache" };
@@ -42,7 +43,9 @@ async function NewSkillGroupPageContent() {
 export default function NewSkillGroupPage() {
   return (
     <Suspense fallback={<PanelLoading variant="form" />}>
-      <NewSkillGroupPageContent />
+      <FreshState>
+        <NewSkillGroupPageContent />
+      </FreshState>
     </Suspense>
   );
 }

@@ -26,11 +26,13 @@ import { createResendProvider } from "@sahan-sac/email-kit/providers/resend";
 import { auditSafe } from "@/lib/admin/audit";
 import { kv } from "@/lib/cache/redis";
 import { repos } from "@/lib/data";
+import { replyToFor } from "@/lib/email/reply-to";
 import { getEnv } from "@/lib/env";
 import { log } from "@/lib/log";
 import { getSetting } from "@/lib/settings/service";
 
-// The one entry point for mail: sendEmail(). Brevo API first, Resend second,
+// The one entry point for mail: sendEmail(). A message without its own
+// reply-to answers to the site owner (lib/email/reply-to.ts). Brevo API first, Resend second,
 // Brevo SMTP last; the email settings' provider order, then
 // EMAIL_PROVIDER_ORDER, can move providers to the front. Chosen on every call,
 // so a changed setting or variable applies to the next send. Every send is
@@ -86,7 +88,7 @@ export async function sendEmail(message: EmailMessage, options?: SendOptions): P
         log.warn("email delivery not recorded", { error: String(error), category: record.category });
       });
     },
-  }).send(message, options);
+  }).send({ ...message, replyTo: replyToFor(message.replyTo, env.RESEND_RECIPIENT_EMAILS) }, options);
 }
 
 export async function getEmailHealth(): Promise<EmailHealth> {

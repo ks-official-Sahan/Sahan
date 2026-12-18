@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { ApiClientActions, CreateApiClientForm, GitHubFeedForm, RefreshGitHubForm, type RepoRow } from "@/components/admin/api-clients/ApiClientForms";
+import CopyField from "@/components/admin/ui/CopyField";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
@@ -12,6 +13,7 @@ import type { GitHubSnapshot } from "@/lib/github-feed/types";
 import { log } from "@/lib/log";
 import { getSetting } from "@/lib/settings/service";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 /** The feed refreshes hourly; a copy older than this means GitHub fetches are failing. */
@@ -32,7 +34,7 @@ async function snapshotOrNull(): Promise<GitHubSnapshot | null> {
 }
 
 async function ApiClientsPageContent() {
-  await requirePermission("manageSettings");
+  await requirePermission("manageApiClients");
   const nowMs = clock();
   const [clients, feed, snapshot] = await Promise.all([repos.apiClients.list(), getSetting("github.feed"), snapshotOrNull()]);
   const configured = Boolean(env.INTERNAL_SIGNING_SECRET);
@@ -80,9 +82,9 @@ async function ApiClientsPageContent() {
           <ul className="divide-y divide-border rounded-2xl border border-border bg-card px-5">
             {clients.map((client) => (
               <li key={client.id} className="space-y-2 py-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{client.name}</span>
-                  <code className="break-all font-mono text-xs">{client.keyId}</code>
+                <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
+                  <span className="pb-2.5 font-medium">{client.name}</span>
+                  <CopyField className="w-full s640:w-80" label="Key id" value={client.keyId} />
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Created <span title={formatDateTime(client.createdAt)}>{relativeTime(client.createdAt, nowMs)}</span>
@@ -121,7 +123,7 @@ async function ApiClientsPageContent() {
               ? "Read with GITHUB_TOKEN: private repos, private events and the contribution graph are available."
               : "GITHUB_TOKEN is not set, so only public repos and events are read and there is no contribution graph."}{" "}
             Fetched <span title={formatDateTime(snapshot.fetchedAt)}>{relativeTime(new Date(snapshot.fetchedAt), nowMs)}</span>; refreshed hourly. Private repos
-            stay hidden until you tick Show, and never carry a link.
+            stay out until you switch them on, and never carry a link.
           </p>
         ) : (
           <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -142,7 +144,9 @@ async function ApiClientsPageContent() {
 export default function ApiClientsPage() {
   return (
     <Suspense fallback={<PanelLoading variant="table" />}>
-      <ApiClientsPageContent />
+      <FreshState>
+        <ApiClientsPageContent />
+      </FreshState>
     </Suspense>
   );
 }

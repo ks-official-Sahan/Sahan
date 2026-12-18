@@ -25,6 +25,7 @@ import { clientIp } from "@/lib/security/ip";
 import { isIndexNowConfigured } from "@/lib/seo/indexnow";
 import { getSetting } from "@/lib/settings/service";
 import PageHeader from "@/components/admin/ui/PageHeader";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
@@ -224,7 +225,9 @@ function Section({ id, title, description, children }: { id: string; title: stri
 export default function SettingsPage() {
   return (
     <Suspense fallback={<PanelLoading variant="sections" />}>
-      <SettingsPageContent />
+      <FreshState>
+        <SettingsPageContent />
+      </FreshState>
     </Suspense>
   );
 }

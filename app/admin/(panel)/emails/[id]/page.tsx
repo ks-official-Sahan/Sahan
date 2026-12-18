@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import DeliveryStatusBadge from "@/components/admin/email/DeliveryStatusBadge";
+import { attemptHint } from "@/lib/email/attempt-hint";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { badgeClass } from "@/components/admin/ui/styles";
 import { formatDateTime } from "@/lib/admin/format";
 import { requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Email" };
@@ -15,7 +17,7 @@ export const metadata: Metadata = { title: "Email" };
 const ID = /^[a-z0-9]{1,40}$/;
 
 async function EmailDetailPageContent({ params }: { params: Promise<{ id: string }> }) {
-  await requirePermission("manageSettings");
+  await requirePermission("viewEmails");
   const { id } = await params;
   if (!ID.test(id)) notFound();
   const delivery = await repos.emailDeliveries.find(id);
@@ -59,16 +61,21 @@ async function EmailDetailPageContent({ params }: { params: Promise<{ id: string
         <h2 id="attempts-heading" className="text-base font-semibold">
           Providers tried
         </h2>
-        <ol className="space-y-1 text-sm">
+        <ol className="space-y-2 text-sm">
           {delivery.attempts.map((attempt, index) => (
-            <li key={`${attempt.provider}-${index}`} className="flex flex-wrap gap-2">
-              <span className="font-medium">
-                {index + 1}. {attempt.provider}
-              </span>
-              <span className={attempt.ok ? "text-success" : "text-destructive"}>
-                {attempt.ok ? "accepted" : (attempt.errorClass ?? "failed")}
-              </span>
-              <span className="tabular-nums text-muted-foreground">{attempt.ms} ms</span>
+            <li key={`${attempt.provider}-${index}`}>
+              <div className="flex flex-wrap gap-2">
+                <span className="font-medium">
+                  {index + 1}. {attempt.provider}
+                </span>
+                <span className={attempt.ok ? "text-success" : "text-destructive"}>
+                  {attempt.ok ? "accepted" : (attempt.errorClass ?? "failed")}
+                </span>
+                <span className="tabular-nums text-muted-foreground">{attempt.ms} ms</span>
+              </div>
+              {attempt.ok || !attemptHint(attempt.errorClass) ? null : (
+                <p className="max-w-[70ch] text-xs text-muted-foreground">{attemptHint(attempt.errorClass)}</p>
+              )}
             </li>
           ))}
         </ol>
@@ -102,7 +109,9 @@ async function EmailDetailPageContent({ params }: { params: Promise<{ id: string
 export default function EmailDetailPage(props: Parameters<typeof EmailDetailPageContent>[0]) {
   return (
     <Suspense fallback={<PanelLoading variant="detail" />}>
-      <EmailDetailPageContent {...props} />
+      <FreshState>
+        <EmailDetailPageContent {...props} />
+      </FreshState>
     </Suspense>
   );
 }

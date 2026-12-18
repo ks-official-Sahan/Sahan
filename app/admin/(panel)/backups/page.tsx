@@ -3,13 +3,14 @@ import type { Metadata } from "next";
 import { RunBackupForm } from "@/components/admin/backups/BackupForms";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import PageHeader from "@/components/admin/ui/PageHeader";
-import { badgeSuccessClass, badgeWarningClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeSuccessClass, badgeWarningClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { cn } from "@/lib/utils";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { requirePermission } from "@/lib/auth/dal";
 import { currentBackupConfig, lastBackupStatus } from "@/lib/backup/run";
 import { listStoredBackups, type StoredBackup } from "@/lib/backup/store";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Backups" };
@@ -26,7 +27,7 @@ const BACKUPS_SHOWN = 60;
 const size = (bytes: number) => (bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(2)} MB`);
 
 async function BackupsPageContent() {
-  await requirePermission("manageSettings");
+  await requirePermission("manageBackups");
   const nowMs = clock();
   const resolved = currentBackupConfig();
   const [status, listing] = await Promise.all([
@@ -98,8 +99,8 @@ async function BackupsPageContent() {
         {backups.length === 0 ? (
           <EmptyState title="No backups yet" description="The first one is made by tonight's cron, or by the button above." />
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-            <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]")}>
+          <div className={tableFrameClass}>
+            <table className={tableClass}>
               <thead className="border-b border-border bg-muted/40">
                 <tr>
                   <th scope="col" className={thClass}>Backup</th>
@@ -137,7 +138,9 @@ async function BackupsPageContent() {
 export default function BackupsPage() {
   return (
     <Suspense fallback={<PanelLoading variant="table" />}>
-      <BackupsPageContent />
+      <FreshState>
+        <BackupsPageContent />
+      </FreshState>
     </Suspense>
   );
 }

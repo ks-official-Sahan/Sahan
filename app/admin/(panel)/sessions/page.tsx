@@ -14,6 +14,7 @@ import { getRoleCatalog } from "@/lib/auth/roles";
 import { repos } from "@/lib/data";
 import { parseSessionView, SESSION_PAGE_SIZE, sessionViewSearch, type SearchParams } from "@/lib/sessions/query";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Sessions" };
@@ -129,7 +130,7 @@ async function SessionsPageContent({ searchParams }: { searchParams: Promise<Sea
             <ul className="divide-y divide-border">
               {reachable.map((person) => (
                 <li key={person.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                  <span className="text-sm">{person.name ?? person.email}</span>
+                  <span className="break-all text-sm">{person.name ?? person.email}</span>
                   <ForceLogoutUserForm userId={person.id} email={person.email} />
                 </li>
               ))}
@@ -154,7 +155,9 @@ async function SessionsPageContent({ searchParams }: { searchParams: Promise<Sea
 export default function SessionsPage(props: Parameters<typeof SessionsPageContent>[0]) {
   return (
     <Suspense fallback={<PanelLoading variant="table" />}>
-      <SessionsPageContent {...props} />
+      <FreshState>
+        <SessionsPageContent {...props} />
+      </FreshState>
     </Suspense>
   );
 }

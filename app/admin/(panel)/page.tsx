@@ -40,6 +40,7 @@ import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { requirePermission, type AuthUser } from "@/lib/auth/dal";
 import { authAdapter } from "@/lib/data";
 import type { DailyCounts, DashboardPostStatus } from "@/lib/data/maintenance";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 // A title template does not apply to the page in the same segment as the layout
@@ -875,7 +876,9 @@ function PanelSkeleton({ height }: { height: string }) {
 export default function DashboardPage(props: Parameters<typeof DashboardPageContent>[0]) {
   return (
     <Suspense fallback={<PanelLoading variant="dashboard" />}>
-      <DashboardPageContent {...props} />
+      <FreshState>
+        <DashboardPageContent {...props} />
+      </FreshState>
     </Suspense>
   );
 }

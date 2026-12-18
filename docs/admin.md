@@ -252,6 +252,23 @@ After deploying this release run the database upgrade and then
 `pnpm db:seed`, which adds the SUPER_ADMIN row and gives
 `manageChatbotTraining` to every role that held `manageChatbot`.
 
+Four system pages have their own permission since seed version 5, each split
+out of `manageSettings`: `viewEmails` (Emails and the Brevo diagnostics),
+`manageWebhooks`, `manageApiClients` and `manageBackups`. `manageSettings`
+now covers Settings alone. Developers and super admins hold all four in code.
+Any other role that held `manageSettings` gets the four when `pnpm db:seed`
+runs, and cannot open those pages until it has. MANAGER does not get them by
+default.
+
+## Vulnerability reports (security.txt)
+
+`/.well-known/security.txt` (RFC 9116, `app/.well-known/security.txt/route.ts`)
+tells a researcher where to report a problem. It points at the public contact
+page, so no private address is published, and its `Expires` date renews itself
+(always at least 150 days ahead). It stays reachable in maintenance mode. A
+security.txt managed in a CDN or DNS dashboard for the same domain would be
+served instead of this one.
+
 ## Dashboard and site analytics
 
 The dashboard is planned per viewer (`lib/admin/dashboard-plan.ts`).
@@ -484,7 +501,7 @@ while no Product exists.
 
 ## API clients and the GitHub feed
 
-`/admin/api-clients` (needs `manageSettings`) holds the keys your other sites use to read `/api/github/v1`. Create a client, copy its key id and secret into the calling site's server environment, and revoke it when that site no longer needs it. The secret is shown once; "Rotate secret" makes a new one and the old one stops working at once.
+`/admin/api-clients` (needs `manageApiClients`) holds the keys your other sites use to read `/api/github/v1`. Create a client, copy its key id and secret into the calling site's server environment, and revoke it when that site no longer needs it. The secret is shown once; "Rotate secret" makes a new one and the old one stops working at once.
 
 The same page chooses what the feed shows: a feature position for each repo, which repos to hide, which private repos to show (by name, never with a link), and whether public and private activity appear. Private activity always shows as "a private repository".
 
@@ -581,20 +598,81 @@ status. Open a row for the providers tried and the webhook events. Open
 invitations on **Users** show their email status too. History older than 90
 days is pruned by the daily housekeeping cron.
 
-Statuses move past *Sent* only with webhooks:
+### Delivery status webhooks
 
-1. **Resend:** Webhooks → Add endpoint →
-   `https://<site>/api/webhooks/email/resend`, events `email.*`. Copy the
-   signing secret into `RESEND_WEBHOOK_SECRET`.
-2. **Brevo:** Transactional → Settings → Webhooks (or `POST /v3/webhooks`
-   with `type: "transactional"`) → URL `https://<site>/api/webhooks/email/brevo`,
-   authentication **Bearer** with a random token (`openssl rand -hex 32`).
-   Put the same token in `BREVO_WEBHOOK_TOKEN`. One webhook covers mail sent
-   through both the Brevo API and Brevo SMTP.
+A send is recorded as **Sent** when a provider accepts it. Everything after
+that (delivered, delayed, opened, clicked, bounced, complained, blocked,
+unsubscribed) is told to the site by the provider, through a webhook. Without
+one, a status stays at Sent. Use the site's own domain, the one that answers
+without a redirect, for `<site>`.
+
+**Resend**
+
+1. Resend dashboard → **Webhooks** → **Add Webhook**.
+2. Endpoint URL: `https://<site>/api/webhooks/email/resend`.
+3. Events: `email.sent`, `email.delivered`, `email.delivery_delayed`,
+   `email.bounced`, `email.complained`, `email.opened`, `email.clicked`,
+   `email.failed`, `email.suppressed`, `email.scheduled`. Leave out
+   `email.received` and the `domain.*` and `contact.*` events.
+4. Save, open the webhook, copy its **signing secret** (`whsec_…`) into
+   `RESEND_WEBHOOK_SECRET`, and redeploy.
+5. Opened and clicked only arrive when tracking is on for the sending domain.
+   It is off by default: **Domains** → the domain → **Configuration** →
+   *Enable tracking metrics*, which also needs a tracking subdomain added and
+   verified.
+
+**Brevo**
+
+1. Make a token: `openssl rand -hex 32`. Put it in `BREVO_WEBHOOK_TOKEN` and
+   redeploy first, so the endpoint exists when Brevo tests it.
+2. Brevo → **Transactional** → **Settings** → **Webhooks** → add a webhook.
+   Choose an **outbound** webhook (Brevo calls the site). Not inbound (that
+   parses mail sent to you), and not an automation step.
+3. Name: anything, for example `Site delivery status`.
+4. Endpoint: `https://<site>/api/webhooks/email/brevo`.
+5. Authentication method: **Bearer token** (also shown as *Token*), value the
+   token from step 1. Brevo then sends `Authorization: Bearer <token>`, which
+   is what the route checks. If only custom headers are offered, add the
+   header `Authorization` with the value `Bearer <token>`.
+6. Object: **Email**. Event category: **Transactional** (not Marketing).
+7. Events: *Sent*, *Delivered*, *Opened*, *First opening*, *Clicked*,
+   *Soft bounce*, *Hard bounce*, *Invalid email*, *Deferred*, *Complaint*
+   (spam), *Unsubscribed*, *Blocked*, *Error*.
+8. Opened and clicked need tracking turned on in Brevo.
+
+One Brevo webhook covers the Brevo API and Brevo SMTP. Mail sent through
+Brevo SMTP is matched by the id in Brevo's `queued as` reply, which is the id
+its webhooks report. Through the API the same call is
+`POST https://api.brevo.com/v3/webhooks` with `type: "transactional"`,
+`channel: "email"` and `auth: { "type": "bearer", "token": "<token>" }`.
+
+To check either one: the provider's own "send test" should get HTTP 200 and
+`{"received": …}`. 404 means the variable is not set in that deployment, 401
+means the secret or token does not match.
 
 Without the secret or token, the route answers 404. Both routes are exempt
 from the origin check and maintenance mode because they authenticate the
 caller themselves.
+
+**Sender name, recipients and replies** are the same whichever provider
+sends. `RESEND_SENDER_NAME` names the Brevo API and SMTP senders too (unless
+`BREVO_SENDER_NAME` is set). Contact notifications go to
+`RESEND_RECIPIENT_EMAILS` with `RESEND_CC_EMAILS` and `RESEND_BCC_EMAILS`.
+Every mail answers to the first `RESEND_RECIPIENT_EMAILS` address
+(`lib/email/reply-to.ts`), except the contact notification, which answers to
+the person who wrote.
+
+**Providers tried** on a row shows each provider's own error code, with a
+line on what to do for the common ones:
+
+- `brevo_ip_not_authorised`: the key is valid, but Brevo's **Authorised IPs**
+  restriction (Brevo → Security) blocks this server. A serverless host has no
+  fixed address, so turn the restriction off for the API key. Brevo SMTP is
+  not affected, which is why mail still arrives through it.
+- `brevo_unauthorized`: the key is wrong or revoked (or the same IP block on
+  rows recorded before the code above existed).
+- `resend_domain_not_verified`, `resend_validation_error`: the sender in
+  `RESEND_SENDER_EMAIL` is on a domain that is not verified in Resend.
 
 ## Media storage accounts
 

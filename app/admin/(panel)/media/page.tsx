@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import MediaLibrary from "@/components/admin/media/MediaLibrary";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
@@ -27,7 +28,9 @@ async function MediaPageContent() {
 export default function MediaPage() {
   return (
     <Suspense fallback={<PanelLoading variant="cards" />}>
-      <MediaPageContent />
+      <FreshState>
+        <MediaPageContent />
+      </FreshState>
     </Suspense>
   );
 }

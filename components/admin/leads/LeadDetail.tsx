@@ -8,7 +8,7 @@ import type { InquiryEmailEventRow as InquiryEmailEvent, InquiryRow as Inquiry }
 import { changeInquiryStatus, addInquiryNote, deleteInquiry } from "@/lib/actions/leads";
 import type { ActionState } from "@/lib/actions/state";
 import ActionForm, { ConfirmSubmitButton } from "@/components/admin/ui/ActionForm";
-import { badgeClass, buttonVariants, cardClass, fieldClass, textareaClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeDangerClass, buttonVariants, cardClass, fieldClass, textareaClass } from "@/components/admin/ui/styles";
 import { formatDateTime } from "@/lib/admin/format";
 
 interface LeadDetailProps {
@@ -20,8 +20,6 @@ interface LeadDetailProps {
 
 // A neutral badge matches every other admin list; SPAM alone gets a
 // destructive tint so it still stands out at a glance.
-const spamBadgeClass =
-  "inline-flex items-center rounded-full border border-destructive/40 bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive";
 
 export function LeadDetail({ inquiry }: LeadDetailProps) {
   const router = useRouter();
@@ -69,7 +67,7 @@ export function LeadDetail({ inquiry }: LeadDetailProps) {
           <div className="space-y-3">
             <div>
               <div className="text-sm font-semibold text-muted-foreground">Email</div>
-              <div className="text-sm">{inquiry.email}</div>
+              <div className="break-all text-sm">{inquiry.email}</div>
             </div>
             {inquiry.phone && (
               <div>
@@ -132,7 +130,7 @@ export function LeadDetail({ inquiry }: LeadDetailProps) {
               </div>
             </div>
             <div>
-              <span className={inquiry.status === "SPAM" ? spamBadgeClass : badgeClass}>{inquiry.status}</span>
+              <span className={inquiry.status === "SPAM" ? badgeDangerClass : badgeClass}>{inquiry.status}</span>
             </div>
           </div>
         </div>

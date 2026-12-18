@@ -3,13 +3,14 @@ import Link from "next/link";
 
 import EmptyState from "@/components/admin/ui/EmptyState";
 import PageHeader from "@/components/admin/ui/PageHeader";
-import { badgeClass, buttonVariants, fieldClass, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, buttonVariants, fieldClass, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { auditQueryString, parseAuditFilters } from "@/lib/admin/audit-filters";
 import { auditActionNames, auditScope, queryAudit } from "@/lib/admin/audit-query";
 import { diffValues } from "@/lib/admin/diff";
 import { formatDateTime } from "@/lib/admin/format";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Audit log" };
@@ -146,7 +147,7 @@ async function AuditPageContent({
           }
         />
       ) : (
-        <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
+        <div className={tableFrameClass}>
           <table className={tableClass}>
             <thead className="border-b border-border bg-muted/40">
               <tr>
@@ -211,7 +212,9 @@ async function AuditPageContent({
 export default function AuditPage(props: Parameters<typeof AuditPageContent>[0]) {
   return (
     <Suspense fallback={<PanelLoading variant="table" />}>
-      <AuditPageContent {...props} />
+      <FreshState>
+        <AuditPageContent {...props} />
+      </FreshState>
     </Suspense>
   );
 }

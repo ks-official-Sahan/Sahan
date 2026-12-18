@@ -6,13 +6,11 @@ import { useEffect, useRef } from "react";
 import type { InquiryRow as Inquiry } from "@/lib/data/inquiries";
 
 import { cn } from "@/lib/utils";
-import { badgeClass, badgeWarningClass, linkClass, buttonVariants, fieldClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeDangerClass, badgeWarningClass, buttonVariants, fieldClass, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { formatDateTime } from "@/lib/admin/format";
 
 // A neutral badge matches every other admin list (see users/sessions pages);
 // SPAM alone gets a destructive tint so it still stands out at a glance.
-const spamBadgeClass =
-  "inline-flex items-center rounded-full border border-destructive/40 bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive";
 
 interface LeadsListProps {
   inquiries: Inquiry[];
@@ -120,7 +118,7 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
                     {inquiry.topic || "General"} · {formatDateTime(inquiry.createdAt)}
                   </span>
                 </span>
-                <span className={inquiry.status === "SPAM" ? spamBadgeClass : inquiry.status === "NEW" ? badgeWarningClass : badgeClass}>
+                <span className={inquiry.status === "SPAM" ? badgeDangerClass : inquiry.status === "NEW" ? badgeWarningClass : badgeClass}>
                   {STATUS_FILTERS.find((filter) => filter.value === inquiry.status)?.label ?? inquiry.status}
                 </span>
               </Link>
@@ -168,10 +166,10 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
                       {inquiry.name}
                     </Link>
                   </td>
-                  <td className={`${tdClass} text-muted-foreground`}>{inquiry.email}</td>
+                  <td className={`${tdClass} break-all text-muted-foreground`}>{inquiry.email}</td>
                   <td className={tdClass}>{inquiry.topic || "-"}</td>
                   <td className={tdClass}>
-                    <span className={inquiry.status === "SPAM" ? spamBadgeClass : inquiry.status === "NEW" ? badgeWarningClass : badgeClass}>
+                    <span className={inquiry.status === "SPAM" ? badgeDangerClass : inquiry.status === "NEW" ? badgeWarningClass : badgeClass}>
                       {STATUS_FILTERS.find((filter) => filter.value === inquiry.status)?.label ?? inquiry.status}
                     </span>
                   </td>

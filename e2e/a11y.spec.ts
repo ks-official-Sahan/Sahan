@@ -521,12 +521,23 @@ test.describe("mobile", () => {
           // WCAG 2.5.8 spacing exception: an undersized target passes when a 24px circle on
           // its centre touches no other target, and no other undersized target's circle.
           const centre = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+          // A pinned bar (the top bar, a form's Save bar on phones) floats over the content that
+          // scrolls under it. A target beneath it is covered, not crowded: it is reached by
+          // scrolling it into the open. So only targets in the same layer are compared.
+          const layer = (el: Element): Element | null => {
+            for (let node: Element | null = el; node && node !== document.body; node = node.parentElement) {
+              const position = getComputedStyle(node).position;
+              if (position === "sticky" || position === "fixed") return node;
+            }
+            return null;
+          };
           const out: string[] = [];
           for (const target of targets) {
             if (!target.small) continue;
             const c = centre(target.rect);
             const crowded = targets.some((other) => {
               if (other === target || other.el.contains(target.el) || target.el.contains(other.el)) return false;
+              if (layer(other.el) !== layer(target.el)) return false;
               if (other.small) {
                 const o = centre(other.rect);
                 return Math.hypot(o.x - c.x, o.y - c.y) < MIN;

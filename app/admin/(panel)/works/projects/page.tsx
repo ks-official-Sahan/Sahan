@@ -6,10 +6,12 @@ import { featureProjectAction, publishProjectAction, reorderProjectAction } from
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import EmptyState from "@/components/admin/ui/EmptyState";
+import FlipBody from "@/components/admin/ui/FlipBody";
 import PageHeader from "@/components/admin/ui/PageHeader";
-import { badgeClass, badgeSuccessClass, buttonVariants, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeSuccessClass, buttonVariants, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { cn } from "@/lib/utils";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Projects", robots: "noindex, nofollow, nocache" };
@@ -47,8 +49,8 @@ async function ProjectsPageContent() {
           }
         />
       ) : (
-        <div className="relative overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]")}>
+        <div className={tableFrameClass}>
+          <table className={tableClass}>
             <thead className="border-b border-border bg-muted/40">
               <tr>
                 <th scope="col" className={thClass}>
@@ -74,14 +76,22 @@ async function ProjectsPageContent() {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <FlipBody className="divide-y divide-border">
               {projects.map((project, index) => (
-                <tr key={project.id} className="hover:bg-muted/40">
+                <tr key={project.id} data-flip={project.id} className="hover:bg-muted/40">
                   <td className={tdClass}>
                     <Link href={`/admin/works/projects/${project.id}`} className={linkClass}>
                       {project.title}
                     </Link>
                     <span className="mt-0.5 block text-xs text-muted-foreground lg:hidden">{project.category} · {project.status}</span>
+                    {canPublish ? (
+                      <div className="mt-2 flex flex-wrap items-center gap-2 lg:hidden">
+                        <div className="s640:hidden">
+                          <FeatureControl project={project} canPublish={canPublish} />
+                        </div>
+                        <OrderControl project={project} index={index} count={projects.length} canPublish={canPublish} />
+                      </div>
+                    ) : null}
                   </td>
                   <td className={`${tdClass} text-muted-foreground hidden lg:table-cell`}>{project.category}</td>
                   <td className={`${tdClass} text-muted-foreground hidden lg:table-cell`}>{project.status}</td>
@@ -106,56 +116,10 @@ async function ProjectsPageContent() {
                     )}
                   </td>
                   <td className={`${tdClass} hidden s640:table-cell`}>
-                    {canPublish ? (
-                      <div className="flex flex-wrap items-center gap-2 s640:flex-nowrap s640:whitespace-nowrap">
-                        {project.featured ? <span className={badgeClass}>Featured</span> : null}
-                        <ActionForm action={featureProjectAction} showMessage={false}>
-                          <input type="hidden" name="id" value={project.id} />
-                          <input type="hidden" name="featured" value={project.featured ? "false" : "true"} />
-                          <SubmitButton variant="small" pendingLabel="…">
-                            {project.featured ? "Unfeature" : "Feature"}
-                          </SubmitButton>
-                        </ActionForm>
-                      </div>
-                    ) : project.featured ? (
-                      <span className={badgeClass}>Featured</span>
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
+                    <FeatureControl project={project} canPublish={canPublish} />
                   </td>
                   <td className={`${tdClass} hidden lg:table-cell`}>
-                    {canPublish ? (
-                      <div className="flex items-center gap-1">
-                        {index === 0 ? (
-                          <button type="button" disabled aria-hidden className={`${buttonVariants.small} opacity-30`}>
-                            ↑
-                          </button>
-                        ) : (
-                          <ActionForm action={reorderProjectAction} showMessage={false}>
-                            <input type="hidden" name="id" value={project.id} />
-                            <input type="hidden" name="direction" value="up" />
-                            <SubmitButton variant="small" pendingLabel="…">
-                              <span aria-hidden>↑</span>
-                              <span className="sr-only">Move {project.title} up</span>
-                            </SubmitButton>
-                          </ActionForm>
-                        )}
-                        {index === projects.length - 1 ? (
-                          <button type="button" disabled aria-hidden className={`${buttonVariants.small} opacity-30`}>
-                            ↓
-                          </button>
-                        ) : (
-                          <ActionForm action={reorderProjectAction} showMessage={false}>
-                            <input type="hidden" name="id" value={project.id} />
-                            <input type="hidden" name="direction" value="down" />
-                            <SubmitButton variant="small" pendingLabel="…">
-                              <span aria-hidden>↓</span>
-                              <span className="sr-only">Move {project.title} down</span>
-                            </SubmitButton>
-                          </ActionForm>
-                        )}
-                      </div>
-                    ) : null}
+                    <OrderControl project={project} index={index} count={projects.length} canPublish={canPublish} />
                   </td>
                   <td className={`${tdClass} text-right`}>
                     <Link href={`/admin/works/projects/${project.id}`} className={buttonVariants.small}>
@@ -164,9 +128,65 @@ async function ProjectsPageContent() {
                   </td>
                 </tr>
               ))}
-            </tbody>
+            </FlipBody>
           </table>
         </div>
+      )}
+    </div>
+  );
+}
+
+type Project = Awaited<ReturnType<typeof repos.projects.listForAdmin>>[number];
+
+function FeatureControl({ project, canPublish }: { project: Project; canPublish: boolean }) {
+  if (!canPublish) {
+    return project.featured ? <span className={badgeClass}>Featured</span> : <span className="text-muted-foreground">—</span>;
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 s640:flex-nowrap s640:whitespace-nowrap">
+      {project.featured ? <span className={badgeClass}>Featured</span> : null}
+      <ActionForm action={featureProjectAction} showMessage={false}>
+        <input type="hidden" name="id" value={project.id} />
+        <input type="hidden" name="featured" value={project.featured ? "false" : "true"} />
+        <SubmitButton variant="small" pendingLabel="…">
+          {project.featured ? "Unfeature" : "Feature"}
+        </SubmitButton>
+      </ActionForm>
+    </div>
+  );
+}
+
+function OrderControl({ project, index, count, canPublish }: { project: Project; index: number; count: number; canPublish: boolean }) {
+  if (!canPublish) return null;
+  return (
+    <div className="flex items-center gap-1">
+      {index === 0 ? (
+        <button type="button" disabled aria-hidden className={`${buttonVariants.small} opacity-30`}>
+          ↑
+        </button>
+      ) : (
+        <ActionForm action={reorderProjectAction} showMessage={false}>
+          <input type="hidden" name="id" value={project.id} />
+          <input type="hidden" name="direction" value="up" />
+          <SubmitButton variant="small" pendingLabel="…">
+            <span aria-hidden>↑</span>
+            <span className="sr-only">Move {project.title} up</span>
+          </SubmitButton>
+        </ActionForm>
+      )}
+      {index === count - 1 ? (
+        <button type="button" disabled aria-hidden className={`${buttonVariants.small} opacity-30`}>
+          ↓
+        </button>
+      ) : (
+        <ActionForm action={reorderProjectAction} showMessage={false}>
+          <input type="hidden" name="id" value={project.id} />
+          <input type="hidden" name="direction" value="down" />
+          <SubmitButton variant="small" pendingLabel="…">
+            <span aria-hidden>↓</span>
+            <span className="sr-only">Move {project.title} down</span>
+          </SubmitButton>
+        </ActionForm>
       )}
     </div>
   );
@@ -175,7 +195,9 @@ async function ProjectsPageContent() {
 export default function ProjectsPage() {
   return (
     <Suspense fallback={<PanelLoading variant="table" />}>
-      <ProjectsPageContent />
+      <FreshState>
+        <ProjectsPageContent />
+      </FreshState>
     </Suspense>
   );
 }

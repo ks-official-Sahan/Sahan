@@ -107,6 +107,8 @@ export function isMaintenanceExempt(pathname: string, hasBypassCookie: boolean):
   if (pathname.startsWith("/api/webhooks/")) return true;
   // The domain probe (lib/site-url.ts) must see the site as up during maintenance too.
   if (pathname === "/api/health") return true;
+  // A vulnerability report must not wait for maintenance to end (RFC 9116).
+  if (pathname === "/.well-known/security.txt") return true;
   return false;
 }
 

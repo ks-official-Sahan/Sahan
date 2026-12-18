@@ -24,6 +24,7 @@ import { listSessions } from "@/lib/auth/session-store";
 import { authAdapter, repos } from "@/lib/data";
 import { getSetting } from "@/lib/settings/service";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Account" };
@@ -203,7 +204,9 @@ async function AccountPageContent() {
 export default function AccountPage() {
   return (
     <Suspense fallback={<PanelLoading variant="sections" />}>
-      <AccountPageContent />
+      <FreshState>
+        <AccountPageContent />
+      </FreshState>
     </Suspense>
   );
 }

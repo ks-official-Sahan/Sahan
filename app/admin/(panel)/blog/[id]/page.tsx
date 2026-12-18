@@ -17,6 +17,7 @@ import RevisionHistoryCard from "@/components/admin/blog/RevisionHistoryCard";
 import ShareLinkCard from "@/components/admin/blog/ShareLinkCard";
 import { sanitizeRich } from "@/lib/cms/rich-text";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata = { title: "Edit post" };
@@ -138,7 +139,9 @@ async function EditBlogPostPageContent({ params }: { params: Promise<{ id: strin
 export default function EditBlogPostPage(props: Parameters<typeof EditBlogPostPageContent>[0]) {
   return (
     <Suspense fallback={<PanelLoading variant="editor" />}>
-      <EditBlogPostPageContent {...props} />
+      <FreshState>
+        <EditBlogPostPageContent {...props} />
+      </FreshState>
     </Suspense>
   );
 }

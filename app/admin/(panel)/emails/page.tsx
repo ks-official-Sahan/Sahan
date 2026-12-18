@@ -6,8 +6,9 @@ import Link from "next/link";
 
 import DeliveryStatusBadge, { DELIVERY_STATUS_LABEL } from "@/components/admin/email/DeliveryStatusBadge";
 import EmptyState from "@/components/admin/ui/EmptyState";
+import LinkRow from "@/components/admin/ui/LinkRow";
 import PageHeader from "@/components/admin/ui/PageHeader";
-import { badgeClass, buttonVariants, cardClass, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, buttonVariants, cardClass, fieldCompactClass, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { cn } from "@/lib/utils";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { requirePermission } from "@/lib/auth/dal";
@@ -17,6 +18,7 @@ import { getEmailHealth } from "@/lib/email";
 import { cursorOf, LOG_PAGE_SIZE, logHref, parseLogQuery } from "@/lib/email/log-query";
 import { getEnv } from "@/lib/env";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Emails" };
@@ -31,10 +33,8 @@ const PROVIDER_LABEL: Record<string, string> = {
   capture: "Capture (tests)",
 };
 
-const selectClass = "h-9 rounded-md border border-input bg-background px-3 text-sm";
-
 async function EmailsPageContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requirePermission("manageSettings");
+  await requirePermission("viewEmails");
   const nowMs = clock();
   const query = parseLogQuery(await searchParams);
   const env = getEnv();
@@ -93,14 +93,16 @@ async function EmailsPageContent({ searchParams }: { searchParams: Promise<Recor
             <li>Resend: {env.RESEND_WEBHOOK_SECRET ? "on" : "off (set RESEND_WEBHOOK_SECRET)"}</li>
             <li>Brevo: {env.BREVO_WEBHOOK_TOKEN ? "on" : "off (set BREVO_WEBHOOK_TOKEN)"}</li>
           </ul>
-          <p className="text-xs text-muted-foreground">Without a webhook, a status stays at Sent.</p>
+          <p className="text-xs text-muted-foreground">
+            Delivered, opened and clicked arrive through these. Without one, a status stays at Sent.
+          </p>
         </div>
       </section>
 
       <form method="get" className="flex flex-wrap items-end gap-3" aria-label="Filter emails">
         <label className="space-y-1 text-sm">
           <span className="block font-medium">Status</span>
-          <select name="status" defaultValue={query.status ?? ""} className={selectClass}>
+          <select name="status" defaultValue={query.status ?? ""} className={fieldCompactClass}>
             <option value="">Any</option>
             {DELIVERY_STATUSES.map((status) => (
               <option key={status} value={status}>
@@ -111,7 +113,7 @@ async function EmailsPageContent({ searchParams }: { searchParams: Promise<Recor
         </label>
         <label className="space-y-1 text-sm">
           <span className="block font-medium">Type</span>
-          <select name="category" defaultValue={query.category ?? ""} className={selectClass}>
+          <select name="category" defaultValue={query.category ?? ""} className={fieldCompactClass}>
             <option value="">Any</option>
             {EMAIL_CATEGORIES.map((category) => (
               <option key={category} value={category}>
@@ -133,8 +135,8 @@ async function EmailsPageContent({ searchParams }: { searchParams: Promise<Recor
       {page.length === 0 ? (
         <EmptyState title="No emails" description={filtered ? "Nothing matches these filters." : "Sent emails show here."} />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]")}>
+        <div className={tableFrameClass}>
+          <table className={tableClass}>
             <thead className="border-b border-border bg-muted/40">
               <tr>
                 <th scope="col" className={thClass}>
@@ -159,14 +161,14 @@ async function EmailsPageContent({ searchParams }: { searchParams: Promise<Recor
             </thead>
             <tbody className="divide-y divide-border">
               {page.map((row) => (
-                <tr key={row.id} className="hover:bg-muted/30">
+                <LinkRow key={row.id} href={`/admin/emails/${row.id}`} className="hover:bg-muted/30">
                   <td className={`${tdClass} tabular-nums`} title={formatDateTime(row.createdAt)}>
                     <Link href={`/admin/emails/${row.id}`} className={linkClass}>
                       {relativeTime(row.createdAt, nowMs)}
                     </Link>
-                    <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{row.recipient} · {row.category}</span>
+                    <span className="mt-0.5 block break-all text-xs text-muted-foreground s640:hidden">{row.recipient} · {row.category}</span>
                   </td>
-                  <td className={`${tdClass} hidden s640:table-cell`}>
+                  <td className={`${tdClass} hidden break-all s640:table-cell`}>
                     {row.recipient}
                     {row.recipients > 1 ? <span className="text-xs text-muted-foreground"> +{row.recipients - 1}</span> : null}
                   </td>
@@ -187,7 +189,7 @@ async function EmailsPageContent({ searchParams }: { searchParams: Promise<Recor
                   <td className={tdClass}>
                     <DeliveryStatusBadge status={row.status} title={row.errorClass ?? undefined} />
                   </td>
-                </tr>
+                </LinkRow>
               ))}
             </tbody>
           </table>
@@ -213,7 +215,9 @@ async function EmailsPageContent({ searchParams }: { searchParams: Promise<Recor
 export default function EmailsPage(props: Parameters<typeof EmailsPageContent>[0]) {
   return (
     <Suspense fallback={<PanelLoading variant="table" />}>
-      <EmailsPageContent {...props} />
+      <FreshState>
+        <EmailsPageContent {...props} />
+      </FreshState>
     </Suspense>
   );
 }

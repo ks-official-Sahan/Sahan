@@ -59,6 +59,22 @@ for (const { path, title, asHeading } of OPS_PAGES) {
   });
 }
 
+test.describe("emails", () => {
+  test("clicking anywhere on a row opens that email, and its link still works from the keyboard", async ({ page }) => {
+    await page.goto("/admin/emails");
+    const row = page.getByRole("row").filter({ hasText: "E2E delivery" }).first();
+    // The subject cell holds no link: the row itself is the target.
+    await row.getByText("E2E delivery").click();
+    await expect(page).toHaveURL(/\/admin\/emails\/[^/]+$/);
+    await expect(page.getByRole("heading", { name: "Providers tried" })).toBeVisible();
+
+    await page.goto("/admin/emails");
+    await row.getByRole("link").first().focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/admin\/emails\/[^/]+$/);
+  });
+});
+
 test.describe("webhooks", () => {
   test("an endpoint can be added, toggled and deleted", async ({ page }) => {
     const id = uniqueId();
@@ -110,7 +126,9 @@ test.describe("API clients", () => {
     expect(secret).toMatch(/^ask_/);
 
     const row = page.getByRole("listitem").filter({ hasText: name });
-    const keyId = (await row.locator("code").first().textContent())?.trim() ?? "";
+    // The key id is shown beside the new secret, and stays in the list.
+    await expect(page.getByText("The calling site needs both of these.")).toBeVisible();
+    const keyId = await row.getByLabel("Key id", { exact: true }).inputValue();
     expect(keyId).toMatch(/^ak_/);
 
     // Signed: past auth. 200 with GitHub reachable, 503 without; never 401.
@@ -125,6 +143,16 @@ test.describe("API clients", () => {
     // A correctly signed request older than the 5-minute window is a replay.
     const replayed = await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, secret, 600) });
     expect(replayed.status()).toBe(401);
+
+    // The secret is shown once: leaving the page drops it, and Back does not bring it back.
+    const shownSecret = page.getByLabel("Secret", { exact: true });
+    await expect(shownSecret).toBeVisible();
+    await page.getByRole("link", { name: "Webhooks" }).first().click();
+    await expect(page).toHaveURL(/\/admin\/webhooks$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/admin\/api-clients$/);
+    await expect(row).toBeVisible();
+    await expect(shownSecret).toHaveCount(0);
 
     page.once("dialog", (dialog) => dialog.accept());
     await row.getByRole("button", { name: "Revoke" }).click();
@@ -220,7 +248,7 @@ test.describe("backups", () => {
 test.describe("editor role", () => {
   test.use({ storageState: STORAGE_STATE.editor });
 
-  // EDITOR lacks manageSettings, monitoring:read, viewSessions (lib/auth/kit-config.ts DEFAULT_GRANTS).
+  // EDITOR lacks manageWebhooks, manageApiClients, manageBackups, viewEmails, monitoring:read, viewSessions (lib/auth/kit-config.ts DEFAULT_GRANTS).
   test("settings is not found for an editor", async ({ page }) => {
     await expectAdminNotFound(page, "/admin/settings");
   });

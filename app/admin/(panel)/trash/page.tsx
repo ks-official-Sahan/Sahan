@@ -5,12 +5,13 @@ import { Suspense } from "react";
 import { PurgeTrashForm, RestoreTrashForm } from "@/components/admin/trash/TrashForms";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import PageHeader from "@/components/admin/ui/PageHeader";
-import { tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { cn } from "@/lib/utils";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { hasPermission, requireUser } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import { daysLeft, TRASH_DAYS, TRASH_ENTITIES, TRASH_LABEL, TRASH_PERMISSION } from "@/lib/trash/policy";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Trash" };
@@ -39,8 +40,8 @@ async function TrashPageContent() {
       {items.length === 0 ? (
         <EmptyState title="The trash is empty" description="Items you delete show up here." />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]")}>
+        <div className={tableFrameClass}>
+          <table className={tableClass}>
             <thead className="border-b border-border">
               <tr>
                 <th scope="col" className={thClass}>Item</th>
@@ -79,7 +80,9 @@ async function TrashPageContent() {
 export default function TrashPage() {
   return (
     <Suspense fallback={<PanelLoading variant="table" />}>
-      <TrashPageContent />
+      <FreshState>
+        <TrashPageContent />
+      </FreshState>
     </Suspense>
   );
 }

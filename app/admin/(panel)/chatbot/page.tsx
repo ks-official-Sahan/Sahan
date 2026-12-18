@@ -6,6 +6,7 @@ import PageHeader from "@/components/admin/ui/PageHeader";
 import { cardClass } from "@/components/admin/ui/styles";
 import { chatbotEnabled } from "@/lib/ai/availability";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
   robots: "noindex, nofollow, nocache",
 };
 
-const cardLinkClass = `${cardClass} block transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`;
+const cardLinkClass = `${cardClass} block transition-colors hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`;
 
 async function ChatbotDashboardContent() {
   // Check permission for viewing chat history
@@ -52,7 +53,9 @@ async function ChatbotDashboardContent() {
 export default function ChatbotDashboard() {
   return (
     <Suspense fallback={<PanelLoading variant="cards" />}>
-      <ChatbotDashboardContent />
+      <FreshState>
+        <ChatbotDashboardContent />
+      </FreshState>
     </Suspense>
   );
 }

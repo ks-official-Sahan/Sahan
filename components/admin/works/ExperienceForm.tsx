@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 
 import ActionForm, { Field, SubmitButton } from "@/components/admin/ui/ActionForm";
 import VersionField from "@/components/admin/ui/VersionField";
-import { cardClass, fieldClass } from "@/components/admin/ui/styles";
+import { cardClass, fieldClass, fieldPairClass, formAsideClass, formSaveClass } from "@/components/admin/ui/styles";
 import type { ActionState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
 import type { EmploymentType } from "@/types/experience";
@@ -62,14 +62,14 @@ export default function ExperienceForm({
     // sidePanel holds its own forms (publish, delete), so it sits outside this
     // one: a nested <form> is dropped by the HTML parser and its buttons would
     // submit the update instead. `contents` keeps both in the same grid.
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:grid-rows-[auto_1fr]">
+    <div className={cn(formAsideClass, "lg:grid-rows-[auto_1fr]")}>
       <ActionForm action={action} className="contents">
         {experience?.id ? <input type="hidden" name="id" defaultValue={experience.id} /> : null}
         {experience?.updatedAt ? <VersionField value={experience.updatedAt} /> : null}
 
         <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <div className={cn(cardClass, "space-y-4")}>
-            <div className="grid grid-cols-1 gap-4 s768:grid-cols-2">
+            <div className={fieldPairClass}>
               <Field label="Company" name="company" required defaultValue={initial.company} />
               <Field
                 label="Company URL (optional)"
@@ -118,7 +118,7 @@ export default function ExperienceForm({
           </div>
         </div>
 
-        <div className={cn(cardClass, "lg:col-start-2 lg:row-start-1")}>
+        <div className={cn(cardClass, formSaveClass, "lg:col-start-2 lg:row-start-1")}>
           <SubmitButton pendingLabel="Saving…" className="w-full">
             {isEdit ? "Save changes" : "Create experience entry"}
           </SubmitButton>

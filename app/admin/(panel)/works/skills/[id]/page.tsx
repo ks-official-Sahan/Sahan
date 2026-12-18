@@ -19,6 +19,7 @@ import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Edit Skill Group", robots: "noindex, nofollow, nocache" };
@@ -214,7 +215,9 @@ async function EditSkillGroupPageContent({ params }: { params: Promise<{ id: str
 export default function EditSkillGroupPage(props: Parameters<typeof EditSkillGroupPageContent>[0]) {
   return (
     <Suspense fallback={<PanelLoading variant="form" />}>
-      <EditSkillGroupPageContent {...props} />
+      <FreshState>
+        <EditSkillGroupPageContent {...props} />
+      </FreshState>
     </Suspense>
   );
 }

@@ -8,6 +8,7 @@ import { badgeClass, cardClass } from "@/components/admin/ui/styles";
 import { formatDateTime } from "@/lib/admin/format";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
@@ -113,7 +114,9 @@ async function MediaDetailPageContent({ params }: { params: Promise<{ id: string
 export default function MediaDetailPage(props: Parameters<typeof MediaDetailPageContent>[0]) {
   return (
     <Suspense fallback={<PanelLoading variant="detail" />}>
-      <MediaDetailPageContent {...props} />
+      <FreshState>
+        <MediaDetailPageContent {...props} />
+      </FreshState>
     </Suspense>
   );
 }

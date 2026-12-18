@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import ActionForm, { ConfirmSubmitButton, Field, SubmitButton } from "@/components/admin/ui/ActionForm";
-import { badgeClass, buttonVariants, tableClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, buttonVariants, tableClass, tableFrameClass, thClass } from "@/components/admin/ui/styles";
 import { createRoleAction, deleteRoleAction, updateRoleAction } from "@/lib/actions/roles";
 
 export interface RoleRow {
@@ -31,7 +31,7 @@ export default function RolesManager({ roles, superRole }: { roles: RoleRow[]; s
 
   return (
     <div className="space-y-4">
-      <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
+      <div className={tableFrameClass}>
         <table className={tableClass}>
           <thead className="border-b border-border bg-muted/40">
             <tr>

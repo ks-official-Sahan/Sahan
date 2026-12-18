@@ -7,6 +7,7 @@ import { createProjectAction } from "@/lib/actions/works";
 import type { ActionState } from "@/lib/actions/state";
 import { requirePermission } from "@/lib/auth/dal";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "New Project", robots: "noindex, nofollow, nocache" };
@@ -22,7 +23,7 @@ async function NewProjectPageContent() {
   }
 
   return (
-    <div className="w-full max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader
         back={{ href: "/admin/works/projects", label: "Projects" }}
         title="New project"
@@ -37,7 +38,9 @@ async function NewProjectPageContent() {
 export default function NewProjectPage() {
   return (
     <Suspense fallback={<PanelLoading variant="formAside" />}>
-      <NewProjectPageContent />
+      <FreshState>
+        <NewProjectPageContent />
+      </FreshState>
     </Suspense>
   );
 }

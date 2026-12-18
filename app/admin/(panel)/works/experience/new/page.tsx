@@ -7,6 +7,7 @@ import { createExperienceAction } from "@/lib/actions/works";
 import type { ActionState } from "@/lib/actions/state";
 import { requirePermission } from "@/lib/auth/dal";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "New Experience Entry", robots: "noindex, nofollow, nocache" };
@@ -22,7 +23,7 @@ async function NewExperiencePageContent() {
   }
 
   return (
-    <div className="w-full max-w-4xl space-y-6">
+    <div className="w-full max-w-6xl space-y-6">
       <PageHeader
         back={{ href: "/admin/works/experience", label: "Experience" }}
         title="New experience entry"
@@ -37,7 +38,9 @@ async function NewExperiencePageContent() {
 export default function NewExperiencePage() {
   return (
     <Suspense fallback={<PanelLoading variant="formAside" />}>
-      <NewExperiencePageContent />
+      <FreshState>
+        <NewExperiencePageContent />
+      </FreshState>
     </Suspense>
   );
 }

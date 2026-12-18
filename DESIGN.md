@@ -217,6 +217,10 @@ Font: Manrope variable (weight 200 to 800), self-hosted. Two `@font-face` rules 
 - **Page header** (`components/admin/ui/PageHeader.tsx`): parent link above the title on any page below a list, title with optional badges, one sentence of description (70ch), actions right-aligned and wrapping under the title on narrow screens. At most one primary button per view.
 - **Tables**: one bordered, rounded wrapper. Below 640px a table shows the row's name, state and actions; other columns are hidden (`hidden s640:table-cell`) and their key facts repeat as a small second line under the name. Columns that only fit a desktop table (project category, status and order; audit target) hide below 1024px. The permission matrix is the exception: every column stays, the first column is sticky and the table scrolls sideways.
 - **Account**: two columns from 1280px (identity left, sign-in methods right).
+- **Fresh state**: every panel page wraps its content in `FreshState` (`components/admin/ui/FreshState.tsx`). Next keeps a visited page mounted and hidden; without the wrapper an edit form reopened after a save showed the values from before it. A link or a redirect starts the page from server values; browser back and forward still restore a draft.
+- **A secret shown once** (`components/admin/ui/SecretOnce.tsx`, API client and webhook secrets): copied on arrival, with a "Done, hide it" button and a countdown; it hides itself after two minutes and is dropped on leaving the page, so browser Back never shows it again.
+- **Compact field** (`fieldCompactClass`): the standard field at 36px, for filter bars and dense rows.
+- **Form with an aside** (`formAsideClass`, project and experience editors): one column below 1024px, where the save card (`formSaveClass`) stays pinned 12px above the bottom of the screen so saving never needs a scroll; two columns from 1024px with a 300px aside, 340px from 1280px, 380px from 1536px. The form uses the whole content column. Paired fields (`fieldPairClass`) sit side by side from 640px, go back to one column between 1024px and 1279px where the aside makes the column narrow, and pair again from 1280px.
 - **Stat tiles**: 1 column; 2 columns from 640px; 4 columns from 1280px on the dashboard row (`[@media(min-width:1280px)]:grid-cols-4`, `app/admin/(panel)/page.tsx` line 298 and the tiles skeleton at line 862). The traffic panel grids use the same 1280px media query.
 - **Leads**: stacked rows below 640px (`s640:hidden` list); table from 640px (`hidden s640:block`).
 - **Forms**: one column; two or more columns from 640px (`s640:grid-cols-2`); some filter rows five columns at 1024px.
@@ -279,9 +283,10 @@ Pill, 1px border, 10px side padding, 2px vertical padding, 12px weight 600.
 - **Neutral**: muted fill, border edge, muted text.
 - **Success**: mint text, mint border at 40%, mint fill at 10%.
 - **Warning**: amber text, amber border at 40%, amber fill at 10%.
+- **Danger** (`badgeDangerClass`): red text, red border at 40%, red fill at 10%. Down, failed, spam.
 
 ### Tables
-Minimum width 40rem inside a scrolling container (`overflow-x-auto`, 16px radius, lift shadow). Headers 12px weight 600, muted, 12px by 10px padding. Cells 14px, 14px by 12px padding, top-aligned. Table links use `linkClass`: ink, weight 600, underline at 30% that goes full on hover.
+Minimum width 40rem inside a scrolling container (`tableFrameClass`: `overflow-x-auto`, 16px radius, lift shadow; every table uses it). A log row that only leads to its record (emails, chatbot conversations) is a `LinkRow`: a click anywhere on it opens the record, while the link in its first cell stays the keyboard and screen-reader route. Selection boxes use `tableCheckClass` (16px, `block`, so the box sits on the first text line instead of below it). A control whose column folds away on a narrow screen is repeated under the row's name, so no action is desktop-only (projects: feature and order; experience: order; webhook deliveries: the failure reason). Headers 12px weight 600, muted, 12px by 10px padding. Cells 14px, 14px by 12px padding, top-aligned. Table links use `linkClass`: ink, weight 600, underline at 30% that goes full on hover.
 
 ### Navigation
 - **Rows**: 40px (`min-h-10`) full rail width, 12px radius, 12px side padding, 14px text, 12px gap between icon and label. Idle: muted, weight 500; hover: accent fill, foreground text. Current: primary at 13% fill, foreground text, weight 600, violet icon (`aria-current="page"`).
@@ -337,6 +342,8 @@ One 12px grid, used in every place a surface waits, is empty or identifies the p
 - **Roll** (`.admin-roll`, `RollingNumber`): each digit strip starts 70% up at 0.4 opacity and settles, 300ms, staggered 25ms per digit.
 - **Sweep** (`.admin-skeleton::after`): highlight moves across, infinite, 1.4s.
 - **Toast slide**: transform and opacity transition, 300ms. A `@starting-style` gives the entry.
+- **Row glide** (`components/admin/ui/FlipBody.tsx`): after a reorder in the projects and experience lists, each moved row slides from its old place to its new one, `translateY` only, 200ms, `--ease-out`. Nothing moves under reduced motion. It replaces drag-to-reorder: the arrow buttons stay the one way to reorder, for keyboard and touch alike.
+- **Toast exit** (`.admin-toast[data-leaving]`): back down the edge it came from, `translateY(100%) scale(0.96)` and opacity to 0 over 200ms, faster than the 300ms entry. `lib/admin/toast.ts` removes the toast after `TOAST_EXIT_MS`. Reduced motion keeps the fade only.
 - **Check draw** (`.admin-draw`): stroke-dashoffset from 1 to 0, 380ms, 80ms delay, on success toasts.
 - **Sheet**: slides from its edge (bottom below 768px, right from 768px). Open 320ms, close 200ms: exit faster than enter. Backdrop fades 200ms.
 - **Nav accordion**: `grid-template-rows` 0fr to 1fr, opacity, 200ms.

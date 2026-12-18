@@ -92,7 +92,7 @@ const BODY: Record<PanelLoadingVariant, ReactNode> = {
   formAside: (
     <>
       <Header back />
-      <div className="grid max-w-5xl gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] s1280:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="rounded-2xl border border-border p-6">
           <Fields count={6} />
         </div>

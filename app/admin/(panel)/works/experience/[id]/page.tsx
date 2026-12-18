@@ -14,6 +14,7 @@ import type { ActionState } from "@/lib/actions/state";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Edit Experience Entry", robots: "noindex, nofollow, nocache" };
@@ -87,7 +88,7 @@ async function EditExperiencePageContent({ params }: { params: Promise<{ id: str
   );
 
   return (
-    <div className="w-full max-w-4xl space-y-6">
+    <div className="w-full max-w-6xl space-y-6">
       <PageHeader
         back={{ href: "/admin/works/experience", label: "Experience" }}
         title={experience.company}
@@ -102,7 +103,9 @@ async function EditExperiencePageContent({ params }: { params: Promise<{ id: str
 export default function EditExperiencePage(props: Parameters<typeof EditExperiencePageContent>[0]) {
   return (
     <Suspense fallback={<PanelLoading variant="formAside" />}>
-      <EditExperiencePageContent {...props} />
+      <FreshState>
+        <EditExperiencePageContent {...props} />
+      </FreshState>
     </Suspense>
   );
 }

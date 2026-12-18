@@ -3,6 +3,7 @@ import { afterEach, mock, test } from "node:test";
 
 import {
   MAX_TOASTS,
+  TOAST_EXIT_MS,
   TOAST_MS,
   dismissToast,
   getToasts,
@@ -30,7 +31,8 @@ test("showToast appends in order and returns increasing ids", () => {
   );
 });
 
-test("dismissToast removes one toast and notifies subscribers once", () => {
+test("dismissToast marks the toast as leaving, then removes it after its exit", () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
   let calls = 0;
   const unsubscribe = subscribeToasts(() => {
     calls += 1;
@@ -41,11 +43,22 @@ test("dismissToast removes one toast and notifies subscribers once", () => {
   dismissToast(id);
   assert.equal(calls, 1);
   assert.deepEqual(
+    getToasts().map((item) => [item.id, item.leaving ?? false]),
+    [
+      [id, true],
+      [other, false],
+    ]
+  );
+  dismissToast(id);
+  assert.equal(calls, 1, "dismissing a leaving toast again does not restart its exit");
+  mock.timers.tick(TOAST_EXIT_MS);
+  assert.equal(calls, 2);
+  assert.deepEqual(
     getToasts().map((item) => item.id),
     [other]
   );
   dismissToast(id);
-  assert.equal(calls, 1, "dismissing an unknown id is a no-op");
+  assert.equal(calls, 2, "dismissing an unknown id is a no-op");
   unsubscribe();
 });
 
@@ -72,11 +85,20 @@ test("toasts dismiss themselves and errors stay longer than successes", () => {
 
   mock.timers.tick(TOAST_MS.success);
   assert.deepEqual(
+    getToasts().map((item) => [item.kind, item.leaving ?? false]),
+    [
+      ["success", true],
+      ["error", false],
+    ]
+  );
+  mock.timers.tick(TOAST_EXIT_MS);
+  assert.deepEqual(
     getToasts().map((item) => item.kind),
     ["error"]
   );
 
-  mock.timers.tick(TOAST_MS.error - TOAST_MS.success);
+  mock.timers.tick(TOAST_MS.error - TOAST_MS.success - TOAST_EXIT_MS);
+  mock.timers.tick(TOAST_EXIT_MS);
   assert.equal(getToasts().length, 0);
 });
 
@@ -86,5 +108,6 @@ test("a duration of 0 keeps the toast until it is dismissed", () => {
   mock.timers.tick(60_000);
   assert.equal(getToasts().length, 1);
   dismissToast(id);
+  mock.timers.tick(TOAST_EXIT_MS);
   assert.equal(getToasts().length, 0);
 });

@@ -1,4 +1,4 @@
-import { STORAGE_STATE } from "./helpers";
+import { STORAGE_STATE, waitForHydration } from "./helpers";
 import { expect, test, type Page } from "./test";
 
 // Global settings change the live site for every visitor, so this file runs
@@ -340,16 +340,19 @@ test("hiding a repo in the GitHub feed settings removes it from the public /abou
     const target = before[0];
 
     await page.goto("/admin/api-clients");
-    const hide = page.getByLabel(`Hide ${target}`, { exact: true });
+    await waitForHydration(page);
+    // One switch per repo: off takes a public repo out of the feed.
+    const show = page.getByLabel(`Show ${target} in the feed`, { exact: true });
     const save = page.getByRole("button", { name: "Save feed settings" });
     try {
-      await hide.check();
+      await show.uncheck();
       await save.click();
       await toast(page, "GitHub feed saved.");
       await expect.poll(firstPublicRepo, { timeout: 15_000 }).not.toContain(target);
     } finally {
       await page.goto("/admin/api-clients");
-      await hide.uncheck();
+      await waitForHydration(page);
+      await show.check();
       await save.click();
       await toast(page, "GitHub feed saved.");
     }

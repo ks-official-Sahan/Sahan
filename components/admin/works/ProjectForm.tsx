@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 
 import ActionForm, { Field, SubmitButton } from "@/components/admin/ui/ActionForm";
 import VersionField from "@/components/admin/ui/VersionField";
-import { cardClass, fieldClass } from "@/components/admin/ui/styles";
+import { cardClass, fieldClass, fieldPairClass, formAsideClass, formSaveClass } from "@/components/admin/ui/styles";
 import type { ActionState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
 import type { Project, ProjectCategory, ProjectImage, ProjectLink, ProjectPlatform, ProjectStatus } from "@/types/project";
@@ -77,14 +77,14 @@ export default function ProjectForm({
     // Explicit rows on lg: the fields span all three; the image card, save card and
     // side panel stack in the right column, and the last 1fr row takes the slack so no
     // card is stretched to match the long left column.
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_auto_1fr]">
+    <div className={cn(formAsideClass, "lg:grid-rows-[auto_auto_1fr]")}>
       <ActionForm action={action} className="contents">
         {project?.id ? <input type="hidden" name="id" defaultValue={project.id} /> : null}
         {project?.updatedAt ? <VersionField value={project.updatedAt} /> : null}
 
         <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-span-3 lg:row-start-1">
           <div className={cn(cardClass, "space-y-4")}>
-            <div className="grid grid-cols-1 gap-4 s768:grid-cols-2">
+            <div className={fieldPairClass}>
               <Field label="Title" name="title" required defaultValue={initial.title} />
               {isEdit ? (
                 <div>
@@ -107,7 +107,7 @@ export default function ProjectForm({
             <Field label="Tagline" name="tagline" required defaultValue={initial.tagline} />
             <Field label="Description" name="description" required multiline defaultValue={initial.description} />
 
-            <div className="grid grid-cols-1 gap-4 s768:grid-cols-2">
+            <div className={fieldPairClass}>
               <Field label="Role" name="role" required defaultValue={initial.role} />
               <Field label="Year" name="year" required defaultValue={initial.year} />
               <Field label="Organization (optional)" name="organization" defaultValue={initial.organization ?? ""} />
@@ -120,7 +120,7 @@ export default function ProjectForm({
               />
             </div>
 
-            <div className="grid grid-cols-1 gap-4 s768:grid-cols-2">
+            <div className={fieldPairClass}>
               <div>
                 <label htmlFor="project-category" className="text-sm font-medium">
                   Category
@@ -170,7 +170,7 @@ export default function ProjectForm({
           <ProjectImageField name="image" image={image} onChange={setImage} />
         </div>
 
-        <div className={cn(cardClass, "lg:col-start-2 lg:row-start-2")}>
+        <div className={cn(cardClass, formSaveClass, "lg:col-start-2 lg:row-start-2")}>
           <SubmitButton pendingLabel="Saving…" className="w-full">
             {isEdit ? "Save changes" : "Create project"}
           </SubmitButton>

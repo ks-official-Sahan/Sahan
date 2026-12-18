@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useState } from "react";
 
 import EmptyState from "@/components/admin/ui/EmptyState";
-import { badgeClass, buttonVariants, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, buttonVariants, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { useAdminChatbotSessions } from "@/lib/admin/hooks/use-chatbot-sessions";
 import { CHAT_SESSIONS_PAGE_SIZE } from "@sahan-sac/chat-kit/session-summaries";
 import { cn } from "@/lib/utils";
+import LinkRow from "@/components/admin/ui/LinkRow";
 
 export default function ConversationsClient() {
   const [offset, setOffset] = useState(0);
@@ -25,7 +26,7 @@ export default function ConversationsClient() {
         </p>
       ) : null}
 
-      <div className="overflow-x-auto rounded-2xl border border-border bg-card" aria-busy={isFetching}>
+      <div className={tableFrameClass} aria-busy={isFetching}>
         <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]", isFetching && "opacity-80 transition-opacity")}>
           <thead className="border-b border-border">
             <tr>
@@ -48,7 +49,7 @@ export default function ConversationsClient() {
           </thead>
           <tbody className="divide-y divide-border">
             {sessions.map((session) => (
-              <tr key={session.id} className="hover:bg-muted/40">
+              <LinkRow key={session.id} href={`/admin/chatbot/conversations/${session.sessionId}`} className="hover:bg-muted/40">
                 <td className={tdClass}>
                   <Link href={`/admin/chatbot/conversations/${session.sessionId}`} className={`${linkClass} font-mono text-sm`}>
                     {session.sessionId.slice(0, 8)}...
@@ -65,7 +66,7 @@ export default function ConversationsClient() {
                 </td>
                 <td className={`${tdClass} hidden s640:table-cell`}>{session.inquiry?.email || "-"}</td>
                 <td className={`${tdClass} tabular-nums text-muted-foreground hidden s640:table-cell`}>{new Date(session.createdAt).toLocaleDateString()}</td>
-              </tr>
+              </LinkRow>
             ))}
           </tbody>
         </table>

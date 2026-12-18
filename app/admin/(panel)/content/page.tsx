@@ -8,6 +8,7 @@ import { CMS_PAGE_INFO } from "@/lib/admin/cms-pages";
 import { requirePermission } from "@/lib/auth/dal";
 import { CMS_PAGES } from "@/lib/cms/registry";
 import { loadPageSummary } from "@/lib/cms/service";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Content" };
@@ -33,7 +34,7 @@ async function ContentPageContent() {
             <li key={page}>
               <Link
                 href={`/admin/content/${page}`}
-                className={`${cardClass} block h-full transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+                className={`${cardClass} block h-full transition-colors hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
               >
                 <span className="flex items-start justify-between gap-3">
                   <span className="text-base font-medium">{info.label}</span>
@@ -59,7 +60,9 @@ async function ContentPageContent() {
 export default function ContentPage() {
   return (
     <Suspense fallback={<PanelLoading variant="cards" />}>
-      <ContentPageContent />
+      <FreshState>
+        <ContentPageContent />
+      </FreshState>
     </Suspense>
   );
 }

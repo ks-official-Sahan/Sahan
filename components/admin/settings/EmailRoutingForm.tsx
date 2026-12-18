@@ -3,6 +3,7 @@
 import ActionForm, { Field, SubmitButton } from "@/components/admin/ui/ActionForm";
 import { updateEmailRoutingAction } from "@/lib/actions/settings";
 import type { EmailRouting } from "@/lib/settings/schema";
+import { fieldCompactClass } from "@/components/admin/ui/styles";
 
 const PROVIDERS = [
   { value: "brevo-api", label: "Brevo API" },
@@ -22,7 +23,7 @@ function ProviderSelect({ name, label, value, hint }: { name: string; label: str
         name={name}
         defaultValue={value ?? "default"}
         aria-describedby={`${name}-hint`}
-        className="block h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+        className={`${fieldCompactClass} block w-full`}
       >
         <option value="default">Default order</option>
         {PROVIDERS.map((provider) => (

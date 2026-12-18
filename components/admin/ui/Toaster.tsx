@@ -32,6 +32,7 @@ export default function Toaster() {
           <div
             key={item.id}
             role={item.kind === "error" ? "alert" : "status"}
+            data-leaving={item.leaving}
             className="admin-toast pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border border-border bg-popover p-4 text-sm font-medium text-popover-foreground shadow-[var(--admin-pop)]"
           >
             {item.kind === "success" ? (

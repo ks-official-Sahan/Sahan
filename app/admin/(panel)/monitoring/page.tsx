@@ -4,6 +4,7 @@ import { listProductsWithStats } from "@/lib/monitoring/view";
 import { MonitoringActions, MonitoringList } from "@/components/admin/monitoring/MonitoringList";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata = {
@@ -39,7 +40,9 @@ async function MonitoringPageContent() {
 export default function MonitoringPage() {
   return (
     <Suspense fallback={<PanelLoading variant="sections" />}>
-      <MonitoringPageContent />
+      <FreshState>
+        <MonitoringPageContent />
+      </FreshState>
     </Suspense>
   );
 }

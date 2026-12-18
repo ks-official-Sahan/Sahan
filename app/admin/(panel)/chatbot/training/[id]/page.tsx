@@ -9,6 +9,7 @@ import ActionForm, { SubmitButton } from "@/components/admin/ui/ActionForm";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import TrainingEntryForm from "@/components/admin/chatbot/TrainingEntryForm";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
@@ -74,7 +75,9 @@ async function EditTrainingPageContent({ params }: { params: Promise<{ id: strin
 export default function EditTrainingPage(props: Parameters<typeof EditTrainingPageContent>[0]) {
   return (
     <Suspense fallback={<PanelLoading variant="form" />}>
-      <EditTrainingPageContent {...props} />
+      <FreshState>
+        <EditTrainingPageContent {...props} />
+      </FreshState>
     </Suspense>
   );
 }

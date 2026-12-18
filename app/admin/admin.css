@@ -185,6 +185,14 @@
     transform: translateY(100%) scale(0.96);
   }
 }
+/* Leaving (lib/admin/toast.ts, TOAST_EXIT_MS): back out the way it came, faster
+   than it arrived. Under reduced motion only the fade runs (rule below). */
+.admin-toast[data-leaving] {
+  opacity: 0;
+  transform: translateY(100%) scale(0.96);
+  transition-duration: 200ms;
+  pointer-events: none;
+}
 /* Success: draw the win. */
 .admin-draw {
   stroke-dasharray: 1;
@@ -212,6 +220,9 @@
     .admin-toast {
       transform: none;
     }
+  }
+  .admin-toast[data-leaving] {
+    transform: none;
   }
 }
 

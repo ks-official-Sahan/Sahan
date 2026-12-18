@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import ActionForm, { ConfirmSubmitButton, SubmitButton } from "@/components/admin/ui/ActionForm";
 import EmptyState from "@/components/admin/ui/EmptyState";
-import { badgeClass, badgeSuccessClass, badgeWarningClass, buttonVariants, fieldClass, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeSuccessClass, badgeWarningClass, buttonVariants, fieldClass, linkClass, tableCheckClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import type { ActionState } from "@/lib/actions/state";
 import { bulkArchivePostsAction, bulkDeletePostsAction, bulkPostStatusAction } from "@/lib/actions/blog";
 import { formatDateTime } from "@/lib/admin/format";
@@ -177,17 +177,18 @@ export default function BlogListClient({ canPublish, canDelete }: { canPublish: 
       {posts.length === 0 && !isFetching ? (
         <EmptyState title="No posts match" description="Try another search or status." />
       ) : (
-      <div className="relative overflow-x-auto rounded-2xl border border-border bg-card" aria-busy={isFetching}>
+      <div className={tableFrameClass} aria-busy={isFetching}>
         <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]", isFetching && "opacity-70 transition-opacity")}>
           <thead>
             <tr className="border-b border-border">
               {canPublish || canDelete ? (
-                <th className={thClass}>
+                <th scope="col" className={cn(thClass, "w-10")}>
                   <input
                     type="checkbox"
                     aria-label="Select all posts on this page"
                     checked={posts.length > 0 && selected.size === posts.length}
                     onChange={toggleAll}
+                    className={tableCheckClass}
                   />
                 </th>
               ) : null}
@@ -207,6 +208,7 @@ export default function BlogListClient({ canPublish, canDelete }: { canPublish: 
                       aria-label={`Select ${post.title}`}
                       checked={selected.has(post.id)}
                       onChange={() => toggle(post.id)}
+                      className={cn(tableCheckClass, "mt-0.5")}
                     />
                   </td>
                 ) : null}

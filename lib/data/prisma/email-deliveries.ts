@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { nextStatus, type DeliveryStatus } from "@sahan-sac/email-kit/tracking";
+import { messageIdForms, nextStatus, type DeliveryStatus } from "@sahan-sac/email-kit/tracking";
 
 import type { EmailDeliveryRepo, EmailDeliveryView, RefStatus } from "../email-deliveries";
 import type { DbClient } from "./client";
@@ -35,7 +35,7 @@ export function emailDeliveryRepo(client: DbClient): EmailDeliveryRepo {
 
     async applyEvent(event, providers) {
       const row = await client.emailDelivery.findFirst({
-        where: { providerMessageId: event.providerMessageId, provider: { in: [...providers] } },
+        where: { providerMessageId: { in: messageIdForms(event.providerMessageId) }, provider: { in: [...providers] } },
         select: { id: true, status: true },
       });
       if (!row) return false;

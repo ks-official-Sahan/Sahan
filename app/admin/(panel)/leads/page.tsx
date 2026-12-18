@@ -4,6 +4,7 @@ import { requirePermission } from "@/lib/auth/dal";
 import { listInquiries } from "@/lib/inquiries/service";
 import { LeadsList } from "@/components/admin/leads/LeadsList";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 interface PageProps {
@@ -54,7 +55,9 @@ async function LeadsPageContent({ searchParams }: PageProps) {
 export default function LeadsPage(props: Parameters<typeof LeadsPageContent>[0]) {
   return (
     <Suspense fallback={<PanelLoading variant="table" />}>
-      <LeadsPageContent {...props} />
+      <FreshState>
+        <LeadsPageContent {...props} />
+      </FreshState>
     </Suspense>
   );
 }

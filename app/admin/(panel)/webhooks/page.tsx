@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { CreateWebhookForm, EndpointActions, RetryDeliveryForm } from "@/components/admin/webhooks/WebhookForms";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import PageHeader from "@/components/admin/ui/PageHeader";
-import { badgeClass, badgeSuccessClass, badgeWarningClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeDangerClass, badgeSuccessClass, badgeWarningClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { cn } from "@/lib/utils";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { requirePermission } from "@/lib/auth/dal";
@@ -11,6 +11,7 @@ import { repos } from "@/lib/data";
 import { env } from "@/lib/env";
 import { MAX_ENDPOINTS } from "@/lib/webhooks/policy";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Webhooks" };
@@ -25,11 +26,11 @@ const STATUS_LABEL = { PENDING: "Pending", DELIVERED: "Delivered", FAILED: "Fail
 const STATUS_CLASS = {
   PENDING: badgeWarningClass,
   DELIVERED: badgeSuccessClass,
-  FAILED: "inline-flex items-center rounded-full border border-destructive/40 bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive",
+  FAILED: badgeDangerClass,
 } as const;
 
 async function WebhooksPageContent() {
-  await requirePermission("manageSettings");
+  await requirePermission("manageWebhooks");
   const nowMs = clock();
   const [endpoints, deliveries] = await Promise.all([repos.webhooks.listEndpoints(), repos.webhooks.listDeliveries(DELIVERIES_SHOWN)]);
   const configured = Boolean(env.INTERNAL_SIGNING_SECRET);
@@ -90,8 +91,8 @@ async function WebhooksPageContent() {
         {deliveries.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nothing sent yet.</p>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-            <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]")}>
+          <div className={tableFrameClass}>
+            <table className={tableClass}>
               <thead className="border-b border-border bg-muted/40">
                 <tr>
                   <th scope="col" className={`${thClass} hidden s640:table-cell`}>When</th>
@@ -106,7 +107,7 @@ async function WebhooksPageContent() {
                 {deliveries.map((delivery) => (
                   <tr key={delivery.id} className="align-top hover:bg-muted/30">
                     <td className={`${tdClass} tabular-nums hidden s640:table-cell`} title={formatDateTime(delivery.createdAt)}>{relativeTime(delivery.createdAt, nowMs)}</td>
-                    <td className={tdClass}><code className="font-mono text-xs">{delivery.event}</code><span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{relativeTime(delivery.createdAt, nowMs)} · {delivery.endpointUrl}</span></td>
+                    <td className={tdClass}><code className="font-mono text-xs">{delivery.event}</code><span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{relativeTime(delivery.createdAt, nowMs)} · {delivery.endpointUrl}</span>{delivery.lastError ? <span className="mt-0.5 block break-words text-xs text-muted-foreground s640:hidden">{delivery.lastError}</span> : null}</td>
                     <td className={`${tdClass} max-w-[16rem] truncate hidden s640:table-cell`} title={delivery.endpointUrl}>{delivery.endpointUrl}</td>
                     <td className={tdClass}>
                       <span className={STATUS_CLASS[delivery.status]}>{STATUS_LABEL[delivery.status]}</span>
@@ -134,7 +135,9 @@ async function WebhooksPageContent() {
 export default function WebhooksPage() {
   return (
     <Suspense fallback={<PanelLoading variant="table" />}>
-      <WebhooksPageContent />
+      <FreshState>
+        <WebhooksPageContent />
+      </FreshState>
     </Suspense>
   );
 }

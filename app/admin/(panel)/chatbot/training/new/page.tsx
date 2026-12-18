@@ -7,6 +7,7 @@ import type { ActionState } from "@/lib/actions/state";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import TrainingEntryForm from "@/components/admin/chatbot/TrainingEntryForm";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
@@ -40,7 +41,9 @@ async function NewTrainingPageContent() {
 export default function NewTrainingPage() {
   return (
     <Suspense fallback={<PanelLoading variant="form" />}>
-      <NewTrainingPageContent />
+      <FreshState>
+        <NewTrainingPageContent />
+      </FreshState>
     </Suspense>
   );
 }

@@ -102,6 +102,11 @@ export const PERMISSIONS = [
   "viewSecurityStatus",
   // Operations
   "manageSettings",
+  // Split out of manageSettings in seed version 5: one per system page
+  "viewEmails",
+  "manageWebhooks",
+  "manageApiClients",
+  "manageBackups",
   "manageIpAllowlist",
   "clearSystemCache",
   "manageCron",
@@ -164,6 +169,10 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   viewAuditLogs: { group: "Security", label: "View audit log", description: "Open the audit log." },
   viewSecurityStatus: { group: "Security", label: "View security status", description: "See integration health and security widgets." },
   manageSettings: { group: "Operations", label: "Manage settings", description: "Change settings, site identity, contact details, SEO defaults and maintenance mode." },
+  viewEmails: { group: "Operations", label: "View email log", description: "See sent emails, their delivery status and the sending setup." },
+  manageWebhooks: { group: "Operations", label: "Manage webhooks", description: "Add, pause, test and delete outgoing webhooks, rotate their secrets and retry deliveries." },
+  manageApiClients: { group: "Operations", label: "Manage API clients", description: "Create, rotate and revoke clients of the signed GitHub feed, and choose what the feed shows." },
+  manageBackups: { group: "Operations", label: "Manage backups", description: "See the backup setup and past runs, and run a backup now." },
   manageIpAllowlist: { group: "Operations", label: "Manage IP allowlist", description: "Edit the admin IP allowlist." },
   clearSystemCache: { group: "Operations", label: "Clear cache", description: "Clear the site cache." },
   manageCron: { group: "Operations", label: "Run cron jobs", description: "Run scheduled jobs from the admin." },
@@ -197,6 +206,10 @@ const MANAGER_DENIED: ReadonlySet<Permission> = new Set<Permission>([
   "monitoring:read",
   "monitoring:write",
   "manageSettings",
+  "viewEmails",
+  "manageWebhooks",
+  "manageApiClients",
+  "manageBackups",
   "manageIpAllowlist",
   "clearSystemCache",
   "managePermissions",
@@ -209,7 +222,7 @@ export const DEFAULT_GRANTS: Record<"MANAGER" | "EDITOR", readonly Permission[]>
 };
 
 /** Bump when a release adds permissions, and record them in PERMISSION_ADDED_IN. */
-export const RBAC_SEED_VERSION = 4;
+export const RBAC_SEED_VERSION = 5;
 
 /**
  * Seed version in which a permission first existed. Permissions missing from
@@ -220,6 +233,10 @@ export const PERMISSION_ADDED_IN: Partial<Record<Permission, number>> = {
   viewAnalytics: 3,
   "monitoring:read": 4,
   "monitoring:write": 4,
+  viewEmails: 5,
+  manageWebhooks: 5,
+  manageApiClients: 5,
+  manageBackups: 5,
 };
 
 /**
@@ -227,7 +244,13 @@ export const PERMISSION_ADDED_IN: Partial<Record<Permission, number>> = {
  * source gets it too, custom roles included, so nobody loses what they could
  * do the day before.
  */
-export const PERMISSION_SPLIT_FROM: Partial<Record<Permission, Permission>> = { manageChatbotTraining: "manageChatbot" };
+export const PERMISSION_SPLIT_FROM: Partial<Record<Permission, Permission>> = {
+  manageChatbotTraining: "manageChatbot",
+  viewEmails: "manageSettings",
+  manageWebhooks: "manageSettings",
+  manageApiClients: "manageSettings",
+  manageBackups: "manageSettings",
+};
 
 // Rate-limit buckets: every one this app uses, however it uses it (auth-kit's
 // own flows plus contact/chat/uploads/AI). No default catalogue is shipped by

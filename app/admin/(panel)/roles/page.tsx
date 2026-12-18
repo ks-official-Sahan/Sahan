@@ -10,6 +10,7 @@ import { loadMatrix } from "@/lib/auth/rbac";
 import { getRoleCatalog } from "@/lib/auth/roles";
 import { repos } from "@/lib/data";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Roles and permissions" };
@@ -76,7 +77,9 @@ async function RolesPageContent() {
 export default function RolesPage() {
   return (
     <Suspense fallback={<PanelLoading variant="table" />}>
-      <RolesPageContent />
+      <FreshState>
+        <RolesPageContent />
+      </FreshState>
     </Suspense>
   );
 }

@@ -207,6 +207,27 @@ test("a permission split out of another goes to every role that held the source"
   assert.equal((await seedRolePermissions(db, upToSplit)).inserted, 0);
 });
 
+test("version 5 gives the four system pages to exactly the roles that held manageSettings", async () => {
+  const { db, grants, settings } = fakeDb();
+  // A version 4 database: a custom role was given manageSettings, MANAGER and EDITOR were not.
+  settings.set("rbac.seedVersion", { version: 4 });
+  grants.push(
+    { role: "OPS", permission: "manageSettings" },
+    { role: "MANAGER", permission: "viewBlog" },
+    { role: "EDITOR", permission: "viewBlog" }
+  );
+
+  // The real catalogue, so this fails if a split permission is missing from
+  // PERMISSION_ADDED_IN or PERMISSION_SPLIT_FROM, or is in MANAGER's defaults.
+  const result = await seedRolePermissions(db);
+  const split = ["manageApiClients", "manageBackups", "manageWebhooks", "viewEmails"];
+  const holdersOf = (permission: string) => grants.filter((grant) => grant.permission === permission).map((grant) => grant.role);
+  for (const permission of split) assert.deepEqual(holdersOf(permission), ["OPS"], permission);
+  assert.equal(result.inserted, split.length, "nobody gains a page they could not open before");
+  assert.deepEqual(settings.get("rbac.seedVersion"), { version: RBAC_SEED_VERSION });
+  assert.equal((await seedRolePermissions(db)).inserted, 0, "a second run changes nothing");
+});
+
 test("seeded permissions are always real catalogue keys", async () => {
   const { db, grants } = fakeDb();
   await seedRolePermissions(db);

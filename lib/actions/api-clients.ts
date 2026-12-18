@@ -16,7 +16,7 @@ import { webhookMasterSecret } from "@/lib/webhooks/dispatch";
 import { sealSecret } from "@/lib/webhooks/secret-box";
 
 // API clients of the signed GitHub feed, and what the feed shows
-// (/admin/api-clients). Same gate as webhooks: manageSettings. A client's
+// (/admin/api-clients). Gate: manageApiClients, split out of manageSettings. A client's
 // secret is shown once, in the action's response, and stored sealed.
 
 const PAGE_PATH = "/admin/api-clients";
@@ -29,7 +29,7 @@ const NAME_MAX = 80;
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export async function createApiClientAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
-  const auth = await authorizeAction("manageSettings");
+  const auth = await authorizeAction("manageApiClients");
   if (!auth.ok) return fail(auth.error);
   const master = webhookMasterSecret();
   if (!master) return fail(NO_KEY);
@@ -52,7 +52,7 @@ export async function createApiClientAction(_previous: ActionState, formData: Fo
     );
     if (!created) return fail(`You can have up to ${MAX_CLIENTS} clients.`);
     revalidatePath(PAGE_PATH);
-    return done(`Client added. Key id: ${keyId}. Copy the secret now: it is not shown again.`, { secret });
+    return done(`Client added. Key id: ${keyId}. Copy the secret now: it is not shown again.`, { secret, keyId });
   } catch (error) {
     log.error("api client create failed", { error: errorText(error) });
     return fail("Something went wrong. Please try again.");
@@ -63,7 +63,7 @@ async function clientAction(
   formData: FormData,
   run: (id: string, actor: { id: string; email: string }, master: string) => Promise<ActionState>
 ): Promise<ActionState> {
-  const auth = await authorizeAction("manageSettings");
+  const auth = await authorizeAction("manageApiClients");
   if (!auth.ok) return fail(auth.error);
   const master = webhookMasterSecret();
   if (!master) return fail(NO_KEY);
@@ -109,7 +109,7 @@ const ids = (formData: FormData, name: string) =>
 
 /** Repo choices: hide, show a private one, and a feature position (blank: not featured). */
 export async function updateGitHubFeedAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
-  const auth = await authorizeAction("manageSettings");
+  const auth = await authorizeAction("manageApiClients");
   if (!auth.ok) return fail(auth.error);
 
   const positions: [number, number][] = [];
@@ -144,7 +144,7 @@ export async function updateGitHubFeedAction(_previous: ActionState, formData: F
 
 /** Fetches GitHub again on the next read instead of waiting for the hourly refresh. */
 export async function refreshGitHubFeedAction(_previous: ActionState, _formData: FormData): Promise<ActionState> {
-  const auth = await authorizeAction("manageSettings");
+  const auth = await authorizeAction("manageApiClients");
   if (!auth.ok) return fail(auth.error);
   await invalidate({ tags: [TAGS.githubFeed], paths: [PUBLIC_GITHUB_PATH] });
   revalidatePath(PAGE_PATH);

@@ -16,6 +16,7 @@ import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import type { ProjectImage, ProjectLink } from "@/types/project";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Edit Project", robots: "noindex, nofollow, nocache" };
@@ -106,7 +107,7 @@ async function EditProjectPageContent({ params }: { params: Promise<{ id: string
   );
 
   return (
-    <div className="w-full max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader
         back={{ href: "/admin/works/projects", label: "Projects" }}
         title={project.title}
@@ -121,7 +122,9 @@ async function EditProjectPageContent({ params }: { params: Promise<{ id: string
 export default function EditProjectPage(props: Parameters<typeof EditProjectPageContent>[0]) {
   return (
     <Suspense fallback={<PanelLoading variant="formAside" />}>
-      <EditProjectPageContent {...props} />
+      <FreshState>
+        <EditProjectPageContent {...props} />
+      </FreshState>
     </Suspense>
   );
 }

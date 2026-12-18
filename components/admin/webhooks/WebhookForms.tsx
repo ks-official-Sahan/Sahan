@@ -12,13 +12,11 @@ import {
   toggleWebhookAction,
 } from "@/lib/actions/webhooks";
 import { WEBHOOK_EVENT_LABEL, WEBHOOK_EVENTS } from "@/lib/webhooks/policy";
+import SecretOnce from "@/components/admin/ui/SecretOnce";
 
 /** The signing secret from the surrounding form's last result, shown once. */
 function SecretReveal() {
-  const { ok, secret } = useActionResult();
-  return ok && secret ? (
-    <CopyField className="mt-3" label="Signing secret" value={secret} hint="Shown once. Store it in your consumer to check X-Sahan-Signature." autoCopy />
-  ) : null;
+  return <SecretOnce className="mt-3" label="Signing secret" hint="Shown once, for two minutes. Store it in your consumer to check X-Sahan-Signature." />;
 }
 
 export function CreateWebhookForm() {

@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import ActionForm, { ConfirmSubmitButton } from "@/components/admin/ui/ActionForm";
-import { badgeClass, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, linkClass, tableCheckClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { endSessions } from "@/lib/actions/sessions";
 import type { ActionState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
@@ -83,8 +83,8 @@ export default function SessionsTable({ rows, viewKey, mayRevoke }: { rows: Sess
         </div>
       ) : null}
 
-      <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
-        <table className={cn(tableClass, "min-w-0 s768:min-w-[40rem]")}>
+      <div className={tableFrameClass}>
+        <table className={tableClass}>
           <thead className="border-b border-border bg-muted/40">
             <tr>
               {selectable ? (
@@ -94,7 +94,7 @@ export default function SessionsTable({ rows, viewKey, mayRevoke }: { rows: Sess
                     aria-label="Select every session on this page that you can end"
                     checked={allSelected}
                     onChange={() => setSelected(allSelected ? new Set() : new Set(endableIds))}
-                    className="size-4 accent-primary"
+                    className={tableCheckClass}
                   />
                 </th>
               ) : null}
@@ -126,7 +126,7 @@ export default function SessionsTable({ rows, viewKey, mayRevoke }: { rows: Sess
                         aria-label={`Select the session of ${row.userName ?? row.userEmail} on ${row.device}`}
                         checked={selected.has(row.id)}
                         onChange={() => toggle(row.id)}
-                        className="size-4 accent-primary"
+                        className={cn(tableCheckClass, "mt-0.5")}
                       />
                     ) : null}
                   </td>

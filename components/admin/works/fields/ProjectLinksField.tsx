@@ -70,7 +70,7 @@ export default function ProjectLinksField({
             const rowId = `${groupId}-${index}`;
             return (
               <li key={rowId} className="rounded-xl border border-border p-3">
-                <div className="flex flex-wrap items-end gap-2">
+                <div className="grid grid-cols-1 items-end gap-2 s640:grid-cols-[9rem_minmax(0,1fr)] lg:grid-cols-1 s1280:grid-cols-[9rem_minmax(0,1fr)_12rem]">
                   <div>
                     <label htmlFor={`${rowId}-kind`} className="text-xs font-medium text-muted-foreground">
                       Kind
@@ -79,7 +79,7 @@ export default function ProjectLinksField({
                       id={`${rowId}-kind`}
                       value={link.kind}
                       onChange={(event) => update(index, { kind: event.target.value as ProjectLinkKind })}
-                      className={cn(fieldClass, "mt-1 w-36")}
+                      className={cn(fieldClass, "mt-1")}
                     >
                       {KINDS.map((kind) => (
                         <option key={kind} value={kind}>
@@ -88,7 +88,7 @@ export default function ProjectLinksField({
                       ))}
                     </select>
                   </div>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0">
                     <label htmlFor={`${rowId}-url`} className="text-xs font-medium text-muted-foreground">
                       URL
                     </label>
@@ -101,7 +101,7 @@ export default function ProjectLinksField({
                       className={cn(fieldClass, "mt-1")}
                     />
                   </div>
-                  <div className="w-40">
+                  <div className="min-w-0 s640:col-span-2 lg:col-span-1">
                     <label htmlFor={`${rowId}-label`} className="text-xs font-medium text-muted-foreground">
                       Label (optional)
                     </label>

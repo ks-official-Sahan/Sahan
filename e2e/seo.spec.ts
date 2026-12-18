@@ -5,7 +5,8 @@ import { E2E_POSTS } from "./data";
 // SEO and agent-facing surfaces, anonymous. Sources: app/robots.txt/route.ts,
 // app/sitemap.xml/route.ts (sitemap index) with app/sitemaps/sitemap.ts (urlset
 // files), app/rss.xml/route.ts, app/llms.txt/route.ts, app/md/*, proxy.ts
-// Markdown negotiation, app/.well-known/api-catalog/route.ts.
+// Markdown negotiation, app/.well-known/api-catalog/route.ts,
+// app/.well-known/security.txt/route.ts.
 
 test("robots.txt is plain text with Sitemap and Content-Signal and closes /api/", async ({ request }) => {
   const response = await request.get("/robots.txt");
@@ -94,6 +95,19 @@ test("api-catalog is an RFC 9727 linkset served as JSON", async ({ request }) =>
   expect(response.headers()["access-control-allow-origin"]).toBe("*");
   const json = await response.json();
   expect(json).toBeTruthy();
+});
+
+test("security.txt is RFC 9116 plain text with a contact and an expiry under a year ahead", async ({ request }) => {
+  const response = await request.get("/.well-known/security.txt");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toBe("text/plain; charset=utf-8");
+  const body = await response.text();
+  expect(body).toMatch(/^Contact: https?:\/\/\S+\/contact$/m);
+  expect(body).toMatch(/^Canonical: https?:\/\/\S+\/\.well-known\/security\.txt$/m);
+  const expires = /^Expires: (\S+)$/m.exec(body)?.[1] ?? "";
+  const daysAhead = (new Date(expires).getTime() - Date.now()) / 86_400_000;
+  expect(daysAhead).toBeGreaterThan(100);
+  expect(daysAhead).toBeLessThan(365);
 });
 
 test("home has canonical, og:title, og:image and parseable JSON-LD", async ({ page }) => {

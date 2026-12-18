@@ -57,8 +57,8 @@ export default function ProjectImageField({
       </div>
 
       {image ? (
-        <div className="mt-3 grid grid-cols-1 gap-3 s768:grid-cols-2">
-          <div className="s768:col-span-2">
+        <div className="mt-3 grid grid-cols-1 gap-3 s640:grid-cols-2 lg:grid-cols-1">
+          <div className="s640:col-span-2 lg:col-span-1">
             <label htmlFor="project-image-alt" className="text-sm font-medium">
               Alt text
             </label>
@@ -99,7 +99,7 @@ export default function ProjectImageField({
             />
           </div>
           {image.fit === "contain" ? (
-            <div className="s768:col-span-2">
+            <div className="s640:col-span-2 lg:col-span-1">
               <label htmlFor="project-image-background" className="text-sm font-medium">
                 Background (optional)
               </label>

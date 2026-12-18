@@ -6,8 +6,9 @@ import { requirePermission } from "@/lib/auth/dal";
 import { listTrainingEntries } from "@/lib/chatbot/training-queries";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import PageHeader from "@/components/admin/ui/PageHeader";
-import { badgeClass, buttonVariants, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, buttonVariants, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { cn } from "@/lib/utils";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
@@ -43,8 +44,8 @@ async function TrainingPageContent() {
           }
         />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]")}>
+        <div className={tableFrameClass}>
+          <table className={tableClass}>
             <thead className="border-b border-border">
               <tr>
                 <th scope="col" className={thClass}>
@@ -91,7 +92,9 @@ async function TrainingPageContent() {
 export default function TrainingPage() {
   return (
     <Suspense fallback={<PanelLoading variant="table" />}>
-      <TrainingPageContent />
+      <FreshState>
+        <TrainingPageContent />
+      </FreshState>
     </Suspense>
   );
 }

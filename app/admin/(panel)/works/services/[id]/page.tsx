@@ -18,6 +18,7 @@ import type { ActionState } from "@/lib/actions/state";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Edit Service Group", robots: "noindex, nofollow, nocache" };
@@ -185,7 +186,9 @@ async function EditServiceGroupPageContent({ params }: { params: Promise<{ id: s
 export default function EditServiceGroupPage(props: Parameters<typeof EditServiceGroupPageContent>[0]) {
   return (
     <Suspense fallback={<PanelLoading variant="form" />}>
-      <EditServiceGroupPageContent {...props} />
+      <FreshState>
+        <EditServiceGroupPageContent {...props} />
+      </FreshState>
     </Suspense>
   );
 }

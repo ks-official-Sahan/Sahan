@@ -1,7 +1,7 @@
 "use client";
 
 import ActionForm, { SubmitButton } from "@/components/admin/ui/ActionForm";
-import { thClass } from "@/components/admin/ui/styles";
+import { tableCheckClass, tableFrameClass, thClass } from "@/components/admin/ui/styles";
 import { saveMatrix } from "@/lib/actions/roles";
 
 export interface MatrixRole {
@@ -34,7 +34,7 @@ export default function MatrixForm({ superLabel, roles, groups }: { superLabel: 
   const columns = roles.length + (superLabel ? 2 : 1);
   return (
     <ActionForm action={saveMatrix} className="space-y-6">
-      <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
+      <div className={tableFrameClass}>
         <table className="w-full text-left text-sm" style={{ minWidth: `${9 + columns * 4}rem` }}>
           <thead className="border-b border-border bg-muted/40">
             <tr>
@@ -68,7 +68,7 @@ export default function MatrixForm({ superLabel, roles, groups }: { superLabel: 
                   </th>
                   {superLabel ? (
                     <td className="px-3 py-2.5 text-center">
-                      <input type="checkbox" checked disabled aria-label={`${superLabel}: ${item.label}`} className="size-4" />
+                      <input type="checkbox" checked disabled aria-label={`${superLabel}: ${item.label}`} className={`${tableCheckClass} mx-auto`} />
                     </td>
                   ) : null}
                   {roles.map((role) => (
@@ -79,7 +79,7 @@ export default function MatrixForm({ superLabel, roles, groups }: { superLabel: 
                         defaultChecked={item.granted.includes(role.name)}
                         disabled={role.locked || item.locked}
                         aria-label={`${role.label}: ${item.label}`}
-                        className="size-4 accent-primary"
+                        className={`${tableCheckClass} mx-auto`}
                       />
                     </td>
                   ))}

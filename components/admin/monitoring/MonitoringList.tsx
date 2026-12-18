@@ -1,6 +1,6 @@
 import ActionForm, { ConfirmSubmitButton, Field, SubmitButton } from "@/components/admin/ui/ActionForm";
 import EmptyState from "@/components/admin/ui/EmptyState";
-import { badgeClass, badgeSuccessClass, badgeWarningClass, buttonVariants, cardClass, fieldClass, textareaClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeDangerClass, badgeSuccessClass, badgeWarningClass, buttonVariants, cardClass, fieldClass, textareaClass } from "@/components/admin/ui/styles";
 import { createProductAction, deleteMonitorAction, deleteProductAction, runChecksAction, createMonitorAction, updateMonitorAction, updateProductAction } from "@/lib/actions/monitoring";
 import type { MonitorRecord, MonitorStats, ProductWithMonitors } from "@/lib/data/monitoring";
 import { formatDateTime } from "@/lib/admin/format";
@@ -10,11 +10,10 @@ import MonitorForm, { type MonitorDefaults } from "./MonitorForm";
 
 type MonitorRow = MonitorRecord & MonitorStats;
 
-const badgeDownClass = "inline-flex items-center gap-1.5 rounded-full border border-destructive/40 bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive";
 
 const STATUS: Record<MonitorRecord["status"], { label: string; badge: string; dot: string }> = {
   UP: { label: "Up", badge: badgeSuccessClass, dot: "bg-success" },
-  DOWN: { label: "Down", badge: badgeDownClass, dot: "bg-destructive" },
+  DOWN: { label: "Down", badge: badgeDangerClass, dot: "bg-destructive" },
   UNKNOWN: { label: "Unknown", badge: badgeWarningClass, dot: "bg-warning" },
 };
 

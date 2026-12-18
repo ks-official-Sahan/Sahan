@@ -9,6 +9,7 @@ import { CMS_PAGE_INFO } from "@/lib/admin/cms-pages";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { isCmsPage, sectionsOf } from "@/lib/cms/registry";
 import { loadEditorSection } from "@/lib/cms/service";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export async function generateMetadata({ params }: { params: Promise<{ page: string }> }): Promise<Metadata> {
@@ -95,7 +96,9 @@ async function ContentPageEditorContent({ params }: { params: Promise<{ page: st
 export default function ContentPageEditor(props: Parameters<typeof ContentPageEditorContent>[0]) {
   return (
     <Suspense fallback={<PanelLoading variant="sections" />}>
-      <ContentPageEditorContent {...props} />
+      <FreshState>
+        <ContentPageEditorContent {...props} />
+      </FreshState>
     </Suspense>
   );
 }

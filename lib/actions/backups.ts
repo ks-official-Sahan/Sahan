@@ -8,15 +8,15 @@ import { done, fail } from "@/lib/actions/state";
 import { auditSafe } from "@/lib/admin/audit";
 import { NOT_CONFIGURED, runBackup } from "@/lib/backup/run";
 
-// "Back up now" on /admin/backups. Same gate as the site's other operational
-// settings (manageSettings). A backup changes no rows, so its audit row is
+// "Back up now" on /admin/backups. Gate: manageBackups, split out of
+// manageSettings. A backup changes no rows, so its audit row is
 // written on its own (there is no mutation transaction to share), and a
 // failed audit write never hides the backup's own outcome.
 
 const BACKUPS_PATH = "/admin/backups";
 
 export async function runBackupAction(_previous: ActionState, _formData: FormData): Promise<ActionState> {
-  const auth = await authorizeAction("manageSettings");
+  const auth = await authorizeAction("manageBackups");
   if (!auth.ok) return fail(auth.error);
 
   const status = await runBackup("manual");

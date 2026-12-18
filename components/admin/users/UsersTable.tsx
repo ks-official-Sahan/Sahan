@@ -5,7 +5,7 @@ import { startTransition, useState, type ReactNode } from "react";
 
 import Icon from "@/components/icons/Icon";
 import ActionForm, { ConfirmSubmitButton, SubmitButton } from "@/components/admin/ui/ActionForm";
-import { badgeClass, fieldClass, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, fieldClass, linkClass, tableCheckClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { bulkUsers } from "@/lib/actions/users";
 import type { ActionState } from "@/lib/actions/state";
 import { ROLE_LABEL } from "@/lib/admin/roles";
@@ -204,8 +204,8 @@ export default function UsersTable({
       {rows.length === 0 ? (
         empty
       ) : (
-        <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
-          <table className={cn(tableClass, "min-w-0 s768:min-w-[40rem]")}>
+        <div className={tableFrameClass}>
+          <table className={tableClass}>
             <thead className="border-b border-border bg-muted/40">
               <tr>
                 {bulkEnabled ? (
@@ -216,7 +216,7 @@ export default function UsersTable({
                       checked={allSelected}
                       disabled={selectable.length === 0}
                       onChange={toggleAll}
-                      className="size-4 accent-primary"
+                      className={tableCheckClass}
                     />
                   </th>
                 ) : null}
@@ -248,7 +248,7 @@ export default function UsersTable({
                           aria-label={`Select ${row.name ?? row.email}`}
                           checked={selected.has(row.id)}
                           onChange={() => toggle(row.id)}
-                          className="size-4 accent-primary"
+                          className={cn(tableCheckClass, "mt-0.5")}
                         />
                       )}
                     </td>

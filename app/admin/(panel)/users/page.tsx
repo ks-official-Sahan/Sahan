@@ -5,7 +5,7 @@ import SignInLinkCard from "@/components/admin/account/SignInLinkCard";
 import DeliveryStatusBadge from "@/components/admin/email/DeliveryStatusBadge";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import PageHeader from "@/components/admin/ui/PageHeader";
-import { badgeClass, cardClass, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, cardClass, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { CreateUserForm, InviteForm, InviteRowActions } from "@/components/admin/users/UserForms";
 import UsersTable, { type BulkCapabilities, type SortColumn, type SortHeader, type UserRowView } from "@/components/admin/users/UsersTable";
 import UsersToolbar from "@/components/admin/users/UsersToolbar";
@@ -19,6 +19,7 @@ import { mayDeleteUsers } from "@/lib/users/rules";
 import { isFiltered, parseUserView, USER_PAGE_SIZE, userQueryOf, userViewSearch, type SearchParams } from "@/lib/users/query";
 import { listPendingInvites, searchUsers } from "@/lib/users/service";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Users" };
@@ -176,7 +177,7 @@ async function UsersPageContent({ searchParams }: { searchParams: Promise<Search
         {invites.length === 0 ? (
           <p className="text-sm text-muted-foreground">No open invitations. An invitation shows here until it is accepted, cancelled or expires.</p>
         ) : (
-          <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
+          <div className={tableFrameClass}>
             <table className={tableClass}>
               <thead className="border-b border-border bg-muted/40">
                 <tr>
@@ -273,7 +274,9 @@ async function UsersPageContent({ searchParams }: { searchParams: Promise<Search
 export default function UsersPage(props: Parameters<typeof UsersPageContent>[0]) {
   return (
     <Suspense fallback={<PanelLoading variant="table" />}>
-      <UsersPageContent {...props} />
+      <FreshState>
+        <UsersPageContent {...props} />
+      </FreshState>
     </Suspense>
   );
 }

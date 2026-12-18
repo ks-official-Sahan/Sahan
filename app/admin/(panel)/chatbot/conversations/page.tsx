@@ -9,6 +9,7 @@ import { CHAT_SESSIONS_PAGE_SIZE } from "@sahan-sac/chat-kit/session-summaries";
 import ConversationsClient from "@/components/admin/chatbot/ConversationsClient";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
@@ -45,7 +46,9 @@ async function ConversationsPageContent() {
 export default function ConversationsPage() {
   return (
     <Suspense fallback={<PanelLoading variant="table" />}>
-      <ConversationsPageContent />
+      <FreshState>
+        <ConversationsPageContent />
+      </FreshState>
     </Suspense>
   );
 }
