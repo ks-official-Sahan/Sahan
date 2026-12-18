@@ -79,7 +79,12 @@ try {
   await Promise.all(packages.map(async ({ dir, manifest }) => {
     const packagePackDir = path.join(packDir, manifest.name.split("/").at(-1));
     await mkdir(packagePackDir, { recursive: true });
-    await execFileAsync(pnpm, ["pack", "--ignore-scripts", "--pack-destination", packagePackDir], { cwd: dir, shell: process.platform === "win32" });
+    // `--config.ignore-scripts=true`, not `--ignore-scripts`: pnpm 9 (CI) rejects
+    // the short flag on `pack` as an unknown option, and every version takes this one.
+    await execFileAsync(pnpm, ["pack", "--config.ignore-scripts=true", "--pack-destination", packagePackDir], {
+      cwd: dir,
+      shell: process.platform === "win32",
+    });
   }));
 
   for (const { manifest: sourceManifest } of packages) {
