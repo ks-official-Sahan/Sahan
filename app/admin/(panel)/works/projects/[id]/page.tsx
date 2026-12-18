@@ -15,10 +15,12 @@ import type { ActionState } from "@/lib/actions/state";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import type { ProjectImage, ProjectLink } from "@/types/project";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Edit Project", robots: "noindex, nofollow, nocache" };
 
-export default async function EditProjectPage({ params }: { params: Promise<{ id: string }> }) {
+async function EditProjectPageContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requirePermission("editCollections");
 
@@ -57,6 +59,7 @@ export default async function EditProjectPage({ params }: { params: Promise<{ id
     tech: project.tech,
     year: project.year,
     image: (project.image as unknown as ProjectImage | null) ?? null,
+    gallery: Array.isArray(project.gallery) ? (project.gallery as unknown as ProjectImage[]) : [],
     links: (project.links as unknown as ProjectLink[]) ?? [],
   };
 
@@ -116,5 +119,13 @@ export default async function EditProjectPage({ params }: { params: Promise<{ id
 
       <ProjectForm action={update} project={editable} sidePanel={sidePanel} />
     </div>
+  );
+}
+
+export default function EditProjectPage(props: Parameters<typeof EditProjectPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <EditProjectPageContent {...props} />
+    </Suspense>
   );
 }

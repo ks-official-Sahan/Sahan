@@ -17,6 +17,7 @@ import { TrashRestoreError, type TrashItem } from "@/lib/data/trash";
 import { log } from "@/lib/log";
 import { deleteTrashedFile, trashedFile } from "@/lib/trash/media-file";
 import { TRASH_LABEL, TRASH_PERMISSION, type TrashEntity } from "@/lib/trash/policy";
+import { projectMediaRefs } from "@/lib/collections/project-media";
 
 // Restore and delete-forever for /admin/trash. Each action checks the
 // permission that deleted that kind of item (lib/trash/policy.ts), so a media
@@ -67,11 +68,13 @@ async function resyncUsage(tx: Repos, item: TrashItem): Promise<void> {
     return;
   }
   if (item.entityType === "Project") {
-    const image = (await tx.projects.find(item.entityId))?.image as { mediaId?: unknown } | null | undefined;
-    const mediaId = typeof image?.mediaId === "string" ? image.mediaId : null;
-    if (mediaId && (await tx.media.find(mediaId))) {
-      await tx.media.recordUsage({ mediaId, entityType: "Project", entityId: item.entityId, field: "image" });
-    }
+    const project = await tx.projects.find(item.entityId);
+    const refs = projectMediaRefs(project?.image, project?.gallery);
+    if (refs.length === 0) return;
+    const alive = new Set((await tx.media.findMany(refs.map((ref) => ref.mediaId))).map((asset) => asset.id));
+    await tx.media.recordUsages(
+      refs.filter((ref) => alive.has(ref.mediaId)).map(({ field, mediaId }) => ({ mediaId, entityType: "Project", entityId: item.entityId, field }))
+    );
   }
 }
 

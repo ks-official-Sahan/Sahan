@@ -8,7 +8,9 @@ import { uploadToMediaLibrary } from "@sahan-sac/media-kit/upload-client";
 
 import Icon from "@/components/icons/Icon";
 import { useMediaPages } from "@/components/admin/media/use-media-pages";
+import { buttonVariants } from "@/components/admin/ui/styles";
 import { registerUpload } from "@/lib/actions/media";
+import { cn } from "@/lib/utils";
 
 export interface MediaPickerResult {
   mediaId: string;
@@ -20,6 +22,8 @@ interface MediaPickerProps {
   onSelect: (result: MediaPickerResult) => void;
   kind?: "IMAGE" | "DOCUMENT";
   required?: boolean;
+  /** Button text, when "Choose image" does not say what the pick does. */
+  label?: string;
   /**
    * Upload a new file only, with no library browsing. For places that just
    * add to the library (the media library header), where picking an existing
@@ -38,7 +42,7 @@ interface MediaItem extends MediaPickerResult {
 
 // Modal component for choosing or uploading media. Search and pagination stay
 // server-side, so the browser never downloads the full library to filter it.
-export function MediaPicker({ onSelect, kind = "IMAGE", required = false, uploadOnly = false }: MediaPickerProps) {
+export function MediaPicker({ onSelect, kind = "IMAGE", required = false, uploadOnly = false, label }: MediaPickerProps) {
   const [opened, setOpened] = useState(false);
   const [mode, setMode] = useState<"browse" | "upload">(uploadOnly ? "upload" : "browse");
   const [search, setSearch] = useState("");
@@ -115,9 +119,10 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
 
   return (
     <>
-      <Button type="button" onClick={() => setOpened(true)} variant="light" leftSection={<Icon name="upload" />}>
-        {uploadOnly ? "Upload" : "Choose"} {kind.toLowerCase()}
-      </Button>
+      <button type="button" onClick={() => setOpened(true)} className={cn(buttonVariants.small, "gap-1.5")}>
+        <Icon name="upload" className="size-4" />
+        {label ?? `${uploadOnly ? "Upload" : "Choose"} ${kind.toLowerCase()}`}
+      </button>
 
       <Modal
         opened={opened}

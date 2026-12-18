@@ -11,6 +11,7 @@ import { repos, withTx, type Repos } from "@/lib/data";
 import { invalidate } from "@/lib/cache/invalidate";
 import { forCollection } from "@/lib/cache/plan";
 import { projectImageSchema, projectLinkSchema } from "@/lib/collections/projects";
+import { MAX_PROJECT_GALLERY, projectMediaRefs } from "@/lib/collections/project-media";
 import { decodeJsonFields } from "@/lib/forms/array-fields";
 import { log } from "@/lib/log";
 import { parseSubmittedUpdatedAt } from "@sahan-sac/blog-kit/concurrency";
@@ -44,36 +45,44 @@ const COLLECTION_CONFLICT_MESSAGE =
   "This entry was changed elsewhere since you opened it. Your edits are still in this form: copy what you need, then reload to see the latest version.";
 const STALE_FORM_MESSAGE = "This form is out of date. Reload the page and try again.";
 
-async function validProjectImage(image: unknown): Promise<boolean> {
-  if (image === undefined || image === null) return true;
-  const parsed = boundedImage.safeParse(image);
-  if (!parsed.success || !parsed.data) return false;
-  if (!parsed.data.mediaId) return true;
-  const asset = await repos.media.find(parsed.data.mediaId);
-  return asset?.kind === "IMAGE" && asset.url === parsed.data.src;
+/**
+ * The form field holding an image that is no longer in the media library (or
+ * whose URL does not match its library entry), or null when all are fine.
+ * One query for the cover and the whole gallery.
+ */
+async function staleProjectImageField(image: unknown, gallery: unknown): Promise<"image" | "gallery" | null> {
+  const refs = projectMediaRefs(image, gallery);
+  if (refs.length === 0) return null;
+  const assets = new Map((await repos.media.findMany(refs.map((ref) => ref.mediaId))).map((asset) => [asset.id, asset]));
+  const stale = refs.find((ref) => {
+    const asset = assets.get(ref.mediaId);
+    return asset?.kind !== "IMAGE" || asset.url !== ref.src;
+  });
+  return stale?.field ?? null;
 }
 
-async function syncProjectImageUsage(tx: Pick<Repos, "media">, projectId: string, image: unknown): Promise<void> {
+const STALE_IMAGE_MESSAGE = "Choose an image that is still in the media library.";
+
+async function syncProjectImageUsage(tx: Pick<Repos, "media">, projectId: string, image: unknown, gallery: unknown): Promise<void> {
   await tx.media.clearUsage("Project", projectId);
-  const parsed = boundedImage.safeParse(image);
-  if (!parsed.success || !parsed.data?.mediaId) return;
-  await tx.media.recordUsage({ mediaId: parsed.data.mediaId, entityType: "Project", entityId: projectId, field: "image" });
+  await tx.media.recordUsages(
+    projectMediaRefs(image, gallery).map(({ field, mediaId }) => ({ mediaId, entityType: "Project", entityId: projectId, field }))
+  );
 }
 
 const boundedLink = projectLinkSchema.refine(
   (link) => link.url.length <= URL_MAX && (link.label?.length ?? 0) <= SHORT,
   "Link is too long"
 );
-const boundedImage = projectImageSchema.refine(
-  (image) =>
-    !image ||
-    (image.src.length <= URL_MAX &&
-      image.alt.length <= SHORT &&
-      (image.background?.length ?? 0) <= KEY &&
-      (image.position?.length ?? 0) <= KEY &&
-      (image.mediaId?.length ?? 0) <= KEY),
-  "Image fields are too long"
-);
+type ImageFields = NonNullable<z.infer<typeof projectImageSchema>>;
+const imageWithinBounds = (image: ImageFields) =>
+  image.src.length <= URL_MAX &&
+  image.alt.length <= SHORT &&
+  (image.background?.length ?? 0) <= KEY &&
+  (image.position?.length ?? 0) <= KEY &&
+  (image.mediaId?.length ?? 0) <= KEY;
+const boundedImage = projectImageSchema.refine((image) => !image || imageWithinBounds(image), "Image fields are too long");
+const boundedGalleryImage = projectImageSchema.unwrap().refine(imageWithinBounds, "Image fields are too long");
 
 // ─── Projects ────────────────────────────────────────────────────────────────
 
@@ -96,6 +105,8 @@ const createProjectSchema = z.object({
   tech: z.array(z.string().max(KEY)).max(MAX_LIST).default([]),
   year: z.string().min(1).max(32),
   image: boundedImage.optional(),
+  // Optional like `image`: a caller that sends no gallery leaves the stored one alone.
+  gallery: z.array(boundedGalleryImage).max(MAX_PROJECT_GALLERY, `At most ${MAX_PROJECT_GALLERY} extra images.`).optional(),
   links: z.array(boundedLink).max(MAX_LINKS).default([]),
 });
 
@@ -107,14 +118,13 @@ export async function createProjectAction(
   if (!auth.ok) return fail(auth.error);
 
   const payload = Object.fromEntries(formData.entries());
-  const decoded = decodeJsonFields(payload, ["links", "platforms", "tech", "image"]);
+  const decoded = decodeJsonFields(payload, ["links", "platforms", "tech", "image", "gallery"]);
   if (!decoded.ok) return fail(decoded.error);
 
   const parsed = createProjectSchema.safeParse(payload);
   if (!parsed.success) return fail("Some fields need attention.", fieldErrorsFrom(parsed.error.issues));
-  if (!(await validProjectImage(parsed.data.image))) {
-    return fail("Some fields need attention.", { image: "Choose an image that is still in the media library." });
-  }
+  const staleField = await staleProjectImageField(parsed.data.image, parsed.data.gallery);
+  if (staleField) return fail("Some fields need attention.", { [staleField]: STALE_IMAGE_MESSAGE });
 
   try {
     const existing = await repos.projects.findBySlug(parsed.data.slug);
@@ -140,11 +150,12 @@ export async function createProjectAction(
         // default; an explicit null (the field was submitted with the image
         // cleared) clears it — see ProjectImageField.
         image: parsed.data.image,
+        gallery: parsed.data.gallery,
         links: parsed.data.links,
         published: false,
         sortOrder: nextSort,
       });
-      await syncProjectImageUsage(tx, created.id, created.image);
+      await syncProjectImageUsage(tx, created.id, created.image, created.gallery);
 
       await audit({
         action: "collection.projects.created",
@@ -178,15 +189,14 @@ export async function updateProjectAction(
   if (!id) return fail("Project ID is required.");
 
   const payload = Object.fromEntries(formData.entries());
-  const decoded = decodeJsonFields(payload, ["links", "platforms", "tech", "image"]);
+  const decoded = decodeJsonFields(payload, ["links", "platforms", "tech", "image", "gallery"]);
   if (!decoded.ok) return fail(decoded.error);
 
   const schema = createProjectSchema.omit({ slug: true });
   const parsed = schema.safeParse(payload);
   if (!parsed.success) return fail("Some fields need attention.", fieldErrorsFrom(parsed.error.issues));
-  if (!(await validProjectImage(parsed.data.image))) {
-    return fail("Some fields need attention.", { image: "Choose an image that is still in the media library." });
-  }
+  const staleField = await staleProjectImageField(parsed.data.image, parsed.data.gallery);
+  if (staleField) return fail("Some fields need attention.", { [staleField]: STALE_IMAGE_MESSAGE });
 
   try {
     const before = await repos.projects.find(id);
@@ -213,10 +223,11 @@ export async function updateProjectAction(
         // so clearing the image actually persists instead of silently
         // leaving the old value.
         image: parsed.data.image,
+        gallery: parsed.data.gallery,
         links: parsed.data.links,
       });
       if (!updated) throw new CollectionConflictError();
-      await syncProjectImageUsage(tx, id, updated.image);
+      await syncProjectImageUsage(tx, id, updated.image, updated.gallery);
 
       await audit({
         action: "collection.projects.updated",

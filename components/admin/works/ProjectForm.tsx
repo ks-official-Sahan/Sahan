@@ -11,13 +11,14 @@ import type { Project, ProjectCategory, ProjectImage, ProjectLink, ProjectPlatfo
 
 import PlatformsField from "./fields/PlatformsField";
 import ProjectImageField from "./fields/ProjectImageField";
+import ProjectGalleryField from "./fields/ProjectGalleryField";
 import ProjectLinksField from "./fields/ProjectLinksField";
 import TagListField from "./fields/TagListField";
 
 // Create and edit share this component, matching BlogEditorForm's pattern.
 // Field names line up 1:1 with lib/actions/works.ts's createProjectSchema.
 
-export interface EditableProject extends Omit<Project, "platforms" | "tech" | "links" | "image"> {
+export interface EditableProject extends Omit<Project, "platforms" | "tech" | "links" | "image" | "gallery"> {
   id?: string;
   /** ISO updatedAt of the row being edited; the save is refused if the row changed since. */
   updatedAt?: string;
@@ -25,6 +26,7 @@ export interface EditableProject extends Omit<Project, "platforms" | "tech" | "l
   tech: string[];
   links: ProjectLink[];
   image: ProjectImage | null;
+  gallery: ProjectImage[];
 }
 
 const EMPTY_PROJECT: EditableProject = {
@@ -41,6 +43,7 @@ const EMPTY_PROJECT: EditableProject = {
   tech: [],
   year: String(new Date().getFullYear()),
   image: null,
+  gallery: [],
   links: [],
 };
 
@@ -64,6 +67,7 @@ export default function ProjectForm({
   const [tech, setTech] = useState<string[]>(initial.tech);
   const [links, setLinks] = useState<ProjectLink[]>(initial.links);
   const [image, setImage] = useState<ProjectImage | null>(initial.image);
+  const [gallery, setGallery] = useState<ProjectImage[]>(initial.gallery);
 
   return (
     // sidePanel holds its own forms (publish, delete), so it sits outside this
@@ -151,6 +155,10 @@ export default function ProjectForm({
 
           <div className={cardClass}>
             <ProjectLinksField name="links" links={links} onChange={setLinks} />
+          </div>
+
+          <div className={cardClass}>
+            <ProjectGalleryField name="gallery" images={gallery} onChange={setGallery} />
           </div>
         </div>
 
