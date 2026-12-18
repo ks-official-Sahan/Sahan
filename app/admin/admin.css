@@ -409,3 +409,35 @@ details[open] > .admin-disclosure::before {
     transition: none;
   }
 }
+
+/* Mantine fields (media library, picker): same box as fieldClass, so no input
+   is a borderless black slab. Modals portal outside .admin-root, hence :root. */
+:root:has(.admin-root) .mantine-Input-input {
+  min-height: 2.75rem;
+  border: 1px solid hsl(var(--input));
+  border-radius: 0.375rem;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+  transition: border-color 150ms, box-shadow 150ms;
+}
+:root:has(.admin-root) .mantine-Input-input::placeholder {
+  color: hsl(var(--muted-foreground));
+}
+:root:has(.admin-root) .mantine-Input-input:hover {
+  border-color: hsl(var(--foreground) / 0.5);
+}
+:root:has(.admin-root) .mantine-Input-input:focus,
+:root:has(.admin-root) .mantine-Input-input:focus-within {
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 2px hsl(var(--ring) / 0.4);
+  outline: none;
+}
+:root:has(.admin-root) .mantine-InputWrapper-label {
+  margin-bottom: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+:root:has(.admin-root) .mantine-InputWrapper-description {
+  color: hsl(var(--muted-foreground));
+}

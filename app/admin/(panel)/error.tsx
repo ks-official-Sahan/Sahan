@@ -17,7 +17,7 @@ export default function PanelError({
   reset: () => void;
 }) {
   return (
-    <div className="mx-auto w-full max-w-5xl">
+    <div className="w-full max-w-5xl">
       <EmptyState
         icon={<Icon name="triangle-alert" className="size-6" />}
         title="Something went wrong"

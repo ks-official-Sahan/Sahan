@@ -101,7 +101,7 @@ async function EmailDetailPageContent({ params }: { params: Promise<{ id: string
 
 export default function EmailDetailPage(props: Parameters<typeof EmailDetailPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="detail" />}>
       <EmailDetailPageContent {...props} />
     </Suspense>
   );

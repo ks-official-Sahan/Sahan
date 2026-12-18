@@ -61,7 +61,7 @@ async function BlogListPageContent({ searchParams }: PageProps) {
 
 export default function BlogListPage(props: Parameters<typeof BlogListPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="table" />}>
       <BlogListPageContent {...props} />
     </Suspense>
   );

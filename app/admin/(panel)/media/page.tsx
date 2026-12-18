@@ -26,7 +26,7 @@ async function MediaPageContent() {
 
 export default function MediaPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="cards" />}>
       <MediaPageContent />
     </Suspense>
   );

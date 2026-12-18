@@ -153,7 +153,7 @@ async function SessionsPageContent({ searchParams }: { searchParams: Promise<Sea
 
 export default function SessionsPage(props: Parameters<typeof SessionsPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="table" />}>
       <SessionsPageContent {...props} />
     </Suspense>
   );

@@ -23,7 +23,7 @@ async function NewServiceGroupPageContent() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
+    <div className="w-full max-w-2xl space-y-6">
       <PageHeader
         back={{ href: "/admin/works/services", label: "Services" }}
         title="New service group"
@@ -40,7 +40,7 @@ async function NewServiceGroupPageContent() {
 
 export default function NewServiceGroupPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="form" />}>
       <NewServiceGroupPageContent />
     </Suspense>
   );

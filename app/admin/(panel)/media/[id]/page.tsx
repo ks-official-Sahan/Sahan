@@ -112,7 +112,7 @@ async function MediaDetailPageContent({ params }: { params: Promise<{ id: string
 
 export default function MediaDetailPage(props: Parameters<typeof MediaDetailPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="detail" />}>
       <MediaDetailPageContent {...props} />
     </Suspense>
   );

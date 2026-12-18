@@ -141,7 +141,7 @@ async function ApiClientsPageContent() {
 
 export default function ApiClientsPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="table" />}>
       <ApiClientsPageContent />
     </Suspense>
   );

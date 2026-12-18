@@ -41,7 +41,7 @@ function ShellSkeleton() {
       <div className="flex min-h-dvh flex-col lg:pl-64">
         <div aria-hidden="true" className="h-14 shrink-0 border-b border-border/70" />
         <main className="flex-1 px-4 py-6 s768:px-8 s768:py-8">
-          <PanelLoading />
+          <PanelLoading variant="title" />
         </main>
       </div>
     </div>
@@ -71,7 +71,7 @@ async function Panel({
     >
       {/* The same boundary loading.tsx gives each page, stated here so instant
           validation sees it on every panel route. */}
-      <Suspense fallback={<PanelLoading />}>{children}</Suspense>
+      <Suspense fallback={<PanelLoading variant="title" />}>{children}</Suspense>
     </AdminShell>
   );
 }

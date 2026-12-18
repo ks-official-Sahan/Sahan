@@ -20,7 +20,7 @@ async function ExperiencePageContent() {
   const experiences = await repos.experiences.listForAdmin();
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-8">
+    <div className="space-y-8">
       <PageHeader
         back={{ href: "/admin/works", label: "Works" }}
         title="Experience"
@@ -145,7 +145,7 @@ async function ExperiencePageContent() {
 
 export default function ExperiencePage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="table" />}>
       <ExperiencePageContent />
     </Suspense>
   );

@@ -210,7 +210,7 @@ async function EmailsPageContent({ searchParams }: { searchParams: Promise<Recor
 
 export default function EmailsPage(props: Parameters<typeof EmailsPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="table" />}>
       <EmailsPageContent {...props} />
     </Suspense>
   );

@@ -100,9 +100,9 @@ export default function TagListField({
           {items.map((item, index) => (
             <li
               key={`${item}-${index}`}
-              className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground"
+              className="inline-flex min-w-0 max-w-full items-start gap-1.5 rounded-lg border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground"
             >
-              <span className="truncate">{item}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{item}</span>
               <button
                 type="button"
                 onClick={() => removeAt(index)}

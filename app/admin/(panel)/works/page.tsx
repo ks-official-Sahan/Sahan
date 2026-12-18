@@ -36,7 +36,7 @@ async function WorksPageContent() {
   await requirePermission("editCollections");
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-8">
+    <div className="space-y-8">
       <PageHeader title="Works" description="The portfolio content the public site reads from." />
 
       <div className="grid grid-cols-1 gap-4 s768:grid-cols-2">
@@ -57,7 +57,7 @@ async function WorksPageContent() {
 
 export default function WorksPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="cards" />}>
       <WorksPageContent />
     </Suspense>
   );

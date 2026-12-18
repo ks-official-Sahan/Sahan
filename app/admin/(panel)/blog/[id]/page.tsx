@@ -137,7 +137,7 @@ async function EditBlogPostPageContent({ params }: { params: Promise<{ id: strin
 
 export default function EditBlogPostPage(props: Parameters<typeof EditBlogPostPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="editor" />}>
       <EditBlogPostPageContent {...props} />
     </Suspense>
   );

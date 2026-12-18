@@ -75,7 +75,7 @@ async function RolesPageContent() {
 
 export default function RolesPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="table" />}>
       <RolesPageContent />
     </Suspense>
   );

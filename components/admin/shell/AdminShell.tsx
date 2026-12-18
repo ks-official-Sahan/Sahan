@@ -74,7 +74,7 @@ export default async function AdminShell({
       <AdminFrame sections={sections} initialCollapsed={collapsed}>
         <Topbar sections={sections} user={user} />
         <main id="admin-main" tabIndex={-1} className="flex-1 px-4 py-6 outline-none s768:px-8 s768:py-8">
-          {children}
+          <div className="mx-auto w-full max-w-[1400px]">{children}</div>
         </main>
       </AdminFrame>
       <CommandPalette groups={toCommands(permissions, sections)} recentKey="admin:palette-recent" placeholder="Go to a page or run an action…" />

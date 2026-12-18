@@ -44,7 +44,7 @@ async function ConversationsPageContent() {
 
 export default function ConversationsPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="table" />}>
       <ConversationsPageContent />
     </Suspense>
   );

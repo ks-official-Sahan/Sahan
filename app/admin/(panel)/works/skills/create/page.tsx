@@ -23,7 +23,7 @@ async function NewSkillGroupPageContent() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
+    <div className="w-full max-w-2xl space-y-6">
       <PageHeader
         back={{ href: "/admin/works/skills", label: "Skills" }}
         title="New skill group"
@@ -41,7 +41,7 @@ async function NewSkillGroupPageContent() {
 
 export default function NewSkillGroupPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="form" />}>
       <NewSkillGroupPageContent />
     </Suspense>
   );

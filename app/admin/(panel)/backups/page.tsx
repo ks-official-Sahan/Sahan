@@ -135,7 +135,7 @@ async function BackupsPageContent() {
 
 export default function BackupsPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="table" />}>
       <BackupsPageContent />
     </Suspense>
   );

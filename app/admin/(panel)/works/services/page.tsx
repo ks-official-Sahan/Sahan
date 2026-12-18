@@ -16,7 +16,7 @@ async function ServicesPageContent() {
   const groups = await repos.serviceGroups.listForAdmin();
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-8">
+    <div className="space-y-8">
       <PageHeader
         back={{ href: "/admin/works", label: "Works" }}
         title="Services"
@@ -81,7 +81,7 @@ async function ServicesPageContent() {
 
 export default function ServicesPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="table" />}>
       <ServicesPageContent />
     </Suspense>
   );

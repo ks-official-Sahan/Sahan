@@ -44,7 +44,7 @@ async function EditSkillGroupPageContent({ params }: { params: Promise<{ id: str
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
+    <div className="w-full max-w-4xl space-y-6">
       <PageHeader
         back={{ href: "/admin/works/skills", label: "Skills" }}
         title={group.label}
@@ -213,7 +213,7 @@ async function EditSkillGroupPageContent({ params }: { params: Promise<{ id: str
 
 export default function EditSkillGroupPage(props: Parameters<typeof EditSkillGroupPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="form" />}>
       <EditSkillGroupPageContent {...props} />
     </Suspense>
   );

@@ -77,7 +77,7 @@ async function TrashPageContent() {
 
 export default function TrashPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="table" />}>
       <TrashPageContent />
     </Suspense>
   );

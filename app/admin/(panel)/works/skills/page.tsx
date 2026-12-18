@@ -16,7 +16,7 @@ async function SkillsPageContent() {
   const groups = await repos.skillGroups.listForAdmin();
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-8">
+    <div className="space-y-8">
       <PageHeader
         back={{ href: "/admin/works", label: "Works" }}
         title="Skills"
@@ -85,7 +85,7 @@ async function SkillsPageContent() {
 
 export default function SkillsPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="table" />}>
       <SkillsPageContent />
     </Suspense>
   );

@@ -266,7 +266,7 @@ async function UsersPageContent({ searchParams }: { searchParams: Promise<Search
 
 export default function UsersPage(props: Parameters<typeof UsersPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="table" />}>
       <UsersPageContent {...props} />
     </Suspense>
   );

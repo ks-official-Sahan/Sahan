@@ -82,7 +82,7 @@ export default function ProjectForm({
         {project?.id ? <input type="hidden" name="id" defaultValue={project.id} /> : null}
         {project?.updatedAt ? <VersionField value={project.updatedAt} /> : null}
 
-        <div className="space-y-6 lg:col-start-1 lg:row-span-3 lg:row-start-1">
+        <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-span-3 lg:row-start-1">
           <div className={cn(cardClass, "space-y-4")}>
             <div className="grid grid-cols-1 gap-4 s768:grid-cols-2">
               <Field label="Title" name="title" required defaultValue={initial.title} />

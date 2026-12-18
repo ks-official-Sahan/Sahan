@@ -106,7 +106,7 @@ async function EditProjectPageContent({ params }: { params: Promise<{ id: string
   );
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="w-full max-w-5xl space-y-6">
       <PageHeader
         back={{ href: "/admin/works/projects", label: "Projects" }}
         title={project.title}
@@ -120,7 +120,7 @@ async function EditProjectPageContent({ params }: { params: Promise<{ id: string
 
 export default function EditProjectPage(props: Parameters<typeof EditProjectPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="formAside" />}>
       <EditProjectPageContent {...props} />
     </Suspense>
   );

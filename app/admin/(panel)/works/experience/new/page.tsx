@@ -22,7 +22,7 @@ async function NewExperiencePageContent() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
+    <div className="w-full max-w-4xl space-y-6">
       <PageHeader
         back={{ href: "/admin/works/experience", label: "Experience" }}
         title="New experience entry"
@@ -36,7 +36,7 @@ async function NewExperiencePageContent() {
 
 export default function NewExperiencePage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="formAside" />}>
       <NewExperiencePageContent />
     </Suspense>
   );

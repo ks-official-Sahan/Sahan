@@ -42,7 +42,7 @@ export function LeadDetail({ inquiry }: LeadDetailProps) {
   });
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">

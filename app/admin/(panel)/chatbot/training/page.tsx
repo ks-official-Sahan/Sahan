@@ -89,7 +89,7 @@ async function TrainingPageContent() {
 
 export default function TrainingPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="table" />}>
       <TrainingPageContent />
     </Suspense>
   );

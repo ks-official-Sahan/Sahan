@@ -43,7 +43,7 @@ async function EditServiceGroupPageContent({ params }: { params: Promise<{ id: s
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
+    <div className="w-full max-w-4xl space-y-6">
       <PageHeader
         back={{ href: "/admin/works/services", label: "Services" }}
         title={group.name}
@@ -184,7 +184,7 @@ async function EditServiceGroupPageContent({ params }: { params: Promise<{ id: s
 
 export default function EditServiceGroupPage(props: Parameters<typeof EditServiceGroupPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="form" />}>
       <EditServiceGroupPageContent {...props} />
     </Suspense>
   );

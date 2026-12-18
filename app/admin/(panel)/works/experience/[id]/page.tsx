@@ -87,7 +87,7 @@ async function EditExperiencePageContent({ params }: { params: Promise<{ id: str
   );
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
+    <div className="w-full max-w-4xl space-y-6">
       <PageHeader
         back={{ href: "/admin/works/experience", label: "Experience" }}
         title={experience.company}
@@ -101,7 +101,7 @@ async function EditExperiencePageContent({ params }: { params: Promise<{ id: str
 
 export default function EditExperiencePage(props: Parameters<typeof EditExperiencePageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="formAside" />}>
       <EditExperiencePageContent {...props} />
     </Suspense>
   );

@@ -67,7 +67,7 @@ export default function ExperienceForm({
         {experience?.id ? <input type="hidden" name="id" defaultValue={experience.id} /> : null}
         {experience?.updatedAt ? <VersionField value={experience.updatedAt} /> : null}
 
-        <div className="space-y-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+        <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <div className={cn(cardClass, "space-y-4")}>
             <div className="grid grid-cols-1 gap-4 s768:grid-cols-2">
               <Field label="Company" name="company" required defaultValue={initial.company} />

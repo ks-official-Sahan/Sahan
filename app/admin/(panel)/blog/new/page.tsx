@@ -25,7 +25,7 @@ async function NewBlogPostPageContent() {
   const canUseAi = hasPermission(user, "generateAI") && blogAiEnabled();
 
   return (
-    <div className="mx-auto w-full max-w-[1800px]">
+    <div>
       <BlogEditorForm
         action={createPostAction}
         canUseAi={canUseAi}
@@ -41,7 +41,7 @@ async function NewBlogPostPageContent() {
 
 export default function NewBlogPostPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="editor" />}>
       <NewBlogPostPageContent />
     </Suspense>
   );

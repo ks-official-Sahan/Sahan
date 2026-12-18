@@ -208,7 +208,7 @@ async function AuditPageContent({
 
 export default function AuditPage(props: Parameters<typeof AuditPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="table" />}>
       <AuditPageContent {...props} />
     </Suspense>
   );

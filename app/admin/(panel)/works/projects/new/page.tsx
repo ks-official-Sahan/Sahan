@@ -22,7 +22,7 @@ async function NewProjectPageContent() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="w-full max-w-5xl space-y-6">
       <PageHeader
         back={{ href: "/admin/works/projects", label: "Projects" }}
         title="New project"
@@ -36,7 +36,7 @@ async function NewProjectPageContent() {
 
 export default function NewProjectPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="formAside" />}>
       <NewProjectPageContent />
     </Suspense>
   );

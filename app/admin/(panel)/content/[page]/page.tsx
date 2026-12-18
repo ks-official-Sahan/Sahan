@@ -94,7 +94,7 @@ async function ContentPageEditorContent({ params }: { params: Promise<{ page: st
 
 export default function ContentPageEditor(props: Parameters<typeof ContentPageEditorContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="sections" />}>
       <ContentPageEditorContent {...props} />
     </Suspense>
   );

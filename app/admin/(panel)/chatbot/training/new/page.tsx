@@ -39,7 +39,7 @@ async function NewTrainingPageContent() {
 
 export default function NewTrainingPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="form" />}>
       <NewTrainingPageContent />
     </Suspense>
   );

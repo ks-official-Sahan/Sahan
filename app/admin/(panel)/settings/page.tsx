@@ -223,7 +223,7 @@ function Section({ id, title, description, children }: { id: string; title: stri
 
 export default function SettingsPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="sections" />}>
       <SettingsPageContent />
     </Suspense>
   );

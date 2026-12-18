@@ -58,7 +58,7 @@ async function ContentPageContent() {
 
 export default function ContentPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="cards" />}>
       <ContentPageContent />
     </Suspense>
   );

@@ -73,7 +73,7 @@ async function EditTrainingPageContent({ params }: { params: Promise<{ id: strin
 
 export default function EditTrainingPage(props: Parameters<typeof EditTrainingPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="form" />}>
       <EditTrainingPageContent {...props} />
     </Suspense>
   );

@@ -172,7 +172,7 @@ async function ProjectsPageContent() {
 
 export default function ProjectsPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="table" />}>
       <ProjectsPageContent />
     </Suspense>
   );

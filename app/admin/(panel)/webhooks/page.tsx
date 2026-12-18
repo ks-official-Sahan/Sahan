@@ -132,7 +132,7 @@ async function WebhooksPageContent() {
 
 export default function WebhooksPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="table" />}>
       <WebhooksPageContent />
     </Suspense>
   );

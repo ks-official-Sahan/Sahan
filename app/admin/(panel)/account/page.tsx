@@ -59,7 +59,7 @@ async function AccountPageContent() {
   const others = sessions.filter((session) => session.id !== user.sid);
 
   return (
-    <div className="w-full max-w-3xl space-y-8">
+    <div className="space-y-8">
       <PageHeader
         title="Account"
         description={
@@ -90,6 +90,9 @@ async function AccountPageContent() {
         </div>
       ) : null}
 
+      {/* Two columns on wide screens: who you are on the left, how you sign in on the right. */}
+      <div className="grid items-start gap-8 [@media(min-width:1280px)]:grid-cols-2">
+        <div className="space-y-8">
       <section id="password" className={cardClass} aria-labelledby="password-heading">
         <h2 id="password-heading" className="text-base font-semibold">
           Password
@@ -116,6 +119,8 @@ async function AccountPageContent() {
         </h2>
         <ProfileForm name={profile?.name ?? ""} bio={profile?.bio ?? ""} />
       </section>
+        </div>
+        <div className="space-y-8">
 
       <section id="security" className={cardClass} aria-labelledby="security-heading">
         <h2 id="security-heading" className="text-base font-semibold">
@@ -189,13 +194,15 @@ async function AccountPageContent() {
       ) : null}
 
       <SignInLinkCard audience="self" />
+        </div>
+      </div>
     </div>
   );
 }
 
 export default function AccountPage() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="sections" />}>
       <AccountPageContent />
     </Suspense>
   );

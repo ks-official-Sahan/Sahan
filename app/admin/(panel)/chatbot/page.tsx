@@ -51,7 +51,7 @@ async function ChatbotDashboardContent() {
 
 export default function ChatbotDashboard() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="cards" />}>
       <ChatbotDashboardContent />
     </Suspense>
   );

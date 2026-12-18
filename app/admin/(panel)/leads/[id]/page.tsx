@@ -31,7 +31,7 @@ async function LeadDetailPageContent({ params }: PageProps) {
 
 export default function LeadDetailPage(props: Parameters<typeof LeadDetailPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<PanelLoading variant="detail" />}>
       <LeadDetailPageContent {...props} />
     </Suspense>
   );
