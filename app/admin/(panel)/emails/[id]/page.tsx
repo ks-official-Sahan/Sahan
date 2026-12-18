@@ -7,12 +7,14 @@ import { badgeClass, cardClass } from "@/components/admin/ui/styles";
 import { formatDateTime } from "@/lib/admin/format";
 import { requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Email" };
 
 const ID = /^[a-z0-9]{1,40}$/;
 
-export default async function EmailDetailPage({ params }: { params: Promise<{ id: string }> }) {
+async function EmailDetailPageContent({ params }: { params: Promise<{ id: string }> }) {
   await requirePermission("manageSettings");
   const { id } = await params;
   if (!ID.test(id)) notFound();
@@ -97,5 +99,13 @@ export default async function EmailDetailPage({ params }: { params: Promise<{ id
         )}
       </section>
     </div>
+  );
+}
+
+export default function EmailDetailPage(props: Parameters<typeof EmailDetailPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <EmailDetailPageContent {...props} />
+    </Suspense>
   );
 }

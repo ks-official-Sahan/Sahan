@@ -9,6 +9,8 @@ import { queryKeys } from "@/lib/cache/query-keys";
 import { buttonVariants } from "@/components/admin/ui/styles";
 
 import BlogListClient from "@/components/admin/blog/BlogListClient";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata = { title: "Blog" };
 
@@ -16,7 +18,7 @@ interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-export default async function BlogListPage({ searchParams }: PageProps) {
+async function BlogListPageContent({ searchParams }: PageProps) {
   const user = await requirePermission("viewBlog");
 
   const raw = await searchParams;
@@ -53,5 +55,13 @@ export default async function BlogListPage({ searchParams }: PageProps) {
         <BlogListClient canPublish={hasPermission(user, "publishBlog")} canDelete={hasPermission(user, "deleteBlog")} />
       </HydrationBoundary>
     </div>
+  );
+}
+
+export default function BlogListPage(props: Parameters<typeof BlogListPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <BlogListPageContent {...props} />
+    </Suspense>
   );
 }

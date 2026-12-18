@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth/dal";
 import { getInquiry } from "@/lib/inquiries/service";
 import { LeadDetail } from "@/components/admin/leads/LeadDetail";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 interface PageProps {
   params: Promise<{
@@ -14,7 +16,7 @@ export const metadata = {
   title: "Lead Details",
 };
 
-export default async function LeadDetailPage({ params }: PageProps) {
+async function LeadDetailPageContent({ params }: PageProps) {
   await requirePermission("viewLeads");
 
   const { id } = await params;
@@ -25,4 +27,12 @@ export default async function LeadDetailPage({ params }: PageProps) {
   }
 
   return <LeadDetail inquiry={inquiry} />;
+}
+
+export default function LeadDetailPage(props: Parameters<typeof LeadDetailPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <LeadDetailPageContent {...props} />
+    </Suspense>
+  );
 }

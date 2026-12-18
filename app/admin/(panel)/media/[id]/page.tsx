@@ -8,13 +8,15 @@ import { buttonVariants } from "@/components/ui/button";
 import MediaDetailsForm from "@/components/admin/media/MediaDetailsForm";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
   title: "Media Details",
   robots: "noindex",
 };
 
-export default async function MediaDetailPage({ params }: { params: Promise<{ id: string }> }) {
+async function MediaDetailPageContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await getOptionalUser();
   if (!user || user.mustChangePassword || !hasPermission(user, "viewMedia")) return notFound();
@@ -93,5 +95,13 @@ export default async function MediaDetailPage({ params }: { params: Promise<{ id
         </GridCol>
       </Grid>
     </Container>
+  );
+}
+
+export default function MediaDetailPage(props: Parameters<typeof MediaDetailPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <MediaDetailPageContent {...props} />
+    </Suspense>
   );
 }

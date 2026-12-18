@@ -7,13 +7,15 @@ import { createTrainingEntry } from "@/lib/actions/chatbot";
 import type { ActionState } from "@/lib/actions/state";
 import { buttonVariants, cardClass } from "@/components/admin/ui/styles";
 import TrainingEntryForm from "@/components/admin/chatbot/TrainingEntryForm";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
   title: "New Training Entry",
   robots: "noindex, nofollow, nocache",
 };
 
-export default async function NewTrainingPage() {
+async function NewTrainingPageContent() {
   await requirePermission("manageChatbotTraining");
 
   async function create(previous: ActionState, formData: FormData): Promise<ActionState> {
@@ -39,5 +41,13 @@ export default async function NewTrainingPage() {
         <TrainingEntryForm action={create} submitLabel="Create Entry" />
       </div>
     </div>
+  );
+}
+
+export default function NewTrainingPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <NewTrainingPageContent />
+    </Suspense>
   );
 }

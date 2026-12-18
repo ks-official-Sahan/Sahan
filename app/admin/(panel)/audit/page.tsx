@@ -8,6 +8,8 @@ import { auditActionNames, auditScope, queryAudit } from "@/lib/admin/audit-quer
 import { diffValues } from "@/lib/admin/diff";
 import { formatDateTime } from "@/lib/admin/format";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Audit log" };
 
@@ -56,7 +58,7 @@ function Diff({ before, after, meta }: { before: unknown; after: unknown; meta: 
   );
 }
 
-export default async function AuditPage({
+async function AuditPageContent({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -203,5 +205,13 @@ export default async function AuditPage({
         ) : null}
       </nav>
     </div>
+  );
+}
+
+export default function AuditPage(props: Parameters<typeof AuditPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <AuditPageContent {...props} />
+    </Suspense>
   );
 }

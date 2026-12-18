@@ -5,13 +5,15 @@ import { requirePermission } from "@/lib/auth/dal";
 import { listTrainingEntries } from "@/lib/chatbot/training-queries";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import { badgeClass, buttonVariants, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
   title: "Training Data",
   robots: "noindex, nofollow, nocache",
 };
 
-export default async function TrainingPage() {
+async function TrainingPageContent() {
   await requirePermission("manageChatbotTraining");
 
   const entries = await listTrainingEntries({ limit: 100 });
@@ -86,5 +88,13 @@ export default async function TrainingPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function TrainingPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <TrainingPageContent />
+    </Suspense>
   );
 }

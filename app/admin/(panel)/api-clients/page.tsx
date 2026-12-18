@@ -11,6 +11,8 @@ import { getGitHubSnapshot } from "@/lib/github-feed/source";
 import type { GitHubSnapshot } from "@/lib/github-feed/types";
 import { log } from "@/lib/log";
 import { getSetting } from "@/lib/settings/service";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 /** The feed refreshes hourly; a copy older than this means GitHub fetches are failing. */
 const STALE_AFTER_MS = 2 * 3600 * 1000;
@@ -29,7 +31,7 @@ async function snapshotOrNull(): Promise<GitHubSnapshot | null> {
   }
 }
 
-export default async function ApiClientsPage() {
+async function ApiClientsPageContent() {
   await requirePermission("manageSettings");
   const nowMs = clock();
   const [clients, feed, snapshot] = await Promise.all([repos.apiClients.list(), getSetting("github.feed"), snapshotOrNull()]);
@@ -132,5 +134,13 @@ export default async function ApiClientsPage() {
         {snapshot ? <GitHubFeedForm rows={rows} showPublicEvents={feed.showPublicEvents} showPrivateEvents={feed.showPrivateEvents} /> : null}
       </section>
     </div>
+  );
+}
+
+export default function ApiClientsPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <ApiClientsPageContent />
+    </Suspense>
   );
 }

@@ -8,10 +8,12 @@ import { NEVER_GRANTABLE, PERMISSIONS, PERMISSION_INFO, SUPER_ROLE, isFixedRole 
 import { loadMatrix } from "@/lib/auth/rbac";
 import { getRoleCatalog } from "@/lib/auth/roles";
 import { repos } from "@/lib/data";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Roles and permissions" };
 
-export default async function RolesPage() {
+async function RolesPageContent() {
   const actor = await requirePermission("managePermissions");
   const [catalog, matrix, userCounts, mask] = await Promise.all([getRoleCatalog(), loadMatrix(), repos.roles.userCounts(), getDeveloperMask()]);
 
@@ -70,5 +72,13 @@ export default async function RolesPage() {
         />
       </section>
     </div>
+  );
+}
+
+export default function RolesPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <RolesPageContent />
+    </Suspense>
   );
 }

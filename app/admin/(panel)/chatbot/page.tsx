@@ -4,13 +4,15 @@ import Link from "next/link";
 import { chatbotEnabled } from "@/lib/ai/availability";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { buttonVariants, cardClass } from "@/components/admin/ui/styles";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
   title: "Chatbot",
   robots: "noindex, nofollow, nocache",
 };
 
-export default async function ChatbotDashboard() {
+async function ChatbotDashboardContent() {
   // Check permission for viewing chat history
   const user = await requirePermission("viewChatHistory");
   // SUPER_ADMIN reads chats but cannot train the bot: no link to a page it cannot open.
@@ -56,5 +58,13 @@ export default async function ChatbotDashboard() {
         ) : null}
       </div>
     </div>
+  );
+}
+
+export default function ChatbotDashboard() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <ChatbotDashboardContent />
+    </Suspense>
   );
 }

@@ -15,6 +15,8 @@ import PostStatusControls from "@/components/admin/blog/PostStatusControls";
 import RevisionHistoryCard from "@/components/admin/blog/RevisionHistoryCard";
 import ShareLinkCard from "@/components/admin/blog/ShareLinkCard";
 import { sanitizeRich } from "@/lib/cms/rich-text";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata = { title: "Edit post" };
 
@@ -26,7 +28,7 @@ async function loadTaxonomy(excludeId: string) {
   };
 }
 
-export default async function EditBlogPostPage({ params }: { params: Promise<{ id: string }> }) {
+async function EditBlogPostPageContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requirePermission("editBlog");
 
@@ -123,5 +125,13 @@ export default async function EditBlogPostPage({ params }: { params: Promise<{ i
         </ActionForm>
       ) : null}
     </div>
+  );
+}
+
+export default function EditBlogPostPage(props: Parameters<typeof EditBlogPostPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <EditBlogPostPageContent {...props} />
+    </Suspense>
   );
 }

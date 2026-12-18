@@ -17,6 +17,8 @@ import { getRoleCatalog } from "@/lib/auth/roles";
 import { mayDeleteUsers } from "@/lib/users/rules";
 import { isFiltered, parseUserView, USER_PAGE_SIZE, userQueryOf, userViewSearch, type SearchParams } from "@/lib/users/query";
 import { listPendingInvites, searchUsers } from "@/lib/users/service";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Users" };
 
@@ -29,7 +31,7 @@ const clock = () => Date.now();
 // URL (lib/users/query.ts), so the screen stays fast however many people
 // there are. Each row's capabilities are worked out here from the same rules
 // the actions enforce; the client only decides what to show.
-export default async function UsersPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+async function UsersPageContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const actor = await requirePermission("viewUsers");
   const view = parseUserView(await searchParams);
   const [catalog, mask] = await Promise.all([getRoleCatalog(), getDeveloperMask()]);
@@ -258,5 +260,13 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
 
       {mayInvite || mayManage ? <SignInLinkCard audience="team" /> : null}
     </div>
+  );
+}
+
+export default function UsersPage(props: Parameters<typeof UsersPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <UsersPageContent {...props} />
+    </Suspense>
   );
 }

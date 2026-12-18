@@ -8,6 +8,8 @@ import { requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import { env } from "@/lib/env";
 import { MAX_ENDPOINTS } from "@/lib/webhooks/policy";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Webhooks" };
 
@@ -18,7 +20,7 @@ const clock = () => Date.now();
 
 const STATUS_LABEL = { PENDING: "Pending", DELIVERED: "Delivered", FAILED: "Failed" } as const;
 
-export default async function WebhooksPage() {
+async function WebhooksPageContent() {
   await requirePermission("manageSettings");
   const nowMs = clock();
   const [endpoints, deliveries] = await Promise.all([repos.webhooks.listEndpoints(), repos.webhooks.listDeliveries(DELIVERIES_SHOWN)]);
@@ -114,5 +116,13 @@ export default async function WebhooksPage() {
         )}
       </section>
     </div>
+  );
+}
+
+export default function WebhooksPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <WebhooksPageContent />
+    </Suspense>
   );
 }

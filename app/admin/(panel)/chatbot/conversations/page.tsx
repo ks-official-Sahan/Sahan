@@ -7,13 +7,15 @@ import { queryKeys } from "@/lib/cache/query-keys";
 import { listSessionSummaries } from "@/lib/chatbot/session";
 import { CHAT_SESSIONS_PAGE_SIZE } from "@sahan-sac/chat-kit/session-summaries";
 import ConversationsClient from "@/components/admin/chatbot/ConversationsClient";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
   title: "Conversations",
   robots: "noindex, nofollow, nocache",
 };
 
-export default async function ConversationsPage() {
+async function ConversationsPageContent() {
   await requirePermission("viewChatHistory");
 
   // First page rendered from the server; the client then polls for new chats.
@@ -37,5 +39,13 @@ export default async function ConversationsPage() {
         <ConversationsClient />
       </HydrationBoundary>
     </div>
+  );
+}
+
+export default function ConversationsPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <ConversationsPageContent />
+    </Suspense>
   );
 }

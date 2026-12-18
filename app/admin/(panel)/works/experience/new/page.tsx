@@ -7,10 +7,12 @@ import { buttonVariants } from "@/components/admin/ui/styles";
 import { createExperienceAction } from "@/lib/actions/works";
 import type { ActionState } from "@/lib/actions/state";
 import { requirePermission } from "@/lib/auth/dal";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "New Experience Entry", robots: "noindex, nofollow, nocache" };
 
-export default async function NewExperiencePage() {
+async function NewExperiencePageContent() {
   await requirePermission("editCollections");
 
   async function create(previous: ActionState, formData: FormData): Promise<ActionState> {
@@ -34,5 +36,13 @@ export default async function NewExperiencePage() {
 
       <ExperienceForm action={create} />
     </div>
+  );
+}
+
+export default function NewExperiencePage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <NewExperiencePageContent />
+    </Suspense>
   );
 }

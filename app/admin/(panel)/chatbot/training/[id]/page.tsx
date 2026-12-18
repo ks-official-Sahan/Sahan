@@ -9,13 +9,15 @@ import { repos } from "@/lib/data";
 import ActionForm, { SubmitButton } from "@/components/admin/ui/ActionForm";
 import { buttonVariants, cardClass } from "@/components/admin/ui/styles";
 import TrainingEntryForm from "@/components/admin/chatbot/TrainingEntryForm";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
   title: "Edit Training Entry",
   robots: "noindex, nofollow, nocache",
 };
 
-export default async function EditTrainingPage({ params }: { params: Promise<{ id: string }> }) {
+async function EditTrainingPageContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   await requirePermission("manageChatbotTraining");
 
@@ -73,5 +75,13 @@ export default async function EditTrainingPage({ params }: { params: Promise<{ i
         </SubmitButton>
       </ActionForm>
     </div>
+  );
+}
+
+export default function EditTrainingPage(props: Parameters<typeof EditTrainingPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <EditTrainingPageContent {...props} />
+    </Suspense>
   );
 }

@@ -24,6 +24,7 @@ import { getEnv } from "@/lib/env";
 import { clientIp } from "@/lib/security/ip";
 import { isIndexNowConfigured } from "@/lib/seo/indexnow";
 import { getSetting } from "@/lib/settings/service";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
   title: { absolute: "Settings - Admin" },
@@ -45,7 +46,7 @@ interface SectionSpec {
 // covers. Integration health pings external services, so it streams in
 // behind a Suspense boundary instead of holding up the rest of the page.
 // Design: docs/plan/admin-cms-adr.md, Step 16.
-export default async function SettingsPage() {
+async function SettingsPageContent() {
   // headers() starts before the first await: a Server Action's re-render can
   // outlive its response, and a request API first called after that throws.
   const headersPromise = headers();
@@ -221,5 +222,13 @@ function Section({ id, title, description, children }: { id: string; title: stri
       <p className="mb-6 text-sm text-muted-foreground">{description}</p>
       {children}
     </section>
+  );
+}
+
+export default function SettingsPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <SettingsPageContent />
+    </Suspense>
   );
 }

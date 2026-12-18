@@ -6,10 +6,12 @@ import { CMS_PAGE_INFO } from "@/lib/admin/cms-pages";
 import { requirePermission } from "@/lib/auth/dal";
 import { CMS_PAGES } from "@/lib/cms/registry";
 import { loadPageSummary } from "@/lib/cms/service";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Content" };
 
-export default async function ContentPage() {
+async function ContentPageContent() {
   await requirePermission("editPages");
   const summaries = await Promise.all(CMS_PAGES.map((page) => loadPageSummary(page)));
 
@@ -53,5 +55,13 @@ export default async function ContentPage() {
         })}
       </ul>
     </div>
+  );
+}
+
+export default function ContentPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <ContentPageContent />
+    </Suspense>
   );
 }

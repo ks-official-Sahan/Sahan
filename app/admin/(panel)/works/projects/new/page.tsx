@@ -7,10 +7,12 @@ import { buttonVariants } from "@/components/admin/ui/styles";
 import { createProjectAction } from "@/lib/actions/works";
 import type { ActionState } from "@/lib/actions/state";
 import { requirePermission } from "@/lib/auth/dal";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "New Project", robots: "noindex, nofollow, nocache" };
 
-export default async function NewProjectPage() {
+async function NewProjectPageContent() {
   await requirePermission("editCollections");
 
   async function create(previous: ActionState, formData: FormData): Promise<ActionState> {
@@ -34,5 +36,13 @@ export default async function NewProjectPage() {
 
       <ProjectForm action={create} />
     </div>
+  );
+}
+
+export default function NewProjectPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <NewProjectPageContent />
+    </Suspense>
   );
 }

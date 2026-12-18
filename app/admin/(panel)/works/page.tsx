@@ -3,10 +3,12 @@ import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/dal";
 import { cardClass } from "@/components/admin/ui/styles";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Works", robots: "noindex, nofollow, nocache" };
 
-export default async function WorksPage() {
+async function WorksPageContent() {
   await requirePermission("editCollections");
 
   const collections = [
@@ -52,5 +54,13 @@ export default async function WorksPage() {
         ))}
       </div>
     </div>
+  );
+}
+
+export default function WorksPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <WorksPageContent />
+    </Suspense>
   );
 }

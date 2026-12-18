@@ -12,6 +12,8 @@ import { SUPER_ROLE } from "@/lib/auth/permissions";
 import { getRoleCatalog } from "@/lib/auth/roles";
 import { repos } from "@/lib/data";
 import { parseSessionView, SESSION_PAGE_SIZE, sessionViewSearch, type SearchParams } from "@/lib/sessions/query";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Sessions" };
 
@@ -23,7 +25,7 @@ const clock = () => Date.now();
 // Sessions are searched, filtered and keyset-paged in the database from the
 // URL (lib/sessions/query.ts): newest activity first, `after` continues from
 // the last row shown, so a deep page costs the same as the first.
-export default async function SessionsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+async function SessionsPageContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const actor = await requirePermission("viewSessions");
   const view = parseSessionView(await searchParams);
   const nowMs = clock();
@@ -150,5 +152,13 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
         </section>
       ) : null}
     </div>
+  );
+}
+
+export default function SessionsPage(props: Parameters<typeof SessionsPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <SessionsPageContent {...props} />
+    </Suspense>
   );
 }

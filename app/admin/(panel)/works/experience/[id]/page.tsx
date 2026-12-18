@@ -13,10 +13,12 @@ import {
 import type { ActionState } from "@/lib/actions/state";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Edit Experience Entry", robots: "noindex, nofollow, nocache" };
 
-export default async function EditExperiencePage({ params }: { params: Promise<{ id: string }> }) {
+async function EditExperiencePageContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requirePermission("editCollections");
 
@@ -98,5 +100,13 @@ export default async function EditExperiencePage({ params }: { params: Promise<{
 
       <ExperienceForm action={update} experience={editable} sidePanel={sidePanel} />
     </div>
+  );
+}
+
+export default function EditExperiencePage(props: Parameters<typeof EditExperiencePageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <EditExperiencePageContent {...props} />
+    </Suspense>
   );
 }

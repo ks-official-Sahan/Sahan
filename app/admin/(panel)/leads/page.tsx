@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { requirePermission } from "@/lib/auth/dal";
 import { listInquiries } from "@/lib/inquiries/service";
 import { LeadsList } from "@/components/admin/leads/LeadsList";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 interface PageProps {
   searchParams: Promise<{
@@ -16,7 +18,7 @@ export const metadata = {
   title: "Leads",
 };
 
-export default async function LeadsPage({ searchParams }: PageProps) {
+async function LeadsPageContent({ searchParams }: PageProps) {
   await requirePermission("viewLeads");
 
   const params = await searchParams;
@@ -46,5 +48,13 @@ export default async function LeadsPage({ searchParams }: PageProps) {
 
       <LeadsList inquiries={rows} total={total} page={page} totalPages={totalPages} status={status} search={search} />
     </div>
+  );
+}
+
+export default function LeadsPage(props: Parameters<typeof LeadsPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <LeadsPageContent {...props} />
+    </Suspense>
   );
 }

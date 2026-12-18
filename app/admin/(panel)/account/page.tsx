@@ -22,13 +22,15 @@ import { MASK_ROLE, SUPER_ROLE } from "@/lib/auth/permissions";
 import { listSessions } from "@/lib/auth/session-store";
 import { authAdapter, repos } from "@/lib/data";
 import { getSetting } from "@/lib/settings/service";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Account" };
 
 // Read outside the component: a server render is one request, and this is its clock.
 const clock = () => Date.now();
 
-export default async function AccountPage() {
+async function AccountPageContent() {
   // headers() starts before the first await: a Server Action's re-render can
   // outlive its response, and a request API first called after that throws.
   const rpId = requestRelyingParty();
@@ -185,5 +187,13 @@ export default async function AccountPage() {
 
       <SignInLinkCard audience="self" />
     </div>
+  );
+}
+
+export default function AccountPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <AccountPageContent />
+    </Suspense>
   );
 }

@@ -18,10 +18,12 @@ import type { ActionState } from "@/lib/actions/state";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import { cn } from "@/lib/utils";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Edit Skill Group", robots: "noindex, nofollow, nocache" };
 
-export default async function EditSkillGroupPage({ params }: { params: Promise<{ id: string }> }) {
+async function EditSkillGroupPageContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requirePermission("editCollections");
   const canPublish = hasPermission(user, "publishCollections");
@@ -208,5 +210,13 @@ export default async function EditSkillGroupPage({ params }: { params: Promise<{
         </ActionForm>
       </div>
     </div>
+  );
+}
+
+export default function EditSkillGroupPage(props: Parameters<typeof EditSkillGroupPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <EditSkillGroupPageContent {...props} />
+    </Suspense>
   );
 }

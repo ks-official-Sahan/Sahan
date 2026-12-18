@@ -8,6 +8,8 @@ import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { hasPermission, requireUser } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import { daysLeft, TRASH_DAYS, TRASH_ENTITIES, TRASH_LABEL, TRASH_PERMISSION } from "@/lib/trash/policy";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Trash" };
 
@@ -17,7 +19,7 @@ const TRASH_SHOWN = 200;
 // Read outside the component: a server render is one request, and this is its clock.
 const clock = () => Date.now();
 
-export default async function TrashPage() {
+async function TrashPageContent() {
   const actor = await requireUser();
   const mine = new Set(TRASH_ENTITIES.filter((entity) => hasPermission(actor, TRASH_PERMISSION[entity])));
   if (mine.size === 0) notFound();
@@ -71,5 +73,13 @@ export default async function TrashPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function TrashPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <TrashPageContent />
+    </Suspense>
   );
 }

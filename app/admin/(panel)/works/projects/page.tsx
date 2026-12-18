@@ -7,10 +7,12 @@ import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import { badgeClass, buttonVariants, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Projects", robots: "noindex, nofollow, nocache" };
 
-export default async function ProjectsPage() {
+async function ProjectsPageContent() {
   const user = await requirePermission("editCollections");
   // publishCollections gates publish/feature/reorder (authorizeAction inside
   // each action) but not editCollections, which only covers create/update —
@@ -160,5 +162,13 @@ export default async function ProjectsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function ProjectsPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <ProjectsPageContent />
+    </Suspense>
   );
 }

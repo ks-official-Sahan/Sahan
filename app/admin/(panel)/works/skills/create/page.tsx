@@ -7,10 +7,12 @@ import { buttonVariants, cardClass } from "@/components/admin/ui/styles";
 import { createSkillGroupAction } from "@/lib/actions/works";
 import type { ActionState } from "@/lib/actions/state";
 import { requirePermission } from "@/lib/auth/dal";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "New Skill Group", robots: "noindex, nofollow, nocache" };
 
-export default async function NewSkillGroupPage() {
+async function NewSkillGroupPageContent() {
   await requirePermission("editCollections");
 
   async function create(previous: ActionState, formData: FormData): Promise<ActionState> {
@@ -38,5 +40,13 @@ export default async function NewSkillGroupPage() {
         <SubmitButton pendingLabel="Creating…">Create group</SubmitButton>
       </ActionForm>
     </div>
+  );
+}
+
+export default function NewSkillGroupPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <NewSkillGroupPageContent />
+    </Suspense>
   );
 }

@@ -2,12 +2,14 @@ import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import { listProductsWithStats } from "@/lib/monitoring/view";
 import { MonitoringList } from "@/components/admin/monitoring/MonitoringList";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata = {
   title: "Monitoring",
 };
 
-export default async function MonitoringPage() {
+async function MonitoringPageContent() {
   const user = await requirePermission("monitoring:read");
   const [products, works] = await Promise.all([listProductsWithStats(new Date()), repos.projects.listForAdmin()]);
 
@@ -25,5 +27,13 @@ export default async function MonitoringPage() {
         canWrite={hasPermission(user, "monitoring:write")}
       />
     </div>
+  );
+}
+
+export default function MonitoringPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <MonitoringPageContent />
+    </Suspense>
   );
 }

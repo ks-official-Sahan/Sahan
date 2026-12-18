@@ -17,10 +17,12 @@ import {
 import type { ActionState } from "@/lib/actions/state";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Edit Service Group", robots: "noindex, nofollow, nocache" };
 
-export default async function EditServiceGroupPage({ params }: { params: Promise<{ id: string }> }) {
+async function EditServiceGroupPageContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requirePermission("editCollections");
   const canPublish = hasPermission(user, "publishCollections");
@@ -181,5 +183,13 @@ export default async function EditServiceGroupPage({ params }: { params: Promise
         </ActionForm>
       </div>
     </div>
+  );
+}
+
+export default function EditServiceGroupPage(props: Parameters<typeof EditServiceGroupPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <EditServiceGroupPageContent {...props} />
+    </Suspense>
   );
 }

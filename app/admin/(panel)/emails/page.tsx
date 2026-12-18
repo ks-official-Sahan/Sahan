@@ -14,6 +14,8 @@ import { repos } from "@/lib/data";
 import { getEmailHealth } from "@/lib/email";
 import { cursorOf, LOG_PAGE_SIZE, logHref, parseLogQuery } from "@/lib/email/log-query";
 import { getEnv } from "@/lib/env";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Emails" };
 
@@ -29,7 +31,7 @@ const PROVIDER_LABEL: Record<string, string> = {
 
 const selectClass = "h-9 rounded-md border border-input bg-background px-3 text-sm";
 
-export default async function EmailsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+async function EmailsPageContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requirePermission("manageSettings");
   const nowMs = clock();
   const query = parseLogQuery(await searchParams);
@@ -205,5 +207,13 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
         ) : null}
       </nav>
     </div>
+  );
+}
+
+export default function EmailsPage(props: Parameters<typeof EmailsPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <EmailsPageContent {...props} />
+    </Suspense>
   );
 }

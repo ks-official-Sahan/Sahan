@@ -8,13 +8,15 @@ import { CMS_PAGE_INFO } from "@/lib/admin/cms-pages";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { isCmsPage, sectionsOf } from "@/lib/cms/registry";
 import { loadEditorSection } from "@/lib/cms/service";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export async function generateMetadata({ params }: { params: Promise<{ page: string }> }): Promise<Metadata> {
   const { page } = await params;
   return { title: isCmsPage(page) ? `${CMS_PAGE_INFO[page].label} content` : "Content" };
 }
 
-export default async function ContentPageEditor({ params }: { params: Promise<{ page: string }> }) {
+async function ContentPageEditorContent({ params }: { params: Promise<{ page: string }> }) {
   const actor = await requirePermission("editPages");
   const { page } = await params;
   if (!isCmsPage(page)) notFound();
@@ -81,5 +83,13 @@ export default async function ContentPageEditor({ params }: { params: Promise<{ 
         })}
       </div>
     </div>
+  );
+}
+
+export default function ContentPageEditor(props: Parameters<typeof ContentPageEditorContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <ContentPageEditorContent {...props} />
+    </Suspense>
   );
 }

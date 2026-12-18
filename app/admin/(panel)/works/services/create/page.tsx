@@ -7,10 +7,12 @@ import { buttonVariants, cardClass } from "@/components/admin/ui/styles";
 import { createServiceGroupAction } from "@/lib/actions/works";
 import type { ActionState } from "@/lib/actions/state";
 import { requirePermission } from "@/lib/auth/dal";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "New Service Group", robots: "noindex, nofollow, nocache" };
 
-export default async function NewServiceGroupPage() {
+async function NewServiceGroupPageContent() {
   await requirePermission("editCollections");
 
   async function create(previous: ActionState, formData: FormData): Promise<ActionState> {
@@ -37,5 +39,13 @@ export default async function NewServiceGroupPage() {
         <SubmitButton pendingLabel="Creating…">Create group</SubmitButton>
       </ActionForm>
     </div>
+  );
+}
+
+export default function NewServiceGroupPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <NewServiceGroupPageContent />
+    </Suspense>
   );
 }

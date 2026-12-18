@@ -7,6 +7,8 @@ import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { requirePermission } from "@/lib/auth/dal";
 import { currentBackupConfig, lastBackupStatus } from "@/lib/backup/run";
 import { listStoredBackups, type StoredBackup } from "@/lib/backup/store";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Backups" };
 // "Back up now" runs inside this page's function.
@@ -21,7 +23,7 @@ const BACKUPS_SHOWN = 60;
 
 const size = (bytes: number) => (bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(2)} MB`);
 
-export default async function BackupsPage() {
+async function BackupsPageContent() {
   await requirePermission("manageSettings");
   const nowMs = clock();
   const resolved = currentBackupConfig();
@@ -125,5 +127,13 @@ export default async function BackupsPage() {
         )}
       </section>
     </div>
+  );
+}
+
+export default function BackupsPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <BackupsPageContent />
+    </Suspense>
   );
 }

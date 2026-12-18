@@ -40,6 +40,7 @@ import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { requirePermission, type AuthUser } from "@/lib/auth/dal";
 import { authAdapter } from "@/lib/data";
 import type { DailyCounts, DashboardPostStatus } from "@/lib/data/maintenance";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 // A title template does not apply to the page in the same segment as the layout
 // that defines it, so the dashboard spells out its full title.
@@ -56,7 +57,7 @@ type SeriesKey = keyof Omit<DailyCounts, "day">;
 // what order: permissions decide what may be shown, the role decides what
 // comes first. Only the queries for the widgets shown are run, and each one
 // tolerates a missing database or Redis.
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
+async function DashboardPageContent({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   const user = await requirePermission("viewDashboard");
   const plan = planDashboard(user);
   const { can } = plan;
@@ -869,4 +870,12 @@ function TilesSkeleton({ count }: { count: number }) {
 
 function PanelSkeleton({ height }: { height: string }) {
   return <div className={`${height} admin-skeleton rounded-2xl border border-border`} aria-hidden="true" />;
+}
+
+export default function DashboardPage(props: Parameters<typeof DashboardPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <DashboardPageContent {...props} />
+    </Suspense>
+  );
 }

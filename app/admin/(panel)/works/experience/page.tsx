@@ -7,10 +7,12 @@ import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import { badgeClass, buttonVariants, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Experience", robots: "noindex, nofollow, nocache" };
 
-export default async function ExperiencePage() {
+async function ExperiencePageContent() {
   const user = await requirePermission("editCollections");
   const canPublish = hasPermission(user, "publishCollections");
 
@@ -138,5 +140,13 @@ export default async function ExperiencePage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function ExperiencePage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <ExperiencePageContent />
+    </Suspense>
   );
 }

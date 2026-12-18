@@ -4,13 +4,15 @@ import { Container, Stack, Text } from "@mantine/core";
 
 import MediaLibrary from "@/components/admin/media/MediaLibrary";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
   title: "Media",
   robots: "noindex",
 };
 
-export default async function MediaPage() {
+async function MediaPageContent() {
   const user = await getOptionalUser();
   if (!user || user.mustChangePassword || !hasPermission(user, "viewMedia")) return notFound();
 
@@ -24,5 +26,13 @@ export default async function MediaPage() {
         <MediaLibrary canUpload={hasPermission(user, "uploadMedia")} />
       </Stack>
     </Container>
+  );
+}
+
+export default function MediaPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <MediaPageContent />
+    </Suspense>
   );
 }

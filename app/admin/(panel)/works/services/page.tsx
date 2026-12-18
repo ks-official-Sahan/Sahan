@@ -5,10 +5,12 @@ import { requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import { buttonVariants, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Services", robots: "noindex, nofollow, nocache" };
 
-export default async function ServicesPage() {
+async function ServicesPageContent() {
   await requirePermission("editCollections");
   const groups = await repos.serviceGroups.listForAdmin();
 
@@ -79,5 +81,13 @@ export default async function ServicesPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function ServicesPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <ServicesPageContent />
+    </Suspense>
   );
 }

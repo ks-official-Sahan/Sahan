@@ -5,6 +5,8 @@ import { repos } from "@/lib/data";
 import { SiteMetadata } from "@/config/site";
 
 import BlogEditorForm from "@/components/admin/blog/BlogEditorForm";
+import { Suspense } from "react";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata = { title: "New post" };
 
@@ -16,7 +18,7 @@ async function loadTaxonomy() {
   };
 }
 
-export default async function NewBlogPostPage() {
+async function NewBlogPostPageContent() {
   const user = await requirePermission("editBlog");
   const { topics, tags } = await loadTaxonomy();
   const siteUrl = new URL(SiteMetadata.siteUrl).host;
@@ -34,5 +36,13 @@ export default async function NewBlogPostPage() {
         siteUrl={siteUrl}
       />
     </div>
+  );
+}
+
+export default function NewBlogPostPage() {
+  return (
+    <Suspense fallback={<PanelLoading />}>
+      <NewBlogPostPageContent />
+    </Suspense>
   );
 }
