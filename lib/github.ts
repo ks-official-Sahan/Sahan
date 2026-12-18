@@ -1,3 +1,5 @@
+import { cacheLife } from "next/cache";
+
 export interface GitHubStats {
   username: string;
   profileUrl: string;
@@ -9,6 +11,10 @@ export interface GitHubStats {
 
 const GITHUB_USERNAME = "ks-official-sahan";
 const REQUEST_TIMEOUT_MS = 5000;
+// Same lives as the GitHub feed (lib/github-feed/public.ts). Expire stays over
+// five minutes so the result remains part of the prerendered page.
+const GOOD_LIFE = { stale: 300, revalidate: 3600, expire: 86_400 };
+const RETRY_LIFE = { stale: 60, revalidate: 300, expire: 3600 };
 
 /**
  * Fetches lightweight GitHub stats for the profile card.
@@ -23,6 +29,11 @@ const REQUEST_TIMEOUT_MS = 5000;
  * every page request.
  */
 export async function getGitHubStats(): Promise<GitHubStats> {
+  // Cached here, not by fetch's `next.revalidate`: with Cache Components a
+  // bare fetch is uncached data, and a page revalidating in the background
+  // (/about after a publish) fails on it instead of serving the last copy.
+  "use cache";
+  cacheLife(GOOD_LIFE);
   const profileUrl = `https://github.com/${GITHUB_USERNAME}`;
   const token = process.env.GITHUB_TOKEN;
 
@@ -34,6 +45,8 @@ export async function getGitHubStats(): Promise<GitHubStats> {
   const viaPublicApi = await getStatsViaPublicApi();
   if (viaPublicApi) return { ...viaPublicApi, profileUrl };
 
+  // GitHub did not answer: retry soon instead of showing no stats for an hour.
+  cacheLife(RETRY_LIFE);
   return {
     username: GITHUB_USERNAME,
     profileUrl,
@@ -156,11 +169,13 @@ export function rankRepos(raw: unknown, limit: number): GitHubRepo[] {
 
 /** Top public repos for the CV; [] when GitHub cannot be reached. Cached like the stats. */
 export async function getTopRepos(limit = 6): Promise<GitHubRepo[]> {
+  "use cache";
   const token = process.env.GITHUB_TOKEN;
   const raw = await fetchJson(
     `https://api.github.com/users/${GITHUB_USERNAME}/repos?type=owner&sort=pushed&per_page=100`,
     token ? { Authorization: `Bearer ${token}` } : undefined
   );
+  cacheLife(raw ? GOOD_LIFE : RETRY_LIFE);
   return rankRepos(raw, limit);
 }
 
