@@ -108,6 +108,10 @@ test("security.txt is RFC 9116 plain text with a contact and an expiry under a y
   const daysAhead = (new Date(expires).getTime() - Date.now()) / 86_400_000;
   expect(daysAhead).toBeGreaterThan(100);
   expect(daysAhead).toBeLessThan(365);
+  // The top-level fallback path serves the same file.
+  const legacy = await request.get("/security.txt");
+  expect(legacy.status()).toBe(200);
+  expect(await legacy.text()).toMatch(/^Contact: /m);
 });
 
 test("home has canonical, og:title, og:image and parseable JSON-LD", async ({ page }) => {

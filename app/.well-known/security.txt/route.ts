@@ -1,6 +1,6 @@
 import { cacheLife } from "next/cache";
 
-import { siteUrl } from "@/lib/site-url";
+import { siteOrigins, siteUrl } from "@/lib/site-url";
 
 // RFC 9116 security.txt: where to report a vulnerability. Contact and Expires
 // are the two required fields. The contact is the public contact page, so no
@@ -21,19 +21,21 @@ async function expiresAt(): Promise<string> {
   return new Date(midnight.getTime() + VALID_FOR_DAYS * 86_400_000).toISOString();
 }
 
-function securityTxt(origin: string, expires: string): string {
+function securityTxt(origin: string, expires: string, origins: string[]): string {
   return [
     `Contact: ${origin}/contact`,
     `Expires: ${expires}`,
     "Preferred-Languages: en",
-    `Canonical: ${origin}/.well-known/security.txt`,
+    // One Canonical per domain that serves this file (RFC 9116 section 2.5.2),
+    // so the file is valid whichever domain it was fetched from.
+    ...origins.map((each) => `Canonical: ${each}/.well-known/security.txt`),
     "",
   ].join("\n");
 }
 
 export async function GET() {
   const [origin, expires] = await Promise.all([siteUrl(), expiresAt()]);
-  return new Response(securityTxt(origin, expires), {
+  return new Response(securityTxt(origin, expires, [...new Set([origin, ...siteOrigins()])]), {
     headers: { "Content-Type": "text/plain; charset=utf-8" },
   });
 }

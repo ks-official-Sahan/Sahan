@@ -9,7 +9,8 @@ import { buttonVariants } from "@/components/admin/ui/styles";
 // must see (docs/plan/admin-cms-adr.md, section 4.4).
 export default function PanelNotFound() {
   return (
-    <div className="space-y-8">
+    <div className="grid min-h-[calc(100dvh-6.5rem)] place-items-center s768:min-h-[calc(100dvh-7.5rem)]">
+      <div className="w-full max-w-xl">
       <EmptyState
         heading="h1"
         title="Page not found"
@@ -20,6 +21,7 @@ export default function PanelNotFound() {
           </Link>
         }
       />
+      </div>
     </div>
   );
 }

@@ -172,6 +172,7 @@ describe("isMaintenanceExempt (proxy decision helper)", () => {
     assert.equal(isMaintenanceExempt("/api/health", false), true);
     assert.equal(isMaintenanceExempt("/api/healthz", false), false);
     assert.equal(isMaintenanceExempt("/.well-known/security.txt", false), true);
+    assert.equal(isMaintenanceExempt("/security.txt", false), true);
     assert.equal(isMaintenanceExempt("/.well-known/api-catalog", false), false);
   });
 

@@ -265,7 +265,8 @@ default.
 `/.well-known/security.txt` (RFC 9116, `app/.well-known/security.txt/route.ts`)
 tells a researcher where to report a problem. It points at the public contact
 page, so no private address is published, and its `Expires` date renews itself
-(always at least 150 days ahead). It stays reachable in maintenance mode. A
+(always at least 150 days ahead). It stays reachable in maintenance mode. `/security.txt`
+serves the same file for scanners that only check the top-level path. A
 security.txt managed in a CDN or DNS dashboard for the same domain would be
 served instead of this one.
 

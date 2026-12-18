@@ -17,7 +17,8 @@ export default function PanelError({
   reset: () => void;
 }) {
   return (
-    <div className="w-full max-w-5xl">
+    <div className="grid min-h-[calc(100dvh-6.5rem)] place-items-center s768:min-h-[calc(100dvh-7.5rem)]">
+      <div className="w-full max-w-xl">
       <EmptyState
         icon={<Icon name="triangle-alert" className="size-6" />}
         title="Something went wrong"
@@ -35,6 +36,7 @@ export default function PanelError({
           </div>
         }
       />
+      </div>
     </div>
   );
 }
