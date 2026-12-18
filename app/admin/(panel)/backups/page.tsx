@@ -4,6 +4,7 @@ import { RunBackupForm } from "@/components/admin/backups/BackupForms";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { badgeSuccessClass, badgeWarningClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { cn } from "@/lib/utils";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { requirePermission } from "@/lib/auth/dal";
 import { currentBackupConfig, lastBackupStatus } from "@/lib/backup/run";
@@ -98,21 +99,21 @@ async function BackupsPageContent() {
           <EmptyState title="No backups yet" description="The first one is made by tonight's cron, or by the button above." />
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-            <table className={tableClass}>
+            <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]")}>
               <thead className="border-b border-border bg-muted/40">
                 <tr>
                   <th scope="col" className={thClass}>Backup</th>
-                  <th scope="col" className={thClass}>Made</th>
+                  <th scope="col" className={`${thClass} hidden s640:table-cell`}>Made</th>
                   <th scope="col" className={thClass}>State</th>
-                  <th scope="col" className={thClass}>Objects</th>
-                  <th scope="col" className={thClass}>Size</th>
+                  <th scope="col" className={`${thClass} hidden s640:table-cell`}>Objects</th>
+                  <th scope="col" className={`${thClass} hidden s640:table-cell`}>Size</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {backups.slice(0, BACKUPS_SHOWN).map((backup) => (
                   <tr key={backup.id} className="hover:bg-muted/30">
-                    <td className={`${tdClass} font-mono text-xs`}>{backup.id}</td>
-                    <td className={`${tdClass} tabular-nums`} title={formatDateTime(backup.createdAt)}>
+                    <td className={`${tdClass} font-mono text-xs break-all`}>{backup.id}<span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{relativeTime(new Date(backup.createdAt), nowMs)} · {size(backup.bytes)}</span></td>
+                    <td className={`${tdClass} tabular-nums hidden s640:table-cell`} title={formatDateTime(backup.createdAt)}>
                       {relativeTime(new Date(backup.createdAt), nowMs)}
                     </td>
                     <td className={tdClass}>
@@ -120,8 +121,8 @@ async function BackupsPageContent() {
                         {backup.complete ? "Complete" : "Unfinished (removed after a day)"}
                       </span>
                     </td>
-                    <td className={`${tdClass} tabular-nums`}>{backup.objects}</td>
-                    <td className={`${tdClass} tabular-nums`}>{size(backup.bytes)}</td>
+                    <td className={`${tdClass} tabular-nums hidden s640:table-cell`}>{backup.objects}</td>
+                    <td className={`${tdClass} tabular-nums hidden s640:table-cell`}>{size(backup.bytes)}</td>
                   </tr>
                 ))}
               </tbody>

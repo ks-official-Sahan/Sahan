@@ -151,28 +151,30 @@ async function AuditPageContent({
             <thead className="border-b border-border bg-muted/40">
               <tr>
                 <th scope="col" className={thClass}>When</th>
-                <th scope="col" className={thClass}>Actor</th>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>Actor</th>
                 <th scope="col" className={thClass}>Action</th>
-                <th scope="col" className={thClass}>Target</th>
+                <th scope="col" className={`${thClass} hidden lg:table-cell`}>Target</th>
                 <th scope="col" className={thClass}>Details</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {rows.map((row) => (
                 <tr key={row.id}>
-                  <td className={`${tdClass} whitespace-nowrap text-xs`}>{formatDateTime(row.createdAt)}</td>
-                  <td className={tdClass}>
+                  <td className={`${tdClass} text-xs s640:whitespace-nowrap`}>{formatDateTime(row.createdAt)}</td>
+                  <td className={`${tdClass} hidden s640:table-cell`}>
                     <div className="text-sm">{row.actorEmail ?? "System"}</div>
                     {row.ip ? <div className="text-xs text-muted-foreground">{row.ip}</div> : null}
                   </td>
                   <td className={tdClass}>
                     <span className={`${badgeClass} font-mono`}>{row.action}</span>
+                    {/* The actor column hidden on small screens, folded under the action. */}
+                    <span className="mt-1 block text-xs text-muted-foreground s640:hidden">{row.actorEmail ?? "System"}</span>
                   </td>
-                  <td className={`${tdClass} text-xs`}>
+                  <td className={`${tdClass} hidden lg:table-cell text-xs`}>
                     {row.entityType}
                     {row.entityId ? <div className="font-mono text-muted-foreground">{row.entityId}</div> : null}
                   </td>
-                  <td className={tdClass}>
+                  <td className={`${tdClass} whitespace-nowrap`}>
                     <Diff before={row.before} after={row.after} meta={row.meta} />
                   </td>
                 </tr>

@@ -183,13 +183,13 @@ async function UsersPageContent({ searchParams }: { searchParams: Promise<Search
                   <th scope="col" className={thClass}>
                     Email
                   </th>
-                  <th scope="col" className={thClass}>
+                  <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                     Role
                   </th>
-                  <th scope="col" className={thClass}>
+                  <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                     Invited by
                   </th>
-                  <th scope="col" className={thClass}>
+                  <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                     Expires
                   </th>
                   <th scope="col" className={thClass}>
@@ -203,12 +203,18 @@ async function UsersPageContent({ searchParams }: { searchParams: Promise<Search
               <tbody className="divide-y divide-border">
                 {invites.map((invite) => (
                   <tr key={invite.id}>
-                    <td className={tdClass}>{invite.email}</td>
                     <td className={tdClass}>
+                      {invite.email}
+                      {/* The columns hidden on small screens, folded under the email. */}
+                      <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">
+                        {ROLE_LABEL[shownInviteRole(invite.role)]} · expires {formatDateTime(invite.expiresAt)}
+                      </span>
+                    </td>
+                    <td className={`${tdClass} hidden s640:table-cell`}>
                       <span className={badgeClass}>{ROLE_LABEL[shownInviteRole(invite.role)]}</span>
                     </td>
-                    <td className={tdClass}>{invite.createdByEmail ?? "Unknown"}</td>
-                    <td className={tdClass}>{formatDateTime(invite.expiresAt)}</td>
+                    <td className={`${tdClass} hidden s640:table-cell`}>{invite.createdByEmail ?? "Unknown"}</td>
+                    <td className={`${tdClass} hidden s640:table-cell`}>{formatDateTime(invite.expiresAt)}</td>
                     <td className={tdClass}>
                       {invite.delivery ? (
                         <DeliveryStatusBadge status={invite.delivery.status} title={`Updated ${formatDateTime(invite.delivery.at)}`} />
@@ -216,7 +222,7 @@ async function UsersPageContent({ searchParams }: { searchParams: Promise<Search
                         <span className="text-xs text-muted-foreground">Not emailed</span>
                       )}
                     </td>
-                    <td className={`${tdClass} text-right`}>
+                    <td className={`${tdClass} whitespace-nowrap text-right`}>
                       {hasPermission(actor, "inviteUser") && roles.includes(invite.role) ? (
                         <InviteRowActions inviteId={invite.id} email={invite.email} />
                       ) : null}

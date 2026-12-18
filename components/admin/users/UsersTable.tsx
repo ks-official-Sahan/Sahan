@@ -229,7 +229,7 @@ export default function UsersTable({
                 <th scope="col" className={cn(thClass, "hidden s768:table-cell")}>
                   Status
                 </th>
-                <th scope="col" className={cn(thClass, "hidden lg:table-cell")} aria-sort={sort["last-login"].state}>
+                <th scope="col" className={cn(thClass, "hidden s640:table-cell")} aria-sort={sort["last-login"].state}>
                   <SortLink label="Last sign-in" header={sort["last-login"]} />
                 </th>
                 <th scope="col" className={thClass}>
@@ -264,6 +264,7 @@ export default function UsersTable({
                           {row.self ? <span className="ml-2 text-xs font-normal text-muted-foreground">(you)</span> : null}
                         </div>
                         {row.name ? <div className="truncate text-xs text-muted-foreground">{row.email}</div> : null}
+                        <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">Last sign-in {row.lastLogin.label}</span>
                         {/* The columns hidden on small screens, folded under the name. */}
                         <div className="mt-1 flex flex-wrap gap-1.5 s768:hidden">
                           <span className={cn(badgeClass, "s640:hidden")}>{ROLE_LABEL[row.role]}</span>
@@ -288,10 +289,10 @@ export default function UsersTable({
                       {row.activeSessions} active {row.activeSessions === 1 ? "session" : "sessions"}
                     </div>
                   </td>
-                  <td className={cn(tdClass, "hidden lg:table-cell")} title={row.lastLogin.title}>
+                  <td className={cn(tdClass, "hidden s640:table-cell")} title={row.lastLogin.title}>
                     {row.lastLogin.label}
                   </td>
-                  <td className={cn(tdClass, "text-right")}>
+                  <td className={cn(tdClass, "whitespace-nowrap text-right")}>
                     <button
                       type="button"
                       aria-haspopup="dialog"

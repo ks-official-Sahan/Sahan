@@ -7,6 +7,7 @@ import { listTrainingEntries } from "@/lib/chatbot/training-queries";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { badgeClass, buttonVariants, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { cn } from "@/lib/utils";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
@@ -43,16 +44,16 @@ async function TrainingPageContent() {
         />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className={tableClass}>
+          <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]")}>
             <thead className="border-b border-border">
               <tr>
                 <th scope="col" className={thClass}>
                   Question
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Category
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Priority
                 </th>
                 <th scope="col" className={thClass}>
@@ -66,9 +67,9 @@ async function TrainingPageContent() {
             <tbody className="divide-y divide-border">
               {entries.map((entry) => (
                 <tr key={entry.id} className="hover:bg-muted/40">
-                  <td className={`${tdClass} max-w-md truncate`}>{entry.question}</td>
-                  <td className={tdClass}>{entry.category}</td>
-                  <td className={`${tdClass} tabular-nums`}>{entry.priority}</td>
+                  <td className={`${tdClass} max-w-md truncate`}>{entry.question}<span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{entry.category} · priority {entry.priority}</span></td>
+                  <td className={`${tdClass} hidden s640:table-cell`}>{entry.category}</td>
+                  <td className={`${tdClass} tabular-nums hidden s640:table-cell`}>{entry.priority}</td>
                   <td className={tdClass}>
                     <span className={badgeClass}>{entry.isActive ? "Yes" : "No"}</span>
                   </td>

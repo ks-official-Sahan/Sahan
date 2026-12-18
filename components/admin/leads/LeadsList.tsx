@@ -7,6 +7,7 @@ import type { InquiryRow as Inquiry } from "@/lib/data/inquiries";
 
 import { cn } from "@/lib/utils";
 import { badgeClass, badgeWarningClass, linkClass, buttonVariants, fieldClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { formatDateTime } from "@/lib/admin/format";
 
 // A neutral badge matches every other admin list (see users/sessions pages);
 // SPAM alone gets a destructive tint so it still stands out at a glance.
@@ -116,7 +117,7 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{inquiry.name}</span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {inquiry.topic || "General"} · {inquiry.createdAt.toLocaleDateString()}
+                    {inquiry.topic || "General"} · {formatDateTime(inquiry.createdAt)}
                   </span>
                 </span>
                 <span className={inquiry.status === "SPAM" ? spamBadgeClass : inquiry.status === "NEW" ? badgeWarningClass : badgeClass}>
@@ -184,7 +185,7 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
                     </div>
                   </td>
                   <td className={`${tdClass} text-xs text-muted-foreground`}>
-                    {inquiry.createdAt.toLocaleDateString()}
+                    {formatDateTime(inquiry.createdAt)}
                   </td>
                 </tr>
               ))

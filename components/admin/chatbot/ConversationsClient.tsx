@@ -26,22 +26,22 @@ export default function ConversationsClient() {
       ) : null}
 
       <div className="overflow-x-auto rounded-2xl border border-border bg-card" aria-busy={isFetching}>
-        <table className={cn(tableClass, isFetching && "opacity-80 transition-opacity")}>
+        <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]", isFetching && "opacity-80 transition-opacity")}>
           <thead className="border-b border-border">
             <tr>
               <th scope="col" className={thClass}>
                 Session ID
               </th>
-              <th scope="col" className={thClass}>
+              <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                 Messages
               </th>
               <th scope="col" className={thClass}>
                 Lead Captured
               </th>
-              <th scope="col" className={thClass}>
+              <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                 Contact
               </th>
-              <th scope="col" className={thClass}>
+              <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                 Date
               </th>
             </tr>
@@ -53,8 +53,9 @@ export default function ConversationsClient() {
                   <Link href={`/admin/chatbot/conversations/${session.sessionId}`} className={`${linkClass} font-mono text-sm`}>
                     {session.sessionId.slice(0, 8)}...
                   </Link>
+                  <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{session.inquiry?.email || "-"} · {new Date(session.createdAt).toLocaleDateString()}</span>
                 </td>
-                <td className={`${tdClass} tabular-nums`}>{session.messagesCount}</td>
+                <td className={`${tdClass} tabular-nums hidden s640:table-cell`}>{session.messagesCount}</td>
                 <td className={tdClass}>
                   {session.capturedLead ? (
                     <span className={badgeClass}>Yes</span>
@@ -62,8 +63,8 @@ export default function ConversationsClient() {
                     <span className="text-muted-foreground">No</span>
                   )}
                 </td>
-                <td className={tdClass}>{session.inquiry?.email || "-"}</td>
-                <td className={`${tdClass} tabular-nums text-muted-foreground`}>{new Date(session.createdAt).toLocaleDateString()}</td>
+                <td className={`${tdClass} hidden s640:table-cell`}>{session.inquiry?.email || "-"}</td>
+                <td className={`${tdClass} tabular-nums text-muted-foreground hidden s640:table-cell`}>{new Date(session.createdAt).toLocaleDateString()}</td>
               </tr>
             ))}
           </tbody>

@@ -36,14 +36,14 @@ export default function MediaLibrary({ canUpload }: { canUpload: boolean }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-0 flex-1 flex-wrap items-end gap-3">
+        <div className="flex min-w-0 flex-1 basis-full flex-wrap items-end gap-3 lg:basis-0">
           <TextInput
             label="Search media"
             placeholder="Title, ID, alt text or folder"
             leftSection={<Icon name="magnifier" className="size-4" />}
             value={query}
             onChange={(event) => setQuery(event.currentTarget.value)}
-            className="min-w-64 flex-1"
+            className="min-w-0 flex-1 basis-56"
           />
           <Select
             label="Kind"
@@ -55,7 +55,7 @@ export default function MediaLibrary({ canUpload }: { canUpload: boolean }) {
               { value: "VIDEO", label: "Videos" },
               { value: "DOCUMENT", label: "Documents" },
             ]}
-            className="min-w-40"
+            className="min-w-0 flex-1 basis-40 s640:flex-none"
           />
         </div>
         {canUpload ? (

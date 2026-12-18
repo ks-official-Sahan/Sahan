@@ -6,6 +6,7 @@ import { repos } from "@/lib/data";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { buttonVariants, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { cn } from "@/lib/utils";
 import { Suspense } from "react";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
@@ -39,16 +40,16 @@ async function ServicesPageContent() {
         />
       ) : (
         <div className="relative overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className={tableClass}>
+          <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]")}>
             <thead className="border-b border-border bg-muted/40">
               <tr>
                 <th scope="col" className={thClass}>
                   Group
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Services
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Published
                 </th>
                 <th scope="col" className={thClass}>
@@ -59,9 +60,11 @@ async function ServicesPageContent() {
             <tbody className="divide-y divide-border">
               {groups.map((group) => (
                 <tr key={group.id} className="hover:bg-muted/40">
-                  <td className={`${tdClass} font-medium`}>{group.name}</td>
-                  <td className={`${tdClass} text-muted-foreground`}>{group.services.length}</td>
-                  <td className={`${tdClass} text-muted-foreground`}>
+                  <td className={`${tdClass} font-medium`}>{group.name}
+                  <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{group.services.length} services · {group.services.filter((service) => service.published).length} / {group.services.length} published</span>
+                  </td>
+                  <td className={`${tdClass} text-muted-foreground hidden s640:table-cell`}>{group.services.length}</td>
+                  <td className={`${tdClass} text-muted-foreground hidden s640:table-cell`}>
                     {group.services.filter((service) => service.published).length} / {group.services.length}
                   </td>
                   <td className={`${tdClass} text-right`}>

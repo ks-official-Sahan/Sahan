@@ -6,6 +6,7 @@ import { repos } from "@/lib/data";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { buttonVariants, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { cn } from "@/lib/utils";
 import { Suspense } from "react";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
@@ -39,19 +40,19 @@ async function SkillsPageContent() {
         />
       ) : (
         <div className="relative overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className={tableClass}>
+          <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]")}>
             <thead className="border-b border-border bg-muted/40">
               <tr>
                 <th scope="col" className={thClass}>
                   Group
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Key
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Skills
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Published
                 </th>
                 <th scope="col" className={thClass}>
@@ -62,10 +63,12 @@ async function SkillsPageContent() {
             <tbody className="divide-y divide-border">
               {groups.map((group) => (
                 <tr key={group.id} className="hover:bg-muted/40">
-                  <td className={`${tdClass} font-medium`}>{group.label}</td>
-                  <td className={`${tdClass} text-muted-foreground`}>{group.key}</td>
-                  <td className={`${tdClass} text-muted-foreground`}>{group.skills.length}</td>
-                  <td className={`${tdClass} text-muted-foreground`}>
+                  <td className={`${tdClass} font-medium`}>{group.label}
+                  <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{group.key} · {group.skills.length} skills</span>
+                  </td>
+                  <td className={`${tdClass} text-muted-foreground hidden s640:table-cell`}>{group.key}</td>
+                  <td className={`${tdClass} text-muted-foreground hidden s640:table-cell`}>{group.skills.length}</td>
+                  <td className={`${tdClass} text-muted-foreground hidden s640:table-cell`}>
                     {group.skills.filter((skill) => skill.published).length} / {group.skills.length}
                   </td>
                   <td className={`${tdClass} text-right`}>

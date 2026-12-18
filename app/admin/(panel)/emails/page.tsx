@@ -8,6 +8,7 @@ import DeliveryStatusBadge, { DELIVERY_STATUS_LABEL } from "@/components/admin/e
 import EmptyState from "@/components/admin/ui/EmptyState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { badgeClass, buttonVariants, cardClass, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { cn } from "@/lib/utils";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { requirePermission } from "@/lib/auth/dal";
 import { kv } from "@/lib/cache/redis";
@@ -133,22 +134,22 @@ async function EmailsPageContent({ searchParams }: { searchParams: Promise<Recor
         <EmptyState title="No emails" description={filtered ? "Nothing matches these filters." : "Sent emails show here."} />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className={tableClass}>
+          <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]")}>
             <thead className="border-b border-border bg-muted/40">
               <tr>
                 <th scope="col" className={thClass}>
                   When
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   To
                 </th>
                 <th scope="col" className={thClass}>
                   Subject
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Type
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Provider
                 </th>
                 <th scope="col" className={thClass}>
@@ -163,18 +164,19 @@ async function EmailsPageContent({ searchParams }: { searchParams: Promise<Recor
                     <Link href={`/admin/emails/${row.id}`} className={linkClass}>
                       {relativeTime(row.createdAt, nowMs)}
                     </Link>
+                    <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{row.recipient} · {row.category}</span>
                   </td>
-                  <td className={tdClass}>
+                  <td className={`${tdClass} hidden s640:table-cell`}>
                     {row.recipient}
                     {row.recipients > 1 ? <span className="text-xs text-muted-foreground"> +{row.recipients - 1}</span> : null}
                   </td>
                   <td className={`${tdClass} max-w-[18rem] truncate`} title={row.subject}>
                     {row.subject}
                   </td>
-                  <td className={tdClass}>
+                  <td className={`${tdClass} hidden s640:table-cell`}>
                     <span className={badgeClass}>{row.category}</span>
                   </td>
-                  <td className={tdClass}>
+                  <td className={`${tdClass} hidden s640:table-cell`}>
                     {row.provider ? (PROVIDER_LABEL[row.provider] ?? row.provider) : "None"}
                     {row.attempts.length > 1 ? (
                       <span className="block text-xs text-muted-foreground">

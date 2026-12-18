@@ -8,6 +8,7 @@ import { repos } from "@/lib/data";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { badgeClass, badgeSuccessClass, buttonVariants, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { cn } from "@/lib/utils";
 import { Suspense } from "react";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
@@ -43,25 +44,25 @@ async function ExperiencePageContent() {
         />
       ) : (
         <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
-          <table className={tableClass}>
+          <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]")}>
             <thead className="border-b border-border bg-muted/40">
               <tr>
                 <th scope="col" className={thClass}>
                   Company
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Role
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Period
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Type
                 </th>
                 <th scope="col" className={thClass}>
                   Published
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Order
                 </th>
                 <th scope="col" className={thClass}>
@@ -76,12 +77,13 @@ async function ExperiencePageContent() {
                     <Link href={`/admin/works/experience/${exp.id}`} className={linkClass}>
                       {exp.company}
                     </Link>
+                    <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{exp.role} · {exp.period}</span>
                   </td>
-                  <td className={tdClass}>{exp.role}</td>
-                  <td className={`${tdClass} text-muted-foreground`}>{exp.period}</td>
-                  <td className={`${tdClass} capitalize`}>{exp.type}</td>
+                  <td className={`${tdClass} hidden s640:table-cell`}>{exp.role}</td>
+                  <td className={`${tdClass} text-muted-foreground hidden s640:table-cell`}>{exp.period}</td>
+                  <td className={`${tdClass} capitalize hidden s640:table-cell`}>{exp.type}</td>
                   <td className={tdClass}>
-                    <div className="flex items-center gap-2 whitespace-nowrap">
+                    <div className="flex items-center gap-2 s640:whitespace-nowrap flex-wrap">
                       <span className={exp.published ? badgeSuccessClass : badgeClass}>{exp.published ? "Published" : "Draft"}</span>
                       {canPublish ? (
                         <ActionForm action={publishExperienceAction} showMessage={false}>
@@ -94,7 +96,7 @@ async function ExperiencePageContent() {
                       ) : null}
                     </div>
                   </td>
-                  <td className={tdClass}>
+                  <td className={`${tdClass} hidden s640:table-cell`}>
                     {canPublish ? (
                       <div className="flex items-center gap-1">
                         {index === 0 ? (

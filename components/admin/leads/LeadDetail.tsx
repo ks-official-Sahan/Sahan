@@ -9,6 +9,7 @@ import { changeInquiryStatus, addInquiryNote, deleteInquiry } from "@/lib/action
 import type { ActionState } from "@/lib/actions/state";
 import ActionForm, { ConfirmSubmitButton } from "@/components/admin/ui/ActionForm";
 import { badgeClass, buttonVariants, cardClass, fieldClass, textareaClass } from "@/components/admin/ui/styles";
+import { formatDateTime } from "@/lib/admin/format";
 
 interface LeadDetailProps {
   inquiry: Inquiry & {
@@ -84,7 +85,7 @@ export function LeadDetail({ inquiry }: LeadDetailProps) {
             )}
             <div>
               <div className="text-sm font-semibold text-muted-foreground">Received</div>
-              <div className="text-sm">{inquiry.createdAt.toLocaleString()}</div>
+              <div className="text-sm">{formatDateTime(inquiry.createdAt)}</div>
             </div>
           </div>
         </div>
@@ -202,7 +203,7 @@ export function LeadDetail({ inquiry }: LeadDetailProps) {
                       {event.kind} {event.ok ? "✓" : "✗"}
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      {event.provider} • {event.createdAt.toLocaleString()}
+                      {event.provider} • {formatDateTime(event.createdAt)}
                     </div>
                   </div>
                   {event.error && <div className="text-xs text-destructive">{event.error}</div>}

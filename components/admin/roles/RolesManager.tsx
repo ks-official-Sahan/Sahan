@@ -36,8 +36,8 @@ export default function RolesManager({ roles, superRole }: { roles: RoleRow[]; s
           <thead className="border-b border-border bg-muted/40">
             <tr>
               <th scope="col" className={thClass}>Role</th>
-              <th scope="col" className={`${thClass} w-20 text-right`}>Rank</th>
-              <th scope="col" className={`${thClass} w-20 text-right`}>Users</th>
+              <th scope="col" className={`${thClass} hidden s640:table-cell w-20 text-right`}>Rank</th>
+              <th scope="col" className={`${thClass} hidden s640:table-cell w-20 text-right`}>Users</th>
               <th scope="col" className={`${thClass} w-44`}>
                 <span className="sr-only">Actions</span>
               </th>
@@ -53,10 +53,14 @@ export default function RolesManager({ roles, superRole }: { roles: RoleRow[]; s
                     {role.system ? <span className={`${badgeClass} ml-2`}>Built in</span> : null}
                   </div>
                   {role.description ? <div className="text-xs text-muted-foreground">{role.description}</div> : null}
+                  {/* The columns hidden on small screens, folded under the role. */}
+                  <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">
+                    Rank {role.rank} · {role.users} {role.users === 1 ? "user" : "users"}
+                  </span>
                 </th>
-                <td className="px-3 py-2.5 text-right tabular-nums">{role.rank}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{role.users}</td>
-                <td className="px-3 py-2.5">
+                <td className="hidden px-3 py-2.5 text-right tabular-nums s640:table-cell">{role.rank}</td>
+                <td className="hidden px-3 py-2.5 text-right tabular-nums s640:table-cell">{role.users}</td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-right">
                   <div className="flex justify-end gap-2">
                     {role.editable ? (
                       <button type="button" className={buttonVariants.small} onClick={() => setMode({ kind: "edit", role })} aria-label={`Edit ${role.label}`}>

@@ -6,6 +6,7 @@ import { PurgeTrashForm, RestoreTrashForm } from "@/components/admin/trash/Trash
 import EmptyState from "@/components/admin/ui/EmptyState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { cn } from "@/lib/utils";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { hasPermission, requireUser } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
@@ -39,13 +40,13 @@ async function TrashPageContent() {
         <EmptyState title="The trash is empty" description="Items you delete show up here." />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className={tableClass}>
+          <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]")}>
             <thead className="border-b border-border">
               <tr>
                 <th scope="col" className={thClass}>Item</th>
-                <th scope="col" className={thClass}>Type</th>
-                <th scope="col" className={thClass}>Deleted</th>
-                <th scope="col" className={thClass}>Goes in</th>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>Type</th>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>Deleted</th>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>Goes in</th>
                 <th scope="col" className={thClass}><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
@@ -54,11 +55,11 @@ async function TrashPageContent() {
                 const left = daysLeft(item.deletedAt, nowMs);
                 return (
                   <tr key={item.id} className="hover:bg-muted/40">
-                    <td className={`${tdClass} max-w-xs truncate font-medium`} title={item.label}>{item.label}</td>
-                    <td className={tdClass}>{TRASH_LABEL[item.entityType]}</td>
-                    <td className={`${tdClass} tabular-nums`} title={formatDateTime(item.deletedAt)}>{relativeTime(item.deletedAt, nowMs)}</td>
-                    <td className={`${tdClass} tabular-nums`}>{left === 1 ? "1 day" : `${left} days`}</td>
-                    <td className={tdClass}>
+                    <td className={`${tdClass} max-w-xs truncate font-medium`} title={item.label}>{item.label}<span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{TRASH_LABEL[item.entityType]} · {left === 1 ? "1 day" : `${left} days`}</span></td>
+                    <td className={`${tdClass} hidden s640:table-cell`}>{TRASH_LABEL[item.entityType]}</td>
+                    <td className={`${tdClass} tabular-nums hidden s640:table-cell`} title={formatDateTime(item.deletedAt)}>{relativeTime(item.deletedAt, nowMs)}</td>
+                    <td className={`${tdClass} tabular-nums hidden s640:table-cell`}>{left === 1 ? "1 day" : `${left} days`}</td>
+                    <td className={`${tdClass} text-right`}>
                       <div className="flex justify-end gap-2">
                         <RestoreTrashForm id={item.id} />
                         <PurgeTrashForm id={item.id} label={item.label} />

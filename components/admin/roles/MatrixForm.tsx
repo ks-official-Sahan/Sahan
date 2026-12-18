@@ -35,19 +35,19 @@ export default function MatrixForm({ superLabel, roles, groups }: { superLabel: 
   return (
     <ActionForm action={saveMatrix} className="space-y-6">
       <div className="relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
-        <table className="w-full text-left text-sm" style={{ minWidth: `${20 + columns * 6}rem` }}>
+        <table className="w-full text-left text-sm" style={{ minWidth: `${9 + columns * 4}rem` }}>
           <thead className="border-b border-border bg-muted/40">
             <tr>
-              <th scope="col" className={`${thClass} sticky left-0 z-10 bg-muted`}>
+              <th scope="col" className={`${thClass} sticky left-0 z-10 w-[9rem] min-w-[9rem] bg-muted s640:w-auto s640:min-w-[14rem]`}>
                 Permission
               </th>
               {superLabel ? (
-                <th scope="col" className={`${thClass} w-24 text-center`}>
+                <th scope="col" className={`${thClass} w-16 min-w-[4rem] text-center s640:w-24 s640:min-w-[5.5rem]`}>
                   {superLabel}
                 </th>
               ) : null}
               {roles.map((role) => (
-                <th key={role.name} scope="col" className={`${thClass} w-24 text-center`}>
+                <th key={role.name} scope="col" className={`${thClass} w-16 min-w-[4rem] text-center s640:w-24 s640:min-w-[5.5rem]`}>
                   {role.label}
                 </th>
               ))}
@@ -62,9 +62,9 @@ export default function MatrixForm({ superLabel, roles, groups }: { superLabel: 
               </tr>
               {group.items.map((item) => (
                 <tr key={item.permission}>
-                  <th scope="row" className="sticky left-0 z-10 bg-background px-3 py-2.5 text-left font-normal">
+                  <th scope="row" className="sticky left-0 z-10 w-[9rem] min-w-[9rem] bg-card s640:w-auto s640:min-w-[14rem] px-3 py-2.5 text-left font-normal">
                     <div className="font-medium">{item.label}</div>
-                    <div className="text-xs text-muted-foreground">{item.description}</div>
+                    <div className="hidden text-xs text-muted-foreground s640:block">{item.description}</div>
                   </th>
                   {superLabel ? (
                     <td className="px-3 py-2.5 text-center">

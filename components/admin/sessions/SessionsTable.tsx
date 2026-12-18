@@ -104,7 +104,7 @@ export default function SessionsTable({ rows, viewKey, mayRevoke }: { rows: Sess
               <th scope="col" className={cn(thClass, "hidden s640:table-cell")}>
                 Device
               </th>
-              <th scope="col" className={thClass}>
+              <th scope="col" className={cn(thClass, "hidden s640:table-cell")}>
                 Last active
               </th>
               <th scope="col" className={cn(thClass, "hidden s768:table-cell")}>
@@ -136,7 +136,7 @@ export default function SessionsTable({ rows, viewKey, mayRevoke }: { rows: Sess
                   {row.userName ? <div className="text-xs text-muted-foreground">{row.userEmail}</div> : null}
                   {/* The columns hidden on small screens, folded under the name. */}
                   <div className="mt-1 text-xs text-muted-foreground s640:hidden">
-                    {row.device} · {row.ip}
+                    {row.device} · {row.ip} · {row.lastSeen.label}
                   </div>
                   <div className="mt-1 flex flex-wrap gap-1.5 s768:hidden">
                     <span className={badgeClass}>{row.status}</span>
@@ -147,7 +147,7 @@ export default function SessionsTable({ rows, viewKey, mayRevoke }: { rows: Sess
                   <div>{row.device}</div>
                   <div className="text-xs text-muted-foreground">{row.ip}</div>
                 </td>
-                <td className={tdClass} title={row.lastSeen.title}>
+                <td className={cn(tdClass, "hidden s640:table-cell")} title={row.lastSeen.title}>
                   {row.lastSeen.label}
                   <div className="text-xs text-muted-foreground">Started {row.started}</div>
                 </td>
@@ -159,7 +159,7 @@ export default function SessionsTable({ rows, viewKey, mayRevoke }: { rows: Sess
                   </div>
                   {row.revokeReason ? <div className="mt-1 text-xs text-muted-foreground">{row.revokeReason}</div> : null}
                 </td>
-                <td className={cn(tdClass, "text-right")}>{row.canEnd && mayRevoke ? <RevokeSessionForm sessionId={row.id} /> : null}</td>
+                <td className={cn(tdClass, "whitespace-nowrap text-right")}>{row.canEnd && mayRevoke ? <RevokeSessionForm sessionId={row.id} /> : null}</td>
               </tr>
             ))}
           </tbody>

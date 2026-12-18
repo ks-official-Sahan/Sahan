@@ -26,7 +26,8 @@ export type ButtonVariant = keyof typeof buttonVariants;
 
 // Corners agree: 16px outside, 24px padding, 8-12px inside.
 export const cardClass = "rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-[var(--admin-lift)]";
-export const tableClass = "w-full min-w-[40rem] text-left text-sm";
+// Phones get the table at screen width (pages hide secondary columns there); wider screens keep a floor.
+export const tableClass = "w-full text-left text-sm s640:min-w-[40rem]";
 export const thClass = "px-3 py-2.5 text-xs font-semibold text-muted-foreground";
 export const tdClass = "px-3 py-3.5 align-top";
 export const badgeClass =

@@ -178,7 +178,7 @@ export default function BlogListClient({ canPublish, canDelete }: { canPublish: 
         <EmptyState title="No posts match" description="Try another search or status." />
       ) : (
       <div className="relative overflow-x-auto rounded-2xl border border-border bg-card" aria-busy={isFetching}>
-        <table className={cn(tableClass, isFetching && "opacity-70 transition-opacity")}>
+        <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]", isFetching && "opacity-70 transition-opacity")}>
           <thead>
             <tr className="border-b border-border">
               {canPublish || canDelete ? (
@@ -192,9 +192,9 @@ export default function BlogListClient({ canPublish, canDelete }: { canPublish: 
                 </th>
               ) : null}
               <th className={thClass}>Title</th>
-              <th className={thClass}>Topic</th>
+              <th className={`${thClass} hidden s640:table-cell`}>Topic</th>
               <th className={thClass}>Status</th>
-              <th className={thClass}>Updated</th>
+              <th className={`${thClass} hidden s640:table-cell`}>Updated</th>
             </tr>
           </thead>
           <tbody>
@@ -215,12 +215,13 @@ export default function BlogListClient({ canPublish, canDelete }: { canPublish: 
                     {post.title}
                   </Link>
                   <div className="text-xs text-muted-foreground">/updates/{post.slug}</div>
+                  <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{post.topic} · {formatDateTime(post.updatedAt)}</span>
                 </td>
-                <td className={tdClass}>{post.topic}</td>
+                <td className={cn(tdClass, "hidden s640:table-cell")}>{post.topic}</td>
                 <td className={tdClass}>
                   <span className={STATUS_BADGE[post.status] ?? badgeClass}>{STATUS_LABEL[post.status]}</span>
                 </td>
-                <td className={cn(tdClass, "text-sm text-muted-foreground tabular-nums")}>{formatDateTime(post.updatedAt)}</td>
+                <td className={cn(tdClass, "text-sm text-muted-foreground tabular-nums hidden s640:table-cell")}>{formatDateTime(post.updatedAt)}</td>
               </tr>
             ))}
           </tbody>

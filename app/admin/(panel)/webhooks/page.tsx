@@ -4,6 +4,7 @@ import { CreateWebhookForm, EndpointActions, RetryDeliveryForm } from "@/compone
 import EmptyState from "@/components/admin/ui/EmptyState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { badgeClass, badgeSuccessClass, badgeWarningClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { cn } from "@/lib/utils";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
@@ -90,35 +91,35 @@ async function WebhooksPageContent() {
           <p className="text-sm text-muted-foreground">Nothing sent yet.</p>
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-            <table className={tableClass}>
+            <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]")}>
               <thead className="border-b border-border bg-muted/40">
                 <tr>
-                  <th scope="col" className={thClass}>When</th>
+                  <th scope="col" className={`${thClass} hidden s640:table-cell`}>When</th>
                   <th scope="col" className={thClass}>Event</th>
-                  <th scope="col" className={thClass}>Endpoint</th>
+                  <th scope="col" className={`${thClass} hidden s640:table-cell`}>Endpoint</th>
                   <th scope="col" className={thClass}>Status</th>
-                  <th scope="col" className={thClass}>Detail</th>
+                  <th scope="col" className={`${thClass} hidden s640:table-cell`}>Detail</th>
                   <th scope="col" className={thClass}><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {deliveries.map((delivery) => (
                   <tr key={delivery.id} className="align-top hover:bg-muted/30">
-                    <td className={`${tdClass} tabular-nums`} title={formatDateTime(delivery.createdAt)}>{relativeTime(delivery.createdAt, nowMs)}</td>
-                    <td className={tdClass}><code className="font-mono text-xs">{delivery.event}</code></td>
-                    <td className={`${tdClass} max-w-[16rem] truncate`} title={delivery.endpointUrl}>{delivery.endpointUrl}</td>
+                    <td className={`${tdClass} tabular-nums hidden s640:table-cell`} title={formatDateTime(delivery.createdAt)}>{relativeTime(delivery.createdAt, nowMs)}</td>
+                    <td className={tdClass}><code className="font-mono text-xs">{delivery.event}</code><span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{relativeTime(delivery.createdAt, nowMs)} · {delivery.endpointUrl}</span></td>
+                    <td className={`${tdClass} max-w-[16rem] truncate hidden s640:table-cell`} title={delivery.endpointUrl}>{delivery.endpointUrl}</td>
                     <td className={tdClass}>
                       <span className={STATUS_CLASS[delivery.status]}>{STATUS_LABEL[delivery.status]}</span>
                       <span className="block text-xs text-muted-foreground">
                         {delivery.attempts} {delivery.attempts === 1 ? "attempt" : "attempts"}
                       </span>
                     </td>
-                    <td className={`${tdClass} max-w-[18rem] text-xs text-muted-foreground`}>
+                    <td className={`${tdClass} max-w-[18rem] text-xs text-muted-foreground hidden s640:table-cell`}>
                       {delivery.responseStatus ? `HTTP ${delivery.responseStatus}. ` : ""}
                       {delivery.lastError ?? ""}
                       {delivery.status === "PENDING" && delivery.nextAttemptAt ? ` Next try ${formatDateTime(delivery.nextAttemptAt)}.` : ""}
                     </td>
-                    <td className={tdClass}>{delivery.status !== "DELIVERED" ? <RetryDeliveryForm id={delivery.id} /> : null}</td>
+                    <td className={`${tdClass} text-right`}>{delivery.status !== "DELIVERED" ? <RetryDeliveryForm id={delivery.id} /> : null}</td>
                   </tr>
                 ))}
               </tbody>

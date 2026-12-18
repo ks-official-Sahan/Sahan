@@ -3,6 +3,7 @@
 import ActionForm, { ConfirmSubmitButton, SubmitButton, useActionResult } from "@/components/admin/ui/ActionForm";
 import CopyField from "@/components/admin/ui/CopyField";
 import { fieldClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { cn } from "@/lib/utils";
 import {
   createApiClientAction,
   deleteApiClientAction,
@@ -93,7 +94,7 @@ export function GitHubFeedForm({
       </fieldset>
 
       <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-        <table className={tableClass}>
+        <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]")}>
           <caption className="sr-only">Repositories and how the feed shows them</caption>
           <thead className="border-b border-border bg-muted/40">
             <tr>

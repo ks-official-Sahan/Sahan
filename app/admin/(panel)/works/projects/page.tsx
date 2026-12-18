@@ -8,6 +8,7 @@ import { repos } from "@/lib/data";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { badgeClass, badgeSuccessClass, buttonVariants, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { cn } from "@/lib/utils";
 import { Suspense } from "react";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
@@ -47,25 +48,25 @@ async function ProjectsPageContent() {
         />
       ) : (
         <div className="relative overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className={tableClass}>
+          <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]")}>
             <thead className="border-b border-border bg-muted/40">
               <tr>
                 <th scope="col" className={thClass}>
                   Title
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden lg:table-cell`}>
                   Category
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden lg:table-cell`}>
                   Status
                 </th>
                 <th scope="col" className={thClass}>
                   Published
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Featured
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden lg:table-cell`}>
                   Order
                 </th>
                 <th scope="col" className={thClass}>
@@ -80,12 +81,13 @@ async function ProjectsPageContent() {
                     <Link href={`/admin/works/projects/${project.id}`} className={linkClass}>
                       {project.title}
                     </Link>
+                    <span className="mt-0.5 block text-xs text-muted-foreground lg:hidden">{project.category} · {project.status}</span>
                   </td>
-                  <td className={`${tdClass} text-muted-foreground`}>{project.category}</td>
-                  <td className={`${tdClass} text-muted-foreground`}>{project.status}</td>
+                  <td className={`${tdClass} text-muted-foreground hidden lg:table-cell`}>{project.category}</td>
+                  <td className={`${tdClass} text-muted-foreground hidden lg:table-cell`}>{project.status}</td>
                   <td className={tdClass}>
                     {canPublish ? (
-                      <div className="flex items-center gap-2 whitespace-nowrap">
+                      <div className="flex flex-wrap items-center gap-2 s640:flex-nowrap s640:whitespace-nowrap">
                         <span className={project.published ? badgeSuccessClass : badgeClass}>
                           {project.published ? "Published" : "Draft"}
                         </span>
@@ -103,9 +105,9 @@ async function ProjectsPageContent() {
                       </span>
                     )}
                   </td>
-                  <td className={tdClass}>
+                  <td className={`${tdClass} hidden s640:table-cell`}>
                     {canPublish ? (
-                      <div className="flex items-center gap-2 whitespace-nowrap">
+                      <div className="flex flex-wrap items-center gap-2 s640:flex-nowrap s640:whitespace-nowrap">
                         {project.featured ? <span className={badgeClass}>Featured</span> : null}
                         <ActionForm action={featureProjectAction} showMessage={false}>
                           <input type="hidden" name="id" value={project.id} />
@@ -121,7 +123,7 @@ async function ProjectsPageContent() {
                       <span className="text-muted-foreground">—</span>
                     )}
                   </td>
-                  <td className={tdClass}>
+                  <td className={`${tdClass} hidden lg:table-cell`}>
                     {canPublish ? (
                       <div className="flex items-center gap-1">
                         {index === 0 ? (
