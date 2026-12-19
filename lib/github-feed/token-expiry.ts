@@ -28,8 +28,10 @@ export function daysUntil(expiresAt: string, nowMs: number): number {
 export function reminderDue(expiresAt: string | null, nowMs: number, sent: SentReminder | null): ReminderDay | null {
   if (!expiresAt) return null;
   const expMs = Date.parse(expiresAt);
-  if (Number.isNaN(expMs) || expMs <= nowMs) return null;
+  if (Number.isNaN(expMs)) return null;
   const daysLeft = daysUntil(expiresAt, nowMs);
+  // Past its date owes nothing. On its date the mail still goes, even when the hour has passed before the daily job runs.
+  if (daysLeft < 0) return null;
   if (daysLeft > 7) return null;
   const due: ReminderDay = daysLeft === 0 ? 0 : daysLeft === 1 ? 1 : 7;
   if (!sent || sent.expiresAt !== expiresAt) return due;

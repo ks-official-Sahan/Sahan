@@ -208,7 +208,7 @@ export async function updateGitHubFeedAction(_previous: ActionState, formData: F
   // /about's GitHub section reads these settings (lib/github-feed/public.ts).
   await invalidate({ tags: [TAGS.githubFeed], paths: [PUBLIC_GITHUB_PATH] });
   // Clients that follow the site show these choices on their own page.
-  revalidatePath(`${PAGE_PATH}/[id]`, "page");
+  revalidatePath("/admin/(panel)/api-clients/[id]", "page");
   revalidatePath(PAGE_PATH);
   return done("GitHub feed saved. Callers see it on their next request.");
 }
@@ -224,7 +224,7 @@ export async function updateSitePackagesAction(_previous: ActionState, formData:
   await updateSetting("npm.packages", next, auth.user);
   await invalidate({ tags: [TAGS.npmPackages], paths: [PUBLIC_GITHUB_PATH] });
   // Clients that follow the site show these choices on their own page.
-  revalidatePath(`${PAGE_PATH}/[id]`, "page");
+  revalidatePath("/admin/(panel)/api-clients/[id]", "page");
   revalidatePath(PAGE_PATH);
   return done("Packages saved. The site shows them on its next render.");
 }

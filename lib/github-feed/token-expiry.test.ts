@@ -32,6 +32,10 @@ describe("reminderDue", () => {
     assert.equal(reminderDue("2027-03-02T01:00:00.000Z", NOW, null), 1);
   });
 
+  test("a token that expired earlier today still gets the expiry-day mail", () => {
+    assert.equal(reminderDue("2027-03-01T00:30:00.000Z", NOW, null), 0);
+  });
+
   test("an expired token owes no reminder", () => {
     assert.equal(reminderDue(at(-2), NOW, null), null);
   });
