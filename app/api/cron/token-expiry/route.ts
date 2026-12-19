@@ -15,7 +15,8 @@ export async function GET(request: Request) {
 
   try {
     const result = await tokenExpiryJob();
-    return Response.json({ ok: result.ok, sent: result.sent, timestamp: new Date().toISOString() });
+    // A failed run answers 500 so the scheduler retries it; "nothing owed" is a success.
+    return Response.json({ ok: result.ok, sent: result.sent, timestamp: new Date().toISOString() }, { status: result.ok ? 200 : 500 });
   } catch (err) {
     log.error("cron token-expiry: unexpected error", { error: String(err) });
     return new Response(null, { status: 500 });

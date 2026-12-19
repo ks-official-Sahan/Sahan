@@ -6,6 +6,7 @@ import { kv } from "@/lib/cache/redis";
 import { repos, withTx } from "@/lib/data";
 import type { RunScope } from "./run";
 import { sendEmail } from "@/lib/email";
+import { MAX_RECIPIENTS } from "@sahan-sac/email-kit/guards";
 import { monitorAlert } from "@/lib/email/templates";
 import { getEnv } from "@/lib/env";
 import { log } from "@/lib/log";
@@ -82,7 +83,7 @@ export async function runMonitorsLocked(scope: RunScope, actor?: AuthUser): Prom
   }
 }
 
-/** One email per alert, to the configured addresses and every active developer user. */
+/** Each alert goes to the configured addresses and every active developer user. */
 async function sendAlert(alert: Alert, recipients: string[]): Promise<void> {
   if (recipients.length === 0) return;
   const template = monitorAlert({
@@ -91,13 +92,18 @@ async function sendAlert(alert: Alert, recipients: string[]): Promise<void> {
     monitor: alert.monitorName,
     message: alert.message,
   });
-  const result = await sendEmail({
-    to: recipients,
-    subject: template.subject,
-    html: template.html,
-    text: template.text,
-    // No monitoring category exists in the email kit; "security" is the closest operational class.
-    category: "security",
-  });
-  if (!result.ok) throw new Error("alert email not sent");
+  // One message carries at most MAX_RECIPIENTS addresses: send in batches, so nobody is dropped.
+  let failed = false;
+  for (let start = 0; start < recipients.length; start += MAX_RECIPIENTS) {
+    const result = await sendEmail({
+      to: recipients.slice(start, start + MAX_RECIPIENTS),
+      subject: template.subject,
+      html: template.html,
+      text: template.text,
+      // No monitoring category exists in the email kit; "security" is the closest operational class.
+      category: "security",
+    });
+    if (!result.ok) failed = true;
+  }
+  if (failed) throw new Error("alert email not sent");
 }

@@ -201,7 +201,8 @@ test.describe("API clients", () => {
     await row.getByRole("button", { name: "Revoke", exact: true }).click();
     await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
 
-    const revoked = await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, secret) });
+    // newSecret worked a moment ago, so this proves the revoke and not the earlier rotation.
+    const revoked = await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, newSecret) });
     expect(revoked.status()).toBe(401);
   });
 });

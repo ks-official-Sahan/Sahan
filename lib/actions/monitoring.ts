@@ -89,10 +89,12 @@ export async function createProductAction(_previous: ActionState, formData: Form
 
   const generated = parsed.data.slug === "";
   const base = slugify(parsed.data.name) || "product";
+  // ensureUniqueSlug shortens a long base to fit its "-2" suffix, so look up by a prefix short enough to find those too.
+  const lookup = base.slice(0, SLUG_MAX_LENGTH - 4);
   try {
     // A generated slug can lose a race with another create: pick again, a few times at most.
     for (let attempt = 0; ; attempt++) {
-      const slug = generated ? ensureUniqueSlug(base, new Set(await repos.monitors.productSlugsStartingWith(base))) : parsed.data.slug;
+      const slug = generated ? ensureUniqueSlug(base, new Set(await repos.monitors.productSlugsStartingWith(lookup))) : parsed.data.slug;
       try {
         await withTx(async (tx) => {
           const created = await tx.monitors.createProduct({ ...parsed.data, slug });
@@ -125,7 +127,9 @@ export async function updateProductAction(_previous: ActionState, formData: Form
     const before = await repos.monitors.findProduct(id);
     if (!before) return fail("Product not found.");
     await withTx(async (tx) => {
-      const after = await tx.monitors.updateProduct(id, { ...parsed.data, slug: parsed.data.slug || before.slug });
+      // A blank slug is left out, so the stored one stays whatever it is now.
+      const { slug, ...rest } = parsed.data;
+      const after = await tx.monitors.updateProduct(id, slug ? { ...rest, slug } : rest);
       await audit({ action: "monitoring.product.updated", actor: auth.user, entityType: "Product", entityId: id, before, after, ip: null, userAgent: null }, tx);
     });
     revalidatePath(MONITORING_PATH);

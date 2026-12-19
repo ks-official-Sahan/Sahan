@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { authorizeAction } from "@/lib/actions/guard";
 import { done, fail, type ActionState } from "@/lib/actions/state";
 import { audit } from "@/lib/admin/audit";
-import { DEFAULT_API_CLIENT_CONFIG, parseApiClientConfig, type ApiClientConfig } from "@/lib/api-clients/config";
+import { DEFAULT_API_CLIENT_CONFIG, orderFeatured, parseApiClientConfig, type ApiClientConfig } from "@/lib/api-clients/config";
 import { invalidate } from "@/lib/cache/invalidate";
 import { TAGS } from "@/lib/cache/tags";
 import { withTx } from "@/lib/data";
@@ -147,8 +147,8 @@ const ids = (formData: FormData, name: string) =>
   [...new Set(formData.getAll(name).map(Number))].filter((id) => Number.isInteger(id) && id > 0);
 const names = (formData: FormData, name: string) => [...new Set(formData.getAll(name).filter((value): value is string => typeof value === "string"))];
 
-/** "feature:<key>" inputs as [position, key], lowest position first. Null when a position is not a number. */
-function featurePositions(formData: FormData, prefix: string): string[] | null {
+/** "feature:<key>" inputs as [position, key]. Null when a position is not a number. */
+function featurePositions(formData: FormData, prefix: string): [number, string][] | null {
   const positions: [number, string][] = [];
   for (const [key, value] of formData.entries()) {
     if (!key.startsWith(prefix) || typeof value !== "string" || !value.trim()) continue;
@@ -156,7 +156,7 @@ function featurePositions(formData: FormData, prefix: string): string[] | null {
     if (!Number.isFinite(position)) return null;
     positions.push([position, key.slice(prefix.length)]);
   }
-  return positions.sort((a, b) => a[0] - b[0]).map(([, key]) => key);
+  return positions;
 }
 
 /**
@@ -166,12 +166,12 @@ function featurePositions(formData: FormData, prefix: string): string[] | null {
  * are kept from `current`, not cleared.
  */
 function readFeedForm(formData: FormData, current: GitHubFeedSetting): GitHubFeedSetting | string {
-  const featured = featurePositions(formData, "feature:")?.map(Number);
-  if (!featured || featured.some((id) => !Number.isInteger(id) || id <= 0)) return "Feature positions must be numbers.";
+  const featured = featurePositions(formData, "feature:")?.map(([position, key]): [number, number] => [position, Number(key)]);
+  if (!featured || featured.some(([, id]) => !Number.isInteger(id) || id <= 0)) return "Feature positions must be numbers.";
   const known = new Set(ids(formData, "known"));
   const unlisted = (list: number[]) => list.filter((id) => !known.has(id));
   const parsed = githubFeedSchema.safeParse({
-    featured: [...featured, ...unlisted(current.featured)],
+    featured: orderFeatured(featured, current.featured, known),
     hidden: [...ids(formData, "hidden"), ...unlisted(current.hidden)],
     shownPrivate: [...ids(formData, "shownPrivate"), ...unlisted(current.shownPrivate)],
     showPublicEvents: formData.get("showPublicEvents") === "on",
@@ -190,7 +190,7 @@ function readPackageForm(formData: FormData, current: PackageChoice): PackageCho
   const parsed = sitePackagesSchema.safeParse({
     show: formData.get("showPackages") === "on",
     hidden: [...[...known].filter((name) => !shown.has(name)), ...unlisted(current.hidden)],
-    featured: [...featured.filter((name) => shown.has(name)), ...unlisted(current.featured)],
+    featured: orderFeatured(featured.filter(([, name]) => shown.has(name)), current.featured, known),
   });
   return parsed.success ? parsed.data : "Could not save the package settings.";
 }
@@ -277,6 +277,9 @@ export async function updateApiClientReposAction(_previous: ActionState, formDat
   if (formData.get("custom") !== "on") {
     return configureClient(formData, (config) => ({ ...config, github: null }), "This client now follows the site's repository choices.");
   }
+  // Authorized before the settings read; configureClient checks again before it writes.
+  const auth = await authorizeAction("manageApiClients");
+  if (!auth.ok) return fail(auth.error);
   // A client without its own choices starts from the site's, which is what the form showed.
   const site = await getSetting("github.feed");
   return configureClient(

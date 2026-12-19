@@ -132,7 +132,7 @@ Keep the key id and secret in server-only environment variables on the calling s
 
 **Per-client choices and packages.** Each client reads its own view of the feed. A new client follows the site's repository choices; under Configure in the admin it can be given its own (which repositories are shown, which private ones, the featured order, and whether events are included). Choices never change the shape of the response, only which entries are in it.
 
-A client with "Show npm packages" switched on also gets a `packages` array. The field is additive: it is absent when the client has packages off, and absent when npm cannot be read, so treat a missing `packages` as "none" and never as an error. A GitHub answer is never withheld because npm is down.
+A client with "Show npm packages" switched on also gets a `packages` array. The field is additive: it is absent only when the client has packages off, or when no usable copy of the npm data exists. When npm cannot be reached, the last good copy (up to 7 days old) is still included. Treat a missing `packages` as "none" and never as an error. A GitHub answer is never withheld because npm is down.
 
 ```json
 "packages": [

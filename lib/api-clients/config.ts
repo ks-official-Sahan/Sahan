@@ -25,3 +25,13 @@ export function parseApiClientConfig(value: unknown): ApiClientConfig {
 }
 
 export type { PackageChoice };
+
+/**
+ * Featured order from the submitted positions. An entry the form did not list
+ * keeps its saved position (its place in `saved`), so a partial list does not
+ * push it to the end. With everything listed, only the submitted positions count.
+ */
+export function orderFeatured<T>(submitted: [number, T][], saved: readonly T[], listed: ReadonlySet<T>): T[] {
+  const kept = saved.flatMap((key, index): [number, T][] => (listed.has(key) ? [] : [[index + 1, key]]));
+  return [...submitted, ...kept].sort((a, b) => a[0] - b[0]).map(([, key]) => key);
+}

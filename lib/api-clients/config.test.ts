@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { buildFeed } from "@/lib/github-feed/view";
 import type { GitHubSnapshot } from "@/lib/github-feed/types";
 
-import { DEFAULT_API_CLIENT_CONFIG, parseApiClientConfig } from "./config";
+import { DEFAULT_API_CLIENT_CONFIG, orderFeatured, parseApiClientConfig } from "./config";
 
 test("config: an empty or damaged value follows the site and shows no packages", () => {
   for (const value of [{}, null, "x", { github: "all", packages: { show: "yes" } }]) {
@@ -52,4 +52,11 @@ test("a private repo one client shows leaves no trace in another client's feed",
   assert.ok(clientA.github && clientB.github);
   assert.equal(JSON.stringify(buildFeed(snapshot, clientA.github)).includes("secret-thing"), true);
   assert.equal(JSON.stringify(buildFeed(snapshot, clientB.github)).includes("secret-thing"), false);
+});
+
+test("orderFeatured keeps an unlisted entry at its saved position", () => {
+  // Saved order a, b, c. The form listed only a and c, and swapped them.
+  assert.deepEqual(orderFeatured<string>([[2, "a"], [1, "c"]], ["a", "b", "c"], new Set(["a", "c"])), ["c", "a", "b"]);
+  // Everything listed: only the submitted positions count.
+  assert.deepEqual(orderFeatured<string>([[2, "a"], [1, "b"]], ["a", "b"], new Set(["a", "b"])), ["b", "a"]);
 });

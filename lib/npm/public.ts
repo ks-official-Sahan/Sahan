@@ -31,6 +31,8 @@ export interface PackagesShowcase {
 async function cachedPackages(choice: PackageChoice): Promise<PackagesShowcase | null> {
   "use cache";
   cacheTag(TAGS.npmPackages);
+  // Switched off: no registry request at all.
+  if (!choice.show) return null;
   try {
     const snapshot = await readNpmSnapshot();
     const packages = choosePackages(snapshot.packages, choice).map((pkg) => ({
