@@ -221,7 +221,8 @@ describe("runMonitors alert emails", () => {
     assert.ok(Date.now() - started < 1000, "pass waited past the budget");
     assert.deepEqual(delivered, ["B"]);
     assert.equal(errors.length, 1);
-    assert.match(String((errors[0] as Error).message), /longer than 20 ms/);
+    // The message names what was left of the shared budget, which is under 20 ms once the pass has spent any.
+    assert.match(String((errors[0] as Error).message), /longer than \d+ ms/);
   });
 
   test("a failing send is reported through onError and the other still goes out", async () => {
