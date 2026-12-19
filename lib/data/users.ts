@@ -108,6 +108,8 @@ export interface UserRepo {
   search(query: UserQuery): Promise<UserPage>;
   /** People with at least one live session, for the force-logout list. */
   listWithLiveSessions(now: Date): Promise<UserRef[]>;
+  /** Enabled users holding one of these roles, by email. */
+  listActiveByRoles(roles: string[]): Promise<UserRef[]>;
   /**
    * Enabled accounts whose last sign-in link was given at or before
    * `sentBefore` and who signed in (or, never having signed in, were created)

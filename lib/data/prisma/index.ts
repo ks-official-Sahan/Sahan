@@ -9,6 +9,7 @@ import type { DbClient } from "./client";
 import { experienceRepo, projectRepo, serviceGroupRepo, serviceRepo, skillGroupRepo, skillRepo } from "./collections";
 import { contentBlockRepo } from "./content";
 import { emailDeliveryRepo } from "./email-deliveries";
+import { feedbackRepo } from "./feedback";
 import { inquiryRepo } from "./inquiries";
 import { dashboardRepo, maintenanceRepo } from "./maintenance";
 import { monitorRepo } from "./monitoring";
@@ -37,6 +38,7 @@ export function createRepos(client: DbClient): Repos {
     emailDeliveries: emailDeliveryRepo(client),
     experiences: experienceRepo(client),
     inquiries: inquiryRepo(client),
+    feedback: feedbackRepo(client),
     maintenance: maintenanceRepo(client),
     monitors: monitorRepo(client),
     media: mediaRepo(client),

@@ -61,6 +61,11 @@ export function forContentPublish(
 }
 
 /** Create, update, delete, reorder or publish-toggle in a works collection. */
+/** Any change to what the site shows of Feedback: the home section and /feedback. */
+export function forFeedback(): InvalidationPlan {
+  return { tags: [TAGS.feedback], paths: ["/", "/feedback"] };
+}
+
 export function forCollection(name: CollectionName): InvalidationPlan {
   const paths: string[] = ["/", "/about", "/works"];
   // app/(site)/cv reads every collection except services.

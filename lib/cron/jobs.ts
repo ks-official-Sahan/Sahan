@@ -311,7 +311,7 @@ export async function trashPurgeJob(
 
     const files = await Promise.allSettled(
       expired.map(async (item) => {
-        const file = item.entityType === "MediaAsset" ? trashedFile(item.data) : null;
+        const file = trashedFile(item.entityType, item.data);
         if (file) await deleteFile(file);
         return item.id;
       })

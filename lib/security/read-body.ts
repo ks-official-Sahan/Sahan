@@ -5,9 +5,15 @@
 
 /** The body as text, or null when it is larger than `limit` bytes. */
 export async function readBodyText(request: Request, limit: number): Promise<string | null> {
+  const bytes = await readBodyBytes(request, limit);
+  return bytes === null ? null : new TextDecoder().decode(bytes);
+}
+
+/** The raw body up to `limit` bytes, or null when it is larger. */
+export async function readBodyBytes(request: Request, limit: number): Promise<Uint8Array | null> {
   const header = request.headers.get("content-length");
   if (header !== null && Number(header) > limit) return null;
-  if (!request.body) return "";
+  if (!request.body) return new Uint8Array();
 
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -29,5 +35,5 @@ export async function readBodyText(request: Request, limit: number): Promise<str
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return new TextDecoder().decode(bytes);
+  return bytes;
 }

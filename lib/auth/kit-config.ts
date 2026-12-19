@@ -81,6 +81,9 @@ export const PERMISSIONS = [
   "viewLeads",
   "manageLeads",
   "exportData",
+  // Feedback (lib/feedback): approving is developer and super admin only
+  "feedback:read",
+  "feedback:approve",
   // Chatbot
   "viewChatHistory",
   "manageChatbot",
@@ -153,6 +156,8 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   uploadMedia: { group: "Media", label: "Upload media", description: "Upload files and edit alt text and tags." },
   deleteMedia: { group: "Media", label: "Delete media", description: "Delete media assets." },
   viewLeads: { group: "Leads", label: "View leads", description: "See contact inquiries." },
+  "feedback:read": { group: "Leads", label: "View feedback", description: "See Feedback sent from the site, including the writer's email." },
+  "feedback:approve": { group: "Leads", label: "Moderate feedback", description: "Approve, reject, feature, order and delete Feedback. Developers and super admins only." },
   manageLeads: { group: "Leads", label: "Manage leads", description: "Change status, add notes and assign leads." },
   exportData: { group: "Leads", label: "Export data", description: "Download CSV exports of leads, audit log and sessions." },
   viewChatHistory: { group: "Chatbot", label: "View chat history", description: "Read chatbot conversations." },
@@ -180,7 +185,8 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
 };
 
 /** Permissions no role edited in the matrix can hold. Only the roles fixed in code (DEVELOPER, SUPER_ADMIN) may. */
-export const NEVER_GRANTABLE: readonly Permission[] = ["managePermissions"];
+// feedback:approve is held only by the fixed roles (DEVELOPER, SUPER_ADMIN): no matrix edit grants it.
+export const NEVER_GRANTABLE: readonly Permission[] = ["managePermissions", "feedback:approve"];
 
 /** What a SUPER_ADMIN may never do: the operations kept for developers. */
 const SUPER_ADMIN_EXCLUDED: ReadonlySet<Permission> = new Set<Permission>([
@@ -222,7 +228,7 @@ export const DEFAULT_GRANTS: Record<"MANAGER" | "EDITOR", readonly Permission[]>
 };
 
 /** Bump when a release adds permissions, and record them in PERMISSION_ADDED_IN. */
-export const RBAC_SEED_VERSION = 5;
+export const RBAC_SEED_VERSION = 6;
 
 /**
  * Seed version in which a permission first existed. Permissions missing from
@@ -237,6 +243,8 @@ export const PERMISSION_ADDED_IN: Partial<Record<Permission, number>> = {
   manageWebhooks: 5,
   manageApiClients: 5,
   manageBackups: 5,
+  "feedback:read": 6,
+  "feedback:approve": 6,
 };
 
 /**
@@ -280,6 +288,8 @@ export const LIMITS = {
   "ai:text:user": { windowSeconds: 3600, max: 120, failMode: "closed" },
   "contact:ip": { windowSeconds: 3600, max: 5, failMode: "open" },
   "contact:global": { windowSeconds: 3600, max: 100, failMode: "open" },
+  "feedback:ip": { windowSeconds: 3600, max: 3, failMode: "open" },
+  "feedback:global": { windowSeconds: 3600, max: 60, failMode: "open" },
   "chat:ip": { windowSeconds: 600, max: 20, failMode: "closed" },
   "chat:session": { windowSeconds: 60, max: 6, failMode: "closed" },
   // Uncached deep-archive pages of the public content API (cursor requests).

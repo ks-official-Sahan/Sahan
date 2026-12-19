@@ -5,6 +5,7 @@ import type { ChatRepo, ChatTrainingRepo } from "./chat";
 import type { ExperienceRepo, ProjectRepo, ServiceGroupRepo, ServiceRepo, SkillGroupRepo, SkillRepo } from "./collections";
 import type { ContentBlockRepo } from "./content";
 import type { EmailDeliveryRepo } from "./email-deliveries";
+import type { FeedbackRepo } from "./feedback";
 import type { InquiryRepo } from "./inquiries";
 import type { DashboardRepo, MaintenanceRepo } from "./maintenance";
 import type { MonitorRepo } from "./monitoring";
@@ -34,6 +35,7 @@ export interface Repos {
   emailDeliveries: EmailDeliveryRepo;
   experiences: ExperienceRepo;
   inquiries: InquiryRepo;
+  feedback: FeedbackRepo;
   maintenance: MaintenanceRepo;
   monitors: MonitorRepo;
   media: MediaRepo;

@@ -13,8 +13,13 @@ export interface TrashedFile {
 
 const STORED = new Set(["CLOUDINARY", "S3", "R2"]);
 
-/** The stored file behind a trashed media snapshot, if it has one to delete. */
-export function trashedFile(data: unknown): TrashedFile | null {
+/** The stored file behind a trashed snapshot, if it has one to delete: a media asset's file or a Feedback avatar. */
+export function trashedFile(entityType: string, data: unknown): TrashedFile | null {
+  if (entityType === "Feedback") {
+    const row = (data as { row?: { avatarAccountId?: string | null; avatarPublicId?: string | null } } | null)?.row;
+    return row?.avatarAccountId && row.avatarPublicId ? { accountId: row.avatarAccountId, publicId: row.avatarPublicId } : null;
+  }
+  if (entityType !== "MediaAsset") return null;
   const asset = (data as { asset?: { provider?: string; accountId?: string; publicId?: string | null } } | null)?.asset;
   if (!asset?.provider || !STORED.has(asset.provider) || !asset.publicId) return null;
   // Snapshots taken before accounts existed belong to the legacy Cloudinary account.

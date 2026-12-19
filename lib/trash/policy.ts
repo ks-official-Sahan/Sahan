@@ -3,7 +3,7 @@ import type { Permission } from "@/lib/auth/permissions";
 // What the trash holds and who may act on each kind of item. Pure, so the
 // rules are unit tested and shared by the actions, the page and the cron.
 
-export const TRASH_ENTITIES = ["Post", "MediaAsset", "Project", "Experience", "Service", "Skill"] as const;
+export const TRASH_ENTITIES = ["Post", "MediaAsset", "Project", "Experience", "Service", "Skill", "Feedback"] as const;
 export type TrashEntity = (typeof TRASH_ENTITIES)[number];
 
 /** Days a deleted item stays restorable before the housekeeping cron purges it. */
@@ -18,6 +18,7 @@ export const TRASH_PERMISSION: Record<TrashEntity, Permission> = {
   Experience: "publishCollections",
   Service: "publishCollections",
   Skill: "publishCollections",
+  Feedback: "feedback:approve",
 };
 
 export const TRASH_LABEL: Record<TrashEntity, string> = {
@@ -27,6 +28,7 @@ export const TRASH_LABEL: Record<TrashEntity, string> = {
   Experience: "Experience",
   Service: "Service",
   Skill: "Skill",
+  Feedback: "Feedback",
 };
 
 export function isTrashEntity(value: string): value is TrashEntity {
