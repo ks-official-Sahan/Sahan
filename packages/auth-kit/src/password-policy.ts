@@ -1,10 +1,13 @@
 // Policy for every new password (docs/plan/admin-cms-adr.md, section 6.5):
-// 12 to 128 characters, at least three of lower, upper, digit and symbol, not the
+// 12 characters to 72 bytes, at least three of lower, upper, digit and symbol, not the
 // email or its local part, and not a common password. The seeded owner password
 // is exempt: it is temporary and forces a change at first sign-in.
 
 export const PASSWORD_MIN_LENGTH = 12;
+/** Transport cap on any password input, including sign-in with an older, longer password. */
 export const PASSWORD_MAX_LENGTH = 128;
+/** bcrypt reads only the first 72 bytes; a longer new password would have its tail ignored. */
+export const PASSWORD_MAX_BYTES = 72;
 
 // Short list of passwords that keep topping breach statistics. It is a floor,
 // not a substitute for a breach-corpus check.
@@ -44,8 +47,8 @@ export function checkPassword(password: string, context: PasswordContext = {}): 
   if (password.length < PASSWORD_MIN_LENGTH) {
     problems.push(`Use at least ${PASSWORD_MIN_LENGTH} characters.`);
   }
-  if (password.length > PASSWORD_MAX_LENGTH) {
-    problems.push(`Use at most ${PASSWORD_MAX_LENGTH} characters.`);
+  if (new TextEncoder().encode(password).length > PASSWORD_MAX_BYTES) {
+    problems.push(`Use at most ${PASSWORD_MAX_BYTES} characters (fewer with accents or emoji).`);
   }
   if (classes(password) < 3) {
     problems.push("Mix at least three of: lower case, upper case, digits and symbols.");

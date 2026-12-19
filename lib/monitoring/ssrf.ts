@@ -50,9 +50,13 @@ export function isPrivateAddress(ip: string): boolean {
 const defaultLookup = async (host: string) =>
   (await dnsLookup(host, { all: true, verbatim: true })).map((a) => a.address);
 
+/** The system resolver has no timeout of its own; a stalled one must not hold a check slot. */
+export const LOOKUP_TIMEOUT_MS = 5_000;
+
 export async function resolvePublicAddresses(
   host: string,
   lookup: (host: string) => Promise<string[]> = defaultLookup,
+  timeoutMs = LOOKUP_TIMEOUT_MS,
 ): Promise<string[]> {
   const bare = host.replace(/^\[(.*)\]$/, "$1");
   let addresses: string[];
@@ -60,7 +64,11 @@ export async function resolvePublicAddresses(
     addresses = [bare];
   } else {
     try {
-      addresses = await lookup(bare);
+      let timer: NodeJS.Timeout | undefined;
+      const stalled = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("lookup timed out")), timeoutMs);
+      });
+      addresses = await Promise.race([lookup(bare), stalled]).finally(() => clearTimeout(timer));
     } catch {
       throw new UnsafeTargetError("Host does not resolve");
     }

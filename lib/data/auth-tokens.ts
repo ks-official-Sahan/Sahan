@@ -2,6 +2,9 @@ import type { RoleName } from "@/lib/auth/permissions";
 
 export type TokenPurpose = "INVITE" | "PASSWORD_RESET" | "EMAIL_CHANGE";
 
+/** The only links the set-password page honours: a link does the one thing it was issued for. */
+export const setsPassword = (purpose: TokenPurpose): boolean => purpose === "INVITE" || purpose === "PASSWORD_RESET";
+
 /** Invite, password-reset and email-change links. Only the token's hash is stored. */
 export interface AuthTokenRow {
   id: string;

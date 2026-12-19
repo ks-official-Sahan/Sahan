@@ -39,7 +39,7 @@ export const GET = timed(async function GET(request: NextRequest) {
     const ip = clientIp(request.headers, authKit.trustProxy);
     if (ip !== UNKNOWN_IP) {
       const rate = await limit("content:ip", createHash("sha256").update(ip).digest("hex").slice(0, 32));
-      if (!rate.ok && !rate.degraded) {
+      if (!rate.ok) {
         return NextResponse.json(
           { error: "Too many requests." },
           { status: 429, headers: { ...CONTENT_NO_STORE_HEADERS, "Retry-After": String(rate.resetSeconds) } }

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import SetPasswordForm from "@/components/admin/auth/SetPasswordForm";
 import { hashToken, tokenState, verifyTokenTag } from "@/lib/auth/invite-token";
 import { repos } from "@/lib/data";
+import { setsPassword } from "@/lib/data/auth-tokens";
 import { linkClass } from "@/components/admin/ui/styles";
 import { getEnv } from "@/lib/env";
 
@@ -35,7 +36,7 @@ export default async function SetPasswordPage({ searchParams }: { searchParams: 
   if (!token || !random) notFound();
 
   const row = await repos.authTokens.findByHash(hashToken(random));
-  if (!row || tokenState(row, clock()) !== "valid") {
+  if (!row || !setsPassword(row.purpose) || tokenState(row, clock()) !== "valid") {
     return (
       <div className={card}>
         <h1 className="text-xl font-semibold tracking-tight">This link is no longer valid</h1>

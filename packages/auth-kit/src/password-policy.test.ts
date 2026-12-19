@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { checkPassword, PASSWORD_MAX_LENGTH } from "./password-policy";
+import { checkPassword, PASSWORD_MAX_BYTES } from "./password-policy";
 
 test("a long mixed password passes", () => {
   assert.deepEqual(checkPassword("Correct-Horse-Battery-7"), { ok: true, problems: [] });
@@ -10,8 +10,8 @@ test("a long mixed password passes", () => {
 test("length limits", () => {
   assert.equal(checkPassword("Ab1!Ab1!Ab1").ok, false);
   assert.equal(checkPassword("Ab1!Ab1!Ab1!").ok, true);
-  assert.equal(checkPassword(`Ab1!${"x".repeat(PASSWORD_MAX_LENGTH)}`).ok, false);
-  assert.equal(checkPassword(`Ab1!${"x".repeat(PASSWORD_MAX_LENGTH - 4)}`).ok, true);
+  assert.equal(checkPassword(`Ab1!${"x".repeat(PASSWORD_MAX_BYTES)}`).ok, false);
+  assert.equal(checkPassword(`Ab1!${"x".repeat(PASSWORD_MAX_BYTES - 4)}`).ok, true);
 });
 
 test("needs three of four character classes", () => {
@@ -42,4 +42,11 @@ test("problems are plain sentences", () => {
   for (const problem of checkPassword("a").problems) {
     assert.match(problem, /^[A-Z].*\.$/);
   }
+});
+
+test("checkPassword: the cap counts bytes, since bcrypt ignores everything past 72", () => {
+  // 68 ASCII + "é" (2 bytes) = 72 bytes, 71 characters.
+  assert.equal(checkPassword(`Ab1!${"x".repeat(66)}é`).ok, true);
+  // 67 ASCII + 2 x "é" = 73 bytes, 72 characters.
+  assert.equal(checkPassword(`Ab1!${"x".repeat(65)}éé`).ok, false);
 });

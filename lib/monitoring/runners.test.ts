@@ -6,6 +6,7 @@ import { parseMonitorConfig } from "./config";
 import {
   runDnsCheck,
   runGithubActionsCheck,
+  pinnedGet,
   runHttpCheck,
   runTcpCheck,
   runVercelCheck,
@@ -348,7 +349,28 @@ describe("isPrivateAddress", () => {
   });
 });
 
+describe("pinnedGet", () => {
+  test("connects to the approved address, not to whatever the name resolves to", async () => {
+    const server = createServer((req, res) => res.end(`host=${req.headers.host}`));
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    try {
+      // "rebind.invalid" never resolves; only the pinned address can answer.
+      const response = await pinnedGet(new URL(`http://rebind.invalid:${port}/`), ["127.0.0.1"], AbortSignal.timeout(5000));
+      assert.equal(response.status, 200);
+      assert.equal(await response.text(), `host=rebind.invalid:${port}`);
+    } finally {
+      server.close();
+    }
+  });
+});
+
 describe("resolvePublicAddresses and assertHttpUrl", () => {
+  test("a resolver that never answers fails the check instead of holding the slot", async () => {
+    const never = () => new Promise<string[]>(() => undefined);
+    await assert.rejects(resolvePublicAddresses("stalled.test", never, 20), UnsafeTargetError);
+  });
+
   test("rejects loopback IP literals, bracketed or not", async () => {
     await assert.rejects(resolvePublicAddresses("127.0.0.1"), UnsafeTargetError);
     await assert.rejects(resolvePublicAddresses("[::1]"), UnsafeTargetError);

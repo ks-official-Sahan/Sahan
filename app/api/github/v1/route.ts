@@ -31,13 +31,22 @@ const TOUCH_EVERY_MS = 60 * 60 * 1000;
 const json = (body: unknown, status: number, headers: Record<string, string> = {}) =>
   NextResponse.json(body, { status, headers: { ...NO_STORE, ...headers } });
 const unauthorized = () => json({ error: "Unauthorized." }, 401);
-const tooMany = (resetSeconds: number) => json({ error: "Too many requests." }, 429, { "Retry-After": String(resetSeconds) });
+/**
+ * A refused limit: 429 when the caller is over it, 503 when the limiter itself
+ * could not answer (these buckets fail closed), so a client keeps its last copy
+ * instead of reading the refusal as its own fault.
+ */
+const refused = (rate: { resetSeconds: number; degraded?: boolean }) =>
+  rate.degraded
+    ? json({ error: "Temporarily unavailable." }, 503, { "Retry-After": String(LIMITER_RETRY_SECONDS) })
+    : json({ error: "Too many requests." }, 429, { "Retry-After": String(rate.resetSeconds) });
+const LIMITER_RETRY_SECONDS = 30;
 
 export const GET = timed(async function GET(request: NextRequest) {
   const ip = clientIp(request.headers, authKit.trustProxy);
   if (ip !== UNKNOWN_IP) {
     const rate = await limit("github:ip", createHash("sha256").update(ip).digest("hex").slice(0, 32));
-    if (!rate.ok && !rate.degraded) return tooMany(rate.resetSeconds);
+    if (!rate.ok) return refused(rate);
   }
 
   const master = env.INTERNAL_SIGNING_SECRET;
@@ -61,9 +70,9 @@ export const GET = timed(async function GET(request: NextRequest) {
   const count = (outcome: ApiUseOutcome) => after(() => repos.apiClients.recordUse(client.id, now, outcome).catch(() => undefined));
 
   const keyRate = await limit("github:key", client.id);
-  if (!keyRate.ok && !keyRate.degraded) {
-    count("limited");
-    return tooMany(keyRate.resetSeconds);
+  if (!keyRate.ok) {
+    count(keyRate.degraded ? "failed" : "limited");
+    return refused(keyRate);
   }
 
   if (!client.lastUsedAt || now.getTime() - client.lastUsedAt.getTime() > TOUCH_EVERY_MS) {

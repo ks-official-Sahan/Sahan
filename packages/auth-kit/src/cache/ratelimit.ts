@@ -6,8 +6,8 @@ import { withTimeout } from "./memory";
 // Sliding window limits, generic over whatever bucket names the app defines
 // (see `createRateLimit`). Upstash when a Redis client is given, otherwise an
 // in-memory window (per instance, so it only protects development and
-// single-instance deployments). "closed" means a limiter error denies the
-// request, "open" means it allows it.
+// single-instance deployments). On a limiter error an "open" bucket allows the
+// request; a "closed" one falls back to counting in memory on this instance.
 //
 // No server-only import: Hono and plain Node servers use this too, and
 // `server-only` throws outside a React Server runtime.
@@ -157,6 +157,7 @@ export function createRateLimit<TRules extends Record<string, LimitRule>>(
   options: CreateRateLimitOptions = {}
 ): RateLimiter<Extract<keyof TRules, string>> {
   let backend: LimitBackend | undefined = options.backend;
+  const fallback = new MemoryLimiter();
   const resolveBackend = (): LimitBackend => {
     if (!backend) backend = options.redis ? new UpstashLimiter(options.redis, options.keyPrefix) : new MemoryLimiter();
     return backend;
@@ -179,7 +180,16 @@ export function createRateLimit<TRules extends Record<string, LimitRule>>(
         "rate limit backend"
       );
     } catch {
-      return { ok: rule.failMode === "open", remaining: 0, resetSeconds: 0, degraded: true };
+      if (rule.failMode === "open") return { ok: true, remaining: 0, resetSeconds: 0, degraded: true };
+      // A closed bucket still has to let the right caller through during an
+      // outage (the owner's unlock and sign-in), so it counts per instance
+      // until the shared backend answers again. Weaker than the shared count,
+      // stronger than refusing everyone or admitting everyone.
+      try {
+        return { ...(await fallback.check(name, identifier, rule)), degraded: true };
+      } catch {
+        return { ok: false, remaining: 0, resetSeconds: 0, degraded: true };
+      }
     }
   }
 

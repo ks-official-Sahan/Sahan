@@ -54,14 +54,14 @@ export async function POST(request: NextRequest) {
   // global limit below still caps the total.
   if (ipHash) {
     const ipLimit = await limit("contact:ip", ipHash);
-    if (!ipLimit.ok && !ipLimit.degraded) {
+    if (!ipLimit.ok) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429, headers: { "Retry-After": String(ipLimit.resetSeconds) } });
     }
   }
 
   // Global rate limit (open fail mode)
   const globalLimit = await limit("contact:global", "global");
-  if (!globalLimit.ok && !globalLimit.degraded) {
+  if (!globalLimit.ok) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429, headers: { "Retry-After": String(globalLimit.resetSeconds) } });
   }
 
