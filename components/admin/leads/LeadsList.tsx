@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import type { InquiryRow as Inquiry } from "@/lib/data/inquiries";
 
 import { cn } from "@/lib/utils";
-import { badgeClass, badgeDangerClass, badgeWarningClass, buttonVariants, fieldClass, linkClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeDangerClass, badgeWarningClass, buttonVariants, fieldClass, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { formatDateTime } from "@/lib/admin/format";
 
 // A neutral badge matches every other admin list (see users/sessions pages);
@@ -68,7 +68,7 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
                 onClick={() => updateFilter("status", filter.value)}
                 className={cn(
                   "h-9 shrink-0 rounded-full px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-11",
-                  current ? "bg-primary/[0.15] text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  current ? "bg-muted text-foreground ring-1 ring-inset ring-foreground/25" : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
               >
                 {filter.label}
@@ -127,7 +127,7 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
         )}
       </ul>
 
-      <div className="relative hidden overflow-x-auto s640:block rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
+      <div className={cn(tableFrameClass, "hidden s640:block")}>
         <table className={tableClass}>
           <thead className="border-b border-border bg-muted/40">
             <tr>

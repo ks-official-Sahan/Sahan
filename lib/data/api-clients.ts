@@ -22,6 +22,8 @@ export interface ApiClientRepo {
   usage(id: string, since: Date): Promise<ApiUsageDay[]>;
   /** Every client's totals since `since`, keyed by client id. */
   usageTotals(since: Date): Promise<Map<string, ApiUsageCounts>>;
+  /** Deletes usage rows whose day is before `day` (a usageDay key). Returns the rows deleted. */
+  pruneUsageBefore(day: Date): Promise<number>;
 }
 
 /** ok: answered. limited: refused by the per-client rate limit. failed: GitHub data was unavailable (503). */

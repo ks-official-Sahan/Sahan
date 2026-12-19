@@ -9,6 +9,7 @@ import { HISTORY_KEPT } from "@/lib/cms/versions";
 import { log } from "@/lib/log";
 import { deleteTrashedFile, trashedFile, type TrashedFile } from "@/lib/trash/media-file";
 import { trashCutoff } from "@/lib/trash/policy";
+import { usageDay } from "@/lib/data/api-clients";
 import { deliverByIds } from "@/lib/webhooks/dispatch";
 import { DELIVERY_KEEP_DAYS } from "@/lib/webhooks/policy";
 
@@ -187,10 +188,25 @@ export async function monitorPruneJob(client: MonitorPruneDb = repos, now = Date
   }
 }
 
+/** Daily API client usage rows kept, in days. */
+export const API_USAGE_KEEP_DAYS = 400;
+
+/** Deletes API client usage rows (one per client per UTC day) older than API_USAGE_KEEP_DAYS. */
+export async function apiUsagePruneJob(
+  client: Pick<Repos, "apiClients"> = repos,
+  now = Date.now()
+): Promise<{ deleted: number; error?: string }> {
+  try {
+    return { deleted: await client.apiClients.pruneUsageBefore(usageDay(new Date(now - API_USAGE_KEEP_DAYS * 24 * 60 * 60 * 1000))) };
+  } catch (error) {
+    return { deleted: 0, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 export async function housekeepingPruneJob(
   options: { retentionDays?: number } = {}
-): Promise<{ deleted: number; auditRows: number; revisions: number; sectionVersions: number; trash: number; webhooks: number; emails: number; error?: string }> {
-  const [auditResult, revisionResult, sectionResult, trashResult, webhookResult, emailResult, monitorResult] = await Promise.all([
+): Promise<{ deleted: number; auditRows: number; revisions: number; sectionVersions: number; trash: number; webhooks: number; emails: number; apiUsage: number; error?: string }> {
+  const [auditResult, revisionResult, sectionResult, trashResult, webhookResult, emailResult, monitorResult, apiUsageResult] = await Promise.all([
     auditPruneJob(options),
     revisionPruneJob(),
     sectionPruneJob(),
@@ -198,9 +214,17 @@ export async function housekeepingPruneJob(
     webhookRetryJob(),
     emailDeliveryPruneJob(),
     monitorPruneJob(),
+    apiUsagePruneJob(),
   ]);
   const error =
-    auditResult.error ?? revisionResult.error ?? sectionResult.error ?? trashResult.error ?? webhookResult.error ?? emailResult.error ?? monitorResult.error;
+    auditResult.error ??
+    revisionResult.error ??
+    sectionResult.error ??
+    trashResult.error ??
+    webhookResult.error ??
+    emailResult.error ??
+    monitorResult.error ??
+    apiUsageResult.error;
   return {
     deleted:
       auditResult.deleted +
@@ -209,13 +233,15 @@ export async function housekeepingPruneJob(
       trashResult.deleted +
       webhookResult.deleted +
       emailResult.deleted +
-      monitorResult.deleted,
+      monitorResult.deleted +
+      apiUsageResult.deleted,
     auditRows: auditResult.deleted,
     revisions: revisionResult.deleted,
     sectionVersions: sectionResult.deleted,
     trash: trashResult.deleted,
     webhooks: webhookResult.retried,
     emails: emailResult.deleted,
+    apiUsage: apiUsageResult.deleted,
     ...(error ? { error } : {}),
   };
 }

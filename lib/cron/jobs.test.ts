@@ -4,7 +4,8 @@ import { strict as assert } from "node:assert";
 import type { AuditRow } from "@/lib/data/audit";
 import type { MaintenanceRepo } from "@/lib/data/maintenance";
 
-import { AUDIT_PRUNE_BATCH, auditPruneJob, blogPublishJob, revisionPruneJob, sectionPruneJob, sessionCleanupJob, trashPurgeJob, webhookRetryJob, CLEANUP_GRACE_MS } from "./jobs";
+import { AUDIT_PRUNE_BATCH, API_USAGE_KEEP_DAYS, apiUsagePruneJob, auditPruneJob, blogPublishJob, revisionPruneJob, sectionPruneJob, sessionCleanupJob, trashPurgeJob, webhookRetryJob, CLEANUP_GRACE_MS } from "./jobs";
+import type { ApiClientRepo } from "@/lib/data/api-clients";
 import type { WebhookRepo } from "@/lib/data/webhooks";
 import type { TrashItem, TrashRepo } from "@/lib/data/trash";
 
@@ -328,5 +329,39 @@ describe("webhookRetryJob", () => {
     assert.deepEqual(result, { retried: 2, deleted: 3 });
     assert.deepEqual(sent, [["a", "b"]]);
     assert.ok(prunedBefore && (prunedBefore as Date).getTime() < now);
+  });
+});
+
+describe("apiUsagePruneJob", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const now = Date.parse("2026-12-19T10:00:00.000Z");
+
+  test("deletes usage rows before the UTC day 400 days back, and reports the count", async () => {
+    const seen: Date[] = [];
+    const client = {
+      apiClients: {
+        async pruneUsageBefore(day: Date) {
+          seen.push(day);
+          return 7;
+        },
+      },
+    } as unknown as Pick<ApiClientRepo, "pruneUsageBefore"> & { apiClients: Pick<ApiClientRepo, "pruneUsageBefore"> };
+    const result = await apiUsagePruneJob(client as never, now);
+    assert.equal(API_USAGE_KEEP_DAYS, 400);
+    assert.deepEqual(seen, [new Date(Date.UTC(2026, 11, 19) - 400 * DAY)]);
+    assert.deepEqual(result, { deleted: 7 });
+  });
+
+  test("a failing delete is reported as an error and deletes nothing", async () => {
+    const client = {
+      apiClients: {
+        async pruneUsageBefore() {
+          throw new Error("db down");
+        },
+      },
+    };
+    const result = await apiUsagePruneJob(client as never, now);
+    assert.equal(result.deleted, 0);
+    assert.equal(result.error, "db down");
   });
 });

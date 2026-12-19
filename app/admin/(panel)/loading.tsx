@@ -144,7 +144,7 @@ const BODY: Record<PanelLoadingVariant, ReactNode> = {
       </div>
       <div className="grid gap-4 s640:grid-cols-2 [@media(min-width:1280px)]:grid-cols-4">
         {[0, 1, 2, 3].map((index) => (
-          <div key={index} className={`${box} h-36`} />
+          <div key={index} className={`${box} h-[164px]`} />
         ))}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">

@@ -11,9 +11,10 @@ import { done, fail, fieldErrorsFrom } from "@/lib/actions/state";
 import { repos, withTx } from "@/lib/data";
 import { log } from "@/lib/log";
 import { runMonitorsLocked } from "@/lib/monitoring/deps";
+import { canEnableMonitor } from "@/lib/monitoring/run";
 import { assertHttpUrl, UnsafeTargetError } from "@/lib/monitoring/ssrf";
 import { parseMonitorConfig } from "@/lib/monitoring/config";
-import { MONITOR_KINDS, type MonitorKind } from "@/lib/monitoring/types";
+import { MAX_ENABLED_MONITORS, MONITOR_KINDS, type MonitorKind } from "@/lib/monitoring/types";
 import { isValidSlug, SLUG_MAX_LENGTH } from "@sahan-sac/blog-kit/slug";
 
 // Monitoring admin actions (lib/monitoring). Every action: authorizeAction first
@@ -72,6 +73,8 @@ function configFromForm(kind: MonitorKind, formData: FormData): unknown {
       return { repo: text(formData, "repo"), workflow: text(formData, "workflow"), branch: text(formData, "branch") || undefined };
   }
 }
+
+const ENABLED_CAP_MESSAGE = `At most ${MAX_ENABLED_MONITORS} Monitors can be enabled at once. Disable one first.`;
 
 const isUniqueViolation = (error: unknown) => (error as { code?: string } | null)?.code === "P2002";
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -177,16 +180,24 @@ export async function createMonitorAction(_previous: ActionState, formData: Form
   if (!config.ok) return fail("Some fields need attention.", { config: config.error });
 
   try {
-    await withTx(async (tx) => {
-      const created = await tx.monitors.createMonitor({
-        productId: parsed.data.productId,
-        kind: parsed.data.kind,
-        name: parsed.data.name,
-        enabled: parsed.data.enabled,
-        config: config.config,
-      });
-      await audit({ action: "monitoring.monitor.created", actor: auth.user, entityType: "Monitor", entityId: created.id, before: null, after: { ...created, config: undefined }, ip: null, userAgent: null }, tx);
-    });
+    // Count and create in one serializable transaction, so two creates at once cannot pass the cap.
+    const saved = await withTx(
+      async (tx) => {
+        const enabledCount = await tx.monitors.countEnabled();
+        if (!canEnableMonitor({ enabledCount, wasEnabled: false, willBeEnabled: parsed.data.enabled })) return false;
+        const created = await tx.monitors.createMonitor({
+          productId: parsed.data.productId,
+          kind: parsed.data.kind,
+          name: parsed.data.name,
+          enabled: parsed.data.enabled,
+          config: config.config,
+        });
+        await audit({ action: "monitoring.monitor.created", actor: auth.user, entityType: "Monitor", entityId: created.id, before: null, after: { ...created, config: undefined }, ip: null, userAgent: null }, tx);
+        return true;
+      },
+      { isolationLevel: "Serializable" }
+    );
+    if (!saved) return fail(ENABLED_CAP_MESSAGE);
     revalidatePath(MONITORING_PATH);
     return done("Monitor created.");
   } catch (error) {
@@ -211,10 +222,19 @@ export async function updateMonitorAction(_previous: ActionState, formData: Form
   if (!config.ok) return fail("Some fields need attention.", { config: config.error });
 
   try {
-    await withTx(async (tx) => {
-      const after = await tx.monitors.updateMonitor(id, { name: parsed.data.name, enabled: parsed.data.enabled, config: config.config });
-      await audit({ action: "monitoring.monitor.updated", actor: auth.user, entityType: "Monitor", entityId: id, before: { ...before, config: undefined }, after: { ...after, config: undefined }, ip: null, userAgent: null }, tx);
-    });
+    const saved = await withTx(
+      async (tx) => {
+        // Read inside the transaction: whether it is enabled now decides if it needs a free slot.
+        const wasEnabled = (await tx.monitors.findMonitor(id))?.enabled ?? false;
+        const enabledCount = await tx.monitors.countEnabled();
+        if (!canEnableMonitor({ enabledCount, wasEnabled, willBeEnabled: parsed.data.enabled })) return false;
+        const after = await tx.monitors.updateMonitor(id, { name: parsed.data.name, enabled: parsed.data.enabled, config: config.config });
+        await audit({ action: "monitoring.monitor.updated", actor: auth.user, entityType: "Monitor", entityId: id, before: { ...before, config: undefined }, after: { ...after, config: undefined }, ip: null, userAgent: null }, tx);
+        return true;
+      },
+      { isolationLevel: "Serializable" }
+    );
+    if (!saved) return fail(ENABLED_CAP_MESSAGE);
     revalidatePath(MONITORING_PATH);
     return done("Monitor saved.");
   } catch (error) {

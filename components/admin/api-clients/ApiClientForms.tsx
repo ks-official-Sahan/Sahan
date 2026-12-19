@@ -5,6 +5,7 @@ import { useState } from "react";
 import Icon from "@/components/icons/Icon";
 import ActionForm, { ConfirmSubmitButton, SubmitButton } from "@/components/admin/ui/ActionForm";
 import SecretOnce from "@/components/admin/ui/SecretOnce";
+import { shownRepoIds } from "./shown-repos";
 import { badgeClass, badgeWarningClass, fieldClass, fieldCompactClass, tableCheckClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import {
   createApiClientAction,
@@ -91,9 +92,9 @@ export function GitHubFeedForm({
   // are hidden, private repos that are shown); the hidden inputs below keep them.
   // Only the repos the user flipped are remembered; every other row follows the
   // saved settings, so a repo GitHub lists for the first time gets its default.
+  // Cleared on a successful save: the saved values then already include the flips.
   const [flipped, setFlipped] = useState<ReadonlySet<number>>(new Set());
-  const savedShown = (repo: RepoRow) => !repo.hidden && (!repo.isPrivate || repo.shownPrivate);
-  const shown = new Set(rows.filter((repo) => savedShown(repo) !== flipped.has(repo.id)).map((repo) => repo.id));
+  const shown = shownRepoIds(rows, flipped);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<RepoFilter>("all");
 
@@ -115,7 +116,9 @@ export function GitHubFeedForm({
   const visibleCount = rows.filter(matches).length;
 
   return (
-    <ActionForm action={updateGitHubFeedAction} className="space-y-4">
+    <ActionForm action={updateGitHubFeedAction} className="space-y-4" onResult={(state) => {
+          if (state.ok) setFlipped(new Set());
+        }}>
       <fieldset className="space-y-2 text-sm">
         <legend className="mb-1 font-medium">Activity</legend>
         <label className="flex items-center gap-2">

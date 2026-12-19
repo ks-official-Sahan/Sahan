@@ -28,7 +28,7 @@ async function TrashPageContent() {
   if (mine.size === 0) notFound();
 
   const nowMs = clock();
-  const items = (await repos.trash.list(TRASH_SHOWN)).filter((item) => mine.has(item.entityType));
+  const items = await repos.trash.list(TRASH_SHOWN, [...mine]);
 
   return (
     <div className="space-y-8">

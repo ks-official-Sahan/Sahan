@@ -23,12 +23,10 @@ export default function AdminFrame({
   const [collapsed, setCollapsed] = useState(initialCollapsed);
 
   const toggle = useCallback(() => {
-    setCollapsed((current) => {
-      const next = !current;
-      document.cookie = `${SIDEBAR_COOKIE}=${next ? "collapsed" : "expanded"}; path=/admin; max-age=31536000; samesite=lax`;
-      return next;
-    });
-  }, []);
+    const next = !collapsed;
+    document.cookie = `${SIDEBAR_COOKIE}=${next ? "collapsed" : "expanded"}; path=/admin; max-age=31536000; samesite=lax`;
+    setCollapsed(next);
+  }, [collapsed]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

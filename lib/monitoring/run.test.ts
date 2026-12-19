@@ -3,7 +3,7 @@ import { strict as assert } from "node:assert";
 
 import type { MonitorRepo, NewCheck, RunnableMonitor } from "@/lib/data/monitoring";
 
-import { CONCURRENCY, runMonitors, type Alert, type RunDeps } from "./run";
+import { canEnableMonitor, CONCURRENCY, runMonitors, type Alert, type RunDeps } from "./run";
 import { nextState } from "./state";
 import type { CheckResult } from "./types";
 
@@ -181,5 +181,83 @@ describe("runMonitors state machine", () => {
     await runMonitors({}, d);
     assert.equal(ctx.checks.length, 25);
     assert.equal(peak, CONCURRENCY);
+  });
+});
+
+describe("runMonitors alert emails", () => {
+  const down: CheckResult = { ok: false, latencyMs: 5, message: "HTTP 500" };
+  // Both Monitors start UP with one failure already, so this pass's failure is the second and sends "down".
+  const twoDown = () => fakeRepo([monitor({ id: "m1", name: "A", status: "UP", consecutiveFailures: 1 }), monitor({ id: "m2", name: "B", status: "UP", consecutiveFailures: 1 })]);
+
+  test("alerts of one pass are sent at the same time", async () => {
+    const ctx = twoDown();
+    let inFlight = 0;
+    let peak = 0;
+    const d = deps(ctx.repo, { m1: down, m2: down }, []);
+    d.notify = async () => {
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      inFlight--;
+    };
+    const summary = await runMonitors({}, d);
+    assert.equal(summary.down, 2);
+    assert.equal(peak, 2);
+  });
+
+  test("a send that never resolves does not hold up the other, and the pass returns within the budget", async () => {
+    const ctx = twoDown();
+    const delivered: string[] = [];
+    const errors: unknown[] = [];
+    const d = deps(ctx.repo, { m1: down, m2: down }, []);
+    d.alertBudgetMs = 20;
+    d.onError = (error) => errors.push(error);
+    d.notify = async (alert) => {
+      if (alert.monitorName === "A") return new Promise<void>(() => {});
+      delivered.push(alert.monitorName);
+    };
+    const started = Date.now();
+    await runMonitors({}, d);
+    assert.ok(Date.now() - started < 1000, "pass waited past the budget");
+    assert.deepEqual(delivered, ["B"]);
+    assert.equal(errors.length, 1);
+    assert.match(String((errors[0] as Error).message), /longer than 20 ms/);
+  });
+
+  test("a failing send is reported through onError and the other still goes out", async () => {
+    const ctx = twoDown();
+    const delivered: string[] = [];
+    const errors: unknown[] = [];
+    const d = deps(ctx.repo, { m1: down, m2: down }, []);
+    d.onError = (error) => errors.push(error);
+    d.notify = async (alert) => {
+      if (alert.monitorName === "A") throw new Error("resend down");
+      delivered.push(alert.monitorName);
+    };
+    await runMonitors({}, d);
+    assert.deepEqual(delivered, ["B"]);
+    assert.deepEqual(errors.map((e) => (e as Error).message), ["resend down"]);
+  });
+});
+
+describe("canEnableMonitor", () => {
+  test("39 enabled, enabling one: ok (the 40th slot)", () => {
+    assert.equal(canEnableMonitor({ enabledCount: 39, wasEnabled: false, willBeEnabled: true }), true);
+  });
+
+  test("40 enabled, enabling one: refused", () => {
+    assert.equal(canEnableMonitor({ enabledCount: 40, wasEnabled: false, willBeEnabled: true }), false);
+  });
+
+  test("40 enabled, editing an already-enabled one: ok", () => {
+    assert.equal(canEnableMonitor({ enabledCount: 40, wasEnabled: true, willBeEnabled: true }), true);
+  });
+
+  test("40 enabled, creating one disabled: ok", () => {
+    assert.equal(canEnableMonitor({ enabledCount: 40, wasEnabled: false, willBeEnabled: false }), true);
+  });
+
+  test("40 enabled, disabling an enabled one: ok", () => {
+    assert.equal(canEnableMonitor({ enabledCount: 40, wasEnabled: true, willBeEnabled: false }), true);
   });
 });
