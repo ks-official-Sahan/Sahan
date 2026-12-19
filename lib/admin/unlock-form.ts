@@ -62,6 +62,18 @@ export function unlockFormHeaders(turnstile: boolean): Record<string, string> {
 }
 
 export type UnlockFailure = "secret" | "check";
+
+/**
+ * A refused attempt is answered with a redirect back to the form, not with the
+ * error page itself: a page that answers a POST is re-posted by Refresh, which
+ * showed the same error again (the person-check token is single-use) and spent
+ * another attempt. This cookie carries which message to show across that one
+ * redirect; the page view that shows it clears it. Its value only picks one of
+ * the fixed messages below and is never echoed.
+ */
+export const UNLOCK_FAILED_COOKIE = "unlock_failed";
+export const UNLOCK_FAILED_MAX_AGE_SECONDS = 60;
+export const unlockFailure = (value: string | undefined): UnlockFailure | false => (value === "secret" || value === "check" ? value : false);
 const FAILURE_TEXT: Record<UnlockFailure, string> = {
   secret: "That did not work. Check the secret and try again.",
   check: "The check that you are a person did not pass. Wait for it to finish, then try again.",

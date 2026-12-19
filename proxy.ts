@@ -16,7 +16,16 @@ import { buildCsp, clientIp, generateNonce, isAllowedOrigin, isScannerPath, pars
 import { NextResponse, type NextRequest } from "next/server";
 
 import { KNOWN_BROWSER_COOKIE, UNLOCK_COOKIE } from "@/lib/admin/login-unlock";
-import { UNLOCK_FORM_MAX_BYTES, unlockFormHeaders, unlockFormHtml, unlockFormPath, type UnlockFailure } from "@/lib/admin/unlock-form";
+import {
+  UNLOCK_FAILED_COOKIE,
+  UNLOCK_FAILED_MAX_AGE_SECONDS,
+  UNLOCK_FORM_MAX_BYTES,
+  unlockFailure,
+  unlockFormHeaders,
+  unlockFormHtml,
+  unlockFormPath,
+  type UnlockFailure,
+} from "@/lib/admin/unlock-form";
 import { TURNSTILE_FIELD, TURNSTILE_UNLOCK_ACTION, turnstileHostnames, turnstileOutage, verifyTurnstile } from "@/lib/security/turnstile";
 import {
   bypassKeysFromEnv,
@@ -164,9 +173,21 @@ async function unlockForm(request: NextRequest, path: string): Promise<NextRespo
   // lib/env.ts is server-only and cannot load in the proxy).
   const turnstileSecret = process.env.TURNSTILE_SECRET?.trim();
   const turnstile = Boolean(turnstileSecret);
-  const page = (failed: UnlockFailure | false) =>
-    new NextResponse(unlockFormHtml({ action: path, failed, turnstile }), { status: failed ? 401 : 200, headers: unlockFormHeaders(turnstile) });
-  if (request.method === "GET" || request.method === "HEAD") return page(false);
+  const failedCookie = { httpOnly: true, sameSite: "strict", secure: PRODUCTION, path } as const;
+  if (request.method === "GET" || request.method === "HEAD") {
+    // Shown once: the view that shows a failure clears it, so Refresh gives a clean form.
+    const failed = unlockFailure(request.cookies.get(UNLOCK_FAILED_COOKIE)?.value);
+    const response = new NextResponse(unlockFormHtml({ action: path, failed, turnstile }), { status: 200, headers: unlockFormHeaders(turnstile) });
+    if (request.cookies.has(UNLOCK_FAILED_COOKIE)) response.cookies.set(UNLOCK_FAILED_COOKIE, "", { ...failedCookie, maxAge: 0 });
+    return response;
+  }
+  // A refusal redirects back to the form (see UNLOCK_FAILED_COOKIE): the browser is left with a GET, so Refresh re-posts nothing.
+  const refused = (failed: UnlockFailure) => {
+    const response = NextResponse.redirect(new URL(path, request.url), 303);
+    response.cookies.set(UNLOCK_FAILED_COOKIE, failed, { ...failedCookie, maxAge: UNLOCK_FAILED_MAX_AGE_SECONDS });
+    response.headers.set("Cache-Control", "no-store");
+    return response;
+  };
   if (request.method !== "POST") return locked(request);
 
   // The form posts to itself. A cross-site post, or a body bigger than a
@@ -219,14 +240,14 @@ async function unlockForm(request: NextRequest, path: string): Promise<NextRespo
       log.warn("admin unlock form: turnstile unreachable, check skipped", { ip: callerIp, reason: check.ok ? "" : check.reason });
     } else if (!check.ok) {
       log.warn("admin unlock form: turnstile rejected", { ip: callerIp, reason: check.reason });
-      return page("check");
+      return refused("check");
     }
   }
   const secret = body?.get("secret");
   const accepted = typeof secret === "string" && secret.length <= 512 && isUnlockSecret(secret, keys);
   if (!accepted) {
     log.warn("admin unlock form refused", { ip: callerIp, limited });
-    return page("secret");
+    return refused("secret");
   }
   const response = NextResponse.redirect(new URL(LOGIN_PATH, request.url), 303);
   response.cookies.set(UNLOCK_COOKIE, signUnlockCookie(Date.now(), keys), unlockCookieOptions(PRODUCTION));

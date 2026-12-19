@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { unlockFormHeaders, unlockFormHtml, unlockFormPath } from "./unlock-form";
+import { unlockFailure, unlockFormHeaders, unlockFormHtml, unlockFormPath } from "./unlock-form";
 
 const UNLOCK_FORM_HEADERS = unlockFormHeaders(false);
 
@@ -64,4 +64,10 @@ test("the secret field has a Show button, and the policy allows that one script 
     assert.ok(csp.includes(`script-src 'sha256-${hash}'`), csp);
     assert.doesNotMatch(csp, /'unsafe-inline'[^;]*script|script-src[^;]*'unsafe-inline'/);
   }
+});
+
+test("the failure cookie picks a fixed message and nothing else", () => {
+  assert.equal(unlockFailure("secret"), "secret");
+  assert.equal(unlockFailure("check"), "check");
+  for (const value of [undefined, "", "Secret", "<script>alert(1)</script>", "secret check"]) assert.equal(unlockFailure(value), false);
 });
