@@ -92,6 +92,10 @@ jobs:
 
       # No token: npm proves this run to the registry through OIDC (id-token above).
       - name: Publish
+        env:
+          # npm reports why a Trusted Publishing (OIDC) exchange was refused only
+          # at this level; without it a refusal shows as a bare E404 on PUT.
+          NPM_CONFIG_LOGLEVEL: verbose
         run: |
           pnpm changeset publish
           tags=$(git tag --points-at HEAD)
