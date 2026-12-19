@@ -1,5 +1,11 @@
 # @sahan-sac/chat-kit
 
+## 0.6.2
+
+### Patch Changes
+
+- @sahan-sac/ai-core@0.6.2
+
 ## 0.6.1
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @sahan-sac/blog-kit
 
+## 0.6.2
+
+### Patch Changes
+
+- dfe2ae8: `ensureUniqueSlug` trims a trailing hyphen from a shortened stem before it adds the numeric suffix, so a long slug never gets a double hyphen.
+- @sahan-sac/ai-core@0.6.2
+
 ## 0.6.1
 
 ### Patch Changes
