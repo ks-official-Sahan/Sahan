@@ -28,6 +28,7 @@ const repo = (id: number, name: string, extra: Partial<RepoSnapshot> = {}): Repo
 const snapshot: GitHubSnapshot = {
   fetchedAt: "2026-12-16T00:00:00Z",
   source: "token",
+  tokenExpiresAt: "2027-03-01T08:00:00.000Z",
   user: { login: "Owner", name: "O", url: "https://github.com/Owner", avatarUrl: "a", bio: null, followers: 1, following: 2, publicRepos: 3, privateRepos: 2 },
   repos: [
     repo(1, "public-one"),
@@ -51,6 +52,7 @@ test("defaults: public repos only, newest push first; private events off", () =>
   assert.deepEqual(feed.events.map((e) => e.id), ["e1", "e3"]);
   const body = JSON.stringify(feed);
   assert.ok(!body.includes("secret-alpha") && !body.includes("secret-beta"), "no private repo name leaks");
+  assert.ok(!body.includes("tokenExpiresAt"), "the token expiry is never public");
 });
 
 test("a private repo shows only when opted in, without a link", () => {

@@ -24,6 +24,19 @@ import PanelLoading from "@/app/admin/(panel)/loading";
 /** The feed refreshes hourly; a copy older than this means GitHub fetches are failing. */
 const STALE_AFTER_MS = 2 * 3600 * 1000;
 
+// The owner's GITHUB_TOKEN expiry as GitHub reported it (lib/github-feed/token-expiry.ts).
+function TokenExpiryLine({ snapshot, nowMs }: { snapshot: GitHubSnapshot; nowMs: number }) {
+  const expiresAt = snapshot.tokenExpiresAt;
+  if (!expiresAt) return <p className="text-sm text-muted-foreground">GitHub token: no expiry reported.</p>;
+  const daysLeft = Math.floor((Date.parse(expiresAt) - nowMs) / 86_400_000);
+  if (daysLeft < 0) return <p className="text-sm text-warning">GitHub token expired on {formatDateTime(expiresAt)}.</p>;
+  return (
+    <p className={`text-sm ${daysLeft <= 7 ? "text-warning" : "text-muted-foreground"}`}>
+      GitHub token expires on {formatDateTime(expiresAt)} (in {daysLeft} {daysLeft === 1 ? "day" : "days"}).
+    </p>
+  );
+}
+
 export const metadata: Metadata = { title: "API clients" };
 
 // Read outside the component: a server render is one request, and this is its clock.
@@ -158,6 +171,7 @@ async function ApiClientsPageContent() {
             GitHub could not be reached, so the repo settings are hidden until it answers. Saving without the repo list would clear them.
           </p>
         )}
+        {snapshot?.source === "token" ? <TokenExpiryLine snapshot={snapshot} nowMs={nowMs} /> : null}
         {snapshot && nowMs - Date.parse(snapshot.fetchedAt) > STALE_AFTER_MS ? (
           <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
             GitHub has not answered for over two hours, so callers get this older copy. Check that GITHUB_TOKEN has not expired or been revoked.

@@ -35,6 +35,7 @@ export const SCHEDULES = [
   { id: "sahan-sign-in-links", path: "/api/cron/sign-in-links", cron: "15 2 * * *", retries: 2 },
   { id: "sahan-backup", path: "/api/cron/backup", cron: "20 2 * * *", retries: 2 },
   { id: "sahan-link-health", path: "/api/cron/link-health", cron: "25 2 * * *", retries: 1 },
+  { id: "sahan-token-expiry", path: "/api/cron/token-expiry", cron: "30 2 * * *", retries: 2 },
 ];
 
 const TRUE = new Set(["1", "true", "yes", "on"]);
