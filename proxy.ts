@@ -111,7 +111,9 @@ function maintenancePage(notice: MaintenanceNotice | null, now: number): NextRes
 /** Nonce CSP for one admin request; Next reads the nonce from the request header. */
 function withCsp(request: NextRequest): NextResponse {
   const nonce = generateNonce();
-  const csp = buildCsp({ nonce, dev: !PRODUCTION, imgHosts: authKit.csp.imgHosts, connectHosts: authKit.csp.connectHosts, frameHosts: authKit.csp.frameHosts, allowInlineStyles: authKit.csp.allowInlineStyles });
+  // Monitoring pages frame each Product's live site (sandboxed, https only); every other admin page keeps the short list.
+  const frameHosts = request.nextUrl.pathname.startsWith("/admin/monitoring") ? [...authKit.csp.frameHosts, "https:"] : authKit.csp.frameHosts;
+  const csp = buildCsp({ nonce, dev: !PRODUCTION, imgHosts: authKit.csp.imgHosts, connectHosts: authKit.csp.connectHosts, frameHosts, allowInlineStyles: authKit.csp.allowInlineStyles });
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   headers.set("content-security-policy", csp);

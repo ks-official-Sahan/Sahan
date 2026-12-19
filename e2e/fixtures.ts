@@ -60,7 +60,7 @@ async function main() {
     await db.post.upsert({ where: { slug: post.slug }, update: fields, create: { slug: post.slug, ...fields } });
   }
 
-  const { email, media, lead, training } = E2E_ROWS;
+  const { email, media, lead, training, product } = E2E_ROWS;
   const emailFields = { category: "test", recipient: email.recipient, subject: email.subject, status: "FAILED", errorClass: "not_configured", attempts: [] };
   await db.emailDelivery.upsert({ where: { id: email.id }, update: emailFields, create: { id: email.id, ...emailFields } });
   const mediaFields = { provider: "LOCAL" as const, accountId: "local", url: media.url, publicId: media.id, format: "webp", width: 1200, height: 800, sizeBytes: 1024, title: media.title, alt: media.title, folder: "e2e" };
@@ -69,6 +69,17 @@ async function main() {
   await db.inquiry.upsert({ where: { id: lead.id }, update: leadFields, create: { id: lead.id, ...leadFields } });
   const trainingFields = { question: training.question, answer: "A fixture answer.", isActive: false };
   await db.chatTrainingEntry.upsert({ where: { id: training.id }, update: trainingFields, create: { id: training.id, ...trainingFields } });
+  await db.product.upsert({ where: { id: product.id }, update: { name: product.name, slug: product.slug }, create: { id: product.id, name: product.name, slug: product.slug } });
+  const monitorFields = { productId: product.id, kind: "HTTP" as const, name: product.monitorName, enabled: false, status: "DOWN" as const, config: { url: "http://127.0.0.1:9/" } };
+  await db.monitor.upsert({ where: { id: product.monitorId }, update: monitorFields, create: { id: product.monitorId, ...monitorFields } });
+  // One open and one closed Incident, so both history states render.
+  const incidents = [
+    { id: "e2eincidentopen", startedAt: new Date(Date.now() - hour), endedAt: null, lastMessage: "E2E open incident" },
+    { id: "e2eincidentclosed", startedAt: new Date(Date.now() - 26 * hour), endedAt: new Date(Date.now() - 25 * hour), lastMessage: "E2E closed incident" },
+  ];
+  for (const { id, ...fields } of incidents) {
+    await db.monitorIncident.upsert({ where: { id }, update: fields, create: { id, monitorId: product.monitorId, ...fields } });
+  }
 
   console.log(`e2e fixtures ready: ${Object.keys(E2E_USERS).length} users, ${Object.keys(E2E_POSTS).length} posts, ${Object.keys(E2E_ROWS).length} rows`);
 }

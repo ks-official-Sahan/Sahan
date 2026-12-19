@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 
 import { expect, test, type Page } from "./test";
 
+import { E2E_ROWS } from "./data";
 import { expectAdminNotFound, STORAGE_STATE, waitForHydration } from "./helpers";
 
 test.use({ storageState: STORAGE_STATE.owner });
@@ -224,16 +225,14 @@ test.describe("monitoring", () => {
     await expect(details).not.toHaveAttribute("open", "");
     await expect(page.getByText(`e2e-product-${id}`.toLowerCase(), { exact: false }).first()).toBeVisible();
 
-    // Smallest container holding this product's heading and its own Delete button.
-    const card = page
-      .locator("div")
-      .filter({ has: page.getByRole("heading", { name, exact: true }) })
-      .filter({ has: page.getByRole("button", { name: "Delete product" }) })
-      .last();
+    // The dashboard card links to the Product's own page, where its Monitors are managed.
+    await page.getByRole("link", { name, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
+    await waitForHydration(page);
+    await expect(page).toHaveURL(/\/admin\/monitoring\/[^/?#]+$/);
+
     // A new Monitor gets its first Check on creation, and its form closes too.
-    // `card` is the Product's header row; the Add monitor form sits beside it in the Product's section.
-    const section = page.locator("section").filter({ has: page.getByRole("heading", { name, exact: true }) });
-    const add = section.locator("details").filter({ has: page.getByText("Add monitor", { exact: true }) }).first();
+    const add = page.locator("details").filter({ has: page.getByText("Add monitor", { exact: true }) }).first();
     await add.locator("summary").click();
     await add.getByLabel("Name", { exact: true }).fill(`E2E monitor ${id}`);
     await add.getByLabel("URL", { exact: true }).fill("https://e2e-monitor.invalid/");
@@ -241,10 +240,20 @@ test.describe("monitoring", () => {
     await expect(page.getByRole("region", { name: "Notifications" }).getByText("Monitor created and checked.")).toBeVisible({ timeout: 20_000 });
     await expect(add).not.toHaveAttribute("open", "");
 
+    // An https HTTP Monitor gets a live preview: sandboxed, no referrer, never a way into the admin.
+    const preview = page.getByRole("region", { name: "Live preview" }).locator("iframe");
+    await expect(preview).toHaveAttribute("src", "https://e2e-monitor.invalid/");
+    await expect(preview).toHaveAttribute("sandbox", /allow-scripts/);
+    await expect(preview).not.toHaveAttribute("sandbox", /allow-forms|allow-popups|allow-top-navigation/);
+    await expect(preview).toHaveAttribute("referrerpolicy", "no-referrer");
+    await expect(page.getByRole("button", { name: `Check now E2E monitor ${id}` })).toBeVisible();
+
     page.once("dialog", (dialog) => dialog.accept());
-    await card.getByRole("button", { name: "Delete product" }).click();
-    // Regression: the card's form unmounted with the product and dropped this toast (ActionForm removesItself).
+    await page.getByRole("button", { name: "Delete product" }).click();
+    // Regression: the form unmounted with the product and dropped this toast (ActionForm removesItself).
     await expect(page.getByRole("region", { name: "Notifications" }).getByText("Product deleted.")).toBeVisible();
+    // The deleted Product's page is gone, so the button sends the admin back to the dashboard.
+    await expect(page).toHaveURL(/\/admin\/monitoring$/);
     await expect(page.getByRole("heading", { name, exact: true })).toHaveCount(0);
   });
 });
@@ -303,6 +312,48 @@ test.describe("backups", () => {
   });
 });
 
+test.describe("monitoring pages", () => {
+  test("the dashboard shows the fleet summary, recent incidents and a card per Product", async ({ page }) => {
+    await page.goto("/admin/monitoring");
+    await expect(page.getByRole("heading", { level: 1, name: "Monitoring" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Recent incidents" })).toBeVisible();
+    await expect(page.getByText("E2E open incident").first()).toBeVisible();
+    const card = page.getByRole("link", { name: E2E_ROWS.product.name, exact: true });
+    await expect(card).toHaveAttribute("href", `/admin/monitoring/${E2E_ROWS.product.id}`);
+    await expectNoErrorBoundary(page);
+  });
+
+  test("a Product page shows its Monitors, expanded when down, and its incident history", async ({ page }) => {
+    await page.goto(`/admin/monitoring/${E2E_ROWS.product.id}`);
+    await expect(page.getByRole("heading", { level: 1, name: E2E_ROWS.product.name })).toBeVisible();
+    // A Down Monitor opens on load: its details are visible without a click.
+    const row = page.locator("details").filter({ hasText: E2E_ROWS.product.monitorName }).first();
+    await expect(row).toHaveAttribute("open", "");
+    await expect(row.getByText("Uptime 30d")).toBeVisible();
+    const history = page.getByRole("region", { name: "Incident history" });
+    await expect(history.getByText("E2E open incident")).toBeVisible();
+    await expect(history.getByText("E2E closed incident")).toBeVisible();
+    // A plain-http target is never framed.
+    await expect(page.locator("iframe")).toHaveCount(0);
+    await expectNoErrorBoundary(page);
+  });
+
+  test("an unknown Product id is not found", async ({ page }) => {
+    await expectAdminNotFound(page, "/admin/monitoring/does-not-exist");
+  });
+
+  test("only monitoring pages may frame other https sites", async ({ page }) => {
+    const frameSrc = async (path: string) => {
+      const response = await page.request.get(path);
+      const csp = response.headers()["content-security-policy"] ?? "";
+      return csp.split(";").map((part) => part.trim()).find((part) => part.startsWith("frame-src")) ?? "";
+    };
+    expect(await frameSrc(`/admin/monitoring/${E2E_ROWS.product.id}`)).toMatch(/\shttps:(\s|$)/);
+    expect(await frameSrc("/admin/monitoring")).toMatch(/\shttps:(\s|$)/);
+    expect(await frameSrc("/admin/users")).not.toMatch(/\shttps:(\s|$)/);
+  });
+});
+
 test.describe("editor role", () => {
   test.use({ storageState: STORAGE_STATE.editor });
 
@@ -325,5 +376,10 @@ test.describe("editor role", () => {
 
   test("emails is not found for an editor", async ({ page }) => {
     await expectAdminNotFound(page, "/admin/emails");
+  });
+
+  test("monitoring and its Product pages are not found for an editor", async ({ page }) => {
+    await expectAdminNotFound(page, "/admin/monitoring");
+    await expectAdminNotFound(page, `/admin/monitoring/${E2E_ROWS.product.id}`);
   });
 });

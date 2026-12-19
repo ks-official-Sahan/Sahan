@@ -48,12 +48,29 @@ export interface MonitorStats {
   sparkline: number[];
 }
 
+/** One Incident with the Monitor and Product it belongs to, for history lists. */
+export interface IncidentRow {
+  id: string;
+  monitorId: string;
+  monitorName: string;
+  productId: string;
+  productName: string;
+  startedAt: Date;
+  /** Null while the Incident is still open. */
+  endedAt: Date | null;
+  lastMessage: string;
+}
+
 export interface ProductWithMonitors extends ProductRecord {
   monitors: Array<MonitorRecord & MonitorStats>;
 }
 
 export interface MonitorRepo {
   listProducts(now: Date): Promise<ProductWithMonitors[]>;
+  /** One Product with its Monitors and stats, or null when it does not exist. */
+  getProduct(id: string, now: Date): Promise<ProductWithMonitors | null>;
+  /** Newest Incidents first, open or closed, optionally for one Product. */
+  listIncidents(scope: { productId?: string; take: number }): Promise<IncidentRow[]>;
   findProduct(id: string): Promise<ProductRecord | null>;
   /** Slugs in use that start with `prefix`: what a generated slug must avoid. */
   productSlugsStartingWith(prefix: string): Promise<string[]>;

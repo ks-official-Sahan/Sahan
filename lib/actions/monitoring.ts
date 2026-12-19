@@ -21,6 +21,7 @@ import { ensureUniqueSlug, isValidSlug, slugify, SLUG_MAX_LENGTH } from "@sahan-
 // (notFound on failure, never a 403), then the mutation and its audit row in one
 // transaction. Checks run through runMonitorsLocked, which takes the Redis lock.
 
+// "layout" revalidation also refreshes every Product detail page below it.
 const MONITORING_PATH = "/admin/monitoring";
 
 const productSchema = z.object({
@@ -105,7 +106,7 @@ export async function createProductAction(_previous: ActionState, formData: Form
         if (!generated || !isUniqueViolation(error) || attempt >= 2) throw error;
       }
     }
-    revalidatePath(MONITORING_PATH);
+    revalidatePath(MONITORING_PATH, "layout");
     return done("Product created.");
   } catch (error) {
     if (isUniqueViolation(error)) return fail("Some fields need attention.", { slug: "A product with this slug already exists." });
@@ -132,7 +133,7 @@ export async function updateProductAction(_previous: ActionState, formData: Form
       const after = await tx.monitors.updateProduct(id, slug ? { ...rest, slug } : rest);
       await audit({ action: "monitoring.product.updated", actor: auth.user, entityType: "Product", entityId: id, before, after, ip: null, userAgent: null }, tx);
     });
-    revalidatePath(MONITORING_PATH);
+    revalidatePath(MONITORING_PATH, "layout");
     return done("Product saved.");
   } catch (error) {
     if (isUniqueViolation(error)) return fail("Some fields need attention.", { slug: "A product with this slug already exists." });
@@ -156,7 +157,7 @@ export async function deleteProductAction(_previous: ActionState, formData: Form
       await tx.monitors.deleteProduct(id);
       await audit({ action: "monitoring.product.deleted", actor: auth.user, entityType: "Product", entityId: id, before, after: null, ip: null, userAgent: null }, tx);
     });
-    revalidatePath(MONITORING_PATH);
+    revalidatePath(MONITORING_PATH, "layout");
     return done("Product deleted.");
   } catch (error) {
     log.error("delete product failed", { error: message(error) });
@@ -225,7 +226,7 @@ export async function createMonitorAction(_previous: ActionState, formData: Form
         log.warn("first check of a new monitor failed", { error: message(error) });
       }
     }
-    revalidatePath(MONITORING_PATH);
+    revalidatePath(MONITORING_PATH, "layout");
     if (!parsed.data.enabled) return done("Monitor created. It is disabled, so it is not checked.");
     return done(checked ? "Monitor created and checked." : "Monitor created. Its first Check runs within 5 minutes.");
   } catch (error) {
@@ -263,7 +264,7 @@ export async function updateMonitorAction(_previous: ActionState, formData: Form
       { isolationLevel: "Serializable" }
     );
     if (!saved) return fail(ENABLED_CAP_MESSAGE);
-    revalidatePath(MONITORING_PATH);
+    revalidatePath(MONITORING_PATH, "layout");
     return done("Monitor saved.");
   } catch (error) {
     log.error("update monitor failed", { error: message(error) });
@@ -285,7 +286,7 @@ export async function deleteMonitorAction(_previous: ActionState, formData: Form
       await tx.monitors.deleteMonitor(id);
       await audit({ action: "monitoring.monitor.deleted", actor: auth.user, entityType: "Monitor", entityId: id, before: { ...before, config: undefined }, after: null, ip: null, userAgent: null }, tx);
     });
-    revalidatePath(MONITORING_PATH);
+    revalidatePath(MONITORING_PATH, "layout");
     return done("Monitor deleted.");
   } catch (error) {
     log.error("delete monitor failed", { error: message(error) });
@@ -299,11 +300,12 @@ export async function runChecksAction(_previous: ActionState, formData: FormData
   if (!auth.ok) notFound();
 
   const id = text(formData, "monitorId");
+  const productId = text(formData, "productId");
   try {
-    const result = await runMonitorsLocked(id ? { monitorId: id } : {}, auth.user);
-    revalidatePath(MONITORING_PATH);
+    const result = await runMonitorsLocked(id ? { monitorId: id } : productId ? { productId } : {}, auth.user);
+    revalidatePath(MONITORING_PATH, "layout");
     if ("skipped" in result) return fail("A check run is already in progress. Try again in a minute.");
-    if (result.checked === 0) return fail(id ? "This Monitor is disabled, so it was not checked." : "No enabled Monitors to check.");
+    if (result.checked === 0) return fail(id ? "This Monitor is disabled, so it was not checked." : productId ? "This Product has no enabled Monitors." : "No enabled Monitors to check.");
     const alerts = result.down + result.recovered > 0 ? ` ${result.down} went down, ${result.recovered} recovered.` : "";
     return done(`Checked ${result.checked} ${result.checked === 1 ? "Monitor" : "Monitors"}.${alerts}`);
   } catch (error) {
