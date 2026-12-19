@@ -58,3 +58,17 @@ test("contact form: field errors do not survive a reload", async ({ page }) => {
   await expect(name).not.toHaveAttribute("aria-invalid", "true");
   await expect(form.locator('[id$="-name-error"]')).toHaveCount(0);
 });
+
+test("unlock form: a HEAD request does not use up the refusal message", async ({ page }) => {
+  const { unlockPath } = adminEnv();
+  await page.goto(unlockPath);
+  const refused = await page.request.post(unlockPath, {
+    form: { secret: "not-the-secret-e2e" },
+    headers: { origin: new URL(page.url()).origin },
+    maxRedirects: 0,
+  });
+  expect(refused.status()).toBe(303);
+  await page.request.head(unlockPath);
+  await page.goto(unlockPath);
+  await expect(page.getByRole("alert")).toBeVisible();
+});

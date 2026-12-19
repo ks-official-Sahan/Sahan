@@ -178,7 +178,8 @@ async function unlockForm(request: NextRequest, path: string): Promise<NextRespo
     // Shown once: the view that shows a failure clears it, so Refresh gives a clean form.
     const failed = unlockFailure(request.cookies.get(UNLOCK_FAILED_COOKIE)?.value);
     const response = new NextResponse(unlockFormHtml({ action: path, failed, turnstile }), { status: 200, headers: unlockFormHeaders(turnstile) });
-    if (request.cookies.has(UNLOCK_FAILED_COOKIE)) response.cookies.set(UNLOCK_FAILED_COOKIE, "", { ...failedCookie, maxAge: 0 });
+    // Only a GET shows the page, so only a GET uses the message up: a HEAD (a link preview, a prefetch) leaves it for the view that follows.
+    if (request.method === "GET" && request.cookies.has(UNLOCK_FAILED_COOKIE)) response.cookies.set(UNLOCK_FAILED_COOKIE, "", { ...failedCookie, maxAge: 0 });
     return response;
   }
   // A refusal redirects back to the form (see UNLOCK_FAILED_COOKIE): the browser is left with a GET, so Refresh re-posts nothing.
@@ -251,6 +252,8 @@ async function unlockForm(request: NextRequest, path: string): Promise<NextRespo
   }
   const response = NextResponse.redirect(new URL(LOGIN_PATH, request.url), 303);
   response.cookies.set(UNLOCK_COOKIE, signUnlockCookie(Date.now(), keys), unlockCookieOptions(PRODUCTION));
+  // A refusal from an earlier attempt must not show on a later visit to the form.
+  if (request.cookies.has(UNLOCK_FAILED_COOKIE)) response.cookies.set(UNLOCK_FAILED_COOKIE, "", { ...failedCookie, maxAge: 0 });
   response.headers.set("Cache-Control", "no-store");
   response.headers.set("Referrer-Policy", "no-referrer");
   return response;
