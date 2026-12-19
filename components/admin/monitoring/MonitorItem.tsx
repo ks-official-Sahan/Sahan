@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 import IncidentList from "./IncidentList";
 import MonitorForm, { type MonitorDefaults } from "./MonitorForm";
-import { ms, pct, Sparkline, StatusBadge, summaryReset, uptimeTone, type MonitorRow } from "./shared";
+import { latencyRangeText, ms, pct, Sparkline, StatusBadge, summaryReset, uptimeTone, type MonitorRow } from "./shared";
 
 function Stat({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
@@ -38,7 +38,7 @@ export default function MonitorItem({
   now: number;
 }) {
   const checked = monitor.lastCheckedAt ? relativeTime(monitor.lastCheckedAt, now) : "Not checked yet";
-  const latencyRange = monitor.sparkline.length > 1 ? `${Math.min(...monitor.sparkline)}–${Math.max(...monitor.sparkline)} ms` : "No data";
+  const latencyRange = latencyRangeText(monitor.sparkline);
 
   return (
     <li className="rounded-xl border border-border bg-card transition-colors duration-150 has-[>details[open]]:border-foreground/20">
@@ -116,7 +116,7 @@ export default function MonitorItem({
           <div>
             <h4 className="text-xs font-medium text-muted-foreground">Recent incidents</h4>
             <div className="mt-3">
-              <IncidentList incidents={incidents} now={now} empty="No recent incidents." />
+              <IncidentList incidents={incidents} now={now} empty="None among this Product\u2019s last 50 incidents." />
             </div>
           </div>
 

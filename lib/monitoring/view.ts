@@ -13,7 +13,7 @@ export function getProductWithStats(id: string, now: Date): Promise<ProductWithM
   return repos.monitors.getProduct(id, now);
 }
 
-/** Newest Incidents first, across every Product or for one. */
+/** Ongoing Incidents first, then the most recently resolved; across every Product or for one. */
 export function listRecentIncidents(take: number, productId?: string): Promise<IncidentRow[]> {
   return repos.monitors.listIncidents({ productId, take });
 }

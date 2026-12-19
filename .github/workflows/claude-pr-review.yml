@@ -217,6 +217,9 @@ jobs:
         uses: anthropics/claude-code-action@cfc3eb22bfed5c26ef66e3223c982af27e4524de # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # The "Continue with the unfinished batches" step re-dispatches this workflow with GITHUB_TOKEN,
+          # so that run's actor is github-actions[bot]; the action refuses bot actors unless listed here.
+          allowed_bots: "github-actions"
           # Read-only token: the batch posts nothing; the summarize job posts the one review.
           github_token: ${{ github.token }}
           prompt: |

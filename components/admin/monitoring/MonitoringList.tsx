@@ -12,7 +12,7 @@ import { fleetSummary, previewUrl, productFigures, productHealth } from "@/lib/m
 import { cn } from "@/lib/utils";
 
 import IncidentList from "./IncidentList";
-import { HealthBadge, ms, pct, ProductForm, Sparkline, STATUS, summaryReset, uptimeTone } from "./shared";
+import { HealthBadge, latencyRangeText, ms, pct, ProductForm, Sparkline, STATUS, summaryReset, uptimeTone } from "./shared";
 import { SiteThumbnail } from "./SitePreview";
 
 type Works = Array<{ id: string; title: string }>;
@@ -80,7 +80,7 @@ function ProductCard({ product, now }: { product: ProductWithMonitors; now: numb
             </ul>
             {/* mt-auto pins the figures to the card foot even when there is no trend yet. */}
             <div className="mt-auto">
-              <Sparkline values={trend} className="h-8 w-full" />
+              <Sparkline values={trend} className="h-8 w-full" label={`Latency over the last 24 hours: ${latencyRangeText(trend)}`} />
             </div>
             <dl className="grid grid-cols-3 gap-3 text-sm tabular-nums">
               <div>
@@ -175,7 +175,7 @@ export function MonitoringList({ products, incidents, works, canWrite, now }: { 
           <h2 id="incidents-heading" className="text-lg font-semibold tracking-tight">
             Recent incidents
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">Across every Product, newest first. Kept for 90 days.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Across every Product. Ongoing first, then the most recently resolved. Kept for 90 days.</p>
           <div className="mt-5">
             <IncidentList incidents={incidents} now={now} showProduct empty="No incidents in the last 90 days." />
           </div>

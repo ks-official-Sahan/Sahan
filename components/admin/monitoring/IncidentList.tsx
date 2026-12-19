@@ -5,7 +5,7 @@ import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { formatDuration } from "@/lib/monitoring/summary";
 import { cn } from "@/lib/utils";
 
-/** Incidents newest first. Open ones say so in words and red; resolved ones show how long they lasted. */
+/** Incidents, ongoing first. Open ones say so in words and red; resolved ones show how long they lasted. */
 export default function IncidentList({ incidents, now, showProduct = false, empty }: { incidents: IncidentRow[]; now: number; showProduct?: boolean; empty: string }) {
   if (incidents.length === 0) return <p className="py-6 text-center text-sm text-muted-foreground">{empty}</p>;
   return (

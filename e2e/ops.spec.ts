@@ -355,6 +355,19 @@ test.describe("monitoring pages", () => {
     expect(await frameSrc("/admin/monitoring")).toMatch(/\shttps:(\s|$)/);
     expect(await frameSrc("/admin/users")).not.toMatch(/\shttps:(\s|$)/);
   });
+
+  test("a sidebar visit across the CSP boundary loads a fresh document each way", async ({ page }) => {
+    // A soft navigation keeps the document's CSP, so the guard turns a crossing into a full load.
+    // Mid-reload the old document's context is gone; read nothing then and let the poll retry.
+    const documentUrl = () => page.evaluate(() => (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).name).catch(() => "");
+    await page.goto("/admin/users");
+    await page.getByRole("navigation").getByRole("link", { name: "Monitoring" }).first().click();
+    await expect(page).toHaveURL(/\/admin\/monitoring$/);
+    await expect.poll(documentUrl).toMatch(/\/admin\/monitoring$/);
+    await page.getByRole("navigation").getByRole("link", { name: "Users" }).first().click();
+    await expect(page).toHaveURL(/\/admin\/users$/);
+    await expect.poll(documentUrl).toMatch(/\/admin\/users$/);
+  });
 });
 
 test.describe("editor role", () => {

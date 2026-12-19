@@ -46,13 +46,22 @@ export function HealthBadge({ health }: { health: Health }) {
 }
 
 /** Latency line for the last 24 hours. Decorative: the same range is always given as text nearby. */
-export function Sparkline({ values, className }: { values: number[]; className?: string }) {
+/** Hourly latency buckets as text: "No data", one value, or the min–max range. */
+export function latencyRangeText(values: number[]): string {
+  if (values.length === 0) return "No data";
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  return low === high ? `${low} ms` : `${low}–${high} ms`;
+}
+
+/** Decorative unless `label` is given: callers without the same figures in text nearby pass one. */
+export function Sparkline({ values, className, label }: { values: number[]; className?: string; label?: string }) {
   if (values.length < 2) return null;
   const max = Math.max(...values, 1);
   const step = 120 / (values.length - 1);
   const points = values.map((v, i) => `${(i * step).toFixed(1)},${(26 - (v / max) * 22).toFixed(1)}`).join(" ");
   return (
-    <svg aria-hidden="true" viewBox="0 0 120 28" preserveAspectRatio="none" className={cn("h-7 w-28 text-foreground/60", className)}>
+    <svg {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })} viewBox="0 0 120 28" preserveAspectRatio="none" className={cn("h-7 w-28 text-foreground/60", className)}>
       <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );

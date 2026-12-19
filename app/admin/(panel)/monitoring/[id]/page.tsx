@@ -132,7 +132,7 @@ async function ProductPageContent({ params }: { params: Promise<{ id: string }> 
         <h2 id="history-heading" className="text-lg font-semibold tracking-tight">
           Incident history
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">Newest first. Kept for 90 days.</p>
+        <p className="mt-1 text-sm text-muted-foreground">The last 50. Ongoing first, then the most recently resolved. Kept for 90 days.</p>
         <div className="mt-5">
           <IncidentList incidents={incidents} now={now} empty="No incidents in the last 90 days." />
         </div>
