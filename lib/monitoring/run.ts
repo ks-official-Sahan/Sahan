@@ -21,8 +21,13 @@ export function canEnableMonitor(state: { enabledCount: number; wasEnabled: bool
   return state.enabledCount < MAX_ENABLED_MONITORS;
 }
 
-/** Alert emails of one pass share the 60 s route with the Checks (up to 10 s each), so each gets 20 s. */
-export const ALERT_BUDGET_MS = 20_000;
+/**
+ * Time all alert emails of one pass share. 40 Monitors at 8 at a time, up to 10 s each,
+ * can take 50 s of the 60 s route, so the emails get what is left with a margin.
+ */
+export const ALERT_BUDGET_MS = 8_000;
+/** Alert emails in flight at once: a burst of 40 would run into the email provider's rate limit. */
+const ALERT_CONCURRENCY = 4;
 
 export interface RunScope {
   monitorId?: string;
@@ -55,7 +60,7 @@ export interface RunDeps {
   notify: (alert: Alert) => Promise<void>;
   now: () => Date;
   onError?: (error: unknown) => void;
-  /** How long one alert email may take before the pass stops waiting for it. Tests pass a short one. */
+  /** How long the pass waits for all its alert emails. Tests pass a short one. */
   alertBudgetMs?: number;
 }
 
@@ -154,9 +159,10 @@ export async function runMonitors(scope: RunScope, deps: RunDeps): Promise<RunSu
   }
 
   // Email is best effort: a failed or slow send never fails the run or rolls back the state.
-  // All alerts go out together; the async wrapper turns a synchronous throw into a rejection.
-  const budgetMs = deps.alertBudgetMs ?? ALERT_BUDGET_MS;
-  const sent = await Promise.allSettled(alerts.map(async (alert) => withinBudget(deps.notify(alert), budgetMs)));
-  for (const outcome of sent) if (outcome.status === "rejected") deps.onError?.(outcome.reason);
+  // A few at a time against one shared deadline; the async wrapper turns a synchronous throw into a rejection.
+  const deadline = Date.now() + (deps.alertBudgetMs ?? ALERT_BUDGET_MS);
+  await mapLimit(alerts, ALERT_CONCURRENCY, (alert) =>
+    withinBudget((async () => deps.notify(alert))(), Math.max(0, deadline - Date.now())).catch((error: unknown) => deps.onError?.(error))
+  );
   return summary;
 }

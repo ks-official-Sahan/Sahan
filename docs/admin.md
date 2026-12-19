@@ -436,7 +436,8 @@ change sends one email to `RESEND_RECIPIENT_EMAILS`.
 
 At most 40 Monitors can be enabled at once: a run checks 8 at a time, each up
 to 10 seconds, inside a 60-second route. Alert emails of one run are sent
-together, each with a 20-second budget.
+four at a time and share an 8-second budget; one that fails or runs out of
+time is logged and does not hold up the others.
 
 - **TCP is a connect test, not a ping.** Serverless hosting cannot send ICMP,
   so a TCP Monitor reports whether the port accepts a connection.
