@@ -53,6 +53,7 @@ const ADMIN_ROUTES = [
   `/admin/emails/${E2E_ROWS.email.id}`,
   `/admin/leads/${E2E_ROWS.lead.id}`,
   `/admin/media/${E2E_ROWS.media.id}`,
+  `/admin/monitoring/${E2E_ROWS.product.id}`,
 ] as const;
 
 // Pages only the developer role renders (SUPER_ADMIN may never hold these permissions),

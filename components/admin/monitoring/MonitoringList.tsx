@@ -1,263 +1,186 @@
-import ActionForm, { ConfirmSubmitButton, Field, SubmitButton } from "@/components/admin/ui/ActionForm";
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+import Icon from "@/components/icons/Icon";
+import ActionForm, { SubmitButton } from "@/components/admin/ui/ActionForm";
 import EmptyState from "@/components/admin/ui/EmptyState";
-import { badgeClass, badgeDangerClass, badgeSuccessClass, badgeWarningClass, buttonVariants, cardClass, fieldClass, textareaClass } from "@/components/admin/ui/styles";
-import { createProductAction, deleteMonitorAction, deleteProductAction, runChecksAction, createMonitorAction, updateMonitorAction, updateProductAction } from "@/lib/actions/monitoring";
-import type { MonitorRecord, MonitorStats, ProductWithMonitors } from "@/lib/data/monitoring";
-import { formatDateTime } from "@/lib/admin/format";
+import { buttonVariants, cardClass } from "@/components/admin/ui/styles";
+import { createProductAction, runChecksAction } from "@/lib/actions/monitoring";
+import type { IncidentRow, ProductWithMonitors } from "@/lib/data/monitoring";
+import { relativeTime } from "@/lib/admin/format";
+import { fleetSummary, previewUrl, productFigures, productHealth } from "@/lib/monitoring/summary";
 import { cn } from "@/lib/utils";
 
-import MonitorForm, { type MonitorDefaults } from "./MonitorForm";
+import IncidentList from "./IncidentList";
+import { HealthBadge, latencyRangeText, ms, pct, ProductForm, Sparkline, STATUS, summaryReset, uptimeTone } from "./shared";
+import { SiteThumbnail } from "./SitePreview";
 
-type MonitorRow = MonitorRecord & MonitorStats;
+type Works = Array<{ id: string; title: string }>;
 
-
-const STATUS: Record<MonitorRecord["status"], { label: string; badge: string; dot: string }> = {
-  UP: { label: "Up", badge: badgeSuccessClass, dot: "bg-success" },
-  DOWN: { label: "Down", badge: badgeDangerClass, dot: "bg-destructive" },
-  UNKNOWN: { label: "Unknown", badge: badgeWarningClass, dot: "bg-warning" },
-};
-
-const pct = (value: number | null) => (value === null ? "no data" : `${value.toFixed(2)}%`);
-const ms = (value: number | null) => (value === null ? "no data" : `${Math.round(value)} ms`);
-
-/** Inline SVG latency line for the last 24 hours. No chart library: one polyline, with a text summary for screen readers. */
-function Sparkline({ values }: { values: number[] }) {
-  if (values.length < 2) return <span className="text-xs text-muted-foreground">not enough data</span>;
-  const max = Math.max(...values, 1);
-  const step = 120 / (values.length - 1);
-  const points = values.map((v, i) => `${(i * step).toFixed(1)},${(28 - (v / max) * 26).toFixed(1)}`).join(" ");
-  const min = Math.min(...values);
-  return (
-    <svg role="img" aria-label={`Latency, last 24 hours: ${Math.round(min)} to ${Math.round(max)} ms average per hour`} width="120" height="28" viewBox="0 0 120 28" className="text-foreground">
-      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  );
-}
-
-function Status({ status }: { status: MonitorRecord["status"] }) {
-  const s = STATUS[status];
-  return (
-    <span className={s.badge}>
-      <span aria-hidden="true" className={cn("size-2 rounded-full", s.dot)} />
-      {s.label}
-    </span>
-  );
-}
-
-function monitorDefaults(m: MonitorRow): MonitorDefaults {
-  return { id: m.id, kind: m.kind, name: m.name, enabled: m.enabled, config: m.config as Record<string, unknown> };
-}
-
-function MonitorItem({ monitor, canWrite, productId }: { monitor: MonitorRow; canWrite: boolean; productId: string }) {
-  return (
-    <li className="space-y-3 rounded-md border border-border p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-medium">
-            {monitor.name} <span className={badgeClass}>{monitor.kind}</span>
-            {!monitor.enabled ? <span className={cn(badgeClass, "ml-2")}>Disabled</span> : null}
-          </p>
-          <Status status={monitor.status} />
-        </div>
-        <Sparkline values={monitor.sparkline} />
-      </div>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm s640:grid-cols-4">
-        <div>
-          <dt className="text-muted-foreground">Uptime 24h</dt>
-          <dd>{pct(monitor.uptime24h)}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Uptime 7d</dt>
-          <dd>{pct(monitor.uptime7d)}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Uptime 30d</dt>
-          <dd>{pct(monitor.uptime30d)}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Last latency</dt>
-          <dd>{ms(monitor.latencyMs)}</dd>
-        </div>
-        <div className="col-span-2 s640:col-span-4">
-          <dt className="text-muted-foreground">Last result</dt>
-          <dd className="break-words">
-            {monitor.lastMessage ?? "no checks yet"}{monitor.lastCheckedAt ? <span className="text-muted-foreground"> ({formatDateTime(monitor.lastCheckedAt)})</span> : null}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Open incidents</dt>
-          <dd>{monitor.openIncidents}</dd>
-        </div>
-      </dl>
-      {canWrite ? (
-        <div className="flex flex-wrap items-start gap-3">
-          <ActionForm action={runChecksAction} showMessage={true}>
-            <input type="hidden" name="monitorId" value={monitor.id} />
-            <SubmitButton variant="small" pendingLabel="Checking...">
-              Check now
-            </SubmitButton>
-          </ActionForm>
-          <details className="w-full">
-            <summary className={cn(buttonVariants.small, "cursor-pointer")}>Edit {monitor.name}</summary>
-            <div className="mt-3">
-              <MonitorForm productId={productId} defaults={monitorDefaults(monitor)} action={updateMonitorAction} submitLabel="Save monitor" />
-            </div>
-          </details>
-          <ActionForm action={deleteMonitorAction} removesItself>
-            <input type="hidden" name="id" value={monitor.id} />
-            <ConfirmSubmitButton variant="smallDanger" confirmMessage={`Delete the Monitor "${monitor.name}" and its history?`} pendingLabel="Deleting...">
-              Delete
-            </ConfirmSubmitButton>
-          </ActionForm>
-        </div>
-      ) : null}
-    </li>
-  );
-}
-
-/** Page header actions: run every check (the one primary, only once there is something to run) and add a Product. */
-export function MonitoringActions({
-  products,
-  works,
-  canWrite,
-}: {
-  products: ProductWithMonitors[];
-  works: Array<{ id: string; title: string }>;
-  canWrite: boolean;
-}) {
+/** Page header action: run every check. The one primary, and only once there is something to run. */
+export function MonitoringActions({ products, canWrite }: { products: ProductWithMonitors[]; canWrite: boolean }) {
   if (!canWrite) return null;
   return (
-    <>
-      <ActionForm action={runChecksAction} showMessage={true}>
-        <SubmitButton variant={products.length > 0 ? "primary" : "secondary"} pendingLabel="Running...">
-          Run all checks
-        </SubmitButton>
-      </ActionForm>
-    </>
+    <ActionForm action={runChecksAction} showMessage={true}>
+      <SubmitButton variant={products.some((p) => p.monitors.length > 0) ? "primary" : "secondary"} pendingLabel="Running...">
+        Run all checks
+      </SubmitButton>
+    </ActionForm>
   );
 }
 
-export function MonitoringList({
-  products,
-  works,
-  canWrite,
-}: {
-  products: ProductWithMonitors[];
-  works: Array<{ id: string; title: string }>;
-  canWrite: boolean;
-}) {
+function Figure({ label, children, tone }: { label: string; children: ReactNode; tone?: string }) {
   return (
-    <div className="space-y-6">
-      {canWrite ? (
-        // Opens in the page flow: a floating panel here covered the product cards below it.
-        <details>
-          <summary className={cn(buttonVariants.small, "cursor-pointer")}>New product</summary>
-          <div className={cn(cardClass, "mt-3 max-w-xl")}>
-            <ProductForm action={createProductAction} works={works} submitLabel="Create product" />
-          </div>
-        </details>
-      ) : null}
-      {products.length === 0 ? <EmptyState title="No Products yet" description="Add a Product, then give it Monitors." /> : null}
-
-      {products.map((product) => (
-        <section key={product.id} aria-labelledby={`product-${product.id}`} className={cn(cardClass, "space-y-4")}>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 id={`product-${product.id}`} className="text-lg font-semibold">
-                {product.name}
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                {product.slug}
-                {product.workId ? ` · linked to a Work` : ""}
-              </p>
-              {product.notes ? <p className="mt-1 text-sm text-muted-foreground">{product.notes}</p> : null}
-            </div>
-            {canWrite ? (
-              <div className="flex flex-wrap gap-2">
-                <details>
-                  <summary className={cn(buttonVariants.small, "cursor-pointer")}>Edit product</summary>
-                  <div className="mt-3 w-[min(100vw-3rem,28rem)]">
-                    <ProductForm action={updateProductAction} works={works} product={product} submitLabel="Save product" />
-                  </div>
-                </details>
-                <ActionForm action={deleteProductAction} removesItself>
-                  <input type="hidden" name="id" value={product.id} />
-                  <ConfirmSubmitButton variant="smallDanger" confirmMessage={`Delete "${product.name}" and all its Monitors and history?`} pendingLabel="Deleting...">
-                    Delete product
-                  </ConfirmSubmitButton>
-                </ActionForm>
-              </div>
-            ) : null}
-          </div>
-
-          {product.monitors.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No Monitors yet.</p>
-          ) : (
-            <ul className="space-y-3">
-              {product.monitors.map((monitor) => (
-                <MonitorItem key={monitor.id} monitor={monitor} canWrite={canWrite} productId={product.id} />
-              ))}
-            </ul>
-          )}
-
-          {canWrite ? (
-            <details>
-              <summary className={cn(buttonVariants.small, "cursor-pointer")}>Add monitor</summary>
-              <div className="mt-3">
-                <MonitorForm productId={product.id} action={createMonitorAction} submitLabel="Add monitor" />
-              </div>
-            </details>
-          ) : null}
-        </section>
-      ))}
+    <div className="min-w-0 px-5 py-4">
+      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+      <dd className={cn("mt-1.5 text-2xl font-light tabular-nums tracking-tight", tone)}>{children}</dd>
     </div>
   );
 }
 
-function ProductForm({
-  action,
-  works,
-  product,
-  submitLabel,
-}: {
-  action: typeof createProductAction;
-  works: Array<{ id: string; title: string }>;
-  product?: ProductWithMonitors;
-  submitLabel: string;
-}) {
-  const workIdKey = `work-${product?.id ?? "new"}`;
+/** One Product as a card: a live thumbnail of its site, its roll-up health and brief figures. The whole card opens the Product page. */
+function ProductCard({ product, now }: { product: ProductWithMonitors; now: number }) {
+  const figures = productFigures(product.monitors);
+  const health = productHealth(product.monitors);
+  const url = product.monitors.map(previewUrl).find(Boolean) ?? null;
+  // The trend shown is the least healthy enabled Monitor's: the same one the Uptime figure reports.
+  const trend = product.monitors.filter((m) => m.enabled).sort((a, b) => (a.uptime24h ?? 101) - (b.uptime24h ?? 101))[0]?.sparkline ?? [];
+
   return (
-    <ActionForm action={action} className="grid gap-4" closeOnSuccess>
-      {product ? <input type="hidden" name="id" value={product.id} /> : null}
-      <Field label="Name" name="name" defaultValue={product?.name ?? ""} maxLength={100} required />
-      <Field
-        label="Slug"
-        name="slug"
-        defaultValue={product?.slug ?? ""}
-        hint={product ? "Lowercase letters, numbers and hyphens. Leave empty to keep the current one." : "Lowercase letters, numbers and hyphens. Leave empty to make one from the name."}
-      />
-      <div>
-        <label htmlFor={workIdKey} className="text-sm font-medium">
-          Linked Work (optional)
-        </label>
-        <select id={workIdKey} name="workId" defaultValue={product?.workId ?? ""} className={cn(fieldClass, "mt-1.5")}>
-          <option value="">None</option>
-          {works.map((work) => (
-            <option key={work.id} value={work.id}>
-              {work.title}
-            </option>
-          ))}
-        </select>
+    <li className="group/card relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-[border-color,transform] duration-150 ease-[var(--ease-out)] hover:border-foreground/25 motion-safe:has-[a:active]:scale-[0.985]">
+      {url ? (
+        <SiteThumbnail url={url} />
+      ) : (
+        <div aria-hidden="true" className="grid aspect-[16/10] place-items-center bg-muted text-muted-foreground">
+          <Icon lucideIconName="Monitor" className="size-6" />
+        </div>
+      )}
+      <div className="flex flex-1 flex-col gap-4 border-t border-border p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="truncate text-base font-semibold tracking-tight">
+              {/* Stretched link: the card is one target, and its name is the link text. */}
+              <Link href={`/admin/monitoring/${product.id}`} className="rounded-sm after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
+                {product.name}
+              </Link>
+            </h3>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">{url ? new URL(url).host : product.slug}</p>
+          </div>
+          <HealthBadge health={health} />
+        </div>
+
+        {product.monitors.length > 0 ? (
+          <>
+            <ul aria-label="Monitors" className="flex flex-wrap gap-1.5">
+              {product.monitors.map((m) => (
+                <li key={m.id} title={`${m.name}: ${STATUS[m.status].label}${m.enabled ? "" : " (paused)"}`} className={cn("h-1.5 w-6 rounded-full", m.enabled ? STATUS[m.status].dot : "bg-muted-foreground/30")}>
+                  <span className="sr-only">{`${m.name}: ${STATUS[m.status].label}${m.enabled ? "" : ", paused"}`}</span>
+                </li>
+              ))}
+            </ul>
+            {/* mt-auto pins the figures to the card foot even when there is no trend yet. */}
+            <div className="mt-auto">
+              <Sparkline values={trend} className="h-8 w-full" label={`Latency over the last 24 hours: ${latencyRangeText(trend)}`} />
+            </div>
+            <dl className="grid grid-cols-3 gap-3 text-sm tabular-nums">
+              <div>
+                <dt className="text-xs text-muted-foreground">Up</dt>
+                <dd className="mt-0.5 font-medium">
+                  {figures.up}/{figures.total}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Uptime 24h</dt>
+                <dd className={cn("mt-0.5 font-medium", uptimeTone(figures.worstUptime24h))}>{pct(figures.worstUptime24h)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Latency</dt>
+                <dd className="mt-0.5 font-medium">{ms(figures.meanLatencyMs)}</dd>
+              </div>
+            </dl>
+            <p className="text-xs text-muted-foreground">
+              {figures.openIncidents > 0 ? <span className="font-semibold text-destructive">{figures.openIncidents} open {figures.openIncidents === 1 ? "incident" : "incidents"} · </span> : null}
+              {figures.lastCheckedAt ? `Checked ${relativeTime(figures.lastCheckedAt, now)}` : "Not checked yet"}
+            </p>
+          </>
+        ) : (
+          <p className="mt-auto text-sm text-muted-foreground">No Monitors yet. Open to add one.</p>
+        )}
       </div>
-      <div>
-        <label htmlFor={`notes-${product?.id ?? "new"}`} className="text-sm font-medium">
-          Notes (optional)
-        </label>
-        <textarea id={`notes-${product?.id ?? "new"}`} name="notes" defaultValue={product?.notes ?? ""} className={cn(textareaClass, "mt-1.5")} maxLength={2000} />
-      </div>
-      <div>
-        <SubmitButton variant="secondary" pendingLabel="Saving...">{submitLabel}</SubmitButton>
-      </div>
-    </ActionForm>
+    </li>
+  );
+}
+
+export function MonitoringList({ products, incidents, works, canWrite, now }: { products: ProductWithMonitors[]; incidents: IncidentRow[]; works: Works; canWrite: boolean; now: number }) {
+  const fleet = fleetSummary(products);
+  // Worst first: a Product with a Down Monitor is the one to look at.
+  const rank = { down: 0, unknown: 1, up: 2, empty: 3 } as const;
+  const sorted = products
+    .map((product) => ({ product, rank: rank[productHealth(product.monitors).state] }))
+    .sort((a, b) => a.rank - b.rank || a.product.name.localeCompare(b.product.name))
+    .map(({ product }) => product);
+
+  return (
+    <div className="space-y-8">
+      {fleet.monitors > 0 ? (
+        <dl className={cn(cardClass, "grid grid-cols-2 divide-border overflow-hidden p-0 s640:grid-cols-3 lg:grid-cols-5 lg:divide-x [&>*]:border-border max-lg:[&>*]:border-b")}>
+          <Figure label="Products">{fleet.products}</Figure>
+          <Figure label="Monitors up">
+            {fleet.up}
+            <span className="text-base text-muted-foreground">/{fleet.monitors}</span>
+          </Figure>
+          <Figure label="Down now" tone={fleet.down > 0 ? "font-normal text-destructive" : undefined}>
+            {fleet.down}
+          </Figure>
+          <Figure label="Open incidents" tone={fleet.openIncidents > 0 ? "font-normal text-destructive" : undefined}>
+            {fleet.openIncidents}
+          </Figure>
+          <Figure label="Uptime 24h (avg)" tone={uptimeTone(fleet.meanUptime24h)}>
+            {pct(fleet.meanUptime24h)}
+          </Figure>
+        </dl>
+      ) : null}
+
+      <section aria-labelledby="products-heading" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="products-heading" className="text-lg font-semibold tracking-tight">
+            Products
+          </h2>
+          {canWrite ? (
+            // Opens in the page flow: a floating panel here covered the cards below it.
+            <details className="group/new w-full s640:w-auto open:w-full">
+              <summary className={cn(buttonVariants.small, summaryReset, "ml-auto w-fit group-open/new:bg-muted")}>
+                <Icon lucideIconName="Plus" className="size-4" />
+                New product
+              </summary>
+              <div className={cn(cardClass, "ml-auto mt-3 max-w-xl")}>
+                <ProductForm action={createProductAction} works={works} submitLabel="Create product" />
+              </div>
+            </details>
+          ) : null}
+        </div>
+        {products.length === 0 ? (
+          <EmptyState title="No Products yet" description="Add a Product, then give it Monitors." />
+        ) : (
+          <ul className="grid gap-4 s640:grid-cols-2 s1280:grid-cols-3">
+            {sorted.map((product) => (
+              <ProductCard key={product.id} product={product} now={now} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {products.length > 0 ? (
+        <section aria-labelledby="incidents-heading" className={cardClass}>
+          <h2 id="incidents-heading" className="text-lg font-semibold tracking-tight">
+            Recent incidents
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">Across every Product. Ongoing first, then the most recently resolved. Kept for 90 days.</p>
+          <div className="mt-5">
+            <IncidentList incidents={incidents} now={now} showProduct empty="No incidents in the last 90 days." />
+          </div>
+        </section>
+      ) : null}
+    </div>
   );
 }

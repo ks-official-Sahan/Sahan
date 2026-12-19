@@ -24,6 +24,7 @@ export interface DashboardCan {
   chat: boolean;
   health: boolean;
   sessions: boolean;
+  monitoring: boolean;
 }
 
 export interface DashboardViewer {
@@ -44,6 +45,7 @@ export function capabilitiesOf(viewer: DashboardViewer): DashboardCan {
     chat: holds(viewer, "viewChatHistory"),
     health: holds(viewer, "viewSecurityStatus"),
     sessions: holds(viewer, "viewSessions"),
+    monitoring: holds(viewer, "monitoring:read"),
   };
 }
 
@@ -143,16 +145,17 @@ export function planDashboard(viewer: DashboardViewer): DashboardPlan {
   return { focus, can, widgets: packRows(ORDER[focus].filter((id) => ALLOWED[id](can))) };
 }
 
-export type TileId = "visitors" | "inquiries" | "unpublished" | "published" | "activity" | "security";
+export type TileId = "monitors" | "visitors" | "inquiries" | "unpublished" | "published" | "activity" | "security";
 
 const TILE_ORDER: Record<DashboardFocus, TileId[]> = {
-  operations: ["activity", "security", "inquiries", "visitors", "unpublished", "published"],
-  overview: ["visitors", "inquiries", "unpublished", "activity", "published", "security"],
-  growth: ["visitors", "inquiries", "published", "unpublished", "activity", "security"],
-  content: ["unpublished", "published", "visitors", "inquiries", "activity", "security"],
+  operations: ["monitors", "activity", "security", "inquiries", "visitors", "unpublished", "published"],
+  overview: ["visitors", "monitors", "inquiries", "unpublished", "activity", "published", "security"],
+  growth: ["visitors", "inquiries", "published", "unpublished", "monitors", "activity", "security"],
+  content: ["unpublished", "published", "visitors", "inquiries", "activity", "monitors", "security"],
 };
 
 const TILE_ALLOWED: Record<TileId, (can: DashboardCan) => boolean> = {
+  monitors: (can) => can.monitoring,
   visitors: (can) => can.analytics,
   inquiries: (can) => can.leads,
   unpublished: (can) => can.content,

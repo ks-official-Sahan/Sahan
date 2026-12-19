@@ -37,6 +37,9 @@ import {
   type WidgetSpan,
 } from "@/lib/admin/dashboard-plan";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
+import { log } from "@/lib/log";
+import { fleetSummary } from "@/lib/monitoring/summary";
+import { listProductsWithStats } from "@/lib/monitoring/view";
 import { requirePermission, type AuthUser } from "@/lib/auth/dal";
 import { authAdapter } from "@/lib/data";
 import type { DailyCounts, DashboardPostStatus } from "@/lib/data/maintenance";
@@ -213,17 +216,41 @@ async function Tiles({
   range: AnalyticsRange;
 }) {
   const wants = (id: TileId) => ids.includes(id);
-  const [days, inquiries, content, factors, site] = await Promise.all([
+  const [days, inquiries, content, factors, site, fleet] = await Promise.all([
     series.then((result) => result?.days ?? []),
     wants("inquiries") ? getNewInquiriesCount() : Promise.resolve(0),
     wants("unpublished") ? getContentCounts() : Promise.resolve({ drafts: 0, unpublished: 0 }),
     wants("security") ? authAdapter.findMfaFactors(user.id).catch(() => null) : Promise.resolve(null),
     wants("visitors") && can.analytics ? analytics : Promise.resolve(null),
+    // A monitoring read failure must not take the whole dashboard with it: the tile is skipped instead.
+    wants("monitors")
+      ? listProductsWithStats(new Date())
+          .then(fleetSummary)
+          .catch((error: unknown) => {
+            log.warn("monitoring summary unavailable on dashboard", { error: error instanceof Error ? error.message : String(error) });
+            return null;
+          })
+      : Promise.resolve(null),
   ]);
   const column = (key: SeriesKey) => days.map((day) => day[key]);
   const strongCount = factors ? (factors.totpEnabledAt ? 1 : 0) + factors.passkeys : 0;
 
   const build: Record<TileId, () => ReactNode> = {
+    monitors: () =>
+      fleet ? (
+        <StatTile
+          href="/admin/monitoring"
+          label="Monitors down"
+          value={fleet.down}
+          tone="attention"
+          icon={<Icon name={fleet.down > 0 ? "triangle-alert" : "wifi"} className="size-4" />}
+          caption={
+            fleet.monitors === 0
+              ? "no Monitors yet"
+              : `${fleet.up} of ${fleet.monitors} up · ${fleet.openIncidents} open ${fleet.openIncidents === 1 ? "incident" : "incidents"}`
+          }
+        />
+      ) : null,
     visitors: () => (
       <StatTile
         href="#analytics"
@@ -298,9 +325,10 @@ async function Tiles({
 
   return (
     <RevealGroup className="grid gap-4 s640:grid-cols-2 [@media(min-width:1280px)]:grid-cols-4">
-      {ids.map((id) => (
-        <RevealItem key={id}>{build[id]()}</RevealItem>
-      ))}
+      {ids.map((id) => {
+        const tile = build[id]();
+        return tile ? <RevealItem key={id}>{tile}</RevealItem> : null;
+      })}
     </RevealGroup>
   );
 }

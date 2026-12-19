@@ -43,6 +43,11 @@ test("permissions decide what is shown: an editor never sees analytics, leads, h
   assert.deepEqual(tilesFor(editor), ["unpublished", "published", "security"]);
 });
 
+test("the Monitors tile follows monitoring:read", () => {
+  assert.equal(tilesFor(planDashboard(viewer("SUPPORT", ["viewDashboard", "viewSessions", "monitoring:read"])))[0], "monitors");
+  assert.equal(tilesFor(planDashboard(viewer("SUPPORT", ["viewDashboard", "viewSessions"]))).includes("monitors"), false);
+});
+
 test("a custom role takes the focus its permissions suggest", () => {
   assert.equal(planDashboard(viewer("SUPPORT", ["viewDashboard", "viewSessions"])).focus, "operations");
   assert.equal(planDashboard(viewer("MARKETING", ["viewDashboard", "viewAnalytics"])).focus, "growth");

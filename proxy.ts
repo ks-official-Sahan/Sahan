@@ -15,6 +15,7 @@ import {
 import { buildCsp, clientIp, generateNonce, isAllowedOrigin, isScannerPath, parseOriginList, shouldBlockAdminByAllowlist, UNKNOWN_IP } from "@sahan-sac/auth-kit/security";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { cspRegion } from "@/lib/admin/csp-region";
 import { KNOWN_BROWSER_COOKIE, UNLOCK_COOKIE } from "@/lib/admin/login-unlock";
 import {
   UNLOCK_FAILED_COOKIE,
@@ -111,7 +112,9 @@ function maintenancePage(notice: MaintenanceNotice | null, now: number): NextRes
 /** Nonce CSP for one admin request; Next reads the nonce from the request header. */
 function withCsp(request: NextRequest): NextResponse {
   const nonce = generateNonce();
-  const csp = buildCsp({ nonce, dev: !PRODUCTION, imgHosts: authKit.csp.imgHosts, connectHosts: authKit.csp.connectHosts, frameHosts: authKit.csp.frameHosts, allowInlineStyles: authKit.csp.allowInlineStyles });
+  // Monitoring pages frame each Product's live site (sandboxed, https only); every other admin page keeps the short list.
+  const frameHosts = cspRegion(request.nextUrl.pathname) === "monitoring" ? [...authKit.csp.frameHosts, "https:"] : authKit.csp.frameHosts;
+  const csp = buildCsp({ nonce, dev: !PRODUCTION, imgHosts: authKit.csp.imgHosts, connectHosts: authKit.csp.connectHosts, frameHosts, allowInlineStyles: authKit.csp.allowInlineStyles });
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   headers.set("content-security-policy", csp);

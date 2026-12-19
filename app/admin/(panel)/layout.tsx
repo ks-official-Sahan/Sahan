@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { SIDEBAR_COOKIE } from "@/components/admin/shell/sidebar-cookie";
 import PanelLoading from "./loading";
 import AdminShell from "@/components/admin/shell/AdminShell";
+import CspRegionGuard from "@/components/admin/shell/CspRegionGuard";
 import { requireUser } from "@/lib/auth/dal";
 
 // The admin has its own title template and is never indexed. The user is read
@@ -69,6 +70,7 @@ async function Panel({
       user={{ name: user.name, email: user.email, role: user.role }}
       collapsed={collapsed}
     >
+      <CspRegionGuard />
       {/* The same boundary loading.tsx gives each page, stated here so instant
           validation sees it on every panel route. */}
       <Suspense fallback={<PanelLoading variant="title" />}>{children}</Suspense>

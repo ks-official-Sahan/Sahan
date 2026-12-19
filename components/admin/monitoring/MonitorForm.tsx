@@ -131,7 +131,7 @@ export default function MonitorForm({
       ) : null}
 
       <label className="flex items-center gap-2 text-sm s640:col-span-2">
-        <input type="checkbox" name="enabled" defaultChecked={defaults?.enabled ?? true} className="size-4 rounded border-input" />
+        <input type="checkbox" name="enabled" defaultChecked={defaults?.enabled ?? true} className="size-6 rounded border-input s640:size-4" />
         Enabled
       </label>
       <div className="s640:col-span-2">

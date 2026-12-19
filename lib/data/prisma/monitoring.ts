@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 
 import type {
+  IncidentRow,
   MonitorRecord,
   MonitorRepo,
   MonitorStats,
@@ -30,23 +31,52 @@ function emptyStats(): MonitorStats {
   return { uptime24h: null, uptime7d: null, uptime30d: null, latencyMs: null, lastMessage: null, lastOk: null, openIncidents: 0, sparkline: [] };
 }
 
+/** Products matching `where`, each Monitor joined with its stats. One stats pass for every Monitor: no per-row queries. */
+async function productsWithStats(client: DbClient, where: { id?: string }, now: Date): Promise<ProductWithMonitors[]> {
+  const products = await client.product.findMany({
+    where,
+    orderBy: { name: "asc" },
+    select: { ...PRODUCT, monitors: { orderBy: { createdAt: "asc" }, select: MONITOR } },
+  });
+  const ids = products.flatMap((product) => product.monitors.map((monitor) => monitor.id));
+  const stats = await statsFor(client, ids, now);
+
+  return products.map((product): ProductWithMonitors => ({
+    ...product,
+    monitors: product.monitors.map((monitor) => ({
+      ...(monitor as MonitorRecord),
+      ...(stats.get(monitor.id) ?? emptyStats()),
+    })),
+  }));
+}
+
 export function monitorRepo(client: DbClient): MonitorRepo {
   return {
-    async listProducts(now) {
-      const products = await client.product.findMany({
-        orderBy: { name: "asc" },
-        select: { ...PRODUCT, monitors: { orderBy: { createdAt: "asc" }, select: MONITOR } },
+    listProducts(now) {
+      return productsWithStats(client, {}, now);
+    },
+    async getProduct(id, now) {
+      const [product] = await productsWithStats(client, { id }, now);
+      return product ?? null;
+    },
+    async listIncidents({ productId, take }) {
+      const scope = productId ? { monitor: { productId } } : {};
+      const select = {
+        id: true,
+        monitorId: true,
+        startedAt: true,
+        endedAt: true,
+        lastMessage: true,
+        monitor: { select: { name: true, product: { select: { id: true, name: true } } } },
+      } as const;
+      // One statement (one snapshot): ongoing Incidents lead however old (endedAt null sorts first), then the most recently resolved.
+      const rows = await client.monitorIncident.findMany({
+        where: scope,
+        orderBy: [{ endedAt: { sort: "desc", nulls: "first" } }, { startedAt: "desc" }],
+        take,
+        select,
       });
-      const ids = products.flatMap((product) => product.monitors.map((monitor) => monitor.id));
-      const stats = await statsFor(client, ids, now);
-
-      return products.map((product): ProductWithMonitors => ({
-        ...product,
-        monitors: product.monitors.map((monitor) => ({
-          ...(monitor as MonitorRecord),
-          ...(stats.get(monitor.id) ?? emptyStats()),
-        })),
-      }));
+      return rows.map(({ monitor, ...row }): IncidentRow => ({ ...row, monitorName: monitor.name, productId: monitor.product.id, productName: monitor.product.name }));
     },
     findProduct(id) {
       return client.product.findUnique({ where: { id }, select: PRODUCT });
