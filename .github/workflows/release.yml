@@ -57,27 +57,29 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
+          # Node 24 ships npm 11.19, which is new enough for Trusted Publishing
+          # (11.5). Do not upgrade npm here: pnpm 9 hands npm its own
+          # --no-git-checks flag, and npm 12 refuses unknown flags, which failed
+          # every publish. Revisit when pnpm in this workflow is upgraded.
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
           cache: "pnpm"
           cache-dependency-path: pnpm-lock.yaml
-
-      # Trusted Publishing needs npm 11.5 or newer.
-      - name: Update npm
-        run: npm install -g npm@latest
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Version packages
         run: |
-          pnpm changeset version
-          # Keep the lockfile in step with any bumped workspace versions.
-          pnpm install --lockfile-only
-          if [ -z "$(git status --porcelain)" ]; then
+          # "changeset version" exits 1 when there is nothing to version, which
+          # would stop a run that only has to publish versions already on master.
+          if [ -z "$(find .changeset -name '*.md' ! -name README.md)" ]; then
             echo "No pending changesets; publishing what is on master."
             exit 0
           fi
+          pnpm changeset version
+          # Keep the lockfile in step with any bumped workspace versions.
+          pnpm install --lockfile-only
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
@@ -90,6 +92,10 @@ jobs:
 
       # No token: npm proves this run to the registry through OIDC (id-token above).
       - name: Publish
+        env:
+          # npm reports why a Trusted Publishing (OIDC) exchange was refused only
+          # at this level; without it a refusal shows as a bare E404 on PUT.
+          NPM_CONFIG_LOGLEVEL: verbose
         run: |
           pnpm changeset publish
           tags=$(git tag --points-at HEAD)
