@@ -125,6 +125,8 @@ export interface UserRepo {
   countActiveDevelopers(): Promise<number>;
   /** Every account holding `role` with its own mask flag: a handful of rows. */
   maskFlags(role: RoleName): Promise<Array<{ id: string; masked: boolean }>>;
+  /** Email addresses of the users with this role who are not disabled. */
+  activeEmailsByRole(role: RoleName): Promise<string[]>;
   /**
    * Inside withTx only: locks every DEVELOPER row until the transaction ends,
    * then counts the enabled ones, so two concurrent demotions cannot both

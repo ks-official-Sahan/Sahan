@@ -177,6 +177,10 @@ export function userRepo(client: DbClient): UserRepo {
     maskFlags(role) {
       return client.user.findMany({ where: { role }, select: { id: true, masked: true } });
     },
+    async activeEmailsByRole(role) {
+      const rows = await client.user.findMany({ where: { role, disabledAt: null }, select: { email: true } });
+      return rows.map((row) => row.email);
+    },
     async listDueForSignInLink({ sentBefore, activeSince, limit }) {
       // shortcut: no index on signInLinkSentAt; the admin team is a handful of rows read once a day. Add one past ~10k users.
       const rows = await client.user.findMany({

@@ -10,7 +10,9 @@ import { monitorAlert } from "@/lib/email/templates";
 import { getEnv } from "@/lib/env";
 import { log } from "@/lib/log";
 
+import { alertRecipients } from "./recipients";
 import { type Alert, runMonitors, type RunSummary, type Secrets } from "./run";
+import { SUPER_ROLE } from "@/lib/auth/kit-config";
 import { audit } from "@/lib/admin/audit";
 import type { AuthUser } from "@/lib/auth/dal";
 
@@ -32,6 +34,17 @@ export async function runMonitorsLocked(scope: RunScope, actor?: AuthUser): Prom
   // Redis down: run anyway. The state write is compare-and-set, so an overlap stays correct.
   const locked = await kv.set(LOCK_KEY, token, { nx: true, ttlSeconds: LOCK_SECONDS }).catch(() => true);
   if (!locked) return { skipped: true };
+  // Looked up once per run and only when there is an alert to send, not once per alert.
+  let recipients: Promise<string[]> | undefined;
+  const loadRecipients = () =>
+    (recipients ??= repos.users
+      .activeEmailsByRole(SUPER_ROLE)
+      // A failed lookup must not drop the alert for the configured addresses.
+      .catch((error: unknown) => {
+        log.warn("developer alert recipients unavailable", { error: String(error) });
+        return [] as string[];
+      })
+      .then((developers) => alertRecipients(getEnv().RESEND_RECIPIENT_EMAILS || [], developers)));
   try {
     return await runMonitors(scope, {
       repo: repos.monitors,
@@ -59,7 +72,7 @@ export async function runMonitorsLocked(scope: RunScope, actor?: AuthUser): Prom
           })
         ),
       secrets: monitoringSecrets(),
-      notify: sendAlert,
+      notify: async (alert) => sendAlert(alert, await loadRecipients()),
       now: () => new Date(),
       onError: (error) => log.warn("monitor alert email failed", { error: String(error) }),
     });
@@ -69,8 +82,8 @@ export async function runMonitorsLocked(scope: RunScope, actor?: AuthUser): Prom
   }
 }
 
-async function sendAlert(alert: Alert): Promise<void> {
-  const recipients = getEnv().RESEND_RECIPIENT_EMAILS || [];
+/** One email per alert, to the configured addresses and every active developer user. */
+async function sendAlert(alert: Alert, recipients: string[]): Promise<void> {
   if (recipients.length === 0) return;
   const template = monitorAlert({
     state: alert.transition,

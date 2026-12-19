@@ -437,7 +437,11 @@ Products and their Monitors live at `/admin/monitoring`. A Monitor checks a
 web address (HTTP), a host's TCP port, a DNS record, the latest Vercel
 production deploy, or the latest GitHub Actions run. Two failed checks in a
 row mark it DOWN and open an Incident; the next passing check closes it. Each
-change sends one email to `RESEND_RECIPIENT_EMAILS`.
+change sends one email to `RESEND_RECIPIENT_EMAILS` and to every active
+developer user, each address once.
+
+Checks run every 5 minutes. An enabled Monitor is also checked once when it is
+added. A Product's slug is optional: left empty, it is made from the name.
 
 At most 40 Monitors can be enabled at once: a run checks 8 at a time, each up
 to 10 seconds, inside a 60-second route. Alert emails of one run are sent

@@ -227,10 +227,15 @@ function ProductForm({
 }) {
   const workIdKey = `work-${product?.id ?? "new"}`;
   return (
-    <ActionForm action={action} className="grid gap-4">
+    <ActionForm action={action} className="grid gap-4" closeOnSuccess>
       {product ? <input type="hidden" name="id" value={product.id} /> : null}
       <Field label="Name" name="name" defaultValue={product?.name ?? ""} maxLength={100} required />
-      <Field label="Slug" name="slug" defaultValue={product?.slug ?? ""} hint="Lowercase letters, numbers and hyphens." required />
+      <Field
+        label="Slug"
+        name="slug"
+        defaultValue={product?.slug ?? ""}
+        hint={product ? "Lowercase letters, numbers and hyphens. Leave empty to keep the current one." : "Lowercase letters, numbers and hyphens. Leave empty to make one from the name."}
+      />
       <div>
         <label htmlFor={workIdKey} className="text-sm font-medium">
           Linked Work (optional)
