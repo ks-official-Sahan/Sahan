@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { ApiClientActions, GitHubFeedForm, PackagesForm } from "@/components/admin/api-clients/ApiClientForms";
+import UsageChart from "@/components/admin/api-clients/UsageChart";
 import CopyField from "@/components/admin/ui/CopyField";
 import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
@@ -12,6 +13,7 @@ import { auditScope, queryAudit } from "@/lib/admin/audit-query";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { parseApiClientConfig } from "@/lib/api-clients/config";
+import { usageBars } from "@/lib/api-clients/usage-chart";
 import { packageRows, repoRows } from "@/lib/api-clients/rows";
 import { repos } from "@/lib/data";
 import type { ApiUsageCounts } from "@/lib/data/api-clients";
@@ -154,31 +156,34 @@ async function ApiClientPageContent({ params }: { params: Promise<{ id: string }
         {days.length === 0 ? (
           <p className="text-sm text-muted-foreground">No requests in the last {DAYS} days.</p>
         ) : (
-          <div className={tableFrameClass}>
-            <table className={`${tableClass} s640:min-w-0`}>
-              <caption className="sr-only">Requests per day, newest first</caption>
-              <thead className="border-b border-border bg-muted/40">
-                <tr>
-                  <th scope="col" className={thClass}>Day</th>
-                  <th scope="col" className={`${thClass} text-right`}>Answered</th>
-                  <th scope="col" className={`${thClass} text-right`}>Rate limited</th>
-                  <th scope="col" className={`${thClass} text-right`}>Failed</th>
-                  <th scope="col" className={`${thClass} text-right`}>Total</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {days.map((row) => (
-                  <tr key={row.day.toISOString()}>
-                    <th scope="row" className={`${tdClass} whitespace-nowrap font-normal`}>{dayLabel(row.day)}</th>
-                    <td className={`${tdClass} text-right tabular-nums`}>{row.ok.toLocaleString("en-GB")}</td>
-                    <td className={`${tdClass} text-right tabular-nums`}>{row.limited.toLocaleString("en-GB")}</td>
-                    <td className={`${tdClass} text-right tabular-nums`}>{row.failed.toLocaleString("en-GB")}</td>
-                    <td className={`${tdClass} text-right font-medium tabular-nums`}>{total(row).toLocaleString("en-GB")}</td>
+          <>
+            <UsageChart bars={usageBars(days, since.getTime(), DAYS)} />
+            <div className={tableFrameClass}>
+              <table className={`${tableClass} s640:min-w-0`}>
+                <caption className="sr-only">Requests per day, newest first</caption>
+                <thead className="border-b border-border bg-muted/40">
+                  <tr>
+                    <th scope="col" className={thClass}>Day</th>
+                    <th scope="col" className={`${thClass} text-right`}>Answered</th>
+                    <th scope="col" className={`${thClass} text-right`}>Rate limited</th>
+                    <th scope="col" className={`${thClass} text-right`}>Failed</th>
+                    <th scope="col" className={`${thClass} text-right`}>Total</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {days.map((row) => (
+                    <tr key={row.day.toISOString()}>
+                      <th scope="row" className={`${tdClass} whitespace-nowrap font-normal`}>{dayLabel(row.day)}</th>
+                      <td className={`${tdClass} text-right tabular-nums`}>{row.ok.toLocaleString("en-GB")}</td>
+                      <td className={`${tdClass} text-right tabular-nums`}>{row.limited.toLocaleString("en-GB")}</td>
+                      <td className={`${tdClass} text-right tabular-nums`}>{row.failed.toLocaleString("en-GB")}</td>
+                      <td className={`${tdClass} text-right font-medium tabular-nums`}>{total(row).toLocaleString("en-GB")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
         <p className="text-xs text-muted-foreground">Rate limit: 30 requests a minute for each client. Answers are not stored, only counted.</p>
       </section>
