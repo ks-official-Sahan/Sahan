@@ -1,9 +1,10 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { auditSafe } from "@/lib/admin/audit";
+import { KNOWN_BROWSER_COOKIE, knownBrowserCookieOptions } from "@/lib/admin/login-unlock";
 import { retryMessage } from "@/lib/admin/rate-limited";
 import { hasValidUnlock } from "@/lib/admin/unlock-request";
 import { getOptionalUser } from "@/lib/auth/dal";
@@ -293,5 +294,7 @@ export async function signOutAction(): Promise<void> {
       entityId: user.sid,
     });
   }
+  // A deliberate sign-out hides the login page from this browser again.
+  (await cookies()).set(KNOWN_BROWSER_COOKIE, "", { ...knownBrowserCookieOptions(process.env.NODE_ENV === "production"), maxAge: 0 });
   await signOutAndRedirect("/");
 }

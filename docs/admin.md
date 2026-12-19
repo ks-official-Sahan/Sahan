@@ -77,6 +77,11 @@ at most 90) and cannot be revoked one by one: rotating
 `ADMIN_LOGIN_UNLOCK_SECRET` (or `AUTH_SECRET`) ends every link at once.
 The new-inquiry email's "Open in the admin" button is a sign-in link too.
 
+A browser that was signed in during the last 30 days is a known browser: when
+its session expires or is ended, it sees the login page with a notice saying
+so, not the 404. Signing out by hand removes that, and so does rotating
+`ADMIN_LOGIN_UNLOCK_SECRET`. Any other browser still gets the 404.
+
 **Automatic renewal.** Each account's last link time (`users.signInLinkSentAt`)
 is set when an admin emails it a link, when its owner emails or copies their
 own link on Account, and on account creation. The daily
