@@ -57,14 +57,14 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
+          # Node 24 ships npm 11.19, which is new enough for Trusted Publishing
+          # (11.5). Do not upgrade npm here: pnpm 9 hands npm its own
+          # --no-git-checks flag, and npm 12 refuses unknown flags, which failed
+          # every publish. Revisit when pnpm in this workflow is upgraded.
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
           cache: "pnpm"
           cache-dependency-path: pnpm-lock.yaml
-
-      # Trusted Publishing needs npm 11.5 or newer.
-      - name: Update npm
-        run: npm install -g npm@latest
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
