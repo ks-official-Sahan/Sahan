@@ -12,7 +12,7 @@ import { auditScope, queryAudit } from "@/lib/admin/audit-query";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { parseApiClientConfig } from "@/lib/api-clients/config";
-import { packageRows, repoRows } from "@/lib/api-clients/rows";
+import { overlapUntil, packageRows, repoRows } from "@/lib/api-clients/rows";
 import { repos } from "@/lib/data";
 import type { ApiUsageCounts } from "@/lib/data/api-clients";
 import { readGitHubSnapshot } from "@/lib/github-feed/source";
@@ -32,6 +32,7 @@ const ACTION_LABEL: Record<string, string> = {
   "apiClient.created": "Created",
   "apiClient.configured": "Configured",
   "apiClient.secret_rotated": "Secret rotated",
+  "apiClient.overlap_ended": "Overlap ended",
   "apiClient.deleted": "Revoked",
 };
 
@@ -97,7 +98,7 @@ async function ApiClientPageContent({ params }: { params: Promise<{ id: string }
           Details
         </h2>
         <CopyField className="max-w-md" label="Key id" value={client.keyId} hint="Sent by the calling site with every request. The secret is never shown again; rotate it to get a new one." />
-        <ApiClientActions id={client.id} name={client.name} />
+        <ApiClientActions id={client.id} name={client.name} overlapUntil={overlapUntil(client.previousSecretUntil, nowMs)} />
       </section>
 
       <section className="space-y-4" aria-labelledby="repos-heading">

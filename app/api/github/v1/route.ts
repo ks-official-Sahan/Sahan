@@ -7,7 +7,7 @@ import { limit } from "@/lib/cache/ratelimit";
 import { repos } from "@/lib/data";
 import type { ApiUseOutcome } from "@/lib/data/api-clients";
 import { env } from "@/lib/env";
-import { canonicalRequest, KEY_HEADER, KEY_ID_PATTERN, SIGNATURE_HEADER, verifyRequest } from "@/lib/github-feed/signing";
+import { canonicalRequest, KEY_HEADER, KEY_ID_PATTERN, SIGNATURE_HEADER, verifyWithOverlap } from "@/lib/github-feed/signing";
 import { getGitHubSnapshot } from "@/lib/github-feed/source";
 import { buildFeed } from "@/lib/github-feed/view";
 import { log } from "@/lib/log";
@@ -49,17 +49,24 @@ export const GET = timed(async function GET(request: NextRequest) {
 
   const client = await repos.apiClients.findByKeyId(keyId);
   if (!client) return unauthorized();
-  let secret: string;
+  const now = new Date();
+  const canonical = canonicalRequest(request.method, request.nextUrl.pathname, request.nextUrl.searchParams);
+  const { previousSecretCipher, previousSecretUntil } = client;
+  let verified: boolean;
   try {
-    secret = openSecret(client.secretCipher, master);
+    verified = verifyWithOverlap(
+      openSecret(client.secretCipher, master),
+      previousSecretCipher && previousSecretUntil ? { open: () => openSecret(previousSecretCipher, master), until: previousSecretUntil } : null,
+      canonical,
+      request.headers.get(SIGNATURE_HEADER),
+      now.getTime()
+    );
   } catch {
     log.error("api client secret could not be opened", { clientId: client.id });
     return unauthorized();
   }
-  const canonical = canonicalRequest(request.method, request.nextUrl.pathname, request.nextUrl.searchParams);
-  if (!verifyRequest(secret, canonical, request.headers.get(SIGNATURE_HEADER))) return unauthorized();
+  if (!verified) return unauthorized();
 
-  const now = new Date();
   // Counted after the response is sent, so the count never slows or fails a request.
   const count = (outcome: ApiUseOutcome) => after(() => repos.apiClients.recordUse(client.id, now, outcome).catch(() => undefined));
 

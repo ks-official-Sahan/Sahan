@@ -9,7 +9,7 @@ import { DEFAULT_API_CLIENT_CONFIG, parseApiClientConfig, type ApiClientConfig }
 import { invalidate } from "@/lib/cache/invalidate";
 import { TAGS } from "@/lib/cache/tags";
 import { withTx } from "@/lib/data";
-import { newApiCredentials } from "@/lib/github-feed/signing";
+import { newApiCredentials, ROTATION_OVERLAP_MS } from "@/lib/github-feed/signing";
 import { log } from "@/lib/log";
 import { githubFeedSchema, sitePackagesSchema, type GitHubFeedSetting, type PackageChoice } from "@/lib/settings/schema";
 import { getSetting, updateSetting } from "@/lib/settings/service";
@@ -83,17 +83,49 @@ async function clientAction(
   }
 }
 
+/**
+ * `mode=revoke` stops the old secret now (it has leaked); anything else keeps
+ * it valid for ROTATION_OVERLAP_MS, so the calling site keeps working until it
+ * is deployed with the new one.
+ */
 export async function rotateApiClientAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
   return clientAction(formData, async (id, actor, master) => {
+    const revoke = formData.get("mode") === "revoke";
+    const until = revoke ? null : new Date(Date.now() + ROTATION_OVERLAP_MS);
     const { secret } = newApiCredentials();
     const updated = await withTx(async (tx) => {
-      const row = await tx.apiClients.rotate(id, sealSecret(secret, master));
-      if (row) await audit({ action: "apiClient.secret_rotated", actor, entityType: "ApiClient", entityId: id }, tx);
+      const row = await tx.apiClients.rotate(id, sealSecret(secret, master), until);
+      if (row) {
+        await audit(
+          { action: "apiClient.secret_rotated", actor, entityType: "ApiClient", entityId: id, after: { oldSecretValidUntil: until ? until.toISOString() : "revoked" } },
+          tx
+        );
+      }
       return row;
     });
     if (!updated) return fail("Client not found.");
     revalidatePath(PAGE_PATH);
-    return done("New secret made. The old one stops working now: update the caller with this one.", { secret });
+    revalidatePath(`${PAGE_PATH}/${id}`);
+    return done(
+      revoke
+        ? "New secret made. The old one stops working now: update the caller with this one."
+        : "New secret made. The old one keeps working for 24 hours: update the caller with this one before then.",
+      { secret }
+    );
+  });
+}
+
+export async function endApiClientOverlapAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  return clientAction(formData, async (id, actor) => {
+    const updated = await withTx(async (tx) => {
+      const row = await tx.apiClients.endOverlap(id);
+      if (row) await audit({ action: "apiClient.overlap_ended", actor, entityType: "ApiClient", entityId: id }, tx);
+      return row;
+    });
+    if (!updated) return fail("Client not found.");
+    revalidatePath(PAGE_PATH);
+    revalidatePath(`${PAGE_PATH}/${id}`);
+    return done("The old secret no longer works.");
   });
 }
 

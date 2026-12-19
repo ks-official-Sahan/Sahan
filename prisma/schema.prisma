@@ -779,6 +779,9 @@ model ApiClient {
   name         String
   keyId        String    @unique
   secretCipher String
+  /// The rotated-out secret, sealed, valid until previousSecretUntil. Both null: no overlap.
+  previousSecretCipher String?
+  previousSecretUntil  DateTime?
   /// What this client's feed shows (lib/api-clients/config.ts). {} follows the site's choices.
   config       Json      @default("{}")
   lastUsedAt   DateTime?

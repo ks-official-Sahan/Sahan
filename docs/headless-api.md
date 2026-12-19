@@ -94,7 +94,7 @@ export function verify(secret: string, rawBody: string, header: string | null, t
 
 `GET /api/github/v1` returns the owner's GitHub profile, repositories, recent activity and contribution calendar, filtered by the choices made at `/admin/api-clients`. It is for the owner's other sites, so every request must be signed by an API client. An unsigned or wrongly signed request gets `401 {"error":"Unauthorized."}`, the same body for every reason (an unknown key answers slightly faster, since there is no secret to check; key ids are 96-bit random, so this does not help guess one). A caller without credentials should fall back to GitHub's public API.
 
-**Clients.** An admin with `manageSettings` creates a client at `/admin/api-clients`. It gets a public key id (`ak_...`) and a secret (`ask_...`), shown once. The site stores the secret encrypted with `INTERNAL_SIGNING_SECRET`. "Rotate secret" replaces it and "Revoke" deletes the client; both take effect on the next request.
+**Clients.** An admin with `manageSettings` creates a client at `/admin/api-clients`. It gets a public key id (`ak_...`) and a secret (`ask_...`), shown once. The site stores the secret encrypted with `INTERNAL_SIGNING_SECRET`. Rotating replaces it: with an overlap the old secret stays valid for 24 hours beside the new one, without one it stops on the next request. "Revoke" deletes the client, also from the next request.
 
 **Signing.** Send two headers:
 

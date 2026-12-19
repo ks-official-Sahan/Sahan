@@ -9,7 +9,7 @@ import { buttonVariants, linkClass } from "@/components/admin/ui/styles";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { requirePermission } from "@/lib/auth/dal";
 import { parseApiClientConfig } from "@/lib/api-clients/config";
-import { packageRows, repoRows } from "@/lib/api-clients/rows";
+import { overlapUntil, packageRows, repoRows } from "@/lib/api-clients/rows";
 import { repos } from "@/lib/data";
 import { env } from "@/lib/env";
 import { getGitHubSnapshot } from "@/lib/github-feed/source";
@@ -124,7 +124,7 @@ async function ApiClientsPageContent() {
                   <Link href={`/admin/api-clients/${client.id}`} className={buttonVariants.small}>
                     Configure<span className="sr-only"> {client.name}</span>
                   </Link>
-                  <ApiClientActions id={client.id} name={client.name} />
+                  <ApiClientActions id={client.id} name={client.name} overlapUntil={overlapUntil(client.previousSecretUntil, nowMs)} />
                 </div>
               </li>
             ))}

@@ -512,12 +512,12 @@ while no Product exists.
 
 ## API clients and the GitHub feed
 
-`/admin/api-clients` (needs `manageApiClients`) holds the keys your other sites use to read `/api/github/v1`. Create a client, copy its key id and secret into the calling site's server environment, and revoke it when that site no longer needs it. The secret is shown once; "Rotate secret" makes a new one and the old one stops working at once.
+`/admin/api-clients` (needs `manageApiClients`) holds the keys your other sites use to read `/api/github/v1`. Create a client, copy its key id and secret into the calling site's server environment, and revoke it when that site no longer needs it. The secret is shown once. "Rotate, keep old 24 h" makes a new one and keeps the old one working for 24 hours, so the calling site keeps working until you deploy it with the new secret; "End overlap now" stops the old one early. "Rotate and revoke old now" makes a new one and stops every older secret at once: use it when a secret has leaked. At most two secrets are ever valid: a second rotation drops the one kept by the first.
 
 Each client has its own page (**Usage and history**): its key id, requests
 today, in the last 7 days and in the last 30, split into answered, rate
 limited and failed, a per-day table, and what was done to the client (created,
-secret rotated) from the audit log. Requests are counted per UTC day in
+secret rotated, overlap ended) from the audit log. Requests are counted per UTC day in
 `api_client_usage`; answers are never stored. A request with a wrong signature
 is refused before it is tied to a client, so it is not counted.
 

@@ -1,4 +1,5 @@
 import type { PackageRow, RepoRow } from "@/components/admin/api-clients/ApiClientForms";
+import { formatDateTime } from "@/lib/admin/format";
 import type { GitHubSnapshot } from "@/lib/github-feed/types";
 import type { NpmPackage } from "@/lib/npm/view";
 import type { GitHubFeedSetting, PackageChoice } from "@/lib/settings/schema";
@@ -32,4 +33,9 @@ export function packageRows(packages: NpmPackage[], choice: PackageChoice): Pack
     shown: !hidden.has(pkg.name),
     featuredAt: featured.get(pkg.name) ?? null,
   }));
+}
+
+/** Text for "the previous secret works until…", or null once the overlap is over. */
+export function overlapUntil(until: Date | null, nowMs: number): string | null {
+  return until && until.getTime() > nowMs ? formatDateTime(until) : null;
 }

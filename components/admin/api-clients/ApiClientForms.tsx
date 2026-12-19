@@ -12,6 +12,7 @@ import {
   deleteApiClientAction,
   refreshGitHubFeedAction,
   rotateApiClientAction,
+  endApiClientOverlapAction,
   updateApiClientPackagesAction,
   updateApiClientReposAction,
   updateGitHubFeedAction,
@@ -46,22 +47,47 @@ export function CreateApiClientForm() {
   );
 }
 
-export function ApiClientActions({ id, name }: { id: string; name: string }) {
+/** `overlapUntil`: when the rotated-out secret stops working, as text; null when none is still valid. */
+export function ApiClientActions({ id, name, overlapUntil = null }: { id: string; name: string; overlapUntil?: string | null }) {
   return (
-    <div className="flex flex-wrap items-start gap-2">
-      <ActionForm action={rotateApiClientAction} showMessage={false}>
-        <Hidden id={id} />
-        <ConfirmSubmitButton variant="small" pendingLabel="Rotating..." confirmMessage={`Make a new secret for ${name}? The current one stops working at once.`}>
-          Rotate secret
-        </ConfirmSubmitButton>
-        <SecretReveal />
-      </ActionForm>
-      <ActionForm action={deleteApiClientAction} showMessage={false} removesItself>
-        <Hidden id={id} />
-        <ConfirmSubmitButton variant="smallDanger" pendingLabel="Revoking..." confirmMessage={`Revoke ${name}? Its next request is refused.`}>
-          Revoke
-        </ConfirmSubmitButton>
-      </ActionForm>
+    <div className="space-y-2">
+      {overlapUntil ? <p className="text-sm text-muted-foreground">The previous secret still works until {overlapUntil}.</p> : null}
+      <div className="flex flex-wrap items-start gap-2">
+        <ActionForm action={rotateApiClientAction} showMessage={false}>
+          <Hidden id={id} />
+          <input type="hidden" name="mode" value="overlap" />
+          <ConfirmSubmitButton
+            variant="small"
+            pendingLabel="Rotating..."
+            confirmMessage={`Make a new secret for ${name}? The current one keeps working for 24 hours${overlapUntil ? ", and the previous one stops now" : ""}.`}
+          >
+            Rotate, keep old 24 h
+          </ConfirmSubmitButton>
+          <SecretReveal />
+        </ActionForm>
+        <ActionForm action={rotateApiClientAction} showMessage={false}>
+          <Hidden id={id} />
+          <input type="hidden" name="mode" value="revoke" />
+          <ConfirmSubmitButton variant="small" pendingLabel="Rotating..." confirmMessage={`Make a new secret for ${name}? Every older secret stops working at once.`}>
+            Rotate and revoke old now
+          </ConfirmSubmitButton>
+          <SecretReveal />
+        </ActionForm>
+        {overlapUntil ? (
+          <ActionForm action={endApiClientOverlapAction}>
+            <Hidden id={id} />
+            <ConfirmSubmitButton variant="small" pendingLabel="Ending..." confirmMessage={`Stop the previous secret for ${name} now?`}>
+              End overlap now
+            </ConfirmSubmitButton>
+          </ActionForm>
+        ) : null}
+        <ActionForm action={deleteApiClientAction} showMessage={false} removesItself>
+          <Hidden id={id} />
+          <ConfirmSubmitButton variant="smallDanger" pendingLabel="Revoking..." confirmMessage={`Revoke ${name}? Its next request is refused.`}>
+            Revoke
+          </ConfirmSubmitButton>
+        </ActionForm>
+      </div>
     </div>
   );
 }
