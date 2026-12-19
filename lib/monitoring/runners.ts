@@ -2,7 +2,8 @@ import { Resolver } from "node:dns/promises";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP, Socket, type LookupFunction } from "node:net";
-import { Readable } from "node:stream";
+import { pipeline, Readable } from "node:stream";
+import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import type { DnsConfig, GithubActionsConfig, HttpConfig, TcpConfig, VercelConfig } from "./config";
 import { assertHttpUrl, resolvePublicAddresses, UnsafeTargetError } from "./ssrf";
 import { clip, type CheckResult } from "./types";
@@ -65,6 +66,14 @@ async function readCapped(response: Response, limit: number): Promise<string> {
 
 const NULL_BODY_STATUS = new Set([204, 205, 304]);
 
+// Identity is asked for, but some servers compress anyway, and a keyword check reads the body as text.
+const DECODERS: Record<string, () => NodeJS.ReadWriteStream> = {
+  gzip: createGunzip,
+  "x-gzip": createGunzip,
+  deflate: createInflate,
+  br: createBrotliDecompress,
+};
+
 /**
  * One GET that connects only to `addresses`, the ones the SSRF guard just
  * approved. `fetch` would resolve the name a second time, and a hostile DNS
@@ -78,27 +87,30 @@ export function pinnedGet(url: URL, addresses: string[], signal: AbortSignal): P
   return new Promise((resolve, reject) => {
     const request = (url.protocol === "https:" ? httpsRequest : httpRequest)(
       url,
-      { method: "GET", signal, lookup, headers: { "User-Agent": "portfolio-monitor", Accept: "*/*" } },
+      { method: "GET", signal, lookup, headers: { "User-Agent": "portfolio-monitor", Accept: "*/*", "Accept-Encoding": "identity" } },
       (incoming) => {
         const status = incoming.statusCode ?? 0;
-        const headers = new Headers();
-        for (const [name, value] of Object.entries(incoming.headers)) {
-          if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(", ") : value);
-        }
-        if (NULL_BODY_STATUS.has(status)) {
-          incoming.resume();
-          resolve(new Response(null, { status, headers }));
-          return;
-        }
         try {
-          resolve(new Response(Readable.toWeb(incoming) as ReadableStream<Uint8Array>, { status, headers }));
+          const headers = new Headers();
+          for (const [name, value] of Object.entries(incoming.headers)) {
+            if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(", ") : value);
+          }
+          if (NULL_BODY_STATUS.has(status)) {
+            incoming.resume();
+            resolve(new Response(null, { status, headers }));
+            return;
+          }
+          const decoder = DECODERS[(incoming.headers["content-encoding"] ?? "").trim().toLowerCase()];
+          const body = decoder ? (pipeline(incoming, decoder(), () => undefined) as unknown as Readable) : incoming;
+          resolve(new Response(Readable.toWeb(body) as ReadableStream<Uint8Array>, { status, headers }));
         } catch (err) {
           incoming.destroy();
           reject(err);
         }
       },
     );
-    request.once("error", reject);
+    // Same timeout error fetch gives, so the Check message does not read "ABORT_ERR".
+    request.once("error", (err) => reject(signal.aborted ? signal.reason : err));
     request.end();
   });
 }

@@ -185,11 +185,7 @@ export function createRateLimit<TRules extends Record<string, LimitRule>>(
       // outage (the owner's unlock and sign-in), so it counts per instance
       // until the shared backend answers again. Weaker than the shared count,
       // stronger than refusing everyone or admitting everyone.
-      try {
-        return { ...(await fallback.check(name, identifier, rule)), degraded: true };
-      } catch {
-        return { ok: false, remaining: 0, resetSeconds: 0, degraded: true };
-      }
+      return { ...(await fallback.check(name, identifier, rule)), degraded: true };
     }
   }
 

@@ -1,6 +1,7 @@
 import { test, describe, before, after } from "node:test";
 import { strict as assert } from "node:assert";
 import { createServer, type Server } from "node:http";
+import { gzipSync } from "node:zlib";
 import { createServer as createNetServer, Socket, type Server as NetServer, type AddressInfo } from "node:net";
 import { parseMonitorConfig } from "./config";
 import {
@@ -360,6 +361,31 @@ describe("pinnedGet", () => {
       assert.equal(response.status, 200);
       assert.equal(await response.text(), `host=rebind.invalid:${port}`);
     } finally {
+      server.close();
+    }
+  });
+});
+
+describe("pinnedGet edge cases", () => {
+  test("a server that never answers fails with the timeout error, and a gzip body is decoded", async () => {
+    const server = createServer((req, res) => {
+      if (req.url === "/gzip") {
+        res.setHeader("Content-Encoding", "gzip");
+        res.end(gzipSync("needle in here"));
+      }
+      // any other path: never answer
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    try {
+      const zipped = await pinnedGet(new URL(`http://x.invalid:${port}/gzip`), ["127.0.0.1"], AbortSignal.timeout(5000));
+      assert.equal(await zipped.text(), "needle in here");
+      await assert.rejects(
+        pinnedGet(new URL(`http://x.invalid:${port}/hang`), ["127.0.0.1"], AbortSignal.timeout(50)),
+        (err: Error) => err.name === "TimeoutError",
+      );
+    } finally {
+      server.closeAllConnections();
       server.close();
     }
   });
