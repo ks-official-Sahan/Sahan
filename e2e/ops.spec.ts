@@ -230,7 +230,9 @@ test.describe("monitoring", () => {
       .filter({ has: page.getByRole("button", { name: "Delete product" }) })
       .last();
     // A new Monitor gets its first Check on creation, and its form closes too.
-    const add = card.locator("details").filter({ has: page.getByText("Add monitor", { exact: true }) }).first();
+    // `card` is the Product's header row; the Add monitor form sits beside it in the Product's section.
+    const section = page.locator("section").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    const add = section.locator("details").filter({ has: page.getByText("Add monitor", { exact: true }) }).first();
     await add.locator("summary").click();
     await add.getByLabel("Name", { exact: true }).fill(`E2E monitor ${id}`);
     await add.getByLabel("URL", { exact: true }).fill("https://e2e-monitor.invalid/");
