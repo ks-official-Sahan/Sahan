@@ -2,6 +2,14 @@
 
 All notable changes to this package are documented in this file.
 
+## 0.15.0
+
+### Minor Changes
+
+- de42313: A fail-closed rate limit now counts in memory, per instance, when its backend errors or times out, instead of refusing every request. An outage no longer locks out the right caller (unlock, sign-in), and the ceiling still holds. Results stay `degraded: true`; callers should decide on `ok` alone.
+- f19e525: Known-browser cookie (`signKnownBrowserCookie`, `verifyKnownBrowserCookie`, `knownBrowserCookieOptions`): a browser that held a live session keeps a signed 30-day cookie that shows the hidden login page, so an expired session lands on the form with its notice instead of the 404.
+- de42313: New passwords are capped at 72 bytes (`PASSWORD_MAX_BYTES`), the most bcrypt reads; a longer password had its tail ignored. `PASSWORD_MAX_LENGTH` stays 128 as the input cap, so sign-in with an older, longer password still works.
+
 ## 0.14.0
 
 ### Minor Changes
