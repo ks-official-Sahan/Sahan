@@ -6,6 +6,8 @@
 // Referer header or a request log. The path itself is only a hint: on its own
 // it opens an empty form. proxy.ts serves and checks it; this module is pure.
 
+import { createHash } from "node:crypto";
+
 import { TURNSTILE_ORIGIN, TURNSTILE_SITE_KEY, TURNSTILE_UNLOCK_ACTION } from "@/lib/security/turnstile";
 
 /** Where a configured path may not point: app internals and the admin routes the proxy already owns. */
@@ -36,6 +38,11 @@ const BASE_HEADERS = {
 } as const;
 const BASE_CSP = "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
+// The page's one inline script: the Show/Hide button of the secret field. The policy
+// allows it by its hash, so no other inline script can run.
+const TOGGLE_SCRIPT = `(function(){var b=document.getElementById("toggle"),i=document.getElementById("secret");b.hidden=false;b.addEventListener("click",function(){var show=i.type==="password";i.type=show?"text":"password";b.textContent=show?"Hide":"Show";b.setAttribute("aria-pressed",String(show));i.focus()})})()`;
+const TOGGLE_HASH = `'sha256-${createHash("sha256").update(TOGGLE_SCRIPT).digest("base64")}'`;
+
 /**
  * Headers for the form page: never cached, indexed or framed, and never
  * referred to another site. The referrer policy is `same-origin`, not
@@ -48,7 +55,9 @@ const BASE_CSP = "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'
 export function unlockFormHeaders(turnstile: boolean): Record<string, string> {
   return {
     ...BASE_HEADERS,
-    "Content-Security-Policy": turnstile ? `${BASE_CSP}; script-src ${TURNSTILE_ORIGIN}; frame-src ${TURNSTILE_ORIGIN}; connect-src ${TURNSTILE_ORIGIN}` : BASE_CSP,
+    "Content-Security-Policy": turnstile
+      ? `${BASE_CSP}; script-src ${TOGGLE_HASH} ${TURNSTILE_ORIGIN}; frame-src ${TURNSTILE_ORIGIN}; connect-src ${TURNSTILE_ORIGIN}`
+      : `${BASE_CSP}; script-src ${TOGGLE_HASH}`,
   };
 }
 
@@ -112,6 +121,11 @@ export function unlockFormHtml({ action, failed, turnstile = false }: { action: 
     button:active{transform:scale(.97)}
     button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
     .hint{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+    .secret{position:relative}
+    .secret input{padding-right:84px}
+    .toggle{position:absolute;top:6px;right:6px;margin:0;width:auto;min-width:68px;height:44px;padding:0 14px;border-radius:8px;background:transparent;color:var(--muted);font-size:14px}
+    .toggle:hover{color:var(--fg)}
+    .toggle[hidden]{display:none}
     @media (prefers-reduced-motion:reduce){button,input{transition:none}button:active{transform:none}}
   </style>
 </head>
@@ -122,11 +136,15 @@ export function unlockFormHtml({ action, failed, turnstile = false }: { action: 
     <p class="lead">Enter the unlock secret to open the sign-in page.</p>
     <input class="hint" type="text" name="username" value="admin-unlock" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
     <label for="secret">Unlock secret</label>
-    <input id="secret" name="secret" type="password" autocomplete="current-password" required maxlength="512" autofocus${failed ? ' aria-invalid="true" aria-describedby="error"' : ""}>
+    <div class="secret">
+      <input id="secret" name="secret" type="password" autocomplete="current-password" required maxlength="512" autofocus${failed ? ' aria-invalid="true" aria-describedby="error"' : ""}>
+      <button type="button" id="toggle" class="toggle" aria-controls="secret" aria-pressed="false" hidden>Show</button>
+    </div>
     ${error}
     ${widget}
     <button type="submit">Unlock</button>
   </form>
+  <script>${TOGGLE_SCRIPT}</script>
 </body>
 </html>`;
 }

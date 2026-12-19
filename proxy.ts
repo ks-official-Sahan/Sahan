@@ -198,7 +198,12 @@ async function unlockForm(request: NextRequest, path: string): Promise<NextRespo
   // The person check comes before the secret: a script without a token never
   // gets to test a guess. Its failure says nothing about the secret.
   if (body && turnstile) {
-    const hostnames = turnstileHostnames((process.env.TURNSTILE_HOSTNAMES ?? "").split(/[\s,]+/).filter(Boolean), process.env.SITE_URL ? [process.env.SITE_URL] : []);
+    // The same list as lib/security/turnstile-check.ts: every configured and default domain.
+    // With SITE_URL alone, a solved check on any other domain of the site was refused.
+    const hostnames = turnstileHostnames(
+      splitList(process.env.TURNSTILE_HOSTNAMES),
+      siteUrlCandidates({ SITE_URLS: splitList(process.env.SITE_URLS), SITE_URL: process.env.SITE_URL }, DEFAULT_SITE_URLS)
+    );
     if (!PRODUCTION) hostnames.push("localhost");
     const verify = (token: FormDataEntryValue | null, timeoutMs?: number) =>
       verifyTurnstile({ token, secret: turnstileSecret, action: TURNSTILE_UNLOCK_ACTION, hostnames, remoteip: callerIp === UNKNOWN_IP ? undefined : callerIp, timeoutMs });

@@ -38,8 +38,8 @@ test("the page is never cached, indexed, framed or referred on", () => {
 
 test("turnstile adds the widget and opens the policy to Cloudflare only", () => {
   const off = unlockFormHtml({ action: "/k/3f9a7c2e", failed: false });
-  assert.doesNotMatch(off, /class="cf-turnstile"|<script/);
-  assert.doesNotMatch(UNLOCK_FORM_HEADERS["Content-Security-Policy"], /script-src/);
+  assert.doesNotMatch(off, /class="cf-turnstile"|<script src/);
+  assert.doesNotMatch(UNLOCK_FORM_HEADERS["Content-Security-Policy"], /cloudflare/);
 
   const on = unlockFormHtml({ action: "/k/3f9a7c2e", failed: "check", turnstile: true });
   assert.match(on, /class="cf-turnstile" data-sitekey="[^"]+" data-action="admin-unlock"/);
@@ -47,7 +47,21 @@ test("turnstile adds the widget and opens the policy to Cloudflare only", () => 
   // A failed person check must not read as a wrong secret.
   assert.doesNotMatch(on, /Check the secret/);
   const csp = unlockFormHeaders(true)["Content-Security-Policy"];
-  assert.match(csp, /script-src https:\/\/challenges\.cloudflare\.com;/);
+  assert.match(csp, /script-src 'sha256-[^']+' https:\/\/challenges\.cloudflare\.com;/);
   assert.match(csp, /frame-src https:\/\/challenges\.cloudflare\.com;/);
   assert.doesNotMatch(csp, /script-src[^;]*'unsafe-inline'/);
+});
+
+test("the secret field has a Show button, and the policy allows that one script by its hash", async () => {
+  const { createHash } = await import("node:crypto");
+  const html = unlockFormHtml({ action: "/k/3f9a7c2e", failed: false });
+  // Hidden until the script runs, so a browser without scripts shows no dead button.
+  assert.match(html, /<button type="button" id="toggle" class="toggle" aria-controls="secret" aria-pressed="false" hidden>Show<\/button>/);
+  const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "";
+  const hash = createHash("sha256").update(script).digest("base64");
+  for (const turnstile of [false, true]) {
+    const csp = unlockFormHeaders(turnstile)["Content-Security-Policy"];
+    assert.ok(csp.includes(`script-src 'sha256-${hash}'`), csp);
+    assert.doesNotMatch(csp, /'unsafe-inline'[^;]*script|script-src[^;]*'unsafe-inline'/);
+  }
 });
