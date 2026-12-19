@@ -210,7 +210,7 @@ Font: Manrope variable (weight 200 to 800), self-hosted. Two `@font-face` rules 
 
 ## Layout
 
-- **Breakpoints** (`tailwind.config.ts`): `xs` max 479px; `sm` max 767px; `s480` 480px; `s640` 640px; `s768` 768px; `lg` 1024px; `s1280` 1280px. The `s` steps are min-width and are the ones to use. `theme.screens` replaces Tailwind's defaults, so `xl:` is not generated. Use `[@media(min-width:1280px)]:` for 1280px.
+- **Breakpoints** (`tailwind.config.ts`): `xs` max 479px; `sm` max 767px; `s480` 480px; `s640` 640px; `s768` 768px; `lg` 1024px; `s1280` 1280px. The `s` steps are min-width and are the ones to use. `theme.screens` replaces Tailwind's defaults, so `s1280:` is the 1280px step, and `xl:` is redefined here as 1536px (not Tailwind's 1280px). Use `s1280:` for 1280px.
 - **Rail**: fixed, 256px (16rem) at 1024px and up. Collapsed, 68px (4.25rem), icons only with tooltips. Hidden below 1024px, replaced by a drawer (`MobileNav`). Collapse state is a cookie; Ctrl/Cmd+B toggles it.
 - **Top bar**: sticky, 56px (`h-14`), `z-30`, `bg-background/95`. From 1024px the two side columns are equal (`lg:flex-1 lg:basis-0`), and the search sits in the centre at 288px (`lg:w-72`) so it stays centred.
 - **Content column**: `px-4 py-6`; from 768px `px-8 py-8`. Content is offset by the rail width from 1024px. Every page sits in one centred column capped at 1400px (`AdminShell`), so titles share a left edge and nothing stretches across a wide display. Pages do not centre or cap themselves; a form may set a narrower reading width (`max-w-2xl` to `max-w-5xl`) with the left edge kept.

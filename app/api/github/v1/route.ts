@@ -37,7 +37,7 @@ export const GET = timed(async function GET(request: NextRequest) {
   const ip = clientIp(request.headers, authKit.trustProxy);
   if (ip !== UNKNOWN_IP) {
     const rate = await limit("github:ip", createHash("sha256").update(ip).digest("hex").slice(0, 32));
-    if (!rate.ok && !rate.degraded) return tooMany(rate.resetSeconds);
+    if (!rate.ok) return tooMany(rate.resetSeconds);
   }
 
   const master = env.INTERNAL_SIGNING_SECRET;
@@ -61,7 +61,7 @@ export const GET = timed(async function GET(request: NextRequest) {
   const count = (outcome: ApiUseOutcome) => after(() => repos.apiClients.recordUse(client.id, now, outcome).catch(() => undefined));
 
   const keyRate = await limit("github:key", client.id);
-  if (!keyRate.ok && !keyRate.degraded) {
+  if (!keyRate.ok) {
     count("limited");
     return tooMany(keyRate.resetSeconds);
   }

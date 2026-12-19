@@ -56,5 +56,9 @@ export function apiClientRepo(client: DbClient): ApiClientRepo {
       });
       return new Map(rows.map((row) => [row.clientId, { ok: row._sum.ok ?? 0, limited: row._sum.limited ?? 0, failed: row._sum.failed ?? 0 }]));
     },
+    async pruneUsageBefore(day) {
+      const { count } = await client.apiClientUsage.deleteMany({ where: { day: { lt: day } } });
+      return count;
+    },
   };
 }

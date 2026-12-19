@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import { MediaPicker } from "@/components/admin/media/MediaPicker";
 import { useActionResult } from "@/components/admin/ui/ActionForm";
@@ -9,6 +9,8 @@ import { MAX_PROJECT_GALLERY } from "@/lib/collections/project-media";
 import { toJsonField } from "@/lib/forms/array-fields";
 import { cn } from "@/lib/utils";
 import type { ProjectImage } from "@/types/project";
+
+import { focusDirectionAfterMove, rowToFocusAfterRemove, swapItems } from "./gallery-order";
 
 // Add/replace/remove/reorder editor for Project.gallery (Json: ProjectImage[]),
 // the extra images shown under "Screens" on the public project page. Mirrors
@@ -26,6 +28,19 @@ export default function ProjectGalleryField({
   const groupId = useId();
   const formError = useActionResult().fieldErrors?.[name];
   const full = images.length >= MAX_PROJECT_GALLERY;
+  const rootRef = useRef<HTMLDivElement>(null);
+  // Row keys live beside `images` and move with it, so a row keeps its DOM and
+  // focus when its image moves. The same image can appear twice, so keys are not the src.
+  const nextKey = useRef(images.length);
+  const [keys, setKeys] = useState(() => images.map((_, i) => i));
+  const [focus, setFocus] = useState<{ index: number; control: "up" | "down" | "remove" | "add" } | null>(null);
+
+  // Runs after the render that the focus request caused, so the target row exists.
+  useLayoutEffect(() => {
+    if (!focus) return;
+    const selector = focus.control === "add" ? "[data-add] button" : `[data-row="${focus.index}"] [data-control="${focus.control}"]`;
+    rootRef.current?.querySelector<HTMLButtonElement>(selector)?.focus();
+  }, [focus]);
 
   function update(index: number, patch: Partial<ProjectImage>) {
     onChange(images.map((image, i) => (i === index ? { ...image, ...patch } : image)));
@@ -33,13 +48,21 @@ export default function ProjectGalleryField({
 
   function move(index: number, target: number) {
     if (target < 0 || target >= images.length) return;
-    const next = [...images];
-    [next[index], next[target]] = [next[target], next[index]];
+    setKeys(swapItems(keys, index, target));
+    onChange(swapItems(images, index, target));
+    setFocus({ index: target, control: focusDirectionAfterMove(images.length, target, target > index ? "down" : "up") });
+  }
+
+  function remove(index: number) {
+    const next = images.filter((_, i) => i !== index);
+    const row = rowToFocusAfterRemove(next.length, index);
+    setKeys(keys.filter((_, i) => i !== index));
     onChange(next);
+    setFocus(row === null ? { index: 0, control: "add" } : { index: row, control: "remove" });
   }
 
   return (
-    <div>
+    <div ref={rootRef}>
       <input type="hidden" name={name} value={toJsonField(images)} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span id={`${groupId}-label`} className="text-sm font-medium">
@@ -59,11 +82,10 @@ export default function ProjectGalleryField({
       {images.length > 0 ? (
         <ul aria-labelledby={`${groupId}-label`} className="mt-3 space-y-3">
           {images.map((image, index) => {
-            const rowId = `${groupId}-${index}`;
+            const rowId = `${groupId}-${keys[index]}`;
             const label = image.alt || `image ${index + 1}`;
             return (
-              // Keyed by position: the same library image may be listed twice.
-              <li key={rowId} className="flex flex-wrap items-start gap-3 rounded-xl border border-border p-3">
+              <li key={keys[index]} data-row={index} className="flex flex-wrap items-start gap-3 rounded-xl border border-border p-3">
                 {/* Admin-only preview of a media-library URL; next/image would need every upload host allowlisted. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={image.src} alt="" className="h-20 w-32 shrink-0 rounded-lg border border-border bg-muted/40 object-cover" />
@@ -79,11 +101,19 @@ export default function ProjectGalleryField({
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-2 self-end">
-                  <button type="button" onClick={() => move(index, index - 1)} disabled={index === 0} aria-label={`Move ${label} up`} className={buttonVariants.small}>
+                  <button
+                    type="button"
+                    data-control="up"
+                    onClick={() => move(index, index - 1)}
+                    disabled={index === 0}
+                    aria-label={`Move ${label} up`}
+                    className={buttonVariants.small}
+                  >
                     ↑
                   </button>
                   <button
                     type="button"
+                    data-control="down"
                     onClick={() => move(index, index + 1)}
                     disabled={index === images.length - 1}
                     aria-label={`Move ${label} down`}
@@ -97,7 +127,8 @@ export default function ProjectGalleryField({
                   />
                   <button
                     type="button"
-                    onClick={() => onChange(images.filter((_, i) => i !== index))}
+                    data-control="remove"
+                    onClick={() => remove(index)}
                     aria-label={`Remove ${label}`}
                     className={buttonVariants.smallDanger}
                   >
@@ -112,13 +143,16 @@ export default function ProjectGalleryField({
         <p className="mt-2 text-xs text-muted-foreground">No extra images yet.</p>
       )}
 
-      <div className="mt-3">
+      <div className="mt-3" data-add>
         {full ? (
           <p className="text-xs text-muted-foreground">Remove one to add another.</p>
         ) : (
           <MediaPicker
             label="Add image"
-            onSelect={(result) => onChange([...images, { src: result.src, mediaId: result.mediaId, alt: result.alt }])}
+            onSelect={(result) => {
+              setKeys([...keys, nextKey.current++]);
+              onChange([...images, { src: result.src, mediaId: result.mediaId, alt: result.alt }]);
+            }}
           />
         )}
       </div>

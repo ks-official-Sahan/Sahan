@@ -81,6 +81,9 @@ export function monitorRepo(client: DbClient): MonitorRepo {
       const { count } = await client.monitor.deleteMany({ where: { id } });
       return count === 1;
     },
+    countEnabled() {
+      return client.monitor.count({ where: { enabled: true } });
+    },
     async listRunnable(scope) {
       const rows = await client.monitor.findMany({
         where: {
@@ -149,16 +152,34 @@ async function statsFor(client: DbClient, ids: string[], now: Date): Promise<Map
   const checks = table("monitor_checks");
   const inIds = Prisma.join(ids);
 
-  const uptime = await client.$queryRaw<
-    Array<{ monitorId: string; u24: number | null; u7: number | null; u30: number | null }>
-  >`
-    SELECT "monitorId",
-      100.0 * COUNT(*) FILTER (WHERE "at" >= ${d1} AND ok) / NULLIF(COUNT(*) FILTER (WHERE "at" >= ${d1}), 0) AS u24,
-      100.0 * COUNT(*) FILTER (WHERE "at" >= ${d7} AND ok) / NULLIF(COUNT(*) FILTER (WHERE "at" >= ${d7}), 0) AS u7,
-      100.0 * COUNT(*) FILTER (WHERE ok) / NULLIF(COUNT(*), 0) AS u30
-    FROM ${checks}
-    WHERE "monitorId" IN (${inIds}) AND "at" >= ${d30}
-    GROUP BY "monitorId"`;
+  // The four reads are independent, so they run together. Safe only outside an interactive transaction.
+  const [uptime, hourly, latest, open] = await Promise.all([
+    client.$queryRaw<Array<{ monitorId: string; u24: number | null; u7: number | null; u30: number | null }>>`
+      SELECT "monitorId",
+        100.0 * COUNT(*) FILTER (WHERE "at" >= ${d1} AND ok) / NULLIF(COUNT(*) FILTER (WHERE "at" >= ${d1}), 0) AS u24,
+        100.0 * COUNT(*) FILTER (WHERE "at" >= ${d7} AND ok) / NULLIF(COUNT(*) FILTER (WHERE "at" >= ${d7}), 0) AS u7,
+        100.0 * COUNT(*) FILTER (WHERE ok) / NULLIF(COUNT(*), 0) AS u30
+      FROM ${checks}
+      WHERE "monitorId" IN (${inIds}) AND "at" >= ${d30}
+      GROUP BY "monitorId"`,
+    client.$queryRaw<Array<{ monitorId: string; avg: number }>>`
+      SELECT "monitorId", AVG("latencyMs")::float8 AS avg
+      FROM ${checks}
+      WHERE "monitorId" IN (${inIds}) AND "at" >= ${d1} AND "latencyMs" IS NOT NULL
+      GROUP BY "monitorId", date_trunc('hour', "at")
+      ORDER BY "monitorId", date_trunc('hour', "at")`,
+    client.$queryRaw<Array<{ monitorId: string; ok: boolean; latencyMs: number | null; message: string }>>`
+      SELECT DISTINCT ON ("monitorId") "monitorId", ok, "latencyMs", message
+      FROM ${checks}
+      WHERE "monitorId" IN (${inIds})
+      ORDER BY "monitorId", "at" DESC`,
+    client.monitorIncident.groupBy({
+      by: ["monitorId"],
+      where: { monitorId: { in: ids }, endedAt: null },
+      _count: { _all: true },
+    }),
+  ]);
+
   for (const row of uptime) {
     const stats = out.get(row.monitorId);
     if (!stats) continue;
@@ -167,19 +188,8 @@ async function statsFor(client: DbClient, ids: string[], now: Date): Promise<Map
     stats.uptime30d = row.u30 === null ? null : Number(row.u30);
   }
 
-  const hourly = await client.$queryRaw<Array<{ monitorId: string; avg: number }>>`
-    SELECT "monitorId", AVG("latencyMs")::float8 AS avg
-    FROM ${checks}
-    WHERE "monitorId" IN (${inIds}) AND "at" >= ${d1} AND "latencyMs" IS NOT NULL
-    GROUP BY "monitorId", date_trunc('hour', "at")
-    ORDER BY "monitorId", date_trunc('hour', "at")`;
   for (const row of hourly) out.get(row.monitorId)?.sparkline.push(Math.round(Number(row.avg)));
 
-  const latest = await client.$queryRaw<Array<{ monitorId: string; ok: boolean; latencyMs: number | null; message: string }>>`
-    SELECT DISTINCT ON ("monitorId") "monitorId", ok, "latencyMs", message
-    FROM ${checks}
-    WHERE "monitorId" IN (${inIds})
-    ORDER BY "monitorId", "at" DESC`;
   for (const row of latest) {
     const stats = out.get(row.monitorId);
     if (!stats) continue;
@@ -188,11 +198,6 @@ async function statsFor(client: DbClient, ids: string[], now: Date): Promise<Map
     stats.lastMessage = row.message;
   }
 
-  const open = await client.monitorIncident.groupBy({
-    by: ["monitorId"],
-    where: { monitorId: { in: ids }, endedAt: null },
-    _count: { _all: true },
-  });
   for (const row of open) {
     const stats = out.get(row.monitorId);
     if (stats) stats.openIncidents = row._count._all;

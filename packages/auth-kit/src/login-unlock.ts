@@ -92,6 +92,47 @@ export function verifyUnlockCookie(
   return true;
 }
 
+// Known browser: a browser that held a live session keeps a signed cookie for
+// 30 days. It shows the login page like the unlock cookie does, so an expired
+// or revoked session lands on the form with its notice, not on the 404. It
+// grants nothing else: sign-in still needs the password and second factor.
+// A different MAC label, so an unlock cookie cannot be replayed as this one.
+// Rotating either secret ends every known browser, as it does every unlock.
+
+export const KNOWN_BROWSER_TTL_SECONDS = 30 * 24 * 60 * 60;
+
+function knownMac(issuedAt: string, keys: UnlockKeys): string {
+  return createHmac("sha256", cookieKey(keys)).update(`admin-known-browser:v1:${issuedAt}`).digest("base64url");
+}
+
+/** `issuedAtMs.base64url(HMAC)` */
+export function signKnownBrowserCookie(now: number, keys: UnlockKeys): string {
+  const issuedAt = String(Math.trunc(now));
+  return `${issuedAt}.${knownMac(issuedAt, keys)}`;
+}
+
+/** A shorter `ttlSeconds` asks whether the cookie was issued that recently, which decides renewal. */
+export function verifyKnownBrowserCookie(
+  value: string | null | undefined,
+  now: number,
+  keys: UnlockKeys,
+  ttlSeconds: number = KNOWN_BROWSER_TTL_SECONDS
+): boolean {
+  if (!value || value.length > 128) return false;
+  const dot = value.indexOf(".");
+  if (dot <= 0) return false;
+  const issuedAt = value.slice(0, dot);
+  if (!/^\d{10,15}$/.test(issuedAt)) return false;
+  if (!constantTimeEqual(value.slice(dot + 1), knownMac(issuedAt, keys))) return false;
+  const issued = Number(issuedAt);
+  return issued <= now + CLOCK_SKEW_MS && now - issued <= Math.min(ttlSeconds, KNOWN_BROWSER_TTL_SECONDS) * 1000;
+}
+
+/** Same scope rules as `unlockCookieOptions`, with the 30-day lifetime. */
+export function knownBrowserCookieOptions(production: boolean) {
+  return { ...unlockCookieOptions(production), maxAge: KNOWN_BROWSER_TTL_SECONDS };
+}
+
 // Sign-in links: a short code that unlocks the login page like ?secret= does,
 // without putting the secret in a URL. `<expiry>.<tag>`: the expiry in Unix
 // seconds, base 36, and a 96-bit MAC of it under the same key as the cookie

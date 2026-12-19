@@ -1,8 +1,8 @@
-import { timingSafeEqual } from "node:crypto";
+import { constantTimeEqual } from "@sahan-sac/auth-kit/login-unlock";
 
 // Cron route authorization: Vercel Cron sends `Authorization: Bearer
-// <CRON_SECRET>`. Compared in constant time so a timing attack cannot recover
-// the secret one byte at a time. No "server-only" import: this is pure and
+// <CRON_SECRET>`. Compared through SHA-256 digests in constant time, so neither the
+// secret nor its length leaks through timing. No "server-only" import: this is pure and
 // unit tested without a request. Design: docs/plan/admin-cms-adr.md, Step 16.
 
 /**
@@ -16,13 +16,5 @@ export function isValidCronSecret(
 ): boolean {
   if (!secret) return false;
 
-  const expected = Buffer.from(`Bearer ${secret}`);
-  const given = Buffer.from(authorizationHeader ?? "");
-
-  // timingSafeEqual throws on a length mismatch, and the length itself must be
-  // checked without leaking timing, so compare it up front: two fixed-size
-  // reads, no data-dependent branch cost worth the name.
-  if (given.length !== expected.length) return false;
-
-  return timingSafeEqual(given, expected);
+  return constantTimeEqual(authorizationHeader ?? "", `Bearer ${secret}`);
 }

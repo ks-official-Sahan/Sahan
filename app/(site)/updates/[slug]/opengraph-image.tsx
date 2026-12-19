@@ -37,7 +37,6 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   if (post?.coverUrl) {
     return new ImageResponse(
       // next/og's Satori renderer, not next/image. Decorative: alt stays empty.
-      // eslint-disable-next-line @next/next/no-img-element -- Satori requires an inline img element.
       <img
         alt=""
         // Pre-cropped JPEG at card size: Satori cannot read AVIF/WebP, and the original may be many MB.

@@ -24,12 +24,12 @@ export default function SetPasswordForm({
         name="password"
         autoComplete="new-password"
         required
-        maxLength={128}
+        maxLength={72}
         autoFocus
         policy
         hint="At least 12 characters, mixing three of: lower case, upper case, digits, symbols."
       />
-      <PasswordField label="Repeat the password" name="confirm" autoComplete="new-password" required maxLength={128} />
+      <PasswordField label="Repeat the password" name="confirm" autoComplete="new-password" required maxLength={72} />
       <SubmitButton className="w-full" pendingLabel="Saving...">
         Save password
       </SubmitButton>

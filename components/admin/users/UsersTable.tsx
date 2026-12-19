@@ -5,7 +5,7 @@ import { startTransition, useState, type ReactNode } from "react";
 
 import Icon from "@/components/icons/Icon";
 import ActionForm, { ConfirmSubmitButton, SubmitButton } from "@/components/admin/ui/ActionForm";
-import { badgeClass, fieldClass, linkClass, tableCheckClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, buttonVariants, fieldClass, linkClass, tableCheckClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { bulkUsers } from "@/lib/actions/users";
 import type { ActionState } from "@/lib/actions/state";
 import { ROLE_LABEL } from "@/lib/admin/roles";
@@ -299,7 +299,7 @@ export default function UsersTable({
                       // A transition: an icon chunk the sheet loads on first open would otherwise
                       // suspend to the page's loading.tsx, blanking it and dropping this button's focus.
                       onClick={() => startTransition(() => setOpenId(row.id))}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className={buttonVariants.small}
                     >
                       {/* Static: one per row, so no animation runtime per row. */}
                       <Icon lucideIconName="SlidersHorizontal" className="size-3.5" />

@@ -29,8 +29,8 @@ export interface TrashRepo {
   put(items: NewTrashItem[]): Promise<void>;
   /** Posts with their revisions and slug redirects, as trash snapshots. */
   snapshotPosts(ids: string[]): Promise<Array<{ id: string; label: string; data: unknown }>>;
-  /** Newest first. */
-  list(take: number): Promise<TrashRow[]>;
+  /** Newest first. `entityTypes` limits the kinds before `take` applies; omitted means all kinds. */
+  list(take: number, entityTypes?: readonly TrashEntity[]): Promise<TrashRow[]>;
   find(id: string): Promise<TrashItem | null>;
   /** Deletes items by id; returns how many went. */
   remove(ids: string[]): Promise<number>;

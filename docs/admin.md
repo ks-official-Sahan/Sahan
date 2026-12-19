@@ -77,6 +77,11 @@ at most 90) and cannot be revoked one by one: rotating
 `ADMIN_LOGIN_UNLOCK_SECRET` (or `AUTH_SECRET`) ends every link at once.
 The new-inquiry email's "Open in the admin" button is a sign-in link too.
 
+A browser that was signed in during the last 30 days is a known browser: when
+its session expires or is ended, it sees the login page with a notice saying
+so, not the 404. Signing out by hand removes that, and so does rotating
+`ADMIN_LOGIN_UNLOCK_SECRET`. Any other browser still gets the 404.
+
 **Automatic renewal.** Each account's last link time (`users.signInLinkSentAt`)
 is set when an admin emails it a link, when its owner emails or copies their
 own link on Account, and on account creation. The daily
@@ -433,6 +438,11 @@ web address (HTTP), a host's TCP port, a DNS record, the latest Vercel
 production deploy, or the latest GitHub Actions run. Two failed checks in a
 row mark it DOWN and open an Incident; the next passing check closes it. Each
 change sends one email to `RESEND_RECIPIENT_EMAILS`.
+
+At most 40 Monitors can be enabled at once: a run checks 8 at a time, each up
+to 10 seconds, inside a 60-second route. Alert emails of one run are sent
+four at a time and share an 8-second budget; one that fails or runs out of
+time is logged and does not hold up the others.
 
 - **TCP is a connect test, not a ping.** Serverless hosting cannot send ICMP,
   so a TCP Monitor reports whether the port accepts a connection.

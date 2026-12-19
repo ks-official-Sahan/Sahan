@@ -65,8 +65,11 @@ export function trashRepo(client: DbClient): TrashRepo {
       const posts = await client.post.findMany({ where: { id: { in: ids } }, include: { revisions: true, slugRedirects: true } });
       return posts.map((post) => ({ id: post.id, label: post.title, data: { post } }));
     },
-    async list(take) {
-      return (await client.trashItem.findMany({ orderBy: [{ deletedAt: "desc" }, { id: "desc" }], take, select: ROW_SELECT })) as TrashRow[];
+    async list(take, entityTypes) {
+      // An empty kind list has nothing to show, so no query runs.
+      if (entityTypes?.length === 0) return [];
+      const where = entityTypes ? { entityType: { in: [...entityTypes] } } : undefined;
+      return (await client.trashItem.findMany({ where, orderBy: [{ deletedAt: "desc" }, { id: "desc" }], take, select: ROW_SELECT })) as TrashRow[];
     },
     async find(id) {
       return (await client.trashItem.findUnique({ where: { id } })) as TrashItem | null;

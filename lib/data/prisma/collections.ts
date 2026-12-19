@@ -84,7 +84,9 @@ export function projectRepo(client: DbClient): ProjectRepo {
     async setLinkHealth(id, health, updatedAt) {
       // Keeps updatedAt: a health write is not an edit, so it must not move the
       // sitemap lastmod or make an open admin edit look stale.
-      await client.project.update({ where: { id }, data: { linkHealth: json(health), updatedAt } });
+      // Conditional on updatedAt: a save during the checks wins, and the next run retries.
+      const { count } = await client.project.updateMany({ where: { id, updatedAt }, data: { linkHealth: json(health), updatedAt } });
+      return count === 1;
     },
     async createMany(input) {
       await client.project.createMany({ data: input.map(projectData) });

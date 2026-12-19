@@ -1,6 +1,6 @@
 import { expect, test } from "./test";
 
-import { adminEnv, unlock } from "./helpers";
+import { adminEnv, STORAGE_STATE, unlock } from "./helpers";
 
 test("the admin is hidden until it is unlocked", async ({ page }) => {
   const login = await page.goto("/admin/login");
@@ -21,4 +21,36 @@ test("a wrong unlock secret leaves the admin hidden", async ({ page }) => {
 
 test("the right unlock secret opens the login page", async ({ page }) => {
   await unlock(page);
+});
+
+test("a known browser sees the login page once its session has ended", async ({ browser }) => {
+  const context = await browser.newContext({ storageState: STORAGE_STATE.owner });
+  const page = await context.newPage();
+  // The status route checks the session in the database, then marks the browser as known.
+  const status = await page.request.get("/api/auth/session-status");
+  expect(status.ok()).toBe(true);
+  const known = (await context.cookies()).filter((cookie) => cookie.name.endsWith("_known"));
+  expect(known).toHaveLength(1);
+  expect(known[0].httpOnly).toBe(true);
+
+  // The session and unlock cookies go, as when a session expires; only the known-browser cookie stays.
+  await context.clearCookies();
+  await context.addCookies(known);
+  const login = await page.goto("/admin/login?reason=expired");
+  expect(login?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByText("Your session expired. Sign in again to continue.")).toBeVisible();
+  await context.close();
+});
+
+test("a tampered known-browser cookie leaves the admin hidden", async ({ browser }) => {
+  const context = await browser.newContext({ storageState: STORAGE_STATE.owner });
+  const page = await context.newPage();
+  await page.request.get("/api/auth/session-status");
+  const [known] = (await context.cookies()).filter((cookie) => cookie.name.endsWith("_known"));
+  await context.clearCookies();
+  await context.addCookies([{ ...known, value: `${known.value.slice(0, -2)}AA` }]);
+  const login = await page.goto("/admin/login?reason=expired");
+  expect(login?.status()).toBe(404);
+  await context.close();
 });

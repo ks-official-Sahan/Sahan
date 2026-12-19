@@ -90,6 +90,11 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
     async (event: React.ChangeEvent<HTMLInputElement>) => {
       const file = event.currentTarget.files?.[0];
       if (!file) return;
+      if (file.size > maxSizeMB * 1024 * 1024) {
+        setError(`This file is larger than ${maxSizeMB} MB.`);
+        event.currentTarget.value = "";
+        return;
+      }
       if (altRequired && !alt.trim()) {
         setError("Add alt text before uploading this image.");
         event.currentTarget.value = "";
@@ -114,7 +119,7 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
         if (fileInputRef.current) fileInputRef.current.value = "";
       }
     },
-    [alt, altRequired, close, onSelect]
+    [alt, altRequired, close, maxSizeMB, onSelect]
   );
 
   return (

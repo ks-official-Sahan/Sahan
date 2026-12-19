@@ -62,6 +62,8 @@ export interface MonitorRepo {
   createMonitor(data: Omit<MonitorRecord, "id" | "status" | "consecutiveFailures" | "lastCheckedAt">): Promise<MonitorRecord>;
   updateMonitor(id: string, data: Partial<Pick<MonitorRecord, "name" | "enabled" | "config" | "kind">>): Promise<MonitorRecord>;
   deleteMonitor(id: string): Promise<boolean>;
+  /** Monitors with enabled = true, as one count (no rows loaded). */
+  countEnabled(): Promise<number>;
 
   /** Enabled monitors in one query. Scope: one Monitor, one Product, or all when neither is given. */
   listRunnable(scope: { monitorId?: string; productId?: string }): Promise<RunnableMonitor[]>;

@@ -3,7 +3,7 @@ import type { MonitorRepo, NewCheck, RunnableMonitor } from "@/lib/data/monitori
 import { parseMonitorConfig } from "./config";
 import { runDnsCheck, runGithubActionsCheck, runHttpCheck, runTcpCheck, runVercelCheck } from "./runners";
 import { nextState, type Transition } from "./state";
-import { clip, type CheckResult } from "./types";
+import { clip, MAX_ENABLED_MONITORS, type CheckResult } from "./types";
 
 // One monitoring pass: run the enabled Monitors (at most CONCURRENCY at a time),
 // record one Check each, apply the state machine, and report transitions.
@@ -11,6 +11,23 @@ import { clip, type CheckResult } from "./types";
 // RunDeps (defaults in lib/monitoring/deps.ts), so tests run without them.
 
 export const CONCURRENCY = 8;
+
+/**
+ * May one more Monitor be enabled? `enabledCount` is the count before the change.
+ * Only a Monitor that goes from disabled to enabled needs a free slot.
+ */
+export function canEnableMonitor(state: { enabledCount: number; wasEnabled: boolean; willBeEnabled: boolean }): boolean {
+  if (!state.willBeEnabled || state.wasEnabled) return true;
+  return state.enabledCount < MAX_ENABLED_MONITORS;
+}
+
+/**
+ * Time all alert emails of one pass share. 40 Monitors at 8 at a time, up to 10 s each,
+ * can take 50 s of the 60 s route, so the emails get what is left with a margin.
+ */
+export const ALERT_BUDGET_MS = 8_000;
+/** Alert emails in flight at once: a burst of 40 would run into the email provider's rate limit. */
+const ALERT_CONCURRENCY = 4;
 
 export interface RunScope {
   monitorId?: string;
@@ -43,6 +60,8 @@ export interface RunDeps {
   notify: (alert: Alert) => Promise<void>;
   now: () => Date;
   onError?: (error: unknown) => void;
+  /** How long the pass waits for all its alert emails. Tests pass a short one. */
+  alertBudgetMs?: number;
 }
 
 export interface RunSummary {
@@ -81,6 +100,15 @@ async function mapLimit<T, R>(items: readonly T[], limit: number, task: (item: T
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
   return results;
+}
+
+/** Resolves when `send` settles or when the budget runs out, whichever is first. The timer is cleared either way. */
+function withinBudget(send: Promise<void>, budgetMs: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`alert email took longer than ${budgetMs} ms`)), budgetMs);
+  });
+  return Promise.race([send, late]).finally(() => clearTimeout(timer));
 }
 
 export async function runMonitors(scope: RunScope, deps: RunDeps): Promise<RunSummary> {
@@ -122,12 +150,19 @@ export async function runMonitors(scope: RunScope, deps: RunDeps): Promise<RunSu
   await deps.repo.createChecks(checks);
   summary.checked = monitors.length;
 
+  const alerts: Alert[] = [];
   for (const alert of transitions) {
     if (!alert) continue;
     if (alert.transition === "down") summary.down++;
     else summary.recovered++;
-    // Email is best effort: a failed send never fails the run or rolls back the state.
-    await deps.notify(alert).catch((error: unknown) => deps.onError?.(error));
+    alerts.push(alert);
   }
+
+  // Email is best effort: a failed or slow send never fails the run or rolls back the state.
+  // A few at a time against one shared deadline; the async wrapper turns a synchronous throw into a rejection.
+  const deadline = Date.now() + (deps.alertBudgetMs ?? ALERT_BUDGET_MS);
+  await mapLimit(alerts, ALERT_CONCURRENCY, (alert) =>
+    withinBudget((async () => deps.notify(alert))(), Math.max(0, deadline - Date.now())).catch((error: unknown) => deps.onError?.(error))
+  );
   return summary;
 }

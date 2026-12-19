@@ -8,13 +8,14 @@ import {
   unlockCookieOptions,
   unlockKeysFromEnv,
   verifyTokenTag,
+  verifyKnownBrowserCookie,
   verifyUnlockCookie,
   type ShortLink,
 } from "@sahan-sac/auth-kit";
 import { buildCsp, clientIp, generateNonce, isAllowedOrigin, isScannerPath, parseOriginList, shouldBlockAdminByAllowlist, UNKNOWN_IP } from "@sahan-sac/auth-kit/security";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { UNLOCK_COOKIE } from "@/lib/admin/login-unlock";
+import { KNOWN_BROWSER_COOKIE, UNLOCK_COOKIE } from "@/lib/admin/login-unlock";
 import { UNLOCK_FORM_MAX_BYTES, unlockFormHeaders, unlockFormHtml, unlockFormPath, type UnlockFailure } from "@/lib/admin/unlock-form";
 import { TURNSTILE_FIELD, TURNSTILE_UNLOCK_ACTION, turnstileHostnames, turnstileOutage, verifyTurnstile } from "@/lib/security/turnstile";
 import {
@@ -434,7 +435,13 @@ export async function proxy(request: NextRequest) {
 
   if (adminApi) return signedIn ? withCsp(request) : locked(request);
 
-  const unlocked = !unlockGate || (keys ? verifyUnlockCookie(request.cookies.get(UNLOCK_COOKIE)?.value, now, keys) : false);
+  // A known browser (one that held a live session in the last 30 days) sees the login page
+  // as an unlocked one does, so an ended session lands on the form and its notice, not the 404.
+  const unlocked =
+    !unlockGate ||
+    (keys !== null &&
+      (verifyUnlockCookie(request.cookies.get(UNLOCK_COOKIE)?.value, now, keys) ||
+        verifyKnownBrowserCookie(request.cookies.get(KNOWN_BROWSER_COOKIE)?.value, now, keys)));
   if (!signedIn && !unlocked) return locked(request);
 
   if (!signedIn && pathname !== LOGIN_PATH && pathname !== FORGOT_PASSWORD_PATH) {

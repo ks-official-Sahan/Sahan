@@ -77,7 +77,7 @@ export async function linkHealthJob(deps: {
   origins?: string[];
   now?: () => Date;
   wait?: (ms: number) => Promise<void>;
-}): Promise<{ checked: number; down: number; changed: number }> {
+}): Promise<{ checked: number; down: number; changed: number; skipped: number }> {
   const now = deps.now ?? (() => new Date());
   const wait = deps.wait ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const rows = await deps.repo.listLinks();
@@ -90,6 +90,7 @@ export async function linkHealthJob(deps: {
   });
 
   let changed = 0;
+  let skipped = 0;
   for (const row of rows) {
     const previous = (row.linkHealth ?? {}) as LinkHealthMap;
     const next: LinkHealthMap = {};
@@ -109,13 +110,14 @@ export async function linkHealthJob(deps: {
     // A link removed from the project drops out of the map too.
     if (Object.keys(previous).some((url) => !(url in next))) dirty = true;
     if (dirty) {
-      await deps.repo.setLinkHealth(row.id, next, row.updatedAt);
-      changed++;
+      // Saved since it was read: skip it, the next daily run checks it again.
+      if (await deps.repo.setLinkHealth(row.id, next, row.updatedAt)) changed++;
+      else skipped++;
     }
   }
 
   const down = [...results.values()].filter((judged) => judged.up === false).length;
-  return { checked: urls.length, down, changed };
+  return { checked: urls.length, down, changed, skipped };
 }
 
 function linkUrls(links: unknown): string[] {

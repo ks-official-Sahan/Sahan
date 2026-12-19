@@ -44,11 +44,11 @@ export function PasswordForm({ email, forced }: { email: string; forced: boolean
         name="next"
         autoComplete="new-password"
         required
-        maxLength={128}
+        maxLength={72}
         policy
         hint="At least 12 characters, mixing three of: lower case, upper case, digits, symbols."
       />
-      <PasswordField label="Repeat the new password" name="confirm" autoComplete="new-password" required maxLength={128} />
+      <PasswordField label="Repeat the new password" name="confirm" autoComplete="new-password" required maxLength={72} />
       <SubmitButton variant="secondary" pendingLabel="Changing...">Change password</SubmitButton>
     </ActionForm>
   );

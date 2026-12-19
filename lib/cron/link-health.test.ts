@@ -20,7 +20,8 @@ test("verdict: only certain failures count as down; bot walls and timeouts are u
   assert.equal(verdict(result(false, "too many redirects")), undefined);
 });
 
-function fakeRepo(rows: Array<{ id: string; links: unknown; linkHealth: LinkHealthMap }>) {
+// `saved` lists Works edited after the read: their conditional write matches nothing.
+function fakeRepo(rows: Array<{ id: string; links: unknown; linkHealth: LinkHealthMap }>, saved: string[] = []) {
   const writes: Array<{ id: string; health: LinkHealthMap; updatedAt: Date }> = [];
   const updatedAt = new Date("2026-01-01T00:00:00Z");
   return {
@@ -29,11 +30,28 @@ function fakeRepo(rows: Array<{ id: string; links: unknown; linkHealth: LinkHeal
     repo: {
       listLinks: async () => rows.map((row) => ({ ...row, updatedAt })),
       setLinkHealth: async (id: string, health: LinkHealthMap, at: Date) => {
+        if (saved.includes(id)) return false;
         writes.push({ id, health, updatedAt: at });
+        return true;
       },
     },
   };
 }
+
+test("job: a Work saved after the read is not written and is counted as skipped", async () => {
+  const { repo, writes } = fakeRepo(
+    [
+      { id: "a", links: [{ url: "https://dead.test" }], linkHealth: {} },
+      { id: "b", links: [{ url: "https://dead.test" }], linkHealth: {} },
+    ],
+    ["a"]
+  );
+  const check = async () => result(false, "ENOTFOUND");
+  const out = await linkHealthJob({ repo, check, now, wait });
+
+  assert.deepEqual(out, { checked: 1, down: 1, changed: 1, skipped: 1 });
+  assert.deepEqual(writes.map((write) => write.id), ["b"], "the stale Work is left alone; b is written");
+});
 
 const now = () => new Date("2026-12-15T02:25:00Z");
 const wait = async () => {};
@@ -50,7 +68,7 @@ test("job: marks a dead link down after a recheck, keeps updatedAt, checks share
   };
   const out = await linkHealthJob({ repo, check, now, wait });
 
-  assert.deepEqual(out, { checked: 2, down: 1, changed: 1 });
+  assert.deepEqual(out, { checked: 2, down: 1, changed: 1, skipped: 0 });
   assert.equal(calls.filter((url) => url === "https://ok.test").length, 1);
   assert.equal(calls.filter((url) => url === "https://dead.test").length, 2, "a first failure is rechecked");
   assert.equal(writes.length, 1, "b had no change, so no write");

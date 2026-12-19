@@ -60,8 +60,8 @@ export interface ProjectRepo extends SortedRepo<ProjectRecord, NewProject> {
   createMany(input: NewProject[]): Promise<void>;
   /** Published projects' links and last health, for the link-health job. */
   listLinks(): Promise<Array<Pick<ProjectRecord, "id" | "links" | "linkHealth" | "updatedAt">>>;
-  /** Writes the link check result without touching updatedAt (`updatedAt` is written back as-is). */
-  setLinkHealth(id: string, health: Record<string, LinkHealth>, updatedAt: Date): Promise<void>;
+  /** Writes the link check result without touching updatedAt. Writes only while updatedAt still matches; false when the Work changed since it was read. */
+  setLinkHealth(id: string, health: Record<string, LinkHealth>, updatedAt: Date): Promise<boolean>;
 }
 
 export interface ExperienceRecord {

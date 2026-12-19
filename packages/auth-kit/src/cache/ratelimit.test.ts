@@ -84,7 +84,7 @@ test("createRateLimit uses the backend result when it works", async () => {
   });
 });
 
-test("a failing backend follows each rule's fail mode", async () => {
+test("a failing backend: open admits, closed counts in memory on this instance", async () => {
   const broken: LimitBackend = {
     async check() {
       throw new Error("redis down");
@@ -92,20 +92,28 @@ test("a failing backend follows each rule's fail mode", async () => {
   };
   const { limit } = createRateLimit(RULES, { backend: broken });
 
-  const closed = await limit("unlock:ip", "x");
-  assert.equal(closed.ok, false);
-  assert.equal(closed.degraded, true);
+  // unlock:ip allows 10 per window: the owner still gets in during an outage...
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const closed = await limit("unlock:ip", "x");
+    assert.equal(closed.ok, true);
+    assert.equal(closed.degraded, true);
+  }
+  // ...and guessing is still capped.
+  const over = await limit("unlock:ip", "x");
+  assert.equal(over.ok, false);
+  assert.equal(over.degraded, true);
+  assert.equal((await limit("unlock:ip", "someone-else")).ok, true);
 
   const open = await limit("contact:ip", "x");
   assert.equal(open.ok, true);
   assert.equal(open.degraded, true);
 });
 
-test("a hung backend times out and follows the fail mode", async () => {
+test("a hung backend times out: closed counts in memory, open admits", async () => {
   const hung: LimitBackend = { check: () => new Promise(() => undefined) };
   const { limit } = createRateLimit(RULES, { backend: hung, timeoutMs: 20 });
   const closed = await limit("login:ip", "x");
-  assert.equal(closed.ok, false);
+  assert.equal(closed.ok, true);
   assert.equal(closed.degraded, true);
   const open = await limit("contact:global", "x");
   assert.equal(open.ok, true);

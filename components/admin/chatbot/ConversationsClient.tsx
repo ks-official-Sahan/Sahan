@@ -9,6 +9,7 @@ import { useAdminChatbotSessions } from "@/lib/admin/hooks/use-chatbot-sessions"
 import { CHAT_SESSIONS_PAGE_SIZE } from "@sahan-sac/chat-kit/session-summaries";
 import { cn } from "@/lib/utils";
 import LinkRow from "@/components/admin/ui/LinkRow";
+import { formatDateTime } from "@/lib/admin/format";
 
 export default function ConversationsClient() {
   const [offset, setOffset] = useState(0);
@@ -54,7 +55,7 @@ export default function ConversationsClient() {
                   <Link href={`/admin/chatbot/conversations/${session.sessionId}`} className={`${linkClass} font-mono text-sm`}>
                     {session.sessionId.slice(0, 8)}...
                   </Link>
-                  <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{session.inquiry?.email || "-"} · {new Date(session.createdAt).toLocaleDateString()}</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{session.inquiry?.email || "-"} · {formatDateTime(session.createdAt)}</span>
                 </td>
                 <td className={`${tdClass} tabular-nums hidden s640:table-cell`}>{session.messagesCount}</td>
                 <td className={tdClass}>
@@ -65,7 +66,7 @@ export default function ConversationsClient() {
                   )}
                 </td>
                 <td className={`${tdClass} hidden s640:table-cell`}>{session.inquiry?.email || "-"}</td>
-                <td className={`${tdClass} tabular-nums text-muted-foreground hidden s640:table-cell`}>{new Date(session.createdAt).toLocaleDateString()}</td>
+                <td className={`${tdClass} tabular-nums text-muted-foreground hidden s640:table-cell`}>{formatDateTime(session.createdAt)}</td>
               </LinkRow>
             ))}
           </tbody>
