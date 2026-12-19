@@ -35,6 +35,8 @@ export interface GitHubSnapshot {
   fetchedAt: string;
   /** "token": GitHub's API as the owner (private data). "public": unauthenticated REST. */
   source: "token" | "public";
+  /** GitHub's token expiry (ISO), from the response header; absent or null when the token never expires or none is set. Never public. */
+  tokenExpiresAt?: string | null;
   user: {
     login: string;
     name: string | null;

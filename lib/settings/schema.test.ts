@@ -31,6 +31,7 @@ describe("setting keys", () => {
         "chatbot.config",
         "email.routing",
         "github.feed",
+        "github.tokenReminder",
         "features",
         "maintenance",
         "npm.packages",

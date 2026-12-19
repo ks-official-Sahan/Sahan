@@ -456,7 +456,7 @@ time is logged and does not hold up the others.
 ### Schedule the run (Upstash QStash)
 
 Every `/api/cron/*` route (monitors every 5 minutes; blog-publish,
-session-cleanup, audit-prune, sign-in-links, backup and link-health daily from
+session-cleanup, audit-prune, sign-in-links, backup, link-health and token-expiry daily from
 02:00 UTC)
 is triggered by an Upstash QStash schedule, by `GET` or `POST`, with
 `Authorization: Bearer <CRON_SECRET>` forwarded. Schedules sync themselves: with
@@ -513,6 +513,8 @@ while no Product exists.
 ## API clients and the GitHub feed
 
 `/admin/api-clients` (needs `manageApiClients`) holds the keys your other sites use to read `/api/github/v1`. Create a client, copy its key id and secret into the calling site's server environment, and revoke it when that site no longer needs it. The secret is shown once; "Rotate secret" makes a new one and the old one stops working at once.
+
+**GitHub token expiry.** The site reads its `GITHUB_TOKEN` through GitHub's `github-authentication-token-expiration` response header, so the expiry is never typed in by hand. The page shows the date (and the days left, in amber at 7 or fewer). `/api/cron/token-expiry` runs daily at 02:30 UTC and emails the owner (`RESEND_RECIPIENT_EMAILS`) once each at 7 days, 1 day and on the expiry day. Renewing the token with a new expiry starts a fresh set. A token that never expires sends no header and gets no reminders.
 
 Each client has its own page (**Usage and history**): its key id, requests
 today, in the last 7 days and in the last 30, split into answered, rate
