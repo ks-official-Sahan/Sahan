@@ -2,7 +2,8 @@ import type { BucketAccount } from "@sahan-sac/media-kit/accounts";
 import { deleteObject, type FetchFn, getObject, listObjects, putObject } from "@sahan-sac/media-kit/bucket";
 import { StorageError } from "@sahan-sac/media-kit/storage";
 
-import { backupIdDate, isBackupId, MANIFEST_FILE, type Manifest, parseManifest } from "./format";
+import { backupIdDate, expiredBackups, isBackupId, MANIFEST_FILE, type Manifest, parseManifest, parseRestoreMarker, RESTORE_MARKER_FILE, type RestoreMarker, UNDO_WINDOW_MS } from "./format";
+import type { RetentionPolicy } from "./config";
 
 // Backups in the bucket: <prefix>/<id>/<object>. The bucket listing is the
 // only index (no database table to drift from it), and a backup is complete
@@ -15,6 +16,8 @@ export interface StoredBackup {
   bytes: number;
   objects: number;
   keys: string[];
+  /** A pre-restore safety backup whose restore finished (it holds a restore marker). */
+  safety: boolean;
 }
 
 export const objectKey = (prefix: string, id: string, name: string) => `${prefix}/${id}/${name}`;
@@ -32,11 +35,12 @@ export async function listStoredBackups(account: BucketAccount, prefix: string, 
       const [id, name] = object.key.slice(prefix.length + 1).split("/");
       const date = isBackupId(id) ? backupIdDate(id) : null;
       if (!date || !name) continue;
-      const entry = byId.get(id) ?? { id, createdAt: date.toISOString(), complete: false, bytes: 0, objects: 0, keys: [] };
+      const entry = byId.get(id) ?? { id, createdAt: date.toISOString(), complete: false, bytes: 0, objects: 0, keys: [], safety: false };
       entry.bytes += object.bytes;
       entry.objects += 1;
       entry.keys.push(object.key);
       if (name === MANIFEST_FILE) entry.complete = true;
+      if (name === RESTORE_MARKER_FILE) entry.safety = true;
       byId.set(id, entry);
     }
     token = page.nextToken ?? undefined;
@@ -53,6 +57,30 @@ export async function readManifest(account: BucketAccount, prefix: string, id: s
   } catch {
     return null;
   }
+}
+
+export async function readRestoreMarker(account: BucketAccount, prefix: string, id: string, fetchFn: FetchFn = fetch): Promise<RestoreMarker | null> {
+  if (!isBackupId(id)) return null;
+  const body = await getObject(account, objectKey(prefix, id, RESTORE_MARKER_FILE), fetchFn);
+  if (!body) return null;
+  try {
+    return parseRestoreMarker(JSON.parse(Buffer.from(body).toString("utf8")));
+  } catch {
+    return null;
+  }
+}
+
+/** A safety backup inside its undo window: never pruned, and kept out of retention so it never pushes out a regular one. */
+export const isPinned = (backup: StoredBackup, now: number) => backup.safety && now - Date.parse(backup.createdAt) < UNDO_WINDOW_MS;
+
+/**
+ * What a prune deletes: complete backups past retention, and unfinished ones
+ * older than `staleMs` (a crashed run's leftovers). Pinned backups never go.
+ */
+export function backupsToPrune(stored: readonly StoredBackup[], retention: RetentionPolicy, now: number, staleMs: number): StoredBackup[] {
+  const kept = stored.filter((backup) => !isPinned(backup, now));
+  const expired = new Set(expiredBackups(kept.filter((backup) => backup.complete).map((backup) => backup.id), retention));
+  return kept.filter((backup) => expired.has(backup.id) || (!backup.complete && Date.parse(backup.createdAt) < now - staleMs));
 }
 
 export async function writeObject(account: BucketAccount, key: string, body: Buffer, contentType: string, fetchFn: FetchFn = fetch): Promise<void> {

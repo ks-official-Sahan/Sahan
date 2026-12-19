@@ -17,6 +17,32 @@ import type { EncryptionKey, RetentionPolicy } from "./config";
 export const FORMAT = "sahan-backup";
 export const FORMAT_VERSION = 1;
 export const MANIFEST_FILE = "manifest.json";
+/**
+ * Written into a pre-restore safety backup's folder once the restore it
+ * guarded has finished: the backup that can undo that restore.
+ */
+export const RESTORE_MARKER_FILE = "restore.json";
+/** How long a safety backup stays pinned (exempt from retention) and offers "Undo this restore". */
+export const UNDO_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
+export interface RestoreMarker {
+  /** The backup that was restored over the data this safety backup holds. */
+  restoredFrom: string;
+  /** When the restore finished. */
+  at: string;
+  /** The admin user who ran it. */
+  by: string;
+  /** Restore groups that were replaced (lib/backup/groups.ts), so Undo puts back the same ones. Absent on older markers. */
+  groups?: string[];
+}
+
+export function parseRestoreMarker(value: unknown): RestoreMarker | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { restoredFrom, at, by, groups } = value as Record<string, unknown>;
+  if (typeof restoredFrom !== "string" || !isBackupId(restoredFrom) || typeof at !== "string" || Number.isNaN(Date.parse(at)) || typeof by !== "string") return null;
+  const groupList = Array.isArray(groups) && groups.every((group) => typeof group === "string") ? (groups as string[]) : undefined;
+  return { restoredFrom, at, by, ...(groupList ? { groups: groupList } : {}) };
+}
 
 /** A backup id: its UTC start time, sortable as text, plus 6 hex against collisions. */
 const ID_PATTERN = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z-[0-9a-f]{6}$/;
@@ -66,6 +92,8 @@ export interface Manifest {
   keyId: string;
   tables: ManifestTable[];
   excluded: string[];
+  /** What started it (lib/backup/run.ts BackupTrigger); absent on backups made before it was recorded. */
+  trigger?: string;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);

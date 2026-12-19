@@ -110,6 +110,7 @@ export const PERMISSIONS = [
   "manageWebhooks",
   "manageApiClients",
   "manageBackups",
+  "restoreBackups",
   "manageIpAllowlist",
   "clearSystemCache",
   "manageCron",
@@ -178,6 +179,7 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   manageWebhooks: { group: "Operations", label: "Manage webhooks", description: "Add, pause, test and delete outgoing webhooks, rotate their secrets and retry deliveries." },
   manageApiClients: { group: "Operations", label: "Manage API clients", description: "Create, rotate and revoke clients of the signed GitHub feed, and choose what the feed shows." },
   manageBackups: { group: "Operations", label: "Manage backups", description: "See the backup setup and past runs, and run a backup now." },
+  restoreBackups: { group: "Operations", label: "Restore backups", description: "Replace the site's data with a backup, and undo a restore. Developers and super admins only." },
   manageIpAllowlist: { group: "Operations", label: "Manage IP allowlist", description: "Edit the admin IP allowlist." },
   clearSystemCache: { group: "Operations", label: "Clear cache", description: "Clear the site cache." },
   manageCron: { group: "Operations", label: "Run cron jobs", description: "Run scheduled jobs from the admin." },
@@ -185,8 +187,8 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
 };
 
 /** Permissions no role edited in the matrix can hold. Only the roles fixed in code (DEVELOPER, SUPER_ADMIN) may. */
-// feedback:approve is held only by the fixed roles (DEVELOPER, SUPER_ADMIN): no matrix edit grants it.
-export const NEVER_GRANTABLE: readonly Permission[] = ["managePermissions", "feedback:approve"];
+// feedback:approve and restoreBackups are held only by the fixed roles (DEVELOPER, SUPER_ADMIN): no matrix edit grants them.
+export const NEVER_GRANTABLE: readonly Permission[] = ["managePermissions", "feedback:approve", "restoreBackups"];
 
 /** What a SUPER_ADMIN may never do: the operations kept for developers. */
 const SUPER_ADMIN_EXCLUDED: ReadonlySet<Permission> = new Set<Permission>([
@@ -216,6 +218,7 @@ const MANAGER_DENIED: ReadonlySet<Permission> = new Set<Permission>([
   "manageWebhooks",
   "manageApiClients",
   "manageBackups",
+  "restoreBackups",
   "manageIpAllowlist",
   "clearSystemCache",
   "managePermissions",
@@ -245,6 +248,7 @@ export const PERMISSION_ADDED_IN: Partial<Record<Permission, number>> = {
   manageBackups: 5,
   "feedback:read": 6,
   "feedback:approve": 6,
+  restoreBackups: 6,
 };
 
 /**

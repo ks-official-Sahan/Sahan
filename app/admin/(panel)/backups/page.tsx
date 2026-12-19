@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { RunBackupForm } from "@/components/admin/backups/BackupForms";
 import EmptyState from "@/components/admin/ui/EmptyState";
@@ -7,7 +8,9 @@ import { badgeSuccessClass, badgeWarningClass, tableClass, tableFrameClass, tdCl
 import { cn } from "@/lib/utils";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { requirePermission } from "@/lib/auth/dal";
+import { RESTORE_MAINTENANCE_REASON } from "@/lib/backup/admin-restore";
 import { currentBackupConfig, lastBackupStatus } from "@/lib/backup/run";
+import { getSetting } from "@/lib/settings/service";
 import { listStoredBackups, type StoredBackup } from "@/lib/backup/store";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
@@ -30,8 +33,9 @@ async function BackupsPageContent() {
   await requirePermission("manageBackups");
   const nowMs = clock();
   const resolved = currentBackupConfig();
-  const [status, listing] = await Promise.all([
+  const [status, maintenance, listing] = await Promise.all([
     lastBackupStatus(),
+    getSetting("maintenance"),
     resolved.ok
       ? listStoredBackups(resolved.config.account, resolved.config.prefix).then(
           (backups) => ({ ok: true as const, backups }),
@@ -47,9 +51,19 @@ async function BackupsPageContent() {
     <div className="space-y-8">
       <PageHeader
         title="Backups"
-        description="A full, encrypted copy of the site's database schema goes to the backup bucket every night at 02:20 UTC, and whenever you press the button. Each backup is one consistent snapshot. Restores run from the command line, never from this page; see docs/backups.md."
+        description="A full, encrypted copy of the site's database schema goes to the backup bucket every night at 02:20 UTC, and whenever you press the button. Each backup is one consistent snapshot. Open a backup to verify it or restore it."
         actions={<RunBackupForm disabled={!resolved.ok} />}
       />
+
+      {maintenance.enabled && maintenance.reason === RESTORE_MAINTENANCE_REASON ? (
+        <div role="status" className="rounded-xl bg-warning/10 px-4 py-3 text-sm">
+          The public site is in maintenance mode from a restore. If no restore is running now, it was left on:{" "}
+          <Link href="/admin/settings" className="font-semibold underline underline-offset-2">
+            turn it off in Settings
+          </Link>
+          .
+        </div>
+      ) : null}
 
       {!resolved.ok ? (
         <div role="alert" className="space-y-1 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -113,7 +127,7 @@ async function BackupsPageContent() {
               <tbody className="divide-y divide-border">
                 {backups.slice(0, BACKUPS_SHOWN).map((backup) => (
                   <tr key={backup.id} className="hover:bg-muted/30">
-                    <td className={`${tdClass} font-mono text-xs break-all`}>{backup.id}<span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{relativeTime(new Date(backup.createdAt), nowMs)} · {size(backup.bytes)}</span></td>
+                    <td className={`${tdClass} font-mono text-xs break-all`}>{backup.complete ? <Link href={`/admin/backups/${backup.id}`} className="underline decoration-border underline-offset-4 hover:decoration-foreground">{backup.id}</Link> : backup.id}{backup.safety ? <span className="ml-2 font-sans text-xs font-semibold text-warning">Undo copy</span> : null}<span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{relativeTime(new Date(backup.createdAt), nowMs)} · {size(backup.bytes)}</span></td>
                     <td className={`${tdClass} tabular-nums hidden s640:table-cell`} title={formatDateTime(backup.createdAt)}>
                       {relativeTime(new Date(backup.createdAt), nowMs)}
                     </td>

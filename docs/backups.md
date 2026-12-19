@@ -56,8 +56,64 @@ backup made with it has aged out.
 
 ## Restoring
 
-Restores run from the command line only, and only into a schema this project
-owns (`sahan` or `sahan_test`).
+### From the admin panel
+
+Admin > Backups > open a backup. The page shows when it was made, what
+started it, its size and key, and the rows in each table. **Verify** downloads
+it and checks every seal, checksum and row count without writing anything
+(needs `manageBackups`).
+
+**Restore** needs `restoreBackups`, which only developers and super admins
+hold (never seeded to an editable role). It runs in four steps, each its own
+request so each fits Vercel's 60s function limit:
+
+1. **Verify.** The whole backup is downloaded and checked, then compared with
+   the live database: rows in the backup against rows now, per part, and any
+   backed-up column the live schema no longer has. Nothing is written.
+2. **Choose.** Pick which parts to replace (site settings, page content,
+   work, blog, media, leads, email log, chatbot, feedback, trash, API
+   clients, webhooks, monitoring). Everything starts ticked except API
+   clients (restoring them brings back keys revoked since the backup) and
+   tables with no named part. A part that
+   another part's rows depend on through a foreign key comes along
+   automatically and says why, because replacing the parent table would
+   cascade-delete it anyway. Unticked parts keep their current rows.
+3. **Confirm.** A summary shows what is replaced and what is kept. Type the
+   backup's date (`YYYY-MM-DD`); the server checks the chosen parts against
+   the live foreign keys again and emails a step-up code bound to this
+   backup and these parts. Entering the code turns maintenance mode on, then
+   takes a **pre-restore** safety backup of the current data, so nothing
+   written in between is lost. If that fails, maintenance goes back and
+   nothing changes.
+4. **Restore.** The chosen parts are restored in
+   one transaction over the live schema, the caches are cleared, and
+   maintenance goes back exactly as it was, whether the restore worked or not.
+   If the tab closes between the code and the restore, maintenance stays on
+   until someone turns it off; the backups page says so and links to
+   Settings. Each run ticket works once (across instances only when Redis
+   is configured).
+
+What a restore keeps as it is now: users, roles, role permissions, MFA
+recovery codes, passkeys, the audit log, sessions, sign-in tokens and MFA
+challenges, plus Prisma's migration history, so a restore never locks anyone out, erases history or confuses the next deploy. A restored
+row that names a user who no longer exists loses that link; a row that cannot
+exist without its user is left out, and the result says how many. The restore
+writes its own audit row inside the same transaction.
+
+The safety backup is marked as an **Undo copy** for 30 days: open it and use
+**Undo this restore** (the same four steps, with the parts that restore
+replaced already ticked). It is never pruned in that window and does not
+count toward retention. Taking it never prunes either, so retention cannot
+delete the backup about to be restored. A restore and a backup share one
+lock, so the nightly backup never runs in the middle of a restore.
+
+Backups over 40 MB of compressed data are refused on the page; use the
+command line below.
+
+### From the command line
+
+Command-line restores go only into a schema this project owns (`sahan` or
+`sahan_test`).
 
 ```
 pnpm db:backup list

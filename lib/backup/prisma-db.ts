@@ -2,6 +2,8 @@ import "server-only";
 
 import { Prisma } from "@prisma/client";
 
+import { reposFor } from "@/lib/data";
+import type { Repos } from "@/lib/data/repos";
 import { db } from "@/lib/db/prisma";
 
 import type { BackupDb, Query } from "./sql";
@@ -13,7 +15,20 @@ import type { BackupDb, Query } from "./sql";
 
 const RETURNS_ROWS = /^\s*(SELECT|SHOW|FETCH|WITH|VALUES)\b/i;
 
-export const prismaBackupDb: BackupDb = {
+/**
+ * Steps run in the same transaction as a restore: `before` ahead of it,
+ * `after` once it has finished (with its result), so an audit row or a kept
+ * value commits or rolls back with the restored data.
+ */
+export interface TransactionHooks {
+  before?: (query: Query) => Promise<void>;
+  after?: (query: Query, tx: Repos, result: unknown) => Promise<void>;
+}
+
+export const prismaBackupDb: BackupDb = withHooks({});
+
+export function withHooks(hooks: TransactionHooks): BackupDb {
+  return {
   transaction(fn, { snapshot, timeoutMs }) {
     return db.$transaction(
       async (tx) => {
@@ -23,7 +38,10 @@ export const prismaBackupDb: BackupDb = {
           await tx.$executeRawUnsafe(text, ...params);
           return [] as Row[];
         };
-        return fn(query);
+        await hooks.before?.(query);
+        const result = await fn(query);
+        await hooks.after?.(query, reposFor(tx), result);
+        return result;
       },
       {
         isolationLevel: snapshot ? Prisma.TransactionIsolationLevel.RepeatableRead : Prisma.TransactionIsolationLevel.ReadCommitted,
@@ -34,3 +52,4 @@ export const prismaBackupDb: BackupDb = {
     );
   },
 };
+}

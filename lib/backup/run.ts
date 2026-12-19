@@ -8,9 +8,9 @@ import { log } from "@/lib/log";
 
 import { type BackupConfig, backupConfigFromEnv, type BackupConfigResult } from "./config";
 import { exportBackup } from "./export";
-import { expiredBackups, MANIFEST_FILE } from "./format";
+import { MANIFEST_FILE } from "./format";
 import { prismaBackupDb } from "./prisma-db";
-import { deleteStoredBackups, listStoredBackups, objectKey, writeObject } from "./store";
+import { backupsToPrune, deleteStoredBackups, listStoredBackups, objectKey, writeObject } from "./store";
 
 // One backup run: lock, export, store the manifest, prune by retention,
 // record the outcome. Called by the daily cron (app/api/cron/backup), the
@@ -29,7 +29,8 @@ const STATUS_SECONDS = 90 * 24 * 60 * 60;
 const STALE_INCOMPLETE_MS = 24 * 60 * 60 * 1000;
 export const NOT_CONFIGURED = "Backups are not configured";
 
-export type BackupTrigger = "cron" | "manual" | "cli";
+/** "pre-restore": the safety copy taken right before an admin restore. */
+export type BackupTrigger = "cron" | "manual" | "cli" | "pre-restore";
 
 export interface BackupStatus {
   ok: boolean;
@@ -90,6 +91,12 @@ const state = {
   },
 };
 
+/**
+ * The backup run lock, shared with an admin restore so a restore and a
+ * backup (the daily cron included) never run at the same time.
+ */
+export const backupLock = { acquire: (token: string) => state.acquire(token), release: (token: string) => state.release(token) };
+
 export function currentBackupConfig(env: Record<string, string | undefined> = process.env): BackupConfigResult {
   return backupConfigFromEnv(env, runtimeSchema(env));
 }
@@ -125,11 +132,15 @@ export async function runBackup(trigger: BackupTrigger, options: { timeoutMs?: n
       timeoutMs: options.timeoutMs,
       put: (backupId, name, body, contentType) => writeObject(config.account, objectKey(config.prefix, backupId, name), body, contentType),
     });
-    await writeObject(config.account, objectKey(config.prefix, manifest.id, MANIFEST_FILE), Buffer.from(JSON.stringify(manifest, null, 2)), "application/json");
-    const pruned = await prune(config).catch((error) => {
-      log.warn("backup prune failed", { error: message(error) });
-      return 0;
-    });
+    await writeObject(config.account, objectKey(config.prefix, manifest.id, MANIFEST_FILE), Buffer.from(JSON.stringify({ ...manifest, trigger }, null, 2)), "application/json");
+    // Never prune before a restore: retention could delete the very backup about to be restored.
+    const pruned =
+      trigger === "pre-restore"
+        ? 0
+        : await prune(config).catch((error) => {
+            log.warn("backup prune failed", { error: message(error) });
+            return 0;
+          });
     status = {
       ok: true,
       trigger,
@@ -155,10 +166,7 @@ export async function runBackup(trigger: BackupTrigger, options: { timeoutMs?: n
 
 /** Deletes backups past retention and crashed runs' leftovers. Returns how many backups went. */
 async function prune(config: BackupConfig): Promise<number> {
-  const stored = await listStoredBackups(config.account, config.prefix);
-  const expired = new Set(expiredBackups(stored.filter((backup) => backup.complete).map((backup) => backup.id), config.retention));
-  const cutoff = Date.now() - STALE_INCOMPLETE_MS;
-  const doomed = stored.filter((backup) => expired.has(backup.id) || (!backup.complete && Date.parse(backup.createdAt) < cutoff));
+  const doomed = backupsToPrune(await listStoredBackups(config.account, config.prefix), config.retention, Date.now(), STALE_INCOMPLETE_MS);
   if (doomed.length > 0) await deleteStoredBackups(config.account, doomed);
   return doomed.length;
 }

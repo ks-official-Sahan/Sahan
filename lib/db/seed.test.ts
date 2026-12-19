@@ -226,6 +226,7 @@ test("version 5 gives the four system pages to exactly the roles that held manag
   // Version 6 also gives MANAGER the new feedback:read; nothing else is added.
   assert.deepEqual(holdersOf("feedback:read"), ["MANAGER"]);
   assert.deepEqual(holdersOf("feedback:approve"), [], "approve is never seeded to an editable role");
+  assert.deepEqual(holdersOf("restoreBackups"), [], "restore is never seeded to an editable role");
   assert.equal(result.inserted, split.length + 1, "nobody gains a page they could not open before");
   assert.deepEqual(settings.get("rbac.seedVersion"), { version: RBAC_SEED_VERSION });
   assert.equal((await seedRolePermissions(db)).inserted, 0, "a second run changes nothing");
