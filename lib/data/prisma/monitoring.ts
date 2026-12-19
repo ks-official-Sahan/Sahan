@@ -51,6 +51,10 @@ export function monitorRepo(client: DbClient): MonitorRepo {
     findProduct(id) {
       return client.product.findUnique({ where: { id }, select: PRODUCT });
     },
+    async productSlugsStartingWith(prefix) {
+      const rows = await client.product.findMany({ where: { slug: { startsWith: prefix } }, select: { slug: true } });
+      return rows.map((row) => row.slug);
+    },
     createProduct(data) {
       return client.product.create({ data, select: PRODUCT });
     },

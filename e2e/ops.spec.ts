@@ -193,9 +193,12 @@ test.describe("monitoring", () => {
     const details = await openDetails(page, "New product");
     const create = details.locator("form").first();
     await create.getByLabel("Name", { exact: true }).fill(name);
-    await create.getByLabel("Slug", { exact: true }).fill(id);
+    // Slug left empty: one is made from the name.
     await create.getByRole("button", { name: "Create product" }).click();
     await expect(page.getByText("Product created.")).toBeVisible();
+    // The form closes after a successful save.
+    await expect(details).not.toHaveAttribute("open", "");
+    await expect(page.getByText(`e2e-product-${id}`.toLowerCase(), { exact: false }).first()).toBeVisible();
 
     // Smallest container holding this product's heading and its own Delete button.
     const card = page
@@ -203,6 +206,15 @@ test.describe("monitoring", () => {
       .filter({ has: page.getByRole("heading", { name, exact: true }) })
       .filter({ has: page.getByRole("button", { name: "Delete product" }) })
       .last();
+    // A new Monitor gets its first Check on creation, and its form closes too.
+    const add = card.locator("details").filter({ has: page.getByText("Add monitor", { exact: true }) }).first();
+    await add.locator("summary").click();
+    await add.getByLabel("Name", { exact: true }).fill(`E2E monitor ${id}`);
+    await add.getByLabel("URL", { exact: true }).fill("https://e2e-monitor.invalid/");
+    await add.getByRole("button", { name: "Add monitor" }).click();
+    await expect(page.getByRole("region", { name: "Notifications" }).getByText("Monitor created and checked.")).toBeVisible({ timeout: 20_000 });
+    await expect(add).not.toHaveAttribute("open", "");
+
     page.once("dialog", (dialog) => dialog.accept());
     await card.getByRole("button", { name: "Delete product" }).click();
     // Regression: the card's form unmounted with the product and dropped this toast (ActionForm removesItself).

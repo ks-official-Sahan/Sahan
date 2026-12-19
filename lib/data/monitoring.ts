@@ -55,6 +55,8 @@ export interface ProductWithMonitors extends ProductRecord {
 export interface MonitorRepo {
   listProducts(now: Date): Promise<ProductWithMonitors[]>;
   findProduct(id: string): Promise<ProductRecord | null>;
+  /** Slugs in use that start with `prefix`: what a generated slug must avoid. */
+  productSlugsStartingWith(prefix: string): Promise<string[]>;
   createProduct(data: Omit<ProductRecord, "id">): Promise<ProductRecord>;
   updateProduct(id: string, data: Partial<Omit<ProductRecord, "id">>): Promise<ProductRecord>;
   deleteProduct(id: string): Promise<boolean>;

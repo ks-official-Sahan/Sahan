@@ -45,7 +45,7 @@ export default function MonitorForm({
   const shows = (k: MonitorKindValue) => kind === k;
 
   return (
-    <ActionForm action={action} className="grid gap-4 s640:grid-cols-2">
+    <ActionForm action={action} className="grid gap-4 s640:grid-cols-2" closeOnSuccess>
       <input type="hidden" name="productId" value={productId} />
       {defaults?.id ? <input type="hidden" name="id" value={defaults.id} /> : null}
       <Field label="Name" name="name" defaultValue={defaults?.name ?? ""} maxLength={100} required />

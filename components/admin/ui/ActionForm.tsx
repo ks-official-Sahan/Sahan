@@ -50,6 +50,7 @@ export default function ActionForm({
   className,
   showMessage = true,
   removesItself = false,
+  closeOnSuccess = false,
   onResult,
 }: {
   /** Pass the Server Function itself, so the form still posts without JavaScript. */
@@ -63,6 +64,8 @@ export default function ActionForm({
    * So the toast fires inside the action instead. Costs the no-JS post.
    */
   removesItself?: boolean;
+  /** A form inside a `<details>`: a successful save closes it and returns focus to its summary. */
+  closeOnSuccess?: boolean;
   /** Called with each new result, for a parent that reacts to it (a second step). */
   onResult?: (state: ActionState) => void;
 }) {
@@ -83,6 +86,14 @@ export default function ActionForm({
   useEffect(() => {
     if (!removesItself) announce(state);
     if (state !== idleState) onResult?.(state);
+    if (closeOnSuccess && state.ok) {
+      const details = form.current?.closest("details");
+      if (details?.open) {
+        details.open = false;
+        // The focused control is now hidden: hand focus to the control that reopens the form.
+        details.querySelector<HTMLElement>(":scope > summary")?.focus();
+      }
+    }
 
     // React clears the form once the action ends. After a failure, put the typed
     // values back (never a password or a hidden field).
