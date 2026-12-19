@@ -26,8 +26,6 @@ async function MonitoringPageContent() {
     listRecentIncidents(RECENT_INCIDENTS),
     canWrite ? repos.projects.listForAdmin() : [],
   ]);
-  // Ongoing Incidents lead the feed; each group stays newest first (sort is stable).
-  const feed = [...incidents].sort((a, b) => Number(a.endedAt !== null) - Number(b.endedAt !== null));
 
   return (
     <div className="space-y-8">
@@ -37,7 +35,7 @@ async function MonitoringPageContent() {
         description="Uptime checks for every Product. A Monitor goes down after two failed checks in a row, and emails on each change."
         actions={<MonitoringActions products={products} canWrite={canWrite} />}
       />
-      <MonitoringList products={products} incidents={feed} works={works.map((work) => ({ id: work.id, title: work.title }))} canWrite={canWrite} now={now} />
+      <MonitoringList products={products} incidents={incidents} works={works.map((work) => ({ id: work.id, title: work.title }))} canWrite={canWrite} now={now} />
     </div>
   );
 }

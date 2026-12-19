@@ -246,6 +246,8 @@ test.describe("monitoring", () => {
     await expect(preview).toHaveAttribute("sandbox", /allow-scripts/);
     await expect(preview).not.toHaveAttribute("sandbox", /allow-forms|allow-popups|allow-top-navigation/);
     await expect(preview).toHaveAttribute("referrerpolicy", "no-referrer");
+    // Not Down yet (Unknown), so its row starts collapsed: expanding it shows the per-Monitor actions.
+    await page.locator("details").filter({ has: page.getByRole("heading", { name: `E2E monitor ${id}`, exact: true }) }).locator("summary").first().click();
     await expect(page.getByRole("button", { name: `Check now E2E monitor ${id}` })).toBeVisible();
 
     page.once("dialog", (dialog) => dialog.accept());
@@ -318,7 +320,8 @@ test.describe("monitoring pages", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Monitoring" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Recent incidents" })).toBeVisible();
     await expect(page.getByText("E2E open incident").first()).toBeVisible();
-    const card = page.getByRole("link", { name: E2E_ROWS.product.name, exact: true });
+    // The incident feed links the same Product too; the card is its heading link.
+    const card = page.getByRole("heading", { name: E2E_ROWS.product.name, exact: true }).getByRole("link");
     await expect(card).toHaveAttribute("href", `/admin/monitoring/${E2E_ROWS.product.id}`);
     await expectNoErrorBoundary(page);
   });

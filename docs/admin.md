@@ -443,6 +443,23 @@ developer user, each address once.
 Checks run every 5 minutes. An enabled Monitor is also checked once when it is
 added. A Product's slug is optional: left empty, it is made from the name.
 
+The dashboard shows a card per Product (worst health first), fleet figures and
+the latest Incidents, ongoing ones first. Each Product has its own page,
+`/admin/monitoring/<id>`, with its Monitors, Incident history (last 50, kept
+for 90 days) and settings. Both pages refresh every 60 seconds while the tab is
+visible.
+
+**Live previews.** An HTTP Monitor with an `https://` URL gets a live preview of
+that page in an iframe. To allow this, `proxy.ts` adds `https:` to `frame-src`
+on `/admin/monitoring` and `/admin/monitoring/*` only. Every other admin page
+keeps the short frame list. Every preview is sandboxed: `allow-scripts`, plus
+`allow-same-origin` only for other origins. No forms, popups or top
+navigation, and no referrer. A preview of this site's own origin loses
+same-origin access, so it cannot reach into the admin. Dashboard thumbnails
+are also `inert` and lazy-loaded. A site that refuses framing
+(`X-Frame-Options` or `frame-ancestors`) shows a blank frame. The browser
+does not let the page detect this, so "Open site" is the fallback.
+
 At most 80 Monitors can be enabled at once: a run checks 16 at a time, each up
 to 10 seconds, inside a 60-second route. Alert emails of one run are sent
 four at a time and share an 8-second budget; one that fails or runs out of

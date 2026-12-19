@@ -70,6 +70,7 @@ export interface MonitorRepo {
   /** One Product with its Monitors and stats, or null when it does not exist. */
   getProduct(id: string, now: Date): Promise<ProductWithMonitors | null>;
   /** Newest Incidents first, open or closed, optionally for one Product. */
+  /** Up to `take` Incidents: ongoing ones first, then resolved; each group newest first. */
   listIncidents(scope: { productId?: string; take: number }): Promise<IncidentRow[]>;
   findProduct(id: string): Promise<ProductRecord | null>;
   /** Slugs in use that start with `prefix`: what a generated slug must avoid. */

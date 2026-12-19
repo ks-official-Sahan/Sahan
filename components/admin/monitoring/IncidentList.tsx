@@ -23,7 +23,7 @@ export default function IncidentList({ incidents, now, showProduct = false, empt
                   {showProduct ? (
                     <>
                       <span className="text-muted-foreground"> · </span>
-                      <Link href={`/admin/monitoring/${incident.productId}`} className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+                      <Link href={`/admin/monitoring/${incident.productId}`} className="text-muted-foreground underline underline-offset-2 hover:text-foreground">
                         {incident.productName}
                       </Link>
                     </>

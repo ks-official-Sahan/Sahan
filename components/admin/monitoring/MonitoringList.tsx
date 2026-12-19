@@ -12,7 +12,7 @@ import { fleetSummary, previewUrl, productFigures, productHealth } from "@/lib/m
 import { cn } from "@/lib/utils";
 
 import IncidentList from "./IncidentList";
-import { HealthBadge, ms, pct, ProductForm, STATUS, summaryReset, uptimeTone } from "./shared";
+import { HealthBadge, ms, pct, ProductForm, Sparkline, STATUS, summaryReset, uptimeTone } from "./shared";
 import { SiteThumbnail } from "./SitePreview";
 
 type Works = Array<{ id: string; title: string }>;
@@ -43,6 +43,8 @@ function ProductCard({ product, now }: { product: ProductWithMonitors; now: numb
   const figures = productFigures(product.monitors);
   const health = productHealth(product.monitors);
   const url = product.monitors.map(previewUrl).find(Boolean) ?? null;
+  // The trend shown is the least healthy enabled Monitor's: the same one the Uptime figure reports.
+  const trend = product.monitors.filter((m) => m.enabled).sort((a, b) => (a.uptime24h ?? 101) - (b.uptime24h ?? 101))[0]?.sparkline ?? [];
 
   return (
     <li className="group/card relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-[border-color,transform] duration-150 ease-[var(--ease-out)] hover:border-foreground/25 motion-safe:has-[a:active]:scale-[0.985]">
@@ -56,12 +58,12 @@ function ProductCard({ product, now }: { product: ProductWithMonitors; now: numb
       <div className="flex flex-1 flex-col gap-4 border-t border-border p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="truncate text-base font-semibold tracking-tight">
+            <h3 className="truncate text-base font-semibold tracking-tight">
               {/* Stretched link: the card is one target, and its name is the link text. */}
               <Link href={`/admin/monitoring/${product.id}`} className="rounded-sm after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
                 {product.name}
               </Link>
-            </h2>
+            </h3>
             <p className="mt-0.5 truncate text-xs text-muted-foreground">{url ? new URL(url).host : product.slug}</p>
           </div>
           <HealthBadge health={health} />
@@ -76,7 +78,11 @@ function ProductCard({ product, now }: { product: ProductWithMonitors; now: numb
                 </li>
               ))}
             </ul>
-            <dl className="mt-auto grid grid-cols-3 gap-3 text-sm tabular-nums">
+            {/* mt-auto pins the figures to the card foot even when there is no trend yet. */}
+            <div className="mt-auto">
+              <Sparkline values={trend} className="h-8 w-full" />
+            </div>
+            <dl className="grid grid-cols-3 gap-3 text-sm tabular-nums">
               <div>
                 <dt className="text-xs text-muted-foreground">Up</dt>
                 <dd className="mt-0.5 font-medium">
@@ -109,7 +115,10 @@ export function MonitoringList({ products, incidents, works, canWrite, now }: { 
   const fleet = fleetSummary(products);
   // Worst first: a Product with a Down Monitor is the one to look at.
   const rank = { down: 0, unknown: 1, up: 2, empty: 3 } as const;
-  const sorted = [...products].sort((a, b) => rank[productHealth(a.monitors).state] - rank[productHealth(b.monitors).state] || a.name.localeCompare(b.name));
+  const sorted = products
+    .map((product) => ({ product, rank: rank[productHealth(product.monitors).state] }))
+    .sort((a, b) => a.rank - b.rank || a.product.name.localeCompare(b.product.name))
+    .map(({ product }) => product);
 
   return (
     <div className="space-y-8">

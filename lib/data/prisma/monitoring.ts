@@ -60,19 +60,21 @@ export function monitorRepo(client: DbClient): MonitorRepo {
       return product ?? null;
     },
     async listIncidents({ productId, take }) {
-      const rows = await client.monitorIncident.findMany({
-        where: productId ? { monitor: { productId } } : {},
-        orderBy: { startedAt: "desc" },
-        take,
-        select: {
-          id: true,
-          monitorId: true,
-          startedAt: true,
-          endedAt: true,
-          lastMessage: true,
-          monitor: { select: { name: true, product: { select: { id: true, name: true } } } },
-        },
-      });
+      const scope = productId ? { monitor: { productId } } : {};
+      const select = {
+        id: true,
+        monitorId: true,
+        startedAt: true,
+        endedAt: true,
+        lastMessage: true,
+        monitor: { select: { name: true, product: { select: { id: true, name: true } } } },
+      } as const;
+      // Ongoing Incidents lead, however old: one "newest first" take could push an old open one out behind newer closed ones.
+      const [open, closed] = await Promise.all([
+        client.monitorIncident.findMany({ where: { ...scope, endedAt: null }, orderBy: { startedAt: "desc" }, take, select }),
+        client.monitorIncident.findMany({ where: { ...scope, endedAt: { not: null } }, orderBy: { startedAt: "desc" }, take, select }),
+      ]);
+      const rows = [...open, ...closed].slice(0, take);
       return rows.map(({ monitor, ...row }): IncidentRow => ({ ...row, monitorName: monitor.name, productId: monitor.product.id, productName: monitor.product.name }));
     },
     findProduct(id) {

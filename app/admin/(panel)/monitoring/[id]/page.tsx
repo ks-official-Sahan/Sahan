@@ -11,6 +11,7 @@ import MonitorItem from "@/components/admin/monitoring/MonitorItem";
 import { HealthBadge, ms, pct, ProductForm, summaryReset, uptimeTone } from "@/components/admin/monitoring/shared";
 import { SitePreview } from "@/components/admin/monitoring/SitePreview";
 import ActionForm, { SubmitButton } from "@/components/admin/ui/ActionForm";
+import EmptyState from "@/components/admin/ui/EmptyState";
 import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { buttonVariants, cardClass } from "@/components/admin/ui/styles";
@@ -99,7 +100,7 @@ async function ProductPageContent({ params }: { params: Promise<{ id: string }> 
           </h2>
         </div>
         {product.monitors.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">No Monitors yet. Add one to start checking.</p>
+          <EmptyState title="No Monitors yet" description="Add one to start checking." />
         ) : (
           <ul className="space-y-2">
             {product.monitors.map((monitor) => (

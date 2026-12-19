@@ -112,7 +112,7 @@ function maintenancePage(notice: MaintenanceNotice | null, now: number): NextRes
 function withCsp(request: NextRequest): NextResponse {
   const nonce = generateNonce();
   // Monitoring pages frame each Product's live site (sandboxed, https only); every other admin page keeps the short list.
-  const frameHosts = request.nextUrl.pathname.startsWith("/admin/monitoring") ? [...authKit.csp.frameHosts, "https:"] : authKit.csp.frameHosts;
+  const frameHosts = /^\/admin\/monitoring(\/|$)/.test(request.nextUrl.pathname) ? [...authKit.csp.frameHosts, "https:"] : authKit.csp.frameHosts;
   const csp = buildCsp({ nonce, dev: !PRODUCTION, imgHosts: authKit.csp.imgHosts, connectHosts: authKit.csp.connectHosts, frameHosts, allowInlineStyles: authKit.csp.allowInlineStyles });
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);

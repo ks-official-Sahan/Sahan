@@ -45,34 +45,35 @@ export default function MonitorItem({
       <details className="group/monitor" open={monitor.status === "DOWN"}>
         <summary className={cn(summaryReset, "flex items-center gap-3 rounded-xl px-4 py-3.5 hover:bg-muted/50 s640:gap-4")}>
           <Icon lucideIconName="ChevronDown" className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-[var(--ease-out)] group-open/monitor:rotate-180 motion-reduce:transition-none" />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          {/* A <summary> holds phrasing content and headings only, so the brief figures are spans. */}
+          <span className="block min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <h3 className="truncate font-semibold">{monitor.name}</h3>
               <span className={badgeClass}>{monitor.kind === "GITHUB_ACTIONS" ? "GitHub" : monitor.kind}</span>
               {!monitor.enabled ? <span className={badgeClass}>Paused</span> : null}
-            </div>
+            </span>
             {/* Phones: the brief figures sit under the name instead of in columns. */}
-            <p className="mt-1 text-xs tabular-nums text-muted-foreground s768:hidden">
+            <span className="mt-1 block text-xs tabular-nums text-muted-foreground s768:hidden">
               <span className={uptimeTone(monitor.uptime24h)}>{pct(monitor.uptime24h)}</span> · {ms(monitor.latencyMs)} · {checked}
-            </p>
-          </div>
-          <dl className="hidden shrink-0 items-center gap-6 text-right text-sm tabular-nums s768:flex">
-            <div className="w-20">
-              <dt className="sr-only">Uptime 24h</dt>
-              <dd className={cn("font-medium", uptimeTone(monitor.uptime24h))}>{pct(monitor.uptime24h)}</dd>
-            </div>
-            <div className="w-16">
-              <dt className="sr-only">Last latency</dt>
-              <dd className="text-muted-foreground">{ms(monitor.latencyMs)}</dd>
-            </div>
-            <div className="hidden lg:block">
+            </span>
+          </span>
+          <span className="hidden shrink-0 items-center gap-6 text-right text-sm tabular-nums s768:flex">
+            <span className={cn("w-20 font-medium", uptimeTone(monitor.uptime24h))}>
+              <span className="sr-only">Uptime 24h </span>
+              {pct(monitor.uptime24h)}
+            </span>
+            <span className="w-16 text-muted-foreground">
+              <span className="sr-only">Last latency </span>
+              {ms(monitor.latencyMs)}
+            </span>
+            <span className="hidden lg:block">
               <Sparkline values={monitor.sparkline} />
-            </div>
-            <div className="hidden w-24 s1280:block">
-              <dt className="sr-only">Last check</dt>
-              <dd className="text-xs text-muted-foreground">{checked}</dd>
-            </div>
-          </dl>
+            </span>
+            <span className="hidden w-24 text-xs text-muted-foreground s1280:block">
+              <span className="sr-only">Last check </span>
+              {checked}
+            </span>
+          </span>
           <StatusBadge status={monitor.status} />
         </summary>
 
@@ -115,7 +116,7 @@ export default function MonitorItem({
           <div>
             <h4 className="text-xs font-medium text-muted-foreground">Recent incidents</h4>
             <div className="mt-3">
-              <IncidentList incidents={incidents} now={now} empty="No incidents in the last 90 days." />
+              <IncidentList incidents={incidents} now={now} empty="No recent incidents." />
             </div>
           </div>
 
