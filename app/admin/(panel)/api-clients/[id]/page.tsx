@@ -18,6 +18,7 @@ import { usageBars } from "@/lib/api-clients/usage-chart";
 import { repos } from "@/lib/data";
 import type { ApiUsageCounts } from "@/lib/data/api-clients";
 import { readGitHubSnapshot } from "@/lib/github-feed/source";
+import { log } from "@/lib/log";
 import { readNpmSnapshot } from "@/lib/npm/source";
 import { getSetting } from "@/lib/settings/service";
 import PanelLoading from "@/app/admin/(panel)/loading";
@@ -50,7 +51,11 @@ async function ApiClientPageContent({ params }: { params: Promise<{ id: string }
   const [client, siteFeed, snapshot, npm, days, history] = await Promise.all([
     repos.apiClients.find(id),
     getSetting("github.feed"),
-    readGitHubSnapshot(),
+    // GitHub down with no last good copy must not take the whole page with it: the section says so instead.
+    readGitHubSnapshot().catch((error: unknown) => {
+      log.warn("github snapshot unavailable in admin", { error: error instanceof Error ? error.message : String(error) });
+      return null;
+    }),
     readNpmSnapshot(),
     repos.apiClients.usage(id, since),
     canSeeAudit ? queryAudit(auditScope({ entityType: "ApiClient", entityId: id }, user), null, 20) : null,

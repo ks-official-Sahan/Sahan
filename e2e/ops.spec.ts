@@ -176,6 +176,25 @@ test.describe("API clients", () => {
       .toBe("1");
     await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
     await expect(page.getByText("Created", { exact: true }).and(page.locator(":visible"))).toBeVisible();
+
+    // Rotation with an overlap: the new secret works, and the old one keeps working until the overlap is ended.
+    const visible = page.locator(":visible");
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByRole("button", { name: "Rotate, keep old 24 h" }).and(visible).click();
+    const rotated = page.getByLabel("Secret", { exact: true }).and(visible);
+    await expect(rotated).toBeVisible();
+    const newSecret = await rotated.inputValue();
+    expect(newSecret).not.toBe(secret);
+    await expect(page.getByText(/The previous secret still works until/).and(visible)).toBeVisible();
+    for (const valid of [newSecret, secret]) {
+      const answer = await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, valid) });
+      expect([200, 503]).toContain(answer.status());
+    }
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByRole("button", { name: "End overlap now" }).and(visible).click();
+    await expect(page.getByText(/The previous secret still works until/).and(visible)).toHaveCount(0);
+    expect((await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, secret) })).status()).toBe(401);
+    expect([200, 503]).toContain((await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, newSecret) })).status());
     await page.goto("/admin/api-clients");
 
     page.once("dialog", (dialog) => dialog.accept());
