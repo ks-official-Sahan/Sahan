@@ -54,3 +54,17 @@ test("a tampered known-browser cookie leaves the admin hidden", async ({ browser
   expect(login?.status()).toBe(404);
   await context.close();
 });
+
+test("the unlock secret can be shown and hidden", async ({ page }) => {
+  const { unlockPath } = adminEnv();
+  await page.goto(unlockPath);
+  const secret = page.getByLabel("Unlock secret");
+  await secret.fill("typed-by-hand");
+  await expect(secret).toHaveAttribute("type", "password");
+  // The button appears only once the page's script ran, so this also proves the policy allows it.
+  await page.getByRole("button", { name: "Show" }).click();
+  await expect(secret).toHaveAttribute("type", "text");
+  await expect(secret).toHaveValue("typed-by-hand");
+  await page.getByRole("button", { name: "Hide" }).click();
+  await expect(secret).toHaveAttribute("type", "password");
+});

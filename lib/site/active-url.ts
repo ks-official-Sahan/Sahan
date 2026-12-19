@@ -43,7 +43,9 @@ export function siteUrlCandidates(
   const origins = listed.flatMap((value) => {
     if (!value) return [];
     try {
-      const url = new URL(value.trim());
+      // A bare host name ("example.com") is read as https, so a list without schemes is not dropped whole.
+      const text = value.trim();
+      const url = new URL(text.includes("://") ? text : `https://${text}`);
       if (url.username || url.password) return [];
       const secure = url.protocol === "https:" || (url.protocol === "http:" && LOCAL_HOST.test(url.hostname));
       return secure ? [url.origin] : [];
@@ -52,6 +54,16 @@ export function siteUrlCandidates(
     }
   });
   return [...new Set(origins)];
+}
+
+/**
+ * The site's origins straight from the environment, for code that runs before
+ * lib/env.ts can load (proxy.ts) or outside it. Same order as everywhere else:
+ * SITE_URLS, then SITE_URL (deprecated: a one-item SITE_URLS), then the defaults.
+ */
+export function siteOriginsFromEnv(env: Record<string, string | undefined> = process.env): string[] {
+  const listed = (env.SITE_URLS ?? "").split(/[\s,]+/).filter(Boolean);
+  return siteUrlCandidates({ SITE_URLS: listed, SITE_URL: env.SITE_URL }, DEFAULT_SITE_URLS);
 }
 
 /** healthy: serves this app's health route. reachable: answers below 500 but not as this app. down: no answer, or 5xx. */

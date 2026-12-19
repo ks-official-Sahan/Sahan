@@ -8,6 +8,7 @@ import { limit } from "@/lib/cache/ratelimit";
 import { getEnv } from "@/lib/env";
 import { log } from "@/lib/log";
 import { clientIp } from "@/lib/security/ip";
+import { siteOriginsFromEnv } from "@/lib/site/active-url";
 
 // The page-view beacon (components/site/analytics/PageViewBeacon.tsx).
 // proxy.ts already rejects cross-origin POSTs to /api/*; the handler answers
@@ -27,7 +28,7 @@ const collect = createCollectHandler({
   // The same proxy trust as the rest of the app, so the visitor id hashes the
   // visitor's address, not a proxy's (every visitor would merge into one).
   clientIp: (request) => clientIp(request.headers, authKit.trustProxy),
-  siteHosts: [hostOf(process.env.SITE_URL)],
+  siteHosts: siteOriginsFromEnv().map(hostOf),
   allow: async (visitor) => (await limit("collect:visitor", visitor)).ok,
   defer: (task) => after(task),
   log,
