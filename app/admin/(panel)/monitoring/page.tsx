@@ -42,7 +42,7 @@ async function MonitoringPageContent() {
 
 export default function MonitoringPage() {
   return (
-    <Suspense fallback={<PanelLoading variant="sections" />}>
+    <Suspense fallback={<PanelLoading variant="monitoring" />}>
       <FreshState>
         <MonitoringPageContent />
       </FreshState>

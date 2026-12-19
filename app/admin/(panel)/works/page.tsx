@@ -6,7 +6,7 @@ import PageHeader from "@/components/admin/ui/PageHeader";
 import { cardClass } from "@/components/admin/ui/styles";
 import { requirePermission } from "@/lib/auth/dal";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import WorksSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "Works", robots: "noindex, nofollow, nocache" };
 
@@ -58,7 +58,7 @@ async function WorksPageContent() {
 
 export default function WorksPage() {
   return (
-    <Suspense fallback={<PanelLoading variant="cards" />}>
+    <Suspense fallback={<WorksSkeleton />}>
       <FreshState>
         <WorksPageContent />
       </FreshState>

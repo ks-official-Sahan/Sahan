@@ -17,7 +17,7 @@ import { repos } from "@/lib/data";
 import type { ProjectImage, ProjectLink } from "@/types/project";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import ProjectFormSkeleton from "../new/skeleton";
 
 export const metadata: Metadata = { title: "Edit Project", robots: "noindex, nofollow, nocache" };
 
@@ -122,7 +122,7 @@ async function EditProjectPageContent({ params }: { params: Promise<{ id: string
 
 export default function EditProjectPage(props: Parameters<typeof EditProjectPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading variant="formAside" />}>
+    <Suspense fallback={<ProjectFormSkeleton />}>
       <FreshState>
         <EditProjectPageContent {...props} />
       </FreshState>

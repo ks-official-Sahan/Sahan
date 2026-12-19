@@ -7,7 +7,7 @@ import { SiteMetadata } from "@/config/site";
 import BlogEditorForm from "@/components/admin/blog/BlogEditorForm";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import EditorSkeleton from "./skeleton";
 
 export const metadata = { title: "New post" };
 
@@ -42,7 +42,7 @@ async function NewBlogPostPageContent() {
 
 export default function NewBlogPostPage() {
   return (
-    <Suspense fallback={<PanelLoading variant="editor" />}>
+    <Suspense fallback={<EditorSkeleton />}>
       <FreshState>
         <NewBlogPostPageContent />
       </FreshState>

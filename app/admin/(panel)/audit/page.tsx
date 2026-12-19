@@ -11,7 +11,7 @@ import { formatDateTime } from "@/lib/admin/format";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import AuditSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "Audit log" };
 
@@ -211,7 +211,7 @@ async function AuditPageContent({
 
 export default function AuditPage(props: Parameters<typeof AuditPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading variant="table" />}>
+    <Suspense fallback={<AuditSkeleton />}>
       <FreshState>
         <AuditPageContent {...props} />
       </FreshState>

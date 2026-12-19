@@ -8,7 +8,7 @@ import type { ActionState } from "@/lib/actions/state";
 import { requirePermission } from "@/lib/auth/dal";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import ProjectFormSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "New Project", robots: "noindex, nofollow, nocache" };
 
@@ -37,7 +37,7 @@ async function NewProjectPageContent() {
 
 export default function NewProjectPage() {
   return (
-    <Suspense fallback={<PanelLoading variant="formAside" />}>
+    <Suspense fallback={<ProjectFormSkeleton />}>
       <FreshState>
         <NewProjectPageContent />
       </FreshState>

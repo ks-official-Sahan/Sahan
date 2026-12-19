@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useActionState, useId, useState, useSyncExternalStore, useTransition } from "react";
 
 import Icon, { type IconSpec } from "@/components/icons/Icon";
+import OtpField from "@/components/admin/ui/OtpField";
 import { PasswordInput } from "@/components/admin/ui/PasswordField";
 import { buttonVariants } from "@/components/admin/ui/styles";
 import { cn } from "@/lib/utils";
@@ -119,67 +120,6 @@ function CodeField({ id, label, numeric, autoFocus }: { id: string; label: strin
         maxLength={20}
         className={`${field} ${numeric ? "tracking-[0.3em]" : "tracking-[0.15em]"}`}
       />
-    </div>
-  );
-}
-
-/**
- * A 6 digit one-time code: six cells, one real input lying over them. One
- * input keeps what a code field needs for free (paste, the keyboard's code
- * suggestion, `autocomplete="one-time-code"`, a single label) and the cells
- * show how many digits are still missing. Anything that is not a digit is
- * dropped, so "123 456" pastes cleanly, and the sixth digit submits the form:
- * nobody has to find the button.
- */
-function OtpField({ id, label, autoFocus, busy }: { id: string; label: string; autoFocus: boolean; busy: boolean }) {
-  const [value, setValue] = useState("");
-  return (
-    <div>
-      <label htmlFor={id} className="text-sm font-semibold">
-        {label}
-      </label>
-      <div className="relative mt-2">
-        <input
-          id={id}
-          name="code"
-          value={value}
-          inputMode="numeric"
-          pattern="[0-9]*"
-          autoComplete="one-time-code"
-          autoFocus={autoFocus}
-          required
-          // Above 6 on purpose: a paste with spaces must arrive whole to be cleaned.
-          maxLength={20}
-          onChange={(event) => {
-            const digits = event.target.value.replace(/\D/g, "").slice(0, 6);
-            // The DOM value is what the form submits; set it before submitting.
-            event.target.value = digits;
-            setValue(digits);
-            if (digits.length === 6 && digits !== value && !busy) event.target.form?.requestSubmit();
-          }}
-          className="peer absolute inset-0 z-10 size-full cursor-text rounded-xl bg-transparent text-transparent caret-transparent outline-none"
-        />
-        <div aria-hidden="true" className="grid grid-cols-6 gap-2 s480:gap-2.5">
-          {Array.from({ length: 6 }, (_, index) => {
-            const current = index === Math.min(value.length, 5);
-            return (
-              <span
-                key={index}
-                data-current={current || undefined}
-                className={cn(
-                  "grid h-14 place-items-center rounded-xl border bg-background text-xl font-semibold tabular-nums transition-[border-color,box-shadow,opacity] duration-150",
-                  value[index] ? "border-foreground/50" : "border-input",
-                  value.length === 6 && "border-primary",
-                  busy && "opacity-60",
-                  current && "otp-current"
-                )}
-              >
-                {value[index] ?? ""}
-              </span>
-            );
-          })}
-        </div>
-      </div>
     </div>
   );
 }

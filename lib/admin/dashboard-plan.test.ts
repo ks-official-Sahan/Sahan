@@ -48,6 +48,11 @@ test("the Monitors tile follows monitoring:read", () => {
   assert.equal(tilesFor(planDashboard(viewer("SUPPORT", ["viewDashboard", "viewSessions"]))).includes("monitors"), false);
 });
 
+test("the API clients tile follows manageApiClients and leads the operations focus after Monitors", () => {
+  assert.deepEqual(tilesFor(planDashboard(viewer("SUPPORT", ["viewDashboard", "viewSessions", "monitoring:read", "manageApiClients"]))).slice(0, 2), ["monitors", "apiClients"]);
+  assert.equal(tilesFor(planDashboard(viewer("SUPPORT", ["viewDashboard", "viewSessions"]))).includes("apiClients"), false);
+});
+
 test("a custom role takes the focus its permissions suggest", () => {
   assert.equal(planDashboard(viewer("SUPPORT", ["viewDashboard", "viewSessions"])).focus, "operations");
   assert.equal(planDashboard(viewer("MARKETING", ["viewDashboard", "viewAnalytics"])).focus, "growth");

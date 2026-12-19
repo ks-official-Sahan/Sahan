@@ -9,7 +9,7 @@ import { buttonVariants, linkClass, tableClass, tableFrameClass, tdClass, thClas
 import { cn } from "@/lib/utils";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import SkillsSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "Skills", robots: "noindex, nofollow, nocache" };
 
@@ -89,7 +89,7 @@ async function SkillsPageContent() {
 
 export default function SkillsPage() {
   return (
-    <Suspense fallback={<PanelLoading variant="table" />}>
+    <Suspense fallback={<SkillsSkeleton />}>
       <FreshState>
         <SkillsPageContent />
       </FreshState>

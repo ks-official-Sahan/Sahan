@@ -4,6 +4,10 @@
 A project shown on the portfolio's works page.
 _Avoid_: Project (on its own), case study
 
+**Feedback**:
+Words a client or collaborator writes about working with Sahan, sent from the public site. It is Pending until a developer or super admin Approves it (then it is shown on the site) or Rejects it (never shown). An Approved Feedback may be Featured, which puts it on the home page in a chosen order.
+_Avoid_: Testimonial, review, comment
+
 **Product**:
 Something Sahan runs live for himself or a client, watched from the admin panel. A Product may be linked to the Work that presents it, and may have no Monitors yet when it is not deployed.
 _Avoid_: Project, app, site

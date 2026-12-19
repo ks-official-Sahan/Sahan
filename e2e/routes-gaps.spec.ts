@@ -110,7 +110,8 @@ test.describe("works hub", () => {
         await page.goto("/admin/works");
         await expect(page.getByRole("heading", { name: "Works", exact: true })).toBeVisible();
         for (const name of ["Projects", "Experience", "Services", "Skills"]) {
-          await expect(page.getByRole("link", { name: new RegExp(name) })).toHaveAttribute("href", `/admin/works/${name.toLowerCase()}`);
+          // Scoped to the page: the sidebar's Works submenu links to the same collections.
+          await expect(page.getByRole("main").getByRole("link", { name: new RegExp(name) })).toHaveAttribute("href", `/admin/works/${name.toLowerCase()}`);
         }
       } finally {
         await context.close();

@@ -9,6 +9,7 @@ import HeroBackdrop from "@/components/home/HeroBackdrop";
 import { HomeContainer, stagger } from "@/components/home/HomeSection";
 import ProcessSection from "@/components/home/ProcessSection";
 import { Site } from "@/config/site";
+import Link from "next/link";
 import React from "react";
 
 interface ContactPageViewProps {
@@ -102,6 +103,14 @@ const ContactPageView = ({ content, home }: ContactPageViewProps) => {
                   ))}
                 </ul>
               </div>
+
+              <Link href="/feedback#share" className="arrow-nudge flex items-center justify-between gap-4 rounded-[16px] border border-bBORDERFADE bg-bCARD p-6 transition-colors hover:bg-bFCARD">
+                <span>
+                  <span className="block text-base font-semibold">Worked with me before?</span>
+                  <span className="mt-1 block text-[15px] opacity-70">Share your feedback</span>
+                </span>
+                <Icon name="arrow-up-right" className="arrow-nudge-icon size-5 shrink-0" />
+              </Link>
             </div>
 
             <ContactForm content={content} />

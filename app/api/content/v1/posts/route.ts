@@ -11,7 +11,8 @@ import {
   rejectUnknownParams,
 } from "@/lib/api/content";
 import { TAGS } from "@/lib/cache/tags";
-import { authKit } from "@/lib/auth/kit-config";
+import { rateLimitHeaders } from "@/lib/api/rate-headers";
+import { authKit, LIMITS } from "@/lib/auth/kit-config";
 import { limit } from "@/lib/cache/ratelimit";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import { timed } from "@/lib/observability/timing";
@@ -42,7 +43,7 @@ export const GET = timed(async function GET(request: NextRequest) {
       if (!rate.ok) {
         return NextResponse.json(
           { error: "Too many requests." },
-          { status: 429, headers: { ...CONTENT_NO_STORE_HEADERS, "Retry-After": String(rate.resetSeconds) } }
+          { status: 429, headers: { ...CONTENT_NO_STORE_HEADERS, ...rateLimitHeaders(LIMITS["content:ip"], rate) } }
         );
       }
     }

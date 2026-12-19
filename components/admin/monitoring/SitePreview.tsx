@@ -70,7 +70,7 @@ export function SiteThumbnail({ url }: { url: string }) {
 }
 
 /** Detail page preview: pick a page, a device width, reload, or open the site. */
-export function SitePreview({ pages }: { pages: Array<{ id: string; name: string; url: string }> }) {
+export function SitePreview({ pages }: { pages: Array<{ id: string; name: string; url: string; frameable: boolean }> }) {
   const [pageId, setPageId] = useState(pages[0]?.id);
   const [view, setView] = useState<View>("desktop");
   const [reloads, setReloads] = useState(0);
@@ -100,7 +100,7 @@ export function SitePreview({ pages }: { pages: Array<{ id: string; name: string
           ))}
         </div>
         <div className="ms-auto flex gap-1">
-          <button type="button" onClick={() => setReloads((n) => n + 1)} className={iconButton} aria-label={`Reload the preview of ${host}`}>
+          <button type="button" disabled={!page.frameable} onClick={() => setReloads((n) => n + 1)} className={iconButton} aria-label={`Reload the preview of ${host}`}>
             <Icon lucideIconName="RotateCw" className="size-4" />
           </button>
           <a href={page.url} target="_blank" rel="noopener noreferrer" className={iconButton} aria-label={`Open ${host} in a new tab`}>
@@ -114,12 +114,22 @@ export function SitePreview({ pages }: { pages: Array<{ id: string; name: string
           className="relative overflow-hidden rounded-xl border border-border bg-muted shadow-[var(--admin-lift)]"
           style={scale ? { width: width * scale, height: height * scale } : { width: "100%", aspectRatio: `${width} / ${height}` }}
         >
-          {scale ? <Frame key={`${page.url}#${reloads}#${view}`} url={page.url} title={`${page.name}: live preview of ${host}`} width={width} height={height} scale={scale} interactive /> : null}
+          {!page.frameable ? (
+            <div className="absolute inset-0 grid place-items-center p-6 text-center">
+              <div className="max-w-sm space-y-2">
+                <Icon lucideIconName="Monitor" className="mx-auto size-6 text-muted-foreground" />
+                <p className="text-sm font-medium">{host} does not allow previews</p>
+                <p className="text-xs text-muted-foreground">Its headers refuse being shown inside another site. Open it in a new tab instead.</p>
+              </div>
+            </div>
+          ) : scale ? (
+            <Frame key={`${page.url}#${reloads}#${view}`} url={page.url} title={`${page.name}: live preview of ${host}`} width={width} height={height} scale={scale} interactive />
+          ) : null}
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Blank frame? {host} may refuse to be embedded. Open it in a new tab instead.
-      </p>
+      {page.frameable ? (
+        <p className="text-xs text-muted-foreground">Blank frame? {host} may block embedding in a way its headers do not show. Open it in a new tab instead.</p>
+      ) : null}
     </div>
   );
 }
@@ -130,4 +140,4 @@ const segment = (active: boolean) =>
     active ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted hover:text-foreground"
   );
 const iconButton =
-  "grid size-9 place-items-center rounded-full border border-border text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.97] [@media(pointer:coarse)]:size-11";
+  "grid size-9 place-items-center rounded-full border border-border text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 [@media(pointer:coarse)]:size-11";

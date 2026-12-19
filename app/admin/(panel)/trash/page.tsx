@@ -12,7 +12,7 @@ import { hasPermission, requireUser } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import { daysLeft, TRASH_DAYS, TRASH_ENTITIES, TRASH_LABEL, TRASH_PERMISSION } from "@/lib/trash/policy";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import TrashSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "Trash" };
 
@@ -79,7 +79,7 @@ async function TrashPageContent() {
 
 export default function TrashPage() {
   return (
-    <Suspense fallback={<PanelLoading variant="table" />}>
+    <Suspense fallback={<TrashSkeleton />}>
       <FreshState>
         <TrashPageContent />
       </FreshState>

@@ -474,3 +474,13 @@ details[open] > .admin-disclosure::before {
     animation: none;
   }
 }
+
+/* Restore in progress: the request reports only at the end, so the bar shows
+   work moving, never a fake percentage. */
+.restore-progress {
+  animation: restore-progress 1.6s var(--ease-in-out) infinite;
+}
+@keyframes restore-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}

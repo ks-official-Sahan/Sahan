@@ -9,7 +9,7 @@ import { audit } from "@/lib/admin/audit";
 import { hasPermission, type AuthUser } from "@/lib/auth/dal";
 import { syncPostMediaUsage } from "@/lib/blog/media-ids";
 import { invalidate } from "@/lib/cache/invalidate";
-import { forCollection, forPost } from "@/lib/cache/plan";
+import { forCollection, forFeedback, forPost } from "@/lib/cache/plan";
 import { repos, withTx } from "@/lib/data";
 import type { Repos } from "@/lib/data/repos";
 import { UniqueViolation } from "@/lib/data/errors";
@@ -35,6 +35,7 @@ const ADMIN_PATH: Record<TrashEntity, string> = {
   Experience: "/admin/works/experience",
   Service: "/admin/works/services",
   Skill: "/admin/works/skills",
+  Feedback: "/admin/feedback",
 };
 
 async function invalidatePublic(item: TrashItem): Promise<void> {
@@ -52,6 +53,8 @@ async function invalidatePublic(item: TrashItem): Promise<void> {
       return invalidate(forCollection("services"));
     case "Skill":
       return invalidate(forCollection("skills"));
+    case "Feedback":
+      return invalidate(forFeedback());
     case "MediaAsset":
       return;
   }
@@ -137,7 +140,7 @@ export async function purgeTrashAction(_previous: ActionState, formData: FormDat
 
     // The file goes first: if its account refuses, the snapshot stays so the
     // purge can be retried, instead of leaving an orphaned file behind.
-    const file = item.entityType === "MediaAsset" ? trashedFile(item.data) : null;
+    const file = trashedFile(item.entityType, item.data);
     if (file) await deleteTrashedFile(file);
 
     await withTx(async (tx) => {

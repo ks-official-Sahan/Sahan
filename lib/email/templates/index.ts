@@ -232,6 +232,50 @@ export function contactAutoReply(input: { name: string }): Rendered {
   });
 }
 
+/** To developers and super admins: new Feedback is waiting for approval. The link signs them in and opens it. */
+export function feedbackNotify(input: { name: string; roleLine?: string | null; rating?: number | null; message: string; adminUrl: string }): Rendered {
+  return renderEmail(`New feedback from ${oneLine(input.name, 80)}`, {
+    preheader: "New Feedback is waiting for approval",
+    heading: "Feedback awaiting approval",
+    paragraphs: [input.message],
+    details: [
+      ["From", oneLine(input.name)],
+      ...(input.roleLine ? [["Role", oneLine(input.roleLine, 200)] as [string, string]] : []),
+      ...(input.rating ? [["Rating", `${input.rating} of 5`] as [string, string]] : []),
+    ],
+    button: { label: "Review in the admin", url: input.adminUrl },
+    footnote: "It stays hidden from the site until one of you approves it.",
+  });
+}
+
+/** To the writer, on submit. Fixed words and their name only: their message is never echoed back. */
+export function feedbackThanks(input: { name: string }): Rendered {
+  return renderEmail(`Thank you for your feedback, ${oneLine(input.name, 40)}`, {
+    preheader: "Your feedback reached me",
+    heading: "Thank you for your feedback",
+    paragraphs: [
+      `Hi ${who(input.name)}, thank you for taking the time to write about working together. It means a lot.`,
+      "I review every piece of feedback before it appears on the site, so yours will be approved soon. I will email you when it is live.",
+      `${brand}`,
+    ],
+    footnote: "Changed your mind? Reply to this email and I will remove it.",
+  });
+}
+
+/** To the writer, once approved: it is live, with a link to it. */
+export function feedbackApproved(input: { name: string; url: string }): Rendered {
+  return renderEmail(`Your feedback is live, ${oneLine(input.name, 40)}`, {
+    preheader: "Your feedback is now on the site",
+    heading: "Your feedback is live",
+    paragraphs: [
+      `Hi ${who(input.name)}, your feedback is now on the site. Thank you again for your kind words and for working with me.`,
+      `${brand}`,
+    ],
+    button: { label: "See it on the site", url: input.url },
+    footnote: "Want it changed or removed? Reply to this email.",
+  });
+}
+
 /** Uptime alert: a Monitor went DOWN, or recovered. Names the Product, the Monitor and the check's message. */
 export function monitorAlert(input: { state: "down" | "recovered"; product: string; monitor: string; message: string }): Rendered {
   const down = input.state === "down";

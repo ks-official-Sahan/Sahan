@@ -1,18 +1,22 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense } from "react";
+
+import NewProductSheet from "./NewProductSheet";
 
 import Icon from "@/components/icons/Icon";
 import ActionForm, { SubmitButton } from "@/components/admin/ui/ActionForm";
 import EmptyState from "@/components/admin/ui/EmptyState";
+import { Figure, FigureStrip } from "@/components/admin/ui/FigureStrip";
 import { buttonVariants, cardClass } from "@/components/admin/ui/styles";
-import { createProductAction, runChecksAction } from "@/lib/actions/monitoring";
+import { runChecksAction } from "@/lib/actions/monitoring";
 import type { IncidentRow, ProductWithMonitors } from "@/lib/data/monitoring";
 import { relativeTime } from "@/lib/admin/format";
 import { fleetSummary, previewUrl, productFigures, productHealth } from "@/lib/monitoring/summary";
+import { previewFrameable } from "@/lib/monitoring/view";
 import { cn } from "@/lib/utils";
 
 import IncidentList from "./IncidentList";
-import { HealthBadge, latencyRangeText, ms, pct, ProductForm, Sparkline, STATUS, summaryReset, uptimeTone } from "./shared";
+import { HealthBadge, latencyRangeText, ms, pct, Sparkline, STATUS, uptimeTone } from "./shared";
 import { SiteThumbnail } from "./SitePreview";
 
 type Works = Array<{ id: string; title: string }>;
@@ -29,13 +33,20 @@ export function MonitoringActions({ products, canWrite }: { products: ProductWit
   );
 }
 
-function Figure({ label, children, tone }: { label: string; children: ReactNode; tone?: string }) {
+function ThumbnailPlaceholder({ note }: { note?: string }) {
   return (
-    <div className="min-w-0 px-5 py-4">
-      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className={cn("mt-1.5 text-2xl font-light tabular-nums tracking-tight", tone)}>{children}</dd>
+    <div aria-hidden="true" className="grid aspect-[16/10] place-items-center gap-2 bg-muted text-muted-foreground">
+      <div className="flex flex-col items-center gap-2">
+        <Icon lucideIconName="Monitor" className="size-6" />
+        {note ? <span className="text-xs">{note}</span> : null}
+      </div>
     </div>
   );
+}
+
+/** Streams in per card: a slow or refusing site never holds the dashboard back. */
+async function Thumbnail({ url }: { url: string }) {
+  return (await previewFrameable(url)) ? <SiteThumbnail url={url} /> : <ThumbnailPlaceholder note="This site does not allow previews" />;
 }
 
 /** One Product as a card: a live thumbnail of its site, its roll-up health and brief figures. The whole card opens the Product page. */
@@ -49,11 +60,11 @@ function ProductCard({ product, now }: { product: ProductWithMonitors; now: numb
   return (
     <li className="group/card relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-[border-color,transform] duration-150 ease-[var(--ease-out)] hover:border-foreground/25 motion-safe:has-[a:active]:scale-[0.985]">
       {url ? (
-        <SiteThumbnail url={url} />
+        <Suspense fallback={<ThumbnailPlaceholder />}>
+          <Thumbnail url={url} />
+        </Suspense>
       ) : (
-        <div aria-hidden="true" className="grid aspect-[16/10] place-items-center bg-muted text-muted-foreground">
-          <Icon lucideIconName="Monitor" className="size-6" />
-        </div>
+        <ThumbnailPlaceholder />
       )}
       <div className="flex flex-1 flex-col gap-4 border-t border-border p-5">
         <div className="flex items-start justify-between gap-3">
@@ -123,7 +134,7 @@ export function MonitoringList({ products, incidents, works, canWrite, now }: { 
   return (
     <div className="space-y-8">
       {fleet.monitors > 0 ? (
-        <dl className={cn(cardClass, "grid grid-cols-2 divide-border overflow-hidden p-0 s640:grid-cols-3 lg:grid-cols-5 lg:divide-x [&>*]:border-border max-lg:[&>*]:border-b")}>
+        <FigureStrip>
           <Figure label="Products">{fleet.products}</Figure>
           <Figure label="Monitors up">
             {fleet.up}
@@ -138,7 +149,7 @@ export function MonitoringList({ products, incidents, works, canWrite, now }: { 
           <Figure label="Uptime 24h (avg)" tone={uptimeTone(fleet.meanUptime24h)}>
             {pct(fleet.meanUptime24h)}
           </Figure>
-        </dl>
+        </FigureStrip>
       ) : null}
 
       <section aria-labelledby="products-heading" className="space-y-4">
@@ -146,18 +157,7 @@ export function MonitoringList({ products, incidents, works, canWrite, now }: { 
           <h2 id="products-heading" className="text-lg font-semibold tracking-tight">
             Products
           </h2>
-          {canWrite ? (
-            // Opens in the page flow: a floating panel here covered the cards below it.
-            <details className="group/new w-full s640:w-auto open:w-full">
-              <summary className={cn(buttonVariants.small, summaryReset, "ml-auto w-fit group-open/new:bg-muted")}>
-                <Icon lucideIconName="Plus" className="size-4" />
-                New product
-              </summary>
-              <div className={cn(cardClass, "ml-auto mt-3 max-w-xl")}>
-                <ProductForm action={createProductAction} works={works} submitLabel="Create product" />
-              </div>
-            </details>
-          ) : null}
+          {canWrite ? <NewProductSheet works={works} /> : null}
         </div>
         {products.length === 0 ? (
           <EmptyState title="No Products yet" description="Add a Product, then give it Monitors." />

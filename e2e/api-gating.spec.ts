@@ -51,8 +51,17 @@ test.describe("GitHub feed refuses unsigned callers", () => {
       expect(response.status()).toBe(401);
       expect(response.headers()["cache-control"]).toContain("no-store");
       expect(await response.json()).toEqual({ error: "Unauthorized." });
+      // A refusal before the key check names the request but says nothing about the key's limits.
+      expect(response.headers()["x-request-id"]).toMatch(/^[0-9a-f-]{36}$/);
+      expect(response.headers()["ratelimit-remaining"]).toBeUndefined();
     });
   }
+
+  test("GET /api/github/v1 echoes a sane caller request id", async ({ request }) => {
+    const response = await request.get("/api/github/v1", { headers: { "X-Request-Id": "e2e-request-0001" } });
+    expect(response.status()).toBe(401);
+    expect(response.headers()["x-request-id"]).toBe("e2e-request-0001");
+  });
 });
 
 test("health check returns ok JSON", async ({ request }) => {

@@ -5,7 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 
 import { backupConfigFromEnv, type BackupConfig, parseEncryptionKey } from "./config";
 import { exportBackup } from "./export";
-import { backupIdDate, expiredBackups, isoWeek, newBackupId, parseManifest, seal, unseal } from "./format";
+import { backupIdDate, expiredBackups, isoWeek, newBackupId, parseManifest, parseRestoreMarker, seal, unseal } from "./format";
 import { loadBackup, restoreBackup } from "./restore";
 import { type BackupDb, ident, parentsFirst, type Query } from "./sql";
 
@@ -118,6 +118,38 @@ test("restore stops on columns the target lacks unless drift is allowed", async 
   await pg.close();
 });
 
+test("preserve keeps tables as they are, detaches nullable links and skips rows whose required parent is gone", async () => {
+  const pg = new PGlite();
+  const extra = (schema: string) => `CREATE TABLE ${schema}.notes (id serial PRIMARY KEY, user_id text NOT NULL REFERENCES ${schema}.users(id), body text);`;
+  await pg.exec(DDL("sahan_src") + extra("sahan_src") + DDL("sahan_test") + extra("sahan_test"));
+  await pg.exec(`
+    INSERT INTO sahan_src.users (id, email) VALUES ('u1', 'a@example.com'), ('u2', 'b@example.com');
+    INSERT INTO sahan_src.posts (author_id, title) VALUES ('u1', 'kept link'), ('u2', 'gone author');
+    INSERT INTO sahan_src.notes (user_id, body) VALUES ('u1', 'kept'), ('u2', 'dropped');
+    INSERT INTO sahan_test.users (id, email) VALUES ('u1', 'now@example.com'), ('u3', 'new@example.com');
+    INSERT INTO sahan_test.posts (author_id, title) VALUES ('u3', 'current');
+  `);
+  const db = pgliteDb(pg);
+  const { manifest, read } = await backupOf(pg, "sahan_src");
+  const data = await loadBackup(manifest, read, [KEY]);
+
+  const result = await restoreBackup(db, manifest, data, { targetSchema: "sahan_test", mode: "replace", preserve: ["users"] });
+  assert.deepEqual(result.tables, [{ name: "notes", rows: 1 }, { name: "posts", rows: 2 }]);
+  assert.deepEqual(result.detached, [{ column: "posts.author_id", rows: 1 }]);
+  assert.deepEqual(result.skipped, [{ table: "notes", rows: 1 }]);
+  const users = await pg.query<{ id: string; email: string }>("SELECT id, email FROM sahan_test.users ORDER BY id");
+  assert.deepEqual(users.rows, [{ id: "u1", email: "now@example.com" }, { id: "u3", email: "new@example.com" }], "preserved rows are untouched");
+  const posts = await pg.query<{ author_id: string | null; title: string }>("SELECT author_id, title FROM sahan_test.posts ORDER BY id");
+  assert.deepEqual(posts.rows, [{ author_id: "u1", title: "kept link" }, { author_id: null, title: "gone author" }]);
+
+  await assert.rejects(
+    restoreBackup(db, manifest, data, { targetSchema: "sahan_test", mode: "replace", preserve: ["posts", "notes"] }),
+    /would empty notes, posts/,
+    "a kept table that references a restored one would be truncated by the cascade"
+  );
+  await pg.close();
+});
+
 test("seal binds key, backup and table", () => {
   const id = newBackupId(new Date("2026-10-15T02:20:00Z"));
   const sealed = seal(Buffer.from("rows"), KEY, id, "users");
@@ -180,4 +212,11 @@ test("config: off when nothing is set, a list of problems when half set, keys as
   assert.equal(parseEncryptionKey("too-short"), null);
   const bad = backupConfigFromEnv({ BACKUP_S3_ENDPOINT: "http://x", BACKUP_S3_BUCKET: "b", BACKUP_S3_ACCESS_KEY_ID: "i", BACKUP_S3_SECRET_ACCESS_KEY: "s", BACKUP_ENCRYPTION_KEY: "x", BACKUP_EXCLUDE_TABLES: "drop table" }, "sahan");
   assert.ok(!bad.ok && bad.problems.length === 3);
+});
+
+test("parseRestoreMarker keeps a valid groups list and ignores a malformed one", () => {
+  const base = { restoredFrom: "20261219T101500Z-abcdef", at: "2026-12-19T10:15:00.000Z", by: "admin@example.com" };
+  assert.deepEqual(parseRestoreMarker({ ...base, groups: ["blog", "work"] })?.groups, ["blog", "work"]);
+  assert.equal(parseRestoreMarker({ ...base, groups: [1] })?.groups, undefined);
+  assert.equal(parseRestoreMarker({ ...base, restoredFrom: "nope" }), null);
 });

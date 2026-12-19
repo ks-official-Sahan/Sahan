@@ -103,6 +103,25 @@ export function trashRepo(client: DbClient): TrashRepo {
             await client.service.create({ data: row });
             return;
           }
+          case "Feedback": {
+            // The snapshot is a FeedbackRow: drop its joined names, and any reference that no longer exists.
+            const { serviceName: _s, approvedByName: _a, rejectedByName: _r, ...row } = reviveDates(snapshot.row) as Prisma.FeedbackUncheckedCreateInput &
+              Record<"serviceName" | "approvedByName" | "rejectedByName", unknown>;
+            const [group, users] = await Promise.all([
+              row.serviceGroupId ? client.serviceGroup.findUnique({ where: { id: row.serviceGroupId }, select: { id: true } }) : null,
+              client.user.findMany({ where: { id: { in: [row.approvedById, row.rejectedById].filter((id): id is string => !!id) } }, select: { id: true } }),
+            ]);
+            const alive = new Set(users.map((user) => user.id));
+            await client.feedback.create({
+              data: {
+                ...row,
+                serviceGroupId: group ? row.serviceGroupId : null,
+                approvedById: row.approvedById && alive.has(row.approvedById) ? row.approvedById : null,
+                rejectedById: row.rejectedById && alive.has(row.rejectedById) ? row.rejectedById : null,
+              },
+            });
+            return;
+          }
           case "Skill": {
             const row = reviveDates(snapshot.row) as Prisma.SkillUncheckedCreateInput;
             await requireGroup(await client.skillGroup.findUnique({ where: { id: row.groupId }, select: { id: true } }));

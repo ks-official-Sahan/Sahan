@@ -9,7 +9,7 @@ import { requirePermission } from "@/lib/auth/dal";
 import { CMS_PAGES } from "@/lib/cms/registry";
 import { loadPageSummary } from "@/lib/cms/service";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import ContentSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "Content" };
 
@@ -59,7 +59,7 @@ async function ContentPageContent() {
 
 export default function ContentPage() {
   return (
-    <Suspense fallback={<PanelLoading variant="cards" />}>
+    <Suspense fallback={<ContentSkeleton />}>
       <FreshState>
         <ContentPageContent />
       </FreshState>

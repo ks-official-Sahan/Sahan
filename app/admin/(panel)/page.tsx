@@ -39,12 +39,13 @@ import {
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { log } from "@/lib/log";
 import { fleetSummary } from "@/lib/monitoring/summary";
+import { clientUsage, fleetUsage, requestTotal } from "@/lib/api-clients/summary";
 import { listProductsWithStats } from "@/lib/monitoring/view";
 import { requirePermission, type AuthUser } from "@/lib/auth/dal";
-import { authAdapter } from "@/lib/data";
+import { authAdapter, repos } from "@/lib/data";
 import type { DailyCounts, DashboardPostStatus } from "@/lib/data/maintenance";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import DashboardSkeleton from "./dashboard-skeleton";
 
 // A title template does not apply to the page in the same segment as the layout
 // that defines it, so the dashboard spells out its full title.
@@ -200,6 +201,23 @@ async function AccountAlerts({ user }: { user: AuthUser }) {
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 const lastWeek = (values: number[]) => sum(values.slice(-7));
 
+
+const API_DAYS = 30;
+
+/** The API clients tile: every client's last 30 days in two queries. A read failure skips the tile, not the dashboard. */
+async function apiClientsTile() {
+  const since = new Date(Date.now() - (API_DAYS - 1) * 86_400_000);
+  try {
+    const [clients, usage] = await Promise.all([repos.apiClients.list(), repos.apiClients.usageByClient(since)]);
+    const trends = clients.map((client) => clientUsage(usage.get(client.id) ?? [], since.getTime(), API_DAYS).trend);
+    const trend = Array.from({ length: API_DAYS }, (_, day) => trends.reduce((all, values) => all + values[day], 0));
+    return { fleet: fleetUsage(clients, usage), trend };
+  } catch (error) {
+    log.warn("api client usage unavailable on dashboard", { error: error instanceof Error ? error.message : String(error) });
+    return null;
+  }
+}
+
 async function Tiles({
   user,
   tiles: ids,
@@ -216,7 +234,7 @@ async function Tiles({
   range: AnalyticsRange;
 }) {
   const wants = (id: TileId) => ids.includes(id);
-  const [days, inquiries, content, factors, site, fleet] = await Promise.all([
+  const [days, inquiries, content, factors, site, fleet, feedback, api] = await Promise.all([
     series.then((result) => result?.days ?? []),
     wants("inquiries") ? getNewInquiriesCount() : Promise.resolve(0),
     wants("unpublished") ? getContentCounts() : Promise.resolve({ drafts: 0, unpublished: 0 }),
@@ -231,6 +249,13 @@ async function Tiles({
             return null;
           })
       : Promise.resolve(null),
+    wants("feedback")
+      ? repos.feedback.counts().catch((error: unknown) => {
+          log.warn("feedback counts unavailable on dashboard", { error: error instanceof Error ? error.message : String(error) });
+          return null;
+        })
+      : Promise.resolve(null),
+    wants("apiClients") ? apiClientsTile() : Promise.resolve(null),
   ]);
   const column = (key: SeriesKey) => days.map((day) => day[key]);
   const strongCount = factors ? (factors.totpEnabledAt ? 1 : 0) + factors.passkeys : 0;
@@ -249,6 +274,32 @@ async function Tiles({
               ? "no Monitors yet"
               : `${fleet.up} of ${fleet.monitors} up · ${fleet.openIncidents} open ${fleet.openIncidents === 1 ? "incident" : "incidents"}`
           }
+        />
+      ) : null,
+    apiClients: () =>
+      api ? (
+        <StatTile
+          href="/admin/api-clients"
+          label={`API requests, ${API_DAYS} days`}
+          value={requestTotal(api.fleet.counts)}
+          trend={api.trend}
+          icon={<Icon name="code" className="size-4" />}
+          caption={
+            api.fleet.clients === 0
+              ? "no clients yet"
+              : `${api.fleet.active} of ${api.fleet.clients} clients active · ${api.fleet.counts.failed.toLocaleString("en-GB")} failed`
+          }
+        />
+      ) : null,
+    feedback: () =>
+      feedback ? (
+        <StatTile
+          href="/admin/feedback"
+          label="Feedback awaiting approval"
+          value={feedback.PENDING}
+          tone="attention"
+          icon={<Icon name="mail-filled" className="size-4" />}
+          caption={`${feedback.APPROVED} shown on the site`}
         />
       ) : null,
     visitors: () => (
@@ -903,7 +954,7 @@ function PanelSkeleton({ height }: { height: string }) {
 
 export default function DashboardPage(props: Parameters<typeof DashboardPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading variant="dashboard" />}>
+    <Suspense fallback={<DashboardSkeleton />}>
       <FreshState>
         <DashboardPageContent {...props} />
       </FreshState>

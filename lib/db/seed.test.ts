@@ -137,15 +137,15 @@ test("seedRolePermissions seeds defaults once and records the version", async ()
   const { db, grants, settings } = fakeDb();
 
   const first = await seedRolePermissions(db);
-  assert.equal(first.inserted, 30 + 8);
-  assert.equal(grants.filter((grant) => grant.role === "MANAGER").length, 30);
+  assert.equal(first.inserted, 31 + 8);
+  assert.equal(grants.filter((grant) => grant.role === "MANAGER").length, 31);
   assert.equal(grants.filter((grant) => grant.role === "EDITOR").length, 8);
   assert.equal(grants.some((grant) => grant.role === "DEVELOPER" || grant.role === "SUPER_ADMIN"), false, "fixed roles store no rows");
   assert.deepEqual(settings.get("rbac.seedVersion"), { version: RBAC_SEED_VERSION });
 
   const second = await seedRolePermissions(db);
   assert.equal(second.inserted, 0);
-  assert.equal(grants.length, 38);
+  assert.equal(grants.length, 39);
 });
 
 test("a permission the owner removed is never granted again", async () => {
@@ -223,7 +223,11 @@ test("version 5 gives the four system pages to exactly the roles that held manag
   const split = ["manageApiClients", "manageBackups", "manageWebhooks", "viewEmails"];
   const holdersOf = (permission: string) => grants.filter((grant) => grant.permission === permission).map((grant) => grant.role);
   for (const permission of split) assert.deepEqual(holdersOf(permission), ["OPS"], permission);
-  assert.equal(result.inserted, split.length, "nobody gains a page they could not open before");
+  // Version 6 also gives MANAGER the new feedback:read; nothing else is added.
+  assert.deepEqual(holdersOf("feedback:read"), ["MANAGER"]);
+  assert.deepEqual(holdersOf("feedback:approve"), [], "approve is never seeded to an editable role");
+  assert.deepEqual(holdersOf("restoreBackups"), [], "restore is never seeded to an editable role");
+  assert.equal(result.inserted, split.length + 1, "nobody gains a page they could not open before");
   assert.deepEqual(settings.get("rbac.seedVersion"), { version: RBAC_SEED_VERSION });
   assert.equal((await seedRolePermissions(db)).inserted, 0, "a second run changes nothing");
 });
@@ -239,11 +243,11 @@ test("runSeed runs both seeds and is safe to repeat", async () => {
   const { db, users, grants } = fakeDb();
   const first = await runSeed(db, OWNER_ENV);
   assert.equal(first.owner, "created");
-  assert.equal(first.permissions.inserted, 38);
+  assert.equal(first.permissions.inserted, 39);
 
   const second = await runSeed(db, OWNER_ENV);
   assert.equal(second.owner, "exists");
   assert.equal(second.permissions.inserted, 0);
   assert.equal(users.length, 1);
-  assert.equal(grants.length, 38);
+  assert.equal(grants.length, 39);
 });

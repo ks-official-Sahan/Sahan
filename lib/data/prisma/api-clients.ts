@@ -1,4 +1,4 @@
-import { usageDay, type ApiClientRepo } from "../api-clients";
+import { usageDay, type ApiClientRepo, type ApiUsageDay } from "../api-clients";
 import type { DbClient } from "./client";
 
 const VIEW = { id: true, name: true, keyId: true, lastUsedAt: true, createdAt: true, previousSecretUntil: true, config: true } as const;
@@ -63,13 +63,19 @@ export function apiClientRepo(client: DbClient): ApiClientRepo {
         select: { day: true, ok: true, limited: true, failed: true },
       });
     },
-    async usageTotals(since) {
-      const rows = await client.apiClientUsage.groupBy({
-        by: ["clientId"],
+    async usageByClient(since) {
+      const rows = await client.apiClientUsage.findMany({
         where: { day: { gte: usageDay(since) } },
-        _sum: { ok: true, limited: true, failed: true },
+        orderBy: { day: "desc" },
+        select: { clientId: true, day: true, ok: true, limited: true, failed: true },
       });
-      return new Map(rows.map((row) => [row.clientId, { ok: row._sum.ok ?? 0, limited: row._sum.limited ?? 0, failed: row._sum.failed ?? 0 }]));
+      const byClient = new Map<string, ApiUsageDay[]>();
+      for (const { clientId, ...day } of rows) {
+        const list = byClient.get(clientId);
+        if (list) list.push(day);
+        else byClient.set(clientId, [day]);
+      }
+      return byClient;
     },
     async pruneUsageBefore(day) {
       const { count } = await client.apiClientUsage.deleteMany({ where: { day: { lt: day } } });

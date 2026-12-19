@@ -5,7 +5,7 @@ import { getInquiry } from "@/lib/inquiries/service";
 import { LeadDetail } from "@/components/admin/leads/LeadDetail";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import LeadDetailSkeleton from "./skeleton";
 
 interface PageProps {
   params: Promise<{
@@ -32,7 +32,7 @@ async function LeadDetailPageContent({ params }: PageProps) {
 
 export default function LeadDetailPage(props: Parameters<typeof LeadDetailPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading variant="detail" />}>
+    <Suspense fallback={<LeadDetailSkeleton />}>
       <FreshState>
         <LeadDetailPageContent {...props} />
       </FreshState>

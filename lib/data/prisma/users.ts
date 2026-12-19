@@ -126,6 +126,10 @@ export function userRepo(client: DbClient): UserRepo {
       const row = await client.user.findUnique({ where: { email }, select: ref });
       return row && asRole(row);
     },
+    async listActiveByRoles(roles) {
+      const rows = await client.user.findMany({ where: { role: { in: roles }, disabledAt: null }, orderBy: { email: "asc" }, select: ref });
+      return rows.map(asRole);
+    },
     async listWithLiveSessions(now) {
       const rows = await client.user.findMany({
         where: { sessions: { some: { revokedAt: null, expiresAt: { gt: now } } } },

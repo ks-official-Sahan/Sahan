@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { storageAccountsFromEnv, type BucketAccount } from "@sahan-sac/media-kit/accounts";
 
-import { deleteStoredBackups, listStoredBackups, objectKey, readManifest } from "./store";
+import { backupsToPrune, deleteStoredBackups, listStoredBackups, objectKey, readManifest, type StoredBackup } from "./store";
 
 // Synthetic R2 account; every request goes to the fake fetch below.
 const { accounts } = storageAccountsFromEnv({
@@ -79,7 +79,7 @@ test("deleteStoredBackups deletes every key, eight at a time, and counts them", 
     return new Response(null, { status: key.endsWith("t3.gz") ? 404 : 204 });
   }) as typeof fetch;
 
-  const backup = { id: OLD, createdAt: "", complete: true, bytes: 0, objects: keys.length, keys };
+  const backup = { id: OLD, createdAt: "", complete: true, bytes: 0, objects: keys.length, keys, safety: false };
   assert.equal(await deleteStoredBackups(account, [backup], fakeFetch), 19);
   assert.deepEqual(deleted.sort(), [...keys].sort());
   assert.ok(peak <= 8, `at most 8 deletes in flight, saw ${peak}`);
@@ -87,6 +87,28 @@ test("deleteStoredBackups deletes every key, eight at a time, and counts them", 
 
 test("deleteStoredBackups surfaces a failed DELETE instead of reporting it as deleted", async () => {
   const fakeFetch = (async () => new Response("<Error><Code>AccessDenied</Code></Error>", { status: 403 })) as typeof fetch;
-  const backup = { id: OLD, createdAt: "", complete: true, bytes: 0, objects: 1, keys: [objectKey("db", OLD, "manifest.json")] };
+  const backup = { id: OLD, createdAt: "", complete: true, bytes: 0, objects: 1, keys: [objectKey("db", OLD, "manifest.json")], safety: false };
   await assert.rejects(deleteStoredBackups(account, [backup], fakeFetch), /DELETE on r2-backups failed with 403/);
+});
+
+test("backupsToPrune pins safety backups for 30 days, outside retention, and drops stale unfinished runs", () => {
+  const now = Date.parse("2026-12-19T12:00:00Z");
+  const day = 24 * 60 * 60 * 1000;
+  const at = (daysAgo: number, suffix: string, extra: Partial<StoredBackup> = {}): StoredBackup => {
+    const date = new Date(now - daysAgo * day);
+    const id = `${date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z")}-${suffix}`;
+    return { id, createdAt: date.toISOString(), complete: true, bytes: 1, objects: 1, keys: [], safety: false, ...extra };
+  };
+  const newest = at(0, "000001");
+  const safety = at(10, "000002", { safety: true });
+  const oldSafety = at(40, "000003", { safety: true });
+  const regular = at(20, "000004");
+  const crashed = at(2, "000005", { complete: false });
+  const fresh = at(0.5, "000006", { complete: false });
+  const retention = { daily: 1, weekly: 0, monthly: 0 };
+
+  const doomed = backupsToPrune([newest, fresh, crashed, safety, regular, oldSafety], retention, now, day).map((backup) => backup.id);
+  assert.deepEqual(doomed.sort(), [crashed.id, regular.id, oldSafety.id].sort());
+  assert.ok(!doomed.includes(safety.id), "a safety backup inside its undo window is never pruned");
+  assert.ok(!doomed.includes(newest.id), "the pinned safety copy does not take the newest's retention slot");
 });

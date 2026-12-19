@@ -113,6 +113,8 @@ model User {
   postRevisions     PostRevision[]
   auditLogs         AuditLog[]
   assignedInquiries Inquiry[]            @relation("InquiryAssignee")
+  approvedFeedback  Feedback[]           @relation("FeedbackApprover")
+  rejectedFeedback  Feedback[]           @relation("FeedbackRejecter")
 
   @@index([role])
   @@map("users")
@@ -427,12 +429,13 @@ model Experience {
 }
 
 model ServiceGroup {
-  id        String    @id @default(cuid())
+  id        String     @id @default(cuid())
   name      String
-  sortOrder Int       @default(0)
+  sortOrder Int        @default(0)
   services  Service[]
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  feedback  Feedback[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
 
   @@map("service_groups")
 }
@@ -775,20 +778,20 @@ model TrashItem {
 // sealed with INTERNAL_SIGNING_SECRET (lib/webhooks/secret-box.ts). Deleting the
 // row revokes the client on its next request.
 model ApiClient {
-  id           String    @id @default(cuid())
-  name         String
-  keyId        String    @unique
-  secretCipher String
+  id                   String           @id @default(cuid())
+  name                 String
+  keyId                String           @unique
+  secretCipher         String
   /// The rotated-out secret, sealed, valid until previousSecretUntil. Both null: no overlap.
   previousSecretCipher String?
   previousSecretUntil  DateTime?
   /// What this client's feed shows (lib/api-clients/config.ts). {} follows the site's choices.
-  config       Json      @default("{}")
-  lastUsedAt   DateTime?
-  createdById  String?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  usage        ApiClientUsage[]
+  config               Json             @default("{}")
+  lastUsedAt           DateTime?
+  createdById          String?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+  usage                ApiClientUsage[]
 
   @@map("api_clients")
 }
@@ -928,4 +931,55 @@ model MonitorIncident {
   @@index([monitorId, startedAt])
   @@index([endedAt])
   @@map("monitor_incidents")
+}
+
+enum FeedbackStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Words a client writes about working with Sahan (GLOSSARY.md "Feedback").
+// Shown on the site only once Approved; Featured ones lead, in sortOrder.
+model Feedback {
+  id                  String         @id @default(cuid())
+  name                String
+  /**
+   * Never shown publicly; used to thank the writer.
+   */
+  email               String
+  roleLine            String?
+  message             String         @db.Text
+  rating              Int?
+  serviceGroupId      String?
+  serviceGroup        ServiceGroup?  @relation(fields: [serviceGroupId], references: [id], onDelete: SetNull)
+  avatarAccountId     String?
+  avatarPublicId      String?
+  avatarUrl           String?
+  status              FeedbackStatus @default(PENDING)
+  featured            Boolean        @default(false)
+  sortOrder           Int            @default(0)
+  spamScore           Int            @default(0)
+  ipHash              String?
+  userAgent           String?        @db.Text
+  approvedById        String?
+  approvedBy          User?          @relation("FeedbackApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt          DateTime?
+  rejectedById        String?
+  rejectedBy          User?          @relation("FeedbackRejecter", fields: [rejectedById], references: [id], onDelete: SetNull)
+  rejectedAt          DateTime?
+  /**
+   * Email delivery, each PENDING, SENT or FAILED; null when not sent.
+   */
+  notifyStatus        String?
+  thanksStatus        String?
+  approvedEmailStatus String?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  @@index([status, createdAt])
+  @@index([featured, sortOrder])
+  @@index([email])
+  @@index([rejectedAt])
+  @@map("feedback")
 }

@@ -25,6 +25,8 @@ export interface DashboardCan {
   health: boolean;
   sessions: boolean;
   monitoring: boolean;
+  feedback: boolean;
+  apiClients: boolean;
 }
 
 export interface DashboardViewer {
@@ -46,6 +48,8 @@ export function capabilitiesOf(viewer: DashboardViewer): DashboardCan {
     health: holds(viewer, "viewSecurityStatus"),
     sessions: holds(viewer, "viewSessions"),
     monitoring: holds(viewer, "monitoring:read"),
+    feedback: holds(viewer, "feedback:read"),
+    apiClients: holds(viewer, "manageApiClients"),
   };
 }
 
@@ -145,17 +149,19 @@ export function planDashboard(viewer: DashboardViewer): DashboardPlan {
   return { focus, can, widgets: packRows(ORDER[focus].filter((id) => ALLOWED[id](can))) };
 }
 
-export type TileId = "monitors" | "visitors" | "inquiries" | "unpublished" | "published" | "activity" | "security";
+export type TileId = "feedback" | "monitors" | "apiClients" | "visitors" | "inquiries" | "unpublished" | "published" | "activity" | "security";
 
 const TILE_ORDER: Record<DashboardFocus, TileId[]> = {
-  operations: ["monitors", "activity", "security", "inquiries", "visitors", "unpublished", "published"],
-  overview: ["visitors", "monitors", "inquiries", "unpublished", "activity", "published", "security"],
-  growth: ["visitors", "inquiries", "published", "unpublished", "monitors", "activity", "security"],
-  content: ["unpublished", "published", "visitors", "inquiries", "activity", "monitors", "security"],
+  operations: ["monitors", "apiClients", "activity", "security", "inquiries", "feedback", "visitors", "unpublished", "published"],
+  overview: ["visitors", "monitors", "inquiries", "feedback", "apiClients", "unpublished", "activity", "published", "security"],
+  growth: ["visitors", "inquiries", "feedback", "published", "unpublished", "monitors", "apiClients", "activity", "security"],
+  content: ["unpublished", "published", "feedback", "visitors", "inquiries", "activity", "monitors", "apiClients", "security"],
 };
 
 const TILE_ALLOWED: Record<TileId, (can: DashboardCan) => boolean> = {
   monitors: (can) => can.monitoring,
+  feedback: (can) => can.feedback,
+  apiClients: (can) => can.apiClients,
   visitors: (can) => can.analytics,
   inquiries: (can) => can.leads,
   unpublished: (can) => can.content,

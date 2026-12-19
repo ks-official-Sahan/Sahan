@@ -20,7 +20,7 @@ import { relativeTime } from "@/lib/admin/format";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import { previewUrl, productFigures, productHealth } from "@/lib/monitoring/summary";
-import { getProductWithStats, listRecentIncidents } from "@/lib/monitoring/view";
+import { getProductWithStats, listRecentIncidents, previewFrameable } from "@/lib/monitoring/view";
 import { cn } from "@/lib/utils";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
@@ -29,6 +29,12 @@ export const metadata: Metadata = { title: "Product monitoring" };
 const INCIDENT_HISTORY = 50;
 // Read outside the component: a server render is one request, and this is its clock.
 const clock = () => Date.now();
+
+/** Each page's framing headers are read first, so a refusing site shows a clear note, not a blank frame. */
+async function CheckedPreview({ pages }: { pages: Array<{ id: string; name: string; url: string }> }) {
+  const checked = await Promise.all(pages.map(async (page) => ({ ...page, frameable: await previewFrameable(page.url) })));
+  return <SitePreview pages={checked} />;
+}
 
 async function ProductPageContent({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePermission("monitoring:read");
@@ -89,7 +95,9 @@ async function ProductPageContent({ params }: { params: Promise<{ id: string }> 
           <h2 id="preview-heading" className="mb-4 text-lg font-semibold tracking-tight">
             Live preview
           </h2>
-          <SitePreview pages={pages} />
+          <Suspense fallback={<div className="admin-skeleton aspect-[16/10] w-full rounded-xl" />}>
+            <CheckedPreview pages={pages} />
+          </Suspense>
         </section>
       ) : null}
 
@@ -169,7 +177,7 @@ async function ProductPageContent({ params }: { params: Promise<{ id: string }> 
 
 export default function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<PanelLoading variant="sections" />}>
+    <Suspense fallback={<PanelLoading variant="product" />}>
       <FreshState>
         <ProductPageContent params={params} />
       </FreshState>

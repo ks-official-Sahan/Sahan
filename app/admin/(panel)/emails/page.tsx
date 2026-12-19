@@ -19,7 +19,7 @@ import { cursorOf, LOG_PAGE_SIZE, logHref, parseLogQuery } from "@/lib/email/log
 import { getEnv } from "@/lib/env";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import EmailsSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "Emails" };
 
@@ -214,7 +214,7 @@ async function EmailsPageContent({ searchParams }: { searchParams: Promise<Recor
 
 export default function EmailsPage(props: Parameters<typeof EmailsPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading variant="table" />}>
+    <Suspense fallback={<EmailsSkeleton />}>
       <FreshState>
         <EmailsPageContent {...props} />
       </FreshState>

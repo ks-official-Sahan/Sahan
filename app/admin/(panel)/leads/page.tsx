@@ -5,7 +5,7 @@ import { listInquiries } from "@/lib/inquiries/service";
 import { LeadsList } from "@/components/admin/leads/LeadsList";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import LeadsSkeleton from "./skeleton";
 
 interface PageProps {
   searchParams: Promise<{
@@ -54,7 +54,7 @@ async function LeadsPageContent({ searchParams }: PageProps) {
 
 export default function LeadsPage(props: Parameters<typeof LeadsPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading variant="table" />}>
+    <Suspense fallback={<LeadsSkeleton />}>
       <FreshState>
         <LeadsPageContent {...props} />
       </FreshState>

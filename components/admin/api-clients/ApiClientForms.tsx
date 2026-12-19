@@ -1,12 +1,15 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import Icon from "@/components/icons/Icon";
 import ActionForm, { ConfirmSubmitButton, SubmitButton } from "@/components/admin/ui/ActionForm";
 import SecretOnce from "@/components/admin/ui/SecretOnce";
+import Sheet from "@/components/admin/ui/Sheet";
+import type { ActionState } from "@/lib/actions/state";
 import { shownRepoIds } from "./shown-repos";
-import { badgeClass, badgeWarningClass, fieldClass, fieldCompactClass, tableCheckClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeWarningClass, buttonVariants, fieldClass, fieldCompactClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import {
   createApiClientAction,
   deleteApiClientAction,
@@ -27,68 +30,140 @@ function Hidden({ id }: { id: string }) {
   return <input type="hidden" name="id" value={id} />;
 }
 
+// Row toggles stack one per row on phones; 24px meets WCAG 2.5.8 without relying on spacing.
+const rowCheckClass = "block size-6 cursor-pointer accent-primary";
+
 export function CreateApiClientForm() {
   return (
-    <ActionForm action={createApiClientAction} className="space-y-4">
-      <label className="block text-sm font-medium">
-        Name
-        <input name="name" required maxLength={80} placeholder="Developer site" className={`${fieldClass} mt-1.5 font-normal`} />
+    <ActionForm action={createApiClientAction} className="space-y-5">
+      <div>
+        <label htmlFor="api-client-name" className="block text-sm font-medium">
+          Name
+        </label>
+        <input id="api-client-name" name="name" required maxLength={80} placeholder="Developer site" autoComplete="off" aria-describedby="api-client-name-hint" className={`${fieldClass} mt-1.5`} />
+        <p id="api-client-name-hint" className="mt-1.5 text-xs text-muted-foreground">
+          Name it after the site that calls the API.
+        </p>
+      </div>
+      <label className="flex items-start gap-3 rounded-xl border border-border p-4 text-sm">
+        <input type="checkbox" name="showPackages" className="mt-0.5 size-4 accent-primary" />
+        <span>
+          <span className="font-medium">Include npm packages</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">
+            Starts with the site&apos;s repository choices either way. Pick this client&apos;s own repositories and packages on its page.
+          </span>
+        </span>
       </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="showPackages" className="size-4 accent-primary" />
-        Show npm packages in this client&apos;s feed
-      </label>
-      <p className="max-w-[70ch] text-xs text-muted-foreground">
-        The client starts with the site&apos;s repository choices. Pick its own repositories, packages and featured order afterwards, under Configure.
-      </p>
       <SubmitButton pendingLabel="Creating...">Create client</SubmitButton>
       <SecretReveal />
     </ActionForm>
   );
 }
 
-/** `overlapUntil`: when the rotated-out secret stops working, as text; null when none is still valid. */
-export function ApiClientActions({ id, name, overlapUntil = null }: { id: string; name: string; overlapUntil?: string | null }) {
+/** "New client" opens the create form in a Sheet. It stays open after success: the secret is shown there, once. */
+export function NewApiClientSheet() {
+  const [open, setOpen] = useState(false);
   return (
-    <div className="space-y-2">
-      {overlapUntil ? <p className="text-sm text-muted-foreground">The previous secret still works until {overlapUntil}.</p> : null}
-      <div className="flex flex-wrap items-start gap-2">
-        <ActionForm action={rotateApiClientAction} showMessage={false}>
-          <Hidden id={id} />
-          <input type="hidden" name="mode" value="overlap" />
-          <ConfirmSubmitButton
-            variant="small"
-            pendingLabel="Rotating..."
-            confirmMessage={`Make a new secret for ${name}? The current one keeps working for 24 hours${overlapUntil ? ", and the previous one stops now" : ""}.`}
-          >
-            Rotate, keep old 24 h
-          </ConfirmSubmitButton>
-          <SecretReveal />
-        </ActionForm>
-        <ActionForm action={rotateApiClientAction} showMessage={false}>
-          <Hidden id={id} />
-          <input type="hidden" name="mode" value="revoke" />
-          <ConfirmSubmitButton variant="small" pendingLabel="Rotating..." confirmMessage={`Make a new secret for ${name}? Every older secret stops working at once.`}>
-            Rotate and revoke old now
-          </ConfirmSubmitButton>
-          <SecretReveal />
-        </ActionForm>
-        {overlapUntil ? (
-          <ActionForm action={endApiClientOverlapAction}>
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={buttonVariants.small} aria-haspopup="dialog">
+        <Icon lucideIconName="Plus" className="size-4" />
+        New client
+      </button>
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title="New API client"
+        description="You get a key id and a secret. Store both on the calling site: the secret is shown once."
+      >
+        {open ? <CreateApiClientForm /> : null}
+      </Sheet>
+    </>
+  );
+}
+
+const ROTATE_MODES = [
+  {
+    value: "overlap",
+    label: "Keep the current secret for 24 hours",
+    hint: "Routine rotation. Both secrets work while you update the calling site.",
+  },
+  {
+    value: "revoke",
+    label: "Stop the current secret now",
+    hint: "Use this if the secret leaked. The calling site fails until it has the new one.",
+  },
+] as const;
+
+/** One "Rotate secret" button; the Sheet asks how, then shows the new secret once. */
+export function RotateSecretSheet({ id, name, overlapUntil = null }: { id: string; name: string; overlapUntil?: string | null }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={buttonVariants.small} aria-haspopup="dialog">
+        <Icon lucideIconName="RotateCw" className="size-4" />
+        Rotate secret
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={`Rotate the secret for ${name}`} description="Makes a new secret. Choose what happens to the current one.">
+        {open ? (
+          <ActionForm action={rotateApiClientAction} showMessage={false} className="space-y-5">
             <Hidden id={id} />
-            <ConfirmSubmitButton variant="small" pendingLabel="Ending..." confirmMessage={`Stop the previous secret for ${name} now?`}>
-              End overlap now
-            </ConfirmSubmitButton>
+            <fieldset className="space-y-3">
+              <legend className="sr-only">What happens to the current secret</legend>
+              {ROTATE_MODES.map((mode, index) => (
+                <label
+                  key={mode.value}
+                  className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-4 text-sm transition-colors duration-150 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+                >
+                  <input type="radio" name="mode" value={mode.value} defaultChecked={index === 0} className="mt-0.5 size-4 accent-primary" />
+                  <span>
+                    <span className="font-medium">{mode.label}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{mode.hint}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            {overlapUntil ? (
+              <p className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+                An earlier secret still works until {overlapUntil}. Rotating again stops it now.
+              </p>
+            ) : null}
+            <SubmitButton pendingLabel="Rotating...">Rotate secret</SubmitButton>
+            <SecretReveal />
           </ActionForm>
         ) : null}
-        <ActionForm action={deleteApiClientAction} showMessage={false} removesItself>
-          <Hidden id={id} />
-          <ConfirmSubmitButton variant="smallDanger" pendingLabel="Revoking..." confirmMessage={`Revoke ${name}? Its next request is refused.`}>
-            Revoke
-          </ConfirmSubmitButton>
-        </ActionForm>
-      </div>
-    </div>
+      </Sheet>
+    </>
+  );
+}
+
+/** Ends a rotation overlap early: the previous secret stops now. */
+export function EndOverlapForm({ id, name }: { id: string; name: string }) {
+  return (
+    <ActionForm action={endApiClientOverlapAction}>
+      <Hidden id={id} />
+      <ConfirmSubmitButton variant="small" pendingLabel="Ending..." confirmMessage={`Stop the previous secret for ${name} now?`}>
+        Stop previous secret now
+      </ConfirmSubmitButton>
+    </ActionForm>
+  );
+}
+
+/** Revoke from the client's own page: that page is gone afterwards, so a success goes back to the list. */
+export function RevokeApiClientForm({ id, name }: { id: string; name: string }) {
+  const router = useRouter();
+  // Navigate inside the action, not in onResult: the revalidated page renders not-found and unmounts this form before any effect runs.
+  const action = async (previous: ActionState, formData: FormData) => {
+    const result = await deleteApiClientAction(previous, formData);
+    if (result.ok) router.replace("/admin/api-clients");
+    return result;
+  };
+  return (
+    <ActionForm action={action} removesItself>
+      <Hidden id={id} />
+      <ConfirmSubmitButton variant="smallDanger" pendingLabel="Revoking..." confirmMessage={`Revoke ${name}? Its next request is refused. This cannot be undone.`}>
+        Revoke
+      </ConfirmSubmitButton>
+    </ActionForm>
   );
 }
 
@@ -216,10 +291,10 @@ export function GitHubFeedForm({
         </div>
       </div>
 
-      <div className={tableFrameClass}>
+      <div className={`${tableFrameClass} max-h-[32rem] overflow-y-auto`}>
         <table className={tableClass}>
           <caption className="sr-only">Repositories and how the feed shows them</caption>
-          <thead className="border-b border-border bg-muted/40">
+          <thead className="sticky top-0 z-10 border-b border-border bg-muted">
             <tr>
               <th scope="col" className={thClass}>Repository</th>
               <th scope="col" className={thClass}>In the feed</th>
@@ -256,7 +331,7 @@ export function GitHubFeedForm({
                       checked={shown.has(repo.id)}
                       onChange={() => toggle(repo.id)}
                       aria-label={`Show ${repo.name} in the feed`}
-                      className={tableCheckClass}
+                      className={rowCheckClass}
                     />
                     <span className={shown.has(repo.id) ? undefined : "text-muted-foreground"}>{shown.has(repo.id) ? "Shown" : "Not shown"}</span>
                   </label>
@@ -329,7 +404,7 @@ export function PackagesForm({ rows, show, clientId }: { rows: PackageRow[]; sho
                 </th>
                 <td className={tdClass}>
                   <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-                    <input type="checkbox" name="shownPkg" value={pkg.name} defaultChecked={pkg.shown} className={tableCheckClass} />
+                    <input type="checkbox" name="shownPkg" value={pkg.name} defaultChecked={pkg.shown} className={rowCheckClass} />
                     <span className="sr-only">Show {pkg.name}</span>
                     <span aria-hidden="true">Show</span>
                   </label>

@@ -12,7 +12,7 @@ import { env } from "@/lib/env";
 import { MAX_ENDPOINTS } from "@/lib/webhooks/policy";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import WebhooksSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "Webhooks" };
 
@@ -134,7 +134,7 @@ async function WebhooksPageContent() {
 
 export default function WebhooksPage() {
   return (
-    <Suspense fallback={<PanelLoading variant="table" />}>
+    <Suspense fallback={<WebhooksSkeleton />}>
       <FreshState>
         <WebhooksPageContent />
       </FreshState>
