@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { githubFeedSchema } from "@/lib/settings/schema";
 
-import { SHOWCASE_EVENTS, SHOWCASE_REPOS, toShowcase } from "./showcase";
+import { calendarDate, SHOWCASE_EVENTS, SHOWCASE_REPOS, toShowcase } from "./showcase";
 import type { GitHubSnapshot, RepoSnapshot } from "./types";
 import { buildFeed } from "./view";
 
@@ -112,6 +112,27 @@ test("calendar: weekday slots, intensity levels, streak and best day", () => {
   assert.deepEqual(cal.months.map((m) => m.label), ["Dec"]); // Nov label at week 0 is replaced: too close to Dec
   assert.equal(cal.from, "2026-11-29");
   assert.equal(cal.to, "2026-12-03");
+});
+
+test("calendar: each cell keeps its real count and date, and months are totalled", () => {
+  // Consecutive days, as GitHub sends them: a part week, a full week, a part week.
+  const day = (date: string, count: number) => ({ date, count });
+  const weeks = [
+    [day("2026-11-27", 1), day("2026-11-28", 0)],
+    ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"].map((date, i) => day(date, i === 3 ? 6 : 0)),
+    [day("2026-12-06", 2)],
+  ];
+  const cal = toShowcase(buildFeed({ ...snapshot, contributions: { total: 9, weeks } }, settings())).calendar!;
+  assert.equal(cal.counts[0][0], null, "no such day: no count");
+  assert.equal(cal.counts[0][5], 1);
+  assert.equal(cal.counts[1][3], 6);
+  assert.equal(calendarDate(cal, 0, 5), "2026-11-27");
+  assert.equal(calendarDate(cal, 1, 3), "2026-12-02");
+  assert.equal(calendarDate(cal, 2, 0), "2026-12-06");
+  assert.deepEqual(cal.monthTotals, [
+    { month: "2026-11", count: 1 },
+    { month: "2026-12", count: 8 },
+  ]);
 });
 
 test("no token: no calendar, stars from shown public repos only", () => {

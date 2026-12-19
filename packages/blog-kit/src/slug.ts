@@ -39,7 +39,8 @@ export function ensureUniqueSlug(candidate: string, existing: ReadonlySet<string
   let next = "";
   do {
     const suffixText = `-${suffix}`;
-    next = `${base.slice(0, SLUG_MAX_LENGTH - suffixText.length)}${suffixText}`;
+    // A shortened stem can end on a hyphen: trim it, or the slug has a double hyphen.
+    next = `${base.slice(0, SLUG_MAX_LENGTH - suffixText.length).replace(/-+$/, "")}${suffixText}`;
     suffix += 1;
   } while (existing.has(next));
   return next;

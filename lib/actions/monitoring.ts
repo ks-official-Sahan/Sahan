@@ -15,7 +15,7 @@ import { canEnableMonitor } from "@/lib/monitoring/run";
 import { assertHttpUrl, UnsafeTargetError } from "@/lib/monitoring/ssrf";
 import { parseMonitorConfig } from "@/lib/monitoring/config";
 import { MAX_ENABLED_MONITORS, MONITOR_KINDS, type MonitorKind } from "@/lib/monitoring/types";
-import { isValidSlug, SLUG_MAX_LENGTH } from "@sahan-sac/blog-kit/slug";
+import { ensureUniqueSlug, isValidSlug, slugify, SLUG_MAX_LENGTH } from "@sahan-sac/blog-kit/slug";
 
 // Monitoring admin actions (lib/monitoring). Every action: authorizeAction first
 // (notFound on failure, never a 403), then the mutation and its audit row in one
@@ -25,12 +25,13 @@ const MONITORING_PATH = "/admin/monitoring";
 
 const productSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100),
+  // Empty means "pick one for me" on create and "keep the current one" on edit.
   slug: z
     .string()
     .trim()
-    .min(1, "Slug is required")
     .max(SLUG_MAX_LENGTH)
-    .refine(isValidSlug, "Slug must be lowercase letters, numbers and hyphens only"),
+    .refine((value) => value === "" || isValidSlug(value), "Slug must be lowercase letters, numbers and hyphens only")
+    .default(""),
   workId: z
     .string()
     .trim()
@@ -86,11 +87,24 @@ export async function createProductAction(_previous: ActionState, formData: Form
   const parsed = productSchema.safeParse(Object.fromEntries(formData.entries()));
   if (!parsed.success) return fail("Some fields need attention.", fieldErrorsFrom(parsed.error.issues));
 
+  const generated = parsed.data.slug === "";
+  const base = slugify(parsed.data.name) || "product";
+  // ensureUniqueSlug shortens a long base to fit its "-2" suffix, so look up by a prefix short enough to find those too.
+  const lookup = base.slice(0, SLUG_MAX_LENGTH - 4);
   try {
-    await withTx(async (tx) => {
-      const created = await tx.monitors.createProduct(parsed.data);
-      await audit({ action: "monitoring.product.created", actor: auth.user, entityType: "Product", entityId: created.id, before: null, after: created, ip: null, userAgent: null }, tx);
-    });
+    // A generated slug can lose a race with another create: pick again, a few times at most.
+    for (let attempt = 0; ; attempt++) {
+      const slug = generated ? ensureUniqueSlug(base, new Set(await repos.monitors.productSlugsStartingWith(lookup))) : parsed.data.slug;
+      try {
+        await withTx(async (tx) => {
+          const created = await tx.monitors.createProduct({ ...parsed.data, slug });
+          await audit({ action: "monitoring.product.created", actor: auth.user, entityType: "Product", entityId: created.id, before: null, after: created, ip: null, userAgent: null }, tx);
+        });
+        break;
+      } catch (error) {
+        if (!generated || !isUniqueViolation(error) || attempt >= 2) throw error;
+      }
+    }
     revalidatePath(MONITORING_PATH);
     return done("Product created.");
   } catch (error) {
@@ -113,7 +127,9 @@ export async function updateProductAction(_previous: ActionState, formData: Form
     const before = await repos.monitors.findProduct(id);
     if (!before) return fail("Product not found.");
     await withTx(async (tx) => {
-      const after = await tx.monitors.updateProduct(id, parsed.data);
+      // A blank slug is left out, so the stored one stays whatever it is now.
+      const { slug, ...rest } = parsed.data;
+      const after = await tx.monitors.updateProduct(id, slug ? { ...rest, slug } : rest);
       await audit({ action: "monitoring.product.updated", actor: auth.user, entityType: "Product", entityId: id, before, after, ip: null, userAgent: null }, tx);
     });
     revalidatePath(MONITORING_PATH);
@@ -184,7 +200,7 @@ export async function createMonitorAction(_previous: ActionState, formData: Form
     const saved = await withTx(
       async (tx) => {
         const enabledCount = await tx.monitors.countEnabled();
-        if (!canEnableMonitor({ enabledCount, wasEnabled: false, willBeEnabled: parsed.data.enabled })) return false;
+        if (!canEnableMonitor({ enabledCount, wasEnabled: false, willBeEnabled: parsed.data.enabled })) return null;
         const created = await tx.monitors.createMonitor({
           productId: parsed.data.productId,
           kind: parsed.data.kind,
@@ -193,13 +209,25 @@ export async function createMonitorAction(_previous: ActionState, formData: Form
           config: config.config,
         });
         await audit({ action: "monitoring.monitor.created", actor: auth.user, entityType: "Monitor", entityId: created.id, before: null, after: { ...created, config: undefined }, ip: null, userAgent: null }, tx);
-        return true;
+        return created.id;
       },
       { isolationLevel: "Serializable" }
     );
     if (!saved) return fail(ENABLED_CAP_MESSAGE);
+    // First Check now, so a new Monitor shows a status without a manual run.
+    // It is saved either way: a failing first Check never fails the create.
+    let checked = false;
+    if (parsed.data.enabled) {
+      try {
+        const result = await runMonitorsLocked({ monitorId: saved }, auth.user);
+        checked = !("skipped" in result) && result.checked > 0;
+      } catch (error) {
+        log.warn("first check of a new monitor failed", { error: message(error) });
+      }
+    }
     revalidatePath(MONITORING_PATH);
-    return done("Monitor created.");
+    if (!parsed.data.enabled) return done("Monitor created. It is disabled, so it is not checked.");
+    return done(checked ? "Monitor created and checked." : "Monitor created. Its first Check runs within 5 minutes.");
   } catch (error) {
     log.error("create monitor failed", { error: message(error) });
     return fail("Something went wrong. Please try again.");

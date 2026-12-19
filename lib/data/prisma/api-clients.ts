@@ -1,7 +1,7 @@
 import { usageDay, type ApiClientRepo } from "../api-clients";
 import type { DbClient } from "./client";
 
-const VIEW = { id: true, name: true, keyId: true, lastUsedAt: true, createdAt: true } as const;
+const VIEW = { id: true, name: true, keyId: true, lastUsedAt: true, createdAt: true, previousSecretUntil: true, config: true } as const;
 
 export function apiClientRepo(client: DbClient): ApiClientRepo {
   return {
@@ -12,13 +12,28 @@ export function apiClientRepo(client: DbClient): ApiClientRepo {
       return client.apiClient.count();
     },
     findByKeyId(keyId) {
-      return client.apiClient.findUnique({ where: { keyId }, select: { id: true, secretCipher: true, lastUsedAt: true } });
+      return client.apiClient.findUnique({ where: { keyId }, select: { id: true, secretCipher: true, previousSecretCipher: true, previousSecretUntil: true, lastUsedAt: true, config: true },
+      });
     },
     create(input) {
       return client.apiClient.create({ data: input, select: VIEW });
     },
-    async rotate(id, secretCipher) {
-      const { count } = await client.apiClient.updateMany({ where: { id }, data: { secretCipher } });
+    async setConfig(id, config) {
+      const { count } = await client.apiClient.updateMany({ where: { id }, data: { config } });
+      return count === 1 ? client.apiClient.findUnique({ where: { id }, select: VIEW }) : null;
+    },
+    async rotate(id, secretCipher, keepPreviousUntil) {
+      const current = await client.apiClient.findUnique({ where: { id }, select: { secretCipher: true } });
+      if (!current) return null;
+      // Guarded on the secret that was read: two rotations at once cannot both keep the same "previous".
+      const { count } = await client.apiClient.updateMany({
+        where: { id, secretCipher: current.secretCipher },
+        data: { secretCipher, previousSecretCipher: keepPreviousUntil ? current.secretCipher : null, previousSecretUntil: keepPreviousUntil },
+      });
+      return count === 1 ? client.apiClient.findUnique({ where: { id }, select: VIEW }) : null;
+    },
+    async endOverlap(id) {
+      const { count } = await client.apiClient.updateMany({ where: { id }, data: { previousSecretCipher: null, previousSecretUntil: null } });
       return count === 1 ? client.apiClient.findUnique({ where: { id }, select: VIEW }) : null;
     },
     async delete(id) {

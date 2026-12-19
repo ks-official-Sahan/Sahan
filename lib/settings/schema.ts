@@ -130,6 +130,23 @@ export const githubFeedSchema = z.object({
 });
 export type GitHubFeedSetting = z.infer<typeof githubFeedSchema>;
 
+// The owner's npm packages (lib/npm). Every package is public on npm already, so
+// "hidden" only keeps one off this site and the feed. Featured ones come first,
+// in the order listed. The same shape is a client's own choice (lib/api-clients/config.ts).
+export const PACKAGE_NAME = /^@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*$/;
+const packageNames = z.array(z.string().max(214).regex(PACKAGE_NAME)).max(200).default([]);
+export const packageChoiceSchema = (showByDefault: boolean) =>
+  z.object({ show: z.boolean().default(showByDefault), hidden: packageNames, featured: packageNames });
+export const sitePackagesSchema = packageChoiceSchema(true);
+
+// Owner-only record of the GitHub token expiry reminders already emailed
+// (lib/cron/token-expiry.ts). Never public.
+export const tokenReminderSchema = z.object({
+  expiresAt: z.string().nullable().default(null),
+  thresholds: z.array(z.union([z.literal(7), z.literal(1), z.literal(0)])).max(3).default([]),
+});
+export type PackageChoice = z.infer<typeof sitePackagesSchema>;
+
 // Union of all setting keys and their schemas
 export const SETTING_SCHEMAS = {
   "features": featuresSchema,
@@ -143,6 +160,8 @@ export const SETTING_SCHEMAS = {
   "security.mask": developerMaskSchema,
   "security.passkeySignIn": passkeySignInSchema,
   "github.feed": githubFeedSchema,
+  "npm.packages": sitePackagesSchema,
+  "github.tokenReminder": tokenReminderSchema,
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -177,6 +196,8 @@ export const DEFAULT_SETTINGS: Record<SettingKey, unknown> = {
   "security.mask": getSettingDefault("security.mask"),
   "security.passkeySignIn": getSettingDefault("security.passkeySignIn"),
   "github.feed": getSettingDefault("github.feed"),
+  "npm.packages": getSettingDefault("npm.packages"),
+  "github.tokenReminder": getSettingDefault("github.tokenReminder"),
 };
 
 // Public settings: subset safe to expose to client-side or caching layers

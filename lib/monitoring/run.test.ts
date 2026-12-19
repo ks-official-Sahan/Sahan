@@ -221,7 +221,8 @@ describe("runMonitors alert emails", () => {
     assert.ok(Date.now() - started < 1000, "pass waited past the budget");
     assert.deepEqual(delivered, ["B"]);
     assert.equal(errors.length, 1);
-    assert.match(String((errors[0] as Error).message), /longer than 20 ms/);
+    // The message names what was left of the shared budget, which is under 20 ms once the pass has spent any.
+    assert.match(String((errors[0] as Error).message), /longer than \d+ ms/);
   });
 
   test("a failing send is reported through onError and the other still goes out", async () => {
@@ -245,19 +246,19 @@ describe("canEnableMonitor", () => {
     assert.equal(canEnableMonitor({ enabledCount: 39, wasEnabled: false, willBeEnabled: true }), true);
   });
 
-  test("40 enabled, enabling one: refused", () => {
-    assert.equal(canEnableMonitor({ enabledCount: 40, wasEnabled: false, willBeEnabled: true }), false);
+  test("80 enabled, enabling one: refused", () => {
+    assert.equal(canEnableMonitor({ enabledCount: 80, wasEnabled: false, willBeEnabled: true }), false);
   });
 
-  test("40 enabled, editing an already-enabled one: ok", () => {
-    assert.equal(canEnableMonitor({ enabledCount: 40, wasEnabled: true, willBeEnabled: true }), true);
+  test("80 enabled, editing an already-enabled one: ok", () => {
+    assert.equal(canEnableMonitor({ enabledCount: 80, wasEnabled: true, willBeEnabled: true }), true);
   });
 
-  test("40 enabled, creating one disabled: ok", () => {
-    assert.equal(canEnableMonitor({ enabledCount: 40, wasEnabled: false, willBeEnabled: false }), true);
+  test("80 enabled, creating one disabled: ok", () => {
+    assert.equal(canEnableMonitor({ enabledCount: 80, wasEnabled: false, willBeEnabled: false }), true);
   });
 
-  test("40 enabled, disabling an enabled one: ok", () => {
-    assert.equal(canEnableMonitor({ enabledCount: 40, wasEnabled: true, willBeEnabled: false }), true);
+  test("80 enabled, disabling an enabled one: ok", () => {
+    assert.equal(canEnableMonitor({ enabledCount: 80, wasEnabled: true, willBeEnabled: false }), true);
   });
 });

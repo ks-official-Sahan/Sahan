@@ -38,3 +38,10 @@ test("ensureUniqueSlug never exceeds the max length even with a long base", () =
   assert.ok(result.length <= 96);
   assert.equal(isValidSlug(result), true);
 });
+
+test("ensureUniqueSlug stays valid when the shortened stem ends on a hyphen", () => {
+  const base = `${"a".repeat(93)}-bc`;
+  const result = ensureUniqueSlug(base, new Set([base]));
+  assert.equal(result, `${"a".repeat(93)}-2`);
+  assert.equal(isValidSlug(result), true);
+});

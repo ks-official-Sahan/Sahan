@@ -94,7 +94,7 @@ export function verify(secret: string, rawBody: string, header: string | null, t
 
 `GET /api/github/v1` returns the owner's GitHub profile, repositories, recent activity and contribution calendar, filtered by the choices made at `/admin/api-clients`. It is for the owner's other sites, so every request must be signed by an API client. An unsigned or wrongly signed request gets `401 {"error":"Unauthorized."}`, the same body for every reason (an unknown key answers slightly faster, since there is no secret to check; key ids are 96-bit random, so this does not help guess one). A caller without credentials should fall back to GitHub's public API.
 
-**Clients.** An admin with `manageSettings` creates a client at `/admin/api-clients`. It gets a public key id (`ak_...`) and a secret (`ask_...`), shown once. The site stores the secret encrypted with `INTERNAL_SIGNING_SECRET`. "Rotate secret" replaces it and "Revoke" deletes the client; both take effect on the next request.
+**Clients.** An admin with `manageSettings` creates a client at `/admin/api-clients`. It gets a public key id (`ak_...`) and a secret (`ask_...`), shown once. The site stores the secret encrypted with `INTERNAL_SIGNING_SECRET`. Rotating replaces it: with an overlap the old secret stays valid for 24 hours beside the new one, without one it stops on the next request. "Revoke" deletes the client, also from the next request.
 
 **Signing.** Send two headers:
 
@@ -130,6 +130,27 @@ Keep the key id and secret in server-only environment variables on the calling s
 
 **Visibility.** Private repos are hidden until the admin ticks "Show" for each one, and a shown private repo never carries a link. Private events appear only when "Show private events" is on, and always as "a private repository": no repo name. Hidden repos and their public events are left out.
 
-**Caching and limits.** The site fetches GitHub at most once an hour ("Refresh GitHub data" in the admin fetches again on the next request). Responses are `Cache-Control: private, no-store`, so cache on the calling site. Each client may make 30 requests a minute and each IP 60; over that is `429` with `Retry-After`. If the shared rate limiter cannot be reached, each server instance counts on its own until it can, so the limits still apply. If GitHub cannot be reached, the last good copy (up to 7 days old) is served instead, and `generated_at` says when it was fetched; only with no copy at all is the answer `503` with `Retry-After: 300`. In maintenance mode this endpoint answers `503` with an HTML maintenance page, so the calling site should check the status before parsing JSON and fall back on any non-200.
+**Per-client choices and packages.** Each client reads its own view of the feed. A new client follows the site's repository choices; under Configure in the admin it can be given its own (which repositories are shown, which private ones, the featured order, and whether events are included). Choices never change the shape of the response, only which entries are in it.
+
+A client with "Show npm packages" switched on also gets a `packages` array. The field is additive: it is absent only when the client has packages off, or when no usable copy of the npm data exists. When npm cannot be reached, the last good copy (up to 7 days old) is still included. Treat a missing `packages` as "none" and never as an error. A GitHub answer is never withheld because npm is down.
+
+```json
+"packages": [
+  {
+    "name": "@sahan-sac/auth-kit",
+    "version": "0.15.0",
+    "description": "...",
+    "npm_url": "https://www.npmjs.com/package/@sahan-sac/auth-kit",
+    "repository_url": "https://github.com/owner/repo",
+    "weekly_downloads": 120,
+    "published_at": "2026-12-19T00:00:00.000Z",
+    "featured": true
+  }
+]
+```
+
+Featured packages come first in the order chosen, then the rest by weekly downloads. The list is read from the public npm registry (no token) and refreshed hourly.
+
+**Caching and limits.** The site fetches GitHub at most once an hour ("Refresh GitHub and npm data" in the admin fetches again on the next request). Responses are `Cache-Control: private, no-store`, so cache on the calling site. Each client may make 30 requests a minute and each IP 60; over that is `429` with `Retry-After`. If the shared rate limiter cannot be reached, each server instance counts on its own until it can, so the limits still apply. If GitHub cannot be reached, the last good copy (up to 7 days old) is served instead, and `generated_at` says when it was fetched; only with no copy at all is the answer `503` with `Retry-After: 300`. In maintenance mode this endpoint answers `503` with an HTML maintenance page, so the calling site should check the status before parsing JSON and fall back on any non-200.
 
 **Token.** Without `GITHUB_TOKEN` the feed holds only public repos and events and no contribution calendar. For private data, set `GITHUB_TOKEN` to a classic token of the owner's account with `repo` scope. That scope also allows writes, so treat the token as a full credential; the site only ever reads with it, and only sends it to `api.github.com`. A fine-grained token has not been tested here.

@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { ApiClientActions } from "@/components/admin/api-clients/ApiClientForms";
+import { ApiClientActions, GitHubFeedForm, PackagesForm } from "@/components/admin/api-clients/ApiClientForms";
+import UsageChart from "@/components/admin/api-clients/UsageChart";
 import CopyField from "@/components/admin/ui/CopyField";
 import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
@@ -11,8 +12,15 @@ import { cardClass, linkClass, tableClass, tableFrameClass, tdClass, thClass } f
 import { auditScope, queryAudit } from "@/lib/admin/audit-query";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
+import { parseApiClientConfig } from "@/lib/api-clients/config";
+import { overlapUntil, packageRows, repoRows } from "@/lib/api-clients/rows";
+import { usageBars } from "@/lib/api-clients/usage-chart";
 import { repos } from "@/lib/data";
 import type { ApiUsageCounts } from "@/lib/data/api-clients";
+import { readGitHubSnapshot } from "@/lib/github-feed/source";
+import { log } from "@/lib/log";
+import { readNpmSnapshot } from "@/lib/npm/source";
+import { getSetting } from "@/lib/settings/service";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "API client" };
@@ -25,7 +33,9 @@ const DAY_MS = 86_400_000;
 
 const ACTION_LABEL: Record<string, string> = {
   "apiClient.created": "Created",
+  "apiClient.configured": "Configured",
   "apiClient.secret_rotated": "Secret rotated",
+  "apiClient.overlap_ended": "Overlap ended",
   "apiClient.deleted": "Revoked",
 };
 
@@ -38,12 +48,25 @@ async function ApiClientPageContent({ params }: { params: Promise<{ id: string }
   const nowMs = clock();
   const since = new Date(nowMs - (DAYS - 1) * DAY_MS);
   const canSeeAudit = hasPermission(user, "viewAuditLogs");
-  const [client, days, history] = await Promise.all([
+  const [client, siteFeed, snapshot, npm, days, history] = await Promise.all([
     repos.apiClients.find(id),
+    getSetting("github.feed"),
+    // GitHub down with no last good copy must not take the whole page with it: the section says so instead.
+    readGitHubSnapshot().catch((error: unknown) => {
+      log.warn("github snapshot unavailable in admin", { error: error instanceof Error ? error.message : String(error) });
+      return null;
+    }),
+    readNpmSnapshot().catch((error: unknown) => {
+      log.warn("npm snapshot unavailable in admin", { error: error instanceof Error ? error.message : String(error) });
+      return null;
+    }),
     repos.apiClients.usage(id, since),
     canSeeAudit ? queryAudit(auditScope({ entityType: "ApiClient", entityId: id }, user), null, 20) : null,
   ]);
   if (!client) notFound();
+  const config = parseApiClientConfig(client.config);
+  // A client without its own choices shows the site's, as the starting point for its own.
+  const feed = config.github ?? siteFeed;
 
   const sum = (from: number) =>
     days.filter((row) => row.day.getTime() >= from).reduce((all, row) => ({ ok: all.ok + row.ok, limited: all.limited + row.limited, failed: all.failed + row.failed }), {
@@ -85,7 +108,38 @@ async function ApiClientPageContent({ params }: { params: Promise<{ id: string }
           Details
         </h2>
         <CopyField className="max-w-md" label="Key id" value={client.keyId} hint="Sent by the calling site with every request. The secret is never shown again; rotate it to get a new one." />
-        <ApiClientActions id={client.id} name={client.name} />
+        <ApiClientActions id={client.id} name={client.name} overlapUntil={overlapUntil(client.previousSecretUntil, nowMs)} />
+      </section>
+
+      <section className="space-y-4" aria-labelledby="repos-heading">
+        <h2 id="repos-heading" className="text-base font-semibold">
+          Repositories in this client&apos;s feed
+        </h2>
+        {snapshot ? (
+          <GitHubFeedForm
+            rows={repoRows(snapshot, feed)}
+            showPublicEvents={feed.showPublicEvents}
+            showPrivateEvents={feed.showPrivateEvents}
+            client={{ id: client.id, custom: config.github !== null }}
+          />
+        ) : (
+          <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            GitHub could not be reached, so the repository choices are hidden until it answers. Saving without the repo list would clear them.
+          </p>
+        )}
+      </section>
+
+      <section className="space-y-4" aria-labelledby="packages-heading">
+        <h2 id="packages-heading" className="text-base font-semibold">
+          npm packages in this client&apos;s feed
+        </h2>
+        {npm ? (
+          <PackagesForm rows={packageRows(npm.packages, config.packages)} show={config.packages.show} clientId={client.id} />
+        ) : (
+          <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            npm could not be reached, so the package choices are hidden until it answers. Saving without the package list would clear them.
+          </p>
+        )}
       </section>
 
       <section className="space-y-3" aria-labelledby="usage-heading">
@@ -111,31 +165,34 @@ async function ApiClientPageContent({ params }: { params: Promise<{ id: string }
         {days.length === 0 ? (
           <p className="text-sm text-muted-foreground">No requests in the last {DAYS} days.</p>
         ) : (
-          <div className={tableFrameClass}>
-            <table className={`${tableClass} s640:min-w-0`}>
-              <caption className="sr-only">Requests per day, newest first</caption>
-              <thead className="border-b border-border bg-muted/40">
-                <tr>
-                  <th scope="col" className={thClass}>Day</th>
-                  <th scope="col" className={`${thClass} text-right`}>Answered</th>
-                  <th scope="col" className={`${thClass} text-right`}>Rate limited</th>
-                  <th scope="col" className={`${thClass} text-right`}>Failed</th>
-                  <th scope="col" className={`${thClass} text-right`}>Total</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {days.map((row) => (
-                  <tr key={row.day.toISOString()}>
-                    <th scope="row" className={`${tdClass} whitespace-nowrap font-normal`}>{dayLabel(row.day)}</th>
-                    <td className={`${tdClass} text-right tabular-nums`}>{row.ok.toLocaleString("en-GB")}</td>
-                    <td className={`${tdClass} text-right tabular-nums`}>{row.limited.toLocaleString("en-GB")}</td>
-                    <td className={`${tdClass} text-right tabular-nums`}>{row.failed.toLocaleString("en-GB")}</td>
-                    <td className={`${tdClass} text-right font-medium tabular-nums`}>{total(row).toLocaleString("en-GB")}</td>
+          <>
+            <UsageChart bars={usageBars(days, since.getTime(), DAYS)} />
+            <div className={tableFrameClass}>
+              <table className={`${tableClass} s640:min-w-0`}>
+                <caption className="sr-only">Requests per day, newest first</caption>
+                <thead className="border-b border-border bg-muted/40">
+                  <tr>
+                    <th scope="col" className={thClass}>Day</th>
+                    <th scope="col" className={`${thClass} text-right`}>Answered</th>
+                    <th scope="col" className={`${thClass} text-right`}>Rate limited</th>
+                    <th scope="col" className={`${thClass} text-right`}>Failed</th>
+                    <th scope="col" className={`${thClass} text-right`}>Total</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {days.map((row) => (
+                    <tr key={row.day.toISOString()}>
+                      <th scope="row" className={`${tdClass} whitespace-nowrap font-normal`}>{dayLabel(row.day)}</th>
+                      <td className={`${tdClass} text-right tabular-nums`}>{row.ok.toLocaleString("en-GB")}</td>
+                      <td className={`${tdClass} text-right tabular-nums`}>{row.limited.toLocaleString("en-GB")}</td>
+                      <td className={`${tdClass} text-right tabular-nums`}>{row.failed.toLocaleString("en-GB")}</td>
+                      <td className={`${tdClass} text-right font-medium tabular-nums`}>{total(row).toLocaleString("en-GB")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
         <p className="text-xs text-muted-foreground">Rate limit: 30 requests a minute for each client. Answers are not stored, only counted.</p>
       </section>

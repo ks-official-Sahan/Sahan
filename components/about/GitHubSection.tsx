@@ -2,20 +2,16 @@ import HomeSection from "@/components/home/HomeSection";
 import SectionHeading from "@/components/home/SectionHeading";
 import Icon from "@/components/icons/Icon";
 import type { PageContent } from "@/lib/cms/registry";
-import type { GitHubShowcase, ShowcaseCalendar } from "@/lib/github-feed/showcase";
+import type { GitHubShowcase } from "@/lib/github-feed/showcase";
 
-// Server component: no client JS beyond the hover-animated icons. Dates are
+import ContributionCalendar from "./ContributionCalendar";
+
+// Server component: the only client JS is the calendar's day readout
+// (ContributionCalendar) and the hover-animated icons. Dates are
 // formatted from the data (UTC, fixed locale), never from the current time, so
 // the prerendered HTML and its cached copies always agree.
 
 type Content = PageContent<"about">["github"];
-
-const CELL = 11;
-const GAP = 3;
-const STEP = CELL + GAP;
-const LABEL_H = 16;
-// Intensity 0-4, theme-aware: the empty cell follows the text colour, the rest the accent.
-const FILL = ["fill-current opacity-[0.08]", "fill-bICON opacity-30", "fill-bICON opacity-55", "fill-bICON opacity-80", "fill-bICON"];
 
 const dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const shortFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -23,46 +19,6 @@ const fmtDate = (iso: string, short = false) => (short ? shortFmt : dateFmt).for
 const num = (n: number) => n.toLocaleString("en-US");
 
 const external = { target: "_blank", rel: "noopener noreferrer" } as const;
-
-function Calendar({ calendar, label }: { calendar: ShowcaseCalendar; label: string }) {
-  const width = calendar.weeks.length * STEP - GAP;
-  const height = LABEL_H + 7 * STEP - GAP;
-  return (
-    <figure className="min-w-0">
-      {/* Scrolls sideways on narrow screens, newest weeks in view first. */}
-      <div className="-mx-1 overflow-x-auto px-1 pb-1 [direction:rtl]" tabIndex={0} role="region" aria-label={label}>
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          width={width}
-          height={height}
-          className="block max-w-none [direction:ltr] lg:h-auto lg:w-full"
-          role="img"
-          aria-label={`${num(calendar.total)} contributions from ${fmtDate(calendar.from)} to ${fmtDate(calendar.to)}`}
-        >
-          {calendar.months.map((month) => (
-            <text key={`${month.label}-${month.week}`} x={month.week * STEP} y={10} className="fill-current text-[10px] opacity-60">
-              {month.label}
-            </text>
-          ))}
-          {calendar.weeks.map((week, x) =>
-            week.map((level, y) =>
-              level === null ? null : <rect key={`${x}-${y}`} x={x * STEP} y={LABEL_H + y * STEP} width={CELL} height={CELL} rx={2.5} className={FILL[level]} />
-            )
-          )}
-        </svg>
-      </div>
-      <figcaption className="mt-3 flex items-center justify-end gap-1.5 text-xs opacity-60" aria-hidden="true">
-        Less
-        {FILL.map((fill) => (
-          <svg key={fill} width={CELL} height={CELL} className="block">
-            <rect width={CELL} height={CELL} rx={2.5} className={fill} />
-          </svg>
-        ))}
-        More
-      </figcaption>
-    </figure>
-  );
-}
 
 const Stat = ({ value, label }: { value: string; label: string }) => (
   <div className="flex flex-col gap-1">
@@ -103,7 +59,7 @@ export default function GitHubSection({ data, content }: { data: GitHubShowcase;
 
       {data.calendar && (
         <div className="mt-8">
-          <Calendar calendar={data.calendar} label={content.contributionsLabel} />
+          <ContributionCalendar calendar={data.calendar} label={content.contributionsLabel} />
         </div>
       )}
 

@@ -23,7 +23,9 @@
 // the next deploy. Prefer a *.vercel.app host first in SITE_URLS to rule it out.
 // A failure warns and never fails the build: the old schedules keep running.
 //
-// Free plan budget: 288 monitor runs + 5 daily jobs = ~293 messages a day of 1,000.
+// Free plan budget: 288 monitor runs + 7 daily jobs = 295 messages a day, 308 when
+// every retry is used. DAILY_MESSAGE_CAP keeps the list under the plan's limit:
+// a list that could pass it is refused, here and in the unit test.
 
 import { pathToFileURL } from "node:url";
 
@@ -35,7 +37,29 @@ export const SCHEDULES = [
   { id: "sahan-sign-in-links", path: "/api/cron/sign-in-links", cron: "15 2 * * *", retries: 2 },
   { id: "sahan-backup", path: "/api/cron/backup", cron: "20 2 * * *", retries: 2 },
   { id: "sahan-link-health", path: "/api/cron/link-health", cron: "25 2 * * *", retries: 1 },
+  { id: "sahan-token-expiry", path: "/api/cron/token-expiry", cron: "30 2 * * *", retries: 2 },
 ];
+
+/** Most QStash messages a day this list may cost, retries included. Under the free plan's daily limit, with room. */
+export const DAILY_MESSAGE_CAP = 950;
+
+// How many values a cron field matches: a star, a star with a step, a comma list or one number.
+function fieldCount(field, size) {
+  if (field === "*") return size;
+  if (field.startsWith("*/")) return Math.ceil(size / Number(field.slice(2)));
+  return field.split(",").length;
+}
+
+/** Worst-case messages a day: every run, and every retry of every run. Throws on a cron form it cannot count. */
+export function dailyMessages(schedules) {
+  return schedules.reduce((total, { cron, retries }) => {
+    const [minute, hour, ...days] = cron.split(" ");
+    if (days.join(" ") !== "* * *" || !/^(\*|\*\/\d+|\d+(,\d+)*)$/.test(minute) || !/^(\*|\*\/\d+|\d+(,\d+)*)$/.test(hour)) {
+      throw new Error(`cannot count cron "${cron}"`);
+    }
+    return total + fieldCount(minute, 60) * fieldCount(hour, 24) * (1 + retries);
+  }, 0);
+}
 
 const TRUE = new Set(["1", "true", "yes", "on"]);
 const FALSE = new Set(["0", "false", "no", "off"]);
@@ -127,6 +151,11 @@ export async function sync(env, log = console) {
   if (!decision.run) {
     log.log(`${TAG} skipped: ${decision.reason}`);
     return true;
+  }
+  const daily = dailyMessages(SCHEDULES);
+  if (daily > DAILY_MESSAGE_CAP) {
+    log.warn(`${TAG} skipped: the schedules could cost ${daily} messages a day, over the cap of ${DAILY_MESSAGE_CAP}`);
+    return false;
   }
   const secret = env.CRON_SECRET?.trim();
   const site = await pickOrigin(env);

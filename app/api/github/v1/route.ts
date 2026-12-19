@@ -1,15 +1,18 @@
 import { createHash } from "node:crypto";
 import { after, NextResponse, type NextRequest } from "next/server";
 
+import { parseApiClientConfig } from "@/lib/api-clients/config";
 import { authKit } from "@/lib/auth/kit-config";
 import { limit } from "@/lib/cache/ratelimit";
 import { repos } from "@/lib/data";
 import type { ApiUseOutcome } from "@/lib/data/api-clients";
 import { env } from "@/lib/env";
-import { canonicalRequest, KEY_HEADER, KEY_ID_PATTERN, SIGNATURE_HEADER, verifyRequest } from "@/lib/github-feed/signing";
+import { canonicalRequest, KEY_HEADER, KEY_ID_PATTERN, SIGNATURE_HEADER, verifyWithOverlap } from "@/lib/github-feed/signing";
 import { getGitHubSnapshot } from "@/lib/github-feed/source";
 import { buildFeed } from "@/lib/github-feed/view";
 import { log } from "@/lib/log";
+import { getNpmSnapshot } from "@/lib/npm/source";
+import { toFeedPackages } from "@/lib/npm/view";
 import { timed } from "@/lib/observability/timing";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import { getSetting } from "@/lib/settings/service";
@@ -46,17 +49,24 @@ export const GET = timed(async function GET(request: NextRequest) {
 
   const client = await repos.apiClients.findByKeyId(keyId);
   if (!client) return unauthorized();
-  let secret: string;
+  const now = new Date();
+  const canonical = canonicalRequest(request.method, request.nextUrl.pathname, request.nextUrl.searchParams);
+  const { previousSecretCipher, previousSecretUntil } = client;
+  let verified: boolean;
   try {
-    secret = openSecret(client.secretCipher, master);
+    verified = verifyWithOverlap(
+      openSecret(client.secretCipher, master),
+      previousSecretCipher && previousSecretUntil ? { open: () => openSecret(previousSecretCipher, master), until: previousSecretUntil } : null,
+      canonical,
+      request.headers.get(SIGNATURE_HEADER),
+      now.getTime()
+    );
   } catch {
     log.error("api client secret could not be opened", { clientId: client.id });
     return unauthorized();
   }
-  const canonical = canonicalRequest(request.method, request.nextUrl.pathname, request.nextUrl.searchParams);
-  if (!verifyRequest(secret, canonical, request.headers.get(SIGNATURE_HEADER))) return unauthorized();
+  if (!verified) return unauthorized();
 
-  const now = new Date();
   // Counted after the response is sent, so the count never slows or fails a request.
   const count = (outcome: ApiUseOutcome) => after(() => repos.apiClients.recordUse(client.id, now, outcome).catch(() => undefined));
 
@@ -71,12 +81,25 @@ export const GET = timed(async function GET(request: NextRequest) {
   }
 
   try {
-    const [snapshot, settings] = await Promise.all([getGitHubSnapshot(), getSetting("github.feed")]);
-    const feed = buildFeed(snapshot, settings);
+    // The client's own choices came with its row, so a configured client adds no query.
+    const config = parseApiClientConfig(client.config);
+    const [snapshot, site, npm] = await Promise.all([
+      getGitHubSnapshot(),
+      config.github ? null : getSetting("github.feed"),
+      // npm being down never fails the GitHub answer: the field is left out instead.
+      config.packages.show
+        ? getNpmSnapshot().catch((error: unknown) => {
+            log.warn("npm packages unavailable for the feed", { error: error instanceof Error ? error.message : String(error) });
+            return null;
+          })
+        : null,
+    ]);
+    const feed = buildFeed(snapshot, config.github ?? site!);
     count("ok");
-    return json(feed, 200);
+    return json(npm ? { ...feed, packages: toFeedPackages(npm.packages, config.packages) } : feed, 200);
   } catch (error) {
-    log.error("github feed unavailable", { error: error instanceof Error ? error.message : String(error) });
+    // An upstream outage with no saved copy, not a fault here: the caller gets 503 and the count shows it.
+    log.warn("github feed unavailable", { error: error instanceof Error ? error.message : String(error) });
     count("failed");
     return json({ error: "GitHub data is unavailable. Try again later." }, 503, { "Retry-After": "300" });
   }

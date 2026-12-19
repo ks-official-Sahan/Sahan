@@ -27,6 +27,27 @@ export function verifyRequest(secret: string, canonical: string, header: string 
   return verifyWebhook(secret, canonical, header, nowS);
 }
 
+/** How long a rotated-out secret stays valid when the owner rotates with an overlap. */
+export const ROTATION_OVERLAP_MS = 24 * 3600 * 1000;
+
+/**
+ * Verifies against the client's current secret, then against the rotated-out
+ * one while its overlap runs. `previous` is opened lazily, so a request signed
+ * with the current secret never touches it.
+ */
+export function verifyWithOverlap(
+  current: string,
+  previous: { open: () => string; until: Date } | null,
+  canonical: string,
+  header: string | null,
+  nowMs: number
+): boolean {
+  const nowS = Math.floor(nowMs / 1000);
+  if (verifyRequest(current, canonical, header, nowS)) return true;
+  if (!previous || previous.until.getTime() <= nowMs) return false;
+  return verifyRequest(previous.open(), canonical, header, nowS);
+}
+
 /** Public key ids: "ak_" and 16 base64url characters. Anything else is rejected before a database read. */
 export const KEY_ID_PATTERN = /^ak_[A-Za-z0-9_-]{16}$/;
 

@@ -155,9 +155,13 @@ test.describe("API clients", () => {
     await expect(shownSecret).toHaveCount(0);
 
     // Usage: the one signed request that got past the signature is counted; the two refused ones are not.
-    await row.getByRole("link", { name: "Usage and history" }).click();
+    // A new client follows the site's choices and carries no packages until it is configured.
+    await expect(row.getByText("Follows the site's repository choices · npm packages not shown")).toBeVisible();
+    await row.getByRole("link", { name: `Configure ${name}` }).click();
     await expect(page).toHaveURL(/\/admin\/api-clients\/[^/]+$/);
     await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Repositories in this client's feed" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "npm packages in this client's feed" })).toBeVisible();
     // The list page stays mounted and hidden behind this one, with its own Key id field.
     await expect(page.getByLabel("Key id", { exact: true }).and(page.locator(":visible"))).toHaveValue(keyId);
     const today = page.locator("dl > div:visible").filter({ hasText: "Today (UTC)" });
@@ -172,13 +176,33 @@ test.describe("API clients", () => {
       .toBe("1");
     await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
     await expect(page.getByText("Created", { exact: true }).and(page.locator(":visible"))).toBeVisible();
+
+    // Rotation with an overlap: the new secret works, and the old one keeps working until the overlap is ended.
+    const visible = page.locator(":visible");
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByRole("button", { name: "Rotate, keep old 24 h" }).and(visible).click();
+    const rotated = page.getByLabel("Secret", { exact: true }).and(visible);
+    await expect(rotated).toBeVisible();
+    const newSecret = await rotated.inputValue();
+    expect(newSecret).not.toBe(secret);
+    await expect(page.getByText(/The previous secret still works until/).and(visible)).toBeVisible();
+    for (const valid of [newSecret, secret]) {
+      const answer = await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, valid) });
+      expect([200, 503]).toContain(answer.status());
+    }
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByRole("button", { name: "End overlap now" }).and(visible).click();
+    await expect(page.getByText(/The previous secret still works until/).and(visible)).toHaveCount(0);
+    expect((await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, secret) })).status()).toBe(401);
+    expect([200, 503]).toContain((await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, newSecret) })).status());
     await page.goto("/admin/api-clients");
 
     page.once("dialog", (dialog) => dialog.accept());
-    await row.getByRole("button", { name: "Revoke" }).click();
+    await row.getByRole("button", { name: "Revoke", exact: true }).click();
     await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
 
-    const revoked = await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, secret) });
+    // newSecret worked a moment ago, so this proves the revoke and not the earlier rotation.
+    const revoked = await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, newSecret) });
     expect(revoked.status()).toBe(401);
   });
 });
@@ -193,9 +217,12 @@ test.describe("monitoring", () => {
     const details = await openDetails(page, "New product");
     const create = details.locator("form").first();
     await create.getByLabel("Name", { exact: true }).fill(name);
-    await create.getByLabel("Slug", { exact: true }).fill(id);
+    // Slug left empty: one is made from the name.
     await create.getByRole("button", { name: "Create product" }).click();
     await expect(page.getByText("Product created.")).toBeVisible();
+    // The form closes after a successful save.
+    await expect(details).not.toHaveAttribute("open", "");
+    await expect(page.getByText(`e2e-product-${id}`.toLowerCase(), { exact: false }).first()).toBeVisible();
 
     // Smallest container holding this product's heading and its own Delete button.
     const card = page
@@ -203,6 +230,17 @@ test.describe("monitoring", () => {
       .filter({ has: page.getByRole("heading", { name, exact: true }) })
       .filter({ has: page.getByRole("button", { name: "Delete product" }) })
       .last();
+    // A new Monitor gets its first Check on creation, and its form closes too.
+    // `card` is the Product's header row; the Add monitor form sits beside it in the Product's section.
+    const section = page.locator("section").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    const add = section.locator("details").filter({ has: page.getByText("Add monitor", { exact: true }) }).first();
+    await add.locator("summary").click();
+    await add.getByLabel("Name", { exact: true }).fill(`E2E monitor ${id}`);
+    await add.getByLabel("URL", { exact: true }).fill("https://e2e-monitor.invalid/");
+    await add.getByRole("button", { name: "Add monitor" }).click();
+    await expect(page.getByRole("region", { name: "Notifications" }).getByText("Monitor created and checked.")).toBeVisible({ timeout: 20_000 });
+    await expect(add).not.toHaveAttribute("open", "");
+
     page.once("dialog", (dialog) => dialog.accept());
     await card.getByRole("button", { name: "Delete product" }).click();
     // Regression: the card's form unmounted with the product and dropped this toast (ActionForm removesItself).

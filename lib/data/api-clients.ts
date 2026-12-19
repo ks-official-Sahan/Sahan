@@ -1,18 +1,42 @@
+import type { ApiClientConfig } from "@/lib/api-clients/config";
+
 export interface ApiClientView {
   id: string;
   name: string;
   keyId: string;
   lastUsedAt: Date | null;
   createdAt: Date;
+  /** When the rotated-out secret stops working; null when none is kept. May be in the past. */
+  previousSecretUntil: Date | null;
+  /** As stored; read it through parseApiClientConfig (lib/api-clients/config.ts). */
+  config: unknown;
 }
 
 export interface ApiClientRepo {
   list(): Promise<ApiClientView[]>;
   count(): Promise<number>;
   /** The client and its sealed secret, by its public key id. */
-  findByKeyId(keyId: string): Promise<{ id: string; secretCipher: string; lastUsedAt: Date | null } | null>;
-  create(input: { name: string; keyId: string; secretCipher: string; createdById: string | null }): Promise<ApiClientView>;
-  rotate(id: string, secretCipher: string): Promise<ApiClientView | null>;
+  findByKeyId(
+    keyId: string
+  ): Promise<{
+    id: string;
+    secretCipher: string;
+    previousSecretCipher: string | null;
+    previousSecretUntil: Date | null;
+    lastUsedAt: Date | null;
+    config: unknown;
+  } | null>;
+  create(input: { name: string; keyId: string; secretCipher: string; createdById: string | null; config: ApiClientConfig }): Promise<ApiClientView>;
+  /** Replaces what the client's feed shows. Null when there is no such client. */
+  setConfig(id: string, config: ApiClientConfig): Promise<ApiClientView | null>;
+  /**
+   * Replaces the secret. With `keepPreviousUntil` the replaced secret stays valid
+   * until then; with null it stops now. Either way a secret kept by an earlier
+   * rotation is dropped, so at most two are ever valid. Call inside a transaction.
+   */
+  rotate(id: string, secretCipher: string, keepPreviousUntil: Date | null): Promise<ApiClientView | null>;
+  /** Drops the rotated-out secret now. Null when there is no such client. */
+  endOverlap(id: string): Promise<ApiClientView | null>;
   delete(id: string): Promise<ApiClientView | null>;
   touch(id: string, at: Date): Promise<void>;
   find(id: string): Promise<ApiClientView | null>;

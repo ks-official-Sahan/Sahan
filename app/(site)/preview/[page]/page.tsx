@@ -15,6 +15,7 @@ import { getProjects, getExperience, getServices, getSkills } from "@/lib/collec
 import { getRecentPosts } from "@/lib/blog/queries";
 import { getGitHubStats } from "@/lib/github";
 import { getGitHubShowcase } from "@/lib/github-feed/public";
+import { getPackagesShowcase } from "@/lib/npm/public";
 import { Projects } from "@/contents/projects";
 import { Experience } from "@/contents/experience";
 
@@ -54,8 +55,8 @@ export default async function PreviewPage({ params }: { params: Promise<{ page: 
       view = <HomePageView content={home} projects={projects} experience={experience} serviceGroups={serviceGroups} skillGroups={skillGroups} />;
       break;
     case "about": {
-      const [about, githubStats, github] = await Promise.all([loadPreviewContent("about"), getGitHubStats(), getGitHubShowcase()]);
-      view = <AboutPageView content={about} home={home} githubStats={githubStats} github={github} projects={projects} experience={experience} serviceGroups={serviceGroups} skillGroups={skillGroups} />;
+      const [about, githubStats, github, packages] = await Promise.all([loadPreviewContent("about"), getGitHubStats(), getGitHubShowcase(), getPackagesShowcase()]);
+      view = <AboutPageView content={about} home={home} githubStats={githubStats} github={github} packages={packages} projects={projects} experience={experience} serviceGroups={serviceGroups} skillGroups={skillGroups} />;
       break;
     }
     case "works":

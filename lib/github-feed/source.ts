@@ -7,6 +7,7 @@ import { env } from "@/lib/env";
 import { log } from "@/lib/log";
 
 import { assertNoBackoff, loadWithLastGood, rememberLastGood } from "./last-good";
+import { parseTokenExpiry } from "./token-expiry";
 import type { ContributionDay, EventSnapshot, GitHubSnapshot, RepoSnapshot } from "./types";
 
 // Fetches the owner's GitHub data once an hour (tag github:feed). With
@@ -21,7 +22,8 @@ const TIMEOUT_MS = 8000;
 const MAX_REPO_PAGES = 5;
 const API = "https://api.github.com";
 
-async function github<T>(path: string, token: string | undefined, init?: RequestInit): Promise<T> {
+// The token's expiry rides on every authenticated REST response (token-expiry.ts).
+async function githubRaw<T>(path: string, token: string | undefined, init?: RequestInit): Promise<{ body: T; tokenExpiresAt: string | null }> {
   const res = await fetch(`${API}${path}`, {
     ...init,
     headers: {
@@ -33,7 +35,11 @@ async function github<T>(path: string, token: string | undefined, init?: Request
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`GitHub ${path} answered ${res.status}`);
-  return (await res.json()) as T;
+  return { body: (await res.json()) as T, tokenExpiresAt: parseTokenExpiry(res.headers.get("github-authentication-token-expiration")) };
+}
+
+async function github<T>(path: string, token: string | undefined, init?: RequestInit): Promise<T> {
+  return (await githubRaw<T>(path, token, init)).body;
 }
 
 const REPO_FIELDS = `databaseId name url description primaryLanguage { name } stargazerCount forkCount updatedAt pushedAt isPrivate isFork isArchived repositoryTopics(first: 10) { nodes { topic { name } } }`;
@@ -135,11 +141,13 @@ async function withToken(token: string): Promise<GitHubSnapshot> {
     page = next.viewer.repositories.pageInfo;
   }
   // Authenticated as the owner, /users/{login}/events includes private events.
-  const events = await github<RestEvent[]>(`/users/${encodeURIComponent(viewer.login)}/events?per_page=100`, token);
+  const eventsRes = await githubRaw<RestEvent[]>(`/users/${encodeURIComponent(viewer.login)}/events?per_page=100`, token);
+  const events = eventsRes.body;
   const calendar = viewer.contributionsCollection.contributionCalendar;
   return {
     fetchedAt: new Date().toISOString(),
     source: "token",
+    tokenExpiresAt: eventsRes.tokenExpiresAt,
     user: {
       login: viewer.login,
       name: viewer.name,

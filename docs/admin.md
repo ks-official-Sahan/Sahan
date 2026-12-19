@@ -437,9 +437,13 @@ Products and their Monitors live at `/admin/monitoring`. A Monitor checks a
 web address (HTTP), a host's TCP port, a DNS record, the latest Vercel
 production deploy, or the latest GitHub Actions run. Two failed checks in a
 row mark it DOWN and open an Incident; the next passing check closes it. Each
-change sends one email to `RESEND_RECIPIENT_EMAILS`.
+change sends one email to `RESEND_RECIPIENT_EMAILS` and to every active
+developer user, each address once.
 
-At most 40 Monitors can be enabled at once: a run checks 8 at a time, each up
+Checks run every 5 minutes. An enabled Monitor is also checked once when it is
+added. A Product's slug is optional: left empty, it is made from the name.
+
+At most 80 Monitors can be enabled at once: a run checks 16 at a time, each up
 to 10 seconds, inside a 60-second route. Alert emails of one run are sent
 four at a time and share an 8-second budget; one that fails or runs out of
 time is logged and does not hold up the others.
@@ -456,12 +460,12 @@ time is logged and does not hold up the others.
 ### Schedule the run (Upstash QStash)
 
 Every `/api/cron/*` route (monitors every 5 minutes; blog-publish,
-session-cleanup, audit-prune, sign-in-links, backup and link-health daily from
+session-cleanup, audit-prune, sign-in-links, backup, link-health and token-expiry daily from
 02:00 UTC)
 is triggered by an Upstash QStash schedule, by `GET` or `POST`, with
 `Authorization: Bearer <CRON_SECRET>` forwarded. Schedules sync themselves: with
 `QSTASH_TOKEN` set on Vercel (Production), every production build ends by
-running `scripts/qstash-schedules.mjs`, which upserts the seven schedules under
+running `scripts/qstash-schedules.mjs`, which upserts the eight schedules under
 fixed ids (`sahan-*`) and deletes any other schedule aimed at this site's
 `/api/cron/*` (a hand-made one, or a job dropped from the list). A rotated
 `CRON_SECRET` reaches QStash on the next deploy. A sync failure only warns;
@@ -472,8 +476,10 @@ Destination is the first host, among `SITE_URLS`, Vercel's
 `VERCEL_PROJECT_PRODUCTION_URL` and the default domains, whose
 `/api/cron/monitors` answers 401 itself (live, https, no redirect). It is
 chosen once per deploy, so redeploy after a domain change. `QSTASH_URL` picks a regional
-endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 7 of 10
-schedules, about 294 of 1,000 messages a day.
+endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 8 of 10
+schedules, 295 of 1,000 messages a day (308 when every retry is used). The sync
+refuses a schedule list that could cost more than 950 messages a day, and a
+unit test fails on such a list first.
 
 A run that finds another run in progress answers `200 {"skipped": true}`, so
 QStash does not retry it. Old data is pruned by the daily housekeeping cron:
@@ -512,18 +518,24 @@ while no Product exists.
 
 ## API clients and the GitHub feed
 
-`/admin/api-clients` (needs `manageApiClients`) holds the keys your other sites use to read `/api/github/v1`. Create a client, copy its key id and secret into the calling site's server environment, and revoke it when that site no longer needs it. The secret is shown once; "Rotate secret" makes a new one and the old one stops working at once.
+`/admin/api-clients` (needs `manageApiClients`) holds the keys your other sites use to read `/api/github/v1`. Create a client, copy its key id and secret into the calling site's server environment, and revoke it when that site no longer needs it. The secret is shown once. "Rotate, keep old 24 h" makes a new one and keeps the old one working for 24 hours, so the calling site keeps working until you deploy it with the new secret; "End overlap now" stops the old one early. "Rotate and revoke old now" makes a new one and stops every older secret at once: use it when a secret has leaked. At most two secrets are ever valid: a second rotation drops the one kept by the first.
+
+**GitHub token expiry.** The site reads its `GITHUB_TOKEN` through GitHub's `github-authentication-token-expiration` response header, so the expiry is never typed in by hand. The page shows the date (and the days left, in amber at 7 or fewer). `/api/cron/token-expiry` runs daily at 02:30 UTC and emails the owner (`RESEND_RECIPIENT_EMAILS`) once each at 7 days, 1 day and on the expiry day. Renewing the token with a new expiry starts a fresh set. A token that never expires sends no header and gets no reminders.
 
 Each client has its own page (**Usage and history**): its key id, requests
 today, in the last 7 days and in the last 30, split into answered, rate
 limited and failed, a per-day table, and what was done to the client (created,
-secret rotated) from the audit log. Requests are counted per UTC day in
+secret rotated, overlap ended) from the audit log. Requests are counted per UTC day in
 `api_client_usage`; answers are never stored. A request with a wrong signature
 is refused before it is tied to a client, so it is not counted.
 
 The same page chooses what the feed shows: a feature position for each repo, which repos to hide, which private repos to show (by name, never with a link), and whether public and private activity appear. Private activity always shows as "a private repository".
 
 Private repos, private activity and the contribution calendar need `GITHUB_TOKEN` in Vercel: a classic token of your GitHub account with `repo` scope. That scope can also write, so keep it secret; the site only reads with it. Without it the feed is public data only. The signing recipe for the calling site is in `docs/headless-api.md`.
+
+**Configure a client.** Each client card has a Configure link. The page holds two forms. Repositories: tick "Give this client its own repository choices" to save choices for that client alone; untick it and the client goes back to following the site's choices, including later changes to them. npm packages: switch packages on for the client, untick any to leave out, and number the featured ones. Both saves are written to the audit log as "Configured", with counts only, never a repository name.
+
+**npm packages on the site.** The "npm packages" section on `/admin/api-clients` sets the Packages block on the about page, directly under the GitHub section. Packages are read from the public npm registry for the `@sahan-sac` scope; no npm token is used or needed. If npm cannot be reached, the last good copy (up to 7 days old) is used: both admin pages still show the package form and the about page keeps its block. Only with no usable copy is the form hidden and the block left out.
 
 ## Break-glass for Redis
 

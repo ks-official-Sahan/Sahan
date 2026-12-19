@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { DEFAULT_SITE_URLS } from "@/lib/site/active-url";
 
-import { candidateOrigins, decide, DEFAULT_ORIGINS, pickOrigin, SCHEDULES, stale, sync } from "../../scripts/qstash-schedules.mjs";
+import { candidateOrigins, DAILY_MESSAGE_CAP, dailyMessages, decide, DEFAULT_ORIGINS, pickOrigin, SCHEDULES, stale, sync } from "../../scripts/qstash-schedules.mjs";
 
 test("syncs only on Vercel production with a token, unless forced", () => {
   assert.equal(decide({ VERCEL: "1", VERCEL_ENV: "production" }).run, false);
@@ -50,4 +50,12 @@ test("skips without failing when there is no token", async () => {
   const ok = await sync({}, { log: (l: string) => lines.push(l), warn: (l: string) => lines.push(l) } as unknown as Console);
   assert.equal(ok, true);
   assert.match(lines[0], /skipped/);
+});
+
+test("the schedules stay under the daily message cap, retries included", () => {
+  assert.equal(dailyMessages([{ cron: "*/5 * * * *", retries: 0 }]), 288);
+  assert.equal(dailyMessages([{ cron: "0 2,14 * * *", retries: 2 }]), 6);
+  assert.throws(() => dailyMessages([{ cron: "0 2 * * 1", retries: 0 }]));
+  assert.equal(dailyMessages(SCHEDULES), 308);
+  assert.ok(dailyMessages(SCHEDULES) <= DAILY_MESSAGE_CAP);
 });

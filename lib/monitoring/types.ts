@@ -11,8 +11,8 @@ export interface CheckResult {
   headers?: Headers;
 }
 
-/** A pass runs 8 Checks at a time, up to 10 s each, inside a 60 s route: about 48 fit, so 40 leaves room. */
-export const MAX_ENABLED_MONITORS = 40;
+/** A pass runs 16 Checks at a time, up to 10 s each, inside a 60 s route: about 96 fit, so 80 leaves room. */
+export const MAX_ENABLED_MONITORS = 80;
 
 export const MAX_MESSAGE = 200;
 

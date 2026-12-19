@@ -12,7 +12,11 @@ import {
   deleteApiClientAction,
   refreshGitHubFeedAction,
   rotateApiClientAction,
+  endApiClientOverlapAction,
+  updateApiClientPackagesAction,
+  updateApiClientReposAction,
   updateGitHubFeedAction,
+  updateSitePackagesAction,
 } from "@/lib/actions/api-clients";
 
 function SecretReveal() {
@@ -30,28 +34,60 @@ export function CreateApiClientForm() {
         Name
         <input name="name" required maxLength={80} placeholder="Developer site" className={`${fieldClass} mt-1.5 font-normal`} />
       </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="showPackages" className="size-4 accent-primary" />
+        Show npm packages in this client&apos;s feed
+      </label>
+      <p className="max-w-[70ch] text-xs text-muted-foreground">
+        The client starts with the site&apos;s repository choices. Pick its own repositories, packages and featured order afterwards, under Configure.
+      </p>
       <SubmitButton pendingLabel="Creating...">Create client</SubmitButton>
       <SecretReveal />
     </ActionForm>
   );
 }
 
-export function ApiClientActions({ id, name }: { id: string; name: string }) {
+/** `overlapUntil`: when the rotated-out secret stops working, as text; null when none is still valid. */
+export function ApiClientActions({ id, name, overlapUntil = null }: { id: string; name: string; overlapUntil?: string | null }) {
   return (
-    <div className="flex flex-wrap items-start gap-2">
-      <ActionForm action={rotateApiClientAction} showMessage={false}>
-        <Hidden id={id} />
-        <ConfirmSubmitButton variant="small" pendingLabel="Rotating..." confirmMessage={`Make a new secret for ${name}? The current one stops working at once.`}>
-          Rotate secret
-        </ConfirmSubmitButton>
-        <SecretReveal />
-      </ActionForm>
-      <ActionForm action={deleteApiClientAction} showMessage={false} removesItself>
-        <Hidden id={id} />
-        <ConfirmSubmitButton variant="smallDanger" pendingLabel="Revoking..." confirmMessage={`Revoke ${name}? Its next request is refused.`}>
-          Revoke
-        </ConfirmSubmitButton>
-      </ActionForm>
+    <div className="space-y-2">
+      {overlapUntil ? <p className="text-sm text-muted-foreground">The previous secret still works until {overlapUntil}.</p> : null}
+      <div className="flex flex-wrap items-start gap-2">
+        <ActionForm action={rotateApiClientAction} showMessage={false}>
+          <Hidden id={id} />
+          <input type="hidden" name="mode" value="overlap" />
+          <ConfirmSubmitButton
+            variant="small"
+            pendingLabel="Rotating..."
+            confirmMessage={`Make a new secret for ${name}? The current one keeps working for 24 hours${overlapUntil ? ", and the previous one stops now" : ""}.`}
+          >
+            Rotate, keep old 24 h
+          </ConfirmSubmitButton>
+          <SecretReveal />
+        </ActionForm>
+        <ActionForm action={rotateApiClientAction} showMessage={false}>
+          <Hidden id={id} />
+          <input type="hidden" name="mode" value="revoke" />
+          <ConfirmSubmitButton variant="small" pendingLabel="Rotating..." confirmMessage={`Make a new secret for ${name}? Every older secret stops working at once.`}>
+            Rotate and revoke old now
+          </ConfirmSubmitButton>
+          <SecretReveal />
+        </ActionForm>
+        {overlapUntil ? (
+          <ActionForm action={endApiClientOverlapAction}>
+            <Hidden id={id} />
+            <ConfirmSubmitButton variant="small" pendingLabel="Ending..." confirmMessage={`Stop the previous secret for ${name} now?`}>
+              End overlap now
+            </ConfirmSubmitButton>
+          </ActionForm>
+        ) : null}
+        <ActionForm action={deleteApiClientAction} showMessage={false} removesItself>
+          <Hidden id={id} />
+          <ConfirmSubmitButton variant="smallDanger" pendingLabel="Revoking..." confirmMessage={`Revoke ${name}? Its next request is refused.`}>
+            Revoke
+          </ConfirmSubmitButton>
+        </ActionForm>
+      </div>
     </div>
   );
 }
@@ -79,14 +115,21 @@ const REPO_FILTERS = [
 ] as const;
 type RepoFilter = (typeof REPO_FILTERS)[number][0];
 
+/**
+ * Repo choices. Without `client` it edits the site's own (/about, and every
+ * client that has none of its own); with it, that one client's.
+ */
 export function GitHubFeedForm({
   rows,
   showPublicEvents,
   showPrivateEvents,
+  client,
 }: {
   rows: RepoRow[];
   showPublicEvents: boolean;
   showPrivateEvents: boolean;
+  /** `custom`: the client has its own choices saved. Off, the rows show the site's. */
+  client?: { id: string; custom: boolean };
 }) {
   // One switch per repo. The stored settings are two lists (public repos that
   // are hidden, private repos that are shown); the hidden inputs below keep them.
@@ -116,9 +159,23 @@ export function GitHubFeedForm({
   const visibleCount = rows.filter(matches).length;
 
   return (
-    <ActionForm action={updateGitHubFeedAction} className="space-y-4" onResult={(state) => {
+    <ActionForm action={client ? updateApiClientReposAction : updateGitHubFeedAction} className="space-y-4" onResult={(state) => {
           if (state.ok) setFlipped(new Set());
         }}>
+      {client ? (
+        <>
+          <Hidden id={client.id} />
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="custom" defaultChecked={client.custom} className="mt-0.5 size-4 accent-primary" />
+            <span>
+              Give this client its own repository choices
+              <span className="block text-xs text-muted-foreground">
+                Off: it follows the site&apos;s GitHub feed choices, and the choices below are not saved.
+              </span>
+            </span>
+          </label>
+        </>
+      ) : null}
       <fieldset className="space-y-2 text-sm">
         <legend className="mb-1 font-medium">Activity</legend>
         <label className="flex items-center gap-2">
@@ -135,7 +192,7 @@ export function GitHubFeedForm({
         <h3 className="text-sm font-medium">Repositories</h3>
         <p className="max-w-[70ch] text-xs text-muted-foreground">
           Public repositories are in the feed unless you switch them off. Private ones stay out unless you switch them on, which shows their name and
-          description to every caller. Featured repositories come first, in the order you number them.
+          description to {client ? "this client" : "every caller without its own choices"}. Featured repositories come first, in the order you number them.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <input
@@ -203,7 +260,7 @@ export function GitHubFeedForm({
                     />
                     <span className={shown.has(repo.id) ? undefined : "text-muted-foreground"}>{shown.has(repo.id) ? "Shown" : "Not shown"}</span>
                   </label>
-                  {repo.isPrivate && shown.has(repo.id) ? <p className="text-xs text-warning">Private, visible to callers</p> : null}
+                  {repo.isPrivate && shown.has(repo.id) ? <p className="text-xs text-warning">Private, visible to {client ? "this client" : "callers"}</p> : null}
                 </td>
                 <td className={tdClass}>
                   <input
@@ -223,7 +280,78 @@ export function GitHubFeedForm({
         </table>
         {visibleCount === 0 ? <p className="px-4 py-6 text-center text-sm text-muted-foreground">No repository matches.</p> : null}
       </div>
-      <SubmitButton variant="secondary" pendingLabel="Saving...">Save feed settings</SubmitButton>
+      <SubmitButton variant="secondary" pendingLabel="Saving...">{client ? "Save repository choices" : "Save feed settings"}</SubmitButton>
+    </ActionForm>
+  );
+}
+
+export interface PackageRow {
+  name: string;
+  version: string;
+  weeklyDownloads: number;
+  shown: boolean;
+  /** 1-based position in the featured list, or null. */
+  featuredAt: number | null;
+}
+
+/** Package choices. Without `clientId` it edits the site's own (/about); with it, that one client's feed. */
+export function PackagesForm({ rows, show, clientId }: { rows: PackageRow[]; show: boolean; clientId?: string }) {
+  return (
+    <ActionForm action={clientId ? updateApiClientPackagesAction : updateSitePackagesAction} className="space-y-4">
+      {clientId ? <Hidden id={clientId} /> : null}
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="showPackages" defaultChecked={show} className="size-4 accent-primary" />
+        {clientId ? "Show npm packages in this client\u2019s feed" : "Show the Packages section on the site"}
+      </label>
+      <p className="max-w-[70ch] text-xs text-muted-foreground">
+        Every package is public on npm already; unticking one only leaves it out here. Featured packages come first, in the order you number them, then
+        the rest by weekly downloads.
+      </p>
+      <div className={tableFrameClass}>
+        <table className={tableClass}>
+          <caption className="sr-only">npm packages and how {clientId ? "this client\u2019s feed" : "the site"} shows them</caption>
+          <thead className="border-b border-border bg-muted/40">
+            <tr>
+              <th scope="col" className={thClass}>Package</th>
+              <th scope="col" className={thClass}>Shown</th>
+              <th scope="col" className={thClass}>Featured order</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {rows.map((pkg) => (
+              <tr key={pkg.name} className="hover:bg-muted/30">
+                <th scope="row" className={`${tdClass} font-normal`}>
+                  <input type="hidden" name="knownPkg" value={pkg.name} />
+                  <span className="break-all font-mono text-sm font-medium">{pkg.name}</span>
+                  <span className="mt-1 block text-xs tabular-nums text-muted-foreground">
+                    v{pkg.version} · {pkg.weeklyDownloads.toLocaleString("en-GB")} downloads a week
+                  </span>
+                </th>
+                <td className={tdClass}>
+                  <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+                    <input type="checkbox" name="shownPkg" value={pkg.name} defaultChecked={pkg.shown} className={tableCheckClass} />
+                    <span className="sr-only">Show {pkg.name}</span>
+                    <span aria-hidden="true">Show</span>
+                  </label>
+                </td>
+                <td className={tdClass}>
+                  <input
+                    type="number"
+                    min={1}
+                    max={99}
+                    name={`pkgFeature:${pkg.name}`}
+                    defaultValue={pkg.featuredAt ?? ""}
+                    placeholder="Not featured"
+                    aria-label={`Featured order for ${pkg.name}; blank for not featured`}
+                    className={`${fieldCompactClass} w-32`}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <SubmitButton variant="secondary" pendingLabel="Saving...">{clientId ? "Save package choices" : "Save packages"}</SubmitButton>
     </ActionForm>
   );
 }
@@ -232,7 +360,7 @@ export function RefreshGitHubForm() {
   return (
     <ActionForm action={refreshGitHubFeedAction}>
       <SubmitButton variant="small" pendingLabel="Refreshing...">
-        Refresh GitHub data
+        Refresh GitHub and npm data
       </SubmitButton>
     </ActionForm>
   );
