@@ -43,3 +43,7 @@ _Avoid_: Trusted device, remembered device
 **Trusted publishing**:
 npm accepts a release of a package from the one named workflow of this repository, with no stored token.
 _Avoid_: OIDC publish, tokenless release
+
+**Package**:
+A library published to npm under the `@sahan-sac` scope.
+_Avoid_: Module, library, dependency
