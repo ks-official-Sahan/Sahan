@@ -465,7 +465,7 @@ session-cleanup, audit-prune, sign-in-links, backup, link-health and token-expir
 is triggered by an Upstash QStash schedule, by `GET` or `POST`, with
 `Authorization: Bearer <CRON_SECRET>` forwarded. Schedules sync themselves: with
 `QSTASH_TOKEN` set on Vercel (Production), every production build ends by
-running `scripts/qstash-schedules.mjs`, which upserts the seven schedules under
+running `scripts/qstash-schedules.mjs`, which upserts the eight schedules under
 fixed ids (`sahan-*`) and deletes any other schedule aimed at this site's
 `/api/cron/*` (a hand-made one, or a job dropped from the list). A rotated
 `CRON_SECRET` reaches QStash on the next deploy. A sync failure only warns;
@@ -476,8 +476,10 @@ Destination is the first host, among `SITE_URLS`, Vercel's
 `VERCEL_PROJECT_PRODUCTION_URL` and the default domains, whose
 `/api/cron/monitors` answers 401 itself (live, https, no redirect). It is
 chosen once per deploy, so redeploy after a domain change. `QSTASH_URL` picks a regional
-endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 7 of 10
-schedules, about 294 of 1,000 messages a day.
+endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 8 of 10
+schedules, 295 of 1,000 messages a day (308 when every retry is used). The sync
+refuses a schedule list that could cost more than 950 messages a day, and a
+unit test fails on such a list first.
 
 A run that finds another run in progress answers `200 {"skipped": true}`, so
 QStash does not retry it. Old data is pruned by the daily housekeeping cron:

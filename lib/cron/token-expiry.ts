@@ -23,8 +23,11 @@ import { getSettingSchema } from "@/lib/settings/schema";
 const KEY = "github.tokenReminder" as const;
 
 const CLAIM_SECONDS = 8 * 24 * 60 * 60;
+// While a send is in flight. Short, so a run killed mid-send does not lose the threshold.
+const SENDING_SECONDS = 10 * 60;
 // The feed serves a last good copy for up to 7 days. Its expiry may belong to a replaced token, so an old copy sends nothing.
-const MAX_SNAPSHOT_AGE_MS = 24 * 60 * 60 * 1000;
+// Two days, not one: the feed cache may hand a daily job the copy that the previous run refreshed.
+const MAX_SNAPSHOT_AGE_MS = 48 * 60 * 60 * 1000;
 
 /** The subject states the real days left: a catch-up run sends the 7-day reminder with fewer than 7 left. */
 function subjectFor(daysLeft: number): string {
@@ -59,9 +62,10 @@ export async function tokenExpiryJob(): Promise<{ ok: boolean; sent: ReminderDay
 
     const date = `${expiresAt.slice(0, 16).replace("T", " ")} UTC`;
     const body = `The GITHUB_TOKEN this site uses to read your GitHub data expires on ${date}. After that the GitHub feed and the GitHub section of the about page stop updating. Create a new GitHub token, update the GITHUB_TOKEN environment variable, and redeploy.`;
-    // One run at a time per expiry and threshold. The claim is released only when the send fails, so a retry can send.
+    // One run at a time per expiry and threshold. A failed send releases the claim, so a retry can send;
+    // an accepted send keeps it for 8 days, so a failed save below cannot repeat the mail.
     const claim = `github:token-reminder:${expiresAt}:${due}`;
-    const claimed = await kv.set(claim, "1", { nx: true, ttlSeconds: CLAIM_SECONDS }).catch(() => true);
+    const claimed = await kv.set(claim, "1", { nx: true, ttlSeconds: SENDING_SECONDS }).catch(() => true);
     if (!claimed) return { ok: true, sent: null };
     const release = () => kv.del(claim).catch(() => undefined);
 
@@ -82,6 +86,7 @@ export async function tokenExpiryJob(): Promise<{ ok: boolean; sent: ReminderDay
       await release();
       return { ok: false, sent: null, error: "reminder email not sent" };
     }
+    await kv.set(claim, "1", { ttlSeconds: CLAIM_SECONDS }).catch(() => undefined);
 
     // Only a sent mail is recorded. A renewed token starts the set again.
     const thresholds = sent.expiresAt === expiresAt ? sent.thresholds : [];
