@@ -1,27 +1,38 @@
 name: Release packages
 
-# Versions and publishes packages/* to npm with Changesets in one run, started
-# by hand (Actions > Release packages > Run workflow). It applies pending
-# changesets, commits the version bumps and changelogs straight to master,
-# pushes, then publishes every package whose version is not on npm yet. No
+# Versions and publishes packages/* to npm with Changesets in one run. It
+# starts by itself when a merge to master touches a changeset or a package, and
+# can be started by hand (Actions > Release packages > Run workflow). It applies
+# pending changesets, commits the version bumps and changelogs straight to
+# master, pushes, then publishes every package whose version is not on npm yet;
+# with nothing pending and nothing unpublished the run does nothing. No
 # "Version packages" pull request: GitHub Actions may not open pull requests in
 # this repository, which left earlier bumps stranded on a bot branch.
+#
+# The version commit is pushed with GITHUB_TOKEN, and GitHub starts no workflow
+# for such a push, so this run cannot start itself again.
 #
 # Order matters: the push happens before the publish, so a push rejected
 # because master moved during the run publishes nothing; run it again. A
 # publish that fails after the push is safe to re-run, because publish skips
 # versions already on npm.
 #
-# npm auth, set up once: either add an NPM_TOKEN repository secret (a granular
-# token that can publish @sahan-sac/*), or configure this repository and this
-# workflow file as the Trusted Publisher (OIDC) of each package on npmjs.com.
+# npm auth is Trusted Publishing (OIDC) only: each package on npmjs.com names
+# this repository and this workflow file as its Trusted Publisher, and no npm
+# token is stored anywhere. A package added to packages/ needs that set up on
+# npmjs.com before its first release from here.
 # Locally: `pnpm changeset version`, commit, then `pnpm changeset publish`.
 
 on:
+  push:
+    branches: [master]
+    paths:
+      - ".changeset/**"
+      - "packages/**"
   workflow_dispatch:
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-master
   cancel-in-progress: false
 
 jobs:
@@ -77,10 +88,8 @@ jobs:
       - name: Verify packed package artifacts
         run: npm run verify:packages
 
+      # No token: npm proves this run to the registry through OIDC (id-token above).
       - name: Publish
-        env:
-          # Empty when the secret is not set; npm then uses Trusted Publishing.
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           pnpm changeset publish
           tags=$(git tag --points-at HEAD)
