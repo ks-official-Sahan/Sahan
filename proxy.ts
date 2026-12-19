@@ -38,7 +38,7 @@ import { log } from "@/lib/log";
 import { maintenancePageHtml, retryAfterSeconds, type MaintenanceNotice } from "@/lib/admin/maintenance-page";
 import { readKvSetting } from "@/lib/settings/kv";
 import { splitList } from "@/lib/env-rules";
-import { DEFAULT_SITE_URLS, siteUrlCandidates } from "@/lib/site/active-url";
+import { siteOriginsFromEnv } from "@/lib/site/active-url";
 import { markdownPath, prefersMarkdown } from "@/lib/seo/markdown-negotiation";
 import { shouldRedirectHost } from "@/lib/site/host-redirect";
 import { activeUrlResolver } from "@/lib/site/resolver";
@@ -177,8 +177,7 @@ async function unlockForm(request: NextRequest, path: string): Promise<NextRespo
   const sameOrigin =
     isAllowedOrigin(origin, {
       hosts: [request.headers.get("host"), request.headers.get("x-forwarded-host")],
-      siteUrl: process.env.SITE_URL,
-      extraOrigins: extraOrigins(),
+      extraOrigins: [...siteOriginsFromEnv(), ...extraOrigins()],
     }) ||
     ((origin === null || origin === "null") && request.headers.get("sec-fetch-site") === "same-origin");
   // Content-Length may be absent (a proxy re-chunking the body): then the
@@ -202,7 +201,7 @@ async function unlockForm(request: NextRequest, path: string): Promise<NextRespo
     // With SITE_URL alone, a solved check on any other domain of the site was refused.
     const hostnames = turnstileHostnames(
       splitList(process.env.TURNSTILE_HOSTNAMES),
-      siteUrlCandidates({ SITE_URLS: splitList(process.env.SITE_URLS), SITE_URL: process.env.SITE_URL }, DEFAULT_SITE_URLS)
+      siteOriginsFromEnv()
     );
     if (!PRODUCTION) hostnames.push("localhost");
     const verify = (token: FormDataEntryValue | null, timeoutMs?: number) =>
@@ -242,7 +241,7 @@ async function unlockForm(request: NextRequest, path: string): Promise<NextRespo
  * when the primary domain goes down or comes back.
  */
 async function hostRedirect(request: NextRequest): Promise<NextResponse | null> {
-  const origins = siteUrlCandidates({ SITE_URLS: splitList(process.env.SITE_URLS), SITE_URL: process.env.SITE_URL }, DEFAULT_SITE_URLS);
+  const origins = siteOriginsFromEnv();
   // The Host header, not nextUrl: nextUrl can carry the server's own hostname.
   // A spoofed Host only redirects its own sender, to a domain from the fixed list.
   const host = (request.headers.get("host") ?? "").replace(/:\d+$/, "");
@@ -307,8 +306,7 @@ export async function proxy(request: NextRequest) {
   if (UNSAFE_METHODS.has(request.method) && (adminPage || adminApi || (isApi(pathname) && !machinePath))) {
     const allowed = isAllowedOrigin(request.headers.get("origin"), {
       hosts: [request.headers.get("host"), request.headers.get("x-forwarded-host")],
-      siteUrl: process.env.SITE_URL,
-      extraOrigins: extraOrigins(),
+      extraOrigins: [...siteOriginsFromEnv(), ...extraOrigins()],
     });
     if (!allowed) {
       // The admin surface never answers 403, so it cannot be told from a missing page.

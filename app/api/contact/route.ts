@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { limit } from "@/lib/cache/ratelimit";
 import { getEnv } from "@/lib/env";
+import { siteOrigins } from "@/lib/site-url";
 import { inquiryFormSchema, stripNewlines } from "@/lib/inquiries/schema";
 import { findRecentDuplicate, createInquiry } from "@/lib/inquiries/service";
 import { scoreSpam } from "@/lib/inquiries/spam";
@@ -39,7 +40,7 @@ export async function POST(request: NextRequest) {
 
   // Origin check
   const origin = h.get("origin");
-  if (!isAllowedOrigin(origin, { hosts: [h.get("host")], siteUrl: env.SITE_URL })) {
+  if (!isAllowedOrigin(origin, { hosts: [h.get("host")], extraOrigins: siteOrigins() })) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

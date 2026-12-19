@@ -18,7 +18,7 @@ import { limit } from "@/lib/cache/ratelimit";
 import { getKnowledge } from "@/lib/chatbot/knowledge";
 import { prismaChatStore as store } from "@/lib/chatbot/session";
 import { getEnv } from "@/lib/env";
-import { siteUrl } from "@/lib/site-url";
+import { siteOrigins, siteUrl } from "@/lib/site-url";
 import { log } from "@/lib/log";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import { isAllowedOrigin } from "@/lib/security/origin";
@@ -89,7 +89,7 @@ export async function POST(request: NextRequest) {
 
   // Origin check
   const origin = h.get("origin");
-  if (!isAllowedOrigin(origin, { hosts: [h.get("host")], siteUrl: env.SITE_URL })) {
+  if (!isAllowedOrigin(origin, { hosts: [h.get("host")], extraOrigins: siteOrigins() })) {
     return jsonResponse({ error: "Forbidden" }, { status: 403 });
   }
 
