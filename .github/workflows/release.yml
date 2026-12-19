@@ -61,8 +61,11 @@ jobs:
           # (11.5). Do not upgrade npm here: pnpm 9 hands npm its own
           # --no-git-checks flag, and npm 12 refuses unknown flags, which failed
           # every publish. Revisit when pnpm in this workflow is upgraded.
+          # No registry-url: with it, setup-node writes an .npmrc holding
+          # `_authToken=${NODE_AUTH_TOKEN}`. No token is set here, so npm was
+          # left with that placeholder as its credential and every publish
+          # answered E404. Each package names the registry in publishConfig.
           node-version: "24"
-          registry-url: "https://registry.npmjs.org"
           cache: "pnpm"
           cache-dependency-path: pnpm-lock.yaml
 
