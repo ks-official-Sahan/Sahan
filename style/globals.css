@@ -423,6 +423,20 @@ body:has(dialog[open]) {
   animation: audio-glow 500ms ease-in-out infinite alternate;
 }
 
+/* Feedback sent: the panel settles in, then the check draws once. */
+.feedback-success {
+  animation: home-rise 400ms var(--ease-out) both;
+}
+.feedback-check {
+  stroke-dasharray: 24;
+  animation: feedback-check 360ms var(--ease-out) 180ms backwards;
+}
+@keyframes feedback-check {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+
 /* Footer wordmark: the outline draws itself in once. */
 @keyframes stroke-draw {
   from {
@@ -446,8 +460,12 @@ body:has(dialog[open]) {
     animation-duration: 300ms;
     animation-delay: 0ms;
   }
-  .reveal {
+  .reveal,
+  .feedback-success {
     animation-name: home-fade;
+  }
+  .feedback-check {
+    animation: none;
   }
   .status-ping::after,
   .animate-border-beam,

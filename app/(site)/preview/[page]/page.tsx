@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import FinalCta from "@/components/home/FinalCta";
 import AboutPageView from "@/components/pages/AboutPageView";
 import ContactPageView from "@/components/pages/ContactPageView";
+import { getApprovedFeedback, homeFeedback } from "@/lib/feedback/public";
 import HomePageView from "@/components/pages/HomePageView";
 import UpdatesPageView from "@/components/pages/UpdatesPageView";
 import WorksPageView from "@/components/pages/WorksPageView";
@@ -52,7 +53,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ page: 
   let view: React.ReactNode;
   switch (page) {
     case "home":
-      view = <HomePageView content={home} projects={projects} experience={experience} serviceGroups={serviceGroups} skillGroups={skillGroups} />;
+      view = <HomePageView content={home} projects={projects} experience={experience} serviceGroups={serviceGroups} skillGroups={skillGroups} feedback={homeFeedback(await getApprovedFeedback())} />;
       break;
     case "about": {
       const [about, githubStats, github, packages] = await Promise.all([loadPreviewContent("about"), getGitHubStats(), getGitHubShowcase(), getPackagesShowcase()]);

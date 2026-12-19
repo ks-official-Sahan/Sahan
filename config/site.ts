@@ -55,6 +55,11 @@ export const PageMetadata = {
     description:
       "Notes from Sahan Sachintha on shipping software: releases, data fetching, security, and the work behind the products at Datalake Creative.",
   },
+  feedback: {
+    title: "Client feedback",
+    description:
+      "What clients and collaborators say about working with Sahan Sachintha, a full-stack software engineer. Worked together? Share your own feedback.",
+  },
   cv: {
     title: "CV and Résumé",
     description:

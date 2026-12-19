@@ -9,7 +9,7 @@ import { siteUrl } from "@/lib/site-url";
 import type { MetadataRoute } from "next";
 
 // One file per SITEMAP_PAGE_SIZE indexable posts at /sitemaps/sitemap/<id>.xml,
-// the first also carrying the six static routes. /sitemap.xml is the index
+// the first also carrying the static routes. /sitemap.xml is the index
 // over them (app/sitemap.xml/route.ts); ids come from lib/seo/sitemap.ts.
 
 const STATIC_ROUTES: Array<{ path: string; page: CmsPage | null }> = [
@@ -18,6 +18,7 @@ const STATIC_ROUTES: Array<{ path: string; page: CmsPage | null }> = [
   { path: "/works", page: "works" },
   { path: "/updates", page: null },
   { path: "/contact", page: "contact" },
+  { path: "/feedback", page: null },
   // The CV is built from About's content, so it shares About's last edit.
   { path: "/cv", page: "about" },
 ];
