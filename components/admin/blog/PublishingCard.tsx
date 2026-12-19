@@ -4,7 +4,7 @@ import { type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 
 import LocalDateTimeField from "@/components/admin/ui/LocalDateTimeField";
-import { badgeClass, buttonVariants, fieldClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeSuccessClass, badgeWarningClass, buttonVariants, fieldClass } from "@/components/admin/ui/styles";
 import { cn } from "@/lib/utils";
 
 import SidebarCard from "./SidebarCard";
@@ -30,13 +30,20 @@ function ChipToggle({ label, active, onClick }: { label: string; active: boolean
       onClick={onClick}
       className={cn(
         "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-        active ? "border-primary bg-primary/10 text-primary" : "border-border bg-muted/40 text-muted-foreground hover:text-foreground"
+        active ? "border-foreground/60 bg-muted text-foreground" : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
       )}
     >
       {label}
     </button>
   );
 }
+
+const STATUS_BADGE: Record<"DRAFT" | "SCHEDULED" | "PUBLISHED" | "ARCHIVED", { label: string; className: string }> = {
+  DRAFT: { label: "Draft", className: badgeClass },
+  SCHEDULED: { label: "Scheduled", className: badgeWarningClass },
+  PUBLISHED: { label: "Published", className: badgeSuccessClass },
+  ARCHIVED: { label: "Archived", className: badgeClass },
+};
 
 export function PublishButton({ intent, canPublish, label, pendingLabel }: { intent: "draft" | "publish"; canPublish: boolean; label: string; pendingLabel: string }) {
   const { pending } = useFormStatus();
@@ -86,7 +93,7 @@ export default function PublishingCard({
     <SidebarCard title="Publishing">
       <div className="flex items-center justify-between">
         <span className="text-sm text-muted-foreground">Status</span>
-        <span className={badgeClass}>{status}</span>
+        <span className={STATUS_BADGE[status].className}>{STATUS_BADGE[status].label}</span>
       </div>
 
       <div className="mt-4">

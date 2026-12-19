@@ -105,10 +105,11 @@ export default function RichEditor({ value, onChange, className }: RichEditorPro
   };
 
   const buttonClass = (active: boolean) =>
-    `rounded border px-2 py-1 text-xs font-medium ${active ? "border-primary bg-primary/10" : "border-input bg-background hover:bg-muted"}`;
+    `inline-flex h-9 min-w-9 items-center justify-center rounded-md border border-input px-2 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "bg-muted text-foreground" : "bg-background text-foreground hover:bg-muted"}`;
 
   return (
     <div className="space-y-2">
+      {/* Each name starts with the visible text (WCAG 2.5.3), so voice control can say what it sees. */}
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Formatting">
         <button type="button" aria-label="Bold" aria-pressed={editor.isActive("bold")} title="Bold" className={buttonClass(editor.isActive("bold"))} onClick={() => editor.chain().focus().toggleBold().run()}>
           <strong>B</strong>
@@ -119,19 +120,19 @@ export default function RichEditor({ value, onChange, className }: RichEditorPro
         <button type="button" aria-label="Strikethrough" aria-pressed={editor.isActive("strike")} title="Strikethrough" className={buttonClass(editor.isActive("strike"))} onClick={() => editor.chain().focus().toggleStrike().run()}>
           <s>S</s>
         </button>
-        <button type="button" aria-label="Heading 2" aria-pressed={editor.isActive("heading", { level: 2 })} title="Heading 2" className={buttonClass(editor.isActive("heading", { level: 2 }))} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>
+        <button type="button" aria-label="H2 heading" aria-pressed={editor.isActive("heading", { level: 2 })} title="Heading 2" className={buttonClass(editor.isActive("heading", { level: 2 }))} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>
           H2
         </button>
-        <button type="button" aria-label="Heading 3" aria-pressed={editor.isActive("heading", { level: 3 })} title="Heading 3" className={buttonClass(editor.isActive("heading", { level: 3 }))} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>
+        <button type="button" aria-label="H3 heading" aria-pressed={editor.isActive("heading", { level: 3 })} title="Heading 3" className={buttonClass(editor.isActive("heading", { level: 3 }))} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>
           H3
         </button>
         <button type="button" aria-label="Bullet list" aria-pressed={editor.isActive("bulletList")} title="Bullet list" className={buttonClass(editor.isActive("bulletList"))} onClick={() => editor.chain().focus().toggleBulletList().run()}>
           • List
         </button>
-        <button type="button" aria-label="Numbered list" aria-pressed={editor.isActive("orderedList")} title="Numbered list" className={buttonClass(editor.isActive("orderedList"))} onClick={() => editor.chain().focus().toggleOrderedList().run()}>
+        <button type="button" aria-label="1. List, numbered" aria-pressed={editor.isActive("orderedList")} title="Numbered list" className={buttonClass(editor.isActive("orderedList"))} onClick={() => editor.chain().focus().toggleOrderedList().run()}>
           1. List
         </button>
-        <button type="button" aria-label="Blockquote" aria-pressed={editor.isActive("blockquote")} title="Blockquote" className={buttonClass(editor.isActive("blockquote"))} onClick={() => editor.chain().focus().toggleBlockquote().run()}>
+        <button type="button" aria-label="Quote block" aria-pressed={editor.isActive("blockquote")} title="Blockquote" className={buttonClass(editor.isActive("blockquote"))} onClick={() => editor.chain().focus().toggleBlockquote().run()}>
           Quote
         </button>
         <button type="button" aria-label="Inline code" aria-pressed={editor.isActive("code")} title="Inline code" className={buttonClass(editor.isActive("code"))} onClick={() => editor.chain().focus().toggleCode().run()}>
@@ -140,7 +141,7 @@ export default function RichEditor({ value, onChange, className }: RichEditorPro
         <button type="button" aria-label="Code block" aria-pressed={editor.isActive("codeBlock")} title="Code block" className={buttonClass(editor.isActive("codeBlock"))} onClick={() => editor.chain().focus().toggleCodeBlock().run()}>
           {"</>"}
         </button>
-        <button type="button" aria-label="Horizontal rule" title="Horizontal rule" className={buttonClass(false)} onClick={() => editor.chain().focus().setHorizontalRule().run()}>
+        <button type="button" aria-label="HR, horizontal rule" title="Horizontal rule" className={buttonClass(false)} onClick={() => editor.chain().focus().setHorizontalRule().run()}>
           HR
         </button>
         <button type="button" aria-label="Link" aria-pressed={editor.isActive("link")} title="Link" className={buttonClass(editor.isActive("link"))} onClick={setLink}>

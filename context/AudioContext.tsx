@@ -45,6 +45,8 @@ export const AudioProvider = ({ children }: { children: React.ReactNode }) => {
   // up play/pause/timeupdate listeners.
   useEffect(() => {
     const audio = new Audio("/aud/cts.mp3");
+    // 3.5 MB track: fetch nothing until someone actually presses play.
+    audio.preload = "none";
     audio.loop = true;
     audio.volume = 0.2;
     audioRef.current = audio;

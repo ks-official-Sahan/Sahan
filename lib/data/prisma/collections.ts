@@ -52,7 +52,13 @@ const json = (value: unknown) => (value === undefined ? undefined : (value as Pr
 const nullableJson = (value: unknown) => (value === null ? Prisma.DbNull : json(value));
 
 function projectData<T extends Partial<NewProject>>(input: T) {
-  return { ...input, links: json(input.links), image: nullableJson(input.image) };
+  return {
+    ...input,
+    links: json(input.links),
+    image: nullableJson(input.image),
+    gallery: json(input.gallery),
+    linkHealth: json(input.linkHealth),
+  };
 }
 function serviceData<T extends Partial<NewService>>(input: T) {
   return { ...input, done: nullableJson(input.done) };
@@ -71,9 +77,17 @@ export function projectRepo(client: DbClient): ProjectRepo {
     listForAdmin: () =>
       client.project.findMany({
         orderBy: { sortOrder: "asc" },
-        select: { id: true, title: true, category: true, status: true, published: true, featured: true, sortOrder: true },
+        select: { id: true, slug: true, title: true, category: true, status: true, published: true, featured: true, sortOrder: true },
       }),
     count: () => client.project.count(),
+    listLinks: () => client.project.findMany({ where: { published: true }, select: { id: true, links: true, linkHealth: true, updatedAt: true } }),
+    async setLinkHealth(id, health, updatedAt) {
+      // Keeps updatedAt: a health write is not an edit, so it must not move the
+      // sitemap lastmod or make an open admin edit look stale.
+      // Conditional on updatedAt: a save during the checks wins, and the next run retries.
+      const { count } = await client.project.updateMany({ where: { id, updatedAt }, data: { linkHealth: json(health), updatedAt } });
+      return count === 1;
+    },
     async createMany(input) {
       await client.project.createMany({ data: input.map(projectData) });
     },

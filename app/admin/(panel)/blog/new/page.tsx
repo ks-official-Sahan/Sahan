@@ -5,6 +5,9 @@ import { repos } from "@/lib/data";
 import { SiteMetadata } from "@/config/site";
 
 import BlogEditorForm from "@/components/admin/blog/BlogEditorForm";
+import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata = { title: "New post" };
 
@@ -16,14 +19,14 @@ async function loadTaxonomy() {
   };
 }
 
-export default async function NewBlogPostPage() {
+async function NewBlogPostPageContent() {
   const user = await requirePermission("editBlog");
   const { topics, tags } = await loadTaxonomy();
   const siteUrl = new URL(SiteMetadata.siteUrl).host;
   const canUseAi = hasPermission(user, "generateAI") && blogAiEnabled();
 
   return (
-    <div className="mx-auto w-full max-w-[1800px]">
+    <div>
       <BlogEditorForm
         action={createPostAction}
         canUseAi={canUseAi}
@@ -34,5 +37,15 @@ export default async function NewBlogPostPage() {
         siteUrl={siteUrl}
       />
     </div>
+  );
+}
+
+export default function NewBlogPostPage() {
+  return (
+    <Suspense fallback={<PanelLoading variant="editor" />}>
+      <FreshState>
+        <NewBlogPostPageContent />
+      </FreshState>
+    </Suspense>
   );
 }

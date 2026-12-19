@@ -1,16 +1,13 @@
-import { useGSAP } from "@gsap/react";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { gsap } from "gsap";
 
 import FloatingAudioSwitch from "@/components/common/FloatingAudioSwitch";
+import SitePalette from "@/components/site/SitePalette";
 import Footer from "@/components/foo/Footer";
 import Navigation from "@/components/nav/Navigation";
 import JsonLd from "@/components/seo/JsonLd";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { AudioProvider } from "@/context/AudioContext";
-
-gsap.registerPlugin(useGSAP);
 
 /**
  * Public site chrome: skip link, providers, navigation, audio switch,
@@ -46,15 +43,24 @@ export default function SiteShell({
         Skip to content
       </a>
       <AudioProvider>
-        <main className="flex flex-col min-h-screen w-full overflow-x-hidden">
-          <Navigation />
-          <FloatingAudioSwitch />
+        {/* Header and drawer sit outside <main>: the drawer pushes and scales
+            <main> (style/globals.css .site-page), and a transformed ancestor
+            would capture these fixed-position elements. */}
+        <Navigation />
+        <FloatingAudioSwitch />
+        <SitePalette />
+        <main className="site-page flex flex-col min-h-screen w-full overflow-x-hidden">
           <div id="main-content" className="pb-[300px]">
             {children}
           </div>
           <Footer />
-          <SpeedInsights />
-          <Analytics />
+          {/* Their scripts are served only by Vercel; elsewhere they 404 and log console errors. */}
+          {process.env.VERCEL ? (
+            <>
+              <SpeedInsights />
+              <Analytics />
+            </>
+          ) : null}
         </main>
       </AudioProvider>
     </ThemeProvider>

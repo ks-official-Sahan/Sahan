@@ -7,6 +7,7 @@ import BarList from "@/components/admin/dashboard/BarList";
 import RefreshButton from "@/components/admin/dashboard/RefreshButton";
 import { RevealGroup, RevealItem } from "@/components/admin/dashboard/Reveal";
 import StatTile from "@/components/admin/dashboard/StatTile";
+import { buttonVariants } from "@/components/admin/ui/styles";
 import TrendChartLazy from "@/components/admin/dashboard/TrendChartLazy";
 import { ANALYTICS_RANGES, parseRange, type AnalyticsRange, type Ranked, type SiteAnalytics } from "@sahan-sac/analytics-kit";
 import {
@@ -39,6 +40,8 @@ import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { requirePermission, type AuthUser } from "@/lib/auth/dal";
 import { authAdapter } from "@/lib/data";
 import type { DailyCounts, DashboardPostStatus } from "@/lib/data/maintenance";
+import FreshState from "@/components/admin/ui/FreshState";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 // A title template does not apply to the page in the same segment as the layout
 // that defines it, so the dashboard spells out its full title.
@@ -55,7 +58,7 @@ type SeriesKey = keyof Omit<DailyCounts, "day">;
 // what order: permissions decide what may be shown, the role decides what
 // comes first. Only the queries for the widgets shown are run, and each one
 // tolerates a missing database or Redis.
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
+async function DashboardPageContent({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   const user = await requirePermission("viewDashboard");
   const plan = planDashboard(user);
   const { can } = plan;
@@ -107,7 +110,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
+    <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
@@ -120,12 +123,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <AccountAlerts user={user} />
       </Suspense>
 
+      {plan.widgets.some(({ id }) => id === "quickActions") ? <QuickActions user={user} /> : null}
+
       <Suspense fallback={<TilesSkeleton count={tiles.length} />}>
         <Tiles user={user} tiles={tiles} can={can} series={series} analytics={analytics} range={range} />
       </Suspense>
 
       <div className="grid gap-6 lg:grid-cols-6">
-        {plan.widgets.map(({ id, span }) => (
+        {plan.widgets.filter(({ id }) => id !== "quickActions").map(({ id, span }) => (
           <div key={id} className={`min-w-0 ${SPAN_CLASS[span]}`}>
             {widget[id]()}
           </div>
@@ -171,19 +176,16 @@ async function AccountAlerts({ user }: { user: AuthUser }) {
         <div
           key={alert.title}
           role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300/60 bg-amber-50 px-4 py-3 text-sm dark:border-amber-500/30 dark:bg-amber-500/10"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-warning/40 bg-card px-5 py-4 text-sm shadow-[var(--admin-lift)]"
         >
           <div className="flex items-start gap-3">
-            <Icon name="triangle-alert" className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 rounded-full bg-warning" />
             <div>
-              <p className="font-medium text-amber-950 dark:text-amber-100">{alert.title}</p>
-              <p className="text-amber-900/80 dark:text-amber-200/80">{alert.body}</p>
+              <p className="font-semibold">{alert.title}</p>
+              <p className="text-muted-foreground">{alert.body}</p>
             </div>
           </div>
-          <Link
-            href={alert.href}
-            className="rounded-md bg-amber-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
+          <Link href={alert.href} className={buttonVariants.small}>
             {alert.action}
           </Link>
         </div>
@@ -295,7 +297,7 @@ async function Tiles({
   };
 
   return (
-    <RevealGroup className="grid gap-4 s640:grid-cols-2 xl:grid-cols-4">
+    <RevealGroup className="grid gap-4 s640:grid-cols-2 [@media(min-width:1280px)]:grid-cols-4">
       {ids.map((id) => (
         <RevealItem key={id}>{build[id]()}</RevealItem>
       ))}
@@ -303,28 +305,24 @@ async function Tiles({
   );
 }
 
+// The things people came to do, first on the page: a flat row of pills under
+// the title, not one more bordered panel among the panels.
 function QuickActions({ user }: { user: AuthUser }) {
   const actions = quickActionsFor(user);
   if (actions.length === 0) return null;
   return (
-    <Panel title="Quick actions">
-      <ul className="grid gap-2 s640:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+    <nav aria-label="Quick actions">
+      <ul className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 s768:mx-0 s768:flex-wrap s768:px-0">
         {actions.map((action) => (
-          <li key={action.href}>
-            <Link
-              href={action.href}
-              prefetch={false}
-              className="flex h-full items-center gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm font-medium transition-colors hover:border-foreground/20 hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                <Icon name={action.icon} className="size-4" />
-              </span>
+          <li key={action.href} className="shrink-0">
+            <Link href={action.href} prefetch={false} className={`${buttonVariants.small} h-11 gap-2 px-4 text-sm`}>
+              <Icon name={action.icon} className="size-4 text-muted-foreground" />
               {action.label}
             </Link>
           </li>
         ))}
       </ul>
-    </Panel>
+    </nav>
   );
 }
 
@@ -386,7 +384,7 @@ function Kpi({ label, value, hint, delta }: { label: string; value: string; hint
         {delta ? (
           <span
             className={`text-xs font-medium tabular-nums ${
-              delta.up === null ? "text-muted-foreground" : delta.up ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"
+              delta.up === null ? "text-muted-foreground" : delta.up ? "text-success" : "text-destructive"
             }`}
           >
             {delta.text}
@@ -446,7 +444,7 @@ async function AnalyticsPanel({ analytics, range }: { analytics: Promise<SiteAna
         </div>
       }
     >
-      <div className="grid gap-3 s640:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 s640:grid-cols-2 [@media(min-width:1280px)]:grid-cols-4">
         <Kpi label="Visitors" value={compactFormat.format(totals.visitors)} hint={period} delta={change(totals.visitors, totals.previousVisitors)} />
         <Kpi label="Page views" value={compactFormat.format(totals.views)} hint={period} delta={change(totals.views, totals.previousViews)} />
         <Kpi label="Views per visitor" value={perVisitor.toFixed(1)} hint={`last ${range} days`} />
@@ -465,28 +463,31 @@ async function AnalyticsPanel({ analytics, range }: { analytics: Promise<SiteAna
         <>
           <div className="mt-6">
             <TrendChartLazy days={site.days} series={TRAFFIC_SERIES} />
-            <table className="sr-only">
-              <caption>Daily visitors and page views for the last {range} days</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Day</th>
-                  <th scope="col">Visitors</th>
-                  <th scope="col">Page views</th>
-                </tr>
-              </thead>
-              <tbody>
-                {site.days.map((day) => (
-                  <tr key={day.day}>
-                    <th scope="row">{day.day}</th>
-                    <td>{day.visitors}</td>
-                    <td>{day.views}</td>
+            {/* A table ignores width:1px and widens the page; the wrapper hides it. */}
+            <div className="sr-only">
+              <table>
+                <caption>Daily visitors and page views for the last {range} days</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Day</th>
+                    <th scope="col">Visitors</th>
+                    <th scope="col">Page views</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {site.days.map((day) => (
+                    <tr key={day.day}>
+                      <th scope="row">{day.day}</th>
+                      <td>{day.visitors}</td>
+                      <td>{day.views}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
-          <div className="mt-6 grid gap-6 s768:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-6 grid gap-6 s768:grid-cols-2 [@media(min-width:1280px)]:grid-cols-4">
             <Breakdown title="Top pages">
               <BarList
                 items={rankedItems(site.pages, (item) => (
@@ -581,29 +582,31 @@ async function TrendPanel({ series, keys }: { series: Promise<ActivitySeries | n
         ))}
       </ul>
       <TrendChartLazy days={days} series={keys.map((key) => ({ key, ...SERIES_META[key] }))} />
-      <table className="sr-only">
-        <caption>Daily counts for the last 30 days</caption>
-        <thead>
-          <tr>
-            <th scope="col">Day</th>
-            {keys.map((key) => (
-              <th key={key} scope="col">
-                {SERIES_META[key].label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {result.days.map((day) => (
-            <tr key={day.day}>
-              <th scope="row">{day.day}</th>
+      <div className="sr-only">
+        <table>
+          <caption>Daily counts for the last 30 days</caption>
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
               {keys.map((key) => (
-                <td key={key}>{day[key]}</td>
+                <th key={key} scope="col">
+                  {SERIES_META[key].label}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {result.days.map((day) => (
+              <tr key={day.day}>
+                <th scope="row">{day.day}</th>
+                {keys.map((key) => (
+                  <td key={key}>{day[key]}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Panel>
   );
 }
@@ -611,7 +614,7 @@ async function TrendPanel({ series, keys }: { series: Promise<ActivitySeries | n
 const STATUS_STYLE: Record<DashboardPostStatus, string> = {
   DRAFT: "bg-muted text-muted-foreground",
   SCHEDULED: "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300",
-  PUBLISHED: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
+  PUBLISHED: "bg-success/10 text-success",
   ARCHIVED: "bg-muted text-muted-foreground",
 };
 
@@ -751,7 +754,7 @@ async function SecurityPanel({ can, now }: { can: DashboardCan; now: number }) {
           const body = (
             <>
               <span className="text-muted-foreground">{row.label}</span>
-              <span className={`font-semibold tabular-nums ${row.warn ? "text-red-600 dark:text-red-400" : ""}`}>{numberFormat.format(row.value)}</span>
+              <span className={`font-semibold tabular-nums ${row.warn ? "text-destructive" : ""}`}>{numberFormat.format(row.value)}</span>
             </>
           );
           return (
@@ -772,7 +775,7 @@ async function SecurityPanel({ can, now }: { can: DashboardCan; now: number }) {
 }
 
 const PROBE_TEXT: Record<Probe["state"], string> = { up: "Online", down: "Not answering", off: "In-memory" };
-const PROBE_DOT: Record<Probe["state"], string> = { up: "bg-emerald-500", down: "bg-red-500", off: "bg-amber-500" };
+const PROBE_DOT: Record<Probe["state"], string> = { up: "bg-success", down: "bg-destructive", off: "bg-warning" };
 
 async function HealthPanel() {
   const [health, email] = await Promise.all([getSystemHealth(), getEmailHealth()]);
@@ -846,9 +849,9 @@ async function ActivityPanel({ user }: { user: AuthUser }) {
 
 function Panel({ id, title, aside, children }: { id?: string; title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section id={id} aria-label={title} className="h-full scroll-mt-20 rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm">
+    <section id={id} aria-label={title} className="h-full scroll-mt-20 rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-[var(--admin-lift)]">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold">{title}</h2>
+        <h2 className="text-base font-semibold tracking-tight">{title}</h2>
         {aside}
       </div>
       {children}
@@ -858,14 +861,24 @@ function Panel({ id, title, aside, children }: { id?: string; title: string; asi
 
 function TilesSkeleton({ count }: { count: number }) {
   return (
-    <div className="grid gap-4 s640:grid-cols-2 xl:grid-cols-4" aria-hidden="true">
+    <div className="grid gap-4 s640:grid-cols-2 [@media(min-width:1280px)]:grid-cols-4" aria-hidden="true">
       {Array.from({ length: count }, (_, index) => (
-        <div key={index} className="h-[132px] animate-pulse rounded-xl border border-border bg-muted/40 motion-reduce:animate-none" />
+        <div key={index} className="h-[164px] admin-skeleton rounded-2xl border border-border" />
       ))}
     </div>
   );
 }
 
 function PanelSkeleton({ height }: { height: string }) {
-  return <div className={`${height} animate-pulse rounded-xl border border-border bg-muted/40 motion-reduce:animate-none`} aria-hidden="true" />;
+  return <div className={`${height} admin-skeleton rounded-2xl border border-border`} aria-hidden="true" />;
+}
+
+export default function DashboardPage(props: Parameters<typeof DashboardPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading variant="dashboard" />}>
+      <FreshState>
+        <DashboardPageContent {...props} />
+      </FreshState>
+    </Suspense>
+  );
 }

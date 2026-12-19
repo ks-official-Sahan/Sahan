@@ -6,6 +6,9 @@ import { Site } from "@/config/site";
 import { cn } from "@/lib/utils";
 import React, { useId, useState, useEffect, useRef } from "react";
 
+import TurnstileWidget from "@/components/security/TurnstileWidget";
+import { TURNSTILE_CONTACT_ACTION } from "@/lib/security/turnstile";
+
 type ChannelId = "email" | "whatsapp";
 type Field = "name" | "email" | "message";
 type Errors = Partial<Record<Field, string>>;
@@ -33,6 +36,9 @@ const ContactForm = ({ content }: ContactFormProps) => {
   const [errors, setErrors] = useState<Errors>({});
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error" | "opened" | "copied">("idle");
   const [token, setToken] = useState<string>("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  // Bumped after each POST: remounts the widget, since a Turnstile token is single-use.
+  const [turnstileKey, setTurnstileKey] = useState(0);
   const resetTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // The "sent" state resets after a few seconds; stop that timer on unmount.
@@ -95,7 +101,8 @@ const ContactForm = ({ content }: ContactFormProps) => {
     }
 
     // Try to submit to API first
-    if (token && channel === "email") {
+    // No Turnstile token yet (script blocked or challenge pending): use the fallback channel.
+    if (token && turnstileToken && channel === "email") {
       setStatus("submitting");
       try {
         const res = await fetch("/api/contact", {
@@ -109,6 +116,7 @@ const ContactForm = ({ content }: ContactFormProps) => {
             message: values.message.trim(),
             website: "", // honeypot
             token,
+            turnstileToken,
           }),
         });
 
@@ -123,6 +131,8 @@ const ContactForm = ({ content }: ContactFormProps) => {
         console.error("API submission failed", error);
         setStatus("error");
         // Fall through to fallback
+      } finally {
+        setTurnstileKey((key) => key + 1);
       }
     }
 
@@ -159,7 +169,7 @@ const ContactForm = ({ content }: ContactFormProps) => {
 
   const error = (field: Field) =>
     errors[field] && (
-      <p id={`${id}-${field}-error`} className="mt-2 text-sm text-red-500">
+      <p id={`${id}-${field}-error`} className="mt-2 text-sm text-red-700 dark:text-red-400">
         {errors[field]}
       </p>
     );
@@ -288,10 +298,12 @@ const ContactForm = ({ content }: ContactFormProps) => {
         </div>
       </fieldset>
 
+      {channel === "email" && <TurnstileWidget key={turnstileKey} action={TURNSTILE_CONTACT_ACTION} onToken={setTurnstileToken} />}
+
       <div className="flex flex-col gap-3 s480:flex-row">
         <button
           type="submit"
-          className="press inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-bCHIPSELECTED px-7 text-[15px] font-semibold text-white dark:text-black"
+          className="btn btn-primary flex-1"
         >
           <Icon name="send" className="size-[18px]" />
           {content.form.submitButtonText}
@@ -299,7 +311,7 @@ const ContactForm = ({ content }: ContactFormProps) => {
         <button
           type="button"
           onClick={copyMessage}
-          className="press inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-bBORDERFADE bg-bFCARD px-6 text-[15px] font-semibold"
+          className="btn btn-quiet"
         >
           {status === "copied" ? (
             <Icon name="checked" className="size-[18px]" />
@@ -312,12 +324,12 @@ const ContactForm = ({ content }: ContactFormProps) => {
 
       <p role="status" className="text-sm leading-relaxed opacity-80">
         {status === "success" && (
-          <span className="text-green-600 dark:text-green-400">
+          <span className="text-green-700 dark:text-green-400">
             Thanks! Your message was received. I&apos;ll get back to you soon.
           </span>
         )}
         {status === "error" && (
-          <span className="text-yellow-600 dark:text-yellow-400">
+          <span className="text-yellow-800 dark:text-yellow-400">
             Could not connect to the server. Using email as fallback—your message is open there.
           </span>
         )}

@@ -91,8 +91,10 @@ export function relyingParties(origins: readonly string[]): string[] {
   const ids = origins.flatMap((value) => {
     try {
       const url = new URL(value);
-      // Only https counts: WebAuthn needs a secure context.
-      return url.protocol === "https:" ? [url.hostname.toLowerCase().replace(/^www\./, "")] : [];
+      // WebAuthn needs a secure context: https, or http://localhost (a local
+      // production build, as in e2e). An IP is never a valid relying party id.
+      const local = url.protocol === "http:" && url.hostname === "localhost";
+      return url.protocol === "https:" || local ? [url.hostname.toLowerCase().replace(/^www\./, "")] : [];
     } catch {
       return [];
     }

@@ -7,13 +7,17 @@ import { queryKeys } from "@/lib/cache/query-keys";
 import { listSessionSummaries } from "@/lib/chatbot/session";
 import { CHAT_SESSIONS_PAGE_SIZE } from "@sahan-sac/chat-kit/session-summaries";
 import ConversationsClient from "@/components/admin/chatbot/ConversationsClient";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
   title: "Conversations",
   robots: "noindex, nofollow, nocache",
 };
 
-export default async function ConversationsPage() {
+async function ConversationsPageContent() {
   await requirePermission("viewChatHistory");
 
   // First page rendered from the server; the client then polls for new chats.
@@ -25,17 +29,26 @@ export default async function ConversationsPage() {
   });
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Conversation History</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Recent chat sessions from visitors. Click a session to view the full conversation.
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title="Conversations"
+        description="Recent chat sessions from visitors. Click a session to view the full conversation."
+        back={{ href: "/admin/chatbot", label: "Chatbot" }}
+      />
 
       <HydrationBoundary state={dehydrate(queryClient)}>
         <ConversationsClient />
       </HydrationBoundary>
     </div>
+  );
+}
+
+export default function ConversationsPage() {
+  return (
+    <Suspense fallback={<PanelLoading variant="table" />}>
+      <FreshState>
+        <ConversationsPageContent />
+      </FreshState>
+    </Suspense>
   );
 }

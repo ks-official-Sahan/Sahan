@@ -1,3 +1,5 @@
+import type { LinkHealth } from "@/types/project";
+
 type Timestamps = "id" | "createdAt" | "updatedAt";
 /** Insert shape: no id or timestamps, and columns with a default may be left out. */
 type NewOf<Row, Defaulted extends keyof Row> = Omit<Row, Timestamps | Defaulted> & Partial<Pick<Row, Defaulted>>;
@@ -36,6 +38,10 @@ export interface ProjectRecord {
   links: unknown;
   /** { src, alt, fit?, background?, position?, mediaId? } or null. Writing null clears it. */
   image: unknown;
+  /** ProjectImage[]; empty when the project has no extra screenshots. */
+  gallery: unknown;
+  /** { [url]: { up, checkedAt } }, written only by the link-health job. */
+  linkHealth: unknown;
   year: string;
   featured: boolean;
   sortOrder: number;
@@ -43,15 +49,19 @@ export interface ProjectRecord {
   createdAt: Date;
   updatedAt: Date;
 }
-export type NewProject = NewOf<ProjectRecord, "organization" | "organizationUrl" | "platforms" | "tech" | "links" | "image" | "featured" | "sortOrder" | "published">;
+export type NewProject = NewOf<ProjectRecord, "organization" | "organizationUrl" | "platforms" | "tech" | "links" | "image" | "gallery" | "linkHealth" | "featured" | "sortOrder" | "published">;
 
 export interface ProjectRepo extends SortedRepo<ProjectRecord, NewProject> {
   findBySlug(slug: string): Promise<ProjectRecord | null>;
   /** Published projects in display order. */
   listPublished(): Promise<ProjectRecord[]>;
-  listForAdmin(): Promise<Array<Pick<ProjectRecord, "id" | "title" | "category" | "status" | "published" | "featured" | "sortOrder">>>;
+  listForAdmin(): Promise<Array<Pick<ProjectRecord, "id" | "slug" | "title" | "category" | "status" | "published" | "featured" | "sortOrder">>>;
   count(): Promise<number>;
   createMany(input: NewProject[]): Promise<void>;
+  /** Published projects' links and last health, for the link-health job. */
+  listLinks(): Promise<Array<Pick<ProjectRecord, "id" | "links" | "linkHealth" | "updatedAt">>>;
+  /** Writes the link check result without touching updatedAt. Writes only while updatedAt still matches; false when the Work changed since it was read. */
+  setLinkHealth(id: string, health: Record<string, LinkHealth>, updatedAt: Date): Promise<boolean>;
 }
 
 export interface ExperienceRecord {

@@ -41,12 +41,12 @@ test("publishing a site section also expires the site config, and seo adds the s
 test("a collection change refreshes home, about and works", () => {
   const plan = forCollection("skills");
   assert.deepEqual(plan.tags, ["collection:skills", "chatbot:knowledge"]);
-  assert.deepEqual(plan.paths, ["/", "/about", "/works", "/api/content/v1/skills"]);
+  assert.deepEqual(plan.paths, ["/", "/about", "/works", "/cv", "/api/content/v1/skills"]);
 });
 
 test("projects and experience also feed llms.txt (its Featured projects and Current role sections)", () => {
-  assert.deepEqual(forCollection("projects").paths, ["/", "/about", "/works", "/api/content/v1/projects", "/llms.txt"]);
-  assert.deepEqual(forCollection("experience").paths, ["/", "/about", "/works", "/api/content/v1/experience", "/llms.txt"]);
+  assert.deepEqual(forCollection("projects").paths, ["/", "/about", "/works", "/cv", "/api/content/v1/projects", "/llms.txt", "/md"]);
+  assert.deepEqual(forCollection("experience").paths, ["/", "/about", "/works", "/cv", "/api/content/v1/experience", "/llms.txt", "/md"]);
   assert.equal(forCollection("services").paths.includes("/llms.txt"), false);
   assert.equal(forCollection("services").paths.includes("/api/content/v1/services"), true);
   assert.equal(forCollection("skills").paths.includes("/api/content/v1/skills"), true);
@@ -55,16 +55,16 @@ test("projects and experience also feed llms.txt (its Featured projects and Curr
 test("a post change refreshes the list, the post, taxonomy, feeds, the sitemap and llms.txt", () => {
   const plan = forPost("hello-world");
   assert.deepEqual(plan.tags, ["blog:list", "blog:post:hello-world", "blog:taxonomy", "chatbot:knowledge"]);
-  assert.deepEqual(plan.paths, ["/updates", "/updates/hello-world", "/api/content/v1/posts", "/api/content/v1/posts/hello-world", ...SITEMAP_PATHS, "/rss.xml", "/llms.txt"]);
+  assert.deepEqual(plan.paths, ["/updates", "/updates/hello-world", "/api/content/v1/posts", "/api/content/v1/posts/hello-world", "/md/updates/hello-world", ...SITEMAP_PATHS, "/rss.xml", "/llms.txt", "/md"]);
 });
 
 test("the post list plan also revalidates llms.txt", () => {
-  assert.deepEqual(forPostList().paths, ["/updates", "/api/content/v1/posts", ...SITEMAP_PATHS, "/rss.xml", "/llms.txt"]);
+  assert.deepEqual(forPostList().paths, ["/updates", "/api/content/v1/posts", ...SITEMAP_PATHS, "/rss.xml", "/llms.txt", "/md"]);
 });
 
 test("publishing About's hero or bento section also revalidates llms.txt (its Author bio), other sections do not", () => {
-  assert.deepEqual(forContentPublish("about", { section: "hero" }).paths, ["/about", "/api/content/v1/pages/about", "/llms.txt"]);
-  assert.deepEqual(forContentPublish("about", { section: "bento" }).paths, ["/about", "/api/content/v1/pages/about", "/llms.txt"]);
+  assert.deepEqual(forContentPublish("about", { section: "hero" }).paths, ["/about", "/api/content/v1/pages/about", "/llms.txt", "/md"]);
+  assert.deepEqual(forContentPublish("about", { section: "bento" }).paths, ["/about", "/api/content/v1/pages/about", "/llms.txt", "/md"]);
   assert.deepEqual(forContentPublish("about", { section: "skills" }).paths, ["/about", "/api/content/v1/pages/about"]);
   assert.deepEqual(forContentPublish("works", { section: "hero" }).paths, ["/works", "/api/content/v1/pages/works"]);
 });

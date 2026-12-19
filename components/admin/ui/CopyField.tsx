@@ -13,7 +13,7 @@ import { fieldClass } from "./styles";
  * A value to copy (a one-time link): read-only, selected on focus so it can
  * be copied by hand too, with a Copy button. `autoCopy` tries the clipboard
  * as soon as the value arrives; browsers that refuse a copy outside a click
- * still have the button.
+ * still have the button. `onCopied` runs after a copy from the button.
  */
 export default function CopyField({
   value,
@@ -21,12 +21,14 @@ export default function CopyField({
   hint,
   autoCopy = false,
   className,
+  onCopied,
 }: {
   value: string;
   label: string;
   hint?: string;
   autoCopy?: boolean;
   className?: string;
+  onCopied?: () => unknown;
 }) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -37,6 +39,7 @@ export default function CopyField({
     if (await copyText(value)) {
       setCopiedValue(value);
       if (!quiet) toast.success("Copied.");
+      void Promise.resolve(onCopied?.()).catch(() => undefined);
       return;
     }
     inputRef.current?.select();
@@ -70,9 +73,14 @@ export default function CopyField({
         <button
           type="button"
           onClick={() => void copy()}
-          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          data-copied={copied}
+          className="copy-morph press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {copied ? <Icon name="checked" className="pointer-events-none text-emerald-600 dark:text-emerald-400" /> : <Icon name="copy" className="pointer-events-none" />}
+          {/* Both icons stay mounted so the swap is a morph (scale + blur), not a cut. */}
+          <span aria-hidden="true" className="relative inline-grid size-4 place-items-center">
+            <Icon name="copy" className="copy-morph-from pointer-events-none col-start-1 row-start-1" />
+            <Icon name="checked" className="copy-morph-to pointer-events-none col-start-1 row-start-1 text-success" />
+          </span>
           {copied ? "Copied" : "Copy"}
         </button>
       </div>

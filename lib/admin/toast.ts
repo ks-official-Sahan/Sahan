@@ -7,7 +7,12 @@ export interface ToastItem {
   id: number;
   kind: ToastKind;
   message: string;
+  /** Dismissed and playing its exit; removed TOAST_EXIT_MS later. */
+  leaving?: true;
 }
+
+/** The exit transition's length (.admin-toast[data-leaving] in app/admin/admin.css). */
+export const TOAST_EXIT_MS = 200;
 
 /** Newest toasts win when more than this many are queued. */
 export const MAX_TOASTS = 4;
@@ -43,13 +48,22 @@ export function getToasts(): readonly ToastItem[] {
   return items;
 }
 
+/** Marks the toast as leaving, then removes it once its exit has played. */
 export function dismissToast(id: number): void {
+  const target = items.find((item) => item.id === id);
+  if (target?.leaving) return;
   const timer = timers.get(id);
   if (timer !== undefined) clearTimeout(timer);
   timers.delete(id);
-  if (items.some((item) => item.id === id)) {
-    publish(items.filter((item) => item.id !== id));
-  }
+  if (!target) return;
+  publish(items.map((item) => (item.id === id ? { ...item, leaving: true as const } : item)));
+  timers.set(
+    id,
+    setTimeout(() => {
+      timers.delete(id);
+      publish(items.filter((item) => item.id !== id));
+    }, TOAST_EXIT_MS)
+  );
 }
 
 /** `ms` of 0 keeps the toast until it is dismissed. */

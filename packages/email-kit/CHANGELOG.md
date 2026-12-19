@@ -1,5 +1,33 @@
 # @sahan-sac/email-kit
 
+## 0.8.1
+
+### Patch Changes
+
+- 865bb94: Released through npm Trusted Publishing, so each version carries a provenance statement naming the workflow that built it. No code change.
+
+## 0.8.0
+
+### Minor Changes
+
+- `messageIdForms` (tracking) gives both spellings of a provider message id, bare and in angle brackets, so a delivery event finds its record whichever one the provider sends. A Brevo `unauthorized` answer caused by the authorised-IP restriction is classed `brevo_ip_not_authorised`, and Resend's `validation_error` is refined to `resend_domain_not_verified` or `resend_testing_recipients_only` when its message says so.
+  
+  One sender display name for every provider: `BREVO_SENDER_NAME`, falling back to `RESEND_SENDER_NAME`, now names the Brevo API and SMTP senders whenever their address carries no name of its own (before, `BREVO_SENDER_NAME` applied only together with `BREVO_SENDER_EMAIL`, and the SMTP sender never got a name).
+  
+  `parseBrevoEvents` also accepts the event names Brevo's webhook form uses (`hardBounce`, `softBounce`, `invalid`) and `unique_proxy_open`.
+
+## 0.7.0
+
+### Minor Changes
+
+- ef82ca5: `signInLinkMessage` takes an optional `renewal` flag: subject, heading, opening line and footnote explain that the link was sent automatically because the previous one is about to expire. No change when unset.
+
+## 0.6.0
+
+### Minor Changes
+
+- 1ac3d8a: Generic SMTP provider (`./providers/smtp`): any relay, optional AUTH, TLS required in production, plain allowed elsewhere (local Mailpit). `SmtpConfig.user` and `pass` are now optional. `renderEmail` takes an optional `theme` (`accent`, `canvas`, https `logoUrl`) for per-send brand tokens; invalid values fall back to the neutral layout. No change when the new options are unset.
+
 ## 0.5.0
 
 ### Minor Changes

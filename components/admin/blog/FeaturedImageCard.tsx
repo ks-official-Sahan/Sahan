@@ -104,7 +104,7 @@ export default function FeaturedImageCard({
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- in-memory preview of an image not stored yet */}
             <img src={unsavedUrl} alt={alt || "Generated image, not saved"} className="h-full w-full object-cover" />
-            <span className="absolute left-2 top-2 rounded bg-amber-500 px-1.5 py-0.5 text-xs font-medium text-black">Not saved</span>
+            <span className="absolute left-2 top-2 rounded bg-warning px-1.5 py-0.5 text-xs font-semibold text-background">Not saved</span>
           </>
         ) : src ? (
           // eslint-disable-next-line @next/next/no-img-element -- admin preview of a Cloudinary/LOCAL asset
@@ -114,7 +114,7 @@ export default function FeaturedImageCard({
         )}
         {generating || busy ? (
           <span className="absolute inset-0 flex items-center justify-center gap-2 bg-background/70 text-sm font-medium backdrop-blur-sm">
-            <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-primary" />
+            <span aria-hidden className="h-2 w-2 animate-pulse motion-reduce:animate-none rounded-full bg-primary" />
             Generating image…
           </span>
         ) : null}
@@ -174,9 +174,9 @@ export default function FeaturedImageCard({
             disabled={busy || !prompt.trim()}
             aria-label="Generate featured image with AI"
             title="Generate featured image with AI"
-            className={cn(buttonVariants.primary, "h-10 w-10 shrink-0 px-0")}
+            className={cn(buttonVariants.secondary, "h-10 w-10 shrink-0 px-0")}
           >
-            {busy ? <span aria-hidden className="animate-pulse">…</span> : <span aria-hidden>✨</span>}
+            {busy ? <span aria-hidden className="animate-pulse motion-reduce:animate-none">…</span> : <span aria-hidden>✨</span>}
           </button>
         </div>
         <p className="mt-1.5 text-xs text-muted-foreground">Generates a fresh media asset with AI and sets it as featured.</p>

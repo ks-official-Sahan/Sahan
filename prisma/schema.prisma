@@ -97,6 +97,9 @@ model User {
   masked             Boolean   @default(false)
   passwordChangedAt  DateTime  @default(now())
   lastLoginAt        DateTime?
+  // When this account was last given a sign-in link (emailed or copied by the
+  // owner). Starts the automatic renewal clock (lib/cron/sign-in-links.ts).
+  signInLinkSentAt   DateTime  @default(now())
   disabledAt         DateTime?
   createdById        String?
   createdAt          DateTime  @default(now())
@@ -389,8 +392,15 @@ model Project {
   featured        Boolean  @default(false)
   sortOrder       Int      @default(0)
   published       Boolean  @default(false)
+  /// Extra screenshots for the project page: { src, alt, fit?, background?, position? }[].
+  gallery         Json     @default("[]")
+  /// Last link check per URL, written by the link-health cron: { [url]: { up, checkedAt, embed? } }.
+  linkHealth      Json     @default("{}")
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+
+  // The portfolio Work a Product stands for (monitoring).
+  products Product[]
 
   @@index([published, sortOrder])
   @@index([featured])
@@ -760,6 +770,37 @@ model TrashItem {
 // ─── Outgoing webhooks ────────────────────────────────────────────────────────
 // Signed POSTs to external consumers when public content changes. The signing
 // secret is shown once and stored encrypted (lib/webhooks/secret.ts).
+// Callers of the signed GitHub feed (/api/github/v1), made in /admin/api-clients.
+// keyId is public (sent with every request); the secret is shown once and kept
+// sealed with INTERNAL_SIGNING_SECRET (lib/webhooks/secret-box.ts). Deleting the
+// row revokes the client on its next request.
+model ApiClient {
+  id           String    @id @default(cuid())
+  name         String
+  keyId        String    @unique
+  secretCipher String
+  lastUsedAt   DateTime?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  usage        ApiClientUsage[]
+
+  @@map("api_clients")
+}
+
+// Requests per client per UTC day, by outcome. One row a day, so it stays small.
+model ApiClientUsage {
+  clientId String
+  day      DateTime  @db.Date
+  ok       Int       @default(0)
+  limited  Int       @default(0)
+  failed   Int       @default(0)
+  client   ApiClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@id([clientId, day])
+  @@map("api_client_usage")
+}
+
 model WebhookEndpoint {
   id           String   @id @default(cuid())
   url          String
@@ -797,4 +838,89 @@ model WebhookDelivery {
   @@index([endpointId, createdAt])
   @@index([createdAt])
   @@map("webhook_deliveries")
+}
+
+enum MonitorKind {
+  HTTP
+  TCP
+  DNS
+  VERCEL
+  GITHUB_ACTIONS
+}
+
+enum MonitorStatus {
+  UP
+  DOWN
+  UNKNOWN
+}
+
+// A Product is something the owner runs (a site, an app). Monitoring checks its Monitors.
+model Product {
+  id        String    @id @default(cuid())
+  name      String
+  slug      String    @unique
+  // The Work (portfolio project) this Product is, if any. Deleting the Work keeps the Product.
+  workId    String?
+  work      Project?  @relation(fields: [workId], references: [id], onDelete: SetNull)
+  notes     String?   @db.Text
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  monitors  Monitor[]
+
+  @@index([workId])
+  @@map("monitor_products")
+}
+
+model Monitor {
+  id                  String            @id @default(cuid())
+  productId           String
+  product             Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  kind                MonitorKind
+  name                String
+  enabled             Boolean           @default(true)
+  // Per-kind settings, validated with zod (lib/monitoring/config.ts). Never holds secrets.
+  config              Json
+  status              MonitorStatus     @default(UNKNOWN)
+  consecutiveFailures Int               @default(0)
+  lastCheckedAt       DateTime?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  checks              MonitorCheck[]
+  incidents           MonitorIncident[]
+
+  @@index([productId])
+  @@index([enabled])
+  @@map("monitors")
+}
+
+// One run of a Monitor.
+model MonitorCheck {
+  id        String   @id @default(cuid())
+  monitorId String
+  monitor   Monitor  @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  at        DateTime @default(now())
+  ok        Boolean
+  latencyMs Int?
+  // Short, never contains a secret.
+  message   String
+
+  // Dropped after 30 days by the housekeeping prune.
+  @@index([monitorId, at])
+  @@index([at])
+  @@map("monitor_checks")
+}
+
+// A period of consecutive confirmed failures. Closed (endedAt set) on the first pass after it.
+model MonitorIncident {
+  id          String    @id @default(cuid())
+  monitorId   String
+  monitor     Monitor   @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  startedAt   DateTime
+  endedAt     DateTime?
+  lastMessage String
+
+  // Closed incidents older than 90 days are dropped by the housekeeping prune.
+  @@index([monitorId, startedAt])
+  @@index([endedAt])
+  @@map("monitor_incidents")
 }

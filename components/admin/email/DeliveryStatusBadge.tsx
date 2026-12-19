@@ -35,7 +35,7 @@ const TONE: Record<DeliveryStatus, "pending" | "good" | "bad"> = {
 
 const TONE_CLASS = {
   pending: "border-border bg-muted text-muted-foreground",
-  good: "border-emerald-600/30 bg-emerald-600/10 text-emerald-700 dark:text-emerald-300",
+  good: "border-success/40 bg-success/10 text-success",
   bad: "border-destructive/40 bg-destructive/10 text-destructive",
 } as const;
 
@@ -43,10 +43,11 @@ export default function DeliveryStatusBadge({ status, title }: { status: Deliver
   return (
     <span
       title={title}
-      className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium", TONE_CLASS[TONE[status]])}
+      className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium", TONE_CLASS[TONE[status] ?? "pending"])}
     >
       <span aria-hidden className="size-1.5 rounded-full bg-current" />
-      {DELIVERY_STATUS_LABEL[status]}
+      {/* A stored status this build does not know still shows as text. */}
+      {DELIVERY_STATUS_LABEL[status] ?? status}
     </span>
   );
 }

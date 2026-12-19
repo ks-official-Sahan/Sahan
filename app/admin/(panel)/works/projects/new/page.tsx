@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import ProjectForm from "@/components/admin/works/ProjectForm";
-import { buttonVariants } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
 import { createProjectAction } from "@/lib/actions/works";
 import type { ActionState } from "@/lib/actions/state";
 import { requirePermission } from "@/lib/auth/dal";
+import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "New Project", robots: "noindex, nofollow, nocache" };
 
-export default async function NewProjectPage() {
+async function NewProjectPageContent() {
   await requirePermission("editCollections");
 
   async function create(previous: ActionState, formData: FormData): Promise<ActionState> {
@@ -21,18 +23,24 @@ export default async function NewProjectPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">New Project</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Create a portfolio project. It is saved unpublished.</p>
-        </div>
-        <Link href="/admin/works/projects" className={buttonVariants.secondary}>
-          Back to Projects
-        </Link>
-      </div>
+    <div className="w-full space-y-6">
+      <PageHeader
+        back={{ href: "/admin/works/projects", label: "Projects" }}
+        title="New project"
+        description="Create a portfolio project. It is saved unpublished."
+      />
 
       <ProjectForm action={create} />
     </div>
+  );
+}
+
+export default function NewProjectPage() {
+  return (
+    <Suspense fallback={<PanelLoading variant="formAside" />}>
+      <FreshState>
+        <NewProjectPageContent />
+      </FreshState>
+    </Suspense>
   );
 }

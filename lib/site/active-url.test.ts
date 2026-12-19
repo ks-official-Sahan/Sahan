@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 
-import { createActiveUrlResolver, HEALTH_SERVICE, probeOrigin, siteUrlCandidates } from "./active-url";
+import { createActiveUrlResolver, DEFAULT_SITE_URLS, HEALTH_SERVICE, probeOrigin, siteOriginsFromEnv, siteUrlCandidates } from "./active-url";
 
 const COM = "https://sahansachintha.com";
 const APP = "https://sahansachintha.vercel.app";
@@ -95,4 +95,14 @@ test("resolver: with nothing healthy, a domain that answers beats one that does 
     probe: async (origin) => (origin === APP ? "healthy" : "reachable"),
   });
   assert.equal(await both.resolve(), APP);
+});
+
+test("a bare host name is read as https; SITE_URLS comes first, then SITE_URL, then the defaults", () => {
+  const origins = siteOriginsFromEnv({ SITE_URLS: "one.example, https://two.example\nthree.example", SITE_URL: "old.example" });
+  assert.deepEqual(origins.slice(0, 4), ["https://one.example", "https://two.example", "https://three.example", "https://old.example"]);
+  assert.deepEqual(origins.slice(4), [...DEFAULT_SITE_URLS]);
+  // Nothing set: the defaults alone.
+  assert.deepEqual(siteOriginsFromEnv({}), [...DEFAULT_SITE_URLS]);
+  // Plain http stays refused away from localhost, and a host with credentials too.
+  assert.deepEqual(siteOriginsFromEnv({ SITE_URLS: "http://plain.example,https://user:pw@x.example" }), [...DEFAULT_SITE_URLS]);
 });

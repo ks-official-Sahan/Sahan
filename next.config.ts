@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 import { SECURITY_HEADERS } from "./lib/security/headers";
 import { deliveryPatterns, storageAccountsFromEnv } from "./packages/media-kit/src/accounts";
 import { buildPublicCsp } from "./lib/security/public-csp";
+import { WIDTHS } from "./lib/image-loader.mjs";
 
 const dev = process.env.NODE_ENV !== "production";
 
@@ -17,6 +18,13 @@ const nextConfig: NextConfig = {
   // cacheLife/cacheTag replace the revalidate segment config and
   // unstable_cache (lib/cache/cached.ts).
   cacheComponents: true,
+  // Off globally on purpose. With it on, Next serves an App Shell for a slug
+  // it has not prerendered, so /updates/[slug] and /works/[slug] answer 200
+  // before notFound() runs (a soft 404) and /works/[slug] fails its prerender:
+  // 10 e2e failures. Routes opt in one by one with `export const prefetch =
+  // "partial"` instead; the admin does, in app/admin/layout.tsx
+  // (node_modules/next/dist/docs/app/guides/adopting-partial-prefetching.md, "Adopting incrementally").
+  partialPrefetching: false,
   poweredByHeader: false,
   // Gzip in `next start` only. In dev it buys nothing on localhost, and its
   // per-response gzip stream is what raises MaxListenersExceededWarning [Gzip]
@@ -34,6 +42,18 @@ const nextConfig: NextConfig = {
         source: "/((?!admin(?:/|$)|api/admin(?:/|$)).*)",
         headers: [{ key: "Content-Security-Policy", value: buildPublicCsp({ dev }) }],
       },
+      // Agent discovery on the home page (RFC 8288, RFC 9727 section 3).
+      {
+        source: "/",
+        headers: [
+          {
+            key: "Link",
+            value: '</.well-known/api-catalog>; rel="api-catalog", </openapi.json>; rel="service-desc"; type="application/vnd.oai.openapi+json", </llms.txt>; rel="describedby"; type="text/plain"',
+          },
+        ],
+      },
+      // Agents fetch the catalog cross-origin.
+      { source: "/.well-known/api-catalog", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
       // Admin pages and admin APIs: strictly private, no-store, no-cache so proxies and browsers never retain sensitive data
       {
         source: "/admin/:path*",
@@ -56,9 +76,21 @@ const nextConfig: NextConfig = {
         source: "/icons/skills/:file*",
         headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
       },
+      {
+        // Resized photo copies (not /works: that prefix is also the HTML case-study pages).
+        // shortcut: names carry no hash, so a replaced photo stays cached for a day; rename it to change it at once.
+        source: "/w/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=2592000" }],
+      },
     ];
   },
   images: {
+    // Vercel's resizer is metered: local photos use build-time copies in public/w and
+    // Cloudinary resizes its own URLs (lib/image-loader.mjs, scripts/resize-photos.mjs).
+    loader: "custom",
+    loaderFile: "./lib/image-loader.mjs",
+    deviceSizes: WIDTHS,
+    imageSizes: [256],
     qualities: [70, 75, 80, 85, 90, 95],
     remotePatterns: [
       {

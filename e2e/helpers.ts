@@ -1,13 +1,17 @@
 import { expect, type Page } from "@playwright/test";
 
+import { totpAt } from "../packages/auth-kit/src/mfa/totp";
+
 /**
  * Signed-in browser state per role, written once by auth.setup.ts. Reusing it
  * keeps the suite well under the unlock and sign-in rate limits
  * (lib/auth/kit-config.ts: 10 unlocks and 10 sign-ins per IP per 10 minutes).
  */
 export const STORAGE_STATE = {
+  owner: ".tmp-e2e/state/owner.json",
   editor: ".tmp-e2e/state/editor.json",
   manager: ".tmp-e2e/state/manager.json",
+  developer: ".tmp-e2e/state/developer.json",
 } as const;
 
 /** Required environment for the admin specs; the CI job sets all three. */
@@ -21,6 +25,48 @@ export function adminEnv() {
   return { unlockPath, unlockSecret, password };
 }
 
+/**
+ * Waits until React has hydrated the first element matching `selector`. Typing
+ * into a server-rendered form before that is lost: hydration resets the fields,
+ * and the empty form then submits.
+ */
+export async function waitForHydration(page: Page, selector = "form"): Promise<void> {
+  await page.waitForFunction((sel) => {
+    const element = document.querySelector(sel);
+    return element !== null && Object.keys(element).some((key) => key.startsWith("__reactFiber") || key.startsWith("__reactProps"));
+  }, selector);
+}
+
+/**
+ * Waits until every interactive element on a Next page is hydrated, so the first
+ * click or keystroke is never lost. HTML from `dangerouslySetInnerHTML` (rich
+ * text) is never hydrated and is skipped. Pages without Next's scripts (raw API
+ * responses) return at once. Hidden inputs are skipped: React adds `$ACTION_*`
+ * ones for bound Server Actions that never hydrate and take no input. A page
+ * that never finishes hydrating fails here.
+ */
+export async function waitForHydratedPage(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => {
+      if (!document.querySelector('script[src*="/_next/"]')) return true;
+      const keys = (node: Element) => Object.keys(node);
+      const hydrated = (node: Element) => keys(node).some((key) => key.startsWith("__reactFiber"));
+      const insideRawHtml = (node: Element) => {
+        for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+          const propsKey = keys(parent).find((key) => key.startsWith("__reactProps"));
+          if (propsKey) return Boolean((parent as unknown as Record<string, { dangerouslySetInnerHTML?: unknown }>)[propsKey]?.dangerouslySetInnerHTML);
+        }
+        return false;
+      };
+      return [...document.querySelectorAll("form, button, select, textarea, input:not([type=hidden]), summary, [role=button]")].every(
+        (node) => hydrated(node) || insideRawHtml(node),
+      );
+    },
+    undefined,
+    { timeout: 20_000 },
+  );
+}
+
 /** Opens the hidden login through the break-glass unlock form. */
 export async function unlock(page: Page): Promise<void> {
   const { unlockPath, unlockSecret } = adminEnv();
@@ -29,14 +75,62 @@ export async function unlock(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Unlock" }).click();
   await expect(page).toHaveURL(/\/admin\/login/);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await waitForHydration(page);
 }
 
 /** Unlocks, signs in with the shared test password and waits for the dashboard. */
-export async function signIn(page: Page, email: string): Promise<void> {
+/** `totpSecret`: the base32 authenticator secret, for roles that must use a strong factor. */
+export async function signIn(page: Page, email: string, totpSecret?: string): Promise<void> {
   const { password } = adminEnv();
   await unlock(page);
   await page.locator('input[name="email"]').fill(email);
   await page.locator('input[name="password"]').fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/admin\/?$/);
+  if (totpSecret) {
+    const code = page.getByLabel("6 digit code");
+    // The password check is a server round trip; under full-suite load it can pass 5 s.
+    await expect(code).toBeVisible({ timeout: 15_000 });
+    // A code is single-use (replay guard): when another worker or run just used
+    // this window's code, wait for the next 30 s window and try once more.
+    for (let attempt = 0; ; attempt++) {
+      await code.fill(totpAt(totpSecret, Date.now()));
+      // The sixth digit submits the form by itself (OtpField): no button click.
+      const rejected = page.getByRole("alert").filter({ hasText: "That code is not correct." });
+      const outcome = await Promise.race([
+        page.waitForURL(/\/admin\/?$/).then(() => "signed-in"),
+        rejected.waitFor().then(() => "rejected"),
+      ]);
+      if (outcome === "signed-in" || attempt === 1) break;
+      await page.waitForTimeout(30_000 - (Date.now() % 30_000) + 500);
+    }
+  }
+  // First sign-ins land on a cold server (password hashing + first compile); 5 s is too tight.
+  await expect(page).toHaveURL(/\/admin\/?$/, { timeout: 30_000 });
+}
+
+/**
+ * Not-found check for the admin panel. Its loading.tsx starts streaming
+ * before a page calls notFound(), so the status stays 200 (Next docs,
+ * not-found.md); the not-found screen and its noindex tag are what count.
+ */
+export async function expectAdminNotFound(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
+}
+
+/**
+ * Opens the manage sheet of the user whose row shows this email. Retries a click
+ * lost before hydration, but never clicks again once the sheet is open: the modal
+ * makes the row inert, so a second click would wait out the whole budget.
+ */
+export async function openUserSheet(page: Page, email: string) {
+  await page.goto(`/admin/users?q=${encodeURIComponent(email)}`);
+  const dialog = page.getByRole("dialog");
+  const manage = page.getByRole("row").filter({ hasText: email }).getByRole("button", { name: /^Manage/ });
+  await expect(async () => {
+    if (!(await dialog.isVisible())) await manage.click({ timeout: 5_000 });
+    await expect(dialog).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
+  return dialog;
 }

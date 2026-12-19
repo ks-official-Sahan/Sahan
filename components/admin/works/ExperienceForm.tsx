@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 
 import ActionForm, { Field, SubmitButton } from "@/components/admin/ui/ActionForm";
 import VersionField from "@/components/admin/ui/VersionField";
-import { cardClass, fieldClass } from "@/components/admin/ui/styles";
+import { cardClass, fieldClass, fieldPairClass, formAsideClass, formSaveClass } from "@/components/admin/ui/styles";
 import type { ActionState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
 import type { EmploymentType } from "@/types/experience";
@@ -28,6 +28,7 @@ export interface EditableExperience {
   current: boolean;
 }
 
+const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 const EMPTY_EXPERIENCE: EditableExperience = {
   company: "",
   companyUrl: "",
@@ -58,69 +59,72 @@ export default function ExperienceForm({
   const [current, setCurrent] = useState(initial.current);
 
   return (
-    <ActionForm action={action} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-      {experience?.id ? <input type="hidden" name="id" defaultValue={experience.id} /> : null}
-      {experience?.updatedAt ? <VersionField value={experience.updatedAt} /> : null}
+    // sidePanel holds its own forms (publish, delete), so it sits outside this
+    // one: a nested <form> is dropped by the HTML parser and its buttons would
+    // submit the update instead. `contents` keeps both in the same grid.
+    <div className={cn(formAsideClass, "lg:grid-rows-[auto_1fr]")}>
+      <ActionForm action={action} className="contents">
+        {experience?.id ? <input type="hidden" name="id" defaultValue={experience.id} /> : null}
+        {experience?.updatedAt ? <VersionField value={experience.updatedAt} /> : null}
 
-      <div className="space-y-6">
-        <div className={cn(cardClass, "space-y-4")}>
-          <div className="grid grid-cols-1 gap-4 s768:grid-cols-2">
-            <Field label="Company" name="company" required defaultValue={initial.company} />
-            <Field
-              label="Company URL (optional)"
-              name="companyUrl"
-              type="url"
-              defaultValue={initial.companyUrl}
-              placeholder="https://…"
-            />
-            <Field label="Role" name="role" required defaultValue={initial.role} />
-            <Field label="Period" name="period" required defaultValue={initial.period} placeholder="e.g. 2023 — Present" />
-            <Field label="Location (optional)" name="location" defaultValue={initial.location} />
-            <div>
-              <label htmlFor="experience-type" className="text-sm font-medium">
-                Employment type
-              </label>
-              <select id="experience-type" name="type" defaultValue={initial.type} className={cn(fieldClass, "mt-1.5")}>
-                {TYPES.map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </select>
+        <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          <div className={cn(cardClass, "space-y-4")}>
+            <div className={fieldPairClass}>
+              <Field label="Company" name="company" required defaultValue={initial.company} />
+              <Field
+                label="Company URL (optional)"
+                name="companyUrl"
+                type="url"
+                defaultValue={initial.companyUrl}
+                placeholder="https://…"
+              />
+              <Field label="Role" name="role" required defaultValue={initial.role} />
+              <Field label="Period" name="period" required defaultValue={initial.period} placeholder="e.g. 2023 — Present" />
+              <Field label="Location (optional)" name="location" defaultValue={initial.location} />
+              <div>
+                <label htmlFor="experience-type" className="text-sm font-medium">
+                  Employment type
+                </label>
+                <select id="experience-type" name="type" defaultValue={initial.type} className={cn(fieldClass, "mt-1.5")}>
+                  {TYPES.map((value) => (
+                    <option key={value} value={value}>
+                      {capitalize(value)}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-          </div>
 
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              name="current"
-              value="true"
-              checked={current}
-              onChange={(event) => setCurrent(event.target.checked)}
-              className="h-4 w-4 rounded border-input text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="current"
+                value="true"
+                checked={current}
+                onChange={(event) => setCurrent(event.target.checked)}
+                className="h-4 w-4 rounded border-input text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+              This is the current role
+            </label>
+
+            <TagListField
+              label="Highlights"
+              name="highlights"
+              items={highlights}
+              onChange={setHighlights}
+              placeholder="A highlight sentence — press Enter to add"
+              multiline
             />
-            This is the current role
-          </label>
-
-          <TagListField
-            label="Highlights"
-            name="highlights"
-            items={highlights}
-            onChange={setHighlights}
-            placeholder="A highlight sentence — press Enter to add"
-            multiline
-          />
+          </div>
         </div>
-      </div>
 
-      <div className="space-y-6">
-        {sidePanel}
-        <div className={cardClass}>
+        <div data-pinned-save className={cn(cardClass, formSaveClass, "lg:col-start-2 lg:row-start-1")}>
           <SubmitButton pendingLabel="Saving…" className="w-full">
             {isEdit ? "Save changes" : "Create experience entry"}
           </SubmitButton>
         </div>
-      </div>
-    </ActionForm>
+      </ActionForm>
+      {sidePanel ? <div className="space-y-6 lg:col-start-2 lg:row-start-2">{sidePanel}</div> : null}
+    </div>
   );
 }

@@ -19,7 +19,8 @@ export interface PublicCspOptions {
 }
 
 export function buildPublicCsp({ dev = false }: PublicCspOptions = {}): string {
-  const script = ["'self'", "'unsafe-inline'"];
+  // challenges.cloudflare.com: the contact form's Turnstile script and its iframe.
+  const script = ["'self'", "'unsafe-inline'", "https://challenges.cloudflare.com"];
   const connect = ["'self'"];
   if (dev) {
     script.push("'unsafe-eval'", "https://va.vercel-scripts.com");
@@ -32,6 +33,11 @@ export function buildPublicCsp({ dev = false }: PublicCspOptions = {}): string {
     "object-src 'none'",
     "frame-ancestors 'none'",
     "form-action 'self'",
+    // https:, not a host list: project pages embed each project's live site on
+    // request (components/works/LivePreview.tsx, sandboxed), and which sites
+    // allow it comes from the database. Rich text never carries an iframe
+    // (lib/cms/rich-text.ts strips them), so this opens nothing else.
+    "frame-src https:",
     // https: (not an enumerated host list) because CMS-authored content and
     // the media library reference Cloudinary and other https image hosts
     // interchangeably; data:/blob: cover inline and generated previews.

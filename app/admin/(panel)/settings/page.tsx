@@ -24,6 +24,9 @@ import { getEnv } from "@/lib/env";
 import { clientIp } from "@/lib/security/ip";
 import { isIndexNowConfigured } from "@/lib/seo/indexnow";
 import { getSetting } from "@/lib/settings/service";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import FreshState from "@/components/admin/ui/FreshState";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
   title: { absolute: "Settings - Admin" },
@@ -45,7 +48,10 @@ interface SectionSpec {
 // covers. Integration health pings external services, so it streams in
 // behind a Suspense boundary instead of holding up the rest of the page.
 // Design: docs/plan/admin-cms-adr.md, Step 16.
-export default async function SettingsPage() {
+async function SettingsPageContent() {
+  // headers() starts before the first await: a Server Action's re-render can
+  // outlive its response, and a request API first called after that throws.
+  const headersPromise = headers();
   const user = await requireUser();
 
   const canManageSettings = hasPermission(user, "manageSettings");
@@ -66,7 +72,7 @@ export default async function SettingsPage() {
     canConfigureChatbot ? getSetting("chatbot.config") : Promise.resolve(null),
     canManageSettings ? getSetting("email.routing") : Promise.resolve(null),
     canManageSettings ? getSetting("ai.context") : Promise.resolve(null),
-    headers(),
+    headersPromise,
     canManageAllowlist ? getKnownIps() : Promise.resolve([]),
     canSwitchPasskeySignIn ? getSetting("security.passkeySignIn") : Promise.resolve(null),
   ]);
@@ -173,17 +179,12 @@ export default async function SettingsPage() {
   const visible = sections.filter((section): section is SectionSpec => Boolean(section));
 
   return (
-    <div className="mx-auto w-full max-w-6xl">
-      <div className="mb-6 lg:mb-8">
-        <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Site-wide configuration. Each section needs its own permission, and every change is audited.
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader title="Settings" description="Site-wide configuration. Each section needs its own permission, and every change is audited." />
 
       <div className="lg:grid lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-10">
         <SettingsNav items={visible.map(({ id, nav }) => ({ id, label: nav }))} />
-        <div className="min-w-0 max-w-4xl space-y-12 pb-[54dvh]">
+        <div className="min-w-0 max-w-4xl space-y-8 pb-[54dvh]">
           {visible.map((section) => (
             <Section key={section.id} id={section.id} title={section.title} description={section.description}>
               {section.content}
@@ -211,12 +212,22 @@ function HealthSkeleton() {
 
 function Section({ id, title, description, children }: { id: string; title: string; description: string; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-32 border-b border-border pb-8 last:border-0 lg:scroll-mt-20">
-      <h2 id={`${id}-title`} className="mb-1 text-lg font-semibold">
+    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24 border-t border-border pt-8 first:border-t-0 first:pt-0">
+      <h2 id={`${id}-title`} className="text-base font-semibold">
         {title}
       </h2>
-      <p className="mb-6 text-sm text-muted-foreground">{description}</p>
+      <p className="mb-6 mt-1 text-sm text-muted-foreground">{description}</p>
       {children}
     </section>
+  );
+}
+
+export default function SettingsPage() {
+  return (
+    <Suspense fallback={<PanelLoading variant="sections" />}>
+      <FreshState>
+        <SettingsPageContent />
+      </FreshState>
+    </Suspense>
   );
 }

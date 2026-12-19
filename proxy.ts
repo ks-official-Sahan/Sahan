@@ -8,14 +8,25 @@ import {
   unlockCookieOptions,
   unlockKeysFromEnv,
   verifyTokenTag,
+  verifyKnownBrowserCookie,
   verifyUnlockCookie,
   type ShortLink,
 } from "@sahan-sac/auth-kit";
 import { buildCsp, clientIp, generateNonce, isAllowedOrigin, isScannerPath, parseOriginList, shouldBlockAdminByAllowlist, UNKNOWN_IP } from "@sahan-sac/auth-kit/security";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { UNLOCK_COOKIE } from "@/lib/admin/login-unlock";
-import { UNLOCK_FORM_HEADERS, UNLOCK_FORM_MAX_BYTES, unlockFormHtml, unlockFormPath } from "@/lib/admin/unlock-form";
+import { KNOWN_BROWSER_COOKIE, UNLOCK_COOKIE } from "@/lib/admin/login-unlock";
+import {
+  UNLOCK_FAILED_COOKIE,
+  UNLOCK_FAILED_MAX_AGE_SECONDS,
+  UNLOCK_FORM_MAX_BYTES,
+  unlockFailure,
+  unlockFormHeaders,
+  unlockFormHtml,
+  unlockFormPath,
+  type UnlockFailure,
+} from "@/lib/admin/unlock-form";
+import { TURNSTILE_FIELD, TURNSTILE_UNLOCK_ACTION, turnstileHostnames, turnstileOutage, verifyTurnstile } from "@/lib/security/turnstile";
 import {
   bypassKeysFromEnv,
   BYPASS_COOKIE,
@@ -35,6 +46,11 @@ import { limit } from "@/lib/cache/ratelimit";
 import { log } from "@/lib/log";
 import { maintenancePageHtml, retryAfterSeconds, type MaintenanceNotice } from "@/lib/admin/maintenance-page";
 import { readKvSetting } from "@/lib/settings/kv";
+import { splitList } from "@/lib/env-rules";
+import { siteOriginsFromEnv } from "@/lib/site/active-url";
+import { markdownPath, prefersMarkdown } from "@/lib/seo/markdown-negotiation";
+import { shouldRedirectHost } from "@/lib/site/host-redirect";
+import { activeUrlResolver } from "@/lib/site/resolver";
 import { enforcedIpAllowlist } from "@/lib/settings/schema";
 
 // Optimistic checks only: the proxy reads cookies and never the database. The
@@ -95,7 +111,7 @@ function maintenancePage(notice: MaintenanceNotice | null, now: number): NextRes
 /** Nonce CSP for one admin request; Next reads the nonce from the request header. */
 function withCsp(request: NextRequest): NextResponse {
   const nonce = generateNonce();
-  const csp = buildCsp({ nonce, dev: !PRODUCTION, imgHosts: authKit.csp.imgHosts, connectHosts: authKit.csp.connectHosts, allowInlineStyles: authKit.csp.allowInlineStyles });
+  const csp = buildCsp({ nonce, dev: !PRODUCTION, imgHosts: authKit.csp.imgHosts, connectHosts: authKit.csp.connectHosts, frameHosts: authKit.csp.frameHosts, allowInlineStyles: authKit.csp.allowInlineStyles });
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   headers.set("content-security-policy", csp);
@@ -153,8 +169,26 @@ async function shortLink(request: NextRequest, link: ShortLink, now: number): Pr
 async function unlockForm(request: NextRequest, path: string): Promise<NextResponse> {
   const keys = unlockKeysFromEnv();
   if (!loginUnlockEnabled() || !keys) return locked(request);
-  const page = (failed: boolean) => new NextResponse(unlockFormHtml({ action: path, failed }), { status: failed ? 401 : 200, headers: UNLOCK_FORM_HEADERS });
-  if (request.method === "GET" || request.method === "HEAD") return page(false);
+  // On whenever the site has a Turnstile secret (read here from process.env:
+  // lib/env.ts is server-only and cannot load in the proxy).
+  const turnstileSecret = process.env.TURNSTILE_SECRET?.trim();
+  const turnstile = Boolean(turnstileSecret);
+  const failedCookie = { httpOnly: true, sameSite: "strict", secure: PRODUCTION, path } as const;
+  if (request.method === "GET" || request.method === "HEAD") {
+    // Shown once: the view that shows a failure clears it, so Refresh gives a clean form.
+    const failed = unlockFailure(request.cookies.get(UNLOCK_FAILED_COOKIE)?.value);
+    const response = new NextResponse(unlockFormHtml({ action: path, failed, turnstile }), { status: 200, headers: unlockFormHeaders(turnstile) });
+    // Only a GET shows the page, so only a GET uses the message up: a HEAD (a link preview, a prefetch) leaves it for the view that follows.
+    if (request.method === "GET" && request.cookies.has(UNLOCK_FAILED_COOKIE)) response.cookies.set(UNLOCK_FAILED_COOKIE, "", { ...failedCookie, maxAge: 0 });
+    return response;
+  }
+  // A refusal redirects back to the form (see UNLOCK_FAILED_COOKIE): the browser is left with a GET, so Refresh re-posts nothing.
+  const refused = (failed: UnlockFailure) => {
+    const response = NextResponse.redirect(new URL(path, request.url), 303);
+    response.cookies.set(UNLOCK_FAILED_COOKIE, failed, { ...failedCookie, maxAge: UNLOCK_FAILED_MAX_AGE_SECONDS });
+    response.headers.set("Cache-Control", "no-store");
+    return response;
+  };
   if (request.method !== "POST") return locked(request);
 
   // The form posts to itself. A cross-site post, or a body bigger than a
@@ -165,8 +199,7 @@ async function unlockForm(request: NextRequest, path: string): Promise<NextRespo
   const sameOrigin =
     isAllowedOrigin(origin, {
       hosts: [request.headers.get("host"), request.headers.get("x-forwarded-host")],
-      siteUrl: process.env.SITE_URL,
-      extraOrigins: extraOrigins(),
+      extraOrigins: [...siteOriginsFromEnv(), ...extraOrigins()],
     }) ||
     ((origin === null || origin === "null") && request.headers.get("sec-fetch-site") === "same-origin");
   // Content-Length may be absent (a proxy re-chunking the body): then the
@@ -183,16 +216,73 @@ async function unlockForm(request: NextRequest, path: string): Promise<NextRespo
   const limited = callerIp === UNKNOWN_IP ? false : !(await limit("unlock:ip", callerIp)).ok;
   const raw = limited ? null : await request.text().catch(() => null);
   const body = raw !== null && raw.length <= UNLOCK_FORM_MAX_BYTES ? new URLSearchParams(raw) : null;
+  // The person check comes before the secret: a script without a token never
+  // gets to test a guess. Its failure says nothing about the secret.
+  if (body && turnstile) {
+    // The same list as lib/security/turnstile-check.ts: every configured and default domain.
+    // With SITE_URL alone, a solved check on any other domain of the site was refused.
+    const hostnames = turnstileHostnames(
+      splitList(process.env.TURNSTILE_HOSTNAMES),
+      siteOriginsFromEnv()
+    );
+    if (!PRODUCTION) hostnames.push("localhost");
+    const verify = (token: FormDataEntryValue | null, timeoutMs?: number) =>
+      verifyTurnstile({ token, secret: turnstileSecret, action: TURNSTILE_UNLOCK_ACTION, hostnames, remoteip: callerIp === UNKNOWN_IP ? undefined : callerIp, timeoutMs });
+    let check = await verify(body.get(TURNSTILE_FIELD));
+    // This page is the way in when other things are broken, so a Cloudflare
+    // outage must not close it. The server decides what an outage is, never
+    // the caller: with no token (the widget cannot load in an outage, and a
+    // script simply omits it) the server asks Cloudflare itself. If Cloudflare
+    // answers, it is up and the missing token is refused; only when it cannot
+    // be reached or answers 5xx does the check step aside. The secret and the
+    // rate limit below still apply.
+    if (!check.ok && check.reason === "bad-token") check = await verify("outage-probe", 3_000);
+    if (turnstileOutage(check)) {
+      log.warn("admin unlock form: turnstile unreachable, check skipped", { ip: callerIp, reason: check.ok ? "" : check.reason });
+    } else if (!check.ok) {
+      log.warn("admin unlock form: turnstile rejected", { ip: callerIp, reason: check.reason });
+      return refused("check");
+    }
+  }
   const secret = body?.get("secret");
   const accepted = typeof secret === "string" && secret.length <= 512 && isUnlockSecret(secret, keys);
   if (!accepted) {
     log.warn("admin unlock form refused", { ip: callerIp, limited });
-    return page(true);
+    return refused("secret");
   }
   const response = NextResponse.redirect(new URL(LOGIN_PATH, request.url), 303);
   response.cookies.set(UNLOCK_COOKIE, signUnlockCookie(Date.now(), keys), unlockCookieOptions(PRODUCTION));
+  // A refusal from an earlier attempt must not show on a later visit to the form.
+  if (request.cookies.has(UNLOCK_FAILED_COOKIE)) response.cookies.set(UNLOCK_FAILED_COOKIE, "", { ...failedCookie, maxAge: 0 });
   response.headers.set("Cache-Control", "no-store");
   response.headers.set("Referrer-Policy", "no-referrer");
+  return response;
+}
+
+/**
+ * 308 to the active site domain (the same one canonicals use, lib/site/resolver.ts),
+ * keeping path and query. Cached for an hour only, because the target moves
+ * when the primary domain goes down or comes back.
+ */
+async function hostRedirect(request: NextRequest): Promise<NextResponse | null> {
+  const origins = siteOriginsFromEnv();
+  // The Host header, not nextUrl: nextUrl can carry the server's own hostname.
+  // A spoofed Host only redirects its own sender, to a domain from the fixed list.
+  const host = (request.headers.get("host") ?? "").replace(/:\d+$/, "");
+  const redirect = shouldRedirectHost({
+    method: request.method,
+    pathname: request.nextUrl.pathname,
+    host,
+    siteOrigins: origins,
+    deploymentHosts: [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL],
+    production: process.env.VERCEL_ENV === "production",
+  });
+  if (!redirect) return null;
+  const active = await activeUrlResolver(origins).resolve().catch(() => "");
+  if (!active || new URL(active).hostname === host) return null;
+  const target = new URL(`${request.nextUrl.pathname}${request.nextUrl.search}`, active);
+  const response = NextResponse.redirect(target, 308);
+  response.headers.set("Cache-Control", "public, max-age=3600");
   return response;
 }
 
@@ -201,6 +291,11 @@ export async function proxy(request: NextRequest) {
 
   // 1. Scanner paths get a bare 404.
   if (isScannerPath(pathname)) return new NextResponse(null, { status: 404 });
+
+  // 0. A domain attached to the deployment but not one of the site's own
+  // goes to the active site domain (lib/site/host-redirect.ts).
+  const redirect = await hostRedirect(request);
+  if (redirect) return redirect;
 
   // 1a. Short links, before maintenance mode: an emailed link works during it too.
   const short = request.method === "GET" || request.method === "HEAD" ? parseShortLink(pathname, request.nextUrl.search) : null;
@@ -235,8 +330,7 @@ export async function proxy(request: NextRequest) {
   if (UNSAFE_METHODS.has(request.method) && (adminPage || adminApi || (isApi(pathname) && !machinePath))) {
     const allowed = isAllowedOrigin(request.headers.get("origin"), {
       hosts: [request.headers.get("host"), request.headers.get("x-forwarded-host")],
-      siteUrl: process.env.SITE_URL,
-      extraOrigins: extraOrigins(),
+      extraOrigins: [...siteOriginsFromEnv(), ...extraOrigins()],
     });
     if (!allowed) {
       // The admin surface never answers 403, so it cannot be told from a missing page.
@@ -280,6 +374,14 @@ export async function proxy(request: NextRequest) {
     if (maintenance && !isMaintenanceExempt(pathname, hasBypassCookie)) {
       return maintenancePage(maintenance, now);
     }
+
+    // Agents asking for Markdown get the page's /md twin; HTML stays the default
+    // (lib/seo/markdown-negotiation.ts). After maintenance, so it cannot skip it.
+    // shortcut: Next overwrites Vary on prerendered HTML, so only the Markdown
+    // answer says "Vary: Accept". Safe on Vercel (proxy runs before its cache);
+    // a CDN in front that caches HTML must bypass or key on Accept for these paths.
+    const twin = request.method === "GET" || request.method === "HEAD" ? markdownPath(pathname) : null;
+    if (twin && prefersMarkdown(request.headers.get("accept"))) return NextResponse.rewrite(new URL(twin, request.url));
 
     // Public pages continue normally
     return NextResponse.next();
@@ -360,7 +462,13 @@ export async function proxy(request: NextRequest) {
 
   if (adminApi) return signedIn ? withCsp(request) : locked(request);
 
-  const unlocked = !unlockGate || (keys ? verifyUnlockCookie(request.cookies.get(UNLOCK_COOKIE)?.value, now, keys) : false);
+  // A known browser (one that held a live session in the last 30 days) sees the login page
+  // as an unlocked one does, so an ended session lands on the form and its notice, not the 404.
+  const unlocked =
+    !unlockGate ||
+    (keys !== null &&
+      (verifyUnlockCookie(request.cookies.get(UNLOCK_COOKIE)?.value, now, keys) ||
+        verifyKnownBrowserCookie(request.cookies.get(KNOWN_BROWSER_COOKIE)?.value, now, keys)));
   if (!signedIn && !unlocked) return locked(request);
 
   if (!signedIn && pathname !== LOGIN_PATH && pathname !== FORGOT_PASSWORD_PATH) {

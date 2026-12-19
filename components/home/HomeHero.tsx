@@ -21,6 +21,9 @@ interface HomeHeroProps {
   channels: PageContent<"home">["channels"];
 }
 
+// The arrow says where the link goes: down the page, or on to another page.
+const ctaIcon = (href: string) => (href.startsWith("#") ? "arrow-narrow-down" : "arrow-narrow-right");
+
 const HomeHero = ({ content: hero, channels }: HomeHeroProps) => {
 
   return (
@@ -69,17 +72,17 @@ const HomeHero = ({ content: hero, channels }: HomeHeroProps) => {
                 >
                   <Link
                     href={hero.primary.href}
-                    className="press arrow-nudge inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-bCHIPSELECTED px-7 text-[15px] font-semibold text-white outline-offset-4 dark:text-black"
+                    className="btn btn-primary arrow-nudge"
                   >
                     {hero.primary.label}
-                    <Icon name="arrow-narrow-down" className="size-[18px]" />
+                    <Icon name={ctaIcon(hero.primary.href)} className="size-[18px]" />
                   </Link>
                   <Link
                     href={hero.secondary.href}
-                    className="press arrow-nudge inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-bBORDERFADE bg-bCARD px-7 text-[15px] font-semibold outline-offset-4"
+                    className="btn btn-quiet arrow-nudge"
                   >
                     {hero.secondary.label}
-                    <Icon name="arrow-up-right" className="size-[18px]" />
+                    <Icon name={ctaIcon(hero.secondary.href)} className="size-[18px]" />
                   </Link>
                 </div>
               </div>

@@ -20,7 +20,7 @@ const fade =
 // A row of chips that drifts sideways on its own and stops the moment the
 // pointer is over it, so anyone can stop and read a chip. Three guards keep
 // it accessible:
-//   - the moving copy is aria-hidden; a plain list carries the content for
+//   - the moving copies are aria-hidden; a plain list carries the content for
 //     assistive tech (visually hidden while the marquee is showing)
 //   - with prefers-reduced-motion the marquee is dropped and the same chips
 //     wrap in place, so nothing is clipped
@@ -52,8 +52,12 @@ const ChipMarquee = ({
       {list(
         "sr-only motion-reduce:not-sr-only motion-reduce:flex motion-reduce:flex-wrap"
       )}
-      <div aria-hidden="true" className={cn("motion-reduce:hidden", fade)}>
+      {/* aria-hidden goes to Marquee, which puts it on the copies only, so its
+          pause toggle is not a focusable control inside a hidden subtree. */}
+      <div className="motion-reduce:hidden">
         <Marquee
+          aria-hidden="true"
+          fadeClassName={fade}
           pauseOnHover
           reverse={reverse}
           className="p-0 [--gap:0.5rem]"

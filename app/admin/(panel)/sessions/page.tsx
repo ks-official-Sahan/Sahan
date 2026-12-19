@@ -5,13 +5,17 @@ import { ForceLogoutEveryoneForm, ForceLogoutUserForm } from "@/components/admin
 import SessionsTable, { type SessionRowView } from "@/components/admin/sessions/SessionsTable";
 import SessionsToolbar from "@/components/admin/sessions/SessionsToolbar";
 import EmptyState from "@/components/admin/ui/EmptyState";
-import { cardClass } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { cardClass, linkClass } from "@/components/admin/ui/styles";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { SUPER_ROLE } from "@/lib/auth/permissions";
 import { getRoleCatalog } from "@/lib/auth/roles";
 import { repos } from "@/lib/data";
 import { parseSessionView, SESSION_PAGE_SIZE, sessionViewSearch, type SearchParams } from "@/lib/sessions/query";
+import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Sessions" };
 
@@ -23,7 +27,7 @@ const clock = () => Date.now();
 // Sessions are searched, filtered and keyset-paged in the database from the
 // URL (lib/sessions/query.ts): newest activity first, `after` continues from
 // the last row shown, so a deep page costs the same as the first.
-export default async function SessionsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+async function SessionsPageContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const actor = await requirePermission("viewSessions");
   const view = parseSessionView(await searchParams);
   const nowMs = clock();
@@ -65,16 +69,11 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
   const narrowed = Boolean(view.q || view.user || view.status !== "active");
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Sessions</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Every signed-in browser. An ended session is signed out on its next request, and an idle tab within 30 seconds.
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader title="Sessions" description="Every signed-in browser. An ended session is signed out on its next request, and an idle tab within 30 seconds." />
 
       <section aria-labelledby="sessions-heading" className="space-y-3">
-        <h2 id="sessions-heading" className="text-base font-medium">
+        <h2 id="sessions-heading" className="text-base font-semibold">
           Browsers and devices
         </h2>
         <SessionsToolbar view={view} userLabel={person ? (person.name ?? person.email) : null} shown={rows.length} />
@@ -85,7 +84,7 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
             description={narrowed ? "Try another search or status." : "Nobody is signed in."}
             action={
               narrowed ? (
-                <Link href={SESSIONS_PATH} className="text-sm font-medium underline underline-offset-4">
+                <Link href={SESSIONS_PATH} className={linkClass}>
                   Show active sessions
                 </Link>
               ) : undefined
@@ -121,7 +120,7 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
 
       {mayForce ? (
         <section className={cardClass} aria-labelledby="force-heading">
-          <h2 id="force-heading" className="text-base font-medium">
+          <h2 id="force-heading" className="text-base font-semibold">
             Force logout
           </h2>
           <p className="mb-4 mt-1 text-sm text-muted-foreground">Ends every session of one person at once, for example when a device is lost.</p>
@@ -131,7 +130,7 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
             <ul className="divide-y divide-border">
               {reachable.map((person) => (
                 <li key={person.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                  <span className="text-sm">{person.name ?? person.email}</span>
+                  <span className="break-all text-sm">{person.name ?? person.email}</span>
                   <ForceLogoutUserForm userId={person.id} email={person.email} />
                 </li>
               ))}
@@ -142,7 +141,7 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
 
       {mayForce && actor.role === SUPER_ROLE ? (
         <section className={cardClass} aria-labelledby="everyone-heading">
-          <h2 id="everyone-heading" className="text-base font-medium">
+          <h2 id="everyone-heading" className="text-base font-semibold">
             Sign everyone out
           </h2>
           <p className="mb-4 mt-1 text-sm text-muted-foreground">For an incident, for example a leaked password. Everyone signs in again.</p>
@@ -150,5 +149,15 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
         </section>
       ) : null}
     </div>
+  );
+}
+
+export default function SessionsPage(props: Parameters<typeof SessionsPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading variant="table" />}>
+      <FreshState>
+        <SessionsPageContent {...props} />
+      </FreshState>
+    </Suspense>
   );
 }

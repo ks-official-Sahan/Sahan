@@ -57,7 +57,7 @@ function ToggleGroup<T extends string>({
           onClick={() => onChange(option.value)}
           className={cn(
             "flex h-7 items-center gap-1.5 rounded px-2 text-xs font-medium transition-colors",
-            value === option.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+            value === option.value ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
           )}
         >
           {option.icon}
@@ -186,7 +186,7 @@ export default function PostPreviewPane({
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground" aria-live="polite">
           Preview
-          {pending ? <span className="animate-pulse">· updating</span> : null}
+          {pending ? <span className="animate-pulse motion-reduce:animate-none">· updating</span> : null}
           {zoom < 1 ? <span>· {Math.round(zoom * 100)}%</span> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">

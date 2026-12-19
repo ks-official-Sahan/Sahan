@@ -1,13 +1,13 @@
 "use client";
 
+import { buttonVariants } from "@/components/admin/ui/styles";
 import Link from "next/link";
 import { useActionState } from "react";
 
 import { confirmEmailChangeAction } from "@/lib/actions/confirm-email";
 import { idleState } from "@/lib/actions/state";
 
-const primary =
-  "inline-flex h-10 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
+const primary = `${buttonVariants.primary} w-full`;
 const link =
   "text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -18,7 +18,7 @@ export default function ConfirmEmailForm({ token, newEmail }: { token: string; n
 
   if (state.ok) {
     return (
-      <div className="rounded-lg border border-border bg-card p-6 text-card-foreground">
+      <div className="rounded-3xl border border-border bg-card p-6 text-card-foreground shadow-[var(--admin-pop)] s480:p-8">
         <h1 className="text-xl font-semibold tracking-tight">Email confirmed</h1>
         <p className="mt-2 text-sm text-muted-foreground">{state.message}</p>
         <Link href="/admin/login" className={`${primary} mt-4`}>
@@ -29,7 +29,7 @@ export default function ConfirmEmailForm({ token, newEmail }: { token: string; n
   }
 
   return (
-    <div className="rounded-lg border border-border bg-card p-6 text-card-foreground">
+    <div className="rounded-3xl border border-border bg-card p-6 text-card-foreground shadow-[var(--admin-pop)] s480:p-8">
       <h1 className="text-xl font-semibold tracking-tight">Confirm your new email</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         Confirm <span className="font-medium text-foreground">{newEmail}</span> as your new sign-in address.

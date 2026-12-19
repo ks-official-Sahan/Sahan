@@ -65,7 +65,7 @@ export default function BodyEditorCard({ content, onChange }: { content: string;
                 onClick={() => setEditor(option)}
                 className={cn(
                   "rounded px-3 py-1 text-xs font-medium capitalize transition-colors",
-                  editor === option ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                  editor === option ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 {option}
@@ -79,7 +79,7 @@ export default function BodyEditorCard({ content, onChange }: { content: string;
             title="Show the live preview beside the editor"
             className={cn(
               "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors",
-              split ? "border-primary bg-primary/10 text-foreground" : "border-input text-muted-foreground hover:text-foreground"
+              split ? "border-foreground/60 bg-muted text-foreground" : "border-input text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
             <Icon name="layout-sidebar-right" className="size-3.5" />

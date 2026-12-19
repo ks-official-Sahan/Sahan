@@ -13,8 +13,8 @@ import { isWebhookEvent, MAX_ENDPOINTS, PING_EVENT } from "@/lib/webhooks/policy
 import { newWebhookSecret, sealSecret } from "@/lib/webhooks/secret-box";
 import { webhookUrlProblem } from "@/lib/webhooks/url-guard";
 
-// Outgoing webhook endpoints (/admin/webhooks). Same gate as the rest of the
-// site's operational settings: manageSettings. A signing secret is shown once,
+// Outgoing webhook endpoints (/admin/webhooks). Gate: manageWebhooks, split
+// out of manageSettings in seed version 5. A signing secret is shown once,
 // in the action's response, and stored encrypted (lib/webhooks/secret-box.ts).
 
 const WEBHOOKS_PATH = "/admin/webhooks";
@@ -24,7 +24,7 @@ const DESCRIPTION_MAX = 200;
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export async function createWebhookAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
-  const auth = await authorizeAction("manageSettings");
+  const auth = await authorizeAction("manageWebhooks");
   if (!auth.ok) return fail(auth.error);
   const master = webhookMasterSecret();
   if (!master) return fail(NO_KEY);
@@ -59,7 +59,7 @@ async function endpointAction(
   formData: FormData,
   run: (endpointId: string, actor: { id: string; email: string }, master: string) => Promise<ActionState>
 ): Promise<ActionState> {
-  const auth = await authorizeAction("manageSettings");
+  const auth = await authorizeAction("manageWebhooks");
   if (!auth.ok) return fail(auth.error);
   const master = webhookMasterSecret();
   if (!master) return fail(NO_KEY);

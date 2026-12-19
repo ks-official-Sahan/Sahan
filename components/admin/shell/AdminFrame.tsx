@@ -3,10 +3,8 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 import type { NavSectionView } from "./Nav";
+import { SIDEBAR_COOKIE } from "./sidebar-cookie";
 import Sidebar from "./Sidebar";
-
-/** Cookie the server reads, so the first paint already has the right width. */
-export const SIDEBAR_COOKIE = "admin-sidebar";
 
 /**
  * The sidebar and the content column. The sidebar is fixed, so only the page
@@ -25,12 +23,10 @@ export default function AdminFrame({
   const [collapsed, setCollapsed] = useState(initialCollapsed);
 
   const toggle = useCallback(() => {
-    setCollapsed((current) => {
-      const next = !current;
-      document.cookie = `${SIDEBAR_COOKIE}=${next ? "collapsed" : "expanded"}; path=/admin; max-age=31536000; samesite=lax`;
-      return next;
-    });
-  }, []);
+    const next = !collapsed;
+    document.cookie = `${SIDEBAR_COOKIE}=${next ? "collapsed" : "expanded"}; path=/admin; max-age=31536000; samesite=lax`;
+    setCollapsed(next);
+  }, [collapsed]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -49,7 +45,7 @@ export default function AdminFrame({
   return (
     <div style={{ "--admin-sidebar": collapsed ? "4.25rem" : "16rem" } as CSSProperties}>
       <Sidebar sections={sections} collapsed={collapsed} onToggle={toggle} />
-      <div className="flex min-h-dvh min-w-0 flex-col transition-[padding] duration-200 motion-reduce:transition-none lg:pl-[var(--admin-sidebar)]">
+      <div className="flex min-h-dvh min-w-0 flex-col lg:pl-[var(--admin-sidebar)]">
         {children}
       </div>
     </div>

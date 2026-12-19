@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { DEFAULT_GRANTS, PERMISSIONS, type Permission } from "../auth/permissions";
 import { isActive } from "./active";
-import { ADMIN_NAV, ADMIN_NAV_GROUPS, navFor } from "./nav";
+import { ADMIN_COMMANDS, ADMIN_NAV, ADMIN_NAV_GROUPS, commandsFor, navFor } from "./nav";
 
 const linksFor = (granted: readonly Permission[]) =>
   navFor(granted).flatMap((section) => section.items.map((item) => item.href));
@@ -70,4 +71,27 @@ test("isActive: the dashboard matches only itself, sections match nested paths",
   assert.equal(isActive("/admin/users", "/admin/users"), true);
   assert.equal(isActive("/admin/users/42", "/admin/users"), true);
   assert.equal(isActive("/admin/users-archive", "/admin/users"), false);
+});
+
+test("each palette command asks for the same permission its page enforces", () => {
+  // Palette ids are hrefs: a command repeating a sidebar page would show twice and collide.
+  const hrefs = [...ADMIN_COMMANDS, ...ADMIN_NAV].map((item) => item.href);
+  assert.equal(new Set(hrefs).size, hrefs.length);
+  for (const command of ADMIN_COMMANDS) {
+    const page = readFileSync(`app/admin/(panel)${command.href.slice("/admin".length)}/page.tsx`, "utf8");
+    const gate = page.match(/requirePermission\("([^"]+)"\)/)?.[1];
+    assert.equal(gate, command.permission, command.href);
+  }
+});
+
+test("palette commands follow the user's permissions", () => {
+  const editor = commandsFor(["editBlog"]).map((command) => command.href);
+  assert.deepEqual(editor, ["/admin/blog/new"]);
+  assert.deepEqual(commandsFor([]), []);
+});
+
+test("keyboard shortcuts are unique two-key sequences", () => {
+  const shortcuts = [...ADMIN_NAV, ...ADMIN_COMMANDS].flatMap((item) => (item.shortcut ? [item.shortcut] : []));
+  assert.equal(new Set(shortcuts).size, shortcuts.length);
+  for (const shortcut of shortcuts) assert.match(shortcut, /^[a-z] [a-z,]$/, shortcut);
 });

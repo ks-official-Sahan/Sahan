@@ -6,7 +6,10 @@ import Link from "next/link";
 
 import DeliveryStatusBadge, { DELIVERY_STATUS_LABEL } from "@/components/admin/email/DeliveryStatusBadge";
 import EmptyState from "@/components/admin/ui/EmptyState";
-import { badgeClass, cardClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import LinkRow from "@/components/admin/ui/LinkRow";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { badgeClass, buttonVariants, cardClass, fieldCompactClass, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { cn } from "@/lib/utils";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { requirePermission } from "@/lib/auth/dal";
 import { kv } from "@/lib/cache/redis";
@@ -14,6 +17,9 @@ import { repos } from "@/lib/data";
 import { getEmailHealth } from "@/lib/email";
 import { cursorOf, LOG_PAGE_SIZE, logHref, parseLogQuery } from "@/lib/email/log-query";
 import { getEnv } from "@/lib/env";
+import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Emails" };
 
@@ -27,10 +33,8 @@ const PROVIDER_LABEL: Record<string, string> = {
   capture: "Capture (tests)",
 };
 
-const selectClass = "h-9 rounded-md border border-input bg-background px-3 text-sm";
-
-export default async function EmailsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requirePermission("manageSettings");
+async function EmailsPageContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requirePermission("viewEmails");
   const nowMs = clock();
   const query = parseLogQuery(await searchParams);
   const env = getEnv();
@@ -46,16 +50,13 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
   const filtered = Boolean(query.status || query.category);
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Emails</h1>
-        <p className="text-sm text-muted-foreground">
-          Every email the site sent, the provider that took it, and what happened next. Provider webhooks update the status.
-          Recipients are masked. Message bodies are never stored.
-        </p>
-      </header>
+    <div className="space-y-8">
+      <PageHeader
+        title="Emails"
+        description="Every email the site sent, the provider that took it, and what happened next. Provider webhooks update the status. Recipients are masked. Message bodies are never stored."
+      />
 
-      <section className={`${cardClass} grid gap-4 sm:grid-cols-3`} aria-label="Sending setup">
+      <section className={`${cardClass} grid gap-4 s640:grid-cols-3`} aria-label="Sending setup">
         <div className="space-y-1">
           <h2 className="text-sm font-medium">Sending order</h2>
           {health.order.length === 0 ? (
@@ -72,7 +73,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
           )}
           <p className="text-xs text-muted-foreground">
             Change it in{" "}
-            <Link href="/admin/settings" className="underline underline-offset-2">
+            <Link href="/admin/settings" className={linkClass}>
               Settings
             </Link>
             .
@@ -92,14 +93,16 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
             <li>Resend: {env.RESEND_WEBHOOK_SECRET ? "on" : "off (set RESEND_WEBHOOK_SECRET)"}</li>
             <li>Brevo: {env.BREVO_WEBHOOK_TOKEN ? "on" : "off (set BREVO_WEBHOOK_TOKEN)"}</li>
           </ul>
-          <p className="text-xs text-muted-foreground">Without a webhook, a status stays at Sent.</p>
+          <p className="text-xs text-muted-foreground">
+            Delivered, opened and clicked arrive through these. Without one, a status stays at Sent.
+          </p>
         </div>
       </section>
 
       <form method="get" className="flex flex-wrap items-end gap-3" aria-label="Filter emails">
         <label className="space-y-1 text-sm">
           <span className="block font-medium">Status</span>
-          <select name="status" defaultValue={query.status ?? ""} className={selectClass}>
+          <select name="status" defaultValue={query.status ?? ""} className={fieldCompactClass}>
             <option value="">Any</option>
             {DELIVERY_STATUSES.map((status) => (
               <option key={status} value={status}>
@@ -110,7 +113,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
         </label>
         <label className="space-y-1 text-sm">
           <span className="block font-medium">Type</span>
-          <select name="category" defaultValue={query.category ?? ""} className={selectClass}>
+          <select name="category" defaultValue={query.category ?? ""} className={fieldCompactClass}>
             <option value="">Any</option>
             {EMAIL_CATEGORIES.map((category) => (
               <option key={category} value={category}>
@@ -119,11 +122,11 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
             ))}
           </select>
         </label>
-        <button type="submit" className="h-9 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted">
+        <button type="submit" className={buttonVariants.small}>
           Filter
         </button>
         {filtered ? (
-          <Link href="/admin/emails" className="py-2 text-sm underline underline-offset-2">
+          <Link href="/admin/emails" className={`${linkClass} py-2 text-sm`}>
             Clear
           </Link>
         ) : null}
@@ -132,23 +135,23 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
       {page.length === 0 ? (
         <EmptyState title="No emails" description={filtered ? "Nothing matches these filters." : "Sent emails show here."} />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border">
+        <div className={tableFrameClass}>
           <table className={tableClass}>
             <thead className="border-b border-border bg-muted/40">
               <tr>
                 <th scope="col" className={thClass}>
                   When
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   To
                 </th>
                 <th scope="col" className={thClass}>
                   Subject
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Type
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Provider
                 </th>
                 <th scope="col" className={thClass}>
@@ -158,23 +161,24 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
             </thead>
             <tbody className="divide-y divide-border">
               {page.map((row) => (
-                <tr key={row.id} className="hover:bg-muted/30">
-                  <td className={tdClass} title={formatDateTime(row.createdAt)}>
-                    <Link href={`/admin/emails/${row.id}`} className="underline-offset-2 hover:underline">
+                <LinkRow key={row.id} href={`/admin/emails/${row.id}`} className="hover:bg-muted/30">
+                  <td className={`${tdClass} tabular-nums`} title={formatDateTime(row.createdAt)}>
+                    <Link href={`/admin/emails/${row.id}`} className={linkClass}>
                       {relativeTime(row.createdAt, nowMs)}
                     </Link>
+                    <span className="mt-0.5 block break-all text-xs text-muted-foreground s640:hidden">{row.recipient} · {row.category}</span>
                   </td>
-                  <td className={tdClass}>
+                  <td className={`${tdClass} hidden break-all s640:table-cell`}>
                     {row.recipient}
                     {row.recipients > 1 ? <span className="text-xs text-muted-foreground"> +{row.recipients - 1}</span> : null}
                   </td>
                   <td className={`${tdClass} max-w-[18rem] truncate`} title={row.subject}>
                     {row.subject}
                   </td>
-                  <td className={tdClass}>
+                  <td className={`${tdClass} hidden s640:table-cell`}>
                     <span className={badgeClass}>{row.category}</span>
                   </td>
-                  <td className={tdClass}>
+                  <td className={`${tdClass} hidden s640:table-cell`}>
                     {row.provider ? (PROVIDER_LABEL[row.provider] ?? row.provider) : "None"}
                     {row.attempts.length > 1 ? (
                       <span className="block text-xs text-muted-foreground">
@@ -185,7 +189,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
                   <td className={tdClass}>
                     <DeliveryStatusBadge status={row.status} title={row.errorClass ?? undefined} />
                   </td>
-                </tr>
+                </LinkRow>
               ))}
             </tbody>
           </table>
@@ -194,16 +198,26 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
 
       <nav aria-label="Pages" className="flex gap-3 text-sm">
         {query.before ? (
-          <Link href={logHref({ ...query, before: undefined })} className="underline underline-offset-2">
+          <Link href={logHref({ ...query, before: undefined })} className={linkClass}>
             Newest
           </Link>
         ) : null}
         {next ? (
-          <Link href={logHref(query, cursorOf(next))} className="underline underline-offset-2">
+          <Link href={logHref(query, cursorOf(next))} className={linkClass}>
             Older
           </Link>
         ) : null}
       </nav>
     </div>
+  );
+}
+
+export default function EmailsPage(props: Parameters<typeof EmailsPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading variant="table" />}>
+      <FreshState>
+        <EmailsPageContent {...props} />
+      </FreshState>
+    </Suspense>
   );
 }

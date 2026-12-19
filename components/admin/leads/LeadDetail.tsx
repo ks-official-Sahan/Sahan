@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useRouter } from "next/navigation";
+import { startTransition, useActionState } from "react";
 import type { InquiryEmailEventRow as InquiryEmailEvent, InquiryRow as Inquiry } from "@/lib/data/inquiries";
 
-import { changeInquiryStatus, addInquiryNote } from "@/lib/actions/leads";
-import { badgeClass, buttonVariants, cardClass, fieldClass, textareaClass } from "@/components/admin/ui/styles";
+import { changeInquiryStatus, addInquiryNote, deleteInquiry } from "@/lib/actions/leads";
+import type { ActionState } from "@/lib/actions/state";
+import ActionForm, { ConfirmSubmitButton } from "@/components/admin/ui/ActionForm";
+import { badgeClass, badgeDangerClass, buttonVariants, cardClass, fieldClass, textareaClass } from "@/components/admin/ui/styles";
+import { formatDateTime } from "@/lib/admin/format";
 
 interface LeadDetailProps {
   inquiry: Inquiry & {
@@ -16,10 +20,15 @@ interface LeadDetailProps {
 
 // A neutral badge matches every other admin list; SPAM alone gets a
 // destructive tint so it still stands out at a glance.
-const spamBadgeClass =
-  "inline-flex items-center rounded-full border border-destructive/40 bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive";
 
 export function LeadDetail({ inquiry }: LeadDetailProps) {
+  const router = useRouter();
+  // The lead is gone once this succeeds, so leave its page for the list.
+  const deleteAndLeave = async (previous: ActionState, formData: FormData) => {
+    const result = await deleteInquiry(previous, formData);
+    if (result.ok) router.replace("/admin/leads");
+    return result;
+  };
   const [statusState, statusAction] = useActionState(changeInquiryStatus, {
     ok: false,
     message: null,
@@ -32,16 +41,24 @@ export function LeadDetail({ inquiry }: LeadDetailProps) {
   });
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{inquiry.name}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{inquiry.email}</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="break-words text-2xl font-semibold tracking-tight">{inquiry.name}</h1>
+          <p className="mt-1 break-all text-sm text-muted-foreground">{inquiry.email}</p>
         </div>
-        <Link href="/admin/leads" className={buttonVariants.secondary}>
-          Back to list
-        </Link>
+        <div className="flex flex-wrap items-start gap-2">
+          <Link href="/admin/leads" className={buttonVariants.secondary}>
+            Back to list
+          </Link>
+          <ActionForm action={deleteAndLeave} removesItself>
+            <input type="hidden" name="inquiryId" value={inquiry.id} />
+            <ConfirmSubmitButton variant="danger" pendingLabel="Deleting..." confirmMessage={`Delete the lead from ${inquiry.name}? This cannot be undone.`}>
+              Delete lead
+            </ConfirmSubmitButton>
+          </ActionForm>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 s768:grid-cols-3">
@@ -50,7 +67,7 @@ export function LeadDetail({ inquiry }: LeadDetailProps) {
           <div className="space-y-3">
             <div>
               <div className="text-sm font-semibold text-muted-foreground">Email</div>
-              <div className="text-sm">{inquiry.email}</div>
+              <div className="break-all text-sm">{inquiry.email}</div>
             </div>
             {inquiry.phone && (
               <div>
@@ -66,7 +83,7 @@ export function LeadDetail({ inquiry }: LeadDetailProps) {
             )}
             <div>
               <div className="text-sm font-semibold text-muted-foreground">Received</div>
-              <div className="text-sm">{inquiry.createdAt.toLocaleString()}</div>
+              <div className="text-sm">{formatDateTime(inquiry.createdAt)}</div>
             </div>
           </div>
         </div>
@@ -75,17 +92,21 @@ export function LeadDetail({ inquiry }: LeadDetailProps) {
         <div className={cardClass}>
           <div className="space-y-3">
             <div>
-              <div className="mb-2 text-sm font-semibold text-muted-foreground">Status</div>
+              <label htmlFor="lead-status" className="mb-2 block text-sm font-semibold text-muted-foreground">
+                Status
+              </label>
               <form action={statusAction} className="flex gap-2">
                 <input type="hidden" name="inquiryId" value={inquiry.id} />
                 <select
+                  id="lead-status"
                   name="status"
                   defaultValue={inquiry.status}
                   onChange={(e) => {
                     const formData = new FormData();
                     formData.set("inquiryId", inquiry.id);
                     formData.set("status", e.target.value);
-                    statusAction(formData);
+                    // An action dispatched outside a form submit must run in a transition.
+                    startTransition(() => statusAction(formData));
                   }}
                   className={`${fieldClass} h-9 flex-1`}
                 >
@@ -95,7 +116,9 @@ export function LeadDetail({ inquiry }: LeadDetailProps) {
                   <option value="SPAM">Spam</option>
                 </select>
               </form>
-              {statusState.error && <p className="mt-1 text-xs text-destructive">{statusState.error}</p>}
+              <p role="status" className={`mt-1 text-xs ${statusState.error ? "text-destructive" : "text-muted-foreground"}`}>
+                {statusState.error ?? statusState.message}
+              </p>
             </div>
             <div>
               <div className="mb-2 text-sm font-semibold text-muted-foreground">Spam Score</div>
@@ -107,7 +130,7 @@ export function LeadDetail({ inquiry }: LeadDetailProps) {
               </div>
             </div>
             <div>
-              <span className={inquiry.status === "SPAM" ? spamBadgeClass : badgeClass}>{inquiry.status}</span>
+              <span className={inquiry.status === "SPAM" ? badgeDangerClass : badgeClass}>{inquiry.status}</span>
             </div>
           </div>
         </div>
@@ -178,7 +201,7 @@ export function LeadDetail({ inquiry }: LeadDetailProps) {
                       {event.kind} {event.ok ? "✓" : "✗"}
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      {event.provider} • {event.createdAt.toLocaleString()}
+                      {event.provider} • {formatDateTime(event.createdAt)}
                     </div>
                   </div>
                   {event.error && <div className="text-xs text-destructive">{event.error}</div>}

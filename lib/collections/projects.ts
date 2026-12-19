@@ -7,7 +7,7 @@ import type { Project, ProjectCategory, ProjectLinkKind, ProjectPlatform, Projec
 
 // Link validation: kind, url (must be safe and HTTPS for external), optional label.
 export const projectLinkSchema = z.object({
-  kind: z.enum(["website", "webapp", "playstore", "appstore", "demo", "casestudy", "facebook"] as const),
+  kind: z.enum(["website", "webapp", "playstore", "appstore", "demo", "casestudy", "facebook", "youtube", "mirror"] as const),
   url: z.string().refine((url) => isSafeHref(url), "Invalid or unsafe URL"),
   label: z.string().optional(),
 });
@@ -38,6 +38,8 @@ export const projectSchema = z.object({
   tech: z.array(z.string()).default([]),
   links: z.array(projectLinkSchema).default([]),
   image: projectImageSchema,
+  gallery: z.array(projectImageSchema.unwrap()).catch([]),
+  linkHealth: z.record(z.string(), z.object({ up: z.boolean(), checkedAt: z.string(), embed: z.boolean().optional() })).catch({}),
   year: z.string(),
   featured: z.boolean().default(false),
   sortOrder: z.number().default(0),
@@ -68,7 +70,10 @@ export async function loadProjects(client: { project: { findMany: (arg: any) => 
     tech: row.tech,
     links: row.links,
     image: row.image || undefined,
+    gallery: row.gallery,
+    linkHealth: row.linkHealth,
     year: row.year,
     featured: row.featured,
+    updatedAt: row.updatedAt.toISOString(),
   }));
 }

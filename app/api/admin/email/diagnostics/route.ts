@@ -5,7 +5,7 @@ import { getBrevoDiagnostics, getEmailHealth } from "@/lib/email";
 import { assertAddress, EmailGuardError } from "@sahan-sac/email-kit/guards";
 
 // Read-only report on email: which providers are configured, and, with `messageId`
-// or `email`, what Brevo says happened to a send. Needs the manageSettings
+// or `email`, what Brevo says happened to a send. Needs the viewEmails
 // permission. The proxy already answers 404 to anyone without a session; this
 // route checks the permission itself and never relies on that
 // (docs/plan/admin-cms-adr.md, step 5).
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
   const user = await getOptionalUser();
   // A missing permission looks like a missing page, and a user who must still
   // choose a password can use nothing but the account page.
-  if (!user || user.mustChangePassword || !hasPermission(user, "manageSettings") || !hasPermission(user, "viewSecurityStatus")) {
+  if (!user || user.mustChangePassword || !hasPermission(user, "viewEmails") || !hasPermission(user, "viewSecurityStatus")) {
     return json({ error: "not_found" }, 404);
   }
 

@@ -57,7 +57,7 @@ const ServiceBox = ({ content, serviceGroups }: ServiceBoxProps) => {
       <div className="mt-12">
         <Link
           href="/contact"
-          className="press arrow-nudge inline-flex min-h-12 items-center gap-2 rounded-full bg-bCHIPSELECTED px-7 text-[15px] font-semibold text-white dark:text-black"
+          className="btn btn-primary arrow-nudge"
         >
           {content.services.ctaLabel}
           <Icon name="arrow-up-right" className="size-[18px]" />

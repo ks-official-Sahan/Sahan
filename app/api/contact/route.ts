@@ -5,12 +5,15 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { limit } from "@/lib/cache/ratelimit";
 import { getEnv } from "@/lib/env";
+import { siteOrigins } from "@/lib/site-url";
 import { inquiryFormSchema, stripNewlines } from "@/lib/inquiries/schema";
 import { findRecentDuplicate, createInquiry } from "@/lib/inquiries/service";
 import { scoreSpam } from "@/lib/inquiries/spam";
 import { notifyOwner, sendAutoReply } from "@/lib/inquiries/notify";
 import { verifyToken } from "@/lib/inquiries/token";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
+import { TURNSTILE_CONTACT_ACTION } from "@/lib/security/turnstile";
+import { checkTurnstile } from "@/lib/security/turnstile-check";
 import { isAllowedOrigin } from "@/lib/security/origin";
 import { readBodyText } from "@/lib/security/read-body";
 import { log } from "@/lib/log";
@@ -37,7 +40,7 @@ export async function POST(request: NextRequest) {
 
   // Origin check
   const origin = h.get("origin");
-  if (!isAllowedOrigin(origin, { hosts: [h.get("host")], siteUrl: env.SITE_URL })) {
+  if (!isAllowedOrigin(origin, { hosts: [h.get("host")], extraOrigins: siteOrigins() })) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -52,14 +55,14 @@ export async function POST(request: NextRequest) {
   // global limit below still caps the total.
   if (ipHash) {
     const ipLimit = await limit("contact:ip", ipHash);
-    if (!ipLimit.ok && !ipLimit.degraded) {
+    if (!ipLimit.ok) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429, headers: { "Retry-After": String(ipLimit.resetSeconds) } });
     }
   }
 
   // Global rate limit (open fail mode)
   const globalLimit = await limit("contact:global", "global");
-  if (!globalLimit.ok && !globalLimit.degraded) {
+  if (!globalLimit.ok) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429, headers: { "Retry-After": String(globalLimit.resetSeconds) } });
   }
 
@@ -87,6 +90,11 @@ export async function POST(request: NextRequest) {
   // Honeypot check (silent success)
   if (data.website) {
     return NextResponse.json({ ok: true }, { status: 200 });
+  }
+
+  // Cloudflare Turnstile (fail closed: no secret, no allow-list or no verdict rejects)
+  if (!(await checkTurnstile(data.turnstileToken, TURNSTILE_CONTACT_ACTION)).ok) {
+    return NextResponse.json({ error: "Verification failed" }, { status: 403 });
   }
 
   // Check for recent duplicates (silent success)

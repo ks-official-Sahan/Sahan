@@ -85,6 +85,9 @@ export const PERMISSIONS = [
   "viewChatHistory",
   "manageChatbot",
   "manageChatbotTraining",
+  // Monitoring (lib/monitoring): owner and admin only
+  "monitoring:read",
+  "monitoring:write",
   // Users
   "viewUsers",
   "inviteUser",
@@ -99,6 +102,11 @@ export const PERMISSIONS = [
   "viewSecurityStatus",
   // Operations
   "manageSettings",
+  // Split out of manageSettings in seed version 5: one per system page
+  "viewEmails",
+  "manageWebhooks",
+  "manageApiClients",
+  "manageBackups",
   "manageIpAllowlist",
   "clearSystemCache",
   "manageCron",
@@ -130,6 +138,8 @@ export interface PermissionInfo {
 export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   viewDashboard: { group: "Dashboard", label: "View dashboard", description: "Open the admin dashboard." },
   viewAnalytics: { group: "Dashboard", label: "View site analytics", description: "See visitors, page views, top pages, referrers, devices and countries." },
+  "monitoring:read": { group: "Operations", label: "View monitoring", description: "See Products, Monitors, uptime and recent Checks." },
+  "monitoring:write": { group: "Operations", label: "Manage monitoring", description: "Create, edit and delete Products and Monitors, and run checks now." },
   editPages: { group: "Pages", label: "Edit pages", description: "Save drafts of page sections." },
   publishPages: { group: "Pages", label: "Publish pages", description: "Publish and restore page sections." },
   editCollections: { group: "Works", label: "Edit works data", description: "Create and edit projects, experience, services and skills. Saved unpublished." },
@@ -159,6 +169,10 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   viewAuditLogs: { group: "Security", label: "View audit log", description: "Open the audit log." },
   viewSecurityStatus: { group: "Security", label: "View security status", description: "See integration health and security widgets." },
   manageSettings: { group: "Operations", label: "Manage settings", description: "Change settings, site identity, contact details, SEO defaults and maintenance mode." },
+  viewEmails: { group: "Operations", label: "View email log", description: "See sent emails, their delivery status and the sending setup." },
+  manageWebhooks: { group: "Operations", label: "Manage webhooks", description: "Add, pause, test and delete outgoing webhooks, rotate their secrets and retry deliveries." },
+  manageApiClients: { group: "Operations", label: "Manage API clients", description: "Create, rotate and revoke clients of the signed GitHub feed, and choose what the feed shows." },
+  manageBackups: { group: "Operations", label: "Manage backups", description: "See the backup setup and past runs, and run a backup now." },
   manageIpAllowlist: { group: "Operations", label: "Manage IP allowlist", description: "Edit the admin IP allowlist." },
   clearSystemCache: { group: "Operations", label: "Clear cache", description: "Clear the site cache." },
   manageCron: { group: "Operations", label: "Run cron jobs", description: "Run scheduled jobs from the admin." },
@@ -189,7 +203,13 @@ export const FIXED_GRANTS: Partial<Record<RoleName, readonly Permission[]>> = {
 
 const MANAGER_DENIED: ReadonlySet<Permission> = new Set<Permission>([
   "deleteUser",
+  "monitoring:read",
+  "monitoring:write",
   "manageSettings",
+  "viewEmails",
+  "manageWebhooks",
+  "manageApiClients",
+  "manageBackups",
   "manageIpAllowlist",
   "clearSystemCache",
   "managePermissions",
@@ -202,20 +222,35 @@ export const DEFAULT_GRANTS: Record<"MANAGER" | "EDITOR", readonly Permission[]>
 };
 
 /** Bump when a release adds permissions, and record them in PERMISSION_ADDED_IN. */
-export const RBAC_SEED_VERSION = 3;
+export const RBAC_SEED_VERSION = 5;
 
 /**
  * Seed version in which a permission first existed. Permissions missing from
  * this map have existed since version 1.
  */
-export const PERMISSION_ADDED_IN: Partial<Record<Permission, number>> = { manageChatbotTraining: 2, viewAnalytics: 3 };
+export const PERMISSION_ADDED_IN: Partial<Record<Permission, number>> = {
+  manageChatbotTraining: 2,
+  viewAnalytics: 3,
+  "monitoring:read": 4,
+  "monitoring:write": 4,
+  viewEmails: 5,
+  manageWebhooks: 5,
+  manageApiClients: 5,
+  manageBackups: 5,
+};
 
 /**
  * A permission split out of another. On upgrade every role that held the
  * source gets it too, custom roles included, so nobody loses what they could
  * do the day before.
  */
-export const PERMISSION_SPLIT_FROM: Partial<Record<Permission, Permission>> = { manageChatbotTraining: "manageChatbot" };
+export const PERMISSION_SPLIT_FROM: Partial<Record<Permission, Permission>> = {
+  manageChatbotTraining: "manageChatbot",
+  viewEmails: "manageSettings",
+  manageWebhooks: "manageSettings",
+  manageApiClients: "manageSettings",
+  manageBackups: "manageSettings",
+};
 
 // Rate-limit buckets: every one this app uses, however it uses it (auth-kit's
 // own flows plus contact/chat/uploads/AI). No default catalogue is shipped by
@@ -249,6 +284,10 @@ export const LIMITS = {
   "chat:session": { windowSeconds: 60, max: 6, failMode: "closed" },
   // Uncached deep-archive pages of the public content API (cursor requests).
   "content:ip": { windowSeconds: 60, max: 60, failMode: "open" },
+  // Signed GitHub feed (/api/github/v1): per IP before the key is looked up,
+  // then per key once the signature checks out.
+  "github:ip": { windowSeconds: 60, max: 60, failMode: "closed" },
+  "github:key": { windowSeconds: 60, max: 30, failMode: "closed" },
   // Page-view beacon, keyed by the daily visitor hash (never the raw IP).
   // Open: analytics must never block or slow a page.
   "collect:visitor": { windowSeconds: 60, max: 60, failMode: "open" },
@@ -292,7 +331,8 @@ export const authKit = defineAuthKit<RoleName, Permission>({
   strongMfaRoles: [SUPER_ROLE, MASK_ROLE],
   // Every configured media account: where its files are served from, and
   // where the browser sends uploads (Cloudinary's API, or each bucket).
-  csp: mediaCsp(),
+  // challenges.cloudflare.com: the Turnstile iframe on sign-in and password reset.
+  csp: { ...mediaCsp(), frameHosts: ["https://challenges.cloudflare.com"] },
   trustProxy: { hops: trustedProxyHops() },
   onEvent: (event) => log.warn(`auth-kit: ${event.type}`, event),
 });
@@ -318,5 +358,9 @@ export const can = (matrix: Matrix, role: RoleName, permission: Permission): boo
 export const defaultMatrix = (): Matrix => defaultMatrixGeneric(authKit);
 export const matrixFromRows = (rows: readonly PermissionRow[]): Matrix => matrixFromRowsGeneric(authKit, rows);
 export const matrixToRows = (matrix: Matrix) => matrixToRowsGeneric(authKit, matrix);
-export const diffMatrix = (before: Matrix, after: Matrix) => diffMatrixGeneric(authKit, before, after);
-export const validateMatrix = (matrix: Matrix): MatrixCheck => validateMatrixGeneric(authKit, matrix);
+// `roles` is the live list (roles table): authKit.roles holds only the built-in
+// roles, so without it a custom role's cells are never diffed or validated.
+export const diffMatrix = (before: Matrix, after: Matrix, roles: readonly RoleName[] = authKit.roles) =>
+  diffMatrixGeneric({ ...authKit, roles }, before, after);
+export const validateMatrix = (matrix: Matrix, roles: readonly RoleName[] = authKit.roles): MatrixCheck =>
+  validateMatrixGeneric({ ...authKit, roles }, matrix);

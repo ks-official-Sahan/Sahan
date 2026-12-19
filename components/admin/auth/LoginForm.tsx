@@ -6,6 +6,8 @@ import { useActionState, useId, useState, useSyncExternalStore, useTransition } 
 
 import Icon, { type IconSpec } from "@/components/icons/Icon";
 import { PasswordInput } from "@/components/admin/ui/PasswordField";
+import { buttonVariants } from "@/components/admin/ui/styles";
+import { cn } from "@/lib/utils";
 import {
   completeFactorSignIn,
   completePasskeySignIn,
@@ -18,7 +20,9 @@ import {
   type PasskeyOptionsResult,
   type SignInState,
 } from "@/lib/actions/auth";
+import TurnstileWidget from "@/components/security/TurnstileWidget";
 import { passkeyErrorMessage, unsupportedReason } from "@/lib/auth/passkey-browser";
+import { TURNSTILE_SIGN_IN_ACTION } from "@/lib/security/turnstile";
 
 import { usePasskeySupport, usePreparedOptions } from "./use-passkey";
 
@@ -46,15 +50,15 @@ const clock = () => Date.now();
 const UNREACHABLE = "Could not reach the server. Check your connection and try again.";
 
 const field =
-  "mt-1.5 block h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "mt-2 block h-14 w-full rounded-xl border border-input bg-background px-4 text-base text-foreground transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground hover:border-foreground/50 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
 const primary =
-  "inline-flex h-10 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
+  `${buttonVariants.primary} w-full`;
 const secondary =
-  "inline-flex h-10 w-full items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
+  `${buttonVariants.secondary} w-full`;
 const link =
-  "text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
+  "rounded-sm py-1 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
 const option =
-  "flex w-full items-center gap-3 rounded-md border border-border bg-background p-3 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-background";
+  "flex w-full items-center gap-3 rounded-xl border border-border bg-background p-3.5 text-left transition-colors hover:border-foreground/30 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-background";
 
 function rememberedMethod(): Method | null {
   try {
@@ -93,7 +97,7 @@ async function reach<T>(call: () => Promise<T>): Promise<T | null> {
 
 function ErrorText({ error }: { error: string | null | undefined }) {
   return error ? (
-    <p role="alert" className="text-sm text-destructive">
+    <p role="alert" className="animate-[admin-rise_180ms_var(--ease-out)] text-sm text-destructive motion-reduce:animate-none">
       {error}
     </p>
   ) : null;
@@ -102,7 +106,7 @@ function ErrorText({ error }: { error: string | null | undefined }) {
 function CodeField({ id, label, numeric, autoFocus }: { id: string; label: string; numeric: boolean; autoFocus: boolean }) {
   return (
     <div>
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-sm font-semibold">
         {label}
       </label>
       <input
@@ -119,9 +123,70 @@ function CodeField({ id, label, numeric, autoFocus }: { id: string; label: strin
   );
 }
 
+/**
+ * A 6 digit one-time code: six cells, one real input lying over them. One
+ * input keeps what a code field needs for free (paste, the keyboard's code
+ * suggestion, `autocomplete="one-time-code"`, a single label) and the cells
+ * show how many digits are still missing. Anything that is not a digit is
+ * dropped, so "123 456" pastes cleanly, and the sixth digit submits the form:
+ * nobody has to find the button.
+ */
+function OtpField({ id, label, autoFocus, busy }: { id: string; label: string; autoFocus: boolean; busy: boolean }) {
+  const [value, setValue] = useState("");
+  return (
+    <div>
+      <label htmlFor={id} className="text-sm font-semibold">
+        {label}
+      </label>
+      <div className="relative mt-2">
+        <input
+          id={id}
+          name="code"
+          value={value}
+          inputMode="numeric"
+          pattern="[0-9]*"
+          autoComplete="one-time-code"
+          autoFocus={autoFocus}
+          required
+          // Above 6 on purpose: a paste with spaces must arrive whole to be cleaned.
+          maxLength={20}
+          onChange={(event) => {
+            const digits = event.target.value.replace(/\D/g, "").slice(0, 6);
+            // The DOM value is what the form submits; set it before submitting.
+            event.target.value = digits;
+            setValue(digits);
+            if (digits.length === 6 && digits !== value && !busy) event.target.form?.requestSubmit();
+          }}
+          className="peer absolute inset-0 z-10 size-full cursor-text rounded-xl bg-transparent text-transparent caret-transparent outline-none"
+        />
+        <div aria-hidden="true" className="grid grid-cols-6 gap-2 s480:gap-2.5">
+          {Array.from({ length: 6 }, (_, index) => {
+            const current = index === Math.min(value.length, 5);
+            return (
+              <span
+                key={index}
+                data-current={current || undefined}
+                className={cn(
+                  "grid h-14 place-items-center rounded-xl border bg-background text-xl font-semibold tabular-nums transition-[border-color,box-shadow,opacity] duration-150",
+                  value[index] ? "border-foreground/50" : "border-input",
+                  value.length === 6 && "border-primary",
+                  busy && "opacity-60",
+                  current && "otp-current"
+                )}
+              >
+                {value[index] ?? ""}
+              </span>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function MethodBadge({ choice }: { choice: Choice }) {
   return (
-    <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-foreground" aria-hidden="true">
+    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-foreground" aria-hidden="true">
       <Icon {...METHOD_INFO[choice].icon} className="size-4" />
     </span>
   );
@@ -143,12 +208,15 @@ export default function LoginForm({
   notice,
   passkeySignIn,
   rpId,
+  turnstile,
 }: {
   callbackUrl: string;
   notice: string | null;
   passkeySignIn: boolean;
   /** The passkey relying party (lib/auth/passkeys.ts), to tell whether this address can use one. */
   rpId: string;
+  /** Show the Turnstile check on the password step (on while TURNSTILE_SECRET is set). */
+  turnstile: boolean;
 }) {
   const [failures, setFailures] = useState(0);
   // A wrong answer keeps the second step open with an error: count it.
@@ -160,7 +228,16 @@ export default function LoginForm({
       return next;
     };
 
-  const [first, startAction, startPending] = useActionState(startSignIn, initial);
+  // React resets a form's uncontrolled fields after its action runs, which
+  // restores each to its defaultValue. Feeding the submitted email back as the
+  // email field's default keeps it while the password clears: a wrong password
+  // or a typo should never cost retyping the address. Uncontrolled on purpose,
+  // so text typed before hydration is not lost.
+  const [email, setEmail] = useState("");
+  const [first, startAction, startPending] = useActionState(async (previous: SignInState, formData: FormData) => {
+    setEmail(String(formData.get("email") ?? ""));
+    return startSignIn(previous, formData);
+  }, initial);
   const [emailed, codeAction, codePending] = useActionState(counted(completeSignIn), initial);
   const [factor, factorAction, factorPending] = useActionState(counted(completeFactorSignIn), initial);
   const [resent, resendAction, resendPending] = useActionState(resendSignInCode, initial);
@@ -320,18 +397,18 @@ export default function LoginForm({
               : "None of this account's sign-in methods works on this device.";
 
   return (
-    <div className="rounded-lg border border-border bg-card p-6 text-card-foreground">
+    <div className="rounded-3xl border border-border bg-card p-6 text-card-foreground shadow-[var(--admin-pop)] s480:p-8">
       <h1 className="text-xl font-semibold tracking-tight">{challengeId ? "Confirm it is you" : "Sign in"}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{lead}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{lead}</p>
 
       {shownNotice ? (
-        <p role="status" className="mt-4 rounded-md border border-border bg-muted px-3 py-2 text-sm">
+        <p role="status" className="mt-4 rounded-xl border border-border bg-muted px-4 py-3 text-sm">
           {shownNotice}
         </p>
       ) : null}
 
       {challengeId && methods ? (
-        <div className="mt-5 space-y-4">
+        <div className="mt-6 space-y-4">
           {active ? (
             <div className="flex items-center gap-3">
               <MethodBadge choice={active} />
@@ -358,13 +435,12 @@ export default function LoginForm({
             <form action={factorAction} className="space-y-4" noValidate>
               {hidden}
               <input type="hidden" name="method" value={active} />
-              <CodeField
-                key={active}
-                id="factor-code"
-                label={active === "totp" ? "6 digit code" : "Recovery code"}
-                numeric={active === "totp"}
-                autoFocus
-              />
+              {/* Keyed on each result: a refused code clears, ready for the next one. */}
+              {active === "totp" ? (
+                <OtpField key={factor.at ?? 0} id="factor-code" label="6 digit code" autoFocus busy={factorPending} />
+              ) : (
+                <CodeField key={active} id="factor-code" label="Recovery code" numeric={false} autoFocus />
+              )}
               <button type="submit" disabled={factorPending} className={primary}>
                 {factorPending ? "Checking..." : "Verify and sign in"}
               </button>
@@ -374,7 +450,7 @@ export default function LoginForm({
           {active === "email" && state.emailSent ? (
             <form action={codeAction} className="space-y-4" noValidate>
               {hidden}
-              <CodeField id="email-code" label="6 digit code" numeric autoFocus />
+              <OtpField key={emailed.at ?? 0} id="email-code" label="6 digit code" autoFocus busy={codePending} />
               <button type="submit" disabled={codePending} className={primary}>
                 {codePending ? "Checking..." : "Verify and sign in"}
               </button>
@@ -434,12 +510,12 @@ export default function LoginForm({
           </div>
         </div>
       ) : (
-        <div className="mt-5 space-y-4">
-          <form action={startAction} className="space-y-4" noValidate>
+        <div className="mt-6 space-y-4">
+          <form action={startAction} className="space-y-4 [&>button]:!mt-8" noValidate>
             <input type="hidden" name="callbackUrl" value={callbackUrl} />
 
             <div>
-              <label htmlFor="email" className="text-sm font-medium">
+              <label htmlFor="email" className="text-sm font-semibold">
                 Email
               </label>
               <input
@@ -450,18 +526,24 @@ export default function LoginForm({
                 autoFocus
                 required
                 maxLength={254}
+                defaultValue={email}
                 className={field}
               />
             </div>
 
             <div>
-              <label htmlFor="password" className="text-sm font-medium">
+              <label htmlFor="password" className="text-sm font-semibold">
                 Password
               </label>
-              <PasswordInput id="password" name="password" autoComplete="current-password" required maxLength={1024} className="mt-1.5" />
+              <PasswordInput id="password" name="password" autoComplete="current-password" required maxLength={1024} className="mt-2 [&_input]:h-14 [&_input]:rounded-xl [&_input]:px-4 [&_input]:text-base" />
             </div>
 
+            {/* Keyed on each result: a Turnstile token is single-use. */}
+            {/* The message sits under the fields it is about; the person check
+                below is a separate matter and must not come between them. */}
             <ErrorText error={state.error} />
+
+            {turnstile ? <TurnstileWidget key={first.at ?? 0} action={TURNSTILE_SIGN_IN_ACTION} /> : null}
 
             <button type="submit" disabled={startPending} className={primary}>
               {startPending ? "Signing in..." : "Sign in"}

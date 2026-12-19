@@ -2,6 +2,26 @@
 
 All notable changes to this package are documented in this file.
 
+## 0.15.1
+
+### Patch Changes
+
+- 865bb94: Released through npm Trusted Publishing, so each version carries a provenance statement naming the workflow that built it. No code change.
+
+## 0.15.0
+
+### Minor Changes
+
+- de42313: A fail-closed rate limit now counts in memory, per instance, when its backend errors or times out, instead of refusing every request. An outage no longer locks out the right caller (unlock, sign-in), and the ceiling still holds. Results stay `degraded: true`; callers should decide on `ok` alone.
+- f19e525: Known-browser cookie (`signKnownBrowserCookie`, `verifyKnownBrowserCookie`, `knownBrowserCookieOptions`): a browser that held a live session keeps a signed 30-day cookie that shows the hidden login page, so an expired session lands on the form with its notice instead of the 404.
+- de42313: New passwords are capped at 72 bytes (`PASSWORD_MAX_BYTES`), the most bcrypt reads; a longer password had its tail ignored. `PASSWORD_MAX_LENGTH` stays 128 as the input cap, so sign-in with an older, longer password still works.
+
+## 0.14.0
+
+### Minor Changes
+
+- 63b8596: Passwords hash with native `@node-rs/bcrypt` (now an optional dependency) and fall back to pure-JS `bcryptjs` where the native binary cannot load. Both write the same `$2b$` format at cost 12, so existing hashes keep verifying with no migration and either backend verifies the other's hashes. Native hashing runs on the libuv threadpool and no longer blocks the event loop (8 parallel cost-12 hashes: 2.6s with bcryptjs, 0.47s native). The fallback runs one hash at a time so the event loop keeps short gaps for other requests. `hashPassword` now rejects a cost outside 4-31 with a `RangeError`.
+
 ## 0.13.0
 
 ### Minor Changes

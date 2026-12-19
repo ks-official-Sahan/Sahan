@@ -1,21 +1,38 @@
 name: Release packages
 
-# Publishes packages/* to npm with Changesets. Runs only when started by hand
-# (Actions > Release packages > Run workflow), never on a push: running on
-# every push to master failed at the "Version packages" pull request and
-# filled the inbox, and each attempt pushed bot branches that Vercel built.
-# A run with pending changesets opens (or updates) a "Version packages" pull
-# request; merging it bumps versions, and the next run publishes. Publishing
-# uses npm Trusted Publishing (OIDC): configure this repository and this
-# workflow file as the trusted publisher of each package on npmjs.com. No
-# NPM_TOKEN secret. Packages can also be versioned and published locally with
-# `pnpm changeset version` and `pnpm changeset publish`.
+# Versions and publishes packages/* to npm with Changesets in one run. It
+# starts by itself when a merge to master touches a changeset or a package, and
+# can be started by hand (Actions > Release packages > Run workflow). It applies
+# pending changesets, commits the version bumps and changelogs straight to
+# master, pushes, then publishes every package whose version is not on npm yet;
+# with nothing pending and nothing unpublished the run does nothing. No
+# "Version packages" pull request: GitHub Actions may not open pull requests in
+# this repository, which left earlier bumps stranded on a bot branch.
+#
+# The version commit is pushed with GITHUB_TOKEN, and GitHub starts no workflow
+# for such a push, so this run cannot start itself again.
+#
+# Order matters: the push happens before the publish, so a push rejected
+# because master moved during the run publishes nothing; run it again. A
+# publish that fails after the push is safe to re-run, because publish skips
+# versions already on npm.
+#
+# npm auth is Trusted Publishing (OIDC) only: each package on npmjs.com names
+# this repository and this workflow file as its Trusted Publisher, and no npm
+# token is stored anywhere. A package added to packages/ needs that set up on
+# npmjs.com before its first release from here.
+# Locally: `pnpm changeset version`, commit, then `pnpm changeset publish`.
 
 on:
+  push:
+    branches: [master]
+    paths:
+      - ".changeset/**"
+      - "packages/**"
   workflow_dispatch:
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-master
   cancel-in-progress: false
 
 jobs:
@@ -24,15 +41,13 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-      pull-requests: write
       id-token: write
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          # changesets/action v2 pushes through the GitHub API with github-token.
-          persist-credentials: false
+          ref: master
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -42,28 +57,49 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
+          # Node 24 ships npm 11.19, which is new enough for Trusted Publishing
+          # (11.5). Do not upgrade npm here: pnpm 9 hands npm its own
+          # --no-git-checks flag, and npm 12 refuses unknown flags, which failed
+          # every publish. Revisit when pnpm in this workflow is upgraded.
+          # No registry-url: with it, setup-node writes an .npmrc holding
+          # `_authToken=${NODE_AUTH_TOKEN}`. No token is set here, so npm was
+          # left with that placeholder as its credential and every publish
+          # answered E404. Each package names the registry in publishConfig.
           node-version: "24"
-          registry-url: "https://registry.npmjs.org"
           cache: "pnpm"
           cache-dependency-path: pnpm-lock.yaml
-
-      # Trusted Publishing needs npm 11.5 or newer.
-      - name: Update npm
-        run: npm install -g npm@latest
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Version packages
+        run: |
+          # "changeset version" exits 1 when there is nothing to version, which
+          # would stop a run that only has to publish versions already on master.
+          if [ -z "$(find .changeset -name '*.md' ! -name README.md)" ]; then
+            echo "No pending changesets; publishing what is on master."
+            exit 0
+          fi
+          pnpm changeset version
+          # Keep the lockfile in step with any bumped workspace versions.
+          pnpm install --lockfile-only
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore: version packages"
+          git push origin HEAD:master
+
+      # After versioning, so the packed artifacts are the ones being published.
       - name: Verify packed package artifacts
         run: npm run verify:packages
 
-      - name: Version PR or publish
-        # Opening the version PR needs Settings > Actions > General >
-        # "Allow GitHub Actions to create and approve pull requests".
-        uses: changesets/action@v2
-        with:
-          version-script: pnpm changeset version
-          publish-script: pnpm changeset publish
-          pr-title: "chore: version packages"
-          commit-message: "chore: version packages"
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+      # No token: npm proves this run to the registry through OIDC (id-token above).
+      - name: Publish
+        env:
+          # npm reports why a Trusted Publishing (OIDC) exchange was refused only
+          # at this level; without it a refusal shows as a bare E404 on PUT.
+          NPM_CONFIG_LOGLEVEL: verbose
+        run: |
+          pnpm changeset publish
+          tags=$(git tag --points-at HEAD)
+          if [ -n "$tags" ]; then git push origin $tags; fi

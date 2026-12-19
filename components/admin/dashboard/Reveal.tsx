@@ -26,6 +26,7 @@ export function RevealItem({ children, className }: { children: ReactNode; class
   return (
     <m.div
       className={className}
+      data-reveal=""
       variants={{
         hidden: { opacity: 0, y: 6 },
         shown: { opacity: 1, y: 0, transition: { duration: 0.28, ease: EASE } },

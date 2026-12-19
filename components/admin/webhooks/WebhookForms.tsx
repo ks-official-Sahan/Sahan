@@ -12,33 +12,31 @@ import {
   toggleWebhookAction,
 } from "@/lib/actions/webhooks";
 import { WEBHOOK_EVENT_LABEL, WEBHOOK_EVENTS } from "@/lib/webhooks/policy";
+import SecretOnce from "@/components/admin/ui/SecretOnce";
 
 /** The signing secret from the surrounding form's last result, shown once. */
 function SecretReveal() {
-  const { ok, secret } = useActionResult();
-  return ok && secret ? (
-    <CopyField className="mt-3" label="Signing secret" value={secret} hint="Shown once. Store it in your consumer to check X-Sahan-Signature." autoCopy />
-  ) : null;
+  return <SecretOnce className="mt-3" label="Signing secret" hint="Shown once, for two minutes. Store it in your consumer to check X-Sahan-Signature." />;
 }
 
 export function CreateWebhookForm() {
   return (
     <ActionForm action={createWebhookAction} className="space-y-4">
-      <label className="grid gap-1 text-sm">
-        <span>Endpoint URL</span>
-        <input name="url" type="url" required inputMode="url" placeholder="https://example.com/api/sahan-webhook" className={fieldClass} />
+      <label className="block text-sm font-medium">
+        Endpoint URL
+        <input name="url" type="url" required inputMode="url" placeholder="https://example.com/api/sahan-webhook" className={`${fieldClass} mt-1.5 font-normal`} />
       </label>
-      <label className="grid gap-1 text-sm">
-        <span>Description (optional)</span>
-        <input name="description" maxLength={200} className={fieldClass} />
+      <label className="block text-sm font-medium">
+        Description (optional)
+        <input name="description" maxLength={200} className={`${fieldClass} mt-1.5 font-normal`} />
       </label>
       <fieldset className="space-y-2 text-sm">
-        <legend className="mb-1">Events (leave all off to receive every event)</legend>
+        <legend className="mb-1 font-medium">Events (leave all off to receive every event)</legend>
         {WEBHOOK_EVENTS.map((event) => (
           <label key={event} className="flex items-start gap-2">
             <input type="checkbox" name="events" value={event} className="mt-0.5 size-4 accent-primary" />
             <span>
-              <code>{event}</code>: {WEBHOOK_EVENT_LABEL[event]}
+              <code className="font-mono text-xs">{event}</code>: {WEBHOOK_EVENT_LABEL[event]}
             </span>
           </label>
         ))}
@@ -76,7 +74,7 @@ export function EndpointActions({ id, active, url }: { id: string; active: boole
         </ConfirmSubmitButton>
         <SecretReveal />
       </ActionForm>
-      <ActionForm action={deleteWebhookAction} showMessage={false}>
+      <ActionForm action={deleteWebhookAction} showMessage={false} removesItself>
         <Hidden id={id} />
         <ConfirmSubmitButton variant="smallDanger" pendingLabel="Deleting..." confirmMessage={`Delete the endpoint ${url} and its delivery history?`}>
           Delete

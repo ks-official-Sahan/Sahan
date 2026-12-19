@@ -19,7 +19,7 @@ export default function UserMenu({ user }: { user: UserMenuUser }) {
   return (
     <div className="flex items-center gap-2">
       <div className="hidden min-w-0 text-right s640:block">
-        <p className="truncate text-sm font-medium leading-tight">{user.name ?? user.email}</p>
+        <p className="truncate text-sm font-semibold leading-tight">{user.name ?? user.email}</p>
         <p className="truncate text-xs leading-tight text-muted-foreground">
           {ROLE_LABEL[user.role] ?? user.role}
         </p>
@@ -27,9 +27,9 @@ export default function UserMenu({ user }: { user: UserMenuUser }) {
       <form action={signOutAction}>
         <button
           type="submit"
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm s480:px-3 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground s480:px-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Icon name="logout" className="size-3.5" />
+          <Icon name="logout" className="size-4" />
           <span className="sr-only s480:not-sr-only">Sign out</span>
         </button>
       </form>

@@ -71,3 +71,35 @@ test("experience: seeded data structure matches", async () => {
     strictEqual(item.type, Experience[i].type);
   });
 });
+
+test("syncProjects: upserts by slug, follows file order, keeps flags, moves admin-only rows last", async () => {
+  const { syncProjects } = await import("./seed");
+  type Row = { id: string; slug: string; sortOrder: number; published: boolean; featured: boolean; title: string };
+  const rows: Row[] = [
+    { id: "a", slug: "admin-only", sortOrder: 0, published: true, featured: false, title: "Admin only" },
+    { id: "b", slug: "beta", sortOrder: 1, published: false, featured: true, title: "Old beta" },
+  ];
+  const projects = {
+    listForAdmin: async () => [...rows].sort((x, y) => x.sortOrder - y.sortOrder),
+    update: async (id: string, data: Partial<Row>) => void Object.assign(rows.find((row) => row.id === id)!, data),
+    create: async (data: Omit<Row, "id">) => {
+      const row = { ...data, id: `n${rows.length}` };
+      rows.push(row);
+      return row;
+    },
+  };
+  const file = [
+    { ...Projects[0], slug: "alpha", title: "Alpha" },
+    { ...Projects[1], slug: "beta", title: "New beta" },
+  ];
+  const result = await syncProjects({ projects } as never, file);
+
+  strictEqual(JSON.stringify(result), JSON.stringify({ created: ["alpha"], updated: ["beta"] }));
+  const order = [...rows].sort((x, y) => x.sortOrder - y.sortOrder).map((row) => row.slug);
+  strictEqual(order.join(), "alpha,beta,admin-only");
+  const beta = rows.find((row) => row.slug === "beta")!;
+  strictEqual(beta.title, "New beta");
+  strictEqual(beta.published, false); // an existing row keeps its flags
+  strictEqual(beta.featured, true);
+  strictEqual(rows.find((row) => row.slug === "alpha")!.published, true);
+});

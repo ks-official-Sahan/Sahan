@@ -1,3 +1,5 @@
+import { cacheLife } from "next/cache";
+
 export interface GitHubStats {
   username: string;
   profileUrl: string;
@@ -9,6 +11,10 @@ export interface GitHubStats {
 
 const GITHUB_USERNAME = "ks-official-sahan";
 const REQUEST_TIMEOUT_MS = 5000;
+// Same lives as the GitHub feed (lib/github-feed/public.ts). Expire stays over
+// five minutes so the result remains part of the prerendered page.
+const GOOD_LIFE = { stale: 300, revalidate: 3600, expire: 86_400 };
+const RETRY_LIFE = { stale: 60, revalidate: 300, expire: 3600 };
 
 /**
  * Fetches lightweight GitHub stats for the profile card.
@@ -23,6 +29,11 @@ const REQUEST_TIMEOUT_MS = 5000;
  * every page request.
  */
 export async function getGitHubStats(): Promise<GitHubStats> {
+  // Cached here, not by fetch's `next.revalidate`: with Cache Components a
+  // bare fetch is uncached data, and a page revalidating in the background
+  // (/about after a publish) fails on it instead of serving the last copy.
+  "use cache";
+  cacheLife(GOOD_LIFE);
   const profileUrl = `https://github.com/${GITHUB_USERNAME}`;
   const token = process.env.GITHUB_TOKEN;
 
@@ -34,6 +45,8 @@ export async function getGitHubStats(): Promise<GitHubStats> {
   const viaPublicApi = await getStatsViaPublicApi();
   if (viaPublicApi) return { ...viaPublicApi, profileUrl };
 
+  // GitHub did not answer: retry soon instead of showing no stats for an hour.
+  cacheLife(RETRY_LIFE);
   return {
     username: GITHUB_USERNAME,
     profileUrl,
@@ -118,10 +131,59 @@ async function getStatsViaPublicApi(): Promise<Omit<
   };
 }
 
-async function fetchJson(url: string) {
+export interface GitHubRepo {
+  name: string;
+  url: string;
+  description: string | null;
+  language: string | null;
+  stars: number;
+}
+
+interface RawRepo {
+  name: string;
+  html_url: string;
+  description: string | null;
+  language: string | null;
+  stargazers_count: number;
+  fork: boolean;
+  archived: boolean;
+  private?: boolean;
+}
+
+/** Own, live repos, most-starred first (ties: GitHub's order, most recently pushed). */
+export function rankRepos(raw: unknown, limit: number): GitHubRepo[] {
+  if (!Array.isArray(raw)) return [];
+  return (raw as RawRepo[])
+    // GITHUB_TOKEN may carry repo scope for the GitHub feed; the CV never lists a private repo.
+    .filter((repo) => !repo.fork && !repo.archived && !repo.private)
+    .sort((a, b) => b.stargazers_count - a.stargazers_count)
+    .slice(0, limit)
+    .map((repo) => ({
+      name: repo.name,
+      url: repo.html_url,
+      description: repo.description,
+      language: repo.language,
+      stars: repo.stargazers_count,
+    }));
+}
+
+/** Top public repos for the CV; [] when GitHub cannot be reached. Cached like the stats. */
+export async function getTopRepos(limit = 6): Promise<GitHubRepo[]> {
+  "use cache";
+  const token = process.env.GITHUB_TOKEN;
+  const raw = await fetchJson(
+    `https://api.github.com/users/${GITHUB_USERNAME}/repos?type=owner&sort=pushed&per_page=100`,
+    token ? { Authorization: `Bearer ${token}` } : undefined
+  );
+  cacheLife(raw ? GOOD_LIFE : RETRY_LIFE);
+  return rankRepos(raw, limit);
+}
+
+/** `auth` only ever goes to api.github.com, never to the third-party contributions API. */
+async function fetchJson(url: string, auth?: Record<string, string>) {
   try {
     const res = await fetch(url, {
-      headers: { Accept: "application/vnd.github+json" },
+      headers: { Accept: "application/vnd.github+json", ...auth },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       next: { revalidate: 3600 },
     });

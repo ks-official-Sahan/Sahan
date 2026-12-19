@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import ActionForm, { ConfirmSubmitButton, Field, SubmitButton } from "@/components/admin/ui/ActionForm";
-import { buttonVariants, tableClass } from "@/components/admin/ui/styles";
+import { badgeClass, buttonVariants, tableClass, tableFrameClass, thClass } from "@/components/admin/ui/styles";
 import { createRoleAction, deleteRoleAction, updateRoleAction } from "@/lib/actions/roles";
 
 export interface RoleRow {
@@ -31,14 +31,14 @@ export default function RolesManager({ roles, superRole }: { roles: RoleRow[]; s
 
   return (
     <div className="space-y-4">
-      <div className="overflow-x-auto rounded-lg border border-border">
+      <div className={tableFrameClass}>
         <table className={tableClass}>
-          <thead className="border-b border-border bg-muted/40 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <thead className="border-b border-border bg-muted/40">
             <tr>
-              <th scope="col" className="px-3 py-2">Role</th>
-              <th scope="col" className="w-20 px-3 py-2 text-right">Rank</th>
-              <th scope="col" className="w-20 px-3 py-2 text-right">Users</th>
-              <th scope="col" className="w-44 px-3 py-2">
+              <th scope="col" className={thClass}>Role</th>
+              <th scope="col" className={`${thClass} hidden s640:table-cell w-20 text-right`}>Rank</th>
+              <th scope="col" className={`${thClass} hidden s640:table-cell w-20 text-right`}>Users</th>
+              <th scope="col" className={`${thClass} w-44`}>
                 <span className="sr-only">Actions</span>
               </th>
             </tr>
@@ -50,13 +50,17 @@ export default function RolesManager({ roles, superRole }: { roles: RoleRow[]; s
                   <div className="font-medium">
                     {role.label}{" "}
                     <span className="font-mono text-xs text-muted-foreground">{role.name}</span>
-                    {role.system ? <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">Built in</span> : null}
+                    {role.system ? <span className={`${badgeClass} ml-2`}>Built in</span> : null}
                   </div>
                   {role.description ? <div className="text-xs text-muted-foreground">{role.description}</div> : null}
+                  {/* The columns hidden on small screens, folded under the role. */}
+                  <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">
+                    Rank {role.rank} · {role.users} {role.users === 1 ? "user" : "users"}
+                  </span>
                 </th>
-                <td className="px-3 py-2.5 text-right tabular-nums">{role.rank}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{role.users}</td>
-                <td className="px-3 py-2.5">
+                <td className="hidden px-3 py-2.5 text-right tabular-nums s640:table-cell">{role.rank}</td>
+                <td className="hidden px-3 py-2.5 text-right tabular-nums s640:table-cell">{role.users}</td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-right">
                   <div className="flex justify-end gap-2">
                     {role.editable ? (
                       <button type="button" className={buttonVariants.small} onClick={() => setMode({ kind: "edit", role })} aria-label={`Edit ${role.label}`}>
@@ -64,7 +68,7 @@ export default function RolesManager({ roles, superRole }: { roles: RoleRow[]; s
                       </button>
                     ) : null}
                     {role.editable && !role.system && role.users === 0 ? (
-                      <ActionForm action={deleteRoleAction} showMessage={false}>
+                      <ActionForm action={deleteRoleAction} showMessage={false} removesItself>
                         <input type="hidden" name="role" value={role.name} />
                         <ConfirmSubmitButton variant="smallDanger" pendingLabel="Deleting..." confirmMessage={`Delete the ${role.label} role? Open invitations for it are cancelled.`}>
                           Delete
@@ -85,7 +89,7 @@ export default function RolesManager({ roles, superRole }: { roles: RoleRow[]; s
       </p>
 
       {mode === null ? (
-        <button type="button" className={buttonVariants.secondary} onClick={() => setMode({ kind: "add" })}>
+        <button type="button" className={buttonVariants.small} onClick={() => setMode({ kind: "add" })}>
           Add a role
         </button>
       ) : mode.kind === "add" ? (
@@ -121,7 +125,7 @@ function RoleForm({ title, role, lockedRank, onDone }: { title: string; role?: R
         )}
         <Field label="Description" name="description" multiline maxLength={300} defaultValue={role?.description ?? ""} className="s640:col-span-2" />
         <div className="flex gap-2 s640:col-span-2">
-          <SubmitButton pendingLabel="Saving...">{role ? "Save role" : "Add role"}</SubmitButton>
+          <SubmitButton variant="secondary" pendingLabel="Saving...">{role ? "Save role" : "Add role"}</SubmitButton>
           <button type="button" className={buttonVariants.secondary} onClick={onDone}>
             Cancel
           </button>

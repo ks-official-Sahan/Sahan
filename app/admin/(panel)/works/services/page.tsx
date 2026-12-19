@@ -4,51 +4,53 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import EmptyState from "@/components/admin/ui/EmptyState";
-import { buttonVariants, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { buttonVariants, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { cn } from "@/lib/utils";
+import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Services", robots: "noindex, nofollow, nocache" };
 
-export default async function ServicesPage() {
+async function ServicesPageContent() {
   await requirePermission("editCollections");
   const groups = await repos.serviceGroups.listForAdmin();
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-8">
-      <Link href="/admin/works" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Back to Works
-      </Link>
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Services</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Manage service groups and the services inside them</p>
-        </div>
-        <Link href="/admin/works/services/create" className={buttonVariants.primary}>
-          New Service Group
-        </Link>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        back={{ href: "/admin/works", label: "Works" }}
+        title="Services"
+        actions={
+          <Link href="/admin/works/services/create" className={buttonVariants.primary}>
+            New service group
+          </Link>
+        }
+      />
 
       {groups.length === 0 ? (
         <EmptyState
           title="No service groups yet"
           description="Create a group, then add services to it."
           action={
-            <Link href="/admin/works/services/create" className={buttonVariants.primary}>
+            <Link href="/admin/works/services/create" className={buttonVariants.secondary}>
               Create your first group
             </Link>
           }
         />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border">
+        <div className={tableFrameClass}>
           <table className={tableClass}>
             <thead className="border-b border-border bg-muted/40">
               <tr>
                 <th scope="col" className={thClass}>
                   Group
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Services
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Published
                 </th>
                 <th scope="col" className={thClass}>
@@ -59,16 +61,15 @@ export default async function ServicesPage() {
             <tbody className="divide-y divide-border">
               {groups.map((group) => (
                 <tr key={group.id} className="hover:bg-muted/40">
-                  <td className={`${tdClass} font-medium`}>{group.name}</td>
-                  <td className={`${tdClass} text-muted-foreground`}>{group.services.length}</td>
-                  <td className={`${tdClass} text-muted-foreground`}>
+                  <td className={`${tdClass} font-medium`}>{group.name}
+                  <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{group.services.length} services · {group.services.filter((service) => service.published).length} / {group.services.length} published</span>
+                  </td>
+                  <td className={`${tdClass} text-muted-foreground hidden s640:table-cell`}>{group.services.length}</td>
+                  <td className={`${tdClass} text-muted-foreground hidden s640:table-cell`}>
                     {group.services.filter((service) => service.published).length} / {group.services.length}
                   </td>
                   <td className={`${tdClass} text-right`}>
-                    <Link
-                      href={`/admin/works/services/${group.id}`}
-                      className="text-sm font-medium text-primary hover:underline"
-                    >
+                    <Link href={`/admin/works/services/${group.id}`} className={buttonVariants.small}>
                       Edit
                     </Link>
                   </td>
@@ -79,5 +80,15 @@ export default async function ServicesPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function ServicesPage() {
+  return (
+    <Suspense fallback={<PanelLoading variant="table" />}>
+      <FreshState>
+        <ServicesPageContent />
+      </FreshState>
+    </Suspense>
   );
 }

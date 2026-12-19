@@ -169,10 +169,10 @@ export function passwordReset(
 }
 
 export function signInLinkMail(
-  input: { name?: string | null; url: string; validUntil: string },
+  input: { name?: string | null; url: string; validUntil: string; renewal?: boolean },
   options: CopyOption = {},
 ): Rendered {
-  return signInLinkMessage({ brand, name: input.name, url: input.url, validUntil: input.validUntil, copy: options.copy });
+  return signInLinkMessage({ brand, name: input.name, url: input.url, validUntil: input.validUntil, renewal: input.renewal, copy: options.copy });
 }
 
 export function contactNotify(input: {
@@ -229,5 +229,19 @@ export function contactAutoReply(input: { name: string }): Rendered {
       `${brand}`,
     ],
     footnote: "This is an automatic confirmation. You do not need to reply to it.",
+  });
+}
+
+/** Uptime alert: a Monitor went DOWN, or recovered. Names the Product, the Monitor and the check's message. */
+export function monitorAlert(input: { state: "down" | "recovered"; product: string; monitor: string; message: string }): Rendered {
+  const down = input.state === "down";
+  return renderEmail(`${down ? "Down" : "Recovered"}: ${oneLine(input.product, 80)} / ${oneLine(input.monitor, 80)}`, {
+    preheader: down ? "A monitor is failing" : "A monitor is passing again",
+    heading: down ? "Monitor down" : "Monitor recovered",
+    paragraphs: [
+      `Product: ${oneLine(input.product, 200)}`,
+      `Monitor: ${oneLine(input.monitor, 200)}`,
+      `Message: ${oneLine(input.message, 200)}`,
+    ],
   });
 }

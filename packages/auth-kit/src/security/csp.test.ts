@@ -47,6 +47,12 @@ test("images and connections default to self only, and widen with configured hos
   assert.equal(directive(withHosts, "connect-src"), "connect-src 'self' https://api.cloudinary.com");
 });
 
+test("frame-src is omitted by default and lists configured frame hosts", () => {
+  assert.ok(!buildCsp({ nonce: "n" }).includes("frame-src"));
+  const framed = buildCsp({ nonce: "n", frameHosts: ["https://challenges.cloudflare.com"] });
+  assert.equal(directive(framed, "frame-src"), "frame-src https://challenges.cloudflare.com");
+});
+
 test("style-src keeps unsafe-inline by default and drops it when disabled", () => {
   assert.equal(directive(buildCsp({ nonce: "n" }), "style-src"), "style-src 'self' 'unsafe-inline'");
   assert.equal(directive(buildCsp({ nonce: "n", allowInlineStyles: false }), "style-src"), "style-src 'self'");

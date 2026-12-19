@@ -19,7 +19,7 @@ export default function PasskeySignInForm({ value }: { value: PasskeySignInSetti
           </span>
         </span>
       </label>
-      <SubmitButton pendingLabel="Saving...">Save</SubmitButton>
+      <SubmitButton variant="secondary" pendingLabel="Saving...">Save passkey sign-in</SubmitButton>
     </ActionForm>
   );
 }

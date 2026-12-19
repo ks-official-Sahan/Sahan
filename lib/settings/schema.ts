@@ -117,6 +117,19 @@ export const passkeySignInSchema = z.object({
 });
 export type PasskeySignInSetting = z.infer<typeof passkeySignInSchema>;
 
+// The signed GitHub feed (/api/github/v1, lib/github-feed). Repos are GitHub's
+// numeric ids. A private repo is left out unless listed in shownPrivate; private
+// events are shown without their repo name. Never public: it names private repos.
+const repoIds = z.array(z.number().int().positive()).max(500).default([]);
+export const githubFeedSchema = z.object({
+  featured: repoIds,
+  hidden: repoIds,
+  shownPrivate: repoIds,
+  showPublicEvents: z.boolean().default(true),
+  showPrivateEvents: z.boolean().default(false),
+});
+export type GitHubFeedSetting = z.infer<typeof githubFeedSchema>;
+
 // Union of all setting keys and their schemas
 export const SETTING_SCHEMAS = {
   "features": featuresSchema,
@@ -129,6 +142,7 @@ export const SETTING_SCHEMAS = {
   "seo.llmsTxt": llmsTxtSchema,
   "security.mask": developerMaskSchema,
   "security.passkeySignIn": passkeySignInSchema,
+  "github.feed": githubFeedSchema,
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -162,6 +176,7 @@ export const DEFAULT_SETTINGS: Record<SettingKey, unknown> = {
   "seo.llmsTxt": getSettingDefault("seo.llmsTxt"),
   "security.mask": getSettingDefault("security.mask"),
   "security.passkeySignIn": getSettingDefault("security.passkeySignIn"),
+  "github.feed": getSettingDefault("github.feed"),
 };
 
 // Public settings: subset safe to expose to client-side or caching layers

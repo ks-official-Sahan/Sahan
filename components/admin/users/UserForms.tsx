@@ -103,7 +103,7 @@ export function CreateUserForm({ roles }: { roles: readonly RoleName[] }) {
           </span>
         </label>
       </fieldset>
-      <SubmitButton pendingLabel="Creating...">Create user</SubmitButton>
+      <SubmitButton variant="secondary" pendingLabel="Creating...">Create user</SubmitButton>
       <CreatedAccess />
     </ActionForm>
   );
@@ -137,7 +137,7 @@ export function InviteRowActions({ inviteId, email }: { inviteId: string; email:
             New link
           </ConfirmSubmitButton>
         </ActionForm>
-        <ActionForm action={revokeInvite} showMessage={false}>
+        <ActionForm action={revokeInvite} showMessage={false} removesItself>
           <input type="hidden" name="inviteId" value={inviteId} />
           <ConfirmSubmitButton variant="smallDanger" pendingLabel="Cancelling..." confirmMessage={`Cancel the invitation for ${email}?`}>
             Cancel

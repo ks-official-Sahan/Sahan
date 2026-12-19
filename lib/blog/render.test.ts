@@ -21,6 +21,26 @@ test("renderPostContent leaves non-chart HTML untouched", () => {
   assert.equal(renderPostContent(html), html);
 });
 
+test("renderPostContent serves body images transformed, responsive and lazy", () => {
+  const src = "https://res.cloudinary.com/demo/image/upload/v1/blog/a.png";
+  const rendered = renderPostContent(`<p>x</p><img src="${src}" alt="A" />`);
+  assert.ok(rendered.includes('src="https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_960,c_limit/v1/blog/a.png"'));
+  assert.ok(rendered.includes("w_480,c_limit") && rendered.includes("w_1440,c_limit"));
+  assert.ok(rendered.includes('sizes="(min-width: 800px) 720px, 100vw"'));
+  assert.ok(rendered.includes('loading="lazy" decoding="async" alt="A"'));
+});
+
+test("renderPostContent lazy-loads a non-Cloudinary body image without rewriting its src", () => {
+  const rendered = renderPostContent('<img src="/works/a.webp" alt="A" />');
+  assert.equal(rendered, '<img src="/works/a.webp" loading="lazy" decoding="async" alt="A" />');
+});
+
+test("renderPostContent transforms a body image whose src is not its first attribute", () => {
+  const rendered = renderPostContent('<img alt="A" src="https://res.cloudinary.com/demo/image/upload/v1/a.png" />');
+  assert.ok(rendered.startsWith('<img alt="A" src="https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_960,c_limit/v1/a.png"'));
+  assert.ok(rendered.includes('loading="lazy"'));
+});
+
 test("renderPostContent degrades to the plain table when a figure's data can't be parsed back out", () => {
   const broken = '<figure data-chart="bar"><details><summary>View data table</summary><table><thead><tr><th scope="col">Category</th></tr></thead><tbody></tbody></table></details></figure>';
   const rendered = renderPostContent(broken);

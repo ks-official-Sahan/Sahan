@@ -72,11 +72,13 @@ export const emailEnvSchema = z.object({
   BREVO_API_KEY: text,
   /** Sender for the Brevo API; must be a verified Brevo sender. Falls back to DEFAULT_FROM_EMAIL. */
   BREVO_SENDER_EMAIL: text,
+  /** Display name for the Brevo API and SMTP senders. Falls back to RESEND_SENDER_NAME. */
   BREVO_SENDER_NAME: text,
   /** Sends per UTC day before the Brevo API is skipped for the next provider. Default 300 (free plan); 0 turns the check off. */
   BREVO_DAILY_LIMIT: count,
   RESEND_API_KEY: text,
   RESEND_SENDER_EMAIL: text,
+  /** Display name for the Resend sender, and for the Brevo API and SMTP senders that have none of their own. */
   RESEND_SENDER_NAME: text,
   EMAIL_HOST: text,
   EMAIL_PORT: port,

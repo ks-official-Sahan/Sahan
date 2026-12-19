@@ -1,0 +1,39 @@
+# Throwaway database for the local e2e run (scripts/e2e-local.mjs). Postgres
+# plus Neon's WebSocket proxy, because the app talks to Postgres through the
+# Neon serverless driver (lib/db/prisma.ts), which only speaks WebSocket.
+# Bound to loopback, no volume: `down -v` leaves nothing behind.
+name: sahan-e2e
+
+services:
+  postgres:
+    # pgvector image = stock Postgres 18 plus the vector extension.
+    image: pgvector/pgvector:0.8.7-pg18-trixie
+    # Docker Engine < 20.10 seccomp rejects glibc 2.34+'s clone3, so Postgres
+    # cannot start. Throwaway loopback container only.
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      POSTGRES_USER: e2e
+      POSTGRES_PASSWORD: e2e
+      POSTGRES_DB: e2e
+    ports:
+      - "127.0.0.1:${E2E_PG_PORT:-54329}:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U e2e -d e2e"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  wsproxy:
+    image: ghcr.io/neondatabase/wsproxy:latest
+    environment:
+      APPEND_PORT: "postgres:5432"
+      ALLOW_ADDR_REGEX: ".*"
+      LOG_TRAFFIC: "false"
+    ports:
+      - "127.0.0.1:${E2E_WS_PORT:-54330}:80"
+    depends_on:
+      postgres:
+        condition: service_healthy

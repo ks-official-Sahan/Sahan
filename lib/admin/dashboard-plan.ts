@@ -84,12 +84,15 @@ const ALLOWED: Record<WidgetId, (can: DashboardCan) => boolean> = {
   inbox: (can) => can.leads,
 };
 
+// Whoever handles leads sees the inbox next (what needs a reply), before the charts.
+// Quick actions lead for every focus: the things people came to do sit first
+// (serial position), the reading follows.
 // Written in rows that fill six columns (4+2, 3+3, 6); planDashboard closes
 // any row a missing permission leaves short.
 const ORDER: Record<DashboardFocus, WidgetId[]> = {
-  operations: ["trend", "health", "security", "activity", "analytics", "pipeline", "inbox", "quickActions"],
-  overview: ["analytics", "inbox", "pipeline", "trend", "health", "security", "activity", "quickActions"],
-  growth: ["analytics", "inbox", "pipeline", "trend", "health", "activity", "security", "quickActions"],
+  operations: ["quickActions", "trend", "health", "security", "activity", "analytics", "pipeline", "inbox"],
+  overview: ["quickActions", "inbox", "pipeline", "analytics", "trend", "health", "security", "activity"],
+  growth: ["quickActions", "inbox", "pipeline", "analytics", "trend", "health", "activity", "security"],
   content: ["quickActions", "pipeline", "inbox", "trend", "health", "analytics", "activity", "security"],
 };
 

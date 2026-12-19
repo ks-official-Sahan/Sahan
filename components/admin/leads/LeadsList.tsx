@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef } from "react";
 import type { InquiryRow as Inquiry } from "@/lib/data/inquiries";
 
 import { cn } from "@/lib/utils";
-import { badgeClass, buttonVariants, fieldClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeDangerClass, badgeWarningClass, buttonVariants, fieldClass, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { formatDateTime } from "@/lib/admin/format";
 
 // A neutral badge matches every other admin list (see users/sessions pages);
 // SPAM alone gets a destructive tint so it still stands out at a glance.
-const spamBadgeClass =
-  "inline-flex items-center rounded-full border border-destructive/40 bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive";
 
 interface LeadsListProps {
   inquiries: Inquiry[];
@@ -21,9 +21,19 @@ interface LeadsListProps {
   search?: string;
 }
 
+const STATUS_FILTERS = [
+  { value: "", label: "All" },
+  { value: "NEW", label: "New" },
+  { value: "CONTACTED", label: "Contacted" },
+  { value: "CLOSED", label: "Closed" },
+  { value: "SPAM", label: "Spam" },
+] as const;
+
 export function LeadsList({ inquiries, total, page, totalPages, status, search }: LeadsListProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const searchTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(searchTimer.current), []);
 
   const updateFilter = (key: string, value: string | undefined) => {
     const params = new URLSearchParams(searchParams);
@@ -45,26 +55,43 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
   return (
     <div className="space-y-4">
       {/* Filters */}
-      <div className="flex flex-wrap gap-2">
-        <select
-          value={status || ""}
-          onChange={(e) => updateFilter("status", e.target.value)}
-          className={cn(fieldClass, "w-auto")}
-        >
-          <option value="">All statuses</option>
-          <option value="NEW">New</option>
-          <option value="CONTACTED">Contacted</option>
-          <option value="CLOSED">Closed</option>
-          <option value="SPAM">Spam</option>
-        </select>
+      <div className="flex flex-wrap items-center gap-3">
+        {/* Five choices fit on screen, so they are shown, not hidden in a menu. */}
+        <div role="group" aria-label="Filter by status" className="no-scrollbar flex max-w-full gap-1 overflow-x-auto rounded-full border border-border bg-card p-1">
+          {STATUS_FILTERS.map((filter) => {
+            const current = (status || "") === filter.value;
+            return (
+              <button
+                key={filter.value}
+                type="button"
+                aria-pressed={current}
+                onClick={() => updateFilter("status", filter.value)}
+                className={cn(
+                  "h-9 shrink-0 rounded-full px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-11",
+                  current ? "bg-muted text-foreground ring-1 ring-inset ring-foreground/25" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                )}
+              >
+                {filter.label}
+              </button>
+            );
+          })}
+        </div>
 
         <input
-          type="text"
-          placeholder="Search..."
+          type="search"
+          aria-label="Search leads"
+          placeholder="Name, email or message"
           defaultValue={search}
+          // Filters as you type (300ms after the last key); Enter still works at once.
+          onChange={(e) => {
+            const value = e.target.value;
+            window.clearTimeout(searchTimer.current);
+            searchTimer.current = window.setTimeout(() => updateFilter("search", value.trim()), 300);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
-              updateFilter("search", (e.target as HTMLInputElement).value);
+              window.clearTimeout(searchTimer.current);
+              updateFilter("search", (e.target as HTMLInputElement).value.trim());
             }
           }}
           className={cn(fieldClass, "min-w-[12rem] flex-1")}
@@ -76,7 +103,31 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
       </div>
 
       {/* Table */}
-      <div className="overflow-x-auto rounded-lg border border-border">
+      {/* Under 640px a six-column table hides its last columns off screen; each
+          lead is a row that shows what triage needs: who, what, state, when. */}
+      <ul className="admin-cascade divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--admin-lift)] s640:hidden">
+        {inquiries.length === 0 ? (
+          <li className="px-4 py-8 text-center text-sm text-muted-foreground">No inquiries match these filters.</li>
+        ) : (
+          inquiries.map((inquiry) => (
+            <li key={inquiry.id}>
+              <Link href={`/admin/leads/${inquiry.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 transition-colors active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{inquiry.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {inquiry.topic || "General"} · {formatDateTime(inquiry.createdAt)}
+                  </span>
+                </span>
+                <span className={inquiry.status === "SPAM" ? badgeDangerClass : inquiry.status === "NEW" ? badgeWarningClass : badgeClass}>
+                  {STATUS_FILTERS.find((filter) => filter.value === inquiry.status)?.label ?? inquiry.status}
+                </span>
+              </Link>
+            </li>
+          ))
+        )}
+      </ul>
+
+      <div className={cn(tableFrameClass, "hidden s640:block")}>
         <table className={tableClass}>
           <thead className="border-b border-border bg-muted/40">
             <tr>
@@ -93,43 +144,46 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
                 Status
               </th>
               <th scope="col" className={thClass}>
-                Spam Score
+                Spam score
               </th>
               <th scope="col" className={thClass}>
                 Date
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody className="admin-cascade divide-y divide-border">
             {inquiries.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-3 py-8 text-center text-sm text-muted-foreground">
-                  No inquiries found
+                  No inquiries match these filters.
                 </td>
               </tr>
             ) : (
               inquiries.map((inquiry) => (
-                <tr key={inquiry.id} className="hover:bg-muted/40">
+                <tr key={inquiry.id} className="transition-colors duration-100 hover:bg-muted/60">
                   <td className={tdClass}>
-                    <Link href={`/admin/leads/${inquiry.id}`} className="font-medium text-primary hover:underline">
+                    <Link href={`/admin/leads/${inquiry.id}`} className={linkClass}>
                       {inquiry.name}
                     </Link>
                   </td>
-                  <td className={`${tdClass} text-muted-foreground`}>{inquiry.email}</td>
+                  <td className={`${tdClass} break-all text-muted-foreground`}>{inquiry.email}</td>
                   <td className={tdClass}>{inquiry.topic || "-"}</td>
                   <td className={tdClass}>
-                    <span className={inquiry.status === "SPAM" ? spamBadgeClass : badgeClass}>{inquiry.status}</span>
+                    <span className={inquiry.status === "SPAM" ? badgeDangerClass : inquiry.status === "NEW" ? badgeWarningClass : badgeClass}>
+                      {STATUS_FILTERS.find((filter) => filter.value === inquiry.status)?.label ?? inquiry.status}
+                    </span>
                   </td>
                   <td className={tdClass}>
-                    <div className="h-2 w-16 overflow-hidden rounded-full bg-muted">
-                      <div
-                        className="h-full rounded-full bg-destructive"
-                        style={{ width: `${Math.min(inquiry.spamScore, 100)}%` }}
-                      />
+                    {/* The number is the content; the bar only shows it at a glance. */}
+                    <div className="flex items-center gap-2">
+                      <span className="w-6 text-right text-xs tabular-nums text-muted-foreground">{inquiry.spamScore}</span>
+                      <div aria-hidden="true" className="h-1.5 w-12 overflow-hidden rounded-full bg-muted">
+                        <div className="h-full rounded-full bg-destructive" style={{ width: `${Math.min(inquiry.spamScore, 100)}%` }} />
+                      </div>
                     </div>
                   </td>
                   <td className={`${tdClass} text-xs text-muted-foreground`}>
-                    {inquiry.createdAt.toLocaleDateString()}
+                    {formatDateTime(inquiry.createdAt)}
                   </td>
                 </tr>
               ))
@@ -139,7 +193,7 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
       </div>
 
       {/* Pagination */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-sm text-muted-foreground">
           Showing {inquiries.length === 0 ? 0 : (page - 1) * 50 + 1} to {Math.min(page * 50, total)} of {total}{" "}
           inquiries
@@ -152,7 +206,7 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
           >
             Previous
           </button>
-          <span className="px-3 py-2 text-sm">
+          <span className="whitespace-nowrap px-1 py-2 text-sm tabular-nums">
             {page} of {totalPages}
           </span>
           <button

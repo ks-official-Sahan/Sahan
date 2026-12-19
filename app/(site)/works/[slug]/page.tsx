@@ -1,20 +1,27 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import ProjectPreview, { linkLabels, platformLabels, StatusBadge } from "@/components/works/ProjectPreview";
-import { Projects, teamOf } from "@/contents/projects";
+import CoastScene from "@/components/works/CoastScene";
+import LivePreview from "@/components/works/LivePreview";
+import ProjectLinks from "@/components/works/ProjectLinks";
+import ProjectPreview, { platformLabels, StatusBadge } from "@/components/works/ProjectPreview";
+import { Projects, previewLink, teamOf } from "@/contents/projects";
 import { Site, SiteMetadata } from "@/config/site";
 import { getProjects } from "@/lib/collections";
 import { pageMetadata } from "@/lib/metadata";
 import { isIndexableProject } from "@/lib/seo/copy";
 import { jsonLdHtml } from "@/lib/seo/json-ld";
 import { siteUrl } from "@/lib/site-url";
+import { cn } from "@/lib/utils";
 import type { Project } from "@/types/project";
 
 export async function generateStaticParams(): Promise<Array<{ slug: string }>> {
   const projects = await getProjects(Projects);
-  return projects.map((project) => ({ slug: project.slug }));
+  // Cache Components refuses an empty list, which an empty projects table
+  // (fresh database, e2e) would give. "_" matches no project, so it is a 404.
+  return projects.length > 0 ? projects.map((project) => ({ slug: project.slug })) : [{ slug: "_" }];
 }
 
 async function projectBySlug(slug: string): Promise<Project | undefined> {
@@ -40,7 +47,9 @@ export async function generateMetadata({
 
 export default async function ProjectPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const [project, origin] = await Promise.all([projectBySlug(slug), siteUrl()]);
+  const [projects, origin] = await Promise.all([getProjects(Projects), siteUrl()]);
+  const index = projects.findIndex((item) => item.slug === slug);
+  const project = projects[index];
   if (!project) notFound();
 
   const url = `${origin}/works/${project.slug}`;
@@ -56,9 +65,12 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
       description: project.description,
       url,
       dateCreated: project.year,
+      inLanguage: "en",
+      keywords: project.tech?.length ? project.tech.join(", ") : undefined,
       image: project.image ? `${origin}${project.image.src}` : undefined,
       author: {
         "@type": "Person",
+        "@id": SiteMetadata.personId,
         name: SiteMetadata.legalName,
         url: origin,
         jobTitle: Site.myRole,
@@ -78,77 +90,137 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
     },
   ];
 
+  const next = projects.length > 1 ? projects[(index + 1) % projects.length] : undefined;
+  const live = previewLink(project);
+  const facts: Array<[string, React.ReactNode]> = [
+    ["Role", project.role],
+    ["Team", project.organizationUrl ? <a href={project.organizationUrl} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">{teamOf(project)}<span className="sr-only"> (opens in a new tab)</span></a> : teamOf(project)],
+    ["Year", project.year],
+  ];
+  if (project.platforms?.length) facts.push(["Platforms", project.platforms.map((platform) => platformLabels[platform]).join(", ")]);
+
   return (
-    <article className="mx-auto w-full max-w-3xl px-5 py-16 font-medium s640:px-8">
+    <article className="mx-auto w-full max-w-5xl px-5 pb-16 pt-24 font-medium s640:px-8 s640:pt-16">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }} />
-      <p className="text-sm">
-        <Link href="/works" className="hover:underline">
-          Works
+      <nav aria-label="Breadcrumb" className="text-sm">
+        <Link href="/works" className="inline-flex items-center gap-1.5 opacity-70 hover:opacity-100">
+          <span aria-hidden>←</span> Works
         </Link>
-      </p>
-      <h1 className="mt-4 text-4xl font-semibold leading-tight tracking-[-0.03em]">{project.title}</h1>
-      <p className="mt-3 text-lg opacity-80">{project.tagline}</p>
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        <StatusBadge status={project.status} />
-        <span className="text-sm opacity-70">
-          {teamOf(project)} · {project.year}
-        </span>
+      </nav>
+
+      <header className="mt-6 max-w-3xl">
+        <div className="flex flex-wrap items-center gap-3">
+          <StatusBadge status={project.status} />
+          <span className="text-sm opacity-70">
+            {teamOf(project)} · {project.year}
+          </span>
+        </div>
+        <h1 className="mt-4 text-balance text-[length:clamp(2.25rem,1.6rem+2.6vw,3.5rem)] font-semibold leading-[1.05] tracking-[-0.035em]">
+          {project.title}
+        </h1>
+        <p className="mt-4 text-pretty text-lg opacity-80 s640:text-xl">{project.tagline}</p>
+        <ProjectLinks project={project} className="mt-8" />
+      </header>
+
+      <ProjectPreview
+        project={project}
+        priority
+        className="mt-10 rounded-[24px] border border-bBORDERFADE"
+        sizes="(min-width: 1024px) 1024px, 100vw"
+      />
+
+      <div className="mt-12 grid gap-10 s768:grid-cols-[minmax(0,1fr)_16rem] s768:gap-16">
+        <div className="max-w-[65ch]">
+          <h2 className="sr-only">About the project</h2>
+          <p className="text-pretty text-lg leading-relaxed">{project.description}</p>
+          <p className="mt-5 leading-relaxed opacity-80">
+            {SiteMetadata.legalName} {building ? "is building" : "built"} {project.title} in {project.year} as {roleLine}.
+          </p>
+        </div>
+
+        <aside aria-label="Project facts" className="s768:border-l s768:border-bBORDERFADE s768:pl-8">
+          <dl className="grid gap-5">
+            {facts.map(([term, value]) => (
+              <div key={term}>
+                <dt className="text-xs font-semibold uppercase tracking-wide opacity-60">{term}</dt>
+                <dd className="mt-1 text-[15px]">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {project.tech && project.tech.length > 0 && (
+            <div className="mt-6">
+              <h2 className="text-xs font-semibold uppercase tracking-wide opacity-60">Stack</h2>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {project.tech.map((name) => (
+                  <li key={name} className="rounded-full border border-bBORDERFADE bg-bCHIP px-3 py-1 text-sm">
+                    {name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </aside>
       </div>
 
-      <ProjectPreview project={project} priority className="mt-8 rounded-[20px] border border-bBORDERFADE" sizes="(min-width: 768px) 768px, 100vw" />
+      {/* The one project with a live piece of its own front end to show. */}
+      {project.slug === "lakeview-villa-tangalle" && (
+        <figure className="mt-16">
+          <div aria-hidden className="coast-scene aspect-[16/9] rounded-[24px] border border-bBORDERFADE">
+            <CoastScene />
+          </div>
+          <figcaption className="mt-3 max-w-[65ch] text-sm opacity-70">
+            Live from the villa site&apos;s hero: the bay at Tangalle seen from above. A WebGL2 shader runs three swell trains in over a
+            sandbar, breaking into foam and running up wet sand, so no two sets arrive alike.
+          </figcaption>
+        </figure>
+      )}
 
-      <p className="mt-8 text-base leading-relaxed">
-        {SiteMetadata.legalName} {building ? "is building" : "built"} {project.title} in {project.year} as {roleLine}.
-      </p>
-      <p className="mt-4 text-base leading-relaxed opacity-80">{project.description}</p>
+      {live && <LivePreview url={live.url} title={project.title} />}
 
-      {project.tech && project.tech.length > 0 && (
-        <section className="mt-8">
-          <h2 className="text-sm font-semibold uppercase tracking-wide opacity-70">Stack</h2>
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {project.tech.map((name) => (
-              <li key={name} className="rounded-full border border-bBORDERFADE bg-bCHIP px-3 py-1 text-sm">
-                {name}
-              </li>
-            ))}
+      {project.gallery && project.gallery.length > 0 && (
+        <section aria-labelledby="gallery-title" className="mt-16">
+          <h2 id="gallery-title" className="text-2xl font-semibold tracking-[-0.02em]">
+            Screens
+          </h2>
+          {/* Phone screenshots (fit "contain") sit in narrow portrait tiles; wide screenshots span two columns. */}
+          <ul className="mt-6 grid grid-cols-2 gap-4 s640:grid-cols-3 lg:grid-cols-4">
+            {project.gallery.map((image) => {
+              const phone = image.fit === "contain";
+              return (
+                <li
+                  key={image.src}
+                  className={cn(
+                    "relative overflow-hidden rounded-[20px] border border-bBORDERFADE bg-bFCARD",
+                    phone ? "aspect-[828/1792]" : "col-span-2 aspect-[16/10]"
+                  )}
+                  style={image.background ? { backgroundColor: image.background } : undefined}
+                >
+                  <Image
+                    src={image.src}
+                    alt={image.alt}
+                    fill
+                    sizes={phone ? "(min-width: 768px) 240px, 50vw" : "(min-width: 768px) 500px, 100vw"}
+                    className={cn("photo", phone ? "object-contain" : "object-cover")}
+                    style={phone ? undefined : { objectPosition: image.position }}
+                  />
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
 
-      {project.platforms && project.platforms.length > 0 && (
-        <section className="mt-8">
-          <h2 className="text-sm font-semibold uppercase tracking-wide opacity-70">Platforms</h2>
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {project.platforms.map((platform) => (
-              <li key={platform} className="rounded-full border border-bBORDERFADE bg-bCHIP px-3 py-1 text-sm">
-                {platformLabels[platform]}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {project.links && project.links.length > 0 && (
-        <section className="mt-8">
-          <h2 className="text-sm font-semibold uppercase tracking-wide opacity-70">Open it</h2>
-          <ul className="mt-3 flex flex-col gap-2">
-            {project.links.map((item) => (
-              <li key={item.url}>
-                <a href={item.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                  {item.label || linkLabels[item.kind]}
-                  <span className="sr-only"> (opens in a new tab)</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <p className="mt-10 text-sm">
-        <Link href="/works" className="hover:underline">
+      <footer className="mt-20 flex flex-wrap items-center justify-between gap-4 border-t border-bBORDERFADE pt-8">
+        <Link href="/works" className="btn btn-quiet">
           All projects
         </Link>
-      </p>
+        {next && next.slug !== project.slug && (
+          <Link href={`/works/${next.slug}`} className="btn btn-quiet arrow-nudge">
+            Next: {next.title}
+            <span aria-hidden className="arrow-nudge-icon">→</span>
+          </Link>
+        )}
+      </footer>
     </article>
   );
 }

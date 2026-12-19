@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import bcrypt from "bcryptjs";
-
+import { verifyPassword } from "../auth/password";
 import { PERMISSIONS, RBAC_SEED_VERSION, type Permission } from "../auth/permissions";
 import { runSeed, seedOwner, seedRolePermissions, type SeedDb } from "./seed";
 
@@ -90,7 +89,7 @@ test("seedOwner creates a DEVELOPER with a hashed temporary password", async () 
   assert.equal(owner.mustChangePassword, true);
   assert.equal(owner.name, "Owner");
   assert.notEqual(owner.passwordHash, OWNER_ENV.ADMIN_PASSWORD);
-  assert.equal(await bcrypt.compare(OWNER_ENV.ADMIN_PASSWORD, owner.passwordHash), true);
+  assert.equal(await verifyPassword(OWNER_ENV.ADMIN_PASSWORD, owner.passwordHash), true);
 });
 
 test("seedOwner is idempotent and never overwrites an existing password", async () => {
@@ -206,6 +205,27 @@ test("a permission split out of another goes to every role that held the source"
   assert.deepEqual(holders, ["MANAGER", "SUPPORT"]);
   assert.equal(result.inserted, 2, "only the split, never the other MANAGER defaults again");
   assert.equal((await seedRolePermissions(db, upToSplit)).inserted, 0);
+});
+
+test("version 5 gives the four system pages to exactly the roles that held manageSettings", async () => {
+  const { db, grants, settings } = fakeDb();
+  // A version 4 database: a custom role was given manageSettings, MANAGER and EDITOR were not.
+  settings.set("rbac.seedVersion", { version: 4 });
+  grants.push(
+    { role: "OPS", permission: "manageSettings" },
+    { role: "MANAGER", permission: "viewBlog" },
+    { role: "EDITOR", permission: "viewBlog" }
+  );
+
+  // The real catalogue, so this fails if a split permission is missing from
+  // PERMISSION_ADDED_IN or PERMISSION_SPLIT_FROM, or is in MANAGER's defaults.
+  const result = await seedRolePermissions(db);
+  const split = ["manageApiClients", "manageBackups", "manageWebhooks", "viewEmails"];
+  const holdersOf = (permission: string) => grants.filter((grant) => grant.permission === permission).map((grant) => grant.role);
+  for (const permission of split) assert.deepEqual(holdersOf(permission), ["OPS"], permission);
+  assert.equal(result.inserted, split.length, "nobody gains a page they could not open before");
+  assert.deepEqual(settings.get("rbac.seedVersion"), { version: RBAC_SEED_VERSION });
+  assert.equal((await seedRolePermissions(db)).inserted, 0, "a second run changes nothing");
 });
 
 test("seeded permissions are always real catalogue keys", async () => {

@@ -9,7 +9,7 @@ import type { PageContent } from "@/lib/cms/registry";
 import { teamOf } from "@/contents/projects";
 import type { Project } from "@/types/project";
 import type { SkillCategory } from "@/types/skills";
-import React, { ReactNode, Suspense } from "react";
+import React, { ReactNode } from "react";
 
 interface WorksPageViewProps {
   content: PageContent<"works">;
@@ -80,9 +80,7 @@ export default function WorksPageView({ content, projects, finalCta, skillGroups
         </HeroBackdrop>
       </section>
 
-      <Suspense fallback={<div className="h-24" />}>
-        <WorksExplorer content={content} projects={projects} />
-      </Suspense>
+      <WorksExplorer content={content} projects={projects} />
       <WorksBehind content={content} skillGroups={skillGroups} />
       {finalCta}
     </div>

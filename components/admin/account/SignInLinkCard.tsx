@@ -2,7 +2,7 @@ import ActionForm, { SubmitButton } from "@/components/admin/ui/ActionForm";
 import CopyField from "@/components/admin/ui/CopyField";
 import { cardClass } from "@/components/admin/ui/styles";
 import { formatDateTime } from "@/lib/admin/format";
-import { sendMySignInLink } from "@/lib/actions/account";
+import { noteMySignInLinkCopied, sendMySignInLink } from "@/lib/actions/account";
 import { signInLink } from "@/lib/auth/links";
 
 /**
@@ -16,7 +16,7 @@ export default async function SignInLinkCard({ audience }: { audience: "self" | 
 
   return (
     <section className={cardClass} aria-labelledby="sign-in-link-heading">
-      <h2 id="sign-in-link-heading" className="text-base font-medium">
+      <h2 id="sign-in-link-heading" className="text-base font-semibold">
         Sign-in link
       </h2>
       <p className="mb-4 mt-1 text-sm text-muted-foreground">
@@ -24,11 +24,13 @@ export default async function SignInLinkCard({ audience }: { audience: "self" | 
           ? "Opens the sign-in page on a new device or browser. Copy it, or email it to yourself."
           : "Copy a link for a teammate, or open that person and email it to them."}{" "}
         It does not sign anyone in: a password (and MFA, when on) is still needed.
+        {audience === "self" ? " A new one is emailed to you before it expires while you keep signing in." : null}
       </p>
       <CopyField
         value={link.url}
         label="Sign-in link"
         hint={`Works until ${formatDateTime(link.expiresAt)}. Every link stops working when the unlock secret is rotated.`}
+        onCopied={audience === "self" ? noteMySignInLinkCopied.bind(null, link.url) : undefined}
       />
       {audience === "self" ? (
         <ActionForm action={sendMySignInLink} className="mt-4">

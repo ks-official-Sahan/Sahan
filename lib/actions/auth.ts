@@ -1,9 +1,10 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { auditSafe } from "@/lib/admin/audit";
+import { KNOWN_BROWSER_COOKIE, knownBrowserCookieOptions } from "@/lib/admin/login-unlock";
 import { retryMessage } from "@/lib/admin/rate-limited";
 import { hasValidUnlock } from "@/lib/admin/unlock-request";
 import { getOptionalUser } from "@/lib/auth/dal";
@@ -28,6 +29,8 @@ import { revokeSession } from "@/lib/auth/session-store";
 import { limit } from "@/lib/cache/ratelimit";
 import { repos } from "@/lib/data";
 import { clientIp } from "@/lib/security/ip";
+import { TURNSTILE_FIELD, TURNSTILE_SIGN_IN_ACTION } from "@/lib/security/turnstile";
+import { checkTurnstile, turnstileEnabled } from "@/lib/security/turnstile-check";
 import type { AuthenticationResponseJSON } from "@sahan-sac/auth-kit/webauthn";
 
 // Sign-in and sign-out as Server Functions. They stay POST requests to the
@@ -59,6 +62,7 @@ export interface SignInState {
 }
 
 const GENERIC = "The email or password is not correct.";
+const CHECK_FAILED = "Finish the security check, then sign in again.";
 const MESSAGES: Record<string, string> = {
   limited: "Too many attempts. Wait a while and try again.",
 };
@@ -113,6 +117,12 @@ export async function startSignIn(_previous: SignInState, formData: FormData): P
   const email = formData.get("email");
   const password = formData.get("password");
   const target = safeCallbackUrl(formData.get("callbackUrl"));
+
+  // Before the unlock check: the verdict depends only on the token, so its
+  // distinct message reveals nothing about who holds the unlock cookie.
+  if (turnstileEnabled() && !(await checkTurnstile(formData.get(TURNSTILE_FIELD), TURNSTILE_SIGN_IN_ACTION)).ok) {
+    return stamp({ error: CHECK_FAILED });
+  }
 
   // Same answer as a wrong password, so this cannot be used to probe the unlock.
   if (!(await hasValidUnlock())) return stamp({ error: GENERIC });
@@ -284,5 +294,7 @@ export async function signOutAction(): Promise<void> {
       entityId: user.sid,
     });
   }
+  // A deliberate sign-out hides the login page from this browser again.
+  (await cookies()).set(KNOWN_BROWSER_COOKIE, "", { ...knownBrowserCookieOptions(process.env.NODE_ENV === "production"), maxAge: 0 });
   await signOutAndRedirect("/");
 }

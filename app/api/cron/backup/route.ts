@@ -19,3 +19,6 @@ export async function GET(request: Request) {
   const { error: _error, ...counts } = status;
   return Response.json(counts, { status: status.ok ? 200 : 500 });
 }
+
+// QStash schedules call with POST by default (scripts/qstash-schedules.mts).
+export const POST = GET;

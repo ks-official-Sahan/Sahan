@@ -77,6 +77,25 @@ at most 90) and cannot be revoked one by one: rotating
 `ADMIN_LOGIN_UNLOCK_SECRET` (or `AUTH_SECRET`) ends every link at once.
 The new-inquiry email's "Open in the admin" button is a sign-in link too.
 
+A browser that was signed in during the last 30 days is a known browser: when
+its session expires or is ended, it sees the login page with a notice saying
+so, not the 404. Signing out by hand removes that, and so does rotating
+`ADMIN_LOGIN_UNLOCK_SECRET`. Any other browser still gets the 404.
+
+**Automatic renewal.** Each account's last link time (`users.signInLinkSentAt`)
+is set when an admin emails it a link, when its owner emails or copies their
+own link on Account, and on account creation. The daily
+`/api/cron/sign-in-links` job (also **Settings → Renew sign-in links**)
+emails a fresh link once the last one is 3 days from expiry, to enabled
+accounts that signed in (or, never signed in, were created) within 60 days;
+dormant accounts get nothing until someone sends one by hand. At most 50
+emails per run, oldest link first; each account is claimed before its email
+goes out, so a retried or overlapping run never sends twice, and a failed
+send is retried the next day. Renewals have no CC copy and are audited as
+`auth.sign_in_link.renewed`. Off while the hidden-login gate is off. A link
+copied from **Users → Sign-in link** is not tied to anyone, so it does not
+reset a teammate's clock.
+
 Emailed and copied account links are short as well: `/a/<token>` for
 invitations and password resets, `/e/<token>` for email-change
 confirmations. Each redirects to its page (`/admin/set-password`,
@@ -103,8 +122,18 @@ a password for someone else.
 sign-in links, the new-inquiry button) uses the first domain in `SITE_URLS`
 that answers `/api/health` as this app; if none does yet (for example a
 deployment from before the route existed), the first that answers at all;
-otherwise the first listed. Unset, the list is `SITE_URL`, then
-`https://sahansachintha.com`, then `https://sahansachintha.vercel.app`. The
+otherwise the first listed. The list is `SITE_URLS`, then `SITE_URL`, then
+the site's own domains (`DEFAULT_SITE_URLS` in `lib/site/active-url.ts`):
+`sahansachintha.com`, `sahansac.vercel.app`, `sahansachintha.vercel.app`,
+`sahans.vercel.app`. Canonicals, the sitemap and robots.txt use the same
+active domain. In production, any other domain attached to the Vercel
+project gets a `308` redirect (path and query kept, cached for an hour) to
+the active one; only `GET`/`HEAD` pages, never `/api/*`. To add a domain
+(for example `sahansac.com` once bought and attached), set
+`SITE_URLS=https://sahansachintha.com,https://sahansac.com`: `SITE_URLS`
+goes in front of the defaults, so name the primary first.
+Never list a domain you do not own: every listed domain is trusted for
+sign-in, passkeys and Turnstile. The
 answer is cached for five minutes (one minute when no domain is healthy) in
 Redis, so one probe serves every instance. The request's own Host header is
 never used.
@@ -120,8 +149,8 @@ strong factors. With one of them, signing in asks for it after the password:
 - **Authenticator app:** a 6-digit code (TOTP). Scan the QR code, then
   confirm with a code. Each code works once.
 - **Passkey:** fingerprint, face, device PIN or a security key. Passkeys work
-  on every site domain in `SITE_URLS` (else `SITE_URL` and the defaults:
-  `sahansachintha.com`, with `www.`, and `sahansachintha.vercel.app`), and on
+  on every site domain (`SITE_URLS`, `SITE_URL` and the defaults above;
+  `sahansachintha.com` also with `www.`), and on
   `http://localhost:3000`/`3001` in development. Never on Vercel preview
   domains. A passkey works only on the domain where it was added, so add one
   on each domain: then, when the primary domain is down, you sign in with a
@@ -228,6 +257,24 @@ After deploying this release run the database upgrade and then
 `pnpm db:seed`, which adds the SUPER_ADMIN row and gives
 `manageChatbotTraining` to every role that held `manageChatbot`.
 
+Four system pages have their own permission since seed version 5, each split
+out of `manageSettings`: `viewEmails` (Emails and the Brevo diagnostics),
+`manageWebhooks`, `manageApiClients` and `manageBackups`. `manageSettings`
+now covers Settings alone. Developers and super admins hold all four in code.
+Any other role that held `manageSettings` gets the four when `pnpm db:seed`
+runs, and cannot open those pages until it has. MANAGER does not get them by
+default.
+
+## Vulnerability reports (security.txt)
+
+`/.well-known/security.txt` (RFC 9116, `app/.well-known/security.txt/route.ts`)
+tells a researcher where to report a problem. It points at the public contact
+page, so no private address is published, and its `Expires` date renews itself
+(always at least 150 days ahead). It stays reachable in maintenance mode. `/security.txt`
+serves the same file for scanners that only check the top-level path. A
+security.txt managed in a CDN or DNS dashboard for the same domain would be
+served instead of this one.
+
 ## Dashboard and site analytics
 
 The dashboard is planned per viewer (`lib/admin/dashboard-plan.ts`).
@@ -296,6 +343,14 @@ rotated independently, at different costs:
 - `INTERNAL_SIGNING_SECRET`: used for internal HMACs (e.g. the contact form's
   IP hash). Rotating it just means IP hashes from before the rotation no
   longer match hashes computed after — low-stakes, rotate whenever.
+- `TURNSTILE_SECRET`: rotate in the Cloudflare dashboard (Turnstile > widget >
+  Settings), then update Vercel. Until both match, `/api/contact` rejects
+  every submission (fails closed, visitors fall back to email/WhatsApp) and
+  admin sign-in and password reset reject every attempt. If that locks you
+  out, remove `TURNSTILE_SECRET` from Vercel and redeploy: unset, the admin
+  forms skip the check. `TURNSTILE_HOSTNAMES` (default: the hostnames of
+  `SITE_URLS`) must list every hostname the forms are served on, production
+  only, never localhost.
 
 General rule: every secret is read once from `env` at the route/action
 boundary and passed as an explicit parameter into the function that uses it
@@ -325,10 +380,9 @@ with access leaves:
 Set every `.env.example` variable marked `(admin)` in the Vercel project's
 Environment Variables, scoped to Production (and Preview if you want a
 working admin panel on preview deployments — set `ADMIN_ALLOWED_ORIGINS` to
-include the preview domain pattern if so). `vercel.json` already declares the
-daily cron schedules for `/api/cron/{blog-publish,session-cleanup,audit-prune}`;
-Vercel calls them with `Authorization: Bearer ${CRON_SECRET}` automatically
-once the env var is set — nothing else to configure.
+include the preview domain pattern if so). Scheduled jobs run on Upstash
+QStash, not Vercel Cron (see "Schedule the run" below): `vercel.json` has no
+`crons`, so nothing runs twice.
 
 If you're behind Vercel, `clientIp()` reads Vercel's own forwarded-IP header
 and needs no extra configuration. Behind any other reverse proxy (a
@@ -376,6 +430,100 @@ which the browser only accepts over HTTPS, for the exact host, on `Path=/`.
 The first deploy that ships this signs every admin out once, and the unlock
 cookie has to be earned again through the unlock link. Nothing else changes;
 local development keeps the plain names because it runs on plain HTTP.
+
+## Uptime monitoring
+
+Products and their Monitors live at `/admin/monitoring`. A Monitor checks a
+web address (HTTP), a host's TCP port, a DNS record, the latest Vercel
+production deploy, or the latest GitHub Actions run. Two failed checks in a
+row mark it DOWN and open an Incident; the next passing check closes it. Each
+change sends one email to `RESEND_RECIPIENT_EMAILS`.
+
+At most 40 Monitors can be enabled at once: a run checks 8 at a time, each up
+to 10 seconds, inside a 60-second route. Alert emails of one run are sent
+four at a time and share an 8-second budget; one that fails or runs out of
+time is logged and does not hold up the others.
+
+- **TCP is a connect test, not a ping.** Serverless hosting cannot send ICMP,
+  so a TCP Monitor reports whether the port accepts a connection.
+- **Tokens.** `VERCEL_API_TOKEN` and `GITHUB_MONITOR_TOKEN` are read from the
+  server environment only. They are never stored in the database or shown in
+  the admin. Without them, Vercel and GitHub Actions Monitors report
+  "token is not set".
+- **Private targets are refused.** HTTP and TCP Monitors resolve the host
+  first and refuse loopback, private, link-local and metadata addresses.
+
+### Schedule the run (Upstash QStash)
+
+Every `/api/cron/*` route (monitors every 5 minutes; blog-publish,
+session-cleanup, audit-prune, sign-in-links, backup and link-health daily from
+02:00 UTC)
+is triggered by an Upstash QStash schedule, by `GET` or `POST`, with
+`Authorization: Bearer <CRON_SECRET>` forwarded. Schedules sync themselves: with
+`QSTASH_TOKEN` set on Vercel (Production), every production build ends by
+running `scripts/qstash-schedules.mjs`, which upserts the seven schedules under
+fixed ids (`sahan-*`) and deletes any other schedule aimed at this site's
+`/api/cron/*` (a hand-made one, or a job dropped from the list). A rotated
+`CRON_SECRET` reaches QStash on the next deploy. A sync failure only warns;
+the build still ships and the previous schedules keep running. To sync
+without deploying: `QSTASH_TOKEN=<token> pnpm qstash:schedules`.
+
+Destination is the first host, among `SITE_URLS`, Vercel's
+`VERCEL_PROJECT_PRODUCTION_URL` and the default domains, whose
+`/api/cron/monitors` answers 401 itself (live, https, no redirect). It is
+chosen once per deploy, so redeploy after a domain change. `QSTASH_URL` picks a regional
+endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 7 of 10
+schedules, about 294 of 1,000 messages a day.
+
+A run that finds another run in progress answers `200 {"skipped": true}`, so
+QStash does not retry it. Old data is pruned by the daily housekeeping cron:
+Checks older than 30 days and closed Incidents older than 90 days.
+
+Seed the first Products once with `pnpm db:seed-monitoring`. It writes only
+while no Product exists.
+
+## Project links and the works list
+
+- **Link checks.** `/api/cron/link-health` runs daily at 02:25 UTC. It checks
+  every published project's links, a few at a time, through the same
+  SSRF-guarded HTTP check as the Monitors. A link counts as down only when it
+  is unreachable or answers 5xx, 404 or 410; a 403 or a bot wall counts as up.
+  Results are stored per project in `linkHealth`, and the cache is cleared
+  only when a result changed. A down link shows as "unreachable right now"
+  instead of a button. If the main website is down and a `mirror` link is up,
+  the mirror becomes the main button.
+- **Live preview.** The same check records whether each site may be shown
+  in an iframe here (no `X-Frame-Options`, and a `frame-ancestors` list that
+  names one of this site's domains). Project pages offer a click-to-load,
+  sandboxed "Live preview" only for those sites. To enable it for a site you
+  control, drop `X-Frame-Options` and send
+  `Content-Security-Policy: frame-ancestors 'self' https://sahansachintha.com https://sahansachintha.vercel.app`
+  (name exact domains, not `*.vercel.app`, which would let any Vercel site frame it);
+  the preview appears after the next daily check.
+- **Order.** The works list follows each project's sort order. Change it with
+  the up and down arrows at `/admin/works/projects`.
+- **Sync from `contents/projects.ts`.** `pnpm db:sync-projects` copies the
+  file's projects into the database by slug: it updates existing rows, adds
+  new ones, sets the order to the file's order and moves admin-only projects
+  after them. New projects are published; existing rows keep their published
+  and featured flags. It
+  writes to the database in `DATABASE_URL`, so run it deliberately, once per
+  content change, after the deploy that adds the matching images.
+
+## API clients and the GitHub feed
+
+`/admin/api-clients` (needs `manageApiClients`) holds the keys your other sites use to read `/api/github/v1`. Create a client, copy its key id and secret into the calling site's server environment, and revoke it when that site no longer needs it. The secret is shown once; "Rotate secret" makes a new one and the old one stops working at once.
+
+Each client has its own page (**Usage and history**): its key id, requests
+today, in the last 7 days and in the last 30, split into answered, rate
+limited and failed, a per-day table, and what was done to the client (created,
+secret rotated) from the audit log. Requests are counted per UTC day in
+`api_client_usage`; answers are never stored. A request with a wrong signature
+is refused before it is tied to a client, so it is not counted.
+
+The same page chooses what the feed shows: a feature position for each repo, which repos to hide, which private repos to show (by name, never with a link), and whether public and private activity appear. Private activity always shows as "a private repository".
+
+Private repos, private activity and the contribution calendar need `GITHUB_TOKEN` in Vercel: a classic token of your GitHub account with `repo` scope. That scope can also write, so keep it secret; the site only reads with it. Without it the feed is public data only. The signing recipe for the calling site is in `docs/headless-api.md`.
 
 ## Break-glass for Redis
 
@@ -468,20 +616,81 @@ status. Open a row for the providers tried and the webhook events. Open
 invitations on **Users** show their email status too. History older than 90
 days is pruned by the daily housekeeping cron.
 
-Statuses move past *Sent* only with webhooks:
+### Delivery status webhooks
 
-1. **Resend:** Webhooks → Add endpoint →
-   `https://<site>/api/webhooks/email/resend`, events `email.*`. Copy the
-   signing secret into `RESEND_WEBHOOK_SECRET`.
-2. **Brevo:** Transactional → Settings → Webhooks (or `POST /v3/webhooks`
-   with `type: "transactional"`) → URL `https://<site>/api/webhooks/email/brevo`,
-   authentication **Bearer** with a random token (`openssl rand -hex 32`).
-   Put the same token in `BREVO_WEBHOOK_TOKEN`. One webhook covers mail sent
-   through both the Brevo API and Brevo SMTP.
+A send is recorded as **Sent** when a provider accepts it. Everything after
+that (delivered, delayed, opened, clicked, bounced, complained, blocked,
+unsubscribed) is told to the site by the provider, through a webhook. Without
+one, a status stays at Sent. Use the site's own domain, the one that answers
+without a redirect, for `<site>`.
+
+**Resend**
+
+1. Resend dashboard → **Webhooks** → **Add Webhook**.
+2. Endpoint URL: `https://<site>/api/webhooks/email/resend`.
+3. Events: `email.sent`, `email.delivered`, `email.delivery_delayed`,
+   `email.bounced`, `email.complained`, `email.opened`, `email.clicked`,
+   `email.failed`, `email.suppressed`, `email.scheduled`. Leave out
+   `email.received` and the `domain.*` and `contact.*` events.
+4. Save, open the webhook, copy its **signing secret** (`whsec_…`) into
+   `RESEND_WEBHOOK_SECRET`, and redeploy.
+5. Opened and clicked only arrive when tracking is on for the sending domain.
+   It is off by default: **Domains** → the domain → **Configuration** →
+   *Enable tracking metrics*, which also needs a tracking subdomain added and
+   verified.
+
+**Brevo**
+
+1. Make a token: `openssl rand -hex 32`. Put it in `BREVO_WEBHOOK_TOKEN` and
+   redeploy first, so the endpoint exists when Brevo tests it.
+2. Brevo → **Transactional** → **Settings** → **Webhooks** → add a webhook.
+   Choose an **outbound** webhook (Brevo calls the site). Not inbound (that
+   parses mail sent to you), and not an automation step.
+3. Name: anything, for example `Site delivery status`.
+4. Endpoint: `https://<site>/api/webhooks/email/brevo`.
+5. Authentication method: **Bearer token** (also shown as *Token*), value the
+   token from step 1. Brevo then sends `Authorization: Bearer <token>`, which
+   is what the route checks. If only custom headers are offered, add the
+   header `Authorization` with the value `Bearer <token>`.
+6. Object: **Email**. Event category: **Transactional** (not Marketing).
+7. Events: *Sent*, *Delivered*, *Opened*, *First opening*, *Clicked*,
+   *Soft bounce*, *Hard bounce*, *Invalid email*, *Deferred*, *Complaint*
+   (spam), *Unsubscribed*, *Blocked*, *Error*.
+8. Opened and clicked need tracking turned on in Brevo.
+
+One Brevo webhook covers the Brevo API and Brevo SMTP. Mail sent through
+Brevo SMTP is matched by its own Message-ID, which Brevo keeps and reports
+back. Through the API the same call is
+`POST https://api.brevo.com/v3/webhooks` with `type: "transactional"`,
+`channel: "email"` and `auth: { "type": "bearer", "token": "<token>" }`.
+
+To check either one: the provider's own "send test" should get HTTP 200 and
+`{"received": …}`. 404 means the variable is not set in that deployment, 401
+means the secret or token does not match.
 
 Without the secret or token, the route answers 404. Both routes are exempt
 from the origin check and maintenance mode because they authenticate the
 caller themselves.
+
+**Sender name, recipients and replies** are the same whichever provider
+sends. `RESEND_SENDER_NAME` names the Brevo API and SMTP senders too (unless
+`BREVO_SENDER_NAME` is set). Contact notifications go to
+`RESEND_RECIPIENT_EMAILS` with `RESEND_CC_EMAILS` and `RESEND_BCC_EMAILS`.
+Every mail answers to the first `RESEND_RECIPIENT_EMAILS` address
+(`lib/email/reply-to.ts`), except the contact notification, which answers to
+the person who wrote.
+
+**Providers tried** on a row shows each provider's own error code, with a
+line on what to do for the common ones:
+
+- `brevo_ip_not_authorised`: the key is valid, but Brevo's **Authorised IPs**
+  restriction (Brevo → Security) blocks this server. A serverless host has no
+  fixed address, so turn the restriction off for the API key. Brevo SMTP is
+  not affected, which is why mail still arrives through it.
+- `brevo_unauthorized`: the key is wrong or revoked (or the same IP block on
+  rows recorded before the code above existed).
+- `resend_domain_not_verified`, `resend_validation_error`: the sender in
+  `RESEND_SENDER_EMAIL` is on a domain that is not verified in Resend.
 
 ## Media storage accounts
 

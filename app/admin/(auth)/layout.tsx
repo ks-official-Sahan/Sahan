@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 
+import DotField from "@/components/admin/auth/DotField";
+import BrandMark from "@/components/admin/shell/BrandMark";
+
 // Frame of the pre-login pages: no navigation and no site chrome. `admin-root`
 // gives the page the admin scrollbars and background (app/admin/admin.css).
 //
@@ -17,8 +20,14 @@ export default function AuthLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <div className="admin-root flex min-h-dvh items-center justify-center bg-background px-4 py-10 text-foreground">
-      <main id="admin-main" className="w-full max-w-sm">
+    <div className="admin-root admin-dots relative flex min-h-dvh flex-col items-center justify-center gap-8 bg-background px-4 py-10 text-foreground">
+      <DotField />
+      <p className="relative flex items-center gap-2.5 text-lg font-bold tracking-tight">
+        <BrandMark />
+        Sahan
+        <span className="font-medium text-muted-foreground">Admin</span>
+      </p>
+      <main id="admin-main" className="relative w-full max-w-[26rem]">
         {children}
       </main>
     </div>

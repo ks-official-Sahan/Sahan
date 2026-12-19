@@ -171,6 +171,9 @@ describe("isMaintenanceExempt (proxy decision helper)", () => {
   test("the health route is exempt, so the domain probe sees the site as up", () => {
     assert.equal(isMaintenanceExempt("/api/health", false), true);
     assert.equal(isMaintenanceExempt("/api/healthz", false), false);
+    assert.equal(isMaintenanceExempt("/.well-known/security.txt", false), true);
+    assert.equal(isMaintenanceExempt("/security.txt", false), true);
+    assert.equal(isMaintenanceExempt("/.well-known/api-catalog", false), false);
   });
 
   test("a public path is exempt only with a valid bypass cookie", () => {

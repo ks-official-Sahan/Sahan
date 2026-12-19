@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-18T00:00:00Z",
+  "title": "Design System: Sahan Admin",
+  "extensions": {
+    "colorMeta": {
+      "background": { "role": "neutral", "displayName": "Ink Ground", "canonical": "hsl(165 14% 6.5%)", "lightCanonical": "hsl(150 16% 96.5%)", "source": "app/admin/admin.css" },
+      "foreground": { "role": "neutral", "displayName": "Ink Text", "canonical": "hsl(150 12% 88%)", "lightCanonical": "hsl(165 22% 10%)", "source": "app/admin/admin.css" },
+      "card": { "role": "neutral", "displayName": "Plane Card", "canonical": "hsl(165 11% 9.5%)", "lightCanonical": "hsl(0 0% 100%)", "source": "app/admin/admin.css" },
+      "popover": { "role": "neutral", "displayName": "Popover Plane", "canonical": "hsl(165 10% 12%)", "lightCanonical": "hsl(0 0% 100%)", "source": "app/admin/admin.css" },
+      "primary": { "role": "primary", "displayName": "Electric Violet", "canonical": "hsl(250 100% 82%)", "lightCanonical": "hsl(252 86% 58%)", "source": "app/admin/admin.css" },
+      "primary-foreground": { "role": "primary", "displayName": "Violet Ink", "canonical": "hsl(252 60% 12%)", "lightCanonical": "hsl(0 0% 100%)", "source": "app/admin/admin.css" },
+      "muted": { "role": "neutral", "displayName": "Muted Fill", "canonical": "hsl(165 9% 14.5%)", "lightCanonical": "hsl(150 12% 93%)", "source": "app/admin/admin.css" },
+      "muted-foreground": { "role": "neutral", "displayName": "Secondary Text", "canonical": "hsl(160 7% 66%)", "lightCanonical": "hsl(165 8% 36%)", "source": "app/admin/admin.css" },
+      "border": { "role": "neutral", "displayName": "Edge", "canonical": "hsl(165 8% 18%)", "lightCanonical": "hsl(150 10% 86%)", "source": "app/admin/admin.css" },
+      "input": { "role": "neutral", "displayName": "Control Edge", "canonical": "hsl(165 7% 40%)", "lightCanonical": "hsl(160 6% 52%)", "source": "app/admin/admin.css" },
+      "ring": { "role": "primary", "displayName": "Focus Violet", "canonical": "hsl(250 100% 82%)", "lightCanonical": "hsl(252 86% 58%)", "source": "app/admin/admin.css" },
+      "destructive": { "role": "status", "displayName": "Destructive Red", "canonical": "hsl(2 90% 70%)", "lightCanonical": "hsl(0 74% 44%)", "source": "app/admin/admin.css" },
+      "destructive-foreground": { "role": "status", "displayName": "Destructive Ink", "canonical": "hsl(0 60% 8%)", "lightCanonical": "hsl(0 0% 100%)", "source": "app/admin/admin.css" },
+      "success": { "role": "status", "displayName": "Mint", "canonical": "hsl(158 62% 62%)", "lightCanonical": "hsl(160 84% 24%)", "source": "app/admin/admin.css" },
+      "warning": { "role": "status", "displayName": "Amber", "canonical": "hsl(42 92% 62%)", "lightCanonical": "hsl(32 92% 30%)", "source": "app/admin/admin.css" }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Page Title", "purpose": "h1 on every admin screen, 28px mobile and 32px from 768px via .admin-root #admin-main h1." },
+      "stat": { "displayName": "Stat Number", "purpose": "Large dashboard figures, Manrope Light 300, tabular." },
+      "button-label": { "displayName": "Button Label", "purpose": "Primary button 17px semibold; secondary and danger 15px." },
+      "body": { "displayName": "Body", "purpose": "14px text on a 20px line." },
+      "label": { "displayName": "Label", "purpose": "Field labels and nav group headings, 14px semibold." },
+      "caption": { "displayName": "Caption", "purpose": "Table headers, badges, helper text, 12px semibold." }
+    },
+    "shadows": [
+      { "name": "admin-lift-light", "value": "0 1px 2px hsl(165 30% 10% / 0.05), 0 12px 28px -16px hsl(165 30% 10% / 0.16)", "purpose": "Cards, lists and tables in light theme." },
+      { "name": "admin-lift-dark", "value": "inset 0 1px 0 hsl(0 0% 100% / 0.045)", "purpose": "Cards in dark theme: a top highlight, no drop shadow." },
+      { "name": "admin-pop-light", "value": "0 2px 6px hsl(165 30% 10% / 0.08), 0 24px 48px -20px hsl(165 30% 10% / 0.28)", "purpose": "Sheets, toasts and the auth card in light theme." },
+      { "name": "admin-pop-dark", "value": "inset 0 1px 0 hsl(0 0% 100% / 0.06), 0 24px 48px -20px hsl(0 0% 0% / 0.7)", "purpose": "Sheets, toasts and the auth card in dark theme." },
+      { "name": "admin-glow-light", "value": "0 1px 0 hsl(0 0% 100% / 0.25) inset, 0 8px 18px -8px hsl(252 86% 58% / 0.6)", "purpose": "Primary button only, light theme." },
+      { "name": "admin-glow-dark", "value": "0 1px 0 hsl(0 0% 100% / 0.35) inset, 0 10px 28px -10px hsl(250 100% 82% / 0.55)", "purpose": "Primary button only, dark theme." }
+    ],
+    "motion": [
+      { "name": "ease-out", "value": "cubic-bezier(0.23, 1, 0.32, 1)", "purpose": "Default feedback and entrance easing." },
+      { "name": "ease-in-out", "value": "cubic-bezier(0.77, 0, 0.175, 1)", "purpose": "Skeleton sweep." },
+      { "name": "ease-drawer", "value": "cubic-bezier(0.32, 0.72, 0, 1)", "purpose": "Sheet slide, literal in .admin-sheet." },
+      { "name": "duration-feedback", "value": "150ms", "purpose": "Buttons, fields, nav rows." },
+      { "name": "duration-state", "value": "200ms", "purpose": "Stat tile, nav accordion, sheet close, backdrop." },
+      { "name": "duration-toast", "value": "300ms", "purpose": "Toast slide." },
+      { "name": "duration-sheet-open", "value": "320ms", "purpose": "Sheet open." },
+      { "name": "duration-cascade", "value": "280ms", "purpose": "List cascade item rise." },
+      { "name": "duration-roll", "value": "300ms", "purpose": "Rolling number digit strip." },
+      { "name": "duration-draw", "value": "380ms", "purpose": "Success check draw, 80ms delay." },
+      { "name": "duration-sweep", "value": "1400ms", "purpose": "Skeleton sweep, infinite." }
+    ],
+    "breakpoints": [
+      { "name": "xs", "value": "max-width 479px" },
+      { "name": "sm", "value": "max-width 767px" },
+      { "name": "s480", "value": "480px" },
+      { "name": "s640", "value": "640px" },
+      { "name": "s768", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "s1280", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one action per view. 48px pill, violet fill, glow, 17px semibold.",
+      "html": "<button class=\"ds-btn-primary\">Save changes</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 48px; padding: 0 24px; border: 0; border-radius: 9999px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); font: 600 17px/1 Manrope, ui-sans-serif, system-ui, sans-serif; box-shadow: var(--admin-glow); cursor: pointer; transition: filter 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 150ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-btn-primary:hover { filter: brightness(1.1); } .ds-btn-primary:active { transform: scale(0.97); } .ds-btn-primary:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; } @media (prefers-reduced-motion: reduce) { .ds-btn-primary:active { transform: none; } }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Second action beside a primary. 48px pill, card fill, input-colour edge.",
+      "html": "<button class=\"ds-btn-secondary\">Cancel</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 48px; padding: 0 24px; border: 1px solid hsl(var(--input)); border-radius: 9999px; background: hsl(var(--card)); color: hsl(var(--foreground)); font: 600 15px/1 Manrope, ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), border-color 150ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-btn-secondary:hover { border-color: hsl(var(--foreground) / 0.5); background: hsl(var(--muted)); } .ds-btn-secondary:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Text input, 44px high, 10px radius, input-colour edge; focus ring at 40%.",
+      "html": "<label class=\"ds-label\">Email</label><input class=\"ds-field\" type=\"email\">",
+      "css": ".ds-label { display: block; margin-bottom: 8px; font: 600 14px/20px Manrope, ui-sans-serif, system-ui, sans-serif; color: hsl(var(--foreground)); } .ds-field { display: block; width: 100%; height: 44px; padding: 0 14px; border: 1px solid hsl(var(--input)); border-radius: 10px; background: hsl(var(--background)); color: hsl(var(--foreground)); font: 400 14px/20px Manrope, ui-sans-serif, system-ui, sans-serif; transition: border-color 150ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 150ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-field::placeholder { color: hsl(var(--muted-foreground)); } .ds-field:hover { border-color: hsl(var(--foreground) / 0.5); } .ds-field:focus-visible { outline: none; border-color: hsl(var(--ring)); box-shadow: 0 0 0 2px hsl(var(--ring) / 0.4); }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Container for groups. 16px radius, 24px padding, lift shadow.",
+      "html": "<section class=\"ds-card\"><h2>Recent leads</h2><p>Last 30 days.</p></section>",
+      "css": ".ds-card { padding: 24px; border: 1px solid hsl(var(--border)); border-radius: 16px; background: hsl(var(--card)); color: hsl(var(--foreground)); box-shadow: var(--admin-lift); }"
+    },
+    {
+      "name": "Nav Row",
+      "kind": "nav",
+      "refersTo": "nav-row",
+      "description": "Rail link, 40px high, 12px radius. Current row takes violet at 13% and violet icon.",
+      "html": "<a class=\"ds-nav\" aria-current=\"page\">Leads</a>",
+      "css": ".ds-nav { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 12px; color: hsl(var(--muted-foreground)); font: 500 14px/20px Manrope, ui-sans-serif, system-ui, sans-serif; text-decoration: none; transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), color 150ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-nav:hover { background: hsl(var(--accent)); color: hsl(var(--foreground)); } .ds-nav[aria-current=\"page\"] { background: hsl(var(--primary) / 0.13); color: hsl(var(--foreground)); font-weight: 600; } .ds-nav[aria-current=\"page\"] svg { color: hsl(var(--primary)); }"
+    },
+    {
+      "name": "One-time Code Cell",
+      "kind": "custom",
+      "refersTo": "otp-cell",
+      "description": "One of six digit cells for email and authenticator codes. Complete code takes violet border.",
+      "html": "<div class=\"ds-otp\"><span class=\"ds-otp-cell\">1</span><span class=\"ds-otp-cell\"></span></div>",
+      "css": ".ds-otp { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; } .ds-otp-cell { display: grid; place-items: center; height: 56px; border: 1px solid hsl(var(--input)); border-radius: 12px; background: hsl(var(--background)); color: hsl(var(--foreground)); font: 600 20px/1 Manrope, ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; transition: border-color 150ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 150ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-otp-cell[data-filled] { border-color: hsl(var(--foreground) / 0.5); } .ds-otp-cell[data-complete] { border-color: hsl(var(--primary)); }"
+    }
+  ]
+}

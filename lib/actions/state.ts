@@ -27,11 +27,13 @@ export interface ActionState {
   link?: string;
   /** A one-time secret (a webhook signing secret). Only this response carries it in the clear. */
   secret?: string;
+  /** The public id that goes with `secret` (an API client's key id), so both are shown together. */
+  keyId?: string;
 }
 
 export const idleState: ActionState = { ok: false, message: null, error: null };
 
-export const done = (message: string, extra: { challengeId?: string; link?: string; secret?: string } = {}): ActionState => ({
+export const done = (message: string, extra: { challengeId?: string; link?: string; secret?: string; keyId?: string } = {}): ActionState => ({
   ok: true,
   message,
   error: null,

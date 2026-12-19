@@ -6,9 +6,11 @@ const JsonLd = ({ origin }: { origin?: string }) => {
   const personJsonLd = {
     "@context": "https://schema.org",
     "@type": "Person",
+    "@id": SiteMetadata.personId,
     name: SiteMetadata.legalName,
     alternateName: ["Sahan", SiteMetadata.githubUsername],
     url: origin,
+    image: `${origin}/me/sahan.webp`,
     jobTitle: Site.myRole,
     description: SiteMetadata.description,
     disambiguatingDescription: `${Site.myRole} at ${Site.org}, working remotely from Sri Lanka. GitHub: ${SiteMetadata.githubUsername}.`,
@@ -26,6 +28,8 @@ const JsonLd = ({ origin }: { origin?: string }) => {
       `https://github.com/${SiteMetadata.githubUsername}`,
       "https://www.linkedin.com/in/sahan-sachintha",
       "https://x.com/SahanSubasingha",
+      "https://sahansachintha.com",
+      "https://sahansachintha.vercel.app",
     ],
   };
 
@@ -37,6 +41,7 @@ const JsonLd = ({ origin }: { origin?: string }) => {
     description: SiteMetadata.description,
     author: {
       "@type": "Person",
+      "@id": SiteMetadata.personId,
       name: SiteMetadata.legalName,
       url: origin,
     },

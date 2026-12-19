@@ -52,6 +52,15 @@ test("Resend: a successful send returns the message id and passes the fields thr
 test("Resend: API errors are classified, and account or sender errors are retryable", async () => {
   const unverified = classifyResendError({ statusCode: 403, name: "validation_error" });
   assert.deepEqual([unverified.retryable, unverified.errorClass, unverified.status], [true, "resend_validation_error", 403]);
+  // The message separates the causes Resend files under one name.
+  const domain = classifyResendError({ statusCode: 403, name: "validation_error", message: "The example.com domain is not verified." });
+  assert.deepEqual([domain.retryable, domain.errorClass], [true, "resend_domain_not_verified"]);
+  const sandbox = classifyResendError({
+    statusCode: 403,
+    name: "validation_error",
+    message: "You can only send testing emails to your own email address.",
+  });
+  assert.equal(sandbox.errorClass, "resend_testing_recipients_only");
   assert.equal(classifyResendError({ statusCode: 500, name: "internal_server_error" }).retryable, true);
   assert.equal(classifyResendError({ statusCode: null, name: "application_error" }).retryable, true);
   assert.equal(classifyResendError({ statusCode: 429, name: "rate_limit_exceeded" }).retryable, true);

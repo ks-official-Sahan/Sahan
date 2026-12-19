@@ -1,0 +1,90 @@
+import "server-only";
+
+import { randomUUID } from "node:crypto";
+
+import { kv } from "@/lib/cache/redis";
+import { repos, withTx } from "@/lib/data";
+import type { RunScope } from "./run";
+import { sendEmail } from "@/lib/email";
+import { monitorAlert } from "@/lib/email/templates";
+import { getEnv } from "@/lib/env";
+import { log } from "@/lib/log";
+
+import { type Alert, runMonitors, type RunSummary, type Secrets } from "./run";
+import { audit } from "@/lib/admin/audit";
+import type { AuthUser } from "@/lib/auth/dal";
+
+// Server wiring for runMonitors: the real database, Redis lock, env secrets and
+// Resend. Called by the cron route and the admin "Check now" / "Run all" actions.
+
+const LOCK_KEY = "monitoring:lock";
+/** Longer than one pass (8 concurrent checks of at most 10 s each), short enough that a crashed run frees the lock quickly. */
+const LOCK_SECONDS = 240;
+
+export function monitoringSecrets(): Secrets {
+  const env = getEnv();
+  return { vercelToken: env.VERCEL_API_TOKEN, githubToken: env.GITHUB_MONITOR_TOKEN };
+}
+
+/** Each run takes a Redis lock. A second run that finds it held returns null. */
+export async function runMonitorsLocked(scope: RunScope, actor?: AuthUser): Promise<RunSummary | { skipped: true }> {
+  const token = randomUUID();
+  // Redis down: run anyway. The state write is compare-and-set, so an overlap stays correct.
+  const locked = await kv.set(LOCK_KEY, token, { nx: true, ttlSeconds: LOCK_SECONDS }).catch(() => true);
+  if (!locked) return { skipped: true };
+  try {
+    return await runMonitors(scope, {
+      repo: repos.monitors,
+      // A manual run (actor set) audits each Check in the same transaction as its state write.
+      transact: (fn) =>
+        withTx((tx) =>
+          fn({
+            ...tx.monitors,
+            record: actor
+              ? (monitor, result) =>
+                  audit(
+                    {
+                      action: "monitoring.check",
+                      actor,
+                      entityType: "Monitor",
+                      entityId: monitor.id,
+                      before: null,
+                      after: { ok: result.ok, message: result.message },
+                      ip: null,
+                      userAgent: null,
+                    },
+                    tx
+                  ).then(() => undefined)
+              : undefined,
+          })
+        ),
+      secrets: monitoringSecrets(),
+      notify: sendAlert,
+      now: () => new Date(),
+      onError: (error) => log.warn("monitor alert email failed", { error: String(error) }),
+    });
+  } finally {
+    // Only the owner of the lock releases it. The TTL covers the get/del gap.
+    if ((await kv.get<string>(LOCK_KEY).catch(() => null)) === token) await kv.del(LOCK_KEY).catch(() => {});
+  }
+}
+
+async function sendAlert(alert: Alert): Promise<void> {
+  const recipients = getEnv().RESEND_RECIPIENT_EMAILS || [];
+  if (recipients.length === 0) return;
+  const template = monitorAlert({
+    state: alert.transition,
+    product: alert.productName,
+    monitor: alert.monitorName,
+    message: alert.message,
+  });
+  const result = await sendEmail({
+    to: recipients,
+    subject: template.subject,
+    html: template.html,
+    text: template.text,
+    // No monitoring category exists in the email kit; "security" is the closest operational class.
+    category: "security",
+  });
+  if (!result.ok) throw new Error("alert email not sent");
+}

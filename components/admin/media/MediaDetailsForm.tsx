@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Stack, TextInput, Textarea } from "@mantine/core";
+import { Textarea, TextInput } from "@mantine/core";
 
 import Icon from "@/components/icons/Icon";
+import { buttonVariants } from "@/components/admin/ui/styles";
 import { deleteMedia, updateMedia } from "@/lib/actions/media";
 import type { MediaKind } from "@/lib/data/media";
 
@@ -74,38 +75,53 @@ export default function MediaDetailsForm({
   };
 
   return (
-    <Stack gap="md">
-      {error ? <Alert color="red" role="alert">{error}</Alert> : null}
-      {message ? <Alert color="green" role="status" aria-live="polite">{message}</Alert> : null}
-      {kind === "IMAGE" && !initialAlt.trim() ? (
-        <Alert color="yellow" title="No alt text yet">
-          Screen readers skip this image until it has alt text. Describe it below and save.
-        </Alert>
+    <div className="space-y-6">
+      {error ? (
+        <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {error}
+        </div>
       ) : null}
-      <form onSubmit={save}>
-        <Stack gap="md">
-          <Textarea
-            label="Alt text"
-            description={kind === "IMAGE" ? "Required for images. Describe the image in context." : "Optional description for this file."}
-            value={alt}
-            onChange={(event) => setAlt(event.currentTarget.value)}
-            maxLength={500}
-            required={kind === "IMAGE"}
-            readOnly={!canEdit}
-            minRows={3}
-          />
-          <TextInput label="Title" value={title} onChange={(event) => setTitle(event.currentTarget.value)} maxLength={200} readOnly={!canEdit} />
-          <TextInput label="Tags" description="Comma separated" value={tags} onChange={(event) => setTags(event.currentTarget.value)} readOnly={!canEdit} />
-          {canEdit ? (
-            <Button type="submit" leftSection={<Icon name="save" />} loading={busy} disabled={busy}>Save details</Button>
-          ) : null}
-        </Stack>
+      {message ? (
+        <div role="status" aria-live="polite" className="rounded-xl border border-success/40 bg-success/10 px-4 py-3 text-sm text-success">
+          {message}
+        </div>
+      ) : null}
+      {kind === "IMAGE" && !initialAlt.trim() ? (
+        <div role="status" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+          <p className="font-semibold">No alt text yet</p>
+          <p className="mt-1">Screen readers skip this image until it has alt text. Describe it below and save.</p>
+        </div>
+      ) : null}
+      <form onSubmit={save} className="space-y-4">
+        <Textarea
+          label="Alt text"
+          description={kind === "IMAGE" ? "Required for images. Describe the image in context." : "Optional description for this file."}
+          value={alt}
+          onChange={(event) => setAlt(event.currentTarget.value)}
+          maxLength={500}
+          required={kind === "IMAGE"}
+          readOnly={!canEdit}
+          minRows={3}
+        />
+        <TextInput label="Title" value={title} onChange={(event) => setTitle(event.currentTarget.value)} maxLength={200} readOnly={!canEdit} />
+        <TextInput label="Tags" description="Comma separated" value={tags} onChange={(event) => setTags(event.currentTarget.value)} readOnly={!canEdit} />
+        {canEdit ? (
+          <div>
+            <button type="submit" className={buttonVariants.primary} disabled={busy}>
+              <Icon name="save" className="size-4" />
+              {busy ? "Saving..." : "Save details"}
+            </button>
+          </div>
+        ) : null}
       </form>
       {canDelete ? (
-        <Button color="red" variant="light" leftSection={<Icon name="trash" />} onClick={() => void remove()} loading={busy} disabled={busy}>
-          Delete media
-        </Button>
+        <div className="border-t border-border pt-5">
+          <button type="button" className={buttonVariants.smallDanger} onClick={() => void remove()} disabled={busy}>
+            <Icon name="trash" className="size-4" />
+            {busy ? "Deleting..." : "Delete media"}
+          </button>
+        </div>
       ) : null}
-    </Stack>
+    </div>
   );
 }

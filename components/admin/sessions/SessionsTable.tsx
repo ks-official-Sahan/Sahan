@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import ActionForm, { ConfirmSubmitButton } from "@/components/admin/ui/ActionForm";
-import { badgeClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, linkClass, tableCheckClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { endSessions } from "@/lib/actions/sessions";
 import type { ActionState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
@@ -60,12 +60,12 @@ export default function SessionsTable({ rows, viewKey, mayRevoke }: { rows: Sess
         <div
           role="region"
           aria-label="Bulk actions"
-          className="sticky top-16 z-20 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-background/95 p-3 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85"
+          className="sticky top-16 z-20 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-background p-3 shadow-sm"
         >
           <span className="text-sm font-medium" aria-live="polite">
             {count} selected
           </span>
-          <button type="button" onClick={() => setSelected(new Set())} className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+          <button type="button" onClick={() => setSelected(new Set())} className={linkClass}>
             Clear
           </button>
           <ActionForm action={endSessions} onResult={afterBulk} showMessage={false} className="ml-auto">
@@ -83,8 +83,8 @@ export default function SessionsTable({ rows, viewKey, mayRevoke }: { rows: Sess
         </div>
       ) : null}
 
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className={cn(tableClass, "min-w-0 s768:min-w-[40rem]")}>
+      <div className={tableFrameClass}>
+        <table className={tableClass}>
           <thead className="border-b border-border bg-muted/40">
             <tr>
               {selectable ? (
@@ -94,7 +94,7 @@ export default function SessionsTable({ rows, viewKey, mayRevoke }: { rows: Sess
                     aria-label="Select every session on this page that you can end"
                     checked={allSelected}
                     onChange={() => setSelected(allSelected ? new Set() : new Set(endableIds))}
-                    className="size-4 accent-primary"
+                    className={tableCheckClass}
                   />
                 </th>
               ) : null}
@@ -104,7 +104,7 @@ export default function SessionsTable({ rows, viewKey, mayRevoke }: { rows: Sess
               <th scope="col" className={cn(thClass, "hidden s640:table-cell")}>
                 Device
               </th>
-              <th scope="col" className={thClass}>
+              <th scope="col" className={cn(thClass, "hidden s640:table-cell")}>
                 Last active
               </th>
               <th scope="col" className={cn(thClass, "hidden s768:table-cell")}>
@@ -126,7 +126,7 @@ export default function SessionsTable({ rows, viewKey, mayRevoke }: { rows: Sess
                         aria-label={`Select the session of ${row.userName ?? row.userEmail} on ${row.device}`}
                         checked={selected.has(row.id)}
                         onChange={() => toggle(row.id)}
-                        className="size-4 accent-primary"
+                        className={cn(tableCheckClass, "mt-0.5")}
                       />
                     ) : null}
                   </td>
@@ -136,7 +136,7 @@ export default function SessionsTable({ rows, viewKey, mayRevoke }: { rows: Sess
                   {row.userName ? <div className="text-xs text-muted-foreground">{row.userEmail}</div> : null}
                   {/* The columns hidden on small screens, folded under the name. */}
                   <div className="mt-1 text-xs text-muted-foreground s640:hidden">
-                    {row.device} · {row.ip}
+                    {row.device} · {row.ip} · {row.lastSeen.label}
                   </div>
                   <div className="mt-1 flex flex-wrap gap-1.5 s768:hidden">
                     <span className={badgeClass}>{row.status}</span>
@@ -147,7 +147,7 @@ export default function SessionsTable({ rows, viewKey, mayRevoke }: { rows: Sess
                   <div>{row.device}</div>
                   <div className="text-xs text-muted-foreground">{row.ip}</div>
                 </td>
-                <td className={tdClass} title={row.lastSeen.title}>
+                <td className={cn(tdClass, "hidden s640:table-cell")} title={row.lastSeen.title}>
                   {row.lastSeen.label}
                   <div className="text-xs text-muted-foreground">Started {row.started}</div>
                 </td>
@@ -159,7 +159,7 @@ export default function SessionsTable({ rows, viewKey, mayRevoke }: { rows: Sess
                   </div>
                   {row.revokeReason ? <div className="mt-1 text-xs text-muted-foreground">{row.revokeReason}</div> : null}
                 </td>
-                <td className={cn(tdClass, "text-right")}>{row.canEnd && mayRevoke ? <RevokeSessionForm sessionId={row.id} /> : null}</td>
+                <td className={cn(tdClass, "whitespace-nowrap text-right")}>{row.canEnd && mayRevoke ? <RevokeSessionForm sessionId={row.id} /> : null}</td>
               </tr>
             ))}
           </tbody>

@@ -33,6 +33,8 @@ export const inquiryFormSchema = z.object({
   website: z.string().trim().optional().default(""),
   // Timing token (signed)
   token: z.string().min(1, "Invalid request."),
+  // Cloudflare Turnstile response; emptiness and the 2048 cap are checked by verifyTurnstile.
+  turnstileToken: z.string().optional().default(""),
 });
 
 export type InquiryFormData = z.infer<typeof inquiryFormSchema>;

@@ -9,6 +9,7 @@ import { HISTORY_KEPT } from "@/lib/cms/versions";
 import { log } from "@/lib/log";
 import { deleteTrashedFile, trashedFile, type TrashedFile } from "@/lib/trash/media-file";
 import { trashCutoff } from "@/lib/trash/policy";
+import { usageDay } from "@/lib/data/api-clients";
 import { deliverByIds } from "@/lib/webhooks/dispatch";
 import { DELIVERY_KEEP_DAYS } from "@/lib/webhooks/policy";
 
@@ -156,27 +157,91 @@ export async function auditPruneJob(
 }
 
 /** The daily audit-prune schedule: old audit rows and surplus post revisions, pruned together. */
+export const MONITOR_CHECK_KEEP_DAYS = 30;
+export const MONITOR_INCIDENT_KEEP_DAYS = 90;
+export const MONITOR_PRUNE_BATCH = 1_000;
+/** Batches per run, so one run stays well inside the function's time limit. The rest goes next day. */
+const MONITOR_PRUNE_MAX_BATCHES = 20;
+
+export type MonitorPruneDb = Pick<Repos, "monitors">;
+
+/** Deletes Checks older than 30 days and closed Incidents older than 90 days, in bounded batches. */
+export async function monitorPruneJob(client: MonitorPruneDb = repos, now = Date.now()): Promise<{ deleted: number; error?: string }> {
+  const day = 24 * 60 * 60 * 1000;
+  try {
+    let deleted = 0;
+    const passes = [
+      () => client.monitors.pruneChecks(new Date(now - MONITOR_CHECK_KEEP_DAYS * day), MONITOR_PRUNE_BATCH),
+      () => client.monitors.pruneIncidents(new Date(now - MONITOR_INCIDENT_KEEP_DAYS * day), MONITOR_PRUNE_BATCH),
+    ];
+    for (const pass of passes) {
+      for (let batch = 0; batch < MONITOR_PRUNE_MAX_BATCHES; batch++) {
+        const count = await pass();
+        deleted += count;
+        if (count < MONITOR_PRUNE_BATCH) break;
+      }
+    }
+    return { deleted };
+  } catch (error) {
+    log.error("monitor prune cron failed", { error: error instanceof Error ? error.message : String(error) });
+    return { deleted: 0, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** Daily API client usage rows kept, in days. */
+export const API_USAGE_KEEP_DAYS = 400;
+
+/** Deletes API client usage rows (one per client per UTC day) older than API_USAGE_KEEP_DAYS. */
+export async function apiUsagePruneJob(
+  client: Pick<Repos, "apiClients"> = repos,
+  now = Date.now()
+): Promise<{ deleted: number; error?: string }> {
+  try {
+    return { deleted: await client.apiClients.pruneUsageBefore(usageDay(new Date(now - API_USAGE_KEEP_DAYS * 24 * 60 * 60 * 1000))) };
+  } catch (error) {
+    return { deleted: 0, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 export async function housekeepingPruneJob(
   options: { retentionDays?: number } = {}
-): Promise<{ deleted: number; auditRows: number; revisions: number; sectionVersions: number; trash: number; webhooks: number; emails: number; error?: string }> {
-  const [auditResult, revisionResult, sectionResult, trashResult, webhookResult, emailResult] = await Promise.all([
+): Promise<{ deleted: number; auditRows: number; revisions: number; sectionVersions: number; trash: number; webhooks: number; emails: number; apiUsage: number; error?: string }> {
+  const [auditResult, revisionResult, sectionResult, trashResult, webhookResult, emailResult, monitorResult, apiUsageResult] = await Promise.all([
     auditPruneJob(options),
     revisionPruneJob(),
     sectionPruneJob(),
     trashPurgeJob(),
     webhookRetryJob(),
     emailDeliveryPruneJob(),
+    monitorPruneJob(),
+    apiUsagePruneJob(),
   ]);
-  const error = auditResult.error ?? revisionResult.error ?? sectionResult.error ?? trashResult.error ?? webhookResult.error ?? emailResult.error;
+  const error =
+    auditResult.error ??
+    revisionResult.error ??
+    sectionResult.error ??
+    trashResult.error ??
+    webhookResult.error ??
+    emailResult.error ??
+    monitorResult.error ??
+    apiUsageResult.error;
   return {
     deleted:
-      auditResult.deleted + revisionResult.deleted + sectionResult.deleted + trashResult.deleted + webhookResult.deleted + emailResult.deleted,
+      auditResult.deleted +
+      revisionResult.deleted +
+      sectionResult.deleted +
+      trashResult.deleted +
+      webhookResult.deleted +
+      emailResult.deleted +
+      monitorResult.deleted +
+      apiUsageResult.deleted,
     auditRows: auditResult.deleted,
     revisions: revisionResult.deleted,
     sectionVersions: sectionResult.deleted,
     trash: trashResult.deleted,
     webhooks: webhookResult.retried,
     emails: emailResult.deleted,
+    apiUsage: apiUsageResult.deleted,
     ...(error ? { error } : {}),
   };
 }

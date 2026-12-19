@@ -1,19 +1,32 @@
-// A tiny trend line drawn on the server: no chart library and no client
-// JavaScript for the stat tiles. Decorative; the tile states the numbers.
+// A trend drawn on the admin's dot matrix, on the server: no chart library and
+// no client JavaScript for the stat tiles. Each day is a column; the taller
+// the stack of lit dots, the busier the day. The newest day takes the accent.
+// Decorative; the tile states the numbers.
+
+const ROWS = 5;
+const STEP = 4;
 
 export default function Sparkline({ values, className }: { values: number[]; className?: string }) {
-  if (values.length < 2) return null;
-  const width = 96;
-  const height = 28;
+  // A trend needs a few busy days to read as one; a lone spike at the edge is
+  // three stacked dots that look like a menu button.
+  if (values.filter((value) => value > 0).length < 3) return null;
   const max = Math.max(...values, 1);
-  const step = width / (values.length - 1);
-  const points = values.map((value, index) => [index * step, height - 2 - (value / max) * (height - 4)] as const);
-  const line = points.map(([x, y], index) => `${index === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-  const area = `${line} L${width},${height} L0,${height} Z`;
+  const last = values.length - 1;
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className={className} aria-hidden="true" focusable="false" preserveAspectRatio="none">
-      <path d={area} className="fill-current opacity-10" />
-      <path d={line} className="fill-none stroke-current" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    <svg viewBox={`0 0 ${values.length * STEP} ${ROWS * STEP}`} className={className} aria-hidden="true" focusable="false">
+      {values.flatMap((value, x) => {
+        // Every column keeps its base dot, so a quiet month still reads as a grid.
+        const lit = Math.max(1, Math.round((value / max) * ROWS));
+        return Array.from({ length: lit }, (_, y) => (
+          <circle
+            key={`${x}-${y}`}
+            cx={x * STEP + STEP / 2}
+            cy={(ROWS - y) * STEP - STEP / 2}
+            r={1.15}
+            className={x === last ? "fill-primary" : value > 0 ? "fill-foreground/45" : "fill-foreground/15"}
+          />
+        ));
+      })}
     </svg>
   );
 }

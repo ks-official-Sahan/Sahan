@@ -1,27 +1,63 @@
 // Shared class names for admin forms and tables, so every screen looks alike.
+// Tokens, shadows and easings come from app/admin/admin.css.
 
-export const fieldClass =
-  "block h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
+const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-export const textareaClass =
-  "block min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const fieldLook =
+  "rounded-md border border-input bg-background text-sm text-foreground transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground hover:border-foreground/50 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
 
-const buttonBase =
-  "inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
+export const fieldClass = `block h-11 w-full px-3.5 disabled:opacity-60 ${fieldLook}`;
+
+/** For a filter bar or a dense row: the same field at 36px. */
+export const fieldCompactClass = `h-9 px-3 ${fieldLook}`;
+
+export const textareaClass = `block min-h-24 w-full px-3.5 py-2.5 ${fieldLook}`;
+
+// Press feedback on touch-down (:active), 160ms; a pill; label says what happens.
+const buttonBase = `inline-flex shrink-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-full font-semibold transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-[var(--ease-out)] motion-safe:enabled:active:scale-[0.97] ${focus} disabled:cursor-not-allowed disabled:opacity-60`;
+// The small sizes stay 36px for a mouse and grow to a 44px target under a finger.
+const smallBase = `${buttonBase} h-9 px-3.5 text-[13px] [@media(pointer:coarse)]:h-11`;
 
 export const buttonVariants = {
-  primary: `${buttonBase} h-10 bg-primary px-4 text-primary-foreground hover:bg-primary/90`,
-  secondary: `${buttonBase} h-10 border border-input bg-background px-4 hover:bg-muted`,
-  danger: `${buttonBase} h-10 bg-destructive px-4 text-destructive-foreground hover:bg-destructive/90`,
-  small: `${buttonBase} h-8 border border-input bg-background px-3 text-xs hover:bg-muted`,
-  smallDanger: `${buttonBase} h-8 border border-destructive/40 bg-background px-3 text-xs text-destructive hover:bg-destructive/10`,
+  primary: `${buttonBase} h-12 bg-primary px-6 text-[1.0625rem] text-primary-foreground shadow-[var(--admin-glow)] hover:brightness-110`,
+  secondary: `${buttonBase} h-12 border border-input bg-card px-6 text-[0.9375rem] hover:border-foreground/50 hover:bg-muted`,
+  danger: `${buttonBase} h-12 bg-destructive px-6 text-[0.9375rem] text-destructive-foreground hover:brightness-110`,
+  small: `${smallBase} border border-input bg-card hover:border-foreground/50 hover:bg-muted`,
+  smallDanger: `${smallBase} border border-destructive/50 bg-card text-destructive hover:bg-destructive/10`,
 } as const;
 
 export type ButtonVariant = keyof typeof buttonVariants;
 
-export const cardClass = "rounded-lg border border-border bg-card p-5 text-card-foreground";
-export const tableClass = "w-full min-w-[40rem] text-left text-sm";
-export const thClass = "px-3 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground";
-export const tdClass = "px-3 py-3 align-top";
+// Corners agree: 16px outside, 24px padding, 8-12px inside.
+export const cardClass = "rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-[var(--admin-lift)]";
+// Phones get the table at screen width (pages hide secondary columns there); wider screens keep a floor.
+export const tableClass = "w-full text-left text-sm s640:min-w-[40rem]";
+// One frame for every table: a card that scrolls sideways when it must.
+export const tableFrameClass = "relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]";
+/**
+ * A table's selection box. `block` drops the inline baseline gap, which pushed
+ * the box below its row's text; a body cell adds `mt-0.5` so the 16px box
+ * centres on the 20px first line.
+ */
+export const tableCheckClass = "block size-4 cursor-pointer accent-primary disabled:cursor-default";
+/**
+ * A form with an aside. One column on phones and tablets, where the save card
+ * (`formSaveClass`, with a `data-pinned-save` attribute so admin.css keeps
+ * focused fields clear of it) stays at the bottom of the screen; two columns from 1024px.
+ * Flex below 1024px on purpose: a grid item cannot stick outside its own row.
+ */
+export const formAsideClass = "flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] s1280:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]";
+export const formSaveClass = "sticky bottom-3 z-10 p-3 shadow-[var(--admin-pop)] lg:static lg:p-6 lg:shadow-[var(--admin-lift)]";
+/** Paired fields: side by side when the column has room, which it does not between 1024px and 1279px beside the aside. */
+export const fieldPairClass = "grid grid-cols-1 gap-4 s640:grid-cols-2 lg:grid-cols-1 s1280:grid-cols-2";
+export const thClass = "px-3 py-2.5 text-xs font-semibold text-muted-foreground";
+export const tdClass = "px-3 py-3.5 align-top";
 export const badgeClass =
-  "inline-flex items-center rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground";
+  "inline-flex items-center rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground";
+// Status in colour and words: mint means fine, amber means look here.
+export const badgeSuccessClass = "inline-flex items-center gap-1.5 rounded-full border border-success/40 bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success";
+export const badgeWarningClass = "inline-flex items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 px-2.5 py-0.5 text-xs font-semibold text-warning";
+export const badgeDangerClass = "inline-flex items-center gap-1.5 rounded-full border border-destructive/40 bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive";
+// Ink, not violet: the accent is kept for actions and the current item, and a
+// table full of violet links spends it.
+export const linkClass = `rounded-sm font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground ${focus}`;

@@ -18,7 +18,7 @@ test("descriptions finish a sentence instead of a hard cut, and short lines name
   assert.equal(trimmed, "Explore Anthropic's Claude Opus 5.5, its advanced reasoning, and capabilities.");
   assert.ok(!trimmed.includes("GPT-4o"));
 
-  const ready = "Sahan Sachintha is a full-stack software engineer at Datalake Creative, building web and mobile products remotely from Sri Lanka.";
+  const ready = "Sahan Sachintha is a full-stack software engineer at Datalake Creative, taking freelance Next.js, React and mobile app projects remotely from Sri Lanka.";
   assert.equal(metaDescription(ready), ready);
 
   const short = metaDescription("How to connect a Property Finder webhook.");

@@ -29,6 +29,7 @@ const config = {
       s640: "640px",
       s768: "768px",
       lg: "1024px", // Laptops and small desktops (e.g., MacBook Pro, 13" laptops)
+      s1280: "1280px", // Room for the header search beside the centred nav
       xl: "1536px", // Larger desktops, 4K monitors
       s1920: "1920px", // Wide and ultrawide monitors
     },
@@ -106,6 +107,9 @@ const config = {
           DEFAULT: "hsl(var(--secondary))",
           foreground: "hsl(var(--secondary-foreground))",
         },
+        // Admin only (app/admin/admin.css defines the variables).
+        success: "hsl(var(--success))",
+        warning: "hsl(var(--warning))",
         destructive: {
           DEFAULT: "hsl(var(--destructive))",
           foreground: "hsl(var(--destructive-foreground))",

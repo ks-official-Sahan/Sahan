@@ -4,7 +4,8 @@ import Link from "next/link";
 import SignInLinkCard from "@/components/admin/account/SignInLinkCard";
 import DeliveryStatusBadge from "@/components/admin/email/DeliveryStatusBadge";
 import EmptyState from "@/components/admin/ui/EmptyState";
-import { badgeClass, cardClass, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { badgeClass, cardClass, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { CreateUserForm, InviteForm, InviteRowActions } from "@/components/admin/users/UserForms";
 import UsersTable, { type BulkCapabilities, type SortColumn, type SortHeader, type UserRowView } from "@/components/admin/users/UsersTable";
 import UsersToolbar from "@/components/admin/users/UsersToolbar";
@@ -17,6 +18,9 @@ import { getRoleCatalog } from "@/lib/auth/roles";
 import { mayDeleteUsers } from "@/lib/users/rules";
 import { isFiltered, parseUserView, USER_PAGE_SIZE, userQueryOf, userViewSearch, type SearchParams } from "@/lib/users/query";
 import { listPendingInvites, searchUsers } from "@/lib/users/service";
+import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Users" };
 
@@ -29,7 +33,7 @@ const clock = () => Date.now();
 // URL (lib/users/query.ts), so the screen stays fast however many people
 // there are. Each row's capabilities are worked out here from the same rules
 // the actions enforce; the client only decides what to show.
-export default async function UsersPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+async function UsersPageContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const actor = await requirePermission("viewUsers");
   const view = parseUserView(await searchParams);
   const [catalog, mask] = await Promise.all([getRoleCatalog(), getDeveloperMask()]);
@@ -101,77 +105,46 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const pageHref = (target: number) => `${USERS_PATH}${userViewSearch(view, { page: target })}`;
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Users</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Who can sign in to the admin, and what they can do. Every change is written to the audit log.
-        </p>
-      </div>
-
-      {mayInvite || mayCreate ? (
-        <div className="grid gap-6 s768:grid-cols-2">
-          {mayInvite ? (
-            <section className={cardClass} aria-labelledby="invite-heading">
-              <h2 id="invite-heading" className="text-base font-medium">
-                Invite
-              </h2>
-              <p className="mb-4 mt-1 text-sm text-muted-foreground">
-                They choose their own password. The link works once and lasts 72 hours, and you can copy it to share yourself.
-              </p>
-              <InviteForm roles={roles} />
-            </section>
-          ) : null}
-          {mayCreate ? (
-            <section className={cardClass} aria-labelledby="create-heading">
-              <h2 id="create-heading" className="text-base font-medium">
-                Create with a password
-              </h2>
-              <p className="mb-4 mt-1 text-sm text-muted-foreground">For someone you can hand a password to in person.</p>
-              <CreateUserForm roles={roles} />
-            </section>
-          ) : null}
-        </div>
-      ) : null}
+    <div className="space-y-8">
+      <PageHeader title="Users" description="Who can sign in to the admin, and what they can do. Every change is written to the audit log." />
 
       <section aria-labelledby="accounts-heading" className="space-y-3">
-        <h2 id="accounts-heading" className="text-base font-medium">
+        <h2 id="accounts-heading" className="text-base font-semibold">
           Accounts
         </h2>
         <UsersToolbar view={view} roles={visibleRoles} total={page.total} />
 
-        {rows.length === 0 ? (
-          isFiltered(view) ? (
-            <EmptyState
-              title="No users match"
-              description="Try another search, or clear the filters."
-              action={
-                <Link href={USERS_PATH} className="text-sm font-medium underline underline-offset-4">
-                  Clear filters
-                </Link>
-              }
-            />
-          ) : view.page > 1 ? (
-            <EmptyState
-              title="This page is empty"
-              action={
-                <Link href={pageHref(1)} className="text-sm font-medium underline underline-offset-4">
-                  Go to the first page
-                </Link>
-              }
-            />
-          ) : (
-            <EmptyState title="No users yet" description="Invite someone to get started." />
-          )
-        ) : (
-          <UsersTable
-            rows={rows}
-            viewKey={userViewSearch(view)}
-            bulk={bulk}
-            sort={sort}
-            canViewSessions={hasPermission(actor, "viewSessions")}
-          />
-        )}
+        <UsersTable
+          rows={rows}
+          viewKey={userViewSearch(view)}
+          bulk={bulk}
+          sort={sort}
+          canViewSessions={hasPermission(actor, "viewSessions")}
+          empty={
+            isFiltered(view) ? (
+              <EmptyState
+                title="No users match"
+                description="Try another search, or clear the filters."
+                action={
+                  <Link href={USERS_PATH} className={linkClass}>
+                    Clear filters
+                  </Link>
+                }
+              />
+            ) : view.page > 1 ? (
+              <EmptyState
+                title="This page is empty"
+                action={
+                  <Link href={pageHref(1)} className={linkClass}>
+                    Go to the first page
+                  </Link>
+                }
+              />
+            ) : (
+              <EmptyState title="No users yet" description="Invite someone to get started." />
+            )
+          }
+        />
 
         {page.total > USER_PAGE_SIZE ? (
           <nav aria-label="Pagination" className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
@@ -197,31 +170,31 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         ) : null}
       </section>
 
-      <section aria-labelledby="invites-heading">
-        <h2 id="invites-heading" className="mb-3 text-base font-medium">
+      <section aria-labelledby="invites-heading" className="space-y-3">
+        <h2 id="invites-heading" className="text-base font-semibold">
           Open invitations ({invites.length})
         </h2>
         {invites.length === 0 ? (
-          <EmptyState title="No open invitations" description="An invitation shows here until it is accepted, cancelled or expires." />
+          <p className="text-sm text-muted-foreground">No open invitations. An invitation shows here until it is accepted, cancelled or expires.</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-border">
+          <div className={tableFrameClass}>
             <table className={tableClass}>
               <thead className="border-b border-border bg-muted/40">
                 <tr>
                   <th scope="col" className={thClass}>
                     Email
                   </th>
-                  <th scope="col" className={thClass}>
+                  <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                     Role
                   </th>
-                  <th scope="col" className={thClass}>
+                  <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                     Invited by
                   </th>
-                  <th scope="col" className={thClass}>
+                  <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                     Expires
                   </th>
                   <th scope="col" className={thClass}>
-                    Email
+                    Delivery
                   </th>
                   <th scope="col" className={thClass}>
                     <span className="sr-only">Actions</span>
@@ -231,12 +204,18 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
               <tbody className="divide-y divide-border">
                 {invites.map((invite) => (
                   <tr key={invite.id}>
-                    <td className={tdClass}>{invite.email}</td>
                     <td className={tdClass}>
+                      {invite.email}
+                      {/* The columns hidden on small screens, folded under the email. */}
+                      <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">
+                        {ROLE_LABEL[shownInviteRole(invite.role)]} · expires {formatDateTime(invite.expiresAt)}
+                      </span>
+                    </td>
+                    <td className={`${tdClass} hidden s640:table-cell`}>
                       <span className={badgeClass}>{ROLE_LABEL[shownInviteRole(invite.role)]}</span>
                     </td>
-                    <td className={tdClass}>{invite.createdByEmail ?? "Unknown"}</td>
-                    <td className={tdClass}>{formatDateTime(invite.expiresAt)}</td>
+                    <td className={`${tdClass} hidden s640:table-cell`}>{invite.createdByEmail ?? "Unknown"}</td>
+                    <td className={`${tdClass} hidden s640:table-cell`}>{formatDateTime(invite.expiresAt)}</td>
                     <td className={tdClass}>
                       {invite.delivery ? (
                         <DeliveryStatusBadge status={invite.delivery.status} title={`Updated ${formatDateTime(invite.delivery.at)}`} />
@@ -244,7 +223,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                         <span className="text-xs text-muted-foreground">Not emailed</span>
                       )}
                     </td>
-                    <td className={`${tdClass} text-right`}>
+                    <td className={`${tdClass} whitespace-nowrap text-right`}>
                       {hasPermission(actor, "inviteUser") && roles.includes(invite.role) ? (
                         <InviteRowActions inviteId={invite.id} email={invite.email} />
                       ) : null}
@@ -257,7 +236,47 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         )}
       </section>
 
+      {mayInvite || mayCreate ? (
+        <section aria-labelledby="add-heading" className="space-y-3">
+          <h2 id="add-heading" className="text-base font-semibold">
+            Add someone
+          </h2>
+          <div className="grid gap-6 lg:grid-cols-2">
+            {mayInvite ? (
+              <section className={cardClass} aria-labelledby="invite-heading">
+                <h3 id="invite-heading" className="text-base font-semibold">
+                  Invite
+                </h3>
+                <p className="mb-4 mt-1 text-sm text-muted-foreground">
+                  They choose their own password. The link works once and lasts 72 hours, and you can copy it to share yourself.
+                </p>
+                <InviteForm roles={roles} />
+              </section>
+            ) : null}
+            {mayCreate ? (
+              <section className={cardClass} aria-labelledby="create-heading">
+                <h3 id="create-heading" className="text-base font-semibold">
+                  Create with a password
+                </h3>
+                <p className="mb-4 mt-1 text-sm text-muted-foreground">For someone you can hand a password to in person.</p>
+                <CreateUserForm roles={roles} />
+              </section>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
       {mayInvite || mayManage ? <SignInLinkCard audience="team" /> : null}
     </div>
+  );
+}
+
+export default function UsersPage(props: Parameters<typeof UsersPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading variant="table" />}>
+      <FreshState>
+        <UsersPageContent {...props} />
+      </FreshState>
+    </Suspense>
   );
 }

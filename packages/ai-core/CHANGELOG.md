@@ -1,5 +1,11 @@
 # @sahan-sac/ai-core
 
+## 0.6.1
+
+### Patch Changes
+
+- 865bb94: Released through npm Trusted Publishing, so each version carries a provenance statement naming the workflow that built it. No code change.
+
 ## 0.6.0
 
 No changes in this release.

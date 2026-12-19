@@ -1,13 +1,13 @@
-import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 
+import CommandPalette, { type CommandGroup } from "@/components/common/CommandPalette";
 import Icon from "@/components/icons/Icon";
 import Toaster from "@/components/admin/ui/Toaster";
-import { navFor } from "@/lib/admin/nav";
+import { commandsFor, navFor } from "@/lib/admin/nav";
 import type { Permission } from "@/lib/auth/permissions";
 
 import type { NavSectionView } from "./Nav";
-import AdminFrame, { SIDEBAR_COOKIE } from "./AdminFrame";
+import AdminFrame from "./AdminFrame";
 import SessionHeartbeat from "./SessionHeartbeat";
 import Topbar from "./Topbar";
 import type { UserMenuUser } from "./UserMenu";
@@ -18,12 +18,30 @@ function toView(permissions: readonly Permission[]): NavSectionView[] {
   return navFor(permissions).map((section) => ({
     id: section.id,
     label: section.label,
-    items: section.items.map(({ href, label, icon }) => ({
+    items: section.items.map(({ href, label, icon, shortcut }) => ({
       href,
+      shortcut,
       label,
       icon: <Icon name={icon} />,
     })),
   }));
+}
+
+// Palette groups: the sidebar's pages, then deep pages and "new" forms, all
+// filtered by the same permissions the pages enforce.
+function toCommands(permissions: readonly Permission[], sections: NavSectionView[]): CommandGroup[] {
+  const commands = commandsFor(permissions);
+  const pick = (kind: "create" | "page") =>
+    commands.filter((command) => command.kind === kind).map(({ href, label, keywords, shortcut }) => ({ id: href, label, href, keywords, shortcut }));
+  return [
+    { heading: "Create", items: pick("create") },
+    ...sections.map((section) => ({
+      heading: section.label ?? "Go to",
+      items: section.items.map((item) => ({ id: item.href, label: item.label, href: item.href, icon: item.icon, shortcut: item.shortcut })),
+    })),
+    { heading: "Go to", items: pick("page") },
+    { heading: "Site", items: [{ id: "view-site", label: "View public site", href: "/", newTab: true, keywords: "open website home" }] },
+  ];
 }
 
 /**
@@ -34,29 +52,32 @@ function toView(permissions: readonly Permission[]): NavSectionView[] {
 export default async function AdminShell({
   permissions,
   user,
+  collapsed,
   children,
 }: {
   permissions: readonly Permission[];
   user: UserMenuUser;
+  /** The sidebar starts collapsed (the SIDEBAR_COOKIE, read by the caller). */
+  collapsed: boolean;
   children: ReactNode;
 }) {
   const sections = toView(permissions);
-  const collapsed = (await cookies()).get(SIDEBAR_COOKIE)?.value === "collapsed";
 
   return (
     <div className="admin-root min-h-dvh bg-background text-foreground">
       <a
         href="#admin-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-foreground focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-background focus:outline-none"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-foreground focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-background focus:outline-none"
       >
         Skip to content
       </a>
       <AdminFrame sections={sections} initialCollapsed={collapsed}>
         <Topbar sections={sections} user={user} />
         <main id="admin-main" tabIndex={-1} className="flex-1 px-4 py-6 outline-none s768:px-8 s768:py-8">
-          {children}
+          <div className="mx-auto w-full max-w-[1400px]">{children}</div>
         </main>
       </AdminFrame>
+      <CommandPalette groups={toCommands(permissions, sections)} recentKey="admin:palette-recent" placeholder="Go to a page or run an action…" />
       <SessionHeartbeat />
       <Toaster />
     </div>

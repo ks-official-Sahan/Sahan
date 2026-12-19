@@ -1,5 +1,13 @@
 # @sahan-sac/blog-kit
 
+## 0.6.1
+
+### Patch Changes
+
+- 865bb94: Released through npm Trusted Publishing, so each version carries a provenance statement naming the workflow that built it. No code change.
+- Updated dependencies [865bb94]
+  - @sahan-sac/ai-core@0.6.1
+
 ## 0.6.0
 
 ### Patch Changes

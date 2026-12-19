@@ -16,6 +16,8 @@ export interface CspOptions {
   imgHosts?: readonly string[];
   /** Extra `connect-src` hosts, e.g. an upload API. `'self'` is always included. */
   connectHosts?: readonly string[];
+  /** `frame-src` hosts, e.g. a CAPTCHA iframe. Unset: no `frame-src` (falls back to `default-src 'self'`). */
+  frameHosts?: readonly string[];
   /**
    * Keep `'unsafe-inline'` in `style-src`. Some component libraries (Mantine,
    * for one) inject inline `style=""` attributes at runtime that a nonce
@@ -29,7 +31,7 @@ export interface CspOptions {
   allowInlineStyles?: boolean;
 }
 
-export function buildCsp({ nonce, dev = false, imgHosts = [], connectHosts = [], allowInlineStyles = true }: CspOptions): string {
+export function buildCsp({ nonce, dev = false, imgHosts = [], connectHosts = [], frameHosts = [], allowInlineStyles = true }: CspOptions): string {
   const script = ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'"];
   if (dev) script.push("'unsafe-eval'");
 
@@ -46,6 +48,7 @@ export function buildCsp({ nonce, dev = false, imgHosts = [], connectHosts = [],
     `img-src ${img.join(" ")}`,
     "font-src 'self' data:",
     `connect-src ${connect.join(" ")}`,
+    ...(frameHosts.length ? [`frame-src ${frameHosts.join(" ")}`] : []),
     "object-src 'none'",
     "frame-ancestors 'none'",
     "base-uri 'self'",

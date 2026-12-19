@@ -11,7 +11,8 @@ import {
 import DeveloperMaskCard from "@/components/admin/account/DeveloperMaskCard";
 import SecurityFactors from "@/components/admin/account/SecurityFactors";
 import SignInLinkCard from "@/components/admin/account/SignInLinkCard";
-import { badgeClass, cardClass } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { badgeClass, badgeSuccessClass, cardClass } from "@/components/admin/ui/styles";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { ROLE_LABEL } from "@/lib/admin/roles";
 import { requireUser } from "@/lib/auth/dal";
@@ -22,13 +23,19 @@ import { MASK_ROLE, SUPER_ROLE } from "@/lib/auth/permissions";
 import { listSessions } from "@/lib/auth/session-store";
 import { authAdapter, repos } from "@/lib/data";
 import { getSetting } from "@/lib/settings/service";
+import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Account" };
 
 // Read outside the component: a server render is one request, and this is its clock.
 const clock = () => Date.now();
 
-export default async function AccountPage() {
+async function AccountPageContent() {
+  // headers() starts before the first await: a Server Action's re-render can
+  // outlive its response, and a request API first called after that throws.
+  const rpId = requestRelyingParty();
   // A user who must change their password, or set up a strong factor, lands here, so this page lets them in.
   const user = await requireUser({ allowPasswordChange: true, allowMfaSetup: true });
 
@@ -53,17 +60,19 @@ export default async function AccountPage() {
   const others = sessions.filter((session) => session.id !== user.sid);
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Account</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {user.email} <span className={`${badgeClass} ml-1`}>{ROLE_LABEL[user.role]}</span>
-          {masked ? <span className={`${badgeClass} ml-1`}>Masked as {ROLE_LABEL[MASK_ROLE]}</span> : null}
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title="Account"
+        description={
+          <>
+            {user.email} <span className={`${badgeClass} ml-1`}>{ROLE_LABEL[user.role]}</span>
+            {masked ? <span className={`${badgeClass} ml-1`}>Masked as {ROLE_LABEL[MASK_ROLE]}</span> : null}
+          </>
+        }
+      />
 
       {user.mustChangePassword ? (
-        <div role="alert" className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-4 text-sm">
+        <div role="alert" className="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm">
           <p className="font-medium">Choose your own password to continue.</p>
           <p className="mt-1 text-muted-foreground">
             The password you signed in with was set by someone else. Until you change it, this is the only page you
@@ -73,7 +82,7 @@ export default async function AccountPage() {
       ) : null}
 
       {user.mfaSetupRequired && !user.mustChangePassword ? (
-        <div role="alert" className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-4 text-sm">
+        <div role="alert" className="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm">
           <p className="font-medium">Set up an authenticator app or a passkey to continue.</p>
           <p className="mt-1 text-muted-foreground">
             Your role can change everything on this site, so it needs a stronger second factor than an emailed code.
@@ -82,8 +91,11 @@ export default async function AccountPage() {
         </div>
       ) : null}
 
+      {/* Two columns on wide screens: who you are on the left, how you sign in on the right. */}
+      <div className="grid items-start gap-8 [@media(min-width:1280px)]:grid-cols-2">
+        <div className="space-y-8">
       <section id="password" className={cardClass} aria-labelledby="password-heading">
-        <h2 id="password-heading" className="text-base font-medium">
+        <h2 id="password-heading" className="text-base font-semibold">
           Password
         </h2>
         <p className="mb-4 mt-1 text-sm text-muted-foreground">
@@ -93,7 +105,7 @@ export default async function AccountPage() {
       </section>
 
       <section id="email" className={cardClass} aria-labelledby="email-heading">
-        <h2 id="email-heading" className="text-base font-medium">
+        <h2 id="email-heading" className="text-base font-semibold">
           Email
         </h2>
         <p className="mb-4 mt-1 text-sm text-muted-foreground">
@@ -103,28 +115,30 @@ export default async function AccountPage() {
       </section>
 
       <section className={cardClass} aria-labelledby="profile-heading">
-        <h2 id="profile-heading" className="mb-4 text-base font-medium">
+        <h2 id="profile-heading" className="mb-4 text-base font-semibold">
           Profile
         </h2>
         <ProfileForm name={profile?.name ?? ""} bio={profile?.bio ?? ""} />
       </section>
+        </div>
+        <div className="space-y-8">
 
       <section id="security" className={cardClass} aria-labelledby="security-heading">
-        <h2 id="security-heading" className="text-base font-medium">
+        <h2 id="security-heading" className="text-base font-semibold">
           Authenticator app, passkeys and recovery codes
         </h2>
         <p className="mb-4 mt-1 text-sm text-muted-foreground">
           Stronger than an emailed code. With one of these set up, signing in asks for it after your password.
         </p>
-        <SecurityFactors totp={factors?.totp ?? false} passkeys={passkeyViews} recoveryCodesLeft={factors?.recoveryCodesLeft ?? 0} rpId={await requestRelyingParty()} rpIds={PASSKEY_RP_IDS} />
+        <SecurityFactors totp={factors?.totp ?? false} passkeys={passkeyViews} recoveryCodesLeft={factors?.recoveryCodesLeft ?? 0} rpId={await rpId} rpIds={PASSKEY_RP_IDS} />
       </section>
 
       <section className={cardClass} aria-labelledby="mfa-heading">
         <div className="flex items-center justify-between gap-3">
-          <h2 id="mfa-heading" className="text-base font-medium">
+          <h2 id="mfa-heading" className="text-base font-semibold">
             Two-factor sign-in
           </h2>
-          <span className={badgeClass}>{mfaEnabled ? "On" : "Off"}</span>
+          <span className={mfaEnabled ? badgeSuccessClass : badgeClass}>{mfaEnabled ? "On" : "Off"}</span>
         </div>
         <p className="mb-4 mt-1 text-sm text-muted-foreground">
           {mfaEnabled
@@ -136,10 +150,11 @@ export default async function AccountPage() {
 
       <section className={cardClass} aria-labelledby="sessions-heading">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 id="sessions-heading" className="text-base font-medium">
+          <h2 id="sessions-heading" className="text-base font-semibold">
             Your sessions
           </h2>
-          {others.length > 0 ? <EndOtherSessionsButton /> : null}
+          {/* Kept mounted with none left: unmounting it with its own result drops the toast. */}
+          <EndOtherSessionsButton disabled={others.length === 0} />
         </div>
         <ul className="divide-y divide-border">
           {sessions.map((session) => (
@@ -162,7 +177,7 @@ export default async function AccountPage() {
 
       {maskControls ? (
         <section className={cardClass} aria-labelledby="mask-heading">
-          <h2 id="mask-heading" className="text-base font-medium">
+          <h2 id="mask-heading" className="text-base font-semibold">
             Developer masking
           </h2>
           <p className="mb-4 mt-1 text-sm text-muted-foreground">
@@ -180,6 +195,18 @@ export default async function AccountPage() {
       ) : null}
 
       <SignInLinkCard audience="self" />
+        </div>
+      </div>
     </div>
+  );
+}
+
+export default function AccountPage() {
+  return (
+    <Suspense fallback={<PanelLoading variant="sections" />}>
+      <FreshState>
+        <AccountPageContent />
+      </FreshState>
+    </Suspense>
   );
 }

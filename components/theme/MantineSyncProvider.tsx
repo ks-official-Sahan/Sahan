@@ -2,7 +2,7 @@
 
 import { MantineProvider } from "@mantine/core";
 import { useTheme } from "next-themes";
-import { theme } from "@/config/mantine-theme";
+import { cssVariablesResolver, theme } from "@/config/mantine-theme";
 import { useSyncExternalStore } from "react";
 
 const subscribeNever = () => () => {};
@@ -34,6 +34,7 @@ export function MantineSyncProvider({
     <MantineProvider
       forceColorScheme={colorScheme}
       theme={theme}
+      cssVariablesResolver={cssVariablesResolver}
     >
       {children}
     </MantineProvider>

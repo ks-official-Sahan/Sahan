@@ -1,7 +1,8 @@
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const temp = await mkdtemp(path.join(root, ".tmp-package-artifacts-"));
@@ -68,10 +69,26 @@ try {
   await mkdir(consumerDir, { recursive: true });
   const packages = await packageDirectories();
 
-  for (const { dir, manifest: sourceManifest } of packages) {
-    const packagePackDir = path.join(packDir, sourceManifest.name.split("/").at(-1));
+  // Build every package once, in dependency order (pnpm sorts a filtered run
+  // topologically), then pack them all at once with scripts off. A plain
+  // `pnpm pack` runs each package's prepack (build + test) one after another;
+  // CI runs the package tests as their own step, and `changeset publish`
+  // still runs prepack before anything is uploaded.
+  run(pnpm, ["--filter", "./packages/*", "run", "build"], { shell: process.platform === "win32" });
+  const execFileAsync = promisify(execFile);
+  await Promise.all(packages.map(async ({ dir, manifest }) => {
+    const packagePackDir = path.join(packDir, manifest.name.split("/").at(-1));
     await mkdir(packagePackDir, { recursive: true });
-    run(pnpm, ["pack", "--pack-destination", packagePackDir], { cwd: dir, shell: process.platform === "win32" });
+    // `--config.ignore-scripts=true`, not `--ignore-scripts`: pnpm 9 (CI) rejects
+    // the short flag on `pack` as an unknown option, and every version takes this one.
+    await execFileAsync(pnpm, ["pack", "--config.ignore-scripts=true", "--pack-destination", packagePackDir], {
+      cwd: dir,
+      shell: process.platform === "win32",
+    });
+  }));
+
+  for (const { manifest: sourceManifest } of packages) {
+    const packagePackDir = path.join(packDir, sourceManifest.name.split("/").at(-1));
     const tarballs = (await readdir(packagePackDir)).filter((file) => file.endsWith(".tgz"));
     const archive = path.join(packagePackDir, tarballs[0] ?? "missing.tgz");
     if (!tarballs.length) throw new Error(`pnpm pack produced no tarball for ${sourceManifest.name}`);

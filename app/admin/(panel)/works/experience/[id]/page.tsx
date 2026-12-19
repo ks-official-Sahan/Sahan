@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import ActionForm, { ConfirmSubmitButton, SubmitButton } from "@/components/admin/ui/ActionForm";
 import ExperienceForm, { type EditableExperience } from "@/components/admin/works/ExperienceForm";
-import { badgeClass, buttonVariants, cardClass } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { badgeClass, badgeSuccessClass, cardClass } from "@/components/admin/ui/styles";
 import {
   deleteExperienceAction,
   publishExperienceAction,
@@ -13,10 +13,13 @@ import {
 import type { ActionState } from "@/lib/actions/state";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
+import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Edit Experience Entry", robots: "noindex, nofollow, nocache" };
 
-export default async function EditExperiencePage({ params }: { params: Promise<{ id: string }> }) {
+async function EditExperiencePageContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requirePermission("editCollections");
 
@@ -62,10 +65,10 @@ export default async function EditExperiencePage({ params }: { params: Promise<{
           <SubmitButton variant="secondary" pendingLabel="Working…">
             {experience.published ? "Unpublish" : "Publish"}
           </SubmitButton>
-          <span className={badgeClass}>{experience.published ? "Published" : "Draft"}</span>
+          <span className={experience.published ? badgeSuccessClass : badgeClass}>{experience.published ? "Published" : "Draft"}</span>
         </ActionForm>
       ) : (
-        <span className={badgeClass}>{experience.published ? "Published" : "Draft"}</span>
+        <span className={experience.published ? badgeSuccessClass : badgeClass}>{experience.published ? "Published" : "Draft"}</span>
       )}
 
       {canPublish ? (
@@ -85,18 +88,25 @@ export default async function EditExperiencePage({ params }: { params: Promise<{
   );
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{experience.company}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{experience.role}</p>
-        </div>
-        <Link href="/admin/works/experience" className={buttonVariants.secondary}>
-          Back to Experience
-        </Link>
-      </div>
+    <div className="w-full max-w-6xl space-y-6">
+      <PageHeader
+        back={{ href: "/admin/works/experience", label: "Experience" }}
+        title={experience.company}
+        description={experience.role}
+      />
 
-      <ExperienceForm action={update} experience={editable} sidePanel={sidePanel} />
+      {/* A newer version from the server (a save here or elsewhere) replaces whatever the form held, even on browser Back. */}
+      <ExperienceForm key={editable.updatedAt} action={update} experience={editable} sidePanel={sidePanel} />
     </div>
+  );
+}
+
+export default function EditExperiencePage(props: Parameters<typeof EditExperiencePageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading variant="formAside" />}>
+      <FreshState>
+        <EditExperiencePageContent {...props} />
+      </FreshState>
+    </Suspense>
   );
 }

@@ -1,0 +1,83 @@
+import { createHash } from "node:crypto";
+import { after, NextResponse, type NextRequest } from "next/server";
+
+import { authKit } from "@/lib/auth/kit-config";
+import { limit } from "@/lib/cache/ratelimit";
+import { repos } from "@/lib/data";
+import type { ApiUseOutcome } from "@/lib/data/api-clients";
+import { env } from "@/lib/env";
+import { canonicalRequest, KEY_HEADER, KEY_ID_PATTERN, SIGNATURE_HEADER, verifyRequest } from "@/lib/github-feed/signing";
+import { getGitHubSnapshot } from "@/lib/github-feed/source";
+import { buildFeed } from "@/lib/github-feed/view";
+import { log } from "@/lib/log";
+import { timed } from "@/lib/observability/timing";
+import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
+import { getSetting } from "@/lib/settings/service";
+import { openSecret } from "@/lib/webhooks/secret-box";
+
+// Worst case GitHub fill: 6 sequential calls at 8 s each, plus Redis and the DB.
+export const maxDuration = 60;
+
+// The owner's GitHub profile, repos, activity and contribution calendar, for
+// their other sites (docs/headless-api.md, "GitHub feed"). Signed requests only
+// (lib/github-feed/signing.ts): every failure gets the same 401, so a caller
+// cannot tell an unknown key from a bad or stale signature. What is shown is set
+// in /admin/api-clients; private repos are opt-in and never linked.
+
+const NO_STORE = { "Cache-Control": "private, no-store" } as const;
+// lastUsedAt is written at most this often per client, not on every request.
+const TOUCH_EVERY_MS = 60 * 60 * 1000;
+
+const json = (body: unknown, status: number, headers: Record<string, string> = {}) =>
+  NextResponse.json(body, { status, headers: { ...NO_STORE, ...headers } });
+const unauthorized = () => json({ error: "Unauthorized." }, 401);
+const tooMany = (resetSeconds: number) => json({ error: "Too many requests." }, 429, { "Retry-After": String(resetSeconds) });
+
+export const GET = timed(async function GET(request: NextRequest) {
+  const ip = clientIp(request.headers, authKit.trustProxy);
+  if (ip !== UNKNOWN_IP) {
+    const rate = await limit("github:ip", createHash("sha256").update(ip).digest("hex").slice(0, 32));
+    if (!rate.ok) return tooMany(rate.resetSeconds);
+  }
+
+  const master = env.INTERNAL_SIGNING_SECRET;
+  const keyId = request.headers.get(KEY_HEADER) ?? "";
+  if (!master || !KEY_ID_PATTERN.test(keyId)) return unauthorized();
+
+  const client = await repos.apiClients.findByKeyId(keyId);
+  if (!client) return unauthorized();
+  let secret: string;
+  try {
+    secret = openSecret(client.secretCipher, master);
+  } catch {
+    log.error("api client secret could not be opened", { clientId: client.id });
+    return unauthorized();
+  }
+  const canonical = canonicalRequest(request.method, request.nextUrl.pathname, request.nextUrl.searchParams);
+  if (!verifyRequest(secret, canonical, request.headers.get(SIGNATURE_HEADER))) return unauthorized();
+
+  const now = new Date();
+  // Counted after the response is sent, so the count never slows or fails a request.
+  const count = (outcome: ApiUseOutcome) => after(() => repos.apiClients.recordUse(client.id, now, outcome).catch(() => undefined));
+
+  const keyRate = await limit("github:key", client.id);
+  if (!keyRate.ok) {
+    count("limited");
+    return tooMany(keyRate.resetSeconds);
+  }
+
+  if (!client.lastUsedAt || now.getTime() - client.lastUsedAt.getTime() > TOUCH_EVERY_MS) {
+    after(() => repos.apiClients.touch(client.id, now).catch(() => undefined));
+  }
+
+  try {
+    const [snapshot, settings] = await Promise.all([getGitHubSnapshot(), getSetting("github.feed")]);
+    const feed = buildFeed(snapshot, settings);
+    count("ok");
+    return json(feed, 200);
+  } catch (error) {
+    log.error("github feed unavailable", { error: error instanceof Error ? error.message : String(error) });
+    count("failed");
+    return json({ error: "GitHub data is unavailable. Try again later." }, 503, { "Retry-After": "300" });
+  }
+});

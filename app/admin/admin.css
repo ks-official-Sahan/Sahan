@@ -1,3 +1,240 @@
+/* Admin visual system: "Ink, mint, violet dots" (DESIGN.md). Ink ground tinted
+   mint, one loud colour (electric violet) for the primary action and current
+   state, mint for "OK", amber for "look here". The tokens sit on the root
+   element, not on .admin-root, so the body and anything portalled to it (the
+   Mantine media picker) resolve the same values. Unlayered, so they win over
+   the site tokens in style/globals.css (@layer base). */
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../fonts/manrope-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../fonts/manrope-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Light: paper with a breath of mint, white sheets, shadows fall down.
+   Contrast (WCAG): text 15.7:1, secondary text 5.4:1 on the muted surface,
+   white on violet 6.4:1, control edge 3.3:1. */
+:root:has(.admin-root) {
+  --background: 150 16% 96.5%;
+  --foreground: 165 22% 10%;
+  --card: 0 0% 100%;
+  --card-foreground: 165 22% 10%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 165 22% 10%;
+  --primary: 252 86% 58%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 150 12% 93%;
+  --secondary-foreground: 165 22% 10%;
+  --muted: 150 12% 93%;
+  --muted-foreground: 165 8% 36%;
+  --accent: 150 12% 93%;
+  --accent-foreground: 165 22% 10%;
+  --destructive: 0 74% 44%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 150 10% 86%;
+  --input: 160 6% 52%;
+  --ring: 252 86% 58%;
+  --success: 160 84% 24%;
+  --warning: 32 92% 30%;
+  --chart-1: 252 86% 58%;
+  --chart-2: 160 70% 34%;
+  --chart-3: 32 92% 44%;
+  --chart-4: 205 80% 44%;
+  --chart-5: 330 70% 50%;
+  --radius: 0.75rem;
+  --admin-lift: 0 1px 2px hsl(165 30% 10% / 0.05), 0 12px 28px -16px hsl(165 30% 10% / 0.16);
+  --admin-pop: 0 2px 6px hsl(165 30% 10% / 0.08), 0 24px 48px -20px hsl(165 30% 10% / 0.28);
+  --admin-glow: 0 1px 0 hsl(0 0% 100% / 0.25) inset, 0 8px 18px -8px hsl(252 86% 58% / 0.6);
+  --admin-dot: hsl(165 22% 10% / 0.13);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Dark (the default): ink, never pure black; text at ~87% so it does not
+   glare; a lighter plane sits closer, so depth needs no shadow; the violet is
+   lightened to 8.6:1 and the primary button glows instead of casting one. */
+:root.dark:has(.admin-root) {
+  --background: 165 14% 6.5%;
+  --foreground: 150 12% 88%;
+  --card: 165 11% 9.5%;
+  --card-foreground: 150 12% 88%;
+  --popover: 165 10% 12%;
+  --popover-foreground: 150 12% 88%;
+  --primary: 250 100% 82%;
+  --primary-foreground: 252 60% 12%;
+  --secondary: 165 9% 14.5%;
+  --secondary-foreground: 150 12% 88%;
+  --muted: 165 9% 14.5%;
+  --muted-foreground: 160 7% 66%;
+  --accent: 165 9% 14.5%;
+  --accent-foreground: 150 12% 88%;
+  --destructive: 2 90% 70%;
+  --destructive-foreground: 0 60% 8%;
+  --border: 165 8% 18%;
+  --input: 165 7% 40%;
+  --ring: 250 100% 82%;
+  --success: 158 62% 62%;
+  --warning: 42 92% 62%;
+  --chart-1: 250 100% 82%;
+  --chart-2: 158 62% 62%;
+  --chart-3: 42 92% 62%;
+  --chart-4: 200 85% 68%;
+  --chart-5: 330 85% 74%;
+  --admin-lift: inset 0 1px 0 hsl(0 0% 100% / 0.045);
+  --admin-pop: inset 0 1px 0 hsl(0 0% 100% / 0.06), 0 24px 48px -20px hsl(0 0% 0% / 0.7);
+  --admin-glow: 0 1px 0 hsl(0 0% 100% / 0.35) inset, 0 10px 28px -10px hsl(250 100% 82% / 0.55);
+  --admin-dot: hsl(150 12% 88% / 0.11);
+}
+
+:root:has(.admin-root) body,
+.admin-root {
+  font-family: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+.admin-root ::selection {
+  background-color: hsl(var(--primary) / 0.3);
+}
+/* Bright photos blaze on ink: dim them a little until they are looked at. */
+:root.dark .admin-root img:not(:hover) {
+  filter: brightness(0.86);
+}
+
+/* One page title style for all 47 screens, whatever utilities the h1 carries. */
+.admin-root #admin-main h1 {
+  font-size: 1.75rem;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+@media (min-width: 768px) {
+  .admin-root #admin-main h1 {
+    font-size: 2rem;
+  }
+}
+
+/* The signature: a dot matrix. `.admin-dots` is the resting ground (empty
+   states, login); `.admin-skeleton` is the same grid breathing while data
+   loads, so a wait shows the layout instead of a spinner. */
+.admin-dots {
+  background-image: radial-gradient(circle at center, var(--admin-dot) 1px, transparent 1.5px);
+  background-size: 12px 12px;
+}
+.admin-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: hsl(var(--card));
+  background-image: radial-gradient(circle at center, var(--admin-dot) 1px, transparent 1.5px);
+  background-size: 12px 12px;
+}
+.admin-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, hsl(var(--primary) / 0.14) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: admin-sweep 1.4s var(--ease-in-out) infinite;
+}
+@keyframes admin-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* List load: cascade, don't dump. Put `.admin-cascade` on the list; the first
+   eight children step in, the rest arrive with the last one. */
+.admin-cascade > * {
+  animation: admin-rise 280ms var(--ease-out) backwards;
+}
+.admin-cascade > :nth-child(2) { animation-delay: 35ms; }
+.admin-cascade > :nth-child(3) { animation-delay: 65ms; }
+.admin-cascade > :nth-child(4) { animation-delay: 90ms; }
+.admin-cascade > :nth-child(5) { animation-delay: 112ms; }
+.admin-cascade > :nth-child(6) { animation-delay: 130ms; }
+.admin-cascade > :nth-child(7) { animation-delay: 145ms; }
+.admin-cascade > :nth-child(n + 8) { animation-delay: 158ms; }
+@keyframes admin-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Below 1024px a form's Save card is pinned to the bottom of the screen
+   (formSaveClass in components/admin/ui/styles.ts). Scrolling a field into
+   view, by Tab or by a jump link, stops clear of it (WCAG 2.4.11). */
+@media (max-width: 1023px) {
+  :root:has(.admin-root [data-pinned-save]) {
+    scroll-padding-bottom: 6.5rem;
+  }
+}
+
+/* Toasts (components/admin/ui/Toaster.tsx): slide in from the edge they sit
+   on; a transition, not a keyframe, so a burst of toasts retargets cleanly. */
+.admin-toast {
+  transition:
+    opacity 300ms ease,
+    transform 300ms var(--ease-out);
+}
+@starting-style {
+  .admin-toast {
+    opacity: 0;
+    transform: translateY(100%) scale(0.96);
+  }
+}
+/* Leaving (lib/admin/toast.ts, TOAST_EXIT_MS): back out the way it came, faster
+   than it arrived. Under reduced motion only the fade runs (rule below). */
+.admin-toast[data-leaving] {
+  opacity: 0;
+  transform: translateY(100%) scale(0.96);
+  transition-duration: 200ms;
+  pointer-events: none;
+}
+/* Success: draw the win. */
+.admin-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 380ms var(--ease-out) 80ms;
+}
+@starting-style {
+  .admin-draw {
+    stroke-dashoffset: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-skeleton::after,
+  .admin-cascade > * {
+    animation: none;
+  }
+  .admin-toast {
+    transition-property: opacity;
+  }
+  .admin-draw {
+    transition: none;
+  }
+  @starting-style {
+    .admin-toast {
+      transform: none;
+    }
+  }
+  .admin-toast[data-leaving] {
+    transform: none;
+  }
+}
+
 /* The public site hides every scrollbar (style/globals.css). Admin screens hold
    long tables and forms, so they get the bars back. The page scrollbar belongs
    to the root element, hence the :has() selector. */
@@ -41,4 +278,199 @@
   background-color: hsl(var(--background));
   color: hsl(var(--foreground));
   line-height: 1.5;
+}
+
+/* Sheet (components/admin/ui/Sheet.tsx): the native <dialog> slides in from
+   its edge (bottom on phones, right from 768px) and back out, exit faster
+   than enter. `display`/`overlay` transition discretely so the close plays
+   before the dialog leaves the top layer; browsers without @starting-style
+   just show and hide it. Reduced motion keeps the fade, drops the slide. */
+.admin-sheet {
+  --sheet-from: translateY(100%);
+  transform: var(--sheet-from);
+  transition:
+    transform 200ms cubic-bezier(0.32, 0.72, 0, 1),
+    display 200ms allow-discrete,
+    overlay 200ms allow-discrete;
+}
+.admin-sheet[open] {
+  transform: none;
+  transition-duration: 320ms;
+}
+@starting-style {
+  .admin-sheet[open] {
+    transform: var(--sheet-from);
+  }
+}
+.admin-sheet::backdrop {
+  /* Figure-ground: dim and soften what is behind the focus. */
+  background-color: hsl(165 30% 4% / 0.55);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  transition:
+    opacity 200ms ease-out,
+    display 200ms allow-discrete,
+    overlay 200ms allow-discrete;
+}
+.admin-sheet[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  .admin-sheet[open]::backdrop {
+    opacity: 0;
+  }
+}
+@media (min-width: 768px) {
+  .admin-sheet {
+    --sheet-from: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-sheet {
+    --sheet-from: none;
+    opacity: 0;
+    transition-property: opacity, display, overlay;
+  }
+  .admin-sheet[open] {
+    opacity: 1;
+  }
+  @starting-style {
+    .admin-sheet[open] {
+      opacity: 0;
+    }
+  }
+}
+
+/* The shared command palette underlines matched letters in the site's lime;
+   in the admin the one loud colour is violet. */
+:root:has(.admin-root) {
+  --palette-accent: hsl(var(--primary));
+}
+
+/* Rolling number (components/admin/dashboard/RollingNumber.tsx). Each strip
+   starts a few digits short of its place, never at zero. */
+.admin-roll {
+  height: 10em;
+  animation: admin-roll 300ms var(--ease-out) backwards;
+}
+@keyframes admin-roll {
+  from {
+    transform: translateY(-70%);
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-roll {
+    animation: none;
+  }
+}
+/* Opened hundreds of times a day, mostly from the keyboard: it appears at
+   once, with no lift animation and no backdrop blur to paint. */
+:root:has(.admin-root) .command-palette[open] {
+  animation: none;
+}
+:root:has(.admin-root) .command-palette::backdrop {
+  background: hsl(165 30% 4% / 0.55);
+  backdrop-filter: none;
+}
+
+/* One-time code (components/admin/auth/LoginForm.tsx, OtpField): the real
+   input lies over six cells; the cell the next digit lands in takes the focus
+   ring while the input has keyboard focus. */
+.peer:focus-visible ~ div > .otp-current,
+.peer:focus ~ div > .otp-current {
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 2px hsl(var(--ring) / 0.4);
+}
+
+/* Browser-drawn controls (checkbox, radio, date picker, select menu) follow
+   the theme and take the admin's accent, not the browser's blue. */
+:root:has(.admin-root) {
+  accent-color: hsl(var(--primary));
+  color-scheme: light;
+}
+:root.dark:has(.admin-root) {
+  color-scheme: dark;
+}
+
+/* Disclosures: class on a plain-text <summary>: one chevron instead of the browser's triangle. */
+.admin-disclosure {
+  display: flex;
+  cursor: pointer;
+  align-items: center;
+  gap: 0.5rem;
+  list-style: none;
+  border-radius: 0.375rem;
+  font-weight: 600;
+}
+.admin-disclosure::-webkit-details-marker {
+  display: none;
+}
+.admin-disclosure::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  flex: none;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  opacity: 0.7;
+  transform: rotate(-45deg);
+  transition: transform 150ms var(--ease-out);
+}
+details[open] > .admin-disclosure::before {
+  transform: rotate(45deg);
+}
+.admin-disclosure:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-disclosure::before {
+    transition: none;
+  }
+}
+
+/* Mantine fields (media library, picker): same box as fieldClass, so no input
+   is a borderless black slab. Modals portal outside .admin-root, hence :root. */
+:root:has(.admin-root) .mantine-Input-input {
+  min-height: 2.75rem;
+  border: 1px solid hsl(var(--input));
+  border-radius: 0.375rem;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+  transition: border-color 150ms, box-shadow 150ms;
+}
+:root:has(.admin-root) .mantine-Input-input::placeholder {
+  color: hsl(var(--muted-foreground));
+}
+:root:has(.admin-root) .mantine-Input-input:hover {
+  border-color: hsl(var(--foreground) / 0.5);
+}
+:root:has(.admin-root) .mantine-Input-input:focus,
+:root:has(.admin-root) .mantine-Input-input:focus-within {
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 2px hsl(var(--ring) / 0.4);
+  outline: none;
+}
+:root:has(.admin-root) .mantine-InputWrapper-label {
+  margin-bottom: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+:root:has(.admin-root) .mantine-InputWrapper-description {
+  color: hsl(var(--muted-foreground));
+}
+
+/* Opening a disclosure or an editor card: the content rises in (transform and
+   opacity only, so nothing below it is re-laid-out per frame). */
+#admin-main details[open] > :not(summary),
+.admin-reveal {
+  animation: admin-rise 200ms var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  #admin-main details[open] > :not(summary),
+  .admin-reveal {
+    animation: none;
+  }
 }

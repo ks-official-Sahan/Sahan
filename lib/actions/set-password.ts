@@ -13,6 +13,7 @@ import { hashPassword } from "@/lib/auth/password";
 import { checkPassword } from "@/lib/auth/password-policy";
 import { revokeUserSessions } from "@/lib/auth/session-store";
 import { repos, withTx } from "@/lib/data";
+import { setsPassword } from "@/lib/data/auth-tokens";
 import { sendEmail } from "@/lib/email";
 import { passwordChanged } from "@/lib/email/templates";
 import { getEnv } from "@/lib/env";
@@ -44,7 +45,7 @@ export async function setPasswordAction(_previous: ActionState, formData: FormDa
   const random = verifyTokenTag(token, getEnv().AUTH_SECRET);
   if (!random) return fail(INVALID);
   const row = await repos.authTokens.findByHash(hashToken(random));
-  if (!row || tokenState(row, Date.now()) !== "valid") return fail(INVALID);
+  if (!row || !setsPassword(row.purpose) || tokenState(row, Date.now()) !== "valid") return fail(INVALID);
 
   if (password !== confirm) return fail("The two passwords differ.", { confirm: "Does not match." });
   const policy = checkPassword(password, { email: row.email, name });

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import ActionForm, { ConfirmSubmitButton, Field, SubmitButton } from "@/components/admin/ui/ActionForm";
 import VersionField from "@/components/admin/ui/VersionField";
-import { badgeClass, buttonVariants, cardClass, fieldClass } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { badgeClass, badgeSuccessClass, buttonVariants, cardClass, fieldClass } from "@/components/admin/ui/styles";
 import {
   createSkillAction,
   deleteSkillAction,
@@ -18,10 +18,13 @@ import type { ActionState } from "@/lib/actions/state";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import { cn } from "@/lib/utils";
+import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Edit Skill Group", robots: "noindex, nofollow, nocache" };
 
-export default async function EditSkillGroupPage({ params }: { params: Promise<{ id: string }> }) {
+async function EditSkillGroupPageContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requirePermission("editCollections");
   const canPublish = hasPermission(user, "publishCollections");
@@ -42,18 +45,16 @@ export default async function EditSkillGroupPage({ params }: { params: Promise<{
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{group.label}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+    <div className="w-full max-w-4xl space-y-6">
+      <PageHeader
+        back={{ href: "/admin/works/skills", label: "Skills" }}
+        title={group.label}
+        description={
+          <>
             <span className="font-mono">{group.key}</span> · {group.skills.length} skill(s)
-          </p>
-        </div>
-        <Link href="/admin/works/skills" className={buttonVariants.secondary}>
-          Back to Skills
-        </Link>
-      </div>
+          </>
+        }
+      />
 
       <div className={cardClass}>
         <h2 className="mb-3 text-sm font-semibold">Group</h2>
@@ -91,7 +92,7 @@ export default async function EditSkillGroupPage({ params }: { params: Promise<{
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium">{skill.name}</span>
                 <div className="flex items-center gap-2">
-                  <span className={badgeClass}>{skill.published ? "Published" : "Draft"}</span>
+                  <span className={skill.published ? badgeSuccessClass : badgeClass}>{skill.published ? "Published" : "Draft"}</span>
                   {canPublish ? (
                     <div className="flex items-center gap-1">
                       {index === 0 ? (
@@ -165,7 +166,7 @@ export default async function EditSkillGroupPage({ params }: { params: Promise<{
                       {skill.published ? "Unpublish" : "Publish"}
                     </SubmitButton>
                   </ActionForm>
-                  <ActionForm action={deleteSkillAction}>
+                  <ActionForm action={deleteSkillAction} removesItself>
                     <input type="hidden" name="id" value={skill.id} />
                     <ConfirmSubmitButton
                       variant="smallDanger"
@@ -208,5 +209,15 @@ export default async function EditSkillGroupPage({ params }: { params: Promise<{
         </ActionForm>
       </div>
     </div>
+  );
+}
+
+export default function EditSkillGroupPage(props: Parameters<typeof EditSkillGroupPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading variant="form" />}>
+      <FreshState>
+        <EditSkillGroupPageContent {...props} />
+      </FreshState>
+    </Suspense>
   );
 }

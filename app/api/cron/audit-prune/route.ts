@@ -33,3 +33,6 @@ export async function GET(request: Request) {
     return new Response(null, { status: 500 });
   }
 }
+
+// QStash schedules call with POST by default (scripts/qstash-schedules.mts).
+export const POST = GET;

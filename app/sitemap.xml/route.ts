@@ -1,7 +1,7 @@
 import { sitemapIds } from "@/lib/seo/sitemap";
 import { siteUrl } from "@/lib/site-url";
 
-// Sitemap index at /sitemap.xml, the URL app/robots.ts advertises. With
+// Sitemap index at /sitemap.xml, the URL app/robots.txt/route.ts advertises. With
 // generateSitemaps() (app/sitemaps/sitemap.ts) Next serves only the files
 // themselves, at /sitemaps/sitemap/<id>.xml, and no index, so this route
 // lists them. (A sitemap.ts at the app root would claim /sitemap.xml itself,

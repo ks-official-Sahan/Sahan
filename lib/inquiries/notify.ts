@@ -36,9 +36,7 @@ export async function notifyOwner(inquiry: InquiryRow): Promise<void> {
     replyTo: inquiry.email,
   });
 
-  // Record all attempts and update status
-  await recordEmailEvent(inquiry.id, "notify", result);
-  await updateInquiryEmailStatus(inquiry.id, "emailStatus", result.ok ? "SENT" : "FAILED");
+  await recordOutcome(inquiry.id, "notify", "emailStatus", result);
 }
 
 export async function sendAutoReply(inquiry: InquiryRow): Promise<void> {
@@ -52,9 +50,18 @@ export async function sendAutoReply(inquiry: InquiryRow): Promise<void> {
     category: "contact",
   });
 
-  // Record all attempts and update status
-  await recordEmailEvent(inquiry.id, "auto-reply", result);
-  await updateInquiryEmailStatus(inquiry.id, "autoReplyStatus", result.ok ? "SENT" : "FAILED");
+  await recordOutcome(inquiry.id, "auto-reply", "autoReplyStatus", result);
+}
+
+/** Records every attempt and updates the inquiry's status for one send. */
+async function recordOutcome(
+  inquiryId: string,
+  kind: Parameters<typeof recordEmailEvent>[1],
+  field: Parameters<typeof updateInquiryEmailStatus>[1],
+  result: Parameters<typeof recordEmailEvent>[2]
+): Promise<void> {
+  // Independent, and each catches its own error, so they run together.
+  await Promise.all([recordEmailEvent(inquiryId, kind, result), updateInquiryEmailStatus(inquiryId, field, result.ok ? "SENT" : "FAILED")]);
 }
 
 async function recordEmailEvent(

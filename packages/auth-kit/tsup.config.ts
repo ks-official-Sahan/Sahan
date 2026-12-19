@@ -73,6 +73,6 @@ export default defineConfig({
   clean: true,
   target: "es2022",
   platform: "node",
-  external: ["next", "next-auth", "next-auth/providers/credentials", "next/server", "next/headers", "next/navigation", "react", "react-server-dom-webpack", "better-auth", "better-auth/api", "better-auth/next-js", "better-auth/adapters/prisma", "better-auth/db/adapter", "next-auth/jwt", "@simplewebauthn/server"],
+  external: ["next", "next-auth", "next-auth/providers/credentials", "next/server", "next/headers", "next/navigation", "react", "react-server-dom-webpack", "better-auth", "better-auth/api", "better-auth/next-js", "better-auth/adapters/prisma", "better-auth/db/adapter", "next-auth/jwt", "@simplewebauthn/server", "@node-rs/bcrypt"],
   skipNodeModulesBundle: true,
 });

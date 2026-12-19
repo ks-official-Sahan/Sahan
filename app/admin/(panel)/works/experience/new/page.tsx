@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import ExperienceForm from "@/components/admin/works/ExperienceForm";
-import { buttonVariants } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
 import { createExperienceAction } from "@/lib/actions/works";
 import type { ActionState } from "@/lib/actions/state";
 import { requirePermission } from "@/lib/auth/dal";
+import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "New Experience Entry", robots: "noindex, nofollow, nocache" };
 
-export default async function NewExperiencePage() {
+async function NewExperiencePageContent() {
   await requirePermission("editCollections");
 
   async function create(previous: ActionState, formData: FormData): Promise<ActionState> {
@@ -21,18 +23,24 @@ export default async function NewExperiencePage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">New Experience Entry</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Add a work history entry. It is saved unpublished.</p>
-        </div>
-        <Link href="/admin/works/experience" className={buttonVariants.secondary}>
-          Back to Experience
-        </Link>
-      </div>
+    <div className="w-full max-w-6xl space-y-6">
+      <PageHeader
+        back={{ href: "/admin/works/experience", label: "Experience" }}
+        title="New experience entry"
+        description="Add a work history entry. It is saved unpublished."
+      />
 
       <ExperienceForm action={create} />
     </div>
+  );
+}
+
+export default function NewExperiencePage() {
+  return (
+    <Suspense fallback={<PanelLoading variant="formAside" />}>
+      <FreshState>
+        <NewExperiencePageContent />
+      </FreshState>
+    </Suspense>
   );
 }

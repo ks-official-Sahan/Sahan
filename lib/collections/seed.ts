@@ -12,34 +12,77 @@ import type { SkillCategory, Skill } from "@/types/skills";
 // separate from the CMS because they are real CRUD data (with reordering and
 // publishing), not versioned page sections.
 
+// The file entry as a row. `published` and `featured` are left to callers:
+// seeding sets them, a sync keeps whatever the admin panel chose.
+function projectContent(project: Project, sortOrder: number) {
+  return {
+    slug: project.slug,
+    title: project.title,
+    tagline: project.tagline,
+    description: project.description,
+    role: project.role,
+    organization: project.organization || null,
+    organizationUrl: project.organizationUrl || null,
+    category: project.category,
+    status: project.status,
+    platforms: project.platforms || [],
+    tech: project.tech || [],
+    links: project.links || [],
+    image: project.image ?? null,
+    gallery: project.gallery || [],
+    year: project.year,
+    sortOrder,
+  };
+}
+
 export async function seedProjects(tx: Pick<Repos, "projects">, defaults: Project[]): Promise<void> {
   const existing = await tx.projects.count();
   if (existing > 0) return;
 
-  const items = defaults.map((project, index) => {
-    const item: any = {
-      slug: project.slug,
-      title: project.title,
-      tagline: project.tagline,
-      description: project.description,
-      role: project.role,
-      organization: project.organization || undefined,
-      organizationUrl: project.organizationUrl || undefined,
-      category: project.category,
-      status: project.status,
-      platforms: project.platforms || [],
-      tech: project.tech || [],
-      links: project.links || [],
-      year: project.year,
+  await tx.projects.createMany(
+    defaults.map((project, index) => ({
+      ...projectContent(project, index),
       featured: project.featured || false,
-      sortOrder: index,
       published: true,
-    };
-    if (project.image) item.image = project.image;
-    return item;
-  });
+    }))
+  );
+}
 
-  await tx.projects.createMany(items);
+/**
+ * Brings the database in line with contents/projects.ts: creates missing
+ * projects (published), overwrites the content of existing ones and applies
+ * the file's order. Admin-only rows keep their content and move after the
+ * file's projects. Publish and feature flags are never touched. Overwrites
+ * admin edits to file projects, so it is run by hand (pnpm db:sync-projects).
+ */
+export async function syncProjects(
+  tx: Pick<Repos, "projects">,
+  defaults: Project[]
+): Promise<{ created: string[]; updated: string[] }> {
+  const created: string[] = [];
+  const updated: string[] = [];
+  // listForAdmin is in sortOrder, so admin-only rows keep their relative order.
+  const rows = await tx.projects.listForAdmin();
+  const bySlug = new Map(rows.map((row) => [row.slug, row]));
+  const fileIds = new Set<string>();
+
+  for (const [index, project] of defaults.entries()) {
+    const row = bySlug.get(project.slug);
+    if (row) {
+      await tx.projects.update(row.id, projectContent(project, index));
+      fileIds.add(row.id);
+      updated.push(project.slug);
+    } else {
+      await tx.projects.create({ ...projectContent(project, index), featured: project.featured || false, published: true });
+      created.push(project.slug);
+    }
+  }
+
+  const extras = rows.filter((row) => !fileIds.has(row.id));
+  for (const [offset, row] of extras.entries()) {
+    await tx.projects.update(row.id, { sortOrder: defaults.length + offset });
+  }
+  return { created, updated };
 }
 
 export async function seedExperience(tx: Pick<Repos, "experiences">, defaults: ExperienceEntry[]): Promise<void> {

@@ -9,6 +9,7 @@ import type { EmailProvider, PreparedMessage, ProviderOutcome } from "../types";
 // is the reliable fallback.
 
 interface SmtpInfo {
+  /** The Message-ID header nodemailer wrote. Brevo keeps it, and its webhooks report it as `message-id`. */
   messageId?: string;
   accepted?: unknown[];
   rejected?: unknown[];

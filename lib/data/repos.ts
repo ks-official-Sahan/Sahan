@@ -1,3 +1,4 @@
+import type { ApiClientRepo } from "./api-clients";
 import type { AuditRepo } from "./audit";
 import type { AuthTokenRepo } from "./auth-tokens";
 import type { ChatRepo, ChatTrainingRepo } from "./chat";
@@ -6,6 +7,7 @@ import type { ContentBlockRepo } from "./content";
 import type { EmailDeliveryRepo } from "./email-deliveries";
 import type { InquiryRepo } from "./inquiries";
 import type { DashboardRepo, MaintenanceRepo } from "./maintenance";
+import type { MonitorRepo } from "./monitoring";
 import type { MediaRepo } from "./media";
 import type { PostRepo, PostRevisionRepo } from "./posts";
 import type { RolePermissionRepo } from "./role-permissions";
@@ -22,6 +24,7 @@ import type { UserRepo } from "./users";
  * and its audit row commit or roll back together.
  */
 export interface Repos {
+  apiClients: ApiClientRepo;
   audit: AuditRepo;
   authTokens: AuthTokenRepo;
   chat: ChatRepo;
@@ -32,6 +35,7 @@ export interface Repos {
   experiences: ExperienceRepo;
   inquiries: InquiryRepo;
   maintenance: MaintenanceRepo;
+  monitors: MonitorRepo;
   media: MediaRepo;
   postRevisions: PostRevisionRepo;
   posts: PostRepo;
@@ -54,4 +58,6 @@ export interface TxOptions {
   timeout?: number;
   /** Longest to wait for a connection, in ms. */
   maxWait?: number;
+  /** Serializable for a check-then-write (a count cap): a concurrent writer fails instead of slipping past. */
+  isolationLevel?: "Serializable";
 }

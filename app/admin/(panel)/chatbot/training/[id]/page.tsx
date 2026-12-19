@@ -1,5 +1,4 @@
 import { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/dal";
@@ -7,15 +6,18 @@ import { deleteTrainingEntry, updateTrainingEntry } from "@/lib/actions/chatbot"
 import type { ActionState } from "@/lib/actions/state";
 import { repos } from "@/lib/data";
 import ActionForm, { SubmitButton } from "@/components/admin/ui/ActionForm";
-import { buttonVariants, cardClass } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
 import TrainingEntryForm from "@/components/admin/chatbot/TrainingEntryForm";
+import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
   title: "Edit Training Entry",
   robots: "noindex, nofollow, nocache",
 };
 
-export default async function EditTrainingPage({ params }: { params: Promise<{ id: string }> }) {
+async function EditTrainingPageContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   await requirePermission("manageChatbotTraining");
 
@@ -37,38 +39,45 @@ export default async function EditTrainingPage({ params }: { params: Promise<{ i
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Edit Training Entry</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Update this FAQ or training example for the chatbot.</p>
-        </div>
-        <Link href="/admin/chatbot/training" className={buttonVariants.secondary}>
-          Back to Training
-        </Link>
-      </div>
+    <div className="max-w-2xl space-y-8">
+      <PageHeader
+        title="Edit Training Entry"
+        description="Update this FAQ or training example for the chatbot."
+        back={{ href: "/admin/chatbot/training", label: "Training Data" }}
+      />
 
-      <div className={cardClass}>
-        <TrainingEntryForm
-          action={update}
-          submitLabel="Save Changes"
-          initial={{
-            id: entry.id,
-            category: entry.category,
-            question: entry.question,
-            answer: entry.answer,
-            priority: entry.priority,
-            isActive: entry.isActive,
-          }}
-        />
-      </div>
+      {/* Keyed by the save time: Next keeps a visited page mounted, so reopening it after
+          a save would otherwise show the field values from before the save. */}
+      <TrainingEntryForm
+        key={entry.updatedAt.toISOString()}
+        action={update}
+        submitLabel="Save Changes"
+        initial={{
+          id: entry.id,
+          category: entry.category,
+          question: entry.question,
+          answer: entry.answer,
+          priority: entry.priority,
+          isActive: entry.isActive,
+        }}
+      />
 
       <ActionForm action={remove} className="border-t border-border pt-6">
         <input type="hidden" name="id" value={entry.id} />
-        <SubmitButton variant="danger" pendingLabel="Deleting…">
+        <SubmitButton variant="smallDanger" pendingLabel="Deleting…">
           Delete Entry
         </SubmitButton>
       </ActionForm>
     </div>
+  );
+}
+
+export default function EditTrainingPage(props: Parameters<typeof EditTrainingPageContent>[0]) {
+  return (
+    <Suspense fallback={<PanelLoading variant="form" />}>
+      <FreshState>
+        <EditTrainingPageContent {...props} />
+      </FreshState>
+    </Suspense>
   );
 }

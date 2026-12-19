@@ -14,8 +14,8 @@ const Footer = () => {
             <SAHAN_ICON className="fill-black dark:fill-white" />
             <div className="text-[12px] font-medium  pt-[60px]">
               <span className="opacity-65">Design & Developed By</span>{" "}
-              <p className="text-[#19cf31] dark:text-[#91FF00]">
-                @ks-official.sahan
+              <p className="text-green-700 dark:text-[#91FF00]">
+                {Site.gitHubUser}
               </p>
             </div>
           </div>

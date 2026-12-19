@@ -34,6 +34,8 @@ export const linkLabels: Record<ProjectLinkKind, string> = {
   demo: "Live demo",
   casestudy: "Case study",
   facebook: "Facebook page",
+  youtube: "YouTube channel",
+  mirror: "Mirror",
 };
 
 export const linkIcons = {
@@ -44,6 +46,8 @@ export const linkIcons = {
   demo: { name: "player" },
   casestudy: { name: "file-description" },
   facebook: { name: "globe" },
+  youtube: { lucideIconName: "Video" },
+  mirror: { lucideIconName: "Database" },
 } as const;
 
 export const statusLabels: Record<ProjectStatus, string> = {
@@ -148,7 +152,7 @@ const ProjectPreview = ({
           loading={priority ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : "auto"}
           className={cn(
-            "transition-transform duration-500 [transition-timing-function:var(--ease-out)] group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100",
+            "photo transition-transform duration-500 [transition-timing-function:var(--ease-out)] group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100",
             contain ? "object-contain p-2" : "object-cover"
           )}
           style={contain ? undefined : { objectPosition: image.position }}

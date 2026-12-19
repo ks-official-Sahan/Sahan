@@ -83,3 +83,9 @@ export function runtimeConnectionString(env: Env): string | undefined {
 export function runtimeSchema(env: Env): string {
   return assertAllowedSchema(schemaFromUrl(env.DATABASE_URL));
 }
+
+/** True when the URL's host is this machine (the local e2e database). */
+export function localDatabaseHost(url: string | undefined): boolean {
+  const host = url ? parse(url)?.hostname : undefined;
+  return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+}

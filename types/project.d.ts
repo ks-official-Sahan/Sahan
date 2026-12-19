@@ -23,13 +23,24 @@ export type ProjectLinkKind =
   | "appstore"
   | "demo"
   | "casestudy"
-  | "facebook";
+  | "facebook"
+  | "youtube"
+  /** Same site on a second host (e.g. Vercel). Promoted to primary while the main link is down. */
+  | "mirror";
 
 export interface ProjectLink {
   kind: ProjectLinkKind;
   url: string;
   /** Overrides the default label for the kind, e.g. "Developer page". */
   label?: string;
+}
+
+export interface LinkHealth {
+  /** false only when the host is unreachable, errors (5xx) or the page is gone (404/410). */
+  up: boolean;
+  checkedAt: string;
+  /** The site allows being shown in an iframe here (no X-Frame-Options, frame-ancestors allows us). */
+  embed?: boolean;
 }
 
 export interface ProjectImage {
@@ -61,6 +72,12 @@ export interface Project {
   /** First entry is the primary "visit" action. */
   links?: ProjectLink[];
   image?: ProjectImage;
+  /** Extra screenshots shown on the project page. */
+  gallery?: ProjectImage[];
+  /** Last public link check, keyed by link URL. Absent until the check has run. */
+  linkHealth?: Record<string, LinkHealth>;
   year: string;
   featured?: boolean;
+  /** ISO timestamp of the last CMS edit (sitemap lastmod). Absent on file defaults. */
+  updatedAt?: string;
 }

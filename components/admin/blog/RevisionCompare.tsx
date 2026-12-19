@@ -19,7 +19,7 @@ type State = { status: "idle" | "loading" } | { status: "error"; message: string
 const LINE_CLASS: Record<"same" | "removed" | "added", string> = {
   same: "text-muted-foreground",
   removed: "bg-destructive/10 text-destructive line-through decoration-destructive/40",
-  added: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+  added: "bg-success/10 text-success",
 };
 const LINE_MARK = { same: " ", removed: "−", added: "+" } as const;
 

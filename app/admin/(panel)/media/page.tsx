@@ -1,28 +1,36 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Container, Stack, Text } from "@mantine/core";
+import { Suspense } from "react";
 
 import MediaLibrary from "@/components/admin/media/MediaLibrary";
+import PageHeader from "@/components/admin/ui/PageHeader";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
+import FreshState from "@/components/admin/ui/FreshState";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = {
   title: "Media",
   robots: "noindex",
 };
 
-export default async function MediaPage() {
+async function MediaPageContent() {
   const user = await getOptionalUser();
   if (!user || user.mustChangePassword || !hasPermission(user, "viewMedia")) return notFound();
 
   return (
-    <Container>
-      <Stack gap="lg">
-        <div>
-          <Text size="xl" fw={700}>Media Library</Text>
-          <Text size="sm" c="dimmed">Search, upload and manage images and documents.</Text>
-        </div>
-        <MediaLibrary canUpload={hasPermission(user, "uploadMedia")} />
-      </Stack>
-    </Container>
+    <div className="space-y-8">
+      <PageHeader title="Media" description="Search, upload and manage images and documents." />
+      <MediaLibrary canUpload={hasPermission(user, "uploadMedia")} />
+    </div>
+  );
+}
+
+export default function MediaPage() {
+  return (
+    <Suspense fallback={<PanelLoading variant="cards" />}>
+      <FreshState>
+        <MediaPageContent />
+      </FreshState>
+    </Suspense>
   );
 }

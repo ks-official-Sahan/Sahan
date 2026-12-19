@@ -4,54 +4,56 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import EmptyState from "@/components/admin/ui/EmptyState";
-import { buttonVariants, tableClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { buttonVariants, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { cn } from "@/lib/utils";
+import { Suspense } from "react";
+import FreshState from "@/components/admin/ui/FreshState";
+import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "Skills", robots: "noindex, nofollow, nocache" };
 
-export default async function SkillsPage() {
+async function SkillsPageContent() {
   await requirePermission("editCollections");
   const groups = await repos.skillGroups.listForAdmin();
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-8">
-      <Link href="/admin/works" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Back to Works
-      </Link>
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Skills</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Manage skill groups and the skills inside them</p>
-        </div>
-        <Link href="/admin/works/skills/create" className={buttonVariants.primary}>
-          New Skill Group
-        </Link>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        back={{ href: "/admin/works", label: "Works" }}
+        title="Skills"
+        actions={
+          <Link href="/admin/works/skills/create" className={buttonVariants.primary}>
+            New skill group
+          </Link>
+        }
+      />
 
       {groups.length === 0 ? (
         <EmptyState
           title="No skill groups yet"
           description="Create a group, then add skills to it."
           action={
-            <Link href="/admin/works/skills/create" className={buttonVariants.primary}>
+            <Link href="/admin/works/skills/create" className={buttonVariants.secondary}>
               Create your first group
             </Link>
           }
         />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border">
+        <div className={tableFrameClass}>
           <table className={tableClass}>
             <thead className="border-b border-border bg-muted/40">
               <tr>
                 <th scope="col" className={thClass}>
                   Group
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Key
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Skills
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Published
                 </th>
                 <th scope="col" className={thClass}>
@@ -62,17 +64,16 @@ export default async function SkillsPage() {
             <tbody className="divide-y divide-border">
               {groups.map((group) => (
                 <tr key={group.id} className="hover:bg-muted/40">
-                  <td className={`${tdClass} font-medium`}>{group.label}</td>
-                  <td className={`${tdClass} text-muted-foreground`}>{group.key}</td>
-                  <td className={`${tdClass} text-muted-foreground`}>{group.skills.length}</td>
-                  <td className={`${tdClass} text-muted-foreground`}>
+                  <td className={`${tdClass} font-medium`}>{group.label}
+                  <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{group.key} · {group.skills.length} skills</span>
+                  </td>
+                  <td className={`${tdClass} text-muted-foreground hidden s640:table-cell`}>{group.key}</td>
+                  <td className={`${tdClass} text-muted-foreground hidden s640:table-cell`}>{group.skills.length}</td>
+                  <td className={`${tdClass} text-muted-foreground hidden s640:table-cell`}>
                     {group.skills.filter((skill) => skill.published).length} / {group.skills.length}
                   </td>
                   <td className={`${tdClass} text-right`}>
-                    <Link
-                      href={`/admin/works/skills/${group.id}`}
-                      className="text-sm font-medium text-primary hover:underline"
-                    >
+                    <Link href={`/admin/works/skills/${group.id}`} className={buttonVariants.small}>
                       Edit
                     </Link>
                   </td>
@@ -83,5 +84,15 @@ export default async function SkillsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function SkillsPage() {
+  return (
+    <Suspense fallback={<PanelLoading variant="table" />}>
+      <FreshState>
+        <SkillsPageContent />
+      </FreshState>
+    </Suspense>
   );
 }

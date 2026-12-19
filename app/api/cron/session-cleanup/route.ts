@@ -3,7 +3,7 @@ import { sessionCleanupJob } from "@/lib/cron/jobs";
 import { log } from "@/lib/log";
 
 // Cron route: delete expired and revoked sessions and expired tokens past a
-// grace period. Triggered by Vercel Cron on the daily schedule in
+// grace period. Triggered daily by an Upstash QStash schedule (scripts/qstash-schedules.mts), formerly
 // vercel.json. Requires Authorization: Bearer CRON_SECRET, checked in
 // constant time. Idempotent and logs counts only. Design:
 // docs/plan/admin-cms-adr.md, Step 16.
@@ -21,3 +21,6 @@ export async function GET(request: Request) {
     return new Response(null, { status: 500 });
   }
 }
+
+// QStash schedules call with POST by default (scripts/qstash-schedules.mts).
+export const POST = GET;

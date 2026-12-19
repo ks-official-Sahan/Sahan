@@ -2,24 +2,6 @@
   "regions": [
     "iad1"
   ],
-  "crons": [
-    {
-      "path": "/api/cron/blog-publish",
-      "schedule": "0 2 * * *"
-    },
-    {
-      "path": "/api/cron/session-cleanup",
-      "schedule": "5 2 * * *"
-    },
-    {
-      "path": "/api/cron/audit-prune",
-      "schedule": "10 2 * * *"
-    },
-    {
-      "path": "/api/cron/backup",
-      "schedule": "20 2 * * *"
-    }
-  ],
   "git": {
     "deploymentEnabled": {
       "changeset-release/*": false,

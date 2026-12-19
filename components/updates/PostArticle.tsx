@@ -53,11 +53,11 @@ export default function PostArticle({ post, related, banner }: { post: BlogPostV
             </ol>
           </nav>
 
-          <div className="mt-4 flex flex-wrap items-center gap-3 text-sm opacity-70">
+          <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
             <span className="rounded-full bg-bICON_FADE px-3 py-1 text-xs font-semibold text-bICON">
               {post.topic}
             </span>
-            <span>{post.readMinutes} min read</span>
+            <span className="opacity-70">{post.readMinutes} min read</span>
           </div>
 
           <h1

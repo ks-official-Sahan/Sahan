@@ -4,18 +4,23 @@
 //   pnpm e2e:fixtures
 // Idempotent. Refuses any database schema but `sahan_test`, so it can never
 // write test accounts into the real site.
+import { sealFactorSecret } from "../packages/auth-kit/src/mfa/sealed";
 import { hashPassword } from "../lib/auth/password";
 import { autoExcerptOf } from "../lib/blog/excerpt";
 import { db } from "../lib/db/prisma";
 import { schemaFromUrl } from "../lib/db/url";
 
-import { E2E_POSTS, E2E_USERS } from "./data";
+import { E2E_POSTS, E2E_ROWS, E2E_USERS } from "./data";
 
 async function main() {
   const schema = schemaFromUrl(process.env.DATABASE_URL);
   if (schema !== "sahan_test") throw new Error(`e2e fixtures only run against the sahan_test schema, not "${schema}"`);
   const password = process.env.E2E_PASSWORD;
   if (!password || password.length < 12) throw new Error("Set E2E_PASSWORD (12+ characters) for the test accounts");
+
+  const totpSecret = process.env.E2E_TOTP_SECRET;
+  const authSecret = process.env.AUTH_SECRET;
+  if (!totpSecret || !authSecret) throw new Error("Set E2E_TOTP_SECRET and AUTH_SECRET (the server's) for the owner's authenticator app");
 
   const passwordHash = await hashPassword(password);
   for (const user of Object.values(E2E_USERS)) {
@@ -27,6 +32,10 @@ async function main() {
       mfaEnabled: false,
       mustChangePassword: false,
       disabledAt: null,
+      // Sealed with AUTH_SECRET, the key lib/auth/mfa.ts opens factors with.
+      ...(user.role === "SUPER_ADMIN" || user.role === "DEVELOPER"
+        ? { totpSecretCipher: sealFactorSecret(totpSecret, authSecret), totpEnabledAt: new Date() }
+        : { totpSecretCipher: null, totpEnabledAt: null }),
     };
     await db.user.upsert({ where: { email: user.email }, update: fields, create: { email: user.email, ...fields } });
   }
@@ -51,7 +60,17 @@ async function main() {
     await db.post.upsert({ where: { slug: post.slug }, update: fields, create: { slug: post.slug, ...fields } });
   }
 
-  console.log(`e2e fixtures ready: ${Object.keys(E2E_USERS).length} users, ${Object.keys(E2E_POSTS).length} posts`);
+  const { email, media, lead, training } = E2E_ROWS;
+  const emailFields = { category: "test", recipient: email.recipient, subject: email.subject, status: "FAILED", errorClass: "not_configured", attempts: [] };
+  await db.emailDelivery.upsert({ where: { id: email.id }, update: emailFields, create: { id: email.id, ...emailFields } });
+  const mediaFields = { provider: "LOCAL" as const, accountId: "local", url: media.url, publicId: media.id, format: "webp", width: 1200, height: 800, sizeBytes: 1024, title: media.title, alt: media.title, folder: "e2e" };
+  await db.mediaAsset.upsert({ where: { id: media.id }, update: mediaFields, create: { id: media.id, ...mediaFields } });
+  const leadFields = { name: lead.name, email: lead.email, topic: "General", message: "A fixture inquiry for the detail page." };
+  await db.inquiry.upsert({ where: { id: lead.id }, update: leadFields, create: { id: lead.id, ...leadFields } });
+  const trainingFields = { question: training.question, answer: "A fixture answer.", isActive: false };
+  await db.chatTrainingEntry.upsert({ where: { id: training.id }, update: trainingFields, create: { id: training.id, ...trainingFields } });
+
+  console.log(`e2e fixtures ready: ${Object.keys(E2E_USERS).length} users, ${Object.keys(E2E_POSTS).length} posts, ${Object.keys(E2E_ROWS).length} rows`);
 }
 
 main()

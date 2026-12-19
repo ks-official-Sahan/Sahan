@@ -4,15 +4,18 @@ import { test } from "node:test";
 import {
   SIGN_IN_LINK_DEFAULT_DAYS,
   SIGN_IN_LINK_MAX_DAYS,
+  KNOWN_BROWSER_TTL_SECONDS,
   UNLOCK_TTL_SECONDS,
   constantTimeEqual,
   isUnlockSecret,
   loginUnlockEnabled,
   signInLinkDays,
   signSignInLink,
+  signKnownBrowserCookie,
   signUnlockCookie,
   unlockCookieOptions,
   unlockKeysFromEnv,
+  verifyKnownBrowserCookie,
   verifySignInLink,
   verifyUnlockCookie,
   type UnlockKeys,
@@ -149,4 +152,26 @@ test("sign-in link lifetime is clamped to 1..90 days, and a longer one is refuse
   assert.equal(verifySignInLink(capped, NOW + (SIGN_IN_LINK_MAX_DAYS - 1) * DAY, keys), true);
   // Verified long before it was meant to be used: beyond the cap even though the tag is right.
   assert.equal(verifySignInLink(capped, NOW - 2 * DAY, keys), false);
+});
+
+test("known browser cookie: valid for 30 days, and not interchangeable with the unlock cookie", () => {
+  const known = signKnownBrowserCookie(NOW, keys);
+  const ttl = KNOWN_BROWSER_TTL_SECONDS * 1000;
+  assert.equal(verifyKnownBrowserCookie(known, NOW + ttl, keys), true);
+  assert.equal(verifyKnownBrowserCookie(known, NOW + ttl + 1, keys), false);
+  assert.equal(verifyKnownBrowserCookie(known, NOW - 61_000, keys), false);
+  // Each cookie carries its own MAC label.
+  assert.equal(verifyUnlockCookie(known, NOW, keys), false);
+  assert.equal(verifyKnownBrowserCookie(signUnlockCookie(NOW, keys), NOW, keys), false);
+  // A rotated unlock secret ends every known browser.
+  assert.equal(verifyKnownBrowserCookie(known, NOW, { ...keys, unlockSecret: "rotated" }), false);
+  for (const value of [undefined, null, "", ".", "abc", `${NOW}.`, "x".repeat(500)]) assert.equal(verifyKnownBrowserCookie(value, NOW, keys), false);
+});
+
+test("known browser cookie: a shorter lifetime asks whether it was issued recently", () => {
+  const known = signKnownBrowserCookie(NOW, keys);
+  assert.equal(verifyKnownBrowserCookie(known, NOW + 3_600_000, keys, 86_400), true);
+  assert.equal(verifyKnownBrowserCookie(known, NOW + 86_400_001, keys, 86_400), false);
+  // The lifetime can be shortened, never extended.
+  assert.equal(verifyKnownBrowserCookie(known, NOW + KNOWN_BROWSER_TTL_SECONDS * 1000 + 1, keys, 10 * KNOWN_BROWSER_TTL_SECONDS), false);
 });

@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import SetPasswordForm from "@/components/admin/auth/SetPasswordForm";
 import { hashToken, tokenState, verifyTokenTag } from "@/lib/auth/invite-token";
 import { repos } from "@/lib/data";
+import { setsPassword } from "@/lib/data/auth-tokens";
+import { linkClass } from "@/components/admin/ui/styles";
 import { getEnv } from "@/lib/env";
 
 export const metadata: Metadata = {
@@ -18,7 +21,11 @@ export const metadata: Metadata = {
 // Read outside the component: a server render is one request, and this is its clock.
 const clock = () => Date.now();
 
-const card = "rounded-lg border border-border bg-card p-6 text-card-foreground";
+const card = "rounded-3xl border border-border bg-card p-6 text-card-foreground shadow-[var(--admin-pop)] s480:p-8";
+
+// Opened from an emailed link, never by a <Link>, so there is no navigation
+// to make instant: the page blocks and answers with its final content.
+export const instant = false;
 
 export default async function SetPasswordPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const { token } = await searchParams;
@@ -29,12 +36,17 @@ export default async function SetPasswordPage({ searchParams }: { searchParams: 
   if (!token || !random) notFound();
 
   const row = await repos.authTokens.findByHash(hashToken(random));
-  if (!row || tokenState(row, clock()) !== "valid") {
+  if (!row || !setsPassword(row.purpose) || tokenState(row, clock()) !== "valid") {
     return (
       <div className={card}>
         <h1 className="text-xl font-semibold tracking-tight">This link is no longer valid</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           It was already used, was cancelled or has expired. Ask the person who invited you for a new one.
+        </p>
+        <p className="mt-4 flex flex-wrap gap-4 text-sm">
+          {/* An expired link is a dead end without a way forward, and leaves nothing to Tab to. */}
+          <Link href="/admin/forgot-password" className={linkClass}>Request a new reset link</Link>
+          <Link href="/admin/login" className={linkClass}>Back to sign in</Link>
         </p>
       </div>
     );
