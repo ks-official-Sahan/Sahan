@@ -39,3 +39,7 @@ _Avoid_: Magic link, login link, invite
 **Known browser**:
 A browser that held a signed-in session in the last 30 days. It is shown the login page when that session ends; any other browser is shown nothing. It identifies no person and replaces neither the password nor the second factor.
 _Avoid_: Trusted device, remembered device
+
+**Trusted publishing**:
+npm accepts a release of a package from the one named workflow of this repository, with no stored token.
+_Avoid_: OIDC publish, tokenless release
