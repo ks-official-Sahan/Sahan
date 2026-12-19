@@ -103,7 +103,7 @@ export async function rotateApiClientAction(_previous: ActionState, formData: Fo
       }
       return row;
     });
-    if (!updated) return fail("Client not found.");
+    if (!updated) return fail("This client was not found, or its secret changed a moment ago. Reload and try again.");
     revalidatePath(PAGE_PATH);
     revalidatePath(`${PAGE_PATH}/${id}`);
     return done(
@@ -138,6 +138,7 @@ export async function deleteApiClientAction(_previous: ActionState, formData: Fo
     });
     if (!deleted) return fail("Client not found.");
     revalidatePath(PAGE_PATH);
+    revalidatePath(`${PAGE_PATH}/${id}`);
     return done("Client revoked. Its next request is refused.");
   });
 }
@@ -206,6 +207,8 @@ export async function updateGitHubFeedAction(_previous: ActionState, formData: F
   await updateSetting("github.feed", next, auth.user);
   // /about's GitHub section reads these settings (lib/github-feed/public.ts).
   await invalidate({ tags: [TAGS.githubFeed], paths: [PUBLIC_GITHUB_PATH] });
+  // Clients that follow the site show these choices on their own page.
+  revalidatePath(`${PAGE_PATH}/[id]`, "page");
   revalidatePath(PAGE_PATH);
   return done("GitHub feed saved. Callers see it on their next request.");
 }
@@ -220,6 +223,8 @@ export async function updateSitePackagesAction(_previous: ActionState, formData:
 
   await updateSetting("npm.packages", next, auth.user);
   await invalidate({ tags: [TAGS.npmPackages], paths: [PUBLIC_GITHUB_PATH] });
+  // Clients that follow the site show these choices on their own page.
+  revalidatePath(`${PAGE_PATH}/[id]`, "page");
   revalidatePath(PAGE_PATH);
   return done("Packages saved. The site shows them on its next render.");
 }
@@ -254,7 +259,8 @@ async function configureClient(formData: FormData, change: (config: ApiClientCon
         tx
       );
       return null;
-    });
+      // Serializable: each save rewrites the whole config, so two at once must not drop one.
+    }, { isolationLevel: "Serializable" });
     if (refused) return fail(refused);
     // The feed is never cached per client, so there is no public cache to clear.
     revalidatePath(PAGE_PATH);

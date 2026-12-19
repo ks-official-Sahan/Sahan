@@ -18,14 +18,20 @@ export function parseTokenExpiry(header: string | null): string | null {
   return Number.isNaN(ms) ? null : new Date(ms).toISOString();
 }
 
-/** The most urgent threshold still due (whole days left, floored), or null when nothing is owed. */
+/** Whole UTC calendar days from now to the expiry: 0 on the day itself, whatever the hour. */
+export function daysUntil(expiresAt: string, nowMs: number): number {
+  const day = (ms: number) => Math.floor(ms / DAY_MS);
+  return day(Date.parse(expiresAt)) - day(nowMs);
+}
+
+/** The most urgent threshold still due (UTC calendar days left), or null when nothing is owed. An expired token owes nothing. */
 export function reminderDue(expiresAt: string | null, nowMs: number, sent: SentReminder | null): ReminderDay | null {
   if (!expiresAt) return null;
   const expMs = Date.parse(expiresAt);
-  if (Number.isNaN(expMs)) return null;
-  const daysLeft = Math.floor((expMs - nowMs) / DAY_MS);
+  if (Number.isNaN(expMs) || expMs <= nowMs) return null;
+  const daysLeft = daysUntil(expiresAt, nowMs);
   if (daysLeft > 7) return null;
-  const due: ReminderDay = daysLeft <= 0 ? 0 : daysLeft <= 1 ? 1 : 7;
+  const due: ReminderDay = daysLeft === 0 ? 0 : daysLeft === 1 ? 1 : 7;
   if (!sent || sent.expiresAt !== expiresAt) return due;
   // A smaller threshold already sent means a more urgent mail went out: nothing more to say.
   const covered = THRESHOLDS.filter((t) => t <= due).some((t) => sent.thresholds.includes(t));

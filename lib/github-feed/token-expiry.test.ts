@@ -25,7 +25,15 @@ describe("reminderDue", () => {
     assert.equal(reminderDue(at(7.5), NOW, null), 7);
     assert.equal(reminderDue(at(1.5), NOW, null), 1);
     assert.equal(reminderDue(at(0.5), NOW, null), 0);
-    assert.equal(reminderDue(at(-2), NOW, null), 0);
+  });
+
+  test("days are UTC calendar days: an expiry early tomorrow is not 'today'", () => {
+    // 17 hours away, but on the next date.
+    assert.equal(reminderDue("2027-03-02T01:00:00.000Z", NOW, null), 1);
+  });
+
+  test("an expired token owes no reminder", () => {
+    assert.equal(reminderDue(at(-2), NOW, null), null);
   });
 
   test("5 days left with nothing sent gives 7", () => {

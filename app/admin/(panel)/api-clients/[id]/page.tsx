@@ -56,7 +56,10 @@ async function ApiClientPageContent({ params }: { params: Promise<{ id: string }
       log.warn("github snapshot unavailable in admin", { error: error instanceof Error ? error.message : String(error) });
       return null;
     }),
-    readNpmSnapshot(),
+    readNpmSnapshot().catch((error: unknown) => {
+      log.warn("npm snapshot unavailable in admin", { error: error instanceof Error ? error.message : String(error) });
+      return null;
+    }),
     repos.apiClients.usage(id, since),
     canSeeAudit ? queryAudit(auditScope({ entityType: "ApiClient", entityId: id }, user), null, 20) : null,
   ]);

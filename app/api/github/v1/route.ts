@@ -98,7 +98,8 @@ export const GET = timed(async function GET(request: NextRequest) {
     count("ok");
     return json(npm ? { ...feed, packages: toFeedPackages(npm.packages, config.packages) } : feed, 200);
   } catch (error) {
-    log.error("github feed unavailable", { error: error instanceof Error ? error.message : String(error) });
+    // An upstream outage with no saved copy, not a fault here: the caller gets 503 and the count shows it.
+    log.warn("github feed unavailable", { error: error instanceof Error ? error.message : String(error) });
     count("failed");
     return json({ error: "GitHub data is unavailable. Try again later." }, 503, { "Retry-After": "300" });
   }

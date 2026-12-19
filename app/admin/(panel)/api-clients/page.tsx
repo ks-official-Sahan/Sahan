@@ -15,6 +15,7 @@ import { env } from "@/lib/env";
 import { getGitHubSnapshot } from "@/lib/github-feed/source";
 import type { GitHubSnapshot } from "@/lib/github-feed/types";
 import { log } from "@/lib/log";
+import { daysUntil } from "@/lib/github-feed/token-expiry";
 import { readNpmSnapshot } from "@/lib/npm/source";
 import { getSetting } from "@/lib/settings/service";
 import { Suspense } from "react";
@@ -28,11 +29,11 @@ const STALE_AFTER_MS = 2 * 3600 * 1000;
 function TokenExpiryLine({ snapshot, nowMs }: { snapshot: GitHubSnapshot; nowMs: number }) {
   const expiresAt = snapshot.tokenExpiresAt;
   if (!expiresAt) return <p className="text-sm text-muted-foreground">GitHub token: no expiry reported.</p>;
-  const daysLeft = Math.floor((Date.parse(expiresAt) - nowMs) / 86_400_000);
-  if (daysLeft < 0) return <p className="text-sm text-warning">GitHub token expired on {formatDateTime(expiresAt)}.</p>;
+  const daysLeft = daysUntil(expiresAt, nowMs);
+  if (Date.parse(expiresAt) <= nowMs) return <p className="text-sm text-warning">GitHub token expired on {formatDateTime(expiresAt)}.</p>;
   return (
     <p className={`text-sm ${daysLeft <= 7 ? "text-warning" : "text-muted-foreground"}`}>
-      GitHub token expires on {formatDateTime(expiresAt)} (in {daysLeft} {daysLeft === 1 ? "day" : "days"}).
+      GitHub token expires on {formatDateTime(expiresAt)} ({daysLeft === 0 ? "today" : daysLeft === 1 ? "tomorrow" : `in ${daysLeft} days`}).
     </p>
   );
 }
@@ -69,7 +70,10 @@ async function ApiClientsPageContent() {
     getSetting("github.feed"),
     getSetting("npm.packages"),
     snapshotOrNull(),
-    readNpmSnapshot(),
+    readNpmSnapshot().catch((error: unknown) => {
+      log.warn("npm snapshot unavailable in admin", { error: error instanceof Error ? error.message : String(error) });
+      return null;
+    }),
     repos.apiClients.usageTotals(new Date(clock() - 29 * 86_400_000)),
   ]);
   const configured = Boolean(env.INTERNAL_SIGNING_SECRET);

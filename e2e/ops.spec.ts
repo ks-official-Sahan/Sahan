@@ -198,7 +198,7 @@ test.describe("API clients", () => {
     await page.goto("/admin/api-clients");
 
     page.once("dialog", (dialog) => dialog.accept());
-    await row.getByRole("button", { name: "Revoke" }).click();
+    await row.getByRole("button", { name: "Revoke", exact: true }).click();
     await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
 
     const revoked = await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, secret) });
