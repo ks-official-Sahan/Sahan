@@ -5,12 +5,13 @@ import { revalidatePath } from "next/cache";
 import { authorizeAction } from "@/lib/actions/guard";
 import { done, fail, type ActionState } from "@/lib/actions/state";
 import { audit } from "@/lib/admin/audit";
+import { DEFAULT_API_CLIENT_CONFIG, parseApiClientConfig, type ApiClientConfig } from "@/lib/api-clients/config";
 import { invalidate } from "@/lib/cache/invalidate";
 import { TAGS } from "@/lib/cache/tags";
 import { withTx } from "@/lib/data";
 import { newApiCredentials } from "@/lib/github-feed/signing";
 import { log } from "@/lib/log";
-import { githubFeedSchema } from "@/lib/settings/schema";
+import { githubFeedSchema, sitePackagesSchema, type GitHubFeedSetting, type PackageChoice } from "@/lib/settings/schema";
 import { getSetting, updateSetting } from "@/lib/settings/service";
 import { webhookMasterSecret } from "@/lib/webhooks/dispatch";
 import { sealSecret } from "@/lib/webhooks/secret-box";
@@ -20,7 +21,7 @@ import { sealSecret } from "@/lib/webhooks/secret-box";
 // secret is shown once, in the action's response, and stored sealed.
 
 const PAGE_PATH = "/admin/api-clients";
-/** The public page with the GitHub section. */
+/** The public page with the GitHub and Packages sections. */
 const PUBLIC_GITHUB_PATH = "/about";
 const NO_KEY = "API clients need INTERNAL_SIGNING_SECRET to be set on the server.";
 const MAX_CLIENTS = 10;
@@ -38,14 +39,19 @@ export async function createApiClientAction(_previous: ActionState, formData: Fo
   if (!name) return fail("Name the client.", { name: "Required, e.g. the site that calls the feed." });
   if (name.length > NAME_MAX) return fail("The name is too long.", { name: `Keep it under ${NAME_MAX} characters.` });
 
+  const config: ApiClientConfig = {
+    ...DEFAULT_API_CLIENT_CONFIG,
+    packages: { ...DEFAULT_API_CLIENT_CONFIG.packages, show: formData.get("showPackages") === "on" },
+  };
+
   try {
     const { keyId, secret } = newApiCredentials();
     // Count and create in one serializable transaction, so two creates at once cannot pass the cap.
     const created = await withTx(
       async (tx) => {
         if ((await tx.apiClients.count()) >= MAX_CLIENTS) return false;
-        const client = await tx.apiClients.create({ name, keyId, secretCipher: sealSecret(secret, master), createdById: auth.user.id });
-        await audit({ action: "apiClient.created", actor: auth.user, entityType: "ApiClient", entityId: client.id, after: { name, keyId } }, tx);
+        const client = await tx.apiClients.create({ name, keyId, secretCipher: sealSecret(secret, master), createdById: auth.user.id, config });
+        await audit({ action: "apiClient.created", actor: auth.user, entityType: "ApiClient", entityId: client.id, after: { name, keyId, ...configSummary(config) } }, tx);
         return true;
       },
       { isolationLevel: "Serializable" }
@@ -106,47 +112,162 @@ export async function deleteApiClientAction(_previous: ActionState, formData: Fo
 
 const ids = (formData: FormData, name: string) =>
   [...new Set(formData.getAll(name).map(Number))].filter((id) => Number.isInteger(id) && id > 0);
+const names = (formData: FormData, name: string) => [...new Set(formData.getAll(name).filter((value): value is string => typeof value === "string"))];
 
-/** Repo choices: hide, show a private one, and a feature position (blank: not featured). */
-export async function updateGitHubFeedAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
-  const auth = await authorizeAction("manageApiClients");
-  if (!auth.ok) return fail(auth.error);
-
-  const positions: [number, number][] = [];
+/** "feature:<key>" inputs as [position, key], lowest position first. Null when a position is not a number. */
+function featurePositions(formData: FormData, prefix: string): string[] | null {
+  const positions: [number, string][] = [];
   for (const [key, value] of formData.entries()) {
-    if (!key.startsWith("feature:") || typeof value !== "string" || !value.trim()) continue;
-    const id = Number(key.slice("feature:".length));
+    if (!key.startsWith(prefix) || typeof value !== "string" || !value.trim()) continue;
     const position = Number(value);
-    if (!Number.isInteger(id) || id <= 0 || !Number.isFinite(position)) return fail("Feature positions must be numbers.");
-    positions.push([position, id]);
+    if (!Number.isFinite(position)) return null;
+    positions.push([position, key.slice(prefix.length)]);
   }
-  // The form lists only the repos GitHub returned this time (no private ones
-  // without a token). Choices for repos it didn't list are kept, not cleared.
-  // shortcut: read-then-write, so two admins saving at once keep the later save; add a version check if several people manage this.
+  return positions.sort((a, b) => a[0] - b[0]).map(([, key]) => key);
+}
+
+/**
+ * Repo choices from the form: hide, show a private one, and a feature position
+ * (blank: not featured). The form lists only the repos GitHub returned this
+ * time (no private ones without a token), so choices for repos it didn't list
+ * are kept from `current`, not cleared.
+ */
+function readFeedForm(formData: FormData, current: GitHubFeedSetting): GitHubFeedSetting | string {
+  const featured = featurePositions(formData, "feature:")?.map(Number);
+  if (!featured || featured.some((id) => !Number.isInteger(id) || id <= 0)) return "Feature positions must be numbers.";
   const known = new Set(ids(formData, "known"));
-  const current = await getSetting("github.feed");
   const unlisted = (list: number[]) => list.filter((id) => !known.has(id));
   const parsed = githubFeedSchema.safeParse({
-    featured: [...positions.sort((a, b) => a[0] - b[0]).map(([, id]) => id), ...unlisted(current.featured)],
+    featured: [...featured, ...unlisted(current.featured)],
     hidden: [...ids(formData, "hidden"), ...unlisted(current.hidden)],
     shownPrivate: [...ids(formData, "shownPrivate"), ...unlisted(current.shownPrivate)],
     showPublicEvents: formData.get("showPublicEvents") === "on",
     showPrivateEvents: formData.get("showPrivateEvents") === "on",
   });
-  if (!parsed.success) return fail("Could not save the GitHub feed settings.");
+  return parsed.success ? parsed.data : "Could not save the GitHub feed settings.";
+}
 
-  await updateSetting("github.feed", parsed.data, auth.user);
+/** Package choices from the form. A listed package that is not ticked is hidden; choices for packages npm didn't list are kept. */
+function readPackageForm(formData: FormData, current: PackageChoice): PackageChoice | string {
+  const featured = featurePositions(formData, "pkgFeature:");
+  if (!featured) return "Feature positions must be numbers.";
+  const known = new Set(names(formData, "knownPkg"));
+  const shown = new Set(names(formData, "shownPkg"));
+  const unlisted = (list: string[]) => list.filter((name) => !known.has(name));
+  const parsed = sitePackagesSchema.safeParse({
+    show: formData.get("showPackages") === "on",
+    hidden: [...[...known].filter((name) => !shown.has(name)), ...unlisted(current.hidden)],
+    featured: [...featured.filter((name) => shown.has(name)), ...unlisted(current.featured)],
+  });
+  return parsed.success ? parsed.data : "Could not save the package settings.";
+}
+
+/** The site's repo choices: what /about shows, and the feed of every client without its own. */
+export async function updateGitHubFeedAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  const auth = await authorizeAction("manageApiClients");
+  if (!auth.ok) return fail(auth.error);
+
+  // shortcut: read-then-write, so two admins saving at once keep the later save; add a version check if several people manage this.
+  const next = readFeedForm(formData, await getSetting("github.feed"));
+  if (typeof next === "string") return fail(next);
+
+  await updateSetting("github.feed", next, auth.user);
   // /about's GitHub section reads these settings (lib/github-feed/public.ts).
   await invalidate({ tags: [TAGS.githubFeed], paths: [PUBLIC_GITHUB_PATH] });
   revalidatePath(PAGE_PATH);
   return done("GitHub feed saved. Callers see it on their next request.");
 }
 
-/** Fetches GitHub again on the next read instead of waiting for the hourly refresh. */
+/** The site's package choices: what /about's Packages section shows. */
+export async function updateSitePackagesAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  const auth = await authorizeAction("manageApiClients");
+  if (!auth.ok) return fail(auth.error);
+
+  const next = readPackageForm(formData, await getSetting("npm.packages"));
+  if (typeof next === "string") return fail(next);
+
+  await updateSetting("npm.packages", next, auth.user);
+  await invalidate({ tags: [TAGS.npmPackages], paths: [PUBLIC_GITHUB_PATH] });
+  revalidatePath(PAGE_PATH);
+  return done("Packages saved. The site shows them on its next render.");
+}
+
+// The audit row says what kind of change was made, not which repos: a config names private repos by id.
+const configSummary = (config: ApiClientConfig) => ({
+  repos: config.github ? "own" : "site",
+  ...(config.github
+    ? { hiddenRepos: config.github.hidden.length, shownPrivateRepos: config.github.shownPrivate.length, featuredRepos: config.github.featured.length }
+    : {}),
+  packages: config.packages.show,
+  hiddenPackages: config.packages.hidden.length,
+  featuredPackages: config.packages.featured,
+});
+
+/** Changes one client's config and audits it, in one transaction. `change` returns the new config, or a message to refuse. */
+async function configureClient(formData: FormData, change: (config: ApiClientConfig) => ApiClientConfig | string, saved: string): Promise<ActionState> {
+  const auth = await authorizeAction("manageApiClients");
+  if (!auth.ok) return fail(auth.error);
+  const id = String(formData.get("id") ?? "");
+  if (!id) return fail("Client not found.");
+  try {
+    const refused = await withTx(async (tx) => {
+      const row = await tx.apiClients.find(id);
+      if (!row) return "Client not found.";
+      const before = parseApiClientConfig(row.config);
+      const next = change(before);
+      if (typeof next === "string") return next;
+      await tx.apiClients.setConfig(id, next);
+      await audit(
+        { action: "apiClient.configured", actor: auth.user, entityType: "ApiClient", entityId: id, before: configSummary(before), after: configSummary(next) },
+        tx
+      );
+      return null;
+    });
+    if (refused) return fail(refused);
+    // The feed is never cached per client, so there is no public cache to clear.
+    revalidatePath(PAGE_PATH);
+    revalidatePath(`${PAGE_PATH}/${id}`);
+    return done(saved);
+  } catch (error) {
+    log.error("api client configure failed", { error: errorText(error) });
+    return fail("Something went wrong. Please try again.");
+  }
+}
+
+/** One client's repo choices. With "own choices" off it follows the site's again. */
+export async function updateApiClientReposAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  if (formData.get("custom") !== "on") {
+    return configureClient(formData, (config) => ({ ...config, github: null }), "This client now follows the site's repository choices.");
+  }
+  // A client without its own choices starts from the site's, which is what the form showed.
+  const site = await getSetting("github.feed");
+  return configureClient(
+    formData,
+    (config) => {
+      const next = readFeedForm(formData, config.github ?? site);
+      return typeof next === "string" ? next : { ...config, github: next };
+    },
+    "Repository choices saved. The client sees them on its next request."
+  );
+}
+
+/** One client's package choices. */
+export async function updateApiClientPackagesAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  return configureClient(
+    formData,
+    (config) => {
+      const next = readPackageForm(formData, config.packages);
+      return typeof next === "string" ? next : { ...config, packages: next };
+    },
+    "Package choices saved. The client sees them on its next request."
+  );
+}
+
+/** Fetches GitHub and npm again on the next read instead of waiting for the hourly refresh. */
 export async function refreshGitHubFeedAction(_previous: ActionState, _formData: FormData): Promise<ActionState> {
   const auth = await authorizeAction("manageApiClients");
   if (!auth.ok) return fail(auth.error);
-  await invalidate({ tags: [TAGS.githubFeed], paths: [PUBLIC_GITHUB_PATH] });
+  await invalidate({ tags: [TAGS.githubFeed, TAGS.npmPackages], paths: [PUBLIC_GITHUB_PATH] });
   revalidatePath(PAGE_PATH);
-  return done("GitHub data refreshed.");
+  return done("GitHub and npm data refreshed.");
 }

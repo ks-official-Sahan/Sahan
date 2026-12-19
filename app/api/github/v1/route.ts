@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { after, NextResponse, type NextRequest } from "next/server";
 
+import { parseApiClientConfig } from "@/lib/api-clients/config";
 import { authKit } from "@/lib/auth/kit-config";
 import { limit } from "@/lib/cache/ratelimit";
 import { repos } from "@/lib/data";
@@ -10,6 +11,8 @@ import { canonicalRequest, KEY_HEADER, KEY_ID_PATTERN, SIGNATURE_HEADER, verifyR
 import { getGitHubSnapshot } from "@/lib/github-feed/source";
 import { buildFeed } from "@/lib/github-feed/view";
 import { log } from "@/lib/log";
+import { getNpmSnapshot } from "@/lib/npm/source";
+import { toFeedPackages } from "@/lib/npm/view";
 import { timed } from "@/lib/observability/timing";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import { getSetting } from "@/lib/settings/service";
@@ -71,10 +74,22 @@ export const GET = timed(async function GET(request: NextRequest) {
   }
 
   try {
-    const [snapshot, settings] = await Promise.all([getGitHubSnapshot(), getSetting("github.feed")]);
-    const feed = buildFeed(snapshot, settings);
+    // The client's own choices came with its row, so a configured client adds no query.
+    const config = parseApiClientConfig(client.config);
+    const [snapshot, site, npm] = await Promise.all([
+      getGitHubSnapshot(),
+      config.github ? null : getSetting("github.feed"),
+      // npm being down never fails the GitHub answer: the field is left out instead.
+      config.packages.show
+        ? getNpmSnapshot().catch((error: unknown) => {
+            log.warn("npm packages unavailable for the feed", { error: error instanceof Error ? error.message : String(error) });
+            return null;
+          })
+        : null,
+    ]);
+    const feed = buildFeed(snapshot, config.github ?? site!);
     count("ok");
-    return json(feed, 200);
+    return json(npm ? { ...feed, packages: toFeedPackages(npm.packages, config.packages) } : feed, 200);
   } catch (error) {
     log.error("github feed unavailable", { error: error instanceof Error ? error.message : String(error) });
     count("failed");

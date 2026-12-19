@@ -525,6 +525,10 @@ The same page chooses what the feed shows: a feature position for each repo, whi
 
 Private repos, private activity and the contribution calendar need `GITHUB_TOKEN` in Vercel: a classic token of your GitHub account with `repo` scope. That scope can also write, so keep it secret; the site only reads with it. Without it the feed is public data only. The signing recipe for the calling site is in `docs/headless-api.md`.
 
+**Configure a client.** Each client card has a Configure link. The page holds two forms. Repositories: tick "Give this client its own repository choices" to save choices for that client alone; untick it and the client goes back to following the site's choices, including later changes to them. npm packages: switch packages on for the client, untick any to leave out, and number the featured ones. Both saves are written to the audit log as "Configured", with counts only, never a repository name.
+
+**npm packages on the site.** The "npm packages" section on `/admin/api-clients` sets the Packages block on the about page, directly under the GitHub section. Packages are read from the public npm registry for the `@sahan-sac` scope; no npm token is used or needed. If npm cannot be reached the form is hidden, the about page keeps its last good copy, and with no copy at all the block is left out.
+
 ## Break-glass for Redis
 
 Rate limits, the maintenance flag, and the IP allowlist are all mirrored

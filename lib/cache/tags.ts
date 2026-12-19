@@ -36,6 +36,8 @@ export const TAGS = {
   chatbotKnowledge: "chatbot:knowledge",
   /** The owner's GitHub data behind /api/github/v1 (lib/github-feed). */
   githubFeed: "github:feed",
+  /** The owner's npm packages (lib/npm). */
+  npmPackages: "npm:packages",
 } as const;
 
 /** Every tag that does not depend on a post slug. "Clear cache" expires these. */
@@ -51,5 +53,6 @@ export function staticTags(): string[] {
     TAGS.settings,
     TAGS.chatbotKnowledge,
     TAGS.githubFeed,
+    TAGS.npmPackages,
   ];
 }

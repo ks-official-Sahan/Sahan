@@ -1,17 +1,23 @@
+import type { ApiClientConfig } from "@/lib/api-clients/config";
+
 export interface ApiClientView {
   id: string;
   name: string;
   keyId: string;
   lastUsedAt: Date | null;
   createdAt: Date;
+  /** As stored; read it through parseApiClientConfig (lib/api-clients/config.ts). */
+  config: unknown;
 }
 
 export interface ApiClientRepo {
   list(): Promise<ApiClientView[]>;
   count(): Promise<number>;
   /** The client and its sealed secret, by its public key id. */
-  findByKeyId(keyId: string): Promise<{ id: string; secretCipher: string; lastUsedAt: Date | null } | null>;
-  create(input: { name: string; keyId: string; secretCipher: string; createdById: string | null }): Promise<ApiClientView>;
+  findByKeyId(keyId: string): Promise<{ id: string; secretCipher: string; lastUsedAt: Date | null; config: unknown } | null>;
+  create(input: { name: string; keyId: string; secretCipher: string; createdById: string | null; config: ApiClientConfig }): Promise<ApiClientView>;
+  /** Replaces what the client's feed shows. Null when there is no such client. */
+  setConfig(id: string, config: ApiClientConfig): Promise<ApiClientView | null>;
   rotate(id: string, secretCipher: string): Promise<ApiClientView | null>;
   delete(id: string): Promise<ApiClientView | null>;
   touch(id: string, at: Date): Promise<void>;

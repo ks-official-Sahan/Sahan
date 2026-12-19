@@ -779,6 +779,8 @@ model ApiClient {
   name         String
   keyId        String    @unique
   secretCipher String
+  /// What this client's feed shows (lib/api-clients/config.ts). {} follows the site's choices.
+  config       Json      @default("{}")
   lastUsedAt   DateTime?
   createdById  String?
   createdAt    DateTime  @default(now())

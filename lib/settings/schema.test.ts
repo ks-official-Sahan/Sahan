@@ -33,6 +33,7 @@ describe("setting keys", () => {
         "github.feed",
         "features",
         "maintenance",
+        "npm.packages",
         "rbac.seedVersion",
         "security.ipAllowlist",
         "security.mask",

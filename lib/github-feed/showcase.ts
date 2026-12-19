@@ -39,7 +39,11 @@ export interface ShowcaseCalendar {
   bestDay: { date: string; count: number } | null;
   /** One entry per week, Sunday first; null where the year has no such day. 0-4 intensity. */
   weeks: (number | null)[][];
+  /** The contribution count behind each cell of `weeks`. Counts only: no repo is named. */
+  counts: (number | null)[][];
   months: { label: string; week: number }[];
+  /** Contributions per calendar month, oldest first; `month` is "YYYY-MM". */
+  monthTotals: { month: string; count: number }[];
   from: string;
   to: string;
 }
@@ -92,10 +96,20 @@ function toCalendar(contributions: NonNullable<GitHubFeed["contributions"]>): Sh
     if (d.count > 0 && (!bestDay || d.count > bestDay.count)) bestDay = { date: d.date, count: d.count };
   }
 
+  const monthCounts = new Map<string, number>();
+  for (const d of days) monthCounts.set(d.date.slice(0, 7), (monthCounts.get(d.date.slice(0, 7)) ?? 0) + d.count);
+
   const months: ShowcaseCalendar["months"] = [];
+  const counts: ShowcaseCalendar["counts"] = [];
   const weeks = contributions.weeks.map((week, index) => {
     const cells: (number | null)[] = Array(7).fill(null);
-    for (const d of week) cells[new Date(`${d.date}T00:00:00Z`).getUTCDay()] = level(d.count);
+    const weekCounts: (number | null)[] = Array(7).fill(null);
+    for (const d of week) {
+      const weekday = new Date(`${d.date}T00:00:00Z`).getUTCDay();
+      cells[weekday] = level(d.count);
+      weekCounts[weekday] = d.count;
+    }
+    counts.push(weekCounts);
     const month = week[0] ? Number(week[0].date.slice(5, 7)) - 1 : -1;
     const previous = months.at(-1);
     if (month >= 0 && MONTHS[month] !== previous?.label) {
@@ -106,7 +120,25 @@ function toCalendar(contributions: NonNullable<GitHubFeed["contributions"]>): Sh
     return cells;
   });
 
-  return { total: contributions.total, longestStreak, bestDay, weeks, months, from: days[0].date, to: days.at(-1)!.date };
+  return {
+    total: contributions.total,
+    longestStreak,
+    bestDay,
+    weeks,
+    counts,
+    months,
+    monthTotals: [...monthCounts].map(([month, count]) => ({ month, count })),
+    from: days[0].date,
+    to: days.at(-1)!.date,
+  };
+}
+
+const DAY_MS = 86_400_000;
+
+/** The date ("YYYY-MM-DD") of the cell in week `week`, weekday `weekday` (0 is Sunday). The calendar's days are consecutive from `from`. */
+export function calendarDate(calendar: Pick<ShowcaseCalendar, "from">, week: number, weekday: number): string {
+  const first = new Date(`${calendar.from}T00:00:00Z`);
+  return new Date(first.getTime() + (week * 7 + weekday - first.getUTCDay()) * DAY_MS).toISOString().slice(0, 10);
 }
 
 export function toShowcase(feed: GitHubFeed): GitHubShowcase {

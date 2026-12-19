@@ -155,9 +155,13 @@ test.describe("API clients", () => {
     await expect(shownSecret).toHaveCount(0);
 
     // Usage: the one signed request that got past the signature is counted; the two refused ones are not.
-    await row.getByRole("link", { name: "Usage and history" }).click();
+    // A new client follows the site's choices and carries no packages until it is configured.
+    await expect(row.getByText("Follows the site's repository choices · npm packages not shown")).toBeVisible();
+    await row.getByRole("link", { name: `Configure ${name}` }).click();
     await expect(page).toHaveURL(/\/admin\/api-clients\/[^/]+$/);
     await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Repositories in this client's feed" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "npm packages in this client's feed" })).toBeVisible();
     // The list page stays mounted and hidden behind this one, with its own Key id field.
     await expect(page.getByLabel("Key id", { exact: true }).and(page.locator(":visible"))).toHaveValue(keyId);
     const today = page.locator("dl > div:visible").filter({ hasText: "Today (UTC)" });

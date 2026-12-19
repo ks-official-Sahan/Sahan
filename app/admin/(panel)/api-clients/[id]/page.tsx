@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { ApiClientActions } from "@/components/admin/api-clients/ApiClientForms";
+import { ApiClientActions, GitHubFeedForm, PackagesForm } from "@/components/admin/api-clients/ApiClientForms";
 import CopyField from "@/components/admin/ui/CopyField";
 import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
@@ -11,8 +11,13 @@ import { cardClass, linkClass, tableClass, tableFrameClass, tdClass, thClass } f
 import { auditScope, queryAudit } from "@/lib/admin/audit-query";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
+import { parseApiClientConfig } from "@/lib/api-clients/config";
+import { packageRows, repoRows } from "@/lib/api-clients/rows";
 import { repos } from "@/lib/data";
 import type { ApiUsageCounts } from "@/lib/data/api-clients";
+import { readGitHubSnapshot } from "@/lib/github-feed/source";
+import { readNpmSnapshot } from "@/lib/npm/source";
+import { getSetting } from "@/lib/settings/service";
 import PanelLoading from "@/app/admin/(panel)/loading";
 
 export const metadata: Metadata = { title: "API client" };
@@ -25,6 +30,7 @@ const DAY_MS = 86_400_000;
 
 const ACTION_LABEL: Record<string, string> = {
   "apiClient.created": "Created",
+  "apiClient.configured": "Configured",
   "apiClient.secret_rotated": "Secret rotated",
   "apiClient.deleted": "Revoked",
 };
@@ -38,12 +44,18 @@ async function ApiClientPageContent({ params }: { params: Promise<{ id: string }
   const nowMs = clock();
   const since = new Date(nowMs - (DAYS - 1) * DAY_MS);
   const canSeeAudit = hasPermission(user, "viewAuditLogs");
-  const [client, days, history] = await Promise.all([
+  const [client, siteFeed, snapshot, npm, days, history] = await Promise.all([
     repos.apiClients.find(id),
+    getSetting("github.feed"),
+    readGitHubSnapshot(),
+    readNpmSnapshot(),
     repos.apiClients.usage(id, since),
     canSeeAudit ? queryAudit(auditScope({ entityType: "ApiClient", entityId: id }, user), null, 20) : null,
   ]);
   if (!client) notFound();
+  const config = parseApiClientConfig(client.config);
+  // A client without its own choices shows the site's, as the starting point for its own.
+  const feed = config.github ?? siteFeed;
 
   const sum = (from: number) =>
     days.filter((row) => row.day.getTime() >= from).reduce((all, row) => ({ ok: all.ok + row.ok, limited: all.limited + row.limited, failed: all.failed + row.failed }), {
@@ -86,6 +98,37 @@ async function ApiClientPageContent({ params }: { params: Promise<{ id: string }
         </h2>
         <CopyField className="max-w-md" label="Key id" value={client.keyId} hint="Sent by the calling site with every request. The secret is never shown again; rotate it to get a new one." />
         <ApiClientActions id={client.id} name={client.name} />
+      </section>
+
+      <section className="space-y-4" aria-labelledby="repos-heading">
+        <h2 id="repos-heading" className="text-base font-semibold">
+          Repositories in this client&apos;s feed
+        </h2>
+        {snapshot ? (
+          <GitHubFeedForm
+            rows={repoRows(snapshot, feed)}
+            showPublicEvents={feed.showPublicEvents}
+            showPrivateEvents={feed.showPrivateEvents}
+            client={{ id: client.id, custom: config.github !== null }}
+          />
+        ) : (
+          <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            GitHub could not be reached, so the repository choices are hidden until it answers. Saving without the repo list would clear them.
+          </p>
+        )}
+      </section>
+
+      <section className="space-y-4" aria-labelledby="packages-heading">
+        <h2 id="packages-heading" className="text-base font-semibold">
+          npm packages in this client&apos;s feed
+        </h2>
+        {npm ? (
+          <PackagesForm rows={packageRows(npm.packages, config.packages)} show={config.packages.show} clientId={client.id} />
+        ) : (
+          <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            npm could not be reached, so the package choices are hidden until it answers. Saving without the package list would clear them.
+          </p>
+        )}
       </section>
 
       <section className="space-y-3" aria-labelledby="usage-heading">

@@ -55,6 +55,15 @@ const githubSchema = z.object({
   updatedLabel: str(40),
 });
 
+const packagesSchema = z.object({
+  title: str(60),
+  description: long(250),
+  profileLabel: str(40),
+  downloadsLabel: str(40),
+  featuredLabel: str(30),
+  updatedLabel: str(40),
+});
+
 const servicesSchema = z.object({
   title: str(60),
   subtitle: str(100),
@@ -226,6 +235,30 @@ export const aboutSections = {
       languagesTitle: "Most used",
       reposTitle: "Repositories",
       activityTitle: "Recent activity",
+      updatedLabel: "Updated",
+    }),
+    consumers: ["/about"],
+  }),
+  packages: defineSection({
+    page: "about",
+    key: "packages",
+    label: "Packages Section",
+    description: "The npm packages published under the owner's scope, with live versions and weekly downloads. Which packages appear is set at API clients > npm packages.",
+    schema: packagesSchema,
+    fields: [
+      text("title", "Section Title", { maxLength: 60, placeholder: "On npm" }),
+      longtext("description", "Section Description", { maxLength: 250, rows: 2 }),
+      text("profileLabel", "Profile Link Label", { maxLength: 40, placeholder: "View on npm" }),
+      text("downloadsLabel", "Downloads Label", { maxLength: 40, placeholder: "downloads a week" }),
+      text("featuredLabel", "Featured Badge", { maxLength: 30, placeholder: "Featured" }),
+      text("updatedLabel", "Updated Label", { maxLength: 40, placeholder: "Updated" }),
+    ],
+    defaults: () => ({
+      title: "On npm",
+      description: "Open-source packages I publish and maintain. Versions and downloads come straight from npm and refresh every hour.",
+      profileLabel: "View on npm",
+      downloadsLabel: "downloads a week",
+      featuredLabel: "Featured",
       updatedLabel: "Updated",
     }),
     consumers: ["/about"],
