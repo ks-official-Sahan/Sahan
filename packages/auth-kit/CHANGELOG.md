@@ -2,6 +2,12 @@
 
 All notable changes to this package are documented in this file.
 
+## 0.15.1
+
+### Patch Changes
+
+- 865bb94: Released through npm Trusted Publishing, so each version carries a provenance statement naming the workflow that built it. No code change.
+
 ## 0.15.0
 
 ### Minor Changes
