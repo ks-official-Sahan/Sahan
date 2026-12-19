@@ -204,10 +204,36 @@ export async function apiUsagePruneJob(
   }
 }
 
+export const FEEDBACK_REJECTED_KEEP_DAYS = 30;
+const FEEDBACK_PRUNE_BATCH = 100;
+
+export type FeedbackPruneDb = Pick<Repos, "feedback">;
+
+/** Deletes Feedback Rejected over 30 days ago, and its avatar. Never restorable: it was never shown. */
+export async function feedbackPruneJob(
+  client: FeedbackPruneDb = repos,
+  now = Date.now(),
+  deleteFile: (file: TrashedFile) => Promise<void> = deleteTrashedFile
+): Promise<{ deleted: number; error?: string }> {
+  try {
+    const expired = await client.feedback.expiredRejected(new Date(now - FEEDBACK_REJECTED_KEEP_DAYS * 24 * 60 * 60 * 1000), FEEDBACK_PRUNE_BATCH);
+    if (expired.length === 0) return { deleted: 0 };
+    const deleted = await client.feedback.delete(expired.map((row) => row.id));
+    // Files after rows: a failed file delete leaves only an orphan file, never a broken row.
+    await Promise.all(
+      deleted.flatMap((row) => (row.avatarAccountId && row.avatarPublicId ? [deleteFile({ accountId: row.avatarAccountId, publicId: row.avatarPublicId }).catch(() => undefined)] : []))
+    );
+    return { deleted: deleted.length };
+  } catch (error) {
+    log.error("feedback prune failed", { error: error instanceof Error ? error.message : String(error) });
+    return { deleted: 0, error: "feedback prune failed" };
+  }
+}
+
 export async function housekeepingPruneJob(
   options: { retentionDays?: number } = {}
 ): Promise<{ deleted: number; auditRows: number; revisions: number; sectionVersions: number; trash: number; webhooks: number; emails: number; apiUsage: number; error?: string }> {
-  const [auditResult, revisionResult, sectionResult, trashResult, webhookResult, emailResult, monitorResult, apiUsageResult] = await Promise.all([
+  const [auditResult, revisionResult, sectionResult, trashResult, webhookResult, emailResult, monitorResult, apiUsageResult, feedbackResult] = await Promise.all([
     auditPruneJob(options),
     revisionPruneJob(),
     sectionPruneJob(),
@@ -216,6 +242,7 @@ export async function housekeepingPruneJob(
     emailDeliveryPruneJob(),
     monitorPruneJob(),
     apiUsagePruneJob(),
+    feedbackPruneJob(),
   ]);
   const error =
     auditResult.error ??
@@ -225,7 +252,8 @@ export async function housekeepingPruneJob(
     webhookResult.error ??
     emailResult.error ??
     monitorResult.error ??
-    apiUsageResult.error;
+    apiUsageResult.error ??
+    feedbackResult.error;
   return {
     deleted:
       auditResult.deleted +
@@ -235,7 +263,8 @@ export async function housekeepingPruneJob(
       webhookResult.deleted +
       emailResult.deleted +
       monitorResult.deleted +
-      apiUsageResult.deleted,
+      apiUsageResult.deleted +
+      feedbackResult.deleted,
     auditRows: auditResult.deleted,
     revisions: revisionResult.deleted,
     sectionVersions: sectionResult.deleted,
