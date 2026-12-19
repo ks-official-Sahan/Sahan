@@ -3,7 +3,7 @@
   "info": {
     "title": "Sahan Sachintha public content API",
     "version": "1",
-    "description": "Read-only, published CMS content only. Wildcard CORS, no credentials. Only the documented query parameters are accepted; any other returns 400. Responses carry an ETag; send it as If-None-Match for a 304."
+    "description": "Read-only, published CMS content only. Wildcard CORS, no credentials. Only the documented query parameters are accepted; any other returns 400. Responses carry an ETag; send it as If-None-Match for a 304. `/api/github/v1` is the exception: signed requests from the owner's API clients only."
   },
   "externalDocs": {
     "url": "https://github.com/ks-official-sahan/Sahan/blob/master/docs/headless-api.md"
@@ -290,6 +290,204 @@
           }
         }
       }
+    },
+    "/github/v1": {
+      "servers": [
+        {
+          "url": "/api"
+        }
+      ],
+      "get": {
+        "operationId": "getGitHubFeed",
+        "summary": "The owner's GitHub profile, repositories, activity and contributions, filtered by the calling client's choices",
+        "description": "For the owner's other sites only: every request is signed by an API client. Every authentication failure returns the same 401. Responses are never cached (`private, no-store`).",
+        "security": [
+          {
+            "apiKey": [],
+            "signature": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The feed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Echoes a sane incoming X-Request-Id, else a new one. Quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "RateLimit-Policy": {
+                "description": "Quota and window, e.g. `60;w=60`.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "RateLimit-Remaining": {
+                "description": "Requests left in the current window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "RateLimit-Reset": {
+                "description": "Seconds until the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "user",
+                    "repos",
+                    "events",
+                    "source",
+                    "generated_at"
+                  ],
+                  "properties": {
+                    "user": {
+                      "type": "object"
+                    },
+                    "repos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "contributions": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "packages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Present only when the client shows npm packages and npm answered."
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "token",
+                        "public"
+                      ]
+                    },
+                    "generated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, unknown, expired or wrong signature (one answer for all)",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Echoes a sane incoming X-Request-Id, else a new one. Quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this IP or this key",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Echoes a sane incoming X-Request-Id, else a new one. Quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "RateLimit-Policy": {
+                "description": "Quota and window, e.g. `60;w=60`.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "RateLimit-Remaining": {
+                "description": "Requests left in the current window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "RateLimit-Reset": {
+                "description": "Seconds until the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "GitHub unavailable and no saved copy",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Echoes a sane incoming X-Request-Id, else a new one. Quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -400,6 +598,30 @@
             "schema": {
               "type": "integer"
             }
+          },
+          "RateLimit-Policy": {
+            "description": "Quota and window, e.g. `60;w=60`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "RateLimit-Limit": {
+            "description": "Requests allowed per window.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "RateLimit-Remaining": {
+            "description": "Requests left in the current window.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "RateLimit-Reset": {
+            "description": "Seconds until the window resets.",
+            "schema": {
+              "type": "integer"
+            }
           }
         },
         "content": {
@@ -426,6 +648,20 @@
             }
           }
         }
+      }
+    },
+    "securitySchemes": {
+      "apiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Sahan-Key",
+        "description": "API client key id (`ak_...`), created at /admin/api-clients."
+      },
+      "signature": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Sahan-Signature",
+        "description": "`t=<unix seconds>,v1=<hex>`: HMAC-SHA256 with the client secret over `${t}.${METHOD}\\n${path}\\n${sorted query}`. Valid for 5 minutes. See docs/headless-api.md, \"GitHub feed\"."
       }
     }
   }

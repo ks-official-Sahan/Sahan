@@ -9,7 +9,7 @@ import type { ActionState } from "@/lib/actions/state";
 import { requirePermission } from "@/lib/auth/dal";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import ServiceCreateSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "New Service Group", robots: "noindex, nofollow, nocache" };
 
@@ -41,7 +41,7 @@ async function NewServiceGroupPageContent() {
 
 export default function NewServiceGroupPage() {
   return (
-    <Suspense fallback={<PanelLoading variant="form" />}>
+    <Suspense fallback={<ServiceCreateSkeleton />}>
       <FreshState>
         <NewServiceGroupPageContent />
       </FreshState>

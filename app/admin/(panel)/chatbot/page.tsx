@@ -7,7 +7,7 @@ import { cardClass } from "@/components/admin/ui/styles";
 import { chatbotEnabled } from "@/lib/ai/availability";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import ChatbotSkeleton from "./skeleton";
 
 export const metadata: Metadata = {
   title: "Chatbot",
@@ -52,7 +52,7 @@ async function ChatbotDashboardContent() {
 
 export default function ChatbotDashboard() {
   return (
-    <Suspense fallback={<PanelLoading variant="cards" />}>
+    <Suspense fallback={<ChatbotSkeleton />}>
       <FreshState>
         <ChatbotDashboardContent />
       </FreshState>

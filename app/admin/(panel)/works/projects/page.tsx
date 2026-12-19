@@ -12,7 +12,7 @@ import { badgeClass, badgeSuccessClass, buttonVariants, linkClass, tableClass, t
 import { cn } from "@/lib/utils";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import ProjectsSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "Projects", robots: "noindex, nofollow, nocache" };
 
@@ -194,7 +194,7 @@ function OrderControl({ project, index, count, canPublish }: { project: Project;
 
 export default function ProjectsPage() {
   return (
-    <Suspense fallback={<PanelLoading variant="table" />}>
+    <Suspense fallback={<ProjectsSkeleton />}>
       <FreshState>
         <ProjectsPageContent />
       </FreshState>

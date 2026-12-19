@@ -25,7 +25,7 @@ import { authAdapter, repos } from "@/lib/data";
 import { getSetting } from "@/lib/settings/service";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import AccountSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "Account" };
 
@@ -203,7 +203,7 @@ async function AccountPageContent() {
 
 export default function AccountPage() {
   return (
-    <Suspense fallback={<PanelLoading variant="sections" />}>
+    <Suspense fallback={<AccountSkeleton />}>
       <FreshState>
         <AccountPageContent />
       </FreshState>

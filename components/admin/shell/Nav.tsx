@@ -14,6 +14,8 @@ export interface NavItemView {
   label: string;
   icon: ReactNode;
   shortcut?: string;
+  /** Sub-pages, the first being the item's own page. Hidden in the icon rail. */
+  children?: Array<{ href: string; label: string }>;
 }
 
 export interface NavSectionView {
@@ -22,34 +24,40 @@ export interface NavSectionView {
   items: NavItemView[];
 }
 
-// Which sections the user folded away, remembered per browser. A small store
-// over localStorage, so every Nav on the page (sidebar and mobile sheet) agrees
-// and the server render (nothing folded) never mismatches.
+// Which sections the user folded away, and which items they opened, remembered
+// per browser. A small store over localStorage, so every Nav on the page
+// (sidebar and mobile sheet) agrees and the server render (defaults) never mismatches.
 const CLOSED_KEY = "admin:nav-closed";
-const CLOSED_EVENT = "admin:nav-closed";
-const subscribeClosed = (notify: () => void) => {
-  window.addEventListener(CLOSED_EVENT, notify);
+const OPEN_KEY = "admin:nav-open";
+const STORE_EVENT = "admin:nav-store";
+const subscribeStore = (notify: () => void) => {
+  window.addEventListener(STORE_EVENT, notify);
   window.addEventListener("storage", notify);
   return () => {
-    window.removeEventListener(CLOSED_EVENT, notify);
+    window.removeEventListener(STORE_EVENT, notify);
     window.removeEventListener("storage", notify);
   };
 };
-const readClosed = () => {
+const readKey = (key: string) => {
   try {
-    return localStorage.getItem(CLOSED_KEY) ?? "";
+    return localStorage.getItem(key) ?? "";
   } catch {
     return "";
   }
 };
-function writeClosed(ids: string[]) {
+function writeKey(key: string, ids: string[]) {
   try {
-    localStorage.setItem(CLOSED_KEY, ids.join(","));
+    localStorage.setItem(key, ids.join(","));
   } catch {
     // storage blocked: the fold still works until reload
   }
-  window.dispatchEvent(new Event(CLOSED_EVENT));
+  window.dispatchEvent(new Event(STORE_EVENT));
 }
+const toggled = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+
+/** A sub-page is current on its own path; the item's own page ("Overview") only on an exact match. */
+const childActive = (pathname: string, parentHref: string, href: string) =>
+  href === parentHref ? pathname === href : isActive(pathname, href);
 
 /**
  * The admin navigation: grouped links, the current page marked. Each labelled
@@ -68,7 +76,8 @@ export default function Nav({
 }) {
   const pathname = usePathname();
   const idPrefix = useId();
-  const closed = useSyncExternalStore(subscribeClosed, readClosed, () => "").split(",").filter(Boolean);
+  const closed = useSyncExternalStore(subscribeStore, () => readKey(CLOSED_KEY), () => "").split(",").filter(Boolean);
+  const opened = useSyncExternalStore(subscribeStore, () => readKey(OPEN_KEY), () => "").split(",").filter(Boolean);
 
   return (
     <nav aria-label="Admin" className={"flex flex-col gap-3"}>
@@ -89,7 +98,7 @@ export default function Nav({
                 aria-disabled={holdsCurrent || undefined}
                 onClick={() => {
                   if (holdsCurrent) return;
-                  writeClosed(folded ? closed.filter((id) => id !== section.id) : [...closed, section.id]);
+                  writeKey(CLOSED_KEY, toggled(closed, section.id));
                 }}
                 className={cn(
                   "group/head flex h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-xs font-semibold text-muted-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -123,33 +132,97 @@ export default function Nav({
               <ul id={listId} aria-labelledby={section.label ? headingId : undefined} className="flex min-h-0 flex-col gap-0.5 overflow-hidden">
                 {section.items.map((item) => {
                   const active = isActive(pathname, item.href);
+                  const children = collapsed ? undefined : item.children;
+                  // With a sub-list, the current marker sits on the sub-page; the parent only reads as "you are in here".
+                  const marked = active && !children;
+                  const subOpen = Boolean(children) && (active || opened.includes(item.href));
+                  const subId = `${idPrefix}-sub-${item.href.replaceAll("/", "-")}`;
                   return (
                     <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        aria-current={active ? "page" : undefined}
-                        aria-keyshortcuts={item.shortcut}
-                        onClick={onNavigate}
-                        data-rail-tip={collapsed ? item.label : undefined}
-                        className={cn(
-                          // 40px rows the full width of the rail: a wide path to steer along.
-                          "group/nav flex min-h-10 items-center gap-3 rounded-lg text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                          collapsed ? "justify-center px-0" : "px-3",
-                          active
-                            ? "bg-primary/[0.13] font-semibold text-foreground [&_svg]:text-primary"
-                            : "font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
-                        )}
-                      >
-                        {item.icon}
-                        <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>{item.label}</span>
-                        {/* Teach the keys where people already look: on hover or focus, fine pointers only. */}
-                        {item.shortcut && !active && !collapsed ? (
-                          <ShortcutKeys
-                            shortcut={item.shortcut}
-                            className="hidden opacity-0 transition-opacity duration-150 group-hover/nav:opacity-100 group-focus-visible/nav:opacity-100 [@media(hover:hover)]:flex"
-                          />
+                      <div className="relative">
+                        <Link
+                          href={item.href}
+                          aria-current={marked ? "page" : undefined}
+                          aria-keyshortcuts={item.shortcut}
+                          onClick={onNavigate}
+                          data-rail-tip={collapsed ? item.label : undefined}
+                          className={cn(
+                            // 40px rows the full width of the rail: a wide path to steer along.
+                            "group/nav flex min-h-10 items-center gap-3 rounded-lg text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                            collapsed ? "justify-center px-0" : "px-3",
+                            children && "pr-11",
+                            marked
+                              ? "bg-primary/[0.13] font-semibold text-foreground [&_svg]:text-primary"
+                              : active
+                                ? "font-semibold text-foreground hover:bg-accent [&_svg]:text-primary"
+                                : "font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+                          )}
+                        >
+                          {item.icon}
+                          <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>{item.label}</span>
+                          {/* Teach the keys where people already look: on hover or focus, fine pointers only. */}
+                          {item.shortcut && !active && !collapsed ? (
+                            <ShortcutKeys
+                              shortcut={item.shortcut}
+                              className="hidden opacity-0 transition-opacity duration-150 group-hover/nav:opacity-100 group-focus-visible/nav:opacity-100 [@media(hover:hover)]:flex"
+                            />
+                          ) : null}
+                        </Link>
+                        {children ? (
+                          <button
+                            type="button"
+                            aria-expanded={subOpen}
+                            aria-controls={subId}
+                            aria-label={`${item.label} pages`}
+                            // The sub-list of the current page stays open, so its marker is never hidden.
+                            aria-disabled={active || undefined}
+                            onClick={() => {
+                              if (!active) writeKey(OPEN_KEY, toggled(opened, item.href));
+                            }}
+                            className={cn(
+                              "absolute inset-y-1 right-1 flex w-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              !active && "hover:bg-background hover:text-foreground"
+                            )}
+                          >
+                            <svg viewBox="0 0 16 16" aria-hidden="true" className={cn("size-3.5 transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none", !subOpen && "-rotate-90")}>
+                              <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                          </button>
                         ) : null}
-                      </Link>
+                      </div>
+                      {children ? (
+                        <div
+                          className={cn(
+                            "grid transition-[grid-template-rows,opacity] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none",
+                            subOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                          )}
+                          inert={!subOpen}
+                        >
+                          {/* Indented under the parent's icon, joined by a guide line: the hierarchy reads at a glance. */}
+                          <ul id={subId} aria-label={item.label} className="ml-[1.375rem] flex min-h-0 flex-col gap-0.5 overflow-hidden border-l border-border pl-2">
+                            {children.map((child, index) => {
+                              const current = childActive(pathname, item.href, child.href);
+                              return (
+                                <li key={child.href} className={index === 0 ? "pt-0.5" : undefined}>
+                                  <Link
+                                    href={child.href}
+                                    aria-current={current ? "page" : undefined}
+                                    onClick={onNavigate}
+                                    className={cn(
+                                      "flex min-h-9 items-center rounded-md px-3 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                                      current
+                                        ? "bg-primary/[0.13] font-semibold text-foreground"
+                                        : "font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+                                    )}
+                                  >
+                                    <span className="min-w-0 flex-1 truncate">{child.label}</span>
+                                  </Link>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      ) : null}
                     </li>
                   );
                 })}

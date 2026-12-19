@@ -26,7 +26,7 @@ import { isIndexNowConfigured } from "@/lib/seo/indexnow";
 import { getSetting } from "@/lib/settings/service";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import SettingsSkeleton from "./skeleton";
 
 export const metadata: Metadata = {
   title: { absolute: "Settings - Admin" },
@@ -224,7 +224,7 @@ function Section({ id, title, description, children }: { id: string; title: stri
 
 export default function SettingsPage() {
   return (
-    <Suspense fallback={<PanelLoading variant="sections" />}>
+    <Suspense fallback={<SettingsSkeleton />}>
       <FreshState>
         <SettingsPageContent />
       </FreshState>

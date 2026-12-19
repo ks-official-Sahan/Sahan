@@ -4,7 +4,7 @@ import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import FeedbackSkeleton from "./skeleton";
 import FeedbackList from "@/components/admin/feedback/FeedbackList";
 import FeaturedOrder from "@/components/admin/feedback/FeaturedOrder";
 import { FEEDBACK_PAGE_SIZE, parseFeedbackListParams, statusForTab } from "@/components/admin/feedback/params";
@@ -68,7 +68,7 @@ async function FeedbackPageContent({ searchParams }: PageProps) {
 
 export default function FeedbackPage(props: PageProps) {
   return (
-    <Suspense fallback={<PanelLoading variant="table" />}>
+    <Suspense fallback={<FeedbackSkeleton />}>
       <FreshState>
         <FeedbackPageContent {...props} />
       </FreshState>

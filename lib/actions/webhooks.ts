@@ -118,9 +118,13 @@ export async function deleteWebhookAction(_previous: ActionState, formData: Form
 }
 
 export async function testWebhookAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
-  return endpointAction(formData, async (id) => {
+  return endpointAction(formData, async (id, actor) => {
     if (!(await repos.webhooks.findEndpoint(id))) return fail("Endpoint not found.");
-    const ids = await emitEvent(PING_EVENT, { message: "Test delivery from the Sahan admin." }, [id]);
+    const ids = await withTx(async (tx) => {
+      const queued = await emitEvent(PING_EVENT, { message: "Test delivery from the Sahan admin." }, [id], tx.webhooks);
+      await audit({ action: "webhook.tested", actor, entityType: "WebhookEndpoint", entityId: id, meta: { deliveryIds: queued } }, tx);
+      return queued;
+    });
     const [result] = await deliverByIds(ids);
     revalidatePath(WEBHOOKS_PATH);
     return result?.ok ? done(`Test delivered (HTTP ${result.status}).`) : fail(`Test failed: ${result?.error ?? "not sent"}.`);
@@ -128,8 +132,13 @@ export async function testWebhookAction(_previous: ActionState, formData: FormDa
 }
 
 export async function retryWebhookDeliveryAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
-  return endpointAction(formData, async (deliveryId) => {
-    if (!(await repos.webhooks.requeue(deliveryId, new Date()))) return fail("That delivery was already delivered or no longer exists.");
+  return endpointAction(formData, async (deliveryId, actor) => {
+    const requeued = await withTx(async (tx) => {
+      if (!(await tx.webhooks.requeue(deliveryId, new Date()))) return false;
+      await audit({ action: "webhook.delivery_retried", actor, entityType: "WebhookDelivery", entityId: deliveryId }, tx);
+      return true;
+    });
+    if (!requeued) return fail("That delivery was already delivered or no longer exists.");
     const [result] = await deliverByIds([deliveryId]);
     revalidatePath(WEBHOOKS_PATH);
     return result?.ok ? done(`Delivered (HTTP ${result.status}).`) : fail(`Retry failed: ${result?.error ?? "not sent"}.`);

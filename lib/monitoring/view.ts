@@ -1,6 +1,11 @@
 import "server-only";
 
+import { cacheLife } from "next/cache";
+
 import { repos } from "@/lib/data";
+import { framingAllowed } from "@/lib/monitoring/frame-policy";
+import { runHttpCheck } from "@/lib/monitoring/runners";
+import { siteOrigins } from "@/lib/site-url";
 import type { IncidentRow, ProductWithMonitors } from "@/lib/data/monitoring";
 
 /** The Products with their Monitors and stats, for the list page. One repo call: no per-row queries. */
@@ -16,4 +21,16 @@ export function getProductWithStats(id: string, now: Date): Promise<ProductWithM
 /** Ongoing Incidents first, then the most recently resolved; across every Product or for one. */
 export function listRecentIncidents(take: number, productId?: string): Promise<IncidentRow[]> {
   return repos.monitors.listIncidents({ productId, take });
+}
+
+/**
+ * Whether `url` lets the admin frame it, read once an hour per URL through the
+ * HTTP check's SSRF-guarded fetch. Unknown (down, timed out, odd status) is
+ * true: the browser then tries, and the page's "Open site" link still works.
+ */
+export async function previewFrameable(url: string): Promise<boolean> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86_400 });
+  const result = await runHttpCheck({ url });
+  return result.headers ? framingAllowed(result.headers, siteOrigins()) : true;
 }

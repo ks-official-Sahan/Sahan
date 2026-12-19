@@ -9,7 +9,7 @@ import PageHeader from "@/components/admin/ui/PageHeader";
 import { badgeClass, buttonVariants, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { cn } from "@/lib/utils";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import TrainingSkeleton from "./skeleton";
 
 export const metadata: Metadata = {
   title: "Training Data",
@@ -91,7 +91,7 @@ async function TrainingPageContent() {
 
 export default function TrainingPage() {
   return (
-    <Suspense fallback={<PanelLoading variant="table" />}>
+    <Suspense fallback={<TrainingSkeleton />}>
       <FreshState>
         <TrainingPageContent />
       </FreshState>

@@ -19,8 +19,16 @@ export const HOME_FEEDBACK_MIN = 3;
 const readApproved = cached(() => repos.feedback.listPublic(FEEDBACK_PAGE_LIMIT), ["feedback", "public"], { tags: [TAGS.feedback] });
 
 /** Every Approved Feedback: Featured first in their order, then newest first. Empty when the database is unreachable. */
+// Unlike page content, Feedback is a side section: a failed read at runtime
+// hides it instead of failing the home and /feedback pages.
 export async function getApprovedFeedback(): Promise<PublicFeedback[]> {
-  return (await loadOrNull(readApproved, { onError: (error) => log.warn("feedback read failed", { error: String(error) }) })) ?? [];
+  const onError = (error: unknown) => log.warn("feedback read failed", { error: String(error) });
+  try {
+    return (await loadOrNull(readApproved, { onError })) ?? [];
+  } catch (error) {
+    onError(error);
+    return [];
+  }
 }
 
 /** The home section's Featured Feedback, or none when fewer than the minimum are Featured. */

@@ -10,7 +10,7 @@ import PageHeader from "@/components/admin/ui/PageHeader";
 import TrainingEntryForm from "@/components/admin/chatbot/TrainingEntryForm";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import TrainingFormSkeleton from "../new/skeleton";
 
 export const metadata: Metadata = {
   title: "Edit Training Entry",
@@ -74,7 +74,7 @@ async function EditTrainingPageContent({ params }: { params: Promise<{ id: strin
 
 export default function EditTrainingPage(props: Parameters<typeof EditTrainingPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading variant="form" />}>
+    <Suspense fallback={<TrainingFormSkeleton />}>
       <FreshState>
         <EditTrainingPageContent {...props} />
       </FreshState>

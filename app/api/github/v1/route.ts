@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { after, NextResponse, type NextRequest } from "next/server";
 
 import { parseApiClientConfig } from "@/lib/api-clients/config";
-import { authKit } from "@/lib/auth/kit-config";
+import { rateLimitHeaders, requestId } from "@/lib/api/rate-headers";
+import { authKit, LIMITS } from "@/lib/auth/kit-config";
 import { limit } from "@/lib/cache/ratelimit";
 import { repos } from "@/lib/data";
 import type { ApiUseOutcome } from "@/lib/data/api-clients";
@@ -31,16 +32,19 @@ const NO_STORE = { "Cache-Control": "private, no-store" } as const;
 // lastUsedAt is written at most this often per client, not on every request.
 const TOUCH_EVERY_MS = 60 * 60 * 1000;
 
-const json = (body: unknown, status: number, headers: Record<string, string> = {}) =>
-  NextResponse.json(body, { status, headers: { ...NO_STORE, ...headers } });
-const unauthorized = () => json({ error: "Unauthorized." }, 401);
-const tooMany = (resetSeconds: number) => json({ error: "Too many requests." }, 429, { "Retry-After": String(resetSeconds) });
-
 export const GET = timed(async function GET(request: NextRequest) {
+  // Every answer carries the request id; answers past the key check also carry that key's rate headers.
+  const rid = requestId(request.headers);
+  const json = (body: unknown, status: number, headers: Record<string, string> = {}) =>
+    NextResponse.json(body, { status, headers: { ...NO_STORE, "X-Request-Id": rid, ...headers } });
+  const unauthorized = () => json({ error: "Unauthorized." }, 401);
+  const tooMany = (headers: Record<string, string>) => json({ error: "Too many requests." }, 429, headers);
+
   const ip = clientIp(request.headers, authKit.trustProxy);
   if (ip !== UNKNOWN_IP) {
     const rate = await limit("github:ip", createHash("sha256").update(ip).digest("hex").slice(0, 32));
-    if (!rate.ok) return tooMany(rate.resetSeconds);
+    // Only the refusal carries the per-IP numbers: before the key check, nothing else is said.
+    if (!rate.ok) return tooMany(rateLimitHeaders(LIMITS["github:ip"], rate));
   }
 
   const master = env.INTERNAL_SIGNING_SECRET;
@@ -71,9 +75,10 @@ export const GET = timed(async function GET(request: NextRequest) {
   const count = (outcome: ApiUseOutcome) => after(() => repos.apiClients.recordUse(client.id, now, outcome).catch(() => undefined));
 
   const keyRate = await limit("github:key", client.id);
+  const keyHeaders = rateLimitHeaders(LIMITS["github:key"], keyRate);
   if (!keyRate.ok) {
     count("limited");
-    return tooMany(keyRate.resetSeconds);
+    return tooMany(keyHeaders);
   }
 
   if (!client.lastUsedAt || now.getTime() - client.lastUsedAt.getTime() > TOUCH_EVERY_MS) {
@@ -96,11 +101,11 @@ export const GET = timed(async function GET(request: NextRequest) {
     ]);
     const feed = buildFeed(snapshot, config.github ?? site!);
     count("ok");
-    return json(npm ? { ...feed, packages: toFeedPackages(npm.packages, config.packages) } : feed, 200);
+    return json(npm ? { ...feed, packages: toFeedPackages(npm.packages, config.packages) } : feed, 200, keyHeaders);
   } catch (error) {
     // An upstream outage with no saved copy, not a fault here: the caller gets 503 and the count shows it.
-    log.warn("github feed unavailable", { error: error instanceof Error ? error.message : String(error) });
+    log.warn("github feed unavailable", { requestId: rid, error: error instanceof Error ? error.message : String(error) });
     count("failed");
-    return json({ error: "GitHub data is unavailable. Try again later." }, 503, { "Retry-After": "300" });
+    return json({ error: "GitHub data is unavailable. Try again later." }, 503, { ...keyHeaders, "Retry-After": "300" });
   }
 });

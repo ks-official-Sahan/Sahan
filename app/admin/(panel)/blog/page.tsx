@@ -12,7 +12,7 @@ import { buttonVariants } from "@/components/admin/ui/styles";
 import BlogListClient from "@/components/admin/blog/BlogListClient";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import BlogListSkeleton from "./skeleton";
 
 export const metadata = { title: "Blog" };
 
@@ -62,7 +62,7 @@ async function BlogListPageContent({ searchParams }: PageProps) {
 
 export default function BlogListPage(props: Parameters<typeof BlogListPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading variant="table" />}>
+    <Suspense fallback={<BlogListSkeleton />}>
       <FreshState>
         <BlogListPageContent {...props} />
       </FreshState>

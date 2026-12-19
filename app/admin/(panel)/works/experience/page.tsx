@@ -12,7 +12,7 @@ import { badgeClass, badgeSuccessClass, buttonVariants, linkClass, tableClass, t
 import { cn } from "@/lib/utils";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import ExperienceSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "Experience", robots: "noindex, nofollow, nocache" };
 
@@ -161,7 +161,7 @@ function OrderControl({ exp, index, count, canPublish }: { exp: Experience; inde
 
 export default function ExperiencePage() {
   return (
-    <Suspense fallback={<PanelLoading variant="table" />}>
+    <Suspense fallback={<ExperienceSkeleton />}>
       <FreshState>
         <ExperiencePageContent />
       </FreshState>

@@ -9,7 +9,7 @@ import { formatDateTime } from "@/lib/admin/format";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import MediaDetailSkeleton from "./skeleton";
 
 export const metadata: Metadata = {
   title: "Media Details",
@@ -113,7 +113,7 @@ async function MediaDetailPageContent({ params }: { params: Promise<{ id: string
 
 export default function MediaDetailPage(props: Parameters<typeof MediaDetailPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading variant="detail" />}>
+    <Suspense fallback={<MediaDetailSkeleton />}>
       <FreshState>
         <MediaDetailPageContent {...props} />
       </FreshState>

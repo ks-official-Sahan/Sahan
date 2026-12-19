@@ -40,19 +40,53 @@ export interface AdminNavItem {
   group: AdminNavGroupId;
   /** Two keys pressed in turn, e.g. "g l" (go to Leads). Unique across nav and commands (nav.test.ts). */
   shortcut?: string;
+  /** Sub-pages listed under the item. The first is the item's own page ("Overview"). */
+  children?: readonly AdminNavChild[];
+}
+
+export interface AdminNavChild {
+  href: string;
+  label: string;
+  permission: Permission;
 }
 
 /** Declared in display order: groups first, then items inside each group. */
 export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: ADMIN_HOME, label: "Dashboard", icon: "layout-dashboard", permission: "viewDashboard", group: "overview", shortcut: "g d" },
   { href: "/admin/content", label: "Pages", icon: "file-description", permission: "editPages", group: "content", shortcut: "g p" },
-  { href: "/admin/works", label: "Works", icon: "stack-3", permission: "editCollections", group: "content", shortcut: "g w" },
+  {
+    href: "/admin/works",
+    label: "Works",
+    icon: "stack-3",
+    permission: "editCollections",
+    group: "content",
+    shortcut: "g w",
+    children: [
+      { href: "/admin/works", label: "Overview", permission: "editCollections" },
+      { href: "/admin/works/projects", label: "Projects", permission: "editCollections" },
+      { href: "/admin/works/experience", label: "Experience", permission: "editCollections" },
+      { href: "/admin/works/services", label: "Services", permission: "editCollections" },
+      { href: "/admin/works/skills", label: "Skills", permission: "editCollections" },
+    ],
+  },
   { href: "/admin/blog", label: "Blog", icon: "book", permission: "viewBlog", group: "content", shortcut: "g b" },
   { href: "/admin/media", label: "Media", icon: "camera", permission: "viewMedia", group: "content", shortcut: "g m" },
   { href: "/admin/trash", label: "Trash", icon: "trash", permission: ["deleteBlog", "deleteMedia", "publishCollections"], group: "content", shortcut: "g t" },
   { href: "/admin/leads", label: "Leads", icon: "mail-filled", permission: "viewLeads", group: "audience", shortcut: "g l" },
   { href: "/admin/feedback", label: "Feedback", icon: "message-circle", permission: "feedback:read", group: "audience" },
-  { href: "/admin/chatbot", label: "Chatbot", icon: "brain-circuit", permission: "viewChatHistory", group: "audience", shortcut: "g c" },
+  {
+    href: "/admin/chatbot",
+    label: "Chatbot",
+    icon: "brain-circuit",
+    permission: "viewChatHistory",
+    group: "audience",
+    shortcut: "g c",
+    children: [
+      { href: "/admin/chatbot", label: "Overview", permission: "viewChatHistory" },
+      { href: "/admin/chatbot/conversations", label: "Conversations", permission: "viewChatHistory" },
+      { href: "/admin/chatbot/training", label: "Training", permission: "manageChatbotTraining" },
+    ],
+  },
   { href: "/admin/users", label: "Users", icon: "users", permission: "viewUsers", group: "access", shortcut: "g u" },
   { href: "/admin/roles", label: "Roles", icon: "shield-check", permission: "managePermissions", group: "access", shortcut: "g r" },
   { href: "/admin/sessions", label: "Sessions", icon: "wifi", permission: "viewSessions", group: "access", shortcut: "g s" },
@@ -78,7 +112,12 @@ export function navFor(granted: Iterable<Permission>): AdminNavSection[] {
   const allowed = new Set<Permission>(granted);
   return ADMIN_NAV_GROUPS.map((group) => ({
     ...group,
-    items: ADMIN_NAV.filter((item) => item.group === group.id && allows(item.permission, allowed)),
+    items: ADMIN_NAV.filter((item) => item.group === group.id && allows(item.permission, allowed)).map((item) => {
+      if (!item.children) return item;
+      // A single visible sub-page is just the item itself: drop the sub-list.
+      const children = item.children.filter((child) => allowed.has(child.permission));
+      return { ...item, children: children.length > 1 ? children : undefined };
+    }),
   })).filter((section) => section.items.length > 0);
 }
 

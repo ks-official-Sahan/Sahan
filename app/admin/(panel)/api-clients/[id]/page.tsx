@@ -3,12 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { ApiClientActions, GitHubFeedForm, PackagesForm } from "@/components/admin/api-clients/ApiClientForms";
+import { EndOverlapForm, GitHubFeedForm, PackagesForm, RevokeApiClientForm, RotateSecretSheet } from "@/components/admin/api-clients/ApiClientForms";
 import UsageChart from "@/components/admin/api-clients/UsageChart";
 import CopyField from "@/components/admin/ui/CopyField";
 import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
-import { cardClass, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeWarningClass, cardClass, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { auditScope, queryAudit } from "@/lib/admin/audit-query";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
@@ -16,12 +16,12 @@ import { parseApiClientConfig } from "@/lib/api-clients/config";
 import { overlapUntil, packageRows, repoRows } from "@/lib/api-clients/rows";
 import { usageBars } from "@/lib/api-clients/usage-chart";
 import { repos } from "@/lib/data";
-import type { ApiUsageCounts } from "@/lib/data/api-clients";
+import { addCounts, requestTotal as total } from "@/lib/api-clients/summary";
 import { readGitHubSnapshot } from "@/lib/github-feed/source";
 import { log } from "@/lib/log";
 import { readNpmSnapshot } from "@/lib/npm/source";
 import { getSetting } from "@/lib/settings/service";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import ApiClientSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "API client" };
 
@@ -39,7 +39,6 @@ const ACTION_LABEL: Record<string, string> = {
   "apiClient.deleted": "Revoked",
 };
 
-const total = (counts: ApiUsageCounts) => counts.ok + counts.limited + counts.failed;
 const dayLabel = (day: Date) => day.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 async function ApiClientPageContent({ params }: { params: Promise<{ id: string }> }) {
@@ -68,12 +67,8 @@ async function ApiClientPageContent({ params }: { params: Promise<{ id: string }
   // A client without its own choices shows the site's, as the starting point for its own.
   const feed = config.github ?? siteFeed;
 
-  const sum = (from: number) =>
-    days.filter((row) => row.day.getTime() >= from).reduce((all, row) => ({ ok: all.ok + row.ok, limited: all.limited + row.limited, failed: all.failed + row.failed }), {
-      ok: 0,
-      limited: 0,
-      failed: 0,
-    });
+  const sum = (from: number) => addCounts(days.filter((row) => row.day.getTime() >= from));
+  const overlap = overlapUntil(client.previousSecretUntil, nowMs);
   const today = sum(Date.UTC(new Date(nowMs).getUTCFullYear(), new Date(nowMs).getUTCMonth(), new Date(nowMs).getUTCDate()));
   const week = sum(nowMs - 7 * DAY_MS);
   const month = sum(0);
@@ -84,7 +79,7 @@ async function ApiClientPageContent({ params }: { params: Promise<{ id: string }
   ];
 
   return (
-    <div className="w-full max-w-4xl space-y-8">
+    <div className="w-full max-w-5xl space-y-10">
       <PageHeader
         title={client.name}
         back={{ href: "/admin/api-clients", label: "API clients" }}
@@ -101,46 +96,13 @@ async function ApiClientPageContent({ params }: { params: Promise<{ id: string }
             )}
           </>
         }
+        actions={
+          <>
+            <RotateSecretSheet id={client.id} name={client.name} overlapUntil={overlap} />
+            <RevokeApiClientForm id={client.id} name={client.name} />
+          </>
+        }
       />
-
-      <section className={`${cardClass} space-y-4`} aria-labelledby="details-heading">
-        <h2 id="details-heading" className="text-base font-semibold">
-          Details
-        </h2>
-        <CopyField className="max-w-md" label="Key id" value={client.keyId} hint="Sent by the calling site with every request. The secret is never shown again; rotate it to get a new one." />
-        <ApiClientActions id={client.id} name={client.name} overlapUntil={overlapUntil(client.previousSecretUntil, nowMs)} />
-      </section>
-
-      <section className="space-y-4" aria-labelledby="repos-heading">
-        <h2 id="repos-heading" className="text-base font-semibold">
-          Repositories in this client&apos;s feed
-        </h2>
-        {snapshot ? (
-          <GitHubFeedForm
-            rows={repoRows(snapshot, feed)}
-            showPublicEvents={feed.showPublicEvents}
-            showPrivateEvents={feed.showPrivateEvents}
-            client={{ id: client.id, custom: config.github !== null }}
-          />
-        ) : (
-          <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-            GitHub could not be reached, so the repository choices are hidden until it answers. Saving without the repo list would clear them.
-          </p>
-        )}
-      </section>
-
-      <section className="space-y-4" aria-labelledby="packages-heading">
-        <h2 id="packages-heading" className="text-base font-semibold">
-          npm packages in this client&apos;s feed
-        </h2>
-        {npm ? (
-          <PackagesForm rows={packageRows(npm.packages, config.packages)} show={config.packages.show} clientId={client.id} />
-        ) : (
-          <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-            npm could not be reached, so the package choices are hidden until it answers. Saving without the package list would clear them.
-          </p>
-        )}
-      </section>
 
       <section className="space-y-3" aria-labelledby="usage-heading">
         <h2 id="usage-heading" className="text-base font-semibold">
@@ -167,7 +129,9 @@ async function ApiClientPageContent({ params }: { params: Promise<{ id: string }
         ) : (
           <>
             <UsageChart bars={usageBars(days, since.getTime(), DAYS)} />
-            <div className={tableFrameClass}>
+            <details>
+              <summary className="admin-disclosure text-sm">Requests per day</summary>
+              <div className={`${tableFrameClass} mt-3`}>
               <table className={`${tableClass} s640:min-w-0`}>
                 <caption className="sr-only">Requests per day, newest first</caption>
                 <thead className="border-b border-border bg-muted/40">
@@ -191,11 +155,62 @@ async function ApiClientPageContent({ params }: { params: Promise<{ id: string }
                   ))}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </details>
           </>
         )}
+              </section>
+
+      <section className={`${cardClass} space-y-4`} aria-labelledby="credentials-heading">
+        <h2 id="credentials-heading" className="text-base font-semibold">
+          Credentials
+        </h2>
+        <CopyField className="max-w-md" label="Key id" value={client.keyId} hint="Sent by the calling site with every request. The secret is never shown again; rotate it to get a new one." />
+        {overlap ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className={badgeWarningClass}>Previous secret works until {overlap}</p>
+            <EndOverlapForm id={client.id} name={client.name} />
+          </div>
+        ) : null}
         <p className="text-xs text-muted-foreground">Rate limit: 30 requests a minute for each client. Answers are not stored, only counted.</p>
       </section>
+
+      <div className="space-y-8 border-t border-border pt-8">
+        <div className="space-y-1">
+          <h2 className="text-lg font-semibold tracking-tight">Feed</h2>
+          <p className="max-w-[70ch] text-sm text-muted-foreground">What this client&apos;s calls return. Until you save its own choices, it follows the site&apos;s.</p>
+        </div>
+      <section className="space-y-4" aria-labelledby="repos-heading">
+        <h3 id="repos-heading" className="text-base font-semibold">
+          GitHub feed
+        </h3>
+        {snapshot ? (
+          <GitHubFeedForm
+            rows={repoRows(snapshot, feed)}
+            showPublicEvents={feed.showPublicEvents}
+            showPrivateEvents={feed.showPrivateEvents}
+            client={{ id: client.id, custom: config.github !== null }}
+          />
+        ) : (
+          <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            GitHub could not be reached, so the repository choices are hidden until it answers. Saving without the repo list would clear them.
+          </p>
+        )}
+      </section>
+
+      <section className="space-y-4" aria-labelledby="packages-heading">
+        <h3 id="packages-heading" className="text-base font-semibold">
+          npm packages
+        </h3>
+        {npm ? (
+          <PackagesForm rows={packageRows(npm.packages, config.packages)} show={config.packages.show} clientId={client.id} />
+        ) : (
+          <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            npm could not be reached, so the package choices are hidden until it answers. Saving without the package list would clear them.
+          </p>
+        )}
+      </section>
+      </div>
 
       {history ? (
         <section className="space-y-3" aria-labelledby="history-heading">
@@ -229,7 +244,7 @@ async function ApiClientPageContent({ params }: { params: Promise<{ id: string }
 
 export default function ApiClientPage(props: Parameters<typeof ApiClientPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading variant="detail" />}>
+    <Suspense fallback={<ApiClientSkeleton />}>
       <FreshState>
         <ApiClientPageContent {...props} />
       </FreshState>

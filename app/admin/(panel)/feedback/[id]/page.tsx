@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import FeedbackDetailSkeleton from "./skeleton";
 import FeedbackDetail from "@/components/admin/feedback/FeedbackDetail";
 
 interface PageProps {
@@ -26,7 +26,7 @@ async function FeedbackDetailPageContent({ params }: PageProps) {
 
 export default function FeedbackDetailPage(props: PageProps) {
   return (
-    <Suspense fallback={<PanelLoading variant="detail" />}>
+    <Suspense fallback={<FeedbackDetailSkeleton />}>
       <FreshState>
         <FeedbackDetailPageContent {...props} />
       </FreshState>

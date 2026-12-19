@@ -10,7 +10,7 @@ import { requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import EmailDetailSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "Email" };
 
@@ -108,7 +108,7 @@ async function EmailDetailPageContent({ params }: { params: Promise<{ id: string
 
 export default function EmailDetailPage(props: Parameters<typeof EmailDetailPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading variant="detail" />}>
+    <Suspense fallback={<EmailDetailSkeleton />}>
       <FreshState>
         <EmailDetailPageContent {...props} />
       </FreshState>

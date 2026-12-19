@@ -10,7 +10,7 @@ import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { isCmsPage, sectionsOf } from "@/lib/cms/registry";
 import { loadEditorSection } from "@/lib/cms/service";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import ContentPageSkeleton from "./skeleton";
 
 export async function generateMetadata({ params }: { params: Promise<{ page: string }> }): Promise<Metadata> {
   const { page } = await params;
@@ -95,7 +95,7 @@ async function ContentPageEditorContent({ params }: { params: Promise<{ page: st
 
 export default function ContentPageEditor(props: Parameters<typeof ContentPageEditorContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading variant="sections" />}>
+    <Suspense fallback={<ContentPageSkeleton />}>
       <FreshState>
         <ContentPageEditorContent {...props} />
       </FreshState>

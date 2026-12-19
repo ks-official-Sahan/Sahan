@@ -15,7 +15,7 @@ import { repos } from "@/lib/data";
 import { parseSessionView, SESSION_PAGE_SIZE, sessionViewSearch, type SearchParams } from "@/lib/sessions/query";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import SessionsSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "Sessions" };
 
@@ -154,7 +154,7 @@ async function SessionsPageContent({ searchParams }: { searchParams: Promise<Sea
 
 export default function SessionsPage(props: Parameters<typeof SessionsPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading variant="table" />}>
+    <Suspense fallback={<SessionsSkeleton />}>
       <FreshState>
         <SessionsPageContent {...props} />
       </FreshState>

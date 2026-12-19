@@ -1,6 +1,7 @@
 import ActionForm, { Field, SubmitButton } from "@/components/admin/ui/ActionForm";
 import { badgeDangerClass, badgeSuccessClass, badgeWarningClass, fieldClass, textareaClass } from "@/components/admin/ui/styles";
 import type { createProductAction } from "@/lib/actions/monitoring";
+import type { ActionState } from "@/lib/actions/state";
 import type { MonitorRecord, MonitorStats, ProductRecord } from "@/lib/data/monitoring";
 import type { Health } from "@/lib/monitoring/summary";
 import { cn } from "@/lib/utils";
@@ -72,15 +73,17 @@ export function ProductForm({
   works,
   product,
   submitLabel,
+  onResult,
 }: {
   action: typeof createProductAction;
   works: Array<{ id: string; title: string }>;
   product?: ProductRecord;
   submitLabel: string;
+  onResult?: (state: ActionState) => void;
 }) {
   const workIdKey = `work-${product?.id ?? "new"}`;
   return (
-    <ActionForm action={action} className="grid gap-4" closeOnSuccess>
+    <ActionForm action={action} className="grid gap-4" closeOnSuccess onResult={onResult}>
       {product ? <input type="hidden" name="id" value={product.id} /> : null}
       <Field label="Name" name="name" defaultValue={product?.name ?? ""} maxLength={100} required />
       <Field

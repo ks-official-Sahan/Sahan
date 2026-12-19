@@ -119,18 +119,23 @@ test.describe("API clients", () => {
     const name = `E2E client ${uniqueId()}`;
 
     await page.goto("/admin/api-clients");
-    await openDetails(page, "Create a client");
-    await page.getByLabel("Name", { exact: true }).fill(name);
-    await page.getByRole("button", { name: "Create client" }).click();
+    await waitForHydration(page);
+    await page.getByRole("button", { name: "New client" }).click();
+    const createSheet = page.getByRole("dialog", { name: "New API client" });
+    await createSheet.getByLabel("Name", { exact: true }).fill(name);
+    await createSheet.getByRole("button", { name: "Create client" }).click();
     await expect(page.getByText(/Client added\. Key id: ak_/).first()).toBeVisible();
-    const secret = await page.getByLabel("Secret", { exact: true }).inputValue();
+    const secret = await createSheet.getByLabel("Secret", { exact: true }).inputValue();
     expect(secret).toMatch(/^ask_/);
+    // The key id is shown beside the new secret, and on the client's card.
+    await expect(createSheet.getByText("The calling site needs both of these.")).toBeVisible();
+    const keyId = (await page.getByText(/Client added\. Key id: ak_/).first().textContent())?.match(/ak_[A-Za-z0-9_-]+/)?.[0] ?? "";
+    expect(keyId).toMatch(/^ak_/);
+    await page.keyboard.press("Escape");
+    await expect(createSheet).toBeHidden();
 
     const row = page.getByRole("listitem").filter({ hasText: name });
-    // The key id is shown beside the new secret, and stays in the list.
-    await expect(page.getByText("The calling site needs both of these.")).toBeVisible();
-    const keyId = await row.getByLabel("Key id", { exact: true }).inputValue();
-    expect(keyId).toMatch(/^ak_/);
+    await expect(row.getByText(keyId, { exact: true })).toBeVisible();
 
     // Signed: past auth. 200 with GitHub reachable, 503 without; never 401.
     const signed = await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, secret) });
@@ -145,25 +150,19 @@ test.describe("API clients", () => {
     const replayed = await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, secret, 600) });
     expect(replayed.status()).toBe(401);
 
-    // The secret is shown once: leaving the page drops it, and Back does not bring it back.
-    const shownSecret = page.getByLabel("Secret", { exact: true });
-    await expect(shownSecret).toBeVisible();
-    await page.getByRole("link", { name: "Webhooks" }).first().click();
-    await expect(page).toHaveURL(/\/admin\/webhooks$/);
-    await page.goBack();
-    await expect(page).toHaveURL(/\/admin\/api-clients$/);
-    await expect(row).toBeVisible();
-    await expect(shownSecret).toHaveCount(0);
+    // The secret is shown once: closing the sheet drops it, and reopening shows an empty form.
+    await page.getByRole("button", { name: "New client" }).click();
+    await expect(createSheet.getByLabel("Secret", { exact: true })).toHaveCount(0);
+    await page.keyboard.press("Escape");
 
     // Usage: the one signed request that got past the signature is counted; the two refused ones are not.
     // A new client follows the site's choices and carries no packages until it is configured.
-    await expect(row.getByText("Follows the site's repository choices · npm packages not shown")).toBeVisible();
-    await row.getByRole("link", { name: `Configure ${name}` }).click();
+    await expect(row.getByText("Site repository choices · npm hidden")).toBeVisible();
+    await row.getByRole("link", { name, exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/api-clients\/[^/]+$/);
     await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Repositories in this client's feed" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "npm packages in this client's feed" })).toBeVisible();
-    // The list page stays mounted and hidden behind this one, with its own Key id field.
+    await expect(page.getByRole("heading", { name: "GitHub feed", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "npm packages", exact: true })).toBeVisible();
     await expect(page.getByLabel("Key id", { exact: true }).and(page.locator(":visible"))).toHaveValue(keyId);
     const today = page.locator("dl > div:visible").filter({ hasText: "Today (UTC)" });
     await expect
@@ -180,26 +179,32 @@ test.describe("API clients", () => {
 
     // Rotation with an overlap: the new secret works, and the old one keeps working until the overlap is ended.
     const visible = page.locator(":visible");
-    page.once("dialog", (dialog) => dialog.accept());
-    await page.getByRole("button", { name: "Rotate, keep old 24 h" }).and(visible).click();
-    const rotated = page.getByLabel("Secret", { exact: true }).and(visible);
+    await waitForHydration(page);
+    await page.getByRole("button", { name: "Rotate secret" }).and(visible).click();
+    const rotateSheet = page.getByRole("dialog", { name: `Rotate the secret for ${name}` });
+    // Keeping the old secret for 24 hours is the default; stopping it now is the leaked-secret choice.
+    await expect(rotateSheet.getByLabel("Keep the current secret for 24 hours")).toBeChecked();
+    await rotateSheet.getByRole("button", { name: "Rotate secret" }).click();
+    const rotated = rotateSheet.getByLabel("Secret", { exact: true });
     await expect(rotated).toBeVisible();
     const newSecret = await rotated.inputValue();
     expect(newSecret).not.toBe(secret);
-    await expect(page.getByText(/The previous secret still works until/).and(visible)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByText(/Previous secret works until/).and(visible)).toBeVisible();
     for (const valid of [newSecret, secret]) {
       const answer = await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, valid) });
       expect([200, 503]).toContain(answer.status());
     }
     page.once("dialog", (dialog) => dialog.accept());
-    await page.getByRole("button", { name: "End overlap now" }).and(visible).click();
-    await expect(page.getByText(/The previous secret still works until/).and(visible)).toHaveCount(0);
+    await page.getByRole("button", { name: "Stop previous secret now" }).and(visible).click();
+    await expect(page.getByText(/Previous secret works until/).and(visible)).toHaveCount(0);
     expect((await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, secret) })).status()).toBe(401);
     expect([200, 503]).toContain((await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, newSecret) })).status());
-    await page.goto("/admin/api-clients");
 
+    // Revoke lives on the client's page, and lands back on the list without it.
     page.once("dialog", (dialog) => dialog.accept());
-    await row.getByRole("button", { name: "Revoke", exact: true }).click();
+    await page.getByRole("button", { name: "Revoke", exact: true }).and(visible).click();
+    await expect(page).toHaveURL(/\/admin\/api-clients$/);
     await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
 
     // newSecret worked a moment ago, so this proves the revoke and not the earlier rotation.
@@ -214,15 +219,17 @@ test.describe("monitoring", () => {
     const name = `E2E product ${id}`;
 
     await page.goto("/admin/monitoring");
-    // Scope to the create form: existing products render their own Name fields.
-    const details = await openDetails(page, "New product");
-    const create = details.locator("form").first();
-    await create.getByLabel("Name", { exact: true }).fill(name);
+    // The create form opens in a Sheet over the page, not inline in the grid.
+    await waitForHydration(page, 'button[aria-haspopup="dialog"]');
+    await page.getByRole("button", { name: "New product" }).click();
+    const sheet = page.getByRole("dialog", { name: "New product" });
+    await expect(sheet).toBeVisible();
+    await sheet.getByLabel("Name", { exact: true }).fill(name);
     // Slug left empty: one is made from the name.
-    await create.getByRole("button", { name: "Create product" }).click();
+    await sheet.getByRole("button", { name: "Create product" }).click();
     await expect(page.getByText("Product created.")).toBeVisible();
-    // The form closes after a successful save.
-    await expect(details).not.toHaveAttribute("open", "");
+    // The Sheet closes after a successful save.
+    await expect(sheet).toBeHidden();
     await expect(page.getByText(`e2e-product-${id}`.toLowerCase(), { exact: false }).first()).toBeVisible();
 
     // The dashboard card links to the Product's own page, where its Monitors are managed.
@@ -312,6 +319,12 @@ test.describe("backups", () => {
       await expect(button).toBeDisabled();
     }
   });
+
+  test("a backup detail page is not found for a malformed or missing id", async ({ page }) => {
+    // Storage is not configured on the e2e stack, and an unknown id must never confirm anything either way.
+    await expectAdminNotFound(page, "/admin/backups/not-a-backup");
+    await expectAdminNotFound(page, "/admin/backups/20260101T000000Z-abcdef");
+  });
 });
 
 test.describe("monitoring pages", () => {
@@ -388,6 +401,7 @@ test.describe("editor role", () => {
 
   test("backups is not found for an editor", async ({ page }) => {
     await expectAdminNotFound(page, "/admin/backups");
+    await expectAdminNotFound(page, "/admin/backups/20260101T000000Z-abcdef");
   });
 
   test("emails is not found for an editor", async ({ page }) => {

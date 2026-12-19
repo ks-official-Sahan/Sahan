@@ -10,7 +10,7 @@ import ConversationsClient from "@/components/admin/chatbot/ConversationsClient"
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import ConversationsSkeleton from "./skeleton";
 
 export const metadata: Metadata = {
   title: "Conversations",
@@ -45,7 +45,7 @@ async function ConversationsPageContent() {
 
 export default function ConversationsPage() {
   return (
-    <Suspense fallback={<PanelLoading variant="table" />}>
+    <Suspense fallback={<ConversationsSkeleton />}>
       <FreshState>
         <ConversationsPageContent />
       </FreshState>

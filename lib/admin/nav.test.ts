@@ -95,3 +95,28 @@ test("keyboard shortcuts are unique two-key sequences", () => {
   assert.equal(new Set(shortcuts).size, shortcuts.length);
   for (const shortcut of shortcuts) assert.match(shortcut, /^[a-z] [a-z,]$/, shortcut);
 });
+
+test("sub-pages follow permissions; a lone visible sub-page drops the sub-list", () => {
+  const item = (granted: readonly Permission[], href: string) =>
+    navFor(granted)
+      .flatMap((section) => section.items)
+      .find((entry) => entry.href === href);
+  const known = new Set<string>(PERMISSIONS);
+  for (const entry of ADMIN_NAV) {
+    for (const child of entry.children ?? []) {
+      assert.ok(child.href === entry.href || child.href.startsWith(`${entry.href}/`), child.href);
+      assert.ok(known.has(child.permission), child.href);
+    }
+    if (entry.children) assert.equal(entry.children[0].href, entry.href, `${entry.href} lists its own page first`);
+  }
+  assert.deepEqual(
+    item(PERMISSIONS, "/admin/chatbot")?.children?.map((child) => child.label),
+    ["Overview", "Conversations", "Training"]
+  );
+  // Chat history without training rights: Overview and Conversations only.
+  assert.deepEqual(
+    item(["viewChatHistory"], "/admin/chatbot")?.children?.map((child) => child.label),
+    ["Overview", "Conversations"]
+  );
+  assert.equal(item(PERMISSIONS, "/admin/works")?.children?.length, 5);
+});

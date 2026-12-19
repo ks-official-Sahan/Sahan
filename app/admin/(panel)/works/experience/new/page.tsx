@@ -8,7 +8,7 @@ import type { ActionState } from "@/lib/actions/state";
 import { requirePermission } from "@/lib/auth/dal";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import ExperienceFormSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "New Experience Entry", robots: "noindex, nofollow, nocache" };
 
@@ -37,7 +37,7 @@ async function NewExperiencePageContent() {
 
 export default function NewExperiencePage() {
   return (
-    <Suspense fallback={<PanelLoading variant="formAside" />}>
+    <Suspense fallback={<ExperienceFormSkeleton />}>
       <FreshState>
         <NewExperiencePageContent />
       </FreshState>

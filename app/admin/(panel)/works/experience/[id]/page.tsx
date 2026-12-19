@@ -15,7 +15,7 @@ import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import ExperienceFormSkeleton from "../new/skeleton";
 
 export const metadata: Metadata = { title: "Edit Experience Entry", robots: "noindex, nofollow, nocache" };
 
@@ -103,7 +103,7 @@ async function EditExperiencePageContent({ params }: { params: Promise<{ id: str
 
 export default function EditExperiencePage(props: Parameters<typeof EditExperiencePageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading variant="formAside" />}>
+    <Suspense fallback={<ExperienceFormSkeleton />}>
       <FreshState>
         <EditExperiencePageContent {...props} />
       </FreshState>

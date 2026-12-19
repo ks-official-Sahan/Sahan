@@ -25,12 +25,12 @@ export function webhookMasterSecret(): string | null {
 }
 
 /** Queues `event` for each target; returns the delivery ids. */
-export async function emitEvent(event: string, data: unknown, targetIds?: string[]): Promise<string[]> {
-  const targets = targetIds ? targetIds.map((id) => ({ id })) : await repos.webhooks.targetsFor(event);
+export async function emitEvent(event: string, data: unknown, targetIds?: string[], repo = repos.webhooks): Promise<string[]> {
+  const targets = targetIds ? targetIds.map((id) => ({ id })) : await repo.targetsFor(event);
   if (targets.length === 0) return [];
   const id = randomUUID();
   const payload = { id, type: event, createdAt: new Date().toISOString(), data };
-  return repos.webhooks.enqueue(targets.map((target) => ({ endpointId: target.id, event, payload, idempotencyKey: `${id}:${target.id}` })));
+  return repo.enqueue(targets.map((target) => ({ endpointId: target.id, event, payload, idempotencyKey: `${id}:${target.id}` })));
 }
 
 /** Sends the given deliveries now. With `quickRetry`, failures get one more try a few seconds later. */

@@ -265,6 +265,10 @@ Any other role that held `manageSettings` gets the four when `pnpm db:seed`
 runs, and cannot open those pages until it has. MANAGER does not get them by
 default.
 
+`restoreBackups` (seed version 6) restores a backup from Admin > Backups and
+undoes a restore. Only developers and super admins hold it, in code; it is
+never grantable to an editable role. See docs/backups.md.
+
 ## Vulnerability reports (security.txt)
 
 `/.well-known/security.txt` (RFC 9116, `app/.well-known/security.txt/route.ts`)

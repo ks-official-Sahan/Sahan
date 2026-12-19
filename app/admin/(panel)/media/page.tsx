@@ -6,7 +6,7 @@ import MediaLibrary from "@/components/admin/media/MediaLibrary";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import MediaSkeleton from "./skeleton";
 
 export const metadata: Metadata = {
   title: "Media",
@@ -27,7 +27,7 @@ async function MediaPageContent() {
 
 export default function MediaPage() {
   return (
-    <Suspense fallback={<PanelLoading variant="cards" />}>
+    <Suspense fallback={<MediaSkeleton />}>
       <FreshState>
         <MediaPageContent />
       </FreshState>

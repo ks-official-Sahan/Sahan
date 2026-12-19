@@ -93,8 +93,9 @@ test("api-catalog is an RFC 9727 linkset served as JSON", async ({ request }) =>
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toContain("application/linkset+json");
   expect(response.headers()["access-control-allow-origin"]).toBe("*");
-  const json = await response.json();
-  expect(json).toBeTruthy();
+  const json = (await response.json()) as { linkset: Array<{ anchor: string }> };
+  const anchors = json.linkset.map((entry) => new URL(entry.anchor).pathname);
+  expect(anchors).toEqual(["/api/content/v1", "/api/github/v1"]);
 });
 
 test("security.txt is RFC 9116 plain text with a contact and an expiry under a year ahead", async ({ request }) => {

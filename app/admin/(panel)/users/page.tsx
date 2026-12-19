@@ -20,7 +20,7 @@ import { isFiltered, parseUserView, USER_PAGE_SIZE, userQueryOf, userViewSearch,
 import { listPendingInvites, searchUsers } from "@/lib/users/service";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
-import PanelLoading from "@/app/admin/(panel)/loading";
+import UsersSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "Users" };
 
@@ -273,7 +273,7 @@ async function UsersPageContent({ searchParams }: { searchParams: Promise<Search
 
 export default function UsersPage(props: Parameters<typeof UsersPageContent>[0]) {
   return (
-    <Suspense fallback={<PanelLoading variant="table" />}>
+    <Suspense fallback={<UsersSkeleton />}>
       <FreshState>
         <UsersPageContent {...props} />
       </FreshState>

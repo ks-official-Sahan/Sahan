@@ -18,11 +18,12 @@ function toView(permissions: readonly Permission[]): NavSectionView[] {
   return navFor(permissions).map((section) => ({
     id: section.id,
     label: section.label,
-    items: section.items.map(({ href, label, icon, shortcut }) => ({
+    items: section.items.map(({ href, label, icon, shortcut, children }) => ({
       href,
       shortcut,
       label,
       icon: <Icon name={icon} />,
+      children: children?.map((child) => ({ href: child.href, label: child.label })),
     })),
   }));
 }

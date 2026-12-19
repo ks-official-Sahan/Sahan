@@ -44,8 +44,8 @@ export interface ApiClientRepo {
   recordUse(id: string, at: Date, outcome: ApiUseOutcome): Promise<void>;
   /** One client's days since `since`, newest first. */
   usage(id: string, since: Date): Promise<ApiUsageDay[]>;
-  /** Every client's totals since `since`, keyed by client id. */
-  usageTotals(since: Date): Promise<Map<string, ApiUsageCounts>>;
+  /** Every client's days since `since`, keyed by client id, newest first. One query for the whole list. */
+  usageByClient(since: Date): Promise<Map<string, ApiUsageDay[]>>;
   /** Deletes usage rows whose day is before `day` (a usageDay key). Returns the rows deleted. */
   pruneUsageBefore(day: Date): Promise<number>;
 }
