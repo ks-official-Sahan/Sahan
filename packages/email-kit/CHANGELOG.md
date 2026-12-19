@@ -1,5 +1,11 @@
 # @sahan-sac/email-kit
 
+## 0.8.1
+
+### Patch Changes
+
+- 865bb94: Released through npm Trusted Publishing, so each version carries a provenance statement naming the workflow that built it. No code change.
+
 ## 0.8.0
 
 ### Minor Changes
