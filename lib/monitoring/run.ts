@@ -10,7 +10,7 @@ import { clip, MAX_ENABLED_MONITORS, type CheckResult } from "./types";
 // Pure orchestration: the database, Redis, email and secrets come in through
 // RunDeps (defaults in lib/monitoring/deps.ts), so tests run without them.
 
-export const CONCURRENCY = 8;
+export const CONCURRENCY = 16;
 
 /**
  * May one more Monitor be enabled? `enabledCount` is the count before the change.
@@ -22,11 +22,11 @@ export function canEnableMonitor(state: { enabledCount: number; wasEnabled: bool
 }
 
 /**
- * Time all alert emails of one pass share. 40 Monitors at 8 at a time, up to 10 s each,
+ * Time all alert emails of one pass share. 80 Monitors at 16 at a time, up to 10 s each,
  * can take 50 s of the 60 s route, so the emails get what is left with a margin.
  */
 export const ALERT_BUDGET_MS = 8_000;
-/** Alert emails in flight at once: a burst of 40 would run into the email provider's rate limit. */
+/** Alert emails in flight at once: a burst of 80 would run into the email provider's rate limit. */
 const ALERT_CONCURRENCY = 4;
 
 export interface RunScope {
