@@ -41,7 +41,7 @@ import { log } from "@/lib/log";
 import { fleetSummary } from "@/lib/monitoring/summary";
 import { listProductsWithStats } from "@/lib/monitoring/view";
 import { requirePermission, type AuthUser } from "@/lib/auth/dal";
-import { authAdapter } from "@/lib/data";
+import { authAdapter, repos } from "@/lib/data";
 import type { DailyCounts, DashboardPostStatus } from "@/lib/data/maintenance";
 import FreshState from "@/components/admin/ui/FreshState";
 import PanelLoading from "@/app/admin/(panel)/loading";
@@ -216,7 +216,7 @@ async function Tiles({
   range: AnalyticsRange;
 }) {
   const wants = (id: TileId) => ids.includes(id);
-  const [days, inquiries, content, factors, site, fleet] = await Promise.all([
+  const [days, inquiries, content, factors, site, fleet, feedback] = await Promise.all([
     series.then((result) => result?.days ?? []),
     wants("inquiries") ? getNewInquiriesCount() : Promise.resolve(0),
     wants("unpublished") ? getContentCounts() : Promise.resolve({ drafts: 0, unpublished: 0 }),
@@ -230,6 +230,12 @@ async function Tiles({
             log.warn("monitoring summary unavailable on dashboard", { error: error instanceof Error ? error.message : String(error) });
             return null;
           })
+      : Promise.resolve(null),
+    wants("feedback")
+      ? repos.feedback.counts().catch((error: unknown) => {
+          log.warn("feedback counts unavailable on dashboard", { error: error instanceof Error ? error.message : String(error) });
+          return null;
+        })
       : Promise.resolve(null),
   ]);
   const column = (key: SeriesKey) => days.map((day) => day[key]);
@@ -249,6 +255,17 @@ async function Tiles({
               ? "no Monitors yet"
               : `${fleet.up} of ${fleet.monitors} up · ${fleet.openIncidents} open ${fleet.openIncidents === 1 ? "incident" : "incidents"}`
           }
+        />
+      ) : null,
+    feedback: () =>
+      feedback ? (
+        <StatTile
+          href="/admin/feedback"
+          label="Feedback awaiting approval"
+          value={feedback.PENDING}
+          tone="attention"
+          icon={<Icon name="mail-filled" className="size-4" />}
+          caption={`${feedback.APPROVED} shown on the site`}
         />
       ) : null,
     visitors: () => (

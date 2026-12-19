@@ -51,6 +51,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: "/admin/media", label: "Media", icon: "camera", permission: "viewMedia", group: "content", shortcut: "g m" },
   { href: "/admin/trash", label: "Trash", icon: "trash", permission: ["deleteBlog", "deleteMedia", "publishCollections"], group: "content", shortcut: "g t" },
   { href: "/admin/leads", label: "Leads", icon: "mail-filled", permission: "viewLeads", group: "audience", shortcut: "g l" },
+  { href: "/admin/feedback", label: "Feedback", icon: "message-circle", permission: "feedback:read", group: "audience" },
   { href: "/admin/chatbot", label: "Chatbot", icon: "brain-circuit", permission: "viewChatHistory", group: "audience", shortcut: "g c" },
   { href: "/admin/users", label: "Users", icon: "users", permission: "viewUsers", group: "access", shortcut: "g u" },
   { href: "/admin/roles", label: "Roles", icon: "shield-check", permission: "managePermissions", group: "access", shortcut: "g r" },
