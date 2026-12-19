@@ -79,7 +79,7 @@ export default function FeaturedOrder({ rows }: { rows: FeedbackRow[] }) {
                           );
                         })}
                       </ActionForm>
-                      <ActionForm action={setFeedbackFeaturedAction} showMessage={false}>
+                      <ActionForm action={setFeedbackFeaturedAction} showMessage={false} removesItself>
                         <input type="hidden" name="id" value={row.id} />
                         <input type="hidden" name="featured" value="false" />
                         <button type="submit" className={buttonVariants.small}>

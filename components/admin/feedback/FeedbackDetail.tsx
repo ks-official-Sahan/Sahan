@@ -143,7 +143,7 @@ function FeedbackDetail({ row, canModerate }: FeedbackDetailProps) {
               </h2>
               <div className="flex flex-wrap gap-2">
                 {row.status !== "APPROVED" ? (
-                  <ActionForm action={setFeedbackStatusAction} className="flex">
+                  <ActionForm action={setFeedbackStatusAction} removesItself className="flex">
                     <input type="hidden" name="id" value={row.id} />
                     <SubmitButton name="status" value="APPROVED" variant="primary" pendingLabel="Approving…">
                       Approve
@@ -151,7 +151,7 @@ function FeedbackDetail({ row, canModerate }: FeedbackDetailProps) {
                   </ActionForm>
                 ) : null}
                 {row.status !== "REJECTED" ? (
-                  <ActionForm action={setFeedbackStatusAction} className="flex">
+                  <ActionForm action={setFeedbackStatusAction} removesItself className="flex">
                     <input type="hidden" name="id" value={row.id} />
                     <SubmitButton name="status" value="REJECTED" variant="secondary" pendingLabel="Rejecting…">
                       Reject

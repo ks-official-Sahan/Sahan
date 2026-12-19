@@ -505,6 +505,32 @@ Checks older than 30 days and closed Incidents older than 90 days.
 Seed the first Products once with `pnpm db:seed-monitoring`. It writes only
 while no Product exists.
 
+## Feedback
+
+People who have worked with you submit Feedback at `/feedback`. Nothing is
+public until a Developer or Super admin approves it.
+
+- **On submit:** every active Developer and Super admin gets an email. Its
+  button is a sign-in link that unlocks the login and lands on that Feedback
+  after sign-in. The writer gets a thank-you that says it will be reviewed
+  soon. Submissions that score as spam are stored as Rejected and send no
+  email.
+- **Approve or Reject** at `/admin/feedback` (one at a time or in bulk).
+  Approving emails the writer that it is live. Rejecting sends nothing.
+  Only Developers and Super admins hold `feedback:approve`; it cannot be
+  granted to other roles. Managers can view the list but not moderate.
+- **Featured:** only Approved Feedback can be Featured. The home page shows
+  up to 6 Featured in the order set in the "Featured order" panel, and hides
+  the section when fewer than 3 are Featured. `/feedback` shows Featured
+  first, then the rest newest first.
+- **Edits:** the message is never editable. You can fix the role line and
+  remove or replace the photo.
+- **Removal:** every email says "reply to have it removed"; Delete moves it to
+  the Trash. Rejected Feedback and its photo are deleted automatically after
+  30 days by the daily housekeeping cron.
+- **Limits:** 3 submissions per IP per hour, 60 per hour site-wide, photos
+  JPEG/PNG/WebP up to 2 MB (re-encoded to a 256px WebP, metadata stripped).
+
 ## Project links and the works list
 
 - **Link checks.** `/api/cron/link-health` runs daily at 02:25 UTC. It checks
