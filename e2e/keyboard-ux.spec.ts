@@ -96,6 +96,8 @@ test.describe("admin keyboard contract (owner)", () => {
     }).toPass({ timeout: 15_000 });
     await expect(dialog.getByRole("button", { name: "Sign out" })).toBeAttached();
     await expect(dialog.getByRole("group", { name: "Theme" })).toBeVisible();
+    // Measure only once the slide-in has settled: a box taken mid-animation sends the flick off-screen.
+    await expect.poll(async () => (await dialog.boundingBox())?.x).toBe(0);
     const box = await dialog.boundingBox();
     if (!box) throw new Error("drawer has no box");
     const y = box.y + box.height / 2;

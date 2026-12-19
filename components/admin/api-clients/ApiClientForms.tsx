@@ -9,7 +9,7 @@ import SecretOnce from "@/components/admin/ui/SecretOnce";
 import Sheet from "@/components/admin/ui/Sheet";
 import type { ActionState } from "@/lib/actions/state";
 import { shownRepoIds } from "./shown-repos";
-import { badgeClass, badgeWarningClass, buttonVariants, fieldClass, fieldCompactClass, tableCheckClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeWarningClass, buttonVariants, fieldClass, fieldCompactClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import {
   createApiClientAction,
   deleteApiClientAction,
@@ -29,6 +29,9 @@ function SecretReveal() {
 function Hidden({ id }: { id: string }) {
   return <input type="hidden" name="id" value={id} />;
 }
+
+// Row toggles stack one per row on phones; 24px meets WCAG 2.5.8 without relying on spacing.
+const rowCheckClass = "block size-6 cursor-pointer accent-primary";
 
 export function CreateApiClientForm() {
   return (
@@ -328,7 +331,7 @@ export function GitHubFeedForm({
                       checked={shown.has(repo.id)}
                       onChange={() => toggle(repo.id)}
                       aria-label={`Show ${repo.name} in the feed`}
-                      className={tableCheckClass}
+                      className={rowCheckClass}
                     />
                     <span className={shown.has(repo.id) ? undefined : "text-muted-foreground"}>{shown.has(repo.id) ? "Shown" : "Not shown"}</span>
                   </label>
@@ -401,7 +404,7 @@ export function PackagesForm({ rows, show, clientId }: { rows: PackageRow[]; sho
                 </th>
                 <td className={tdClass}>
                   <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-                    <input type="checkbox" name="shownPkg" value={pkg.name} defaultChecked={pkg.shown} className={tableCheckClass} />
+                    <input type="checkbox" name="shownPkg" value={pkg.name} defaultChecked={pkg.shown} className={rowCheckClass} />
                     <span className="sr-only">Show {pkg.name}</span>
                     <span aria-hidden="true">Show</span>
                   </label>
