@@ -1,0 +1,125 @@
+# Audit trail: merged PRs and recent commits on master.
+
+Last updated: 2026-12-20
+
+Source of truth: git. This table is a snapshot generated from `git log`. Regenerate with:
+
+```
+git log --merges --first-parent master -n 40 --format='%h|%ad|%s' --date=short
+git log --no-merges -n 60 --format='%h|%ad|%s' --date=short
+```
+
+Summary = PR branch name (text after the last `/`), not a reviewed description. Read the PR for detail.
+
+## Merged PRs (first-parent master, last 40 merges)
+
+| Date | Merge hash | PR | Summary (branch) |
+| --- | --- | --- | --- |
+| 2026-12-19 | 645a41d | #126 | feat/feedback |
+| 2026-12-19 | 53ad11b | #125 | chore/drop-legacy-claude-workflow |
+| 2026-12-19 | 9ac5781 | #124 | feat/monitoring-dashboard |
+| 2026-12-19 | deaac5d | #123 | feat/api-client-packages |
+| 2026-12-19 | 4d6ac2e | #90 | dependabot/github_actions/actions-f1056df22e |
+| 2026-12-19 | 606948d | #115 | fix/unlock-error-refresh |
+| 2026-12-19 | 67082fa | #122 | chore/release-no-npmrc-token |
+| 2026-12-19 | 3c56406 | #117 | chore/release-verbose-publish |
+| 2026-12-19 | 3d13ada | #116 | fix/release-no-changesets |
+| 2026-12-19 | 508176a | #109 | fix/release-npm-version |
+| 2026-12-19 | d4e8b09 | #107 | chore/release-trusted-publishing |
+| 2026-12-19 | d3de711 | #106 | fix/unlock-gate-turnstile |
+| 2026-12-19 | 34ce4c3 | #99 | code-review-2026-12 |
+| 2026-11-08 | 43e9694 | - | Merge branch 'master' of https://github.com/ks-official-Sahan/Sahan |
+| 2026-10-22 | 4992aee | - | Merge remote-tracking branch 'origin/feat/propertyfinder-kit' |
+| 2026-10-22 | 4333d38 | #72 | feat/propertyfinder-kit |
+| 2026-10-22 | 8476cb7 | #71 | feat/chat-kit-business-sites |
+| 2026-10-21 | 3adadfa | #70 | feat/migrate-on-build |
+| 2026-10-16 | fc6fc8a | #69 | feat/email-tracking |
+| 2026-10-16 | f82ead6 | #68 | feat/cache-components |
+| 2026-10-16 | 344861f | #67 | feat/prisma-migrate |
+| 2026-10-16 | acdb7a6 | #66 | chore/version-media-kit-0.4.0 |
+| 2026-10-16 | 50c3b8d | #65 | fix/media-kit-cloudinary-get |
+| 2026-10-16 | 6402184 | #64 | fix/backup-prisma-name |
+| 2026-10-16 | c217cfc | #63 | docs/pg18-upgrade |
+| 2026-10-16 | 64e044b | #62 | fix/cache-redis |
+| 2026-10-16 | eda727a | #61 | feat/db-backups |
+| 2026-10-15 | 1a0eb19 | #60 | feat/e2e-suite |
+| 2026-10-15 | 7cb8e5b | #59 | fix/auth-kit-cli-schema |
+| 2026-10-15 | b67800d | #58 | chore/version-media-kit-0.3.1 |
+| 2026-10-15 | cf4c584 | #57 | fix/media-kit-cjs |
+| 2026-10-15 | 644e6b5 | #56 | chore/version-2026-10-15 |
+| 2026-10-15 | e647ca0 | #55 | feat/ai-omniroute |
+| 2026-10-15 | c261900 | #54 | chore/version-published |
+| 2026-10-14 | d71ed62 | #53 | fix/auth-domains-recovery |
+| 2026-10-14 | 3d4652e | #51 | fix/unlock-form-origin |
+| 2026-10-14 | 1517b47 | #52 | chore/release-on-demand |
+| 2026-10-14 | a39f83d | #50 | chore/env-example-complete |
+| 2026-10-14 | 514553d | #49 | feat/media-app-multi-account |
+| 2026-10-14 | 291d668 | #32 | dependabot/docker_compose/compose-images-3643a41a32 |
+
+
+## Recent non-merge commits (last 60)
+
+| Date | Hash | Subject |
+
+| --- | --- | --- |
+
+| 2026-12-20 | 3530b11 | feat(legal): PDPA policy pages, cookie consent banner, data request form |
+| 2026-12-20 | 11392cb | chore(deps): bump anthropics/claude-code-action |
+| 2026-12-19 | b575875 | fix(e2e): settle drawer before flick, scope works links to main, 24px feed toggles |
+| 2026-12-19 | c6db669 | feat(admin): API clients dashboard, nav submenus, accurate skeletons, gateway headers |
+| 2026-12-19 | e7f08bd | feat(backups): detail page and guided restore with safety backup and undo |
+| 2026-12-19 | 6564c45 | test(feedback): unit and e2e coverage; docs; toast on status change |
+| 2026-12-19 | 59eb98a | feat(feedback): admin list/detail/order UI, public form, page and home section |
+| 2026-12-19 | 80b7849 | feat(feedback): dashboard tile and sidebar nav (wip) |
+| 2026-12-19 | f907f6d | feat(feedback): moderation actions, public loader, rejected prune (wip) |
+| 2026-12-19 | c64cc9b | feat(feedback): data model, permissions, submit API and emails (wip) |
+| 2026-12-19 | 010f272 | ci: remove legacy claude-review.yml |
+| 2026-12-19 | c160262 | fix(monitoring): CSP region guard and CodeRabbit findings; allow bot re-dispatch in PR review |
+| 2026-12-19 | ed8fb0f | fix(monitoring): apply review findings and e2e fixes |
+| 2026-12-19 | 23ea1b1 | feat(monitoring): dashboard, Product pages, incident history and live previews |
+| 2026-12-19 | 383c463 | chore: version packages |
+| 2026-12-19 | 74ac4f8 | test(monitoring): accept any remaining budget in the slow-send message |
+| 2026-12-19 | a5b3aef | feat(monitoring): raise the enabled Monitor cap from 40 to 80 |
+| 2026-12-19 | c2b971e | feat(cron): cap the QStash schedules at 950 messages a day |
+| 2026-12-19 | dfe2ae8 | fix: apply review findings on the token reminder, API client order, slugs and alerts |
+| 2026-12-19 | 075675b | test(e2e): find the Add monitor form in the Product's section |
+| 2026-12-19 | 7f18ef6 | docs(admin): monitoring alert recipients, first Check, optional slug |
+| 2026-12-19 | 8ec52a0 | feat(monitoring): automatic Product slug, forms close after a save, first Check on add, developers get alert emails |
+| 2026-12-19 | 3bcdfa0 | ci(release): drop the placeholder npm token so Trusted Publishing is used |
+| 2026-12-19 | 97ec0a0 | fix(api-clients): Configure pages refresh after a site save; expiry-day mail still goes after the hour |
+| 2026-12-19 | b5dba3b | fix(api-clients): review follow-ups before the pull request |
+| 2026-12-19 | 958afee | fix(unlock): a HEAD request keeps the refusal message; a successful unlock clears it |
+| 2026-12-19 | 6a970d3 | ci(release): log npm's Trusted Publishing exchange during publish |
+| 2026-12-19 | 5254811 | docs(glossary): add Package |
+| 2026-12-19 | 69fe60e | fix(api-clients): Configure page renders when GitHub cannot be reached; e2e for rotation overlap |
+| 2026-12-19 | a1ba204 | ci(release): publish versions already on master when no changesets are pending |
+| 2026-12-19 | 7408550 | feat(github-feed): show the GitHub token's expiry and remind the owner before it |
+| 2026-12-19 | 09c3977 | feat(api-clients): rotate a client secret with a 24-hour overlap |
+| 2026-12-19 | 4371427 | feat(api-clients): usage chart on the Configure page |
+| 2026-12-19 | 2a852f7 | fix(admin): a refused unlock attempt shows its error once |
+| 2026-12-19 | 8e5c59a | fix(release): publish with the npm that Node 24 ships |
+| 2026-12-19 | b4c3204 | chore: version packages |
+| 2026-12-19 | d9cf170 | feat(api-clients): npm packages on the site and per client, Configure page, real counts on the contribution calendar |
+| 2026-12-19 | 865bb94 | ci(release): publish through npm Trusted Publishing only, and on merge to master |
+| 2026-12-19 | 4675396 | refactor(site): one ordered list of site domains; SITE_URL deprecated in favour of SITE_URLS |
+| 2026-12-19 | 52c17cc | fix(admin): unlock gate accepts a person check from every site domain; Show button on the secret field |
+| 2026-12-19 | f849155 | chore(auth-kit): version 0.15.0 |
+| 2026-12-19 | dafb81b | test(e2e): known browser sees the login page after its session ends; a tampered cookie does not |
+| 2026-12-19 | f19e525 | feat(auth): a known browser sees the login page when its session ends |
+| 2026-12-19 | 01182aa | fix(monitoring): alert emails share an 8 s deadline, four at a time |
+| 2026-12-19 | 5c2f1a3 | fix: code review tickets #92-#98 |
+| 2026-12-19 | 8a76abe | fix(security): feed limit answers 429 only; pinned check decodes compressed bodies and keeps the timeout error |
+| 2026-12-19 | de42313 | fix(security): review fixes for token purpose, rate limits, cron secret, monitor checks, password length |
+| 2026-12-19 | 4317e4b | docs(glossary): API client, Link health, Fail mode, Sign-in link |
+| 2026-12-18 | 84d4676 | feat(admin): API clients listed as cards |
+| 2026-12-18 | 022ac56 | feat(admin): security.txt at the top-level path too; error and not-found cards centred |
+| 2026-12-18 | 24ae9c5 | feat(admin): API client usage and history; corrections after review |
+| 2026-12-18 | ce697dd | feat(admin): permissions per system page, email statuses, security.txt, and a round of fixes |
+| 2026-12-18 | 1e44c17 | feat(email-kit): 0.8.0, delivery events match SMTP sends; clearer error causes |
+| 2026-12-18 | 1d67124 | fix(ci): pack packages with a flag pnpm 9 accepts |
+| 2026-12-18 | 75ca5ab | feat(admin): opened disclosures rise in; docs for layout, tables and skeletons |
+| 2026-12-18 | ad72b2c | fix(about): cache GitHub stats so the page survives revalidation |
+| 2026-12-18 | 628ae80 | feat(admin): tables fold on phones; matrix, audit and media fit every width |
+| 2026-12-18 | 6cff237 | feat(admin): one content column, layout-matched skeletons, visible media fields |
+| 2026-12-18 | 3355524 | fix(admin): a collapsed editor card keeps padding under its title |
+| 2026-12-18 | 64bb396 | feat(admin): redesign every inner page on one header, table and button system |

@@ -54,6 +54,8 @@ export interface ChatRepo {
   linkInquiry(sessionId: string, inquiryId: string): Promise<void>;
   /** Newest first, no message bodies. */
   listSessions(options: { limit: number; offset: number }): Promise<ChatSessionListRow[]>;
+  /** Deletes the session; its messages cascade. False when it did not exist. */
+  deleteSession(sessionId: string): Promise<boolean>;
 }
 
 export interface ChatTrainingRepo {

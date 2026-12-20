@@ -41,6 +41,7 @@ next-env.d.ts
 .tmp-package-artifacts-*/
 # Playwright e2e output (playwright.config.ts)
 .tmp-e2e/
+.playwright-mcp/
 # packages/auth-kit/node_modules
 # Package build output (published from CI)
 packages/*/dist

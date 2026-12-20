@@ -21,7 +21,7 @@ S3-compatible bucket kept only for backups. Code: `lib/backup/`.
 
 ## When it runs
 
-- Every night at 02:20 UTC (`vercel.json`, `/api/cron/backup`, guarded by
+- Every night at 02:20 UTC (QStash schedule in `scripts/qstash-schedules.mjs`, `/api/cron/backup`, guarded by
   `CRON_SECRET`).
 - On demand: Admin > Backups > Back up now (needs the `manageSettings`
   permission; audited as `backup.created` or `backup.failed`), or

@@ -1,7 +1,7 @@
 import { Metadata } from "next";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 
-import { requirePermission } from "@/lib/auth/dal";
+import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { getServerQueryClient } from "@/lib/cache/query-client.server";
 import { queryKeys } from "@/lib/cache/query-keys";
 import { listSessionSummaries } from "@/lib/chatbot/session";
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 };
 
 async function ConversationsPageContent() {
-  await requirePermission("viewChatHistory");
+  const user = await requirePermission("viewChatHistory");
 
   // First page rendered from the server; the client then polls for new chats.
   const params = { limit: CHAT_SESSIONS_PAGE_SIZE, offset: 0 };
@@ -37,7 +37,7 @@ async function ConversationsPageContent() {
       />
 
       <HydrationBoundary state={dehydrate(queryClient)}>
-        <ConversationsClient />
+        <ConversationsClient canDelete={hasPermission(user, "manageChatbot")} />
       </HydrationBoundary>
     </div>
   );

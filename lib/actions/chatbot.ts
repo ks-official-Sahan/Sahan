@@ -155,3 +155,30 @@ export async function deleteTrainingEntry(_previous: ActionState, formData: Form
     return fail(UNEXPECTED);
   }
 }
+
+const CONVERSATIONS_PATH = "/admin/chatbot/conversations";
+
+/** Erases one chat session and its messages, e.g. for a data deletion request. */
+export async function deleteChatSessionAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  const auth = await authorizeAction("manageChatbot");
+  if (!auth.ok) return fail(auth.error);
+
+  const sessionId = String(formData.get("sessionId") ?? "");
+  if (!/^[A-Za-z0-9_-]{8,128}$/.test(sessionId)) return fail("Conversation ID is required.");
+
+  try {
+    const deleted = await withTx(async (tx) => {
+      if (!(await tx.chat.deleteSession(sessionId))) return false;
+      // No message bodies or lead details in the audit row: it outlives the deletion.
+      await audit({ action: "chatbot.session.deleted", actor: auth.user, entityType: "ChatSession", entityId: sessionId }, tx);
+      return true;
+    });
+    if (!deleted) return fail("Conversation not found.");
+
+    revalidatePath(CONVERSATIONS_PATH);
+    return done("Conversation deleted.");
+  } catch (error) {
+    log.error("delete chat session failed", { sessionId, error: errorMessage(error) });
+    return fail(UNEXPECTED);
+  }
+}

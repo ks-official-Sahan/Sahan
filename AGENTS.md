@@ -48,7 +48,7 @@ pass: `docs/plan/admin-cms-security-review.md`.
   `proxy.ts`). This makes every function unit-testable without a live secret
   and means rotating a secret never needs a code change.
 - **Compare secrets in constant time.** Use `constantTimeEqual` from
-  `lib/admin/login-unlock.ts` (hashes both sides through SHA-256 before
+  `@sahan-sac/auth-kit/login-unlock` (hashes both sides through SHA-256 before
   `crypto.timingSafeEqual`, so length never leaks) for any new secret or
   token comparison — never a manual loop or `===`.
 - **Every cache-invalidating action calls `invalidate(plan)` from
@@ -73,6 +73,28 @@ pass: `docs/plan/admin-cms-security-review.md`.
 - **`AUTH_SECRET` gates production startup.** `assertProductionEnv()` refuses
   to start in production with a missing or short secret, or with
   `EMAIL_PROVIDER=capture`. Don't relax this for convenience.
+
+# Conventions and AI context docs
+
+- **Stack:** Next.js 16 (App Router, Cache Components), React 19, Tailwind
+  CSS 3.4, Prisma on Postgres, TanStack Query in the admin, pnpm workspace
+  packages under `packages/*`. Deployed on Vercel (Hobby: 60 s function
+  limit). Full map: `docs/ai/ARCHITECTURE.md`.
+- **Styling:** admin UI follows `DESIGN.md` and the tokens in
+  `app/admin/admin.css`; public site follows `PRODUCT.md`. Reuse existing
+  components (`components/admin/ui/*`, `components/site/*`) before writing
+  new ones. Touch targets are at least 24 px (enforced by `e2e/a11y.spec.ts`).
+  Respect `prefers-reduced-motion`.
+- **Vocabulary:** use the terms in `GLOSSARY.md` (see `GLOSSARY-MAP.md`).
+- **Verification:** run only the affected checks and e2e specs, never the
+  whole suite locally. Steps: `docs/ai/CHECKLIST.md`.
+- **AI context docs** (read `docs/ai/HANDOVER.md` first in a new session):
+  `CONSTRAINTS.md` (never touch), `ARCHITECTURE.md`, `DECISIONS.md` (why),
+  `FLOW.md` (data flow diagrams), `MENTAL-MODEL.md` (plain English),
+  `CHECKLIST.md`, `BUGS.md`, `ROADMAP.md`, `ROLLBACK.md`,
+  `DEPENDENCIES.md` (approved packages), `DIFFS.md`, `ENV.template.md`,
+  `MODELS.md`, `HANDOVER.md`. All live in `docs/ai/`. Update `HANDOVER.md`,
+  `BUGS.md` and `DIFFS.md` at the end of each session that changes code.
 
 <!-- BEGIN:nextjs-agent-upgrade -->
 

@@ -37,6 +37,10 @@ export function chatRepo(client: DbClient): ChatRepo {
         skip: offset,
       });
     },
+    async deleteSession(sessionId) {
+      const { count } = await client.chatSession.deleteMany({ where: { sessionId } });
+      return count > 0;
+    },
   };
 }
 

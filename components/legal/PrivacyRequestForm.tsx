@@ -42,8 +42,11 @@ const PrivacyRequestForm = () => {
   useEffect(() => {
     let live = true;
     fetch("/api/contact/token")
-      .then((res) => res.json())
-      .then((data: { token?: string }) => live && data.token && setToken(data.token))
+      .then(async (res) => {
+        const data = res.ok ? ((await res.json()) as { token?: unknown }) : null;
+        if (typeof data?.token !== "string" || !data.token) throw new Error(`token fetch failed: ${res.status}`);
+        if (live) setToken(data.token);
+      })
       .catch(() => live && setFormError("Could not prepare the form. Reload the page and try again."));
     return () => {
       live = false;

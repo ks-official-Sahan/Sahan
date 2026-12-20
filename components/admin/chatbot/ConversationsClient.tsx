@@ -1,9 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import ActionForm, { ConfirmSubmitButton } from "@/components/admin/ui/ActionForm";
 import EmptyState from "@/components/admin/ui/EmptyState";
+import { deleteChatSessionAction } from "@/lib/actions/chatbot";
+import { queryKeys } from "@/lib/cache/query-keys";
 import { badgeClass, buttonVariants, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { useAdminChatbotSessions } from "@/lib/admin/hooks/use-chatbot-sessions";
 import { CHAT_SESSIONS_PAGE_SIZE } from "@sahan-sac/chat-kit/session-summaries";
@@ -11,7 +15,8 @@ import { cn } from "@/lib/utils";
 import LinkRow from "@/components/admin/ui/LinkRow";
 import { formatDateTime } from "@/lib/admin/format";
 
-export default function ConversationsClient() {
+export default function ConversationsClient({ canDelete = false }: { canDelete?: boolean }) {
+  const queryClient = useQueryClient();
   const [offset, setOffset] = useState(0);
   const { data: sessions = [], isFetching, isError } = useAdminChatbotSessions({ limit: CHAT_SESSIONS_PAGE_SIZE, offset });
 
@@ -46,6 +51,11 @@ export default function ConversationsClient() {
               <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                 Date
               </th>
+              {canDelete ? (
+                <th scope="col" className={thClass}>
+                  <span className="sr-only">Actions</span>
+                </th>
+              ) : null}
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -67,6 +77,26 @@ export default function ConversationsClient() {
                 </td>
                 <td className={`${tdClass} hidden s640:table-cell`}>{session.inquiry?.email || "-"}</td>
                 <td className={`${tdClass} tabular-nums text-muted-foreground hidden s640:table-cell`}>{formatDateTime(session.createdAt)}</td>
+                {canDelete ? (
+                  <td className={`${tdClass} text-right`}>
+                    <ActionForm
+                      action={deleteChatSessionAction}
+                      removesItself
+                      onResult={(result) => {
+                        if (result.ok) void queryClient.invalidateQueries({ queryKey: queryKeys.admin.chatbotSessions.all });
+                      }}
+                    >
+                      <input type="hidden" name="sessionId" value={session.sessionId} />
+                      <ConfirmSubmitButton
+                        variant="smallDanger"
+                        pendingLabel="Deleting..."
+                        confirmMessage="Delete this conversation and all its messages? This cannot be undone."
+                      >
+                        Delete
+                      </ConfirmSubmitButton>
+                    </ActionForm>
+                  </td>
+                ) : null}
               </LinkRow>
             ))}
           </tbody>

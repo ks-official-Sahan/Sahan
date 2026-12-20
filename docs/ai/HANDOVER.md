@@ -1,0 +1,61 @@
+# Handover (living context for a fresh session)
+
+Purpose: give a new chat session the state it needs in one read. Update at the end of each session.
+
+Last updated: 2026-12-20
+
+## What this repo is
+
+Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Prisma. Upstash Redis and QStash. Cloudinary, S3 and R2 media. Multi-provider AI (chatbot, blog assistant). Backups to S3-compatible storage. Deployed on Vercel, with a Docker/VPS path (`docs/deploy-docker.md`). Owner: Sahan Sachintha.
+
+## Where the rules live
+
+- `AGENTS.md`: project rules. Authorization, audit, cache, sanitizing, origin checks, secrets, Next.js 16 note (read `node_modules/next/dist/docs/` before code).
+- `CLAUDE.md`: imports AGENTS.md. Adds the agent-skill pointers and the sub-agent model rule (Haiku 5.5 only).
+- `docs/ai/*`: CONSTRAINTS, ARCHITECTURE, DECISIONS, FLOW, MENTAL-MODEL, CHECKLIST, BUGS, ROADMAP, ROLLBACK, DEPENDENCIES, DIFFS, ENV.template, MODELS, HANDOVER. Index in AGENTS.md.
+- `docs/admin.md` (operator guide, rotation), `docs/backups.md`, `docs/legal.md`, `docs/plan/admin-cms-adr.md`, `docs/plan/admin-cms-security-review.md`.
+
+## Branch and production state (as of 2026-12-20)
+
+- Production: `master` at `cf902ee` (PR #128, legal and consent, deployed).
+- Current branch: `fix/legal-review`.
+- Uncommitted work (owner has not approved commit): fixes for CodeRabbit review of PR #128:
+  - chat visitor cookie name `sahan_chat_vid` on cookies page
+  - privacy and cookies wording (sessionId vs visitor cookie)
+  - PrivacyRequestForm token: check `res.ok` and non-empty token
+  - ConsentGate: serialized cookie writes, cross-tab sync, reload on grant-to-deny, expiry recheck
+  - `deleteChatSessionAction` in `lib/actions/chatbot.ts`, gated by `manageChatbot`, used from `ConversationsClient.tsx`
+  - `docs/legal.md`: deletion order, audit-retention disclosure, notifyOwner best-effort note
+  - new and changed e2e in `e2e/consent.spec.ts`, `e2e/chatbot-admin.spec.ts`
+- Owner-reported test results (not re-run in this session): consent and chatbot-admin e2e 22 passed; a11y subset 66 passed.
+- Other working-tree changes: `AGENTS.md` shows modified (cause not recorded here; check `git diff AGENTS.md` before commit).
+- Last merged PRs: #124 (monitoring), #125 (workflows fix), #126 (feedback, backups, API clients), #128 (legal and consent).
+- Known open items: see `docs/ai/ROADMAP.md`. Open CodeRabbit items for `app/api/consent/route.ts` are still in code as of this check: no route-local origin check (relies on `proxy.ts`), no request allowance or 429 path.
+
+## How to run things
+
+- Checks, commands and proof steps: `docs/ai/CHECKLIST.md`.
+- Env names and meaning: `docs/ai/ENV.template.md`. Never open `.env`, `.env.local` or any `.env.*` except `.env.example`.
+- Run only the affected e2e specs, not the full suite.
+- Local review: `coderabbit review --agent` (optional, after a fix).
+
+## Standing owner constraints
+
+- Never enter passwords, MFA codes or passkeys for the owner. Never log in as the owner.
+- No real database restore. Rehearsals on a non-production database only, and only with owner approval.
+- Migrations only with explicit owner approval.
+- No commit, push, PR or ship unless the owner asks. Never merge.
+- Run only affected e2e tests.
+- Sub-agents: Haiku 5.5 only. Keep Sonnet and Opus to the orchestrator.
+- Caveman-style replies. Terse, factual, no invented facts.
+- Never print or copy secret values. Describe env by name.
+
+## Session start checklist
+
+1. `git branch --show-current` and `git status --short`.
+2. Read `docs/ai/HANDOVER.md` (this file) and `docs/ai/CHECKLIST.md`.
+3. Confirm the task is one item from `docs/ai/ROADMAP.md`.
+
+## Session end
+
+Update "Branch and production state" with the new status, and the date at the top.

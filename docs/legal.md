@@ -44,11 +44,25 @@ any page changes. The footer's "Legal" group links all of them plus the
   `privacy:global` 60/hour rate limits).
 - Each request is stored as a Lead with source `privacy-request` and topic
   `Privacy request: <kind>`, and emails the owner. It is never spam-scored or
-  deduplicated. Search Leads for "privacy" to list them.
+  deduplicated. Use the "Data requests" filter in Leads to list them.
+- The owner email is best-effort: nothing is sent when
+  `RESEND_RECIPIENT_EMAILS` is empty, and a failed send does not fail the
+  request. Check Leads regularly so no request is missed.
 - The PDPA asks for a written reply within one month, free of charge.
-- Deleting someone's data: delete their Leads, Feedback and chat sessions in
-  the admin. Trash empties after 30 days and backups roll off on their own
-  schedule (14 daily, 8 weekly, 6 monthly), which the privacy policy states.
+- Deleting someone's data, in this order:
+  1. **Chat sessions first.** In Admin, Chatbot, Conversations, find rows whose
+     Contact is their email and press Delete (needs "Configure chatbot"). This
+     erases the session and all its messages. Do it before the Lead: deleting a
+     Lead only clears the session's link, so the email no longer shows there.
+  2. Their Leads and Feedback, in the admin.
+- What stays after deletion, and must not be reported as deleted:
+  - The audit log keeps the deleted Lead's name and email in its
+    `inquiry.deleted` entry for the audit retention period (365 days by
+    default, `AUDIT_RETENTION_DAYS`), as a record that the request was handled.
+    Tell the person this in your reply. Deleted chat sessions keep only their id
+    in the audit log.
+  - Trash empties after 30 days, and backups roll off on their own schedule
+    (14 daily, 8 weekly, 6 monthly), which the privacy policy states.
 
 ## When you add something that collects data
 

@@ -41,8 +41,9 @@ export default function PrivacyPage() {
           Feedback is published only after review and only with your consent.
         </li>
         <li>
-          <strong>Chat assistant:</strong> the messages you send and its replies, linked to a random visitor id in a cookie, so a
-          conversation can continue and the answers can be improved.
+          <strong>Chat assistant:</strong> the messages you send and its replies, linked to a random conversation id that lives only in
+          the open page, so the conversation can continue and the answers can be improved. If your network address cannot be read, a
+          cookie with a random visitor id is used only to limit how often the chat can be used.
         </li>
         <li>
           <strong>Data requests:</strong> your name, email and request, to act on it and keep a record that it was handled.
@@ -85,6 +86,10 @@ export default function PrivacyPage() {
         <li>Rejected feedback and its photo: deleted automatically after 30 days.</li>
         <li>Deleted items: held in a trash for 30 days, then removed for good.</li>
         <li>Email delivery records: 90 days.</li>
+        <li>
+          A record that a message was deleted, holding only your name and email: up to 365 days in the site&apos;s internal
+          activity log, to show the deletion was done.
+        </li>
         <li>Visit counts: 90 days.</li>
         <li>
           Encrypted backups: up to 14 daily, 8 weekly and 6 monthly copies. Data deleted from the site leaves the backups as they

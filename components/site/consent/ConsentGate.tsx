@@ -3,7 +3,7 @@
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import Link from "next/link";
-import { useEffect, useId, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 
 import {
   CONSENT_ASK_DELAY_MS,
@@ -15,9 +15,54 @@ import {
   type ConsentChoice,
 } from "@/lib/consent";
 
+const CHANNEL = "sahan-consent";
+// Cookie expiry fires no event, so the choice is also re-read on focus, on
+// return to the tab and once a minute.
+const RECHECK_MS = 60_000;
+const WRITE_TIMEOUT_MS = 5_000;
+
 function subscribe(onChange: () => void) {
+  const onVisible = () => document.visibilityState === "visible" && onChange();
+  const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(CHANNEL);
+  channel?.addEventListener("message", onChange);
   window.addEventListener(CONSENT_CHANGE_EVENT, onChange);
-  return () => window.removeEventListener(CONSENT_CHANGE_EVENT, onChange);
+  window.addEventListener("focus", onChange);
+  document.addEventListener("visibilitychange", onVisible);
+  const timer = window.setInterval(onChange, RECHECK_MS);
+  return () => {
+    channel?.close();
+    window.removeEventListener(CONSENT_CHANGE_EVENT, onChange);
+    window.removeEventListener("focus", onChange);
+    document.removeEventListener("visibilitychange", onVisible);
+    window.clearInterval(timer);
+  };
+}
+
+// Server writes run one at a time, so an older "granted" response can never
+// land after a newer "denied" one. `writing` stops the reload detector from
+// firing for a local choice; choose() reloads itself once its write settles.
+let writes: Promise<void> = Promise.resolve();
+let writing = 0;
+function persist(next: ConsentChoice): Promise<void> {
+  writing += 1;
+  writes = writes
+    .then(() =>
+      fetch("/api/consent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ choice: next }),
+        keepalive: true,
+        signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
+      })
+    )
+    .then((res) => {
+      if (!res.ok) console.warn("[consent] server cookie not set", { choice: next, status: res.status });
+    })
+    .catch((error: unknown) => console.warn("[consent] server cookie not set", { choice: next, error }))
+    .finally(() => {
+      writing -= 1;
+    });
+  return writes;
 }
 const readChoice = () => readConsent(document.cookie);
 // undefined on the server and during hydration, so both renders agree.
@@ -35,6 +80,15 @@ export default function ConsentGate({ vercel }: { vercel: boolean }) {
   const [open, setOpen] = useState(false);
   const headingId = useId();
   const unasked = choice === null;
+
+  // Granted, then no longer granted (another tab withdrew it, or it expired):
+  // scripts already loaded stay in memory, so only a reload stops them.
+  const previous = useRef(choice);
+  useEffect(() => {
+    const was = previous.current;
+    previous.current = choice;
+    if (was === "granted" && choice !== "granted" && writing === 0) window.location.reload();
+  }, [choice]);
 
   useEffect(() => {
     const reopen = () => setOpen(true);
@@ -54,22 +108,24 @@ export default function ConsentGate({ vercel }: { vercel: boolean }) {
     };
   }, [unasked]);
 
-  const choose = (next: ConsentChoice) => {
+  const choose = async (next: ConsentChoice) => {
+    const wasGranted = readChoice() === "granted";
     // Written by script first so the choice applies at once; the server then
     // re-sets it, because Safari caps script-written cookies at 7 days.
     document.cookie = consentCookie(next, window.location.protocol === "https:");
-    void fetch("/api/consent", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ choice: next }),
-      keepalive: true,
-    }).catch((error: unknown) => console.warn("[consent] server cookie not set", error));
-    // Scripts already loaded stay in memory; a reload is the only way to stop them.
-    if (choice === "granted" && next === "denied") {
+    setOpen(false);
+    await persist(next);
+    // A later click may have changed it while this write ran; the last click wins.
+    const latest = readChoice();
+    if (typeof BroadcastChannel !== "undefined") {
+      const channel = new BroadcastChannel(CHANNEL);
+      channel.postMessage(latest);
+      channel.close();
+    }
+    if (wasGranted && latest !== "granted" && writing === 0) {
       window.location.reload();
       return;
     }
-    setOpen(false);
     window.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
   };
 

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 
-import { CONSENT_ASK_DELAY_MS, CONSENT_COOKIE, CONSENT_MAX_AGE } from "../lib/consent";
+import { CONSENT_ASK_DELAY_MS, CONSENT_COOKIE, CONSENT_MAX_AGE, CONSENT_OPEN_EVENT } from "../lib/consent";
 import { waitForHydration } from "./helpers";
 import { expect, test, type Page } from "./test";
 
@@ -58,6 +58,39 @@ test.describe("cookie banner", () => {
       await page.clock.fastForward(CONSENT_ASK_DELAY_MS * 2);
       await expect(banner(page)).toHaveCount(0);
     }
+  });
+
+  test("a slow earlier write never overrides a later choice", async ({ page, context }) => {
+    await firstVisit(page);
+    await page.clock.fastForward(CONSENT_ASK_DELAY_MS);
+    // Hold the "granted" POST until "denied" has been clicked.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/api/consent", async (route) => {
+      if (route.request().postDataJSON()?.choice === "granted") await held;
+      await route.continue();
+    });
+    await banner(page).getByRole("button", { name: "Allow analytics" }).click();
+    await page.evaluate((event) => window.dispatchEvent(new Event(event)), CONSENT_OPEN_EVENT);
+    const denied = page.waitForResponse((r) => r.url().endsWith("/api/consent") && r.request().postDataJSON()?.choice === "denied");
+    await banner(page).getByRole("button", { name: "Essential only" }).click();
+    release();
+    await denied;
+    await expect.poll(async () => (await context.cookies()).find((c) => c.name === CONSENT_COOKIE)?.value).toBe("denied");
+  });
+
+  test("withdrawing in one tab reloads the others that had analytics allowed", async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: CONSENT_COOKIE, value: "granted", url: baseURL }]);
+    await page.goto("/");
+    await waitForHydration(page, "footer");
+    const other = await context.newPage();
+    await other.goto("/about");
+    await waitForHydration(other, "footer");
+    const reloaded = page.waitForEvent("load");
+    await other.getByRole("navigation", { name: "Legal" }).getByRole("button", { name: "Cookie settings" }).click();
+    await banner(other).getByRole("button", { name: "Essential only" }).click();
+    await reloaded;
+    await other.close();
   });
 
   test("the footer's Cookie settings reopens it with the current choice", async ({ page }) => {

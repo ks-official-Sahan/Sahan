@@ -1,0 +1,96 @@
+# Bug ledger: hallucinations, edge-case regressions, fixes.
+
+Last updated: 2026-12-20
+
+Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" column (yes / no / not checked). Hashes must exist in `git log`; write "uncommitted" otherwise.
+
+## Known open issues
+
+- Chat conversation rows link to `/admin/chatbot/conversations/[sessionId]` (`components/admin/chatbot/ConversationsClient.tsx`). No page exists at that route: `app/admin/(panel)/chatbot/conversations/` has only `page.tsx` and `skeleton.tsx`. Result: 404.
+- At width 640px and up, the open cookie banner covers the footer Legal links.
+
+## Ledger
+
+| Date | Hash | Area | What broke | Fix | AI hallucination? |
+| --- | --- | --- | --- | --- | --- |
+| session (date not in git) | not in git log | admin/monitoring | "New product" form opened inline, leaving a gap in the layout | Moved to a side Sheet | not checked |
+| session (date not in git) | not in git log | e2e/api-clients | Touch-target check failed: 16px checkboxes on /admin/api-clients | Raised to 24px | not checked |
+| 2026-12-19 | b575875 | e2e/admin | Drawer swipe test measured mid-animation | Wait for the drawer to settle before the flick | not checked |
+| 2026-12-19 | b575875 | e2e/works | Works links duplicated by the sidebar submenu | Scoped the links to main content | not checked |
+| 2026-12-20 | uncommitted (branch fix/legal-review) | legal/cookies | Cookie policy named the chat cookie `chat_vid`; real name is `sahan_chat_vid` (`app/api/chat/route.ts`) | Corrected the name in the cookie inventory | not checked |
+| 2026-12-20 | uncommitted (branch fix/legal-review) | legal/consent | Consent cookie POSTs could overlap, so an older grant overrode a newer denial | Serialized the writes | not checked |
+
+## Generated from git: fix commits (last 200 commits, subject starts with fix( or fix:)
+
+"What broke" is not in the subject. Read the commit body for detail. Regenerate with `git log -n 200 --format=%h|%ad|%s --date=short` and filter for `|fix`.
+
+| Date | Hash | Area | What broke | Fix (from subject) | AI hallucination? |
+
+| --- | --- | --- | --- | --- | --- |
+
+| 2026-12-19 | b575875 | e2e | (see commit) | settle drawer before flick, scope works links to main, 24px feed toggles | not checked |
+| 2026-12-19 | c160262 | monitoring | (see commit) | CSP region guard and CodeRabbit findings; allow bot re-dispatch in PR review | not checked |
+| 2026-12-19 | ed8fb0f | monitoring | (see commit) | apply review findings and e2e fixes | not checked |
+| 2026-12-19 | dfe2ae8 | - | (see commit) | apply review findings on the token reminder, API client order, slugs and alerts | not checked |
+| 2026-12-19 | 97ec0a0 | api-clients | (see commit) | Configure pages refresh after a site save; expiry-day mail still goes after the hour | not checked |
+| 2026-12-19 | b5dba3b | api-clients | (see commit) | review follow-ups before the pull request | not checked |
+| 2026-12-19 | 958afee | unlock | (see commit) | a HEAD request keeps the refusal message; a successful unlock clears it | not checked |
+| 2026-12-19 | 69fe60e | api-clients | (see commit) | Configure page renders when GitHub cannot be reached; e2e for rotation overlap | not checked |
+| 2026-12-19 | 2a852f7 | admin | (see commit) | a refused unlock attempt shows its error once | not checked |
+| 2026-12-19 | 8e5c59a | release | (see commit) | publish with the npm that Node 24 ships | not checked |
+| 2026-12-19 | 52c17cc | admin | (see commit) | unlock gate accepts a person check from every site domain; Show button on the secret field | not checked |
+| 2026-12-19 | 01182aa | monitoring | (see commit) | alert emails share an 8 s deadline, four at a time | not checked |
+| 2026-12-19 | 5c2f1a3 | - | (see commit) | code review tickets #92-#98 | not checked |
+| 2026-12-19 | 8a76abe | security | (see commit) | feed limit answers 429 only; pinned check decodes compressed bodies and keeps the timeout error | not checked |
+| 2026-12-19 | de42313 | security | (see commit) | review fixes for token purpose, rate limits, cron secret, monitor checks, password length | not checked |
+| 2026-12-18 | 1d67124 | ci | (see commit) | pack packages with a flag pnpm 9 accepts | not checked |
+| 2026-12-18 | ad72b2c | about | (see commit) | cache GitHub stats so the page survives revalidation | not checked |
+| 2026-12-18 | 3355524 | admin | (see commit) | a collapsed editor card keeps padding under its title | not checked |
+| 2026-12-18 | 1415407 | admin | (see commit) | four stat tiles across from 1280px; top bar right side never squeezed | not checked |
+| 2026-12-18 | 5d33c7f | admin | (see commit) | design review fixes; unlock page fails open on a Cloudflare outage | not checked |
+| 2026-12-17 | 859c6c7 | admin | (see commit) | motion audit fixes and top bar title on streamed pages | not checked |
+| 2026-12-16 | 7ff6552 | api | (see commit) | client cap in a serializable tx; feed limits fail closed | not checked |
+| 2026-12-16 | 65604fc | e2e | (see commit) | delete a lead from its page; treat cookies() inside after() as signed out | not checked |
+| 2026-12-16 | f1491e4 | chat | (see commit) | closed chat wrapper no longer blocks taps on mobile | not checked |
+| 2026-12-15 | 87f387a | sync | (see commit) | give the project sync a 120 s transaction timeout | not checked |
+| 2026-12-14 | 12ffcdf | a11y | (see commit) | date-field focus ring, Turnstile tab stop, settled admin reveals | not checked |
+| 2026-12-14 | f3c407c | a11y | (see commit) | light-theme contrast, inert marquee copies and cv links | not checked |
+| 2026-12-14 | 20e91ad | site | (see commit) | render the works list on the server | not checked |
+| 2026-12-14 | d15bae5 | admin | (see commit) | mobile-first breakpoints and positioned table scrollers | not checked |
+| 2026-12-14 | ad1c3ad | admin | (see commit) | media detail crash, page headings, slug label and expired-link exits | not checked |
+| 2026-12-14 | 0b8c745 | account | (see commit) | keep the toast when a passkey or authenticator app is removed | not checked |
+| 2026-12-14 | b8f6283 | a11y | (see commit) | contrast, names, ids, headings and hints | not checked |
+| 2026-12-14 | 29e47b8 | passkeys | (see commit) | allow the localhost relying party on a localhost build | not checked |
+| 2026-12-14 | be82742 | audio | (see commit) | draw the wave without a per-frame React state update | not checked |
+| 2026-12-14 | 483f99d | site | (see commit) | load Vercel analytics only on Vercel | not checked |
+| 2026-12-14 | 2d15692 | works | (see commit) | build with an empty projects table; no nested forms | not checked |
+| 2026-12-14 | 4d7bccf | cron | (see commit) | maintenance reads the content_blocks table | not checked |
+| 2026-12-14 | c47e48c | leads | (see commit) | a status change refreshes the list and the detail | not checked |
+| 2026-12-14 | e8ce38f | chatbot | (see commit) | the training edit form shows the saved entry | not checked |
+| 2026-12-14 | f7de031 | rbac | (see commit) | diff and validate custom roles; hide training from SUPER_ADMIN | not checked |
+| 2026-12-14 | 8979e81 | users | (see commit) | manage sheet keeps focus and shows the saved role | not checked |
+| 2026-12-14 | b693241 | admin | (see commit) | keep result toasts when a form removes its own row | not checked |
+| 2026-12-14 | 528b332 | admin | (see commit) | read the sidebar cookie name from a server-safe module | not checked |
+| 2026-12-14 | 345a8b5 | admin | (see commit) | start request APIs before the first await | not checked |
+| 2026-12-14 | 406873d | db | (see commit) | reach a local Postgres through the Neon WebSocket proxy | not checked |
+| 2026-12-13 | 9636a7b | cron | (see commit) | QStash sync targets the first live site host, not a dead domain | not checked |
+| 2026-12-13 | 7169157 | about | (see commit) | stop runner sprite preload leaking into /about prefetches | not checked |
+| 2026-11-04 | 6b07b85 | cache | (see commit) | retry hard only while building | not checked |
+| 2026-11-04 | 5928d8b | cache | (see commit) | read the dropped-socket error Neon reports, back off longer | not checked |
+| 2026-11-04 | 49ade2b | cache | (see commit) | retry cache fills when the database drops the connection | not checked |
+| 2026-11-04 | 083d071 | site-url | (see commit) | probe the active origin inside a cache scope | not checked |
+| 2026-11-04 | cf7643d | build | (see commit) | use the first site origin while prerendering | not checked |
+| 2026-11-04 | b9060bb | build | (see commit) | retry the build migration when the database is unreachable | not checked |
+| 2026-10-22 | df1f6b5 | propertyfinder-kit | (see commit) | review fixes | not checked |
+| 2026-10-22 | 8d72150 | chat-kit | (see commit) | review fixes for business sites and query matching | not checked |
+| 2026-10-21 | 279cf20 | db | (see commit) | only migrate databases whose DATABASE_URL is set | not checked |
+| 2026-10-16 | 28ab650 | email | (see commit) | enforce webhook body size limit while streaming | not checked |
+
+## Template for new entries
+
+| Date | Hash | Area | What broke | Fix | AI hallucination? |
+
+| --- | --- | --- | --- | --- | --- |
+
+| YYYY-MM-DD | <sha or uncommitted> | <scope> | <symptom, one line> | <what changed, one line> | yes / no / not checked |
+

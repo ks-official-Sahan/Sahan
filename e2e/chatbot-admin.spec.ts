@@ -1,4 +1,7 @@
 // Chatbot admin (owner; training as the developer): hub links, training entry CRUD, conversations page and sessions API.
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+
 import { expect, test, type Page } from "./test";
 
 import { expectAdminNotFound, STORAGE_STATE } from "./helpers";
@@ -65,6 +68,35 @@ test("the conversations page renders", async ({ page }) => {
   await page.goto("/admin/chatbot/conversations");
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Page not found" })).toHaveCount(0);
+});
+
+// Inserts through the server-only repos in a child process, like leads.spec.ts.
+function seedChatSession(sessionId: string) {
+  const dataPath = path.join(process.cwd(), "lib/data/index.ts");
+  const script = `
+    const { repos } = await import(${JSON.stringify(dataPath)});
+    await repos.chat.upsertSession({ sessionId: ${JSON.stringify(sessionId)}, ipHash: null, userAgent: null, pagePath: "/" });
+    await repos.chat.addMessage({ sessionId: ${JSON.stringify(sessionId)}, role: "user", content: "hello", tokens: null, latencyMs: null });
+  `;
+  execFileSync(
+    process.execPath,
+    ["--env-file-if-exists=.env.local", "--conditions=react-server", "--import", "tsx", "--input-type=module", "-e", script],
+    { cwd: process.cwd(), env: process.env },
+  );
+}
+
+test("the owner deletes a conversation, for a data deletion request", async ({ page }) => {
+  // The list shows the first 8 characters, so they must be unique.
+  const sessionId = `${Math.random().toString(36).slice(2, 10).padEnd(8, "0")}-e2e-chat`;
+  seedChatSession(sessionId);
+  await page.goto("/admin/chatbot/conversations");
+  const row = page.getByRole("row").filter({ hasText: `${sessionId.slice(0, 8)}...` }).first();
+  await expect(row).toBeVisible();
+  page.once("dialog", (confirm) => confirm.accept());
+  await row.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("Conversation deleted.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("row").filter({ hasText: `${sessionId.slice(0, 8)}...` })).toHaveCount(0);
 });
 
 test("the owner gets the chatbot sessions JSON", async ({ request }) => {

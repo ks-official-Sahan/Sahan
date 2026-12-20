@@ -1,0 +1,86 @@
+# Architecture map
+
+High-level map of the stack, directories, data model and layers. Read before changing structure.
+Last updated: 2026-12-20
+
+Related: [`AGENTS.md`](../../AGENTS.md) (rules), [`docs/admin.md`](../admin.md) (operator guide), [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md) (design record), [`GLOSSARY.md`](../../GLOSSARY.md), [`GLOSSARY-MAP.md`](../../GLOSSARY-MAP.md).
+
+## Stack (from `package.json`)
+
+| Part | Version |
+|------|---------|
+| Node | `>=24.0.0` (`engines`) |
+| Package manager | pnpm (`pnpm-lock.yaml`, `pnpm-workspace.yaml`) |
+| Next.js | `~16.5.1` |
+| React | `~19.2.8` |
+| Tailwind CSS | `^3.4.14` |
+| Prisma / `@prisma/client` | `7.10.0` / `^7.10.0` (config: `prisma.config.ts`) |
+| TanStack Query | `^5.103.2` (`lib/cache/react-query.tsx`) |
+| Zod | `^4.6.5` |
+| TypeScript | `^5.6.3` |
+| Playwright | `~1.64.1` (`playwright.config.ts`, `e2e/`) |
+| Auth engine | `better-auth` `^1.7.6`, wrapped by `@sahan-sac/auth-kit` |
+| Rate limit / cache | `@upstash/ratelimit` `^2.1.0`, `@upstash/redis` `^1.38.4` |
+| Email | `resend` `^6.28.1` (`packages/email-kit`) |
+| Analytics | `@vercel/analytics` `^2.0.1` (behind consent) plus in-house `packages/analytics-kit` |
+
+Key scripts: `build` runs migrate, photo resize, `next build`, then QStash schedule sync. `typecheck` is `tsc --noEmit`. `test` runs `node --test "lib/**/*.test.ts"`. Full list: `package.json`.
+
+## Top-level directory map
+
+- `app/(site)/`: public pages (`(home)`, `about`, `contact`, `cookies`, `cv`, `feedback`, `privacy`, `refunds`, `terms`, `updates`, `works`, `preview`).
+- `app/admin/(auth)/`: sign-in, confirm email, forgot and set password.
+- `app/admin/(panel)/`: admin panel (`works`, `blog`, `leads`, `chatbot`, `media`, `users`, `roles`, `settings`, `backups`, `audit`, `monitoring`, `webhooks`, `api-clients`, `trash`, `sessions`, `emails`, `content`, `feedback`, `account`).
+- `app/api/`: route handlers. `admin/*` (gated, includes `uploads/sign`), `auth/*` (see Auth), `chat`, `consent`, `contact` (+ `token`), `feedback`, `privacy-request`, `collect` (page views), `cron/*` (QStash-called), `webhooks/email/{brevo,resend}`.
+- `components/`: `admin/`, `site/` (includes `site/consent/ConsentGate.tsx`, `site/chat/ChatWidget.tsx`), `legal/`, `ui/`, `about/`, `works/`, and others.
+- `lib/`: server logic. `actions/` (Server Actions, all admin mutations), `data/` (repositories, see Data layer), `db/` (Prisma client), `admin/` (audit helper `lib/admin/audit.ts`, unlock, audit queries), `auth/`, `cache/`, `cms/`, `blog/`, `chatbot/`, `backup/`, `email/`, `inquiries/`, `privacy/`, `monitoring/`, `webhooks/`, `security/`, `settings/`, `env.ts`, `env-rules.ts`, `consent.ts`.
+- `packages/`: workspace packages. `auth-kit` (authz, sessions, engines, rate-limit cache), `auth-kit-client`, `chat-kit`, `ai-core`, `analytics-kit`, `blog-kit`, `email-kit`, `media-kit`. Each has its own `package.json`.
+- `prisma/`: `schema.prisma`, `migrations/`, seed and admin CLI scripts (`seed*.ts`, `admin-cli.ts`).
+- `e2e/`: Playwright specs (for example `chatbot-admin.spec.ts`, `consent.spec.ts`).
+- `scripts/`: `backup.ts`, `migrate-on-build.mjs`, `qstash-schedules.mjs`, `verify-package-artifacts.mjs`, `e2e-*.mjs`, `resize-photos.mjs`, `check-env-example.mts`, `deploy/`.
+- `contents/`: default site content as TS objects (fallbacks, see `docs/plan/redesign-ux-2026-12-adr.md`).
+- Root files: `proxy.ts` (request gate), `instrumentation.ts` (startup env check), `vercel.json` (`regions`, `git`, `deploymentEnabled`; no crons), `Dockerfile` and `compose.yaml` (container build).
+
+## Prisma models (`prisma/schema.prisma`)
+
+Names grouped by domain. Field-level detail lives in the schema.
+
+- Identity and access: `User`, `Role`, `RolePermission`, `UserSession`, `AuthToken`, `MfaChallenge`, `MfaRecoveryCode`, `WebAuthnCredential`. Users, roles, sessions, MFA and passkeys.
+- Audit and mail: `AuditLog`, `EmailDelivery`, `EmailDeliveryEvent`. Who changed what; outbound email status.
+- Settings and CMS: `Setting`, `ContentBlock`, `Project`, `Experience`, `ServiceGroup`, `Service`, `SkillGroup`, `Skill`, `Post`, `PostRevision`, `PostSlugRedirect`, `MediaAsset`, `MediaUsage`. Site settings, editable content, blog with revisions and slug redirects, media with usage tracking.
+- Leads, chat and feedback: `Inquiry`, `InquiryEmailEvent`, `ChatSession`, `ChatMessage`, `ChatTrainingEntry`, `Feedback`. Contact and privacy requests land in `Inquiry` (source `privacy-request` or `contact-form`); chatbot sessions and training entries; visitor feedback.
+- Integrations and ops: `TrashItem`, `ApiClient`, `ApiClientUsage`, `WebhookEndpoint`, `WebhookDelivery`, `Product`, `Monitor`, `MonitorCheck`, `MonitorIncident`. Soft-delete bin, headless API clients and usage, outbound webhooks, product catalog, uptime monitors.
+
+## Data layer
+
+- `lib/data/index.ts` is the import surface: exports `repos`, `reposFor`, `withTx`, `authAdapter`, `isDbUnavailable`.
+- `lib/data/*.ts` holds the repository interfaces per domain (`collections.ts`, `inquiries.ts`, `posts.ts`, `media.ts`, `audit.ts`, `users.ts`, `roles.ts`, `chat.ts`, `webhooks.ts`, and others), with `repos.ts` as the shared type.
+- `lib/data/prisma/` is the implementation and the only code that knows Prisma. `createRepos(client)` in `lib/data/prisma/index.ts` builds the repository set for a client.
+- `withTx(fn)` wraps `db.$transaction` and hands `fn` repositories bound to the transaction client (`createRepos(tx)`). Mutations and their audit rows go inside it.
+
+## Auth
+
+- Roles (`lib/auth/kit-config.ts`, `ROLES`): `DEVELOPER`, `SUPER_ADMIN`, `MANAGER`, `EDITOR`. Rank map `SYSTEM_ROLE_RANKS`: DEVELOPER 0, SUPER_ADMIN 5, MANAGER 10, EDITOR 20. `DEVELOPER` and `SUPER_ADMIN` are fixed in code; other roles come from the matrix in `RolePermission`.
+- `packages/auth-kit`: shared authz (`src/authorize.ts`), sessions, MFA, passkeys, invite and login-unlock helpers, `engines/better-auth.ts` (active engine), `engines/next-auth.ts` (alternate; switch command in the `lib/auth/engine.ts` comment).
+- `lib/auth/engine.ts`: the one place server code meets the engine (Better Auth). Actions and routes call its exports (`attemptSignIn`, `signOutAndRedirect`, `sessionSource`), not the engine package.
+- `lib/auth/dal.ts`: data access layer for the session (`getOptionalUser`, `requireUser`, `getSessionStatus`).
+- `lib/actions/guard.ts`: `authorizeAction(permission)` is the gate every admin Server Action calls first. Also blocks users who must change password or set up MFA.
+- `app/api/auth/[...all]/route.ts`: returns bare 404 for every method. Sign-in is Server Actions, not HTTP endpoints.
+- Full sign-in path: [FLOW.md](FLOW.md).
+
+## Cache and invalidation
+
+- `lib/cache/invalidate.ts` `invalidate(plan)`: first purges the Redis read-through layer (`cached.ts`), then calls `revalidateTag` and `revalidatePath`. Plans come from `lib/cache/plan.ts` (for example `forCollection("projects")`).
+- Admin list pages need their own `revalidatePath` call; `invalidate` covers public paths and tags only (see `lib/actions/works.ts` `publishProjectAction`).
+- Rate limits: `lib/cache/ratelimit.ts` `limit(bucket, key)`, built on `packages/auth-kit/src/cache/ratelimit.ts` (off limits, see CONSTRAINTS.md).
+- Loader rule (ADR D4): DB read when configured, code default only when DB not configured or read fails during `next build`.
+
+## proxy.ts
+
+`proxy.ts` (Node runtime, next to `app/`) runs before routes. Order, per `docs/plan/admin-cms-adr.md` section 4.5: block scanner paths with bare 404; maintenance and admin allowlist gates (`locked()`, `shouldBlockAdminByAllowlist`); origin check on unsafe methods for `/admin` and `/api` (except machine paths `/api/cron/*` and `/api/webhooks/*`); CSP with per-request nonce; short-link redirects. It does no database work and reads cookies only.
+
+## Related
+
+- Request and data flows: [FLOW.md](FLOW.md).
+- Why these choices: [DECISIONS.md](DECISIONS.md).
+- Plain-English version: [MENTAL-MODEL.md](MENTAL-MODEL.md).
