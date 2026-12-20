@@ -320,7 +320,10 @@ export function mountAssembly(wrap: HTMLElement, canvas: HTMLCanvasElement, opti
       wrap.style.setProperty("--pin-shift", `${(range * follow).toFixed(1)}px`);
       wrap.setAttribute("data-pin", "");
     }
-    labelLeft = labels.map((label) => label.offsetLeft);
+    labelLeft = labels.map((label) => {
+      label.style.top = "0"; // the static layout's top gives way to the per-frame transform
+      return label.offsetLeft;
+    });
     if (!seeded) {
       seeded = true;
       plates.forEach((_, i) => {

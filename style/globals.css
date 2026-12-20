@@ -1487,7 +1487,6 @@ body {
 }
 .assembly-labels a {
   position: absolute;
-  top: 0;
   right: clamp(12px, 3vw, 48px);
   display: inline-flex;
   min-height: 44px;
