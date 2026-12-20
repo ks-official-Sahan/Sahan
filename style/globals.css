@@ -1077,14 +1077,39 @@ select:not([multiple]):not([size]) {
 .theme-thumb {
   transition: transform 420ms var(--ease-spring);
 }
+/* Selected: ink-on-light chip (inverse of the track), so the state reads without colour.
+   Unselected icons stay at 0.8: about 8:1 on the island. */
 .theme-option {
-  opacity: 0.55;
+  opacity: 0.8;
   transition:
     opacity 200ms var(--ease-out),
+    color 200ms var(--ease-out),
     transform 160ms var(--ease-out);
 }
 .theme-option[aria-checked="true"] {
   opacity: 1;
+  color: hsl(var(--background));
+}
+.theme-option:focus-visible {
+  outline: 2px solid var(--b-chip-selected);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .theme-option[aria-checked="false"]:hover {
+    opacity: 1;
+    background-color: hsl(var(--foreground) / 0.1);
+  }
+  .nav-cta:hover {
+    background-color: rgb(255 255 255 / 0.22);
+  }
+  .site-header[data-compact="true"] .nav-cta:hover {
+    background-color: var(--b-chip-selected);
+    filter: brightness(1.08);
+    box-shadow: 0 0 0 4px rgb(255 106 77 / 0.22);
+  }
+}
+.nav-cta:active {
+  transform: scale(0.97);
 }
 .theme-option svg {
   transition: transform 420ms var(--ease-spring);
@@ -1546,7 +1571,7 @@ body {
 .nav-cta {
   background-color: rgb(255 255 255 / 0.12);
   color: #f1f1ee;
-  transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out), transform 160ms var(--ease-out);
+  transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out), box-shadow 200ms var(--ease-out), filter 200ms var(--ease-out), transform 160ms var(--ease-out);
 }
 .site-header[data-compact="true"] .nav-cta {
   background-color: var(--b-chip-selected);

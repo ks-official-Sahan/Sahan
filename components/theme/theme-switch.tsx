@@ -41,13 +41,13 @@ const ThemeSwitch = () => {
       role="radiogroup"
       aria-label="Theme"
       onKeyDown={onKeyDown}
-      className="relative flex h-12 w-[146px] items-center rounded-full border border-evision_border_primary px-[6px] py-[4px] backdrop-blur-sm"
+      className="relative flex h-12 w-[146px] items-center rounded-full bg-foreground/[0.07] px-[6px] py-[4px] shadow-[inset_0_0_0_1px_hsl(var(--foreground)/0.22)]"
     >
       {mounted && (
         <>
           <span
             aria-hidden
-            className="theme-thumb absolute left-[6px] top-1/2 h-9 w-11 -translate-y-1/2 rounded-full bg-black/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:bg-white/[0.09] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+            className="theme-thumb absolute left-[6px] top-1/2 h-9 w-11 -translate-y-1/2 rounded-full bg-foreground shadow-[0_1px_3px_rgb(0_0_0/0.35)]"
             style={{ transform: `translate(${index * 44}px, -50%)` }}
           />
           {options.map(({ value, label, icon }, i) => (
