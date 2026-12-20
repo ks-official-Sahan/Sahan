@@ -1,8 +1,7 @@
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 
 import FloatingAudioSwitch from "@/components/common/FloatingAudioSwitch";
 import SitePalette from "@/components/site/SitePalette";
+import ConsentGate from "@/components/site/consent/ConsentGate";
 import Footer from "@/components/foo/Footer";
 import Navigation from "@/components/nav/Navigation";
 import JsonLd from "@/components/seo/JsonLd";
@@ -49,18 +48,14 @@ export default function SiteShell({
         <Navigation />
         <FloatingAudioSwitch />
         <SitePalette />
+        {/* Vercel's scripts are served only on Vercel (elsewhere they 404 and log
+            console errors), and load only after the visitor allows analytics. */}
+        <ConsentGate vercel={Boolean(process.env.VERCEL)} />
         <main className="site-page flex flex-col min-h-screen w-full overflow-x-hidden">
           <div id="main-content" className="pb-[300px]">
             {children}
           </div>
           <Footer />
-          {/* Their scripts are served only by Vercel; elsewhere they 404 and log console errors. */}
-          {process.env.VERCEL ? (
-            <>
-              <SpeedInsights />
-              <Analytics />
-            </>
-          ) : null}
         </main>
       </AudioProvider>
     </ThemeProvider>

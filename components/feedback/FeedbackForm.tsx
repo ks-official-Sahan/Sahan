@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import Icon from "@/components/icons/Icon";
 import TurnstileWidget from "@/components/security/TurnstileWidget";
 import { FEEDBACK_MESSAGE_MAX, FEEDBACK_MESSAGE_MIN } from "@/lib/feedback/schema";
@@ -305,7 +306,8 @@ const FeedbackForm = ({ services }: FeedbackFormProps) => {
       <div>
         <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed">
           <input {...aria("consent")} name="consent" type="checkbox" onChange={() => clear("consent")} className="mt-0.5 size-5 shrink-0 accent-bICON" />
-          <span>I agree that my name, photo, role and feedback can be shown on this site. I can ask for it to be removed at any time.</span>
+          <span>I agree that my name, photo, role and feedback can be shown on this site. I can ask for it to be removed at any time. I am 16 or older and have read the{" "}
+            <Link href="/privacy" target="_blank" rel="noopener" className="underline underline-offset-4">privacy policy</Link>.</span>
         </label>
         {error("consent")}
       </div>

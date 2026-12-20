@@ -19,6 +19,11 @@ const STATIC_ROUTES: Array<{ path: string; page: CmsPage | null }> = [
   { path: "/updates", page: null },
   { path: "/contact", page: "contact" },
   { path: "/feedback", page: null },
+  { path: "/privacy", page: null },
+  { path: "/privacy/request", page: null },
+  { path: "/cookies", page: null },
+  { path: "/terms", page: null },
+  { path: "/refunds", page: null },
   // The CV is built from About's content, so it shares About's last edit.
   { path: "/cv", page: "about" },
 ];

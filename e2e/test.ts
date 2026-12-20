@@ -1,5 +1,6 @@
 import { test as base, type Page } from "@playwright/test";
 
+import { CONSENT_COOKIE } from "../lib/consent";
 import { waitForHydratedPage } from "./helpers";
 
 export { expect, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
@@ -27,5 +28,11 @@ export function hydrating(page: Page): Page {
 
 /** The suite's `test`. Import `test`/`expect` from here, not "@playwright/test". */
 export const test = base.extend({
+  // A stored choice keeps the cookie banner from covering other specs' clicks.
+  // e2e/consent.spec.ts clears it to test the banner itself.
+  context: async ({ context, baseURL }, provide) => {
+    await context.addCookies([{ name: CONSENT_COOKIE, value: "denied", url: baseURL ?? "http://localhost:3100" }]);
+    await provide(context);
+  },
   page: async ({ page }, provide) => provide(hydrating(page)),
 });

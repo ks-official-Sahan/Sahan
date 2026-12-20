@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import Icon from "@/components/icons/Icon";
 import type { PageContent } from "@/lib/cms/registry";
 import { Site } from "@/config/site";
@@ -300,6 +301,10 @@ const ContactForm = ({ content }: ContactFormProps) => {
 
       {channel === "email" && <TurnstileWidget key={turnstileKey} action={TURNSTILE_CONTACT_ACTION} onToken={setTurnstileToken} />}
 
+      <p className="text-sm leading-relaxed opacity-70">
+        You must be 16 or older to send a message. See the{" "}
+        <Link href="/privacy" target="_blank" rel="noopener" className="underline underline-offset-4 hover:opacity-100">privacy policy</Link> for how it&apos;s used.
+      </p>
       <div className="flex flex-col gap-3 s480:flex-row">
         <button
           type="submit"

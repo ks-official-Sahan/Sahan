@@ -10,6 +10,7 @@ import LeadsSkeleton from "./skeleton";
 interface PageProps {
   searchParams: Promise<{
     status?: string;
+    source?: string;
     search?: string;
     page?: string;
   }>;
@@ -26,6 +27,8 @@ async function LeadsPageContent({ searchParams }: PageProps) {
   const status = (["NEW", "CONTACTED", "CLOSED", "SPAM"] as const).includes(params.status as any)
     ? (params.status as "NEW" | "CONTACTED" | "CLOSED" | "SPAM")
     : undefined;
+  // Only one source is filterable: data requests carry a one-month reply deadline.
+  const source = params.source === "privacy-request" ? params.source : undefined;
   const search = params.search || "";
   const page = Math.max(1, parseInt(params.page || "1", 10));
   const limit = 50;
@@ -33,6 +36,7 @@ async function LeadsPageContent({ searchParams }: PageProps) {
 
   const { rows, total } = await listInquiries({
     status,
+    source,
     search: search || undefined,
     limit,
     offset,
@@ -44,10 +48,10 @@ async function LeadsPageContent({ searchParams }: PageProps) {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Leads</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Messages from the contact form. Newest first.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Messages from the contact form and data requests. Newest first.</p>
       </div>
 
-      <LeadsList inquiries={rows} total={total} page={page} totalPages={totalPages} status={status} search={search} />
+      <LeadsList inquiries={rows} total={total} page={page} totalPages={totalPages} status={status} source={source} search={search} />
     </div>
   );
 }

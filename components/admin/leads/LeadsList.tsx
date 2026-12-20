@@ -18,6 +18,7 @@ interface LeadsListProps {
   page: number;
   totalPages: number;
   status?: string;
+  source?: string;
   search?: string;
 }
 
@@ -29,7 +30,7 @@ const STATUS_FILTERS = [
   { value: "SPAM", label: "Spam" },
 ] as const;
 
-export function LeadsList({ inquiries, total, page, totalPages, status, search }: LeadsListProps) {
+export function LeadsList({ inquiries, total, page, totalPages, status, source, search }: LeadsListProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const searchTimer = useRef<number | undefined>(undefined);
@@ -77,10 +78,22 @@ export function LeadsList({ inquiries, total, page, totalPages, status, search }
           })}
         </div>
 
+        <button
+          type="button"
+          aria-pressed={source === "privacy-request"}
+          onClick={() => updateFilter("source", source ? undefined : "privacy-request")}
+          className={cn(
+            "h-11 shrink-0 rounded-full border border-border px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            source ? "bg-muted text-foreground ring-1 ring-inset ring-foreground/25" : "bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
+          )}
+        >
+          Data requests
+        </button>
+
         <input
           type="search"
           aria-label="Search leads"
-          placeholder="Name, email or message"
+          placeholder="Name, email, topic or message"
           defaultValue={search}
           // Filters as you type (300ms after the last key); Enter still works at once.
           onChange={(e) => {

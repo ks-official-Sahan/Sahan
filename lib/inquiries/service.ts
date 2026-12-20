@@ -9,7 +9,7 @@ export interface CreateInquiryInput {
   phone?: string;
   topic?: string;
   message: string;
-  source: "contact-form" | "chatbot";
+  source: "contact-form" | "chatbot" | "privacy-request";
   ipHash?: string;
   userAgent?: string;
   pagePath?: string;
@@ -53,6 +53,7 @@ export async function getInquiry(id: string) {
 export async function listInquiries(
   filters?: {
     status?: "NEW" | "CONTACTED" | "CLOSED" | "SPAM";
+    source?: string;
     search?: string;
     limit?: number;
     offset?: number;
@@ -60,6 +61,7 @@ export async function listInquiries(
 ) {
   return repos.inquiries.list({
     status: filters?.status,
+    source: filters?.source,
     search: filters?.search,
     limit: filters?.limit ?? 50,
     offset: filters?.offset ?? 0,
