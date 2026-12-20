@@ -59,7 +59,7 @@ const FooterNav = ({ className }: { className?: string }) => {
             className={`min-w-[50px] w-[50px] h-[50px] border-b border-r rounded-tl-[12px] rounded-r-none rounded-b-none
                 ${
                   currentPath === "home"
-                    ? "bg-[#f7f7f7] dark:bg-[#00000032] text-green-700 dark:text-[#91FF00]"
+                    ? "bg-[#f7f7f7] dark:bg-[#00000032] text-bICON"
                     : "bg-transparent text-neutral-600 dark:text-[#9c9c9c]"
                 }
                 `}
@@ -76,7 +76,7 @@ const FooterNav = ({ className }: { className?: string }) => {
             className={`min-w-[50px] w-[50px] h-[50px] border-b border-r bg-transparent rounded-none
                  ${
                    currentPath === "about"
-                     ? "bg-[#f7f7f7] dark:bg-[#00000032] text-green-700 dark:text-[#91FF00]"
+                     ? "bg-[#f7f7f7] dark:bg-[#00000032] text-bICON"
                      : "bg-transparent text-neutral-600 dark:text-[#9c9c9c]"
                  }
                 `}
@@ -95,7 +95,7 @@ const FooterNav = ({ className }: { className?: string }) => {
             className={`min-w-[50px] w-[50px] h-[50px] border-r rounded-bl-[12px] bg-transparent rounded-r-none rounded-t-none
                 ${
                   currentPath === "works"
-                    ? "bg-[#f7f7f7] dark:bg-[#00000032] text-green-700 dark:text-[#91FF00]"
+                    ? "bg-[#f7f7f7] dark:bg-[#00000032] text-bICON"
                     : "bg-transparent text-neutral-600 dark:text-[#9c9c9c]"
                 }
                 `}
@@ -112,7 +112,7 @@ const FooterNav = ({ className }: { className?: string }) => {
             className={`min-w-[50px] w-[50px] h-[50px] border-r bg-transparent rounded-none
                 ${
                   currentPath === "updates"
-                    ? "bg-[#f7f7f7] dark:bg-[#00000032] text-green-700 dark:text-[#91FF00]"
+                    ? "bg-[#f7f7f7] dark:bg-[#00000032] text-bICON"
                     : "bg-transparent text-neutral-600 dark:text-[#9c9c9c]"
                 }
                 `}
@@ -131,7 +131,7 @@ const FooterNav = ({ className }: { className?: string }) => {
         className={`flex items-center justify-center min-w-[50px] w-[50px] h-[100px] rounded-r-[12px] bg-transparent rounded-l-none
             ${
               currentPath === "contact"
-                ? "bg-[#f7f7f7] dark:bg-[#00000032] text-green-700 dark:text-[#91FF00]"
+                ? "bg-[#f7f7f7] dark:bg-[#00000032] text-bICON"
                 : "bg-transparent text-neutral-600 dark:text-[#9c9c9c]"
             }
             `}

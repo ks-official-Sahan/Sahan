@@ -7,15 +7,13 @@ import localFont from "next/font/local";
 // next/font/local reads the files from the repo instead: same preload,
 // font-display and size-adjusted fallback, no network.
 
-export const poppins = localFont({
-  src: [
-    { path: "../app/fonts/poppins-latin-400-normal.woff2", weight: "400", style: "normal" },
-    { path: "../app/fonts/poppins-latin-500-normal.woff2", weight: "500", style: "normal" },
-    { path: "../app/fonts/poppins-latin-600-normal.woff2", weight: "600", style: "normal" },
-    { path: "../app/fonts/poppins-latin-700-normal.woff2", weight: "700", style: "normal" },
-  ],
+// Inter variable with the optical-size axis: text cut at body sizes, the
+// Display cut at heading sizes (font-optical-sizing is auto), one 73 KB file.
+export const inter = localFont({
+  src: "../app/fonts/inter-latin-opsz-normal.woff2",
+  weight: "100 900",
   display: "swap",
-  variable: "--font-poppins",
+  variable: "--font-inter",
 });
 
 export const righteous = localFont({

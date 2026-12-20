@@ -37,7 +37,7 @@ export default function SiteShell({
       <JsonLd origin={origin} />
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[2000] focus:rounded-full focus:bg-[#91FF00] focus:px-4 focus:py-2 focus:text-black focus:outline-none"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[2000] focus:rounded-full focus:bg-bCHIPSELECTED focus:px-4 focus:py-2 focus:text-[#16171a] focus:outline-none"
       >
         Skip to content
       </a>

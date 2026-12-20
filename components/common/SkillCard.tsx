@@ -24,7 +24,7 @@ const SkillCard = ({
   isBorderTop = true,
   title,
   icon,
-  bgColors = { dark: "dark:bg-emerald-900", light: "bg-emerald-500" },
+  bgColors = { dark: "dark:bg-bCHIPSELECTED", light: "bg-bCHIPSELECTED" },
   colors = [125, 211, 252],
 }: SkillCardProps) => {
   return (

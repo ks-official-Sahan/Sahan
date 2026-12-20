@@ -13,7 +13,7 @@ const NavBar = ({ title, currentPath, opened, toggle }: NavBarProps) => {
     <nav className="flex items-center justify-between w-full relative ">
       {/* LEFT */}
       <div className="z-[50]">
-        <Link href={"/"} className="font-bold uppercase text-xl text-green-700 dark:text-green-500">
+        <Link href={"/"} className="font-bold uppercase text-xl text-bICON">
           {title}
         </Link>
       </div>

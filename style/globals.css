@@ -13,12 +13,14 @@
     --color-4: 195 100% 63%;
     --color-5: 90 100% 63%;
 
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
+    /* Drafting-sheet ground, charcoal ink. Neutrals carry ~4% of the vermilion
+       accent's warmth; the accent itself is saved for the action (60-30-10). */
+    --background: 60 8% 90%;
+    --foreground: 225 8% 9%;
+    --card: 60 10% 94%;
+    --card-foreground: 225 8% 9%;
+    --popover: 60 10% 96%;
+    --popover-foreground: 225 8% 9%;
     --primary: 240 5.9% 10%;
     --primary-foreground: 0 0% 98%;
     --secondary: 240 4.8% 95.9%;
@@ -31,9 +33,9 @@
     /* 45% lightness: 5.6:1 as text on white and under white button text (WCAG AA). */
     --destructive: 0 72% 45%;
     --destructive-foreground: 0 0% 98%;
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 240 10% 3.9%;
+    --border: 60 5% 80%;
+    --input: 60 5% 80%;
+    --ring: 225 8% 9%;
     --radius: 0.5rem;
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
@@ -47,40 +49,42 @@
       #ff3370 52%,
       #ffaa33 100%
     );
-    --text-secondary: #6b6b6b; /* 5.3:1 on white */
+    --text-secondary: #55565b; /* 5.8:1 on the ground */
     --ct-shadow: inset 0px -6px 8px 0px rgba(0, 0, 0, 0.112);
 
     /* Surface tokens (ported from neth, with real light-mode values). */
-    --b-bg: #ffffff;
-    --b-card: #f7f7f7;
-    --b-fcard: #fafafa;
-    --b-bento-card: #f7f7f7;
-    --b-bento-chip: #efefef;
-    --b-border-fade: #00000014;
-    --b-border-shade: #0000000f;
-    --b-chip: #ececec;
-    --b-frame: #ececec;
-    --b-placeholder: #e9e9e9;
-    --b-linkholder: #e6e6e6;
-    --b-icon-holder: #e2e2e2;
-    --b-card-shade: #f2f2f2;
-    --b-card-shade-bold: #ebebeb;
-    --b-chip-selected: #15803d;
-    /* #166534 on the tinted chip is 6.3:1; the old #15803d was 4.19:1 and
-       failed WCAG AA for 14px text. */
-    --b-icon: #166534;
-    --b-icon-fade: #1665341f;
+    --b-bg: #e7e7e3;
+    --b-card: #f1f1ee;
+    --b-fcard: #ededea;
+    --b-bento-card: #f1f1ee;
+    --b-bento-chip: #e0e0db;
+    --b-border-fade: #16171a1f;
+    --b-border-shade: #16171a14;
+    --b-chip: #dcdcd7;
+    --b-frame: #dcdcd7;
+    --b-placeholder: #d9d9d4;
+    --b-linkholder: #d6d6d1;
+    --b-icon-holder: #d2d2cc;
+    --b-card-shade: #e2e2de;
+    --b-card-shade-bold: #dbdbd6;
+    /* The one loud colour: fills only (button, the part in focus). Ink text on it is 5:1. */
+    --b-chip-selected: #ff3b1f;
+    /* Accent as text or icon: darkened to 4.6:1 on the ground and on chips. */
+    --b-icon: #b8260f;
+    --b-icon-fade: #ff3b1f24;
+    --ink: #16171a;
+    --accent-rgb: 255 59 31;
   }
 
   .dark {
     /* Deep grey, never pure black; body text at 87% white so it does not
        glare (eye-friendly dark mode). Details step down to --text-secondary. */
-    --background: 0 0% 6.7%;
-    --foreground: 0 0% 87%;
-    --card: 0 0% 6.7%;
-    --card-foreground: 0 0% 87%;
-    --popover: 0 0% 9%;
-    --popover-foreground: 0 0% 87%;
+    --background: 225 7% 8.5%;
+    --foreground: 60 6% 87%;
+    --card: 225 7% 8.5%;
+    --card-foreground: 60 6% 87%;
+    --popover: 225 6% 11%;
+    --popover-foreground: 60 6% 87%;
     --primary: 0 0% 98%;
     --primary-foreground: 240 5.9% 10%;
     --secondary: 240 3.7% 15.9%;
@@ -110,23 +114,26 @@
     --text-secondary: #9c9c9c;
     --ct-shadow: inset 0px -12px 14px 0px rgba(0, 0, 0, 0.3);
 
-    --b-bg: #111111;
-    --b-card: #1a1a1a;
-    --b-fcard: #181818;
-    --b-bento-card: #171717;
-    --b-bento-chip: #161616;
+    --b-bg: #141517;
+    --b-card: #1d1e21;
+    --b-fcard: #1a1b1e;
+    --b-bento-card: #1a1b1d;
+    --b-bento-chip: #191a1c;
     --b-border-fade: #ffffff14;
     --b-border-shade: #ffffff0f;
-    --b-chip: #232323;
-    --b-frame: #1f1f1f;
-    --b-placeholder: #1e1e1e;
-    --b-linkholder: #1b1b1b;
-    --b-icon-holder: #272727;
-    --b-card-shade: #141414;
-    --b-card-shade-bold: #121212;
-    --b-chip-selected: #91ff00;
-    --b-icon: #6bff60;
-    --b-icon-fade: #6bff601f;
+    --b-chip: #26272a;
+    --b-frame: #222326;
+    --b-placeholder: #212225;
+    --b-linkholder: #1e1f22;
+    --b-icon-holder: #2a2b2e;
+    --b-card-shade: #17181a;
+    --b-card-shade-bold: #151618;
+    /* Lightened on dark: the fill keeps ink text, the text accent reads 8:1. */
+    --b-chip-selected: #ff6a4d;
+    --b-icon: #ff8f75;
+    --b-icon-fade: #ff6a4d24;
+    --ink: #16171a;
+    --accent-rgb: 255 106 77;
   }
 }
 
@@ -1025,17 +1032,18 @@ select:not([multiple]):not([size]) {
     transform: none;
   }
   .btn-primary {
-    @apply bg-bCHIPSELECTED text-white dark:text-black;
+    @apply bg-bCHIPSELECTED;
+    color: var(--ink);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.28),
       0 1px 2px rgb(0 0 0 / 0.12),
-      0 6px 14px -6px rgb(21 128 61 / 0.55);
+      0 6px 14px -6px rgb(var(--accent-rgb) / 0.55);
   }
   .dark .btn-primary {
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.45),
-      0 0 0 1px rgb(145 255 0 / 0.25),
-      0 0 22px -4px rgb(145 255 0 / 0.45);
+      0 0 0 1px rgb(var(--accent-rgb) / 0.25),
+      0 0 22px -4px rgb(var(--accent-rgb) / 0.45);
   }
   .btn-quiet {
     @apply border border-bBORDERFADE bg-bCARD;
@@ -1053,8 +1061,8 @@ select:not([multiple]):not([size]) {
     .dark .btn-primary:hover {
       box-shadow:
         inset 0 1px 0 rgb(255 255 255 / 0.45),
-        0 0 0 1px rgb(145 255 0 / 0.35),
-        0 0 30px -4px rgb(145 255 0 / 0.6);
+        0 0 0 1px rgb(var(--accent-rgb) / 0.35),
+        0 0 30px -4px rgb(var(--accent-rgb) / 0.6);
     }
     .btn-quiet:hover {
       border-color: var(--b-icon);
@@ -1082,10 +1090,10 @@ select:not([multiple]):not([size]) {
 
 /* Browser surfaces carry the palette too. */
 ::selection {
-  background: rgb(145 255 0 / 0.32);
+  background: rgb(var(--accent-rgb) / 0.32);
 }
 .light ::selection {
-  background: rgb(21 128 61 / 0.2);
+  background: rgb(var(--accent-rgb) / 0.2);
 }
 :focus-visible {
   outline: 2px solid var(--b-icon);

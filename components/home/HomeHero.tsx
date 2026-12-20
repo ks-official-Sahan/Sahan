@@ -105,8 +105,8 @@ const HomeHero = ({ content: hero, channels }: HomeHeroProps) => {
                     className="motion-reduce:hidden"
                     size={220}
                     duration={14}
-                    colorFrom="#6bff60"
-                    colorTo="#166534"
+                    colorFrom="#ff3b1f"
+                    colorTo="#b8260f"
                   />
                   <a
                     href={Site.orgUrl}
