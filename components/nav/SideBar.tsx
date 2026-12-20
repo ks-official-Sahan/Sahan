@@ -159,7 +159,7 @@ const SideBar = ({ currentPath, title, opened, close }: SideBarProps) => {
                     aria-current={current ? "page" : undefined}
                     className="press relative flex min-h-14 items-center justify-end gap-3 py-2 text-right text-[26px] font-bold uppercase leading-none tracking-[-0.01em] text-black/50 transition-colors hover:text-black aria-[current=page]:text-black dark:text-white/50 dark:hover:text-white dark:aria-[current=page]:text-white"
                   >
-                    {current && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-[#91FF00] shadow-[0_0_12px_#91FF00]" />}
+                    {current && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-bCHIPSELECTED shadow-[0_0_12px_#91FF00]" />}
                     {item.title}
                     <LinkPendingHint />
                   </Link>
@@ -184,10 +184,10 @@ const SideBar = ({ currentPath, title, opened, close }: SideBarProps) => {
           </div>
           <Link
             href="/contact"
-            className="press flex h-12 w-full items-center justify-between gap-2 whitespace-nowrap rounded-full bg-[#91FF00] pl-4 pr-1.5 text-[15px] font-semibold text-black shadow-[inset_0_1px_0_rgba(255,255,255,0.5),0_0_24px_rgba(145,255,0,0.25)]"
+            className="press flex h-12 w-full items-center justify-between gap-2 whitespace-nowrap rounded-full bg-bCHIPSELECTED pl-4 pr-1.5 text-[15px] font-semibold text-black shadow-[inset_0_1px_0_rgba(255,255,255,0.5),0_0_24px_rgba(145,255,0,0.25)]"
           >
             Start a project
-            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-black text-[#91FF00]">
+            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-black text-bICON">
               <Icon name="arrow-narrow-right" className="size-4" />
             </span>
           </Link>

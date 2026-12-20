@@ -61,7 +61,7 @@ const Navigation = () => {
           header is on screen from the first paint rather than after
           hydration; data-compact drives the scrolled bar. Motion is switched
           off under prefers-reduced-motion. */}
-      <header data-compact={compact} className="site-header fixed top-0 z-[100] w-full">
+      <header data-compact={compact} className="site-header pointer-events-none fixed top-0 z-[100] w-full">
         <WrapperBody>
           <NavBar
             title={Site.siteName}

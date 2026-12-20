@@ -15,7 +15,7 @@ export default function LinkPendingHint() {
     <span
       aria-hidden="true"
       data-pending={pending || undefined}
-      className="pointer-events-none absolute inset-x-3 bottom-0.5 h-0.5 rounded-full bg-[#19cf31] opacity-0 transition-opacity duration-150 data-[pending]:animate-pulse data-[pending]:opacity-100 dark:bg-[#91FF00]"
+      className="pointer-events-none absolute inset-x-3 bottom-0.5 h-0.5 rounded-full bg-[#19cf31] opacity-0 transition-opacity duration-150 data-[pending]:animate-pulse data-[pending]:opacity-100 dark:bg-bCHIPSELECTED"
     />
   );
 }

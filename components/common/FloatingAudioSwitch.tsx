@@ -60,18 +60,18 @@ const FloatingAudioSwitch = () => {
   const { isPlaying, toggleAudio } = useAudio(); // Get audio state and actions from context
 
   return (
-    <div className="floating-audio fixed bottom-8 right-10 z-[2000]">
+    <div className="floating-audio fixed bottom-8 right-10 z-[2000] hidden lg:block">
       <div className="flex items-center gap-4">
         <div className="text-[12px] font-medium">
           AUDIO{" "}
-          <span className="text-lime-700 dark:text-lime-500">{isPlaying ? "ON" : "OFF"}</span>
+          <span className="text-bICON">{isPlaying ? "ON" : "OFF"}</span>
         </div>
         <button
           type="button"
           onClick={toggleAudio}
           aria-label={isPlaying ? "Pause background audio" : "Play background audio"}
           aria-pressed={isPlaying}
-          className="cursor-pointer relative rounded-full overflow-hidden border backdrop-blur-sm hover:shadow-[inset_0_0_8px_4px_rgba(132,204,22,0.4)] hover:border-lime-500 hover:scale-[98%] transition-shadow duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-500"
+          className="cursor-pointer relative rounded-full overflow-hidden border backdrop-blur-sm hover:shadow-[inset_0_0_8px_4px_rgba(132,204,22,0.4)] hover:border-bCHIPSELECTED hover:scale-[98%] transition-shadow duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bCHIPSELECTED"
         >
           {/* Inner glow: pulses from CSS (.audio-glow) while playing */}
           <div

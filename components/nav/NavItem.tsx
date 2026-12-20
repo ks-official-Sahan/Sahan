@@ -17,9 +17,9 @@ const NavItem = ({
       aria-current={isCurrentPath ? "page" : undefined}
       className={`
         relative flex items-center justify-center select-none
-        rounded-full font-medium text-[13.5px] tracking-[-0.01em]
+        rounded-full font-medium text-[15px] tracking-[-0.01em]
         press transition-colors duration-150
-        h-[33px] px-[18px] ${className}
+        h-11 px-4 ${className}
         ${
           isCurrentPath
             ? "border border-black/10 bg-white font-semibold text-black shadow-[0_1px_2px_rgba(0,0,0,0.08)] dark:border-white/15 dark:bg-white/[0.08] dark:text-white dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"

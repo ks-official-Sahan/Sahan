@@ -8,69 +8,40 @@ import { SiteNavigations } from "@/config/nav";
 import NavItem from "./NavItem";
 import { CommandPaletteTrigger } from "@/components/common/CommandPalette";
 
+// A floating island: brand first, the one filled action last (the two places
+// the eye lands), links between them. The island is ink in both themes, so it
+// carries the `dark` token scope itself and its children need no theme logic.
 const NavBar = ({ title, currentPath, opened, toggle }: NavBarProps) => {
   return (
-    <nav className="flex items-center justify-between w-full relative ">
-      {/* LEFT */}
-      <div className="z-[50]">
-        <Link href={"/"} className="font-bold uppercase text-xl text-green-700 dark:text-green-500">
-          {title}
-        </Link>
-      </div>
+    <nav className="dark pointer-events-auto mx-auto flex h-14 w-full max-w-[26rem] items-center gap-1 rounded-full bg-[#16171a] pl-5 [html.dark_&]:bg-[#26272b] pr-1.5 text-[#e7e7e3] shadow-[inset_0_1px_0_rgb(255_255_255/0.1),0_14px_30px_-14px_rgb(0_0_0/0.5)] lg:w-fit lg:max-w-none">
+      <Link href="/" className="mr-1 inline-flex min-h-11 items-center text-[15px] font-bold uppercase tracking-[0.04em] lg:mr-3">
+        {title}
+      </Link>
 
-      {/* CENTER lg */}
-      <div className="absolute hidden-md-flex-lg flex-col items-center w-full z-[10]">
-        <div className="flex h-[42px] items-center gap-[2px] rounded-full border border-black/[0.08] bg-black/[0.04] p-[3px] text-[14px] backdrop-blur-md dark:border-white/[0.12] dark:bg-[#141414]/80 dark:shadow-[0_2px_12px_rgba(0,0,0,0.4)]">
-          {/* Contact sits in the pill until the "Start a project" button has room (1280). */}
-          {SiteNavigations.sidebar.map((item) => (
-            <NavItem
-              key={item.title}
-              currentPath={currentPath}
-              title={item.title}
-              className={SiteNavigations.navbar.includes(item) ? "" : "s1280:hidden"}
-            />
+      {/* The brand already links home. */}
+      <div className="hidden items-center gap-0.5 lg:flex">
+        {SiteNavigations.navbar
+          .filter((item) => item.path !== "/")
+          .map((item) => (
+            <NavItem key={item.title} currentPath={currentPath} title={item.title} />
           ))}
-        </div>
       </div>
 
-      {/* CENTER md: in the header's flow, so on tablets it can never slide under the right-hand controls. */}
-      <div className="hidden md:flex min-w-0 flex-1 justify-center px-3 z-[10]">
-        <div className="flex h-[42px] items-center gap-[2px] rounded-full border border-black/[0.08] bg-black/[0.04] p-[3px] text-[14px] backdrop-blur-md dark:border-white/[0.12] dark:bg-[#141414]/80 dark:shadow-[0_2px_12px_rgba(0,0,0,0.4)]">
-          {/* The logo already links home; dropping Home gives the pill room beside it. */}
-          {SiteNavigations.sidebar.filter((item) => item.path !== "/").map((item) => (
-            <NavItem
-              key={item.title}
-              currentPath={currentPath}
-              title={item.title}
-              className="md:px-3"
-            />
-          ))}
+      <div className="ml-auto flex items-center gap-1 lg:ml-3">
+        <CommandPaletteTrigger collapse="always" className="size-11 justify-center border-transparent bg-transparent text-white/80" />
+        <div className="hidden lg:block">
+          <ThemeSwitch />
         </div>
-      </div>
-
-      {/* RIGHT */}
-      <div className="hidden-sm-flex-lg items-center gap-6 z-[50]">
-        <CommandPaletteTrigger collapse="xl" />
-        <ThemeSwitch />
-        {/* Below 1280 the centred pill reaches the theme switch; Contact is in the pill there. */}
-        <Link
-          href="/contact"
-          className="btn btn-primary btn-sm hidden s1280:inline-flex"
-        >
+        <Link href="/contact" className="nav-cta btn btn-sm hidden s480:inline-flex lg:ml-1">
           Start a project
         </Link>
-      </div>
-
-      {/* MENUBAR */}
-      <div className="flex-sm-hidden-lg items-center gap-1">
-        <CommandPaletteTrigger collapse="always" className="border-transparent bg-transparent text-black/80 dark:text-white/90" />
         <button
           type="button"
           onClick={toggle}
           aria-expanded={opened}
           aria-controls="mobile-nav-drawer"
           aria-label={opened ? "Close navigation" : "Open navigation"}
-          className="press flex h-11 w-11 items-center justify-center rounded-full text-black/80 dark:text-white/90"
+          className="press flex h-11 w-11 items-center justify-center rounded-full text-white/90 lg:hidden"
         >
           <Icon lucideIconName="Menu" className="size-6" />
         </button>
