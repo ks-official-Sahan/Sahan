@@ -6,11 +6,13 @@ import { useEffect, useRef } from "react";
 // it, and a signal travelling down each wire. One fullscreen WebGL2 triangle.
 //
 // Cost controls: no noise loops or textures (every mark is an analytic distance,
-// anti-aliased in the shader), at most MAX_PIXELS device pixels, FPS frames a
-// second, and nothing drawn while the tab is hidden. Reduced motion gets one
+// anti-aliased in the shader), FPS frames a second (the signals move a few px a
+// frame, so more buys nothing), a pixel budget, and nothing drawn while the tab
+// is hidden. Reduced motion gets one
 // still frame. Without WebGL2 the canvas stays transparent and the plain ground shows.
-const FPS = 30;
-const MAX_PIXELS = 1.6e6;
+const FPS = 20;
+// Device pixels drawn at most. Never below one per CSS pixel though: an upscaled hairline goes soft.
+const MAX_PIXELS = { fine: 2.6e6, coarse: 1e6 };
 
 const VERT = `#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
@@ -101,6 +103,7 @@ const SiteBackdrop = () => {
     const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
     let dpr = 1;
     let frame = 0;
+    let timer = 0;
     let last = 0;
     let time = Math.random() * 40;
     let ink = [0, 0, 0];
@@ -164,7 +167,9 @@ const SiteBackdrop = () => {
 
     const size = () => {
       const { width, height } = canvas.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / Math.max(width * height, 1)));
+      const native = window.devicePixelRatio || 1;
+      const budget = Math.sqrt((finePointer ? MAX_PIXELS.fine : MAX_PIXELS.coarse) / Math.max(width * height, 1));
+      dpr = Math.max(Math.min(native, 2, budget), Math.min(native, 1));
       const w = Math.round(width * dpr);
       const h = Math.round(height * dpr);
       if (w === canvas.width && h === canvas.height) return; // resizing clears the canvas: only when it changed
@@ -172,24 +177,31 @@ const SiteBackdrop = () => {
       canvas.height = h;
       draw?.();
     };
-    const tick = (now: number) => {
-      frame = requestAnimationFrame(tick);
-      if (now - last < 1000 / FPS - 2) return;
-      time += Math.min(now - last, 100) / 1000; // a stalled tab does not jump the scene
-      last = now;
-      draw?.();
+    // One timer per frame, so an idle page pays for FPS callbacks a second, not 60.
+    const tick = () => {
+      timer = window.setTimeout(() => {
+        frame = requestAnimationFrame((now) => {
+          time += Math.min(now - last, 100) / 1000; // a stalled tab does not jump the scene
+          last = now;
+          draw?.();
+          tick();
+        });
+      }, 1000 / FPS);
+    };
+    const stop = () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
     };
     const run = () => {
-      cancelAnimationFrame(frame);
-      frame = 0;
+      stop();
       if (draw && !document.hidden && !still.matches) {
         last = performance.now();
-        frame = requestAnimationFrame(tick);
+        tick();
       } else draw?.();
     };
     const onLost = (event: Event) => {
       event.preventDefault();
-      cancelAnimationFrame(frame);
+      stop();
       draw = null;
       delete canvas.dataset.ready;
     };
@@ -225,6 +237,13 @@ const SiteBackdrop = () => {
       readInk();
       draw?.();
     });
+    // A theme change may ease the text colour: read it again once it lands.
+    const onColour = (event: TransitionEvent) => {
+      if (event.target !== document.body || event.propertyName !== "color") return;
+      readInk();
+      draw?.();
+    };
+    document.body.addEventListener("transitionend", onColour);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     still.addEventListener("change", run);
     document.addEventListener("visibilitychange", run);
@@ -237,9 +256,10 @@ const SiteBackdrop = () => {
 
     return () => {
       cancelIdle(handle);
-      cancelAnimationFrame(frame);
+      stop();
       resizeObserver.disconnect();
       themeObserver.disconnect();
+      document.body.removeEventListener("transitionend", onColour);
       still.removeEventListener("change", run);
       document.removeEventListener("visibilitychange", run);
       canvas.removeEventListener("webglcontextlost", onLost);
