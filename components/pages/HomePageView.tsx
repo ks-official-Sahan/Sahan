@@ -27,19 +27,21 @@ interface HomePageViewProps {
   feedback: PublicFeedback[];
 }
 
-// Story order: who (hero) -> proof (teams, numbers, work, feedback) -> why me -> what
-// (services) -> how (process, tools) -> objections (FAQ) -> action (contact).
+// Story order: who (hero) -> proof (teams, numbers, work) -> what (services) -> why me
+// -> how (process, tools) -> other people's word (feedback) -> objections (FAQ) ->
+// action (contact). Work is followed by what can be built, the question it raises;
+// feedback sits late, as the last reassurance before the ask.
 export default function HomePageView({ content, projects, experience, serviceGroups, skillGroups, feedback }: HomePageViewProps) {
   return (
     <div>
       <HomeHero content={content.hero} proof={<ProofStrip content={content.proof} projects={projects} />} />
       <TeamsMarquee content={content.teams} experience={experience} />
       <FeaturedWorksSection content={content.home} projects={projects} />
-      <FeedbackSection items={feedback} />
-      <WhySection content={content.why} />
       <ServiceOverviewSection content={content.home} serviceGroups={serviceGroups} />
+      <WhySection content={content.why} />
       <ProcessSection content={content.process} labels={content.home} />
       <ToolboxSection content={content.home} skillGroups={skillGroups} />
+      <FeedbackSection items={feedback} />
       <FAQSection content={content.faq} labels={content.home} />
       <FinalCta content={content.finalCta} channels={content.channels} />
       <FaqJsonLd content={content.faq} />
