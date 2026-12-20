@@ -256,6 +256,10 @@ const ProjectCard = ({ project, variant = "default", priority = false }: Project
           <ProjectLinks project={project} />
 
           <div className="flex flex-wrap gap-3">
+            <Link href={`/works/${project.slug}`} className="btn btn-quiet">
+              View work
+              <span className="sr-only">: {project.title}</span>
+            </Link>
             <Link
               href="/contact"
               className="press inline-flex min-h-12 items-center rounded-full border border-bBORDERFADE bg-bFCARD px-6 text-[15px] font-semibold"
