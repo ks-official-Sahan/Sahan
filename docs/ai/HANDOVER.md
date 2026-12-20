@@ -29,6 +29,7 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
   - new and changed e2e in `e2e/consent.spec.ts`, `e2e/chatbot-admin.spec.ts`
 - Owner-reported test results (not re-run in this session): consent and chatbot-admin e2e 22 passed; a11y subset 66 passed.
 - Other working-tree changes: `AGENTS.md` shows modified (cause not recorded here; check `git diff AGENTS.md` before commit).
+- 2026-12-20: `Project.livePreview` (default true) added by migration `20261220120000_project_live_preview`, applied to the database in `DATABASE_URL`. Off hides the live preview on the public work page (`previewLink`) and in monitoring (list card and Product page). Switch: work edit page, `livePreviewProjectAction`. The switch and the admin brand mark were not rendered in a browser (behind the unlock key). Pushed to `master` without a PR or e2e run, on the owner's word.
 - Last merged PRs: #124 (monitoring), #125 (workflows fix), #126 (feedback, backups, API clients), #128 (legal and consent).
 - Known open items: see `docs/ai/ROADMAP.md`. Open CodeRabbit items for `app/api/consent/route.ts` are still in code as of this check: no route-local origin check (relies on `proxy.ts`), no request allowance or 429 path.
 

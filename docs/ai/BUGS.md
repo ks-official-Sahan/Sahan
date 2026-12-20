@@ -89,6 +89,7 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 | 2026-10-22 | 8d72150 | chat-kit | (see commit) | review fixes for business sites and query matching | not checked |
 | 2026-10-21 | 279cf20 | db | (see commit) | only migrate databases whose DATABASE_URL is set | not checked |
 | 2026-10-16 | 28ab650 | email | (see commit) | enforce webhook body size limit while streaming | not checked |
+| 2026-12-20 | 29c7069 | works | next page frozen and scroll-locked after a link inside the work detail sheet | the sheet closes before its in-app links navigate | no |
 
 ## Template for new entries
 
