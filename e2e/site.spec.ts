@@ -119,22 +119,19 @@ test("header compacts on scroll instead of hiding, and expands back at the top",
   await expect(header).toHaveAttribute("data-compact", "false");
 });
 
-test("hero mascot looks toward the pointer and follows it to the other side", async ({ page }) => {
+test("hovering a part of the hero assembly marks its callout, and the callout links to its section", async ({ page }) => {
   await page.goto("/");
-  const mascot = page.getByRole("button", { name: "Boop the monitor mascot" });
-  await expect(mascot).toBeVisible();
-  // The visible direction sprite is the first aria-hidden layer; its background
-  // position is the cell for the current direction.
-  const sprite = mascot.locator("[aria-hidden='true']").first();
-  const box = (await mascot.boundingBox())!;
-  const cy = box.y + box.height / 2;
-
-  await page.mouse.move(box.x - 300, cy);
-  // Pointer reads are coalesced to one per frame, so poll rather than read once.
-  await expect.poll(() => sprite.evaluate((el) => getComputedStyle(el).backgroundPosition)).not.toBe("");
-  const left = await sprite.evaluate((el) => getComputedStyle(el).backgroundPosition);
-  await page.mouse.move(box.x + box.width + 300, cy);
-  await expect.poll(() => sprite.evaluate((el) => getComputedStyle(el).backgroundPosition)).not.toBe(left);
+  const assembly = page.locator(".assembly");
+  // The 3D scene loads after first paint; the callouts are plain links before that.
+  await expect(assembly).toHaveAttribute("data-ready", "", { timeout: 20_000 });
+  const callout = assembly.getByRole("link", { name: /Interface/ });
+  const canvas = (await assembly.locator("canvas").boundingBox())!;
+  const row = (await callout.boundingBox())!;
+  // The stack sits left of centre in its box; the callout sits level with its part.
+  await page.mouse.move(canvas.x + canvas.width * 0.38, row.y + row.height / 2);
+  await expect(callout).toHaveAttribute("data-active", "");
+  await callout.click();
+  await expect(page).toHaveURL(/#works$/);
 });
 
 test("marquee pause toggle stops the scrolling copies (WCAG 2.2.2)", async ({ page }) => {

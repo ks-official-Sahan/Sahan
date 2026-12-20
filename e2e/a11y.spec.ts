@@ -427,19 +427,23 @@ test.describe("developer", () => {
   }
 });
 
-// The default theme is dark (ThemeProvider defaultTheme="dark"), so the sweeps above
-// check dark contrast only. next-themes reads localStorage "theme" before paint.
-test.describe("light theme", () => {
+// The public site defaults to light and the admin to dark (each ThemeProvider's
+// defaultTheme), so the sweeps above check one theme per surface. This block
+// checks the other one: dark for the public routes, light for the admin.
+// next-themes reads localStorage "theme" before paint.
+test.describe("other theme", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("theme", "light"));
   });
 
   for (const path of PUBLIC_ROUTES) {
-    test(`a11y light ${path}`, async ({ page }) => {
+    test(`a11y dark ${path}`, async ({ page }) => {
       test.slow();
       const errors = collectErrors(page);
+      // Runs after the beforeEach script, so dark wins for the public routes.
+      await page.addInitScript(() => localStorage.setItem("theme", "dark"));
       await page.goto(path);
-      await expect(page.locator("html")).toHaveClass(/\blight\b/);
+      await expect(page.locator("html")).toHaveClass(/\bdark\b/);
       await audit(page, errors, 0);
     });
   }
