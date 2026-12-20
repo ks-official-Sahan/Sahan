@@ -2,6 +2,8 @@ import Icon from "@/components/icons/Icon";
 import HeroAssembly from "@/components/home/HeroAssembly";
 import { HomeContainer, stagger } from "@/components/home/HomeSection";
 import type { PageContent } from "@/lib/cms/registry";
+import { Site } from "@/config/site";
+import Image from "next/image";
 import Link from "next/link";
 import React from "react";
 
@@ -20,26 +22,47 @@ const ctaIcon = (href: string) => (href.startsWith("#") ? "arrow-narrow-down" : 
 
 const HomeHero = ({ content: hero, proof }: HomeHeroProps) => (
   <section id="hero" aria-labelledby="hero-title" className="relative w-full overflow-hidden">
-    <HeroAssembly className="mt-[72px] h-[30svh] min-h-[168px] w-full lg:absolute lg:right-0 lg:top-20 lg:mt-0 lg:h-[min(calc(100svh-5rem),54rem)] lg:w-[46%] s1920:w-[42%]" />
+    <HeroAssembly className="mt-[72px] h-[24svh] min-h-[148px] w-full s640:h-[30svh] s640:min-h-[168px] lg:absolute lg:right-0 lg:top-20 lg:mt-0 lg:h-[min(calc(100svh-5rem),54rem)] lg:w-[46%] s1920:w-[42%]" />
     <HomeContainer className="relative lg:pointer-events-none">
       <div className="flex flex-col items-start gap-6 pb-[clamp(3rem,6vw,5rem)] pt-4 lg:pointer-events-auto lg:min-h-[min(100svh,62rem)] lg:w-[54%] lg:justify-center lg:pb-16 lg:pt-36">
+        {/* Who is speaking, before the claim: face, name and availability. */}
+        <div style={stagger(0)} className="hero-rise flex items-center gap-4">
+          <span data-hero-portrait className="portrait-ground relative block h-[72px] w-[60px] shrink-0 overflow-hidden rounded-2xl lg:h-[120px] lg:w-[100px] lg:rounded-3xl">
+            <Image
+              src="/me/sahan-close-up.webp"
+              alt={`Portrait of ${Site.authorFullName}`}
+              fill
+              preload
+              sizes="(min-width: 1024px) 100px, 60px"
+              className="object-cover [object-position:50%_18%]"
+            />
+          </span>
+          <span className="flex flex-col gap-1.5">
+            <span className="text-[17px] font-semibold leading-tight lg:text-xl">{Site.authorFullName}</span>
+            <span className="inline-flex items-center gap-2.5 text-sm font-medium text-secondaryT">
+              <span aria-hidden="true" className="status-ping relative h-2 w-2 shrink-0 rounded-full bg-bCHIPSELECTED text-bCHIPSELECTED" />
+              {hero.status}
+            </span>
+          </span>
+        </div>
+
         <h1
           id="hero-title"
-          style={stagger(0)}
-          className="hero-rise text-balance text-[length:clamp(2.5rem,1rem+4.6vw,5rem)] font-[650] leading-[0.98] tracking-[-0.04em]"
+          style={stagger(1)}
+          className="hero-rise text-balance text-[length:clamp(2.125rem,1rem+4.6vw,5rem)] font-[650] leading-[0.98] tracking-[-0.04em]"
         >
           {hero.title}
         </h1>
 
         <p
-          style={stagger(1)}
+          style={stagger(2)}
           className="hero-rise max-w-[40ch] text-[length:clamp(1.05rem,0.9rem+0.5vw,1.3rem)] leading-[1.45] text-secondaryT"
         >
           {hero.subtitle}
         </p>
 
         <div
-          style={stagger(2)}
+          style={stagger(3)}
           className="hero-rise mt-2 flex w-full flex-col gap-3 s480:w-auto s480:flex-row s480:items-center"
         >
           <Link href={hero.primary.href} className="btn btn-primary arrow-nudge min-h-14 px-7">
@@ -51,11 +74,6 @@ const HomeHero = ({ content: hero, proof }: HomeHeroProps) => (
             <Icon name={ctaIcon(hero.secondary.href)} className="size-[18px]" />
           </Link>
         </div>
-
-        <p style={stagger(3)} className="hero-rise inline-flex items-center gap-3 text-sm font-medium">
-          <span aria-hidden="true" className="status-ping relative h-2 w-2 rounded-full bg-bCHIPSELECTED text-bCHIPSELECTED" />
-          {hero.status}
-        </p>
 
         <div style={stagger(4)} className="hero-rise mt-4 w-full lg:mt-8">
           {proof}
