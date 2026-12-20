@@ -64,6 +64,8 @@ const ProjectCard = ({ project, variant = "default", priority = false }: Project
   const note = statusNotes[project.status];
 
   const open = () => dialogRef.current?.showModal();
+  // Also on every in-app link inside the sheet: Next keeps the page it leaves
+  // alive, and a modal left open there keeps the next page inert and scroll-locked.
   const close = () => dialogRef.current?.close();
 
   return (
@@ -256,12 +258,13 @@ const ProjectCard = ({ project, variant = "default", priority = false }: Project
           <ProjectLinks project={project} />
 
           <div className="flex flex-wrap gap-3">
-            <Link href={`/works/${project.slug}`} className="btn btn-quiet">
+            <Link href={`/works/${project.slug}`} onClick={close} className="btn btn-quiet">
               View work
               <span className="sr-only">: {project.title}</span>
             </Link>
             <Link
               href="/contact"
+              onClick={close}
               className="press inline-flex min-h-12 items-center rounded-full border border-bBORDERFADE bg-bFCARD px-6 text-[15px] font-semibold"
             >
               Discuss a similar project
