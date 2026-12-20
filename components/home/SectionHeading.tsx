@@ -28,12 +28,12 @@ const SectionHeading = ({
     <div className="max-w-[60ch]">
       <h2
         id={id}
-        className="text-balance text-[length:clamp(1.75rem,3vw,2.5rem)] font-semibold leading-[1.1] tracking-[-0.02em]"
+        className="text-balance text-[length:clamp(2rem,1.2rem+3vw,3.5rem)] font-[650] leading-[1.04] tracking-[-0.035em]"
       >
         {title}
       </h2>
       {description && (
-        <p className="mt-3 text-base leading-relaxed opacity-70">
+        <p className="mt-4 text-[length:clamp(1rem,0.95rem+0.3vw,1.15rem)] leading-relaxed text-secondaryT">
           {description}
         </p>
       )}

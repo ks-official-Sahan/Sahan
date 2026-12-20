@@ -83,15 +83,9 @@ const FinalCta = ({ content: finalCta, channels }: FinalCtaProps) => {
       labelledBy="cta-title"
       className="pb-[clamp(4rem,8vw,7rem)]"
     >
-      <div className="reveal relative overflow-hidden rounded-[20px] border border-bBORDERFADE bg-bCARD">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-        >
-          <div className="hero-glow absolute -inset-[20%] opacity-80" />
-          <div className="hero-grid absolute inset-0 opacity-60" />
-        </div>
-
+      {/* The last screen is the one ink block on the page; `dark` flips the
+          tokens inside it, so its children need no theme logic of their own. */}
+      <div className="dark reveal relative overflow-hidden rounded-[28px] bg-[#16171a] text-[#e7e7e3] [html.dark_&]:bg-[#1d1e21]">
         <div className="relative grid grid-cols-1 items-center gap-10 p-[clamp(1.5rem,5vw,4rem)] lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">
           <div className="flex flex-col items-start gap-8">
             <h2

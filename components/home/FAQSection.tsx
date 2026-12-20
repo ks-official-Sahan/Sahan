@@ -24,8 +24,8 @@ const FAQSection = ({ content: faq, labels: home }: FAQSectionProps) => {
         description={home.faq.subtitle}
       />
 
-      <div className="mt-10 flex w-full flex-col gap-3 lg:flex-row lg:gap-5">
-        <div className="flex flex-col gap-3 lg:w-7/12">
+      <div className="mt-10 flex w-full flex-col gap-10 lg:flex-row lg:gap-16">
+        <div className="flex flex-col border-t border-foreground/10 lg:w-7/12">
           {questions.map((item, index) => (
             <Descriptor
               key={index}
@@ -37,14 +37,14 @@ const FAQSection = ({ content: faq, labels: home }: FAQSectionProps) => {
           ))}
         </div>
 
-        <aside className="flex h-fit flex-1 flex-col gap-3 rounded-[12px] border border-bBORDERFADE bg-bCARD p-6 lg:sticky lg:top-28">
+        <aside className="flex h-fit flex-1 flex-col gap-3 rounded-[24px] bg-bCARD p-6 lg:sticky lg:top-28">
           <h3 className="text-lg font-semibold">Still have questions?</h3>
           <p className="text-[15px] leading-relaxed opacity-70">
             Send me a message and we can talk it through.
           </p>
           <Link
             href="/contact"
-            className="press mt-2 inline-flex min-h-11 w-fit items-center rounded-full border border-bBORDERFADE bg-bICON_FADE px-6 text-sm font-semibold text-bICON"
+            className="btn btn-quiet btn-sm mt-2 w-fit"
           >
             Contact me
           </Link>

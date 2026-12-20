@@ -31,16 +31,16 @@ const ProcessSection = ({ content, labels: home }: ProcessSectionProps) => {
           >
             <span
               aria-hidden="true"
-              className="absolute left-0 top-0 flex h-9 w-9 items-center justify-center rounded-full border border-bBORDERFADE bg-bICON_FADE text-sm font-semibold tabular-nums text-bICON"
+              className="absolute left-0 top-0 flex h-9 w-9 items-center justify-center rounded-full bg-foreground font-mono text-[13px] tabular-nums text-background"
             >
               {index + 1}
             </span>
             <span
               aria-hidden="true"
-              className="absolute bottom-0 left-[17px] top-11 w-px bg-bBORDERFADE group-last:hidden lg:bottom-auto lg:left-11 lg:right-[-1.5rem] lg:top-[17px] lg:h-px lg:w-auto"
+              className="absolute bottom-0 left-[17px] top-11 w-px bg-foreground/15 group-last:hidden lg:bottom-auto lg:left-11 lg:right-[-1.5rem] lg:top-[17px] lg:h-px lg:w-auto"
             />
             <h3 className="text-lg font-semibold leading-snug">{step.title}</h3>
-            <p className="mt-2 max-w-[38ch] text-[15px] leading-relaxed opacity-70">
+            <p className="mt-2 max-w-[38ch] text-[15px] leading-relaxed text-secondaryT">
               {step.body}
             </p>
           </li>

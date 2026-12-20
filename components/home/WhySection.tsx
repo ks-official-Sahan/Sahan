@@ -31,7 +31,7 @@ const WhySection = ({ content: why }: WhySectionProps) => {
           />
         </div>
 
-        <ul className="divide-y divide-bBORDERFADE border-y border-bBORDERFADE">
+        <ul className="divide-y divide-foreground/10 border-y border-foreground/10">
           {why.points.map((point) => {
             // An unknown CMS value falls back to a neutral icon, never an empty one.
             const icon = icons[point.icon as keyof typeof icons] ?? icons.layers;
@@ -43,7 +43,7 @@ const WhySection = ({ content: why }: WhySectionProps) => {
               >
                 <span
                   aria-hidden="true"
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-bICON_FADE text-bICON"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-bCHIP text-foreground"
                 >
                   <Icon {...icon} size={20} />
                 </span>
@@ -51,7 +51,7 @@ const WhySection = ({ content: why }: WhySectionProps) => {
                   <h3 className="text-lg font-semibold leading-snug s768:text-xl">
                     {point.title}
                   </h3>
-                  <p className="mt-2 max-w-[52ch] text-[15px] leading-relaxed opacity-70 s768:text-base">
+                  <p className="mt-2 max-w-[52ch] text-[15px] leading-relaxed text-secondaryT s768:text-base">
                     {point.body}
                   </p>
                 </div>
