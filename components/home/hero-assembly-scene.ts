@@ -212,9 +212,8 @@ export function mountAssembly(wrap: HTMLElement, canvas: HTMLCanvasElement, opti
       point.project(camera);
       const px = (point.x * 0.5 + 0.5) * width;
       const py = (-point.y * 0.5 + 0.5) * height;
-      label.style.top = "0";
       label.style.transform = `translate3d(0, ${py.toFixed(1)}px, 0) translateY(-50%)`;
-      label.style.setProperty("--lead", `${Math.max(0, labelLeft[i] - px).toFixed(1)}px`);
+      label.style.setProperty("--lead", Math.max(0, labelLeft[i] - px).toFixed(1));
       label.style.opacity = String(clamp(1 - progress * 1.6, 0, 1));
     });
   };
