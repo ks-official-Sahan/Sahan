@@ -18,7 +18,7 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 ## Branch and production state (as of 2026-12-20)
 
 - Production: `master` at `cf902ee` (PR #128, legal and consent, deployed).
-- Current branch: `fix/legal-review`.
+- Current branch: `feat/site-redesign-1` (public site redesign: shell and home in progress; works, about, contact, updates not started). No e2e run on this branch yet.
 - Uncommitted work (owner has not approved commit): fixes for CodeRabbit review of PR #128:
   - chat visitor cookie name `sahan_chat_vid` on cookies page
   - privacy and cookies wording (sessionId vs visitor cookie)
