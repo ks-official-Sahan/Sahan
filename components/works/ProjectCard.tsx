@@ -135,7 +135,7 @@ const ProjectCard = ({ project, variant = "default", priority = false }: Project
                 href={primary.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn btn-primary btn-sm arrow-nudge"
+                className="btn btn-quiet btn-sm arrow-nudge"
               >
                 {primaryLabels[primary.kind]}
                 <Icon name="arrow-up-right" className="size-4" />

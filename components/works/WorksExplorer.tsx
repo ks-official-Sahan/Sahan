@@ -140,7 +140,7 @@ const WorksExplorer = ({ content, projects }: WorksExplorerProps) => {
                   className={cn(
                     "press min-h-11 shrink-0 snap-start whitespace-nowrap rounded-full px-5 text-sm font-semibold transition-colors",
                     selected
-                      ? "bg-bCHIPSELECTED text-white dark:text-black"
+                      ? "bg-bCHIPSELECTED text-[#16171a]"
                       : "border border-bBORDERFADE bg-bCARD opacity-80 hover:opacity-100 s640:border-transparent s640:bg-transparent"
                   )}
                 >

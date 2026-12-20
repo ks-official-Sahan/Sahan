@@ -64,7 +64,7 @@ const ExperienceSection = ({ content, entries }: ExperienceSectionProps) => {
                 {typeLabels[entry.type] ?? entry.type}
               </span>
               {entry.current && (
-                <span className="rounded-full bg-bCHIPSELECTED px-2.5 py-0.5 text-xs font-semibold text-white dark:text-black">
+                <span className="rounded-full bg-bCHIPSELECTED px-2.5 py-0.5 text-xs font-semibold text-[#16171a]">
                   {content.experience.currentBadge}
                 </span>
               )}

@@ -329,7 +329,7 @@ const ContactForm = ({ content }: ContactFormProps) => {
 
       <p role="status" className="text-sm leading-relaxed opacity-80">
         {status === "success" && (
-          <span className="text-green-700 dark:text-green-400">
+          <span className="text-bICON">
             Thanks! Your message was received. I&apos;ll get back to you soon.
           </span>
         )}
