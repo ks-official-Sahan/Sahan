@@ -13,11 +13,11 @@ const ROOT = process.cwd();
 // The lead inserts go through lib/inquiries/service.ts (server-only). Run it
 // in a child process with the same flags as `e2e:fixtures`, so the spec never
 // needs the Turnstile-gated public form to create a row.
-function seedLead(fields: { name: string; email: string; message: string }): string {
+function seedLead(fields: { name: string; email: string; message: string; topic?: string; source?: string }): string {
   const servicePath = path.join(ROOT, "lib/inquiries/service.ts");
   const script = `
     const { createInquiry } = await import(${JSON.stringify(servicePath)});
-    const row = await createInquiry({ ...${JSON.stringify(fields)}, topic: "General", source: "contact-form", spamScore: 0 });
+    const row = await createInquiry({ topic: "General", source: "contact-form", ...${JSON.stringify(fields)}, spamScore: 0 });
     console.log(row.id);
   `;
   const out = execFileSync(
@@ -116,6 +116,29 @@ test.describe("owner lead triage", () => {
     // The note lives in the textarea value, so check it after a reload.
     await page.reload();
     await expect(page.getByPlaceholder("Add internal notes...")).toHaveValue(note);
+  });
+
+  test("Data requests shows only privacy requests, and topic search finds them", async ({ page }) => {
+    const contact = uniqueLead();
+    const request = { ...uniqueLead(), name: `Request ${Date.now().toString(36)}` };
+    seedLead(contact);
+    seedLead({ ...request, topic: "Privacy request: Delete my data", source: "privacy-request" });
+
+    await page.goto("/admin/leads");
+    await waitForHydration(page, 'input[type="search"]');
+    const toggle = page.getByRole("button", { name: "Data requests" });
+    await toggle.click();
+    await expect(page).toHaveURL(/source=privacy-request/);
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    const list = page.getByRole("main");
+    await expect(list.getByRole("link", { name: request.name })).toBeVisible();
+    await expect(list.getByRole("link", { name: contact.name })).toHaveCount(0);
+
+    await toggle.click();
+    await expect(page).not.toHaveURL(/source=/);
+    await page.getByRole("searchbox", { name: "Search leads" }).fill("Privacy request");
+    await expect(list.getByRole("link", { name: request.name })).toBeVisible();
+    await expect(list.getByRole("link", { name: contact.name })).toHaveCount(0);
   });
 
   test("the CSV export lists the lead for an owner", async ({ request }) => {

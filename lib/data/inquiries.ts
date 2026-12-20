@@ -61,7 +61,9 @@ export type InquiryPatch = Partial<Pick<InquiryRow, "status" | "notes" | "assign
 
 export interface InquiryListFilters {
   status?: InquiryStatus;
-  /** Case-insensitive match on name, email or message. */
+  /** Exact match on where the lead came from, e.g. "privacy-request". */
+  source?: string;
+  /** Case-insensitive match on name, email, topic or message. */
   search?: string;
   limit: number;
   offset: number;

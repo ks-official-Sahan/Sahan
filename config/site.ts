@@ -60,6 +60,27 @@ export const PageMetadata = {
     description:
       "What clients and collaborators say about working with Sahan Sachintha, a full-stack software engineer. Worked together? Share your own feedback.",
   },
+  privacy: {
+    title: "Privacy policy",
+    description:
+      "How Sahan Sachintha's portfolio site collects, uses and protects personal data under Sri Lanka's PDPA, and how to see, correct or delete yours.",
+  },
+  privacyRequest: {
+    title: "Privacy request",
+    description: "Ask to see, correct or delete the personal data Sahan Sachintha's portfolio site holds about you. Replies within one month.",
+  },
+  cookies: {
+    title: "Cookie policy",
+    description: "The cookies and browser storage Sahan Sachintha's portfolio site uses, what each is for, and how to change your choice.",
+  },
+  terms: {
+    title: "Terms of use",
+    description: "The terms for using Sahan Sachintha's portfolio site, its forms and chat assistant. Project work has its own written agreement.",
+  },
+  refunds: {
+    title: "Refund policy",
+    description: "No payments are taken on Sahan Sachintha's portfolio site. Refunds for client projects follow each project's written agreement.",
+  },
   cv: {
     title: "CV and Résumé",
     description:

@@ -294,6 +294,8 @@ export const LIMITS = {
   "contact:global": { windowSeconds: 3600, max: 100, failMode: "open" },
   "feedback:ip": { windowSeconds: 3600, max: 3, failMode: "open" },
   "feedback:global": { windowSeconds: 3600, max: 60, failMode: "open" },
+  "privacy:ip": { windowSeconds: 3600, max: 3, failMode: "open" },
+  "privacy:global": { windowSeconds: 3600, max: 60, failMode: "open" },
   "chat:ip": { windowSeconds: 600, max: 20, failMode: "closed" },
   "chat:session": { windowSeconds: 60, max: 6, failMode: "closed" },
   // Uncached deep-archive pages of the public content API (cursor requests).

@@ -8,6 +8,7 @@ export const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile
 // solved on one form cannot be replayed on another.
 export const TURNSTILE_CONTACT_ACTION = "contact";
 export const TURNSTILE_FEEDBACK_ACTION = "feedback";
+export const TURNSTILE_PRIVACY_ACTION = "privacy-request";
 export const TURNSTILE_SIGN_IN_ACTION = "admin-sign-in";
 export const TURNSTILE_RESET_ACTION = "admin-reset";
 export const TURNSTILE_UNLOCK_ACTION = "admin-unlock";
