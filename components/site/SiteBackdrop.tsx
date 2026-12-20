@@ -81,7 +81,7 @@ void main() {
   vec2 wires = lane(p, 0.0) + lane(p.yx, 31.0);
 
   // Wires thin out behind the content column, so no line runs through a sentence at full strength.
-  float column = min(size.x * 0.5 - 16.0, 600.0);
+  float column = min(size.x * 0.5 - 16.0, 860.0); // past the widest home container (1680 px)
   float quiet = mix(0.3, 1.0, smoothstep(column - 48.0, column + 48.0, abs(p.x - size.x * 0.5)));
   // A fine pointer lifts the grid around it.
   float near = uMouse.z * exp(-dot(p - uMouse.xy, p - uMouse.xy) / (2.0 * 150.0 * 150.0));
@@ -271,7 +271,13 @@ const SiteBackdrop = () => {
   }, []);
 
   // 100lvh: the mobile URL bar sliding away must not resize (and so clear) the canvas.
-  return <canvas ref={ref} aria-hidden="true" className="site-backdrop pointer-events-none fixed left-0 top-0 -z-10 h-[100lvh] w-full" />;
+  return (
+    <>
+      {/* Static light behind the sheet: no per-frame cost, and it stays when WebGL does not. */}
+      <div aria-hidden="true" className="site-glow pointer-events-none fixed left-0 top-0 -z-10 h-[100lvh] w-full" />
+      <canvas ref={ref} aria-hidden="true" className="site-backdrop pointer-events-none fixed left-0 top-0 -z-10 h-[100lvh] w-full" />
+    </>
+  );
 };
 
 export default SiteBackdrop;
