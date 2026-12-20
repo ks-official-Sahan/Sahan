@@ -1,4 +1,3 @@
-import HeroBackdrop from "@/components/home/HeroBackdrop";
 import { HomeContainer, stagger } from "@/components/home/HomeSection";
 
 /** Date the legal pages last changed in substance. A constant, so prerendering stays static. */
@@ -18,7 +17,7 @@ export default function LegalPage({
 }) {
   return (
     <article aria-labelledby={id} className="w-full overflow-hidden font-medium">
-      <HeroBackdrop>
+      <>
         <div className="flex pb-[clamp(2rem,4vw,3rem)] pt-[clamp(6.5rem,12vw,9rem)]">
           <HomeContainer className="max-w-[760px] xl:max-w-[760px] s1920:max-w-[760px]">
             <h1
@@ -36,7 +35,7 @@ export default function LegalPage({
             </p>
           </HomeContainer>
         </div>
-      </HeroBackdrop>
+      </>
       <HomeContainer className="max-w-[760px] xl:max-w-[760px] s1920:max-w-[760px]">
         <div className="post-content pb-[clamp(4rem,8vw,7rem)] text-[15px] s768:text-[17px]">{children}</div>
       </HomeContainer>

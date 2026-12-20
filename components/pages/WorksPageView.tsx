@@ -1,7 +1,6 @@
 "use client";
 
 import CountUp from "@/components/home/CountUp";
-import HeroBackdrop from "@/components/home/HeroBackdrop";
 import { HomeContainer, stagger } from "@/components/home/HomeSection";
 import WorksBehind from "@/components/works/WorksBehind";
 import WorksExplorer from "@/components/works/WorksExplorer";
@@ -29,7 +28,7 @@ export default function WorksPageView({ content, projects, finalCta, skillGroups
   return (
     <div className="w-full overflow-hidden font-medium">
       <section aria-labelledby="works-title" className="w-full">
-        <HeroBackdrop>
+        <>
           <div className="flex pb-[clamp(2.5rem,5vw,4rem)] pt-[clamp(6.5rem,12vw,9rem)]">
             <HomeContainer>
               <div className="flex flex-col items-start gap-6">
@@ -77,7 +76,7 @@ export default function WorksPageView({ content, projects, finalCta, skillGroups
               </div>
             </HomeContainer>
           </div>
-        </HeroBackdrop>
+        </>
       </section>
 
       <WorksExplorer content={content} projects={projects} />

@@ -5,7 +5,6 @@ import type { PageContent } from "@/lib/cms/registry";
 import ContactDetailsCard from "@/components/contact/ContactDetailsCard";
 import ContactForm from "@/components/contact/ContactForm";
 import SocialMedia from "@/components/custom/contact/SocialMedia";
-import HeroBackdrop from "@/components/home/HeroBackdrop";
 import { HomeContainer, stagger } from "@/components/home/HomeSection";
 import ProcessSection from "@/components/home/ProcessSection";
 import { Site } from "@/config/site";
@@ -21,7 +20,7 @@ const ContactPageView = ({ content, home }: ContactPageViewProps) => {
   return (
     <div className="w-full overflow-hidden font-medium">
       <section aria-labelledby="contact-title" className="w-full">
-        <HeroBackdrop>
+        <>
           <div className="flex pb-[clamp(2.5rem,5vw,4rem)] pt-[clamp(6.5rem,12vw,9rem)]">
             <HomeContainer>
               <div className="flex flex-col items-start gap-6">
@@ -51,7 +50,7 @@ const ContactPageView = ({ content, home }: ContactPageViewProps) => {
               </div>
             </HomeContainer>
           </div>
-        </HeroBackdrop>
+        </>
       </section>
 
       <section aria-label="Contact details and form" className="w-full">

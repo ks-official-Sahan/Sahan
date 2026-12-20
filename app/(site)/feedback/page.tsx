@@ -1,6 +1,5 @@
 import FeedbackCard from "@/components/feedback/FeedbackCard";
 import FeedbackForm from "@/components/feedback/FeedbackForm";
-import HeroBackdrop from "@/components/home/HeroBackdrop";
 import { HomeContainer, stagger } from "@/components/home/HomeSection";
 import { PageMetadata } from "@/config/site";
 import { getServices } from "@/lib/collections";
@@ -18,7 +17,7 @@ export default async function FeedbackPage() {
   return (
     <div className="w-full overflow-hidden font-medium">
       <section aria-labelledby="feedback-title" className="w-full">
-        <HeroBackdrop>
+        <>
           <div className="flex pb-[clamp(2.5rem,5vw,4rem)] pt-[clamp(6.5rem,12vw,9rem)]">
             <HomeContainer>
               <div className="flex flex-col items-start gap-6">
@@ -38,7 +37,7 @@ export default async function FeedbackPage() {
               </div>
             </HomeContainer>
           </div>
-        </HeroBackdrop>
+        </>
       </section>
 
       <section aria-label="Feedback" className="w-full">

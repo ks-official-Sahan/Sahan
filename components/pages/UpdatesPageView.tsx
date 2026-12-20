@@ -1,7 +1,6 @@
 "use client";
 
 import Icon from "@/components/icons/Icon";
-import HeroBackdrop from "@/components/home/HeroBackdrop";
 import { HomeContainer, stagger } from "@/components/home/HomeSection";
 import UpdatesExplorer, { type UpdatesListPost } from "@/components/updates/UpdatesExplorer";
 import type { PageContent } from "@/lib/cms/registry";
@@ -18,7 +17,7 @@ export default function UpdatesPageView({ content, posts, nextCursor, finalCta }
   return (
     <div className="w-full overflow-hidden font-medium">
       <section aria-labelledby="updates-title" className="w-full">
-        <HeroBackdrop>
+        <>
           <div className="flex pb-[clamp(2.5rem,5vw,4rem)] pt-[clamp(6.5rem,12vw,9rem)]">
             <HomeContainer>
               <div className="flex flex-col items-start gap-6">
@@ -47,7 +46,7 @@ export default function UpdatesPageView({ content, posts, nextCursor, finalCta }
               </div>
             </HomeContainer>
           </div>
-        </HeroBackdrop>
+        </>
       </section>
 
       <UpdatesExplorer content={content} posts={posts} nextCursor={nextCursor} />

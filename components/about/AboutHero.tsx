@@ -2,7 +2,6 @@ import Icon from "@/components/icons/Icon";
 import ContactChannels from "@/components/home/ContactChannels";
 import { HomeContainer, stagger } from "@/components/home/HomeSection";
 import RunnerTrack from "@/components/about/RunnerTrack";
-import Particals from "@/components/custom/Particals";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { Site, SiteMetadata } from "@/config/site";
 import { righteous } from "@/lib/fonts";
@@ -45,7 +44,6 @@ const AboutHero = ({ content, channels }: AboutHeroProps) => {
             <div className="absolute inset-0 overflow-hidden rounded-[28px] [container-type:inline-size]">
               <div aria-hidden="true" className="hero-glow absolute -inset-[10%]" />
               <div aria-hidden="true" className="hero-grid absolute inset-0" />
-              <Particals quantity={60} size={0.5} />
 
               {/* ground line the runner follows */}
               <div

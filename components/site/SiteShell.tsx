@@ -1,5 +1,6 @@
 
 import FloatingAudioSwitch from "@/components/common/FloatingAudioSwitch";
+import SiteBackdrop from "@/components/site/SiteBackdrop";
 import SitePalette from "@/components/site/SitePalette";
 import ConsentGate from "@/components/site/consent/ConsentGate";
 import Footer from "@/components/foo/Footer";
@@ -41,6 +42,7 @@ export default function SiteShell({
       >
         Skip to content
       </a>
+      <SiteBackdrop />
       <AudioProvider>
         {/* Header and drawer sit outside <main>: the drawer pushes and scales
             <main> (style/globals.css .site-page), and a transformed ancestor

@@ -275,8 +275,7 @@ html {
   }
 }
 
-/* Hero atmosphere. Three quiet layers: an accent glow, a masked grid, and a
-   pointer spotlight that only exists on devices with a real hover pointer. */
+/* About banner atmosphere: an accent glow and a masked grid. */
 .hero-glow {
   background:
     radial-gradient(
@@ -303,21 +302,6 @@ html {
     #000 20%,
     transparent 75%
   );
-}
-
-.hero-spotlight {
-  opacity: 0;
-  background: radial-gradient(
-    460px circle at var(--mx, 50%) var(--my, 30%),
-    color-mix(in srgb, var(--b-icon) 14%, transparent),
-    transparent 65%
-  );
-  transition: opacity 300ms ease;
-}
-@media (hover: hover) and (pointer: fine) {
-  .hero-root:hover .hero-spotlight {
-    opacity: 1;
-  }
 }
 
 /* About hero runner: one lap across the banner, then again. Container units
@@ -1487,7 +1471,6 @@ body {
 .assembly-iso span {
   position: absolute;
   inset: 0;
-  top: 0;
   border-radius: 12% / 9%;
   background: var(--b-card);
   box-shadow: inset 0 0 0 1.5px currentColor;
@@ -1504,14 +1487,13 @@ body {
 }
 .assembly-labels a {
   position: absolute;
+  top: 0;
   right: clamp(12px, 3vw, 48px);
   display: inline-flex;
   min-height: 44px;
   min-width: 44px;
   justify-content: flex-end;
   align-items: center;
-  transform: scaleX(var(--lead, 56));
-  transform-origin: right;
   gap: 10px;
   padding-inline: 4px;
   font-size: clamp(15px, 0.6rem + 0.9vw, 22px);
@@ -1528,6 +1510,8 @@ body {
   top: 50%;
   width: 1px;
   height: 1px;
+  transform: scaleX(var(--lead, 56));
+  transform-origin: right;
   background: currentColor;
   opacity: 0.3;
   pointer-events: none;
@@ -1573,4 +1557,13 @@ body {
 /* Behind portrait cut-outs: a light sheet in both themes, since the subject wears black. */
 .portrait-ground {
   background: #dcdcd7;
+}
+
+/* The site-wide sheet fades in once its first frame is drawn. */
+.site-backdrop {
+  opacity: 0;
+  transition: opacity 600ms var(--ease-out);
+}
+.site-backdrop[data-ready] {
+  opacity: 1;
 }
