@@ -15,6 +15,9 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 | --- | --- | --- | --- | --- | --- |
 | session (date not in git) | not in git log | admin/monitoring | "New product" form opened inline, leaving a gap in the layout | Moved to a side Sheet | not checked |
 | session (date not in git) | not in git log | e2e/api-clients | Touch-target check failed: 16px checkboxes on /admin/api-clients | Raised to 24px | not checked |
+| 2026-12-20 | 6563521 | home hero | labels 3 and 4 drifted over the headline on tablets after d4a7ce9 | reset the inline top offset once on resize | no |
+| 2026-12-20 | fef84bb | home hero | bottom plate of the 3D stack clipped on phones | budget floor room below the stack, not only headroom above | no |
+| 2026-12-20 | 214fd9a | home, about | body copy ran over the live backdrop; about stats bled to the screen edges | filled card surfaces restored; stats placed in the page container | no |
 | 2026-12-19 | b575875 | e2e/admin | Drawer swipe test measured mid-animation | Wait for the drawer to settle before the flick | not checked |
 | 2026-12-19 | b575875 | e2e/works | Works links duplicated by the sidebar submenu | Scoped the links to main content | not checked |
 | 2026-12-20 | uncommitted (branch fix/legal-review) | legal/cookies | Cookie policy named the chat cookie `chat_vid`; real name is `sahan_chat_vid` (`app/api/chat/route.ts`) | Corrected the name in the cookie inventory | not checked |

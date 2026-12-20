@@ -15,6 +15,25 @@ Summary = PR branch name (text after the last `/`), not a reviewed description. 
 
 | Date | Merge hash | PR | Summary (branch) |
 | --- | --- | --- | --- |
+| 2026-12-20 | 214fd9a | fix(site): restore filled surfaces under body copy |
+| 2026-12-20 | 3dcad55 | feat(home): portrait and name lead the hero, and dock in the nav |
+| 2026-12-20 | 98057d2 | feat(site): room light behind the backdrop, wider quiet zone |
+| 2026-12-20 | 2f9f534 | feat(site): updated full-length portrait |
+| 2026-12-20 | 83bea2e | fix(seo): flattened portrait for the Person image |
+| 2026-12-20 | 70b0b42 | perf(site): backdrop at 20 fps with a sharper pixel budget |
+| 2026-12-20 | 6563521 | fix(home): restore hero label positions |
+| 2026-12-20 | 86abfa1 | feat(site): wiring-sheet backdrop on every public page |
+| 2026-12-20 | d4a7ce9 | perf(home): size hero leader lines by transform, not width |
+| 2026-12-20 | 6de13d8 | feat(site): new portraits on about and home |
+| 2026-12-20 | fef84bb | fix(home): keep the last hero plate inside its box |
+| 2026-12-20 | ef89e04 | test(e2e): update site and a11y specs for the redesigned shell |
+| 2026-12-20 | 0b24fad | style(site): align works, about and contact pieces with new tokens |
+| 2026-12-20 | 53b4dea | feat(home): restyle home sections for the new palette |
+| 2026-12-20 | fb20f01 | feat(home): live 3D exploded assembly hero |
+| 2026-12-20 | 7f7afb9 | feat(site): restyle shell: floating nav, theme switch, chat, footer |
+| 2026-12-20 | 2293cce | feat(site): drafting-sheet palette, button and hero styles |
+| 2026-12-20 | f8f1e3b | feat(site): replace Poppins with self-hosted Inter variable |
+| 2026-12-20 | 076bec4 | chore(deps): add three for the home hero scene |
 | 2026-12-19 | 645a41d | #126 | feat/feedback |
 | 2026-12-19 | 53ad11b | #125 | chore/drop-legacy-claude-workflow |
 | 2026-12-19 | 9ac5781 | #124 | feat/monitoring-dashboard |

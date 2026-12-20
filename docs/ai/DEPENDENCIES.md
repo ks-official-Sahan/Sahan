@@ -41,6 +41,7 @@ Source: `package.json` (root), `packages/*/package.json`. Versions as declared (
 | sharp | ^0.35.5 | Image processing |
 | qrcode | ^1.5.4 | QR codes |
 | gsap, @gsap/react | ^3.13.0, ^2.1.2 | Animation |
+| three (dev: @types/three) | ^0.187.0 | Home hero 3D scene, loaded lazily (owner approved 2026-12-20) |
 | motion | ^14.0.0 | Animation (see usage) |
 | recharts | ^3.10.1 | Charts |
 | lucide-react | ^0.445.0 | Icons |
