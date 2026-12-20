@@ -59,7 +59,9 @@ function ProductCard({ product, now }: { product: ProductWithMonitors; now: numb
 
   return (
     <li className="group/card relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-[border-color,transform] duration-150 ease-[var(--ease-out)] hover:border-foreground/25 motion-safe:has-[a:active]:scale-[0.985]">
-      {url ? (
+      {!product.livePreview ? (
+        <ThumbnailPlaceholder note="Live preview is off for this Work" />
+      ) : url ? (
         <Suspense fallback={<ThumbnailPlaceholder />}>
           <Thumbnail url={url} />
         </Suspense>

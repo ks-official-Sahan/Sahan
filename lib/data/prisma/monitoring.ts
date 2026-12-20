@@ -36,13 +36,14 @@ async function productsWithStats(client: DbClient, where: { id?: string }, now: 
   const products = await client.product.findMany({
     where,
     orderBy: { name: "asc" },
-    select: { ...PRODUCT, monitors: { orderBy: { createdAt: "asc" }, select: MONITOR } },
+    select: { ...PRODUCT, work: { select: { livePreview: true } }, monitors: { orderBy: { createdAt: "asc" }, select: MONITOR } },
   });
   const ids = products.flatMap((product) => product.monitors.map((monitor) => monitor.id));
   const stats = await statsFor(client, ids, now);
 
-  return products.map((product): ProductWithMonitors => ({
+  return products.map(({ work, ...product }): ProductWithMonitors => ({
     ...product,
+    livePreview: work?.livePreview ?? true,
     monitors: product.monitors.map((monitor) => ({
       ...(monitor as MonitorRecord),
       ...(stats.get(monitor.id) ?? emptyStats()),

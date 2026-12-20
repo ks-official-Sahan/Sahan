@@ -42,6 +42,7 @@ export const projectSchema = z.object({
   linkHealth: z.record(z.string(), z.object({ up: z.boolean(), checkedAt: z.string(), embed: z.boolean().optional() })).catch({}),
   year: z.string(),
   featured: z.boolean().default(false),
+  livePreview: z.boolean().default(true),
   sortOrder: z.number().default(0),
   published: z.boolean().default(false),
   createdAt: z.coerce.date(),
@@ -74,6 +75,7 @@ export async function loadProjects(client: { project: { findMany: (arg: any) => 
     linkHealth: row.linkHealth,
     year: row.year,
     featured: row.featured,
+    livePreview: row.livePreview,
     updatedAt: row.updatedAt.toISOString(),
   }));
 }

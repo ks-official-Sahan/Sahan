@@ -78,6 +78,8 @@ export interface Project {
   linkHealth?: Record<string, LinkHealth>;
   year: string;
   featured?: boolean;
+  /** false hides the live site preview. Absent means on. */
+  livePreview?: boolean;
   /** ISO timestamp of the last CMS edit (sitemap lastmod). Absent on file defaults. */
   updatedAt?: string;
 }

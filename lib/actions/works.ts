@@ -412,6 +412,47 @@ export async function featureProjectAction(
   }
 }
 
+/** Shows or hides the live site preview of a Work, on its public page and in monitoring. */
+export async function livePreviewProjectAction(
+  _previous: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const auth = await authorizeAction("publishCollections");
+  if (!auth.ok) return fail(auth.error);
+
+  const id = String(formData.get("id") ?? "");
+  const livePreview = String(formData.get("livePreview") ?? "true") === "true";
+  if (!id) return fail("Project ID is required.");
+
+  try {
+    const before = await repos.projects.find(id);
+    if (!before) return fail("Project not found.");
+
+    await withTx(async (tx) => {
+      const updated = await tx.projects.update(id, { livePreview });
+
+      await audit({
+        action: "collection.projects.live-preview",
+        actor: auth.user,
+        entityType: "Project",
+        entityId: id,
+        before,
+        after: updated,
+        ip: null,
+        userAgent: null,
+      }, tx);
+    });
+
+    await invalidate(forCollection("projects"));
+    revalidatePath(`/admin/works/projects/${id}`);
+    revalidatePath("/admin/monitoring", "layout");
+    return done(livePreview ? "Live preview shown." : "Live preview hidden.");
+  } catch (error) {
+    log.error("live preview toggle failed", { id, error: error instanceof Error ? error.message : String(error) });
+    return fail("Something went wrong. Please try again.");
+  }
+}
+
 // ─── Experience (similar pattern) ─────────────────────────────────────────────
 
 const createExperienceSchema = z.object({

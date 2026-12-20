@@ -90,7 +90,7 @@ async function ProductPageContent({ params }: { params: Promise<{ id: string }> 
         ))}
       </dl>
 
-      {pages.length > 0 ? (
+      {product.livePreview && pages.length > 0 ? (
         <section aria-labelledby="preview-heading" className={cardClass}>
           <h2 id="preview-heading" className="mb-4 text-lg font-semibold tracking-tight">
             Live preview

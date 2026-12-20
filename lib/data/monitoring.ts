@@ -62,6 +62,8 @@ export interface IncidentRow {
 }
 
 export interface ProductWithMonitors extends ProductRecord {
+  /** false when the linked Work has its live preview switched off. A Product with no Work keeps it. */
+  livePreview: boolean;
   monitors: Array<MonitorRecord & MonitorStats>;
 }
 

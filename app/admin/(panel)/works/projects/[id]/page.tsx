@@ -8,6 +8,7 @@ import { badgeClass, badgeSuccessClass, cardClass } from "@/components/admin/ui/
 import {
   deleteProjectAction,
   featureProjectAction,
+  livePreviewProjectAction,
   publishProjectAction,
   updateProjectAction,
 } from "@/lib/actions/works";
@@ -84,6 +85,14 @@ async function EditProjectPageContent({ params }: { params: Promise<{ id: string
               {project.featured ? "Unfeature" : "Feature"}
             </SubmitButton>
             {project.featured ? <span className={badgeClass}>Featured</span> : null}
+          </ActionForm>
+          <ActionForm action={livePreviewProjectAction} className="flex flex-wrap items-center gap-2">
+            <input type="hidden" name="id" value={project.id} />
+            <input type="hidden" name="livePreview" value={project.livePreview ? "false" : "true"} />
+            <SubmitButton variant="secondary" pendingLabel="Working…">
+              {project.livePreview ? "Hide live preview" : "Show live preview"}
+            </SubmitButton>
+            <span className={badgeClass}>{project.livePreview ? "Live preview on" : "Live preview off"}</span>
           </ActionForm>
         </div>
       ) : (

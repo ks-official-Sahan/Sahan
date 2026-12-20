@@ -44,12 +44,14 @@ export interface ProjectRecord {
   linkHealth: unknown;
   year: string;
   featured: boolean;
+  /** Off hides the live site preview on the public work page and in monitoring. */
+  livePreview: boolean;
   sortOrder: number;
   published: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
-export type NewProject = NewOf<ProjectRecord, "organization" | "organizationUrl" | "platforms" | "tech" | "links" | "image" | "gallery" | "linkHealth" | "featured" | "sortOrder" | "published">;
+export type NewProject = NewOf<ProjectRecord, "organization" | "organizationUrl" | "platforms" | "tech" | "links" | "image" | "gallery" | "linkHealth" | "featured" | "livePreview" | "sortOrder" | "published">;
 
 export interface ProjectRepo extends SortedRepo<ProjectRecord, NewProject> {
   findBySlug(slug: string): Promise<ProjectRecord | null>;

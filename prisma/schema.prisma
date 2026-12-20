@@ -398,6 +398,8 @@ model Project {
   gallery         Json     @default("[]")
   /// Last link check per URL, written by the link-health cron: { [url]: { up, checkedAt, embed? } }.
   linkHealth      Json     @default("{}")
+  // Off hides the live site preview on the public work page and in monitoring.
+  livePreview     Boolean  @default(true)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

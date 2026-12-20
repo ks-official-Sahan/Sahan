@@ -664,7 +664,8 @@ export const primaryLink = (project: Project) => resolveLinks(project).find((lin
 
 const PREVIEWABLE = new Set(["website", "webapp", "demo", "mirror"]);
 // The first working site link whose headers allow an iframe here, for the live preview.
-export const previewLink = (project: Pick<Project, "links" | "linkHealth">) =>
+// None when the Work has its live preview switched off.
+export const previewLink = (project: Pick<Project, "links" | "linkHealth" | "livePreview">) =>
   resolveLinks(project).find(
-    (link) => !link.down && PREVIEWABLE.has(link.kind) && project.linkHealth?.[link.url]?.embed === true
+    (link) => project.livePreview !== false && !link.down && PREVIEWABLE.has(link.kind) && project.linkHealth?.[link.url]?.embed === true
   );

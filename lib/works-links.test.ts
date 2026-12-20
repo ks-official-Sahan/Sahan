@@ -56,4 +56,7 @@ test("previewLink: first working site link that allows embedding; never a store 
     previewLink({ links, linkHealth: { "https://main.test": { up: false, checkedAt: at, embed: true }, "https://play.test": { up: true, checkedAt: at, embed: true } } }),
     undefined
   );
+  const open = { "https://main.test": { up: true, checkedAt: at, embed: true } };
+  assert.equal(previewLink({ links, linkHealth: open })?.url, "https://main.test", "absent switch means on");
+  assert.equal(previewLink({ links, linkHealth: open, livePreview: false }), undefined, "switched off means no preview");
 });
