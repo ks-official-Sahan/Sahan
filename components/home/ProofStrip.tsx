@@ -33,7 +33,7 @@ const ProofStrip = ({ content, projects }: ProofStripProps) => {
 
   // One ruled row of identical units, read in a single sweep.
   return (
-    <dl aria-label="Track record" className="grid grid-cols-2 gap-x-6 gap-y-6 s640:grid-cols-4">
+    <dl aria-label="Track record" className="grid grid-cols-2 gap-x-6 gap-y-6 rounded-3xl bg-bCARD p-5 s640:grid-cols-4 s640:p-6">
       {stats.map((stat) => (
         <div key={stat.label} className="flex flex-col gap-1.5">
           {/* dt stays first in the DOM (required by dl); flex order puts the

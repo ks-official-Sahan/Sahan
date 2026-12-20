@@ -17,7 +17,7 @@ const Descriptor = ({ item, isOpen, onToggle, index }: DescriptorProps) => {
   const position = index + 1;
 
   return (
-    <div className="w-full border-b border-foreground/10">
+    <div className="w-full border-b border-foreground/[0.08] last:border-b-0">
       <h3>
         <button
           type="button"

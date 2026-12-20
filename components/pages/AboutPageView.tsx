@@ -6,6 +6,7 @@ import PackagesSection from "@/components/about/PackagesSection";
 import ServiceSection from "@/components/about/ServiceSection";
 import SkillSection from "@/components/about/SkillSection";
 import FinalCta from "@/components/home/FinalCta";
+import { HomeContainer } from "@/components/home/HomeSection";
 import ProofStrip from "@/components/home/ProofStrip";
 import type { PageContent } from "@/lib/cms/registry";
 import type { GitHubStats } from "@/lib/github";
@@ -36,7 +37,9 @@ interface AboutPageViewProps {
 const AboutPageView = ({ content, home, githubStats, github, packages, projects, experience, serviceGroups, skillGroups }: AboutPageViewProps) => (
   <div className="w-full overflow-hidden font-medium">
     <AboutHero content={content} channels={home.channels} />
-    <ProofStrip content={home.proof} projects={projects} />
+    <HomeContainer className="mt-10">
+      <ProofStrip content={home.proof} projects={projects} />
+    </HomeContainer>
     <AboutBento content={content} githubStats={githubStats} />
     <ServiceSection content={content} home={home} serviceGroups={serviceGroups} />
     <SkillSection content={content} categories={skillGroups} />

@@ -25,7 +25,7 @@ const FAQSection = ({ content: faq, labels: home }: FAQSectionProps) => {
       />
 
       <div className="mt-10 flex w-full flex-col gap-10 lg:flex-row lg:gap-16">
-        <div className="flex flex-col border-t border-foreground/10 lg:w-7/12">
+        <div className="flex h-fit flex-col rounded-3xl bg-bCARD px-5 s768:px-8 lg:w-7/12">
           {questions.map((item, index) => (
             <Descriptor
               key={index}

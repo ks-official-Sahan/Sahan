@@ -46,7 +46,7 @@ const WhySection = ({ content: why }: WhySectionProps) => {
           </figure>
         </div>
 
-        <ul className="divide-y divide-foreground/10 border-y border-foreground/10">
+        <ul className="h-fit divide-y divide-foreground/[0.08] rounded-3xl bg-bCARD px-5 s768:px-8">
           {why.points.map((point) => {
             // An unknown CMS value falls back to a neutral icon, never an empty one.
             const icon = icons[point.icon as keyof typeof icons] ?? icons.layers;

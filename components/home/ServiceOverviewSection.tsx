@@ -33,15 +33,12 @@ const ServiceOverviewSection = ({ content: home, serviceGroups }: ServiceOvervie
         }
       />
 
-      <ol className="mt-12 border-t border-foreground/10">
-        {featuredServices.map((item, index) => (
+      <ul className="mt-10 divide-y divide-foreground/[0.08] rounded-3xl bg-bCARD px-5 s768:px-8">
+        {featuredServices.map((item) => (
           <li
             key={item.id}
-            className="reveal grid grid-cols-1 gap-x-10 gap-y-3 border-b border-foreground/10 py-8 lg:grid-cols-[4rem_minmax(0,1fr)_minmax(0,1.3fr)] lg:items-baseline lg:py-10"
+            className="reveal grid grid-cols-1 gap-x-10 gap-y-3 py-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:items-baseline lg:py-9"
           >
-            <span aria-hidden="true" className="mono text-secondaryT">
-              {String(index + 1).padStart(2, "0")}
-            </span>
             <h3 className="text-[length:clamp(1.5rem,1.1rem+1.6vw,2.25rem)] font-[650] leading-[1.1] tracking-[-0.03em]">
               {item.name}
             </h3>
@@ -55,7 +52,7 @@ const ServiceOverviewSection = ({ content: home, serviceGroups }: ServiceOvervie
             </div>
           </li>
         ))}
-      </ol>
+      </ul>
     </HomeSection>
   );
 };
