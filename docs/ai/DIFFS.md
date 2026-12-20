@@ -15,6 +15,7 @@ Summary = PR branch name (text after the last `/`), not a reviewed description. 
 
 | Date | Merge hash | PR | Summary (branch) |
 | --- | --- | --- | --- |
+| 2026-12-20 | 07d0ee1 | feat(admin): portrait on the unlock page, with img-src 'self' in its policy |
 | 2026-12-20 | add96ce | feat(home): services follow the work, feedback moves before the questions |
 | 2026-12-20 | aa2f55a | feat(site): footer in the new shell, in page flow, with labelled links |
 | 2026-12-20 | 3da3e3f | fix(home): hero action above the fold on short phones and in landscape |
