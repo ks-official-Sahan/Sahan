@@ -2,6 +2,8 @@ import Icon from "@/components/icons/Icon";
 import HomeSection from "@/components/home/HomeSection";
 import SectionHeading from "@/components/home/SectionHeading";
 import type { PageContent } from "@/lib/cms/registry";
+import { Site, SiteMetadata } from "@/config/site";
+import Image from "next/image";
 import React from "react";
 
 const icons = {
@@ -29,6 +31,19 @@ const WhySection = ({ content: why }: WhySectionProps) => {
             title={why.title}
             description={why.subtitle}
           />
+          {/* The person behind the promise. The sheet stays light in both themes so the dark suit reads. */}
+          <figure className="reveal portrait-ground relative mt-8 aspect-[5/4] w-full overflow-hidden rounded-3xl s640:aspect-[16/10] lg:aspect-[4/5] lg:max-w-[22rem]">
+            <Image
+              src="/me/sahan-full.webp"
+              alt={`Portrait of ${Site.authorFullName}`}
+              fill
+              sizes="(min-width: 1024px) 22rem, 100vw"
+              className="object-cover [object-position:50%_14%] s640:object-contain s640:object-bottom lg:object-cover lg:[object-position:50%_10%]"
+            />
+            <figcaption className="mono absolute bottom-3 left-3 rounded-full bg-[#16171a] px-3 py-1.5 text-[11px] text-[#e7e7e3]">
+              {SiteMetadata.legalName}
+            </figcaption>
+          </figure>
         </div>
 
         <ul className="divide-y divide-foreground/10 border-y border-foreground/10">

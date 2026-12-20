@@ -1565,3 +1565,8 @@ body {
   background-color: var(--b-chip-selected);
   color: var(--ink);
 }
+
+/* Behind portrait cut-outs: a light sheet in both themes, since the subject wears black. */
+.portrait-ground {
+  background: #dcdcd7;
+}

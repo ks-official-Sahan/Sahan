@@ -63,3 +63,7 @@ sahansachintha.vercel.app-audit/
 
 # env with secrets
 .env
+
+# Full-size portrait originals: the site ships the .webp copies beside them.
+/public/me/sahan-full.png
+/public/me/sahan-close-up.png

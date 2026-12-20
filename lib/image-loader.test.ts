@@ -4,12 +4,12 @@ import loader from "./image-loader.mjs";
 
 test("local photos map to the smallest made width at or above the ask", () => {
   assert.equal(loader({ src: "/works/meto.webp", width: 640 }), "/w/works/meto-768.webp");
-  assert.equal(loader({ src: "/me/sahan.webp", width: 384 }), "/w/me/sahan-384.webp");
+  assert.equal(loader({ src: "/me/sahan-full.webp", width: 384 }), "/w/me/sahan-full-384.webp");
   assert.equal(loader({ src: "/works/meto.webp", width: 3840 }), "/w/works/meto-1920.webp");
 });
 
 test("png and jpeg sources map to their .webp copies", () => {
-  assert.equal(loader({ src: "/me/sahan3.png", width: 256 }), "/w/me/sahan3-384.webp");
+  assert.equal(loader({ src: "/me/sahan-full.png", width: 256 }), "/w/me/sahan-full-384.webp");
   assert.equal(loader({ src: "/works/a.JPG", width: 800 }), "/w/works/a-1280.webp");
   assert.equal(loader({ src: "/works/a.jpeg", width: 800 }), "/w/works/a-1280.webp");
 });
