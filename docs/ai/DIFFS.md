@@ -15,6 +15,12 @@ Summary = PR branch name (text after the last `/`), not a reviewed description. 
 
 | Date | Merge hash | PR | Summary (branch) |
 | --- | --- | --- | --- |
+| 2026-12-20 | add96ce | feat(home): services follow the work, feedback moves before the questions |
+| 2026-12-20 | aa2f55a | feat(site): footer in the new shell, in page flow, with labelled links |
+| 2026-12-20 | 3da3e3f | fix(home): hero action above the fold on short phones and in landscape |
+| 2026-12-20 | 5f7b7a7 | feat(admin): portrait as the brand mark in the sidebar, mobile nav and sign-in |
+| 2026-12-20 | c1a0f5a | feat(works): View work action in the project detail sheet |
+| 2026-12-20 | 8f83855 | feat(site): clearer theme switch and nav action hover |
 | 2026-12-20 | 214fd9a | fix(site): restore filled surfaces under body copy |
 | 2026-12-20 | 3dcad55 | feat(home): portrait and name lead the hero, and dock in the nav |
 | 2026-12-20 | 98057d2 | feat(site): room light behind the backdrop, wider quiet zone |
