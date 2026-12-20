@@ -36,7 +36,7 @@ const BASE_HEADERS = {
   "Referrer-Policy": "same-origin",
   "X-Frame-Options": "DENY",
 } as const;
-const BASE_CSP = "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+const BASE_CSP = "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
 // The page's one inline script: the Show/Hide button of the secret field. The policy
 // allows it by its hash, so no other inline script can run.
@@ -82,11 +82,10 @@ const FAILURE_TEXT: Record<UnlockFailure, string> = {
 /** A copy of app/fonts/manrope-latin.woff2 in public/: this page loads no app CSS, so it cannot use the hashed one. */
 const UNLOCK_FONT = "/fonts/manrope-latin.woff2";
 
-// The admin's mark (components/admin/shell/BrandMark.tsx), drawn here by hand:
-// this page is plain HTML from the proxy and loads no app code.
-const MARK = [".###", "#...", ".##.", "...#", "###."]
-  .flatMap((row, y) => [...row].map((cell, x) => `<circle cx="${2 + x * 4}" cy="${2 + y * 4}" r="1.5" class="${cell === "#" ? "on" : "off"}"/>`))
-  .join("");
+// The admin's mark (components/admin/shell/BrandMark.tsx): the owner's portrait.
+// A file in public/, because this page is plain HTML from the proxy and loads no app code.
+// 112px copy of sahan-close-up.webp: the full file is 295 KB for a 28px mark.
+const UNLOCK_PORTRAIT = "/me/sahan-mark.webp";
 
 /**
  * The page. `action` is a path from unlockFormPath (already restricted to safe
@@ -116,8 +115,8 @@ export function unlockFormHtml({ action, failed, turnstile = false }: { action: 
     body{margin:0;min-height:100dvh;display:flex;flex-direction:column;gap:32px;align-items:center;justify-content:center;padding:40px 16px;background:var(--bg) radial-gradient(circle at center,var(--dot) 1px,transparent 1.5px) 0 0/12px 12px;color:var(--fg);font:16px/1.5 "Manrope",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
     .brand{display:flex;align-items:center;gap:10px;margin:0;font-size:18px;font-weight:700;letter-spacing:-.02em}
     .brand span{font-weight:500;color:var(--muted)}
-    .brand svg{width:19px;height:24px}
-    .on{fill:var(--accent)}.off{fill:var(--fg);opacity:.15}
+    .brand img{width:28px;height:28px;border-radius:50%;object-fit:cover;background:var(--border)}
+    
     form{width:100%;max-width:416px;padding:32px;border:1px solid var(--border);border-radius:24px;background:var(--card);box-shadow:var(--shadow)}
     @media (max-width:479px){form{padding:24px}}
     h1{margin:0;font-size:28px;line-height:1.15;font-weight:600;letter-spacing:-.025em}
@@ -142,7 +141,7 @@ export function unlockFormHtml({ action, failed, turnstile = false }: { action: 
   </style>
 </head>
 <body>
-  <p class="brand"><svg viewBox="0 0 16 20" aria-hidden="true">${MARK}</svg>Sahan <span>Admin</span></p>
+  <p class="brand"><img src="${UNLOCK_PORTRAIT}" alt="" width="28" height="28">Sahan <span>Admin</span></p>
   <form method="post" action="${action}" autocomplete="on">
     <h1>Unlock</h1>
     <p class="lead">Enter the unlock secret to open the sign-in page.</p>
