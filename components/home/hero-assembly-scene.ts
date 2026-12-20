@@ -39,6 +39,7 @@ const Y_ON_SCREEN = Math.cos(Math.atan2(CAMERA.y, Math.hypot(CAMERA.x, CAMERA.z)
 const FOOTPRINT_HALF_HEIGHT = 1.3;
 const VIEW_WIDTH = 8.6;
 const MIN_GAP_OPEN = 0.62;
+const FLOOR = 0.14;
 // Shortest view that still holds the footprint, four open gaps and a margin.
 const MIN_VIEW_HEIGHT = 2 * FOOTPRINT_HALF_HEIGHT + 4 * MIN_GAP_OPEN * Y_ON_SCREEN + 0.9;
 // The stack sits left of centre, leaving the right third for the callouts.
@@ -296,8 +297,14 @@ export function mountAssembly(wrap: HTMLElement, canvas: HTMLCanvasElement, opti
     camera.far = 60;
     camera.updateProjectionMatrix();
     // Open the stack as far as the box allows; tall boxes get a taller stack.
-    gapOpen = clamp((viewHeight - 2 * FOOTPRINT_HALF_HEIGHT) / (4 * Y_ON_SCREEN), MIN_GAP_OPEN, 1.6);
-    const topY = (viewHeight / 2 - FOOTPRINT_HALF_HEIGHT - Math.min(0.9, viewHeight * 0.08)) / Y_ON_SCREEN;
+    // Headroom above for the hover lift, a sliver below so the last plate's edge is never cut.
+    const headroom = Math.min(0.9, viewHeight * 0.08);
+    gapOpen = clamp(
+      (viewHeight - 2 * FOOTPRINT_HALF_HEIGHT - headroom - FLOOR) / (4 * Y_ON_SCREEN),
+      MIN_GAP_OPEN,
+      1.6,
+    );
+    const topY = (viewHeight / 2 - FOOTPRINT_HALF_HEIGHT - headroom) / Y_ON_SCREEN;
     // A box taller than the open stack centres it instead of parking it at the top.
     midY = Math.min(topY - 2 * gapOpen, 0);
     stacked = getComputedStyle(wrap).position !== "absolute";
