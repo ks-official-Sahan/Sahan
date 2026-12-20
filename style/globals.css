@@ -1527,6 +1527,13 @@ body {
 }
 /* Leader line from the label back to its part; the scene sets --lead (its length in px, as a
    scale so no layout runs) each frame. */
+/* Small portrait phones: the stack is short, so the four labels sit closer. */
+@media (orientation: portrait) and (max-height: 680px) {
+  .assembly-labels a {
+    font-size: 11px;
+    line-height: 12px;
+  }
+}
 .assembly-labels a::before {
   content: "";
   position: absolute;

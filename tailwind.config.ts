@@ -66,6 +66,10 @@ const config = {
       screens: {
         portrait: { raw: "(orientation: portrait)" },
         landscape: { raw: "(orientation: landscape)" },
+        // Home hero only. short: small portrait phones (iPhone SE class).
+        // flat: phones on their side, where the hero goes side by side early.
+        short: { raw: "(orientation: portrait) and (max-height: 680px)" },
+        flat: { raw: "(orientation: landscape) and (max-height: 540px) and (max-width: 1023px)" },
       },
       backgroundImage: {
         evisionBro: "var(--evision-gd-bro)",

@@ -22,12 +22,12 @@ const ctaIcon = (href: string) => (href.startsWith("#") ? "arrow-narrow-down" : 
 
 const HomeHero = ({ content: hero, proof }: HomeHeroProps) => (
   <section id="hero" aria-labelledby="hero-title" className="relative w-full overflow-hidden">
-    <HeroAssembly className="mt-[72px] h-[24svh] min-h-[148px] w-full s640:h-[30svh] s640:min-h-[168px] lg:absolute lg:right-0 lg:top-20 lg:mt-0 lg:h-[min(calc(100svh-5rem),54rem)] lg:w-[46%] s1920:w-[42%]" />
+    <HeroAssembly className="mt-[72px] h-[24svh] min-h-[148px] w-full s640:h-[30svh] s640:min-h-[168px] short:h-[19svh] short:min-h-[120px] flat:absolute flat:right-0 flat:top-16 flat:mt-0 flat:h-[calc(100svh-4rem)] flat:min-h-0 flat:w-[40%] lg:absolute lg:right-0 lg:top-20 lg:mt-0 lg:h-[min(calc(100svh-5rem),54rem)] lg:w-[46%] s1920:w-[42%]" />
     <HomeContainer className="relative lg:pointer-events-none">
-      <div className="flex flex-col items-start gap-6 pb-[clamp(3rem,6vw,5rem)] pt-4 lg:pointer-events-auto lg:min-h-[min(100svh,62rem)] lg:w-[54%] lg:justify-center lg:pb-16 lg:pt-36">
+      <div className="flex flex-col items-start gap-6 pb-[clamp(3rem,6vw,5rem)] pt-4 short:gap-4 flat:w-[58%] flat:gap-3 flat:pb-8 flat:pt-24 lg:pointer-events-auto lg:min-h-[min(100svh,62rem)] lg:w-[54%] lg:justify-center lg:pb-16 lg:pt-36">
         {/* Who is speaking, before the claim: face, name and availability. */}
         <div style={stagger(0)} className="hero-rise flex items-center gap-4">
-          <span data-hero-portrait className="portrait-ground relative block h-[72px] w-[60px] shrink-0 overflow-hidden rounded-2xl lg:h-[120px] lg:w-[100px] lg:rounded-3xl">
+          <span data-hero-portrait className="portrait-ground relative block h-[72px] w-[60px] shrink-0 overflow-hidden rounded-2xl short:h-14 short:w-12 flat:h-14 flat:w-12 lg:h-[120px] lg:w-[100px] lg:rounded-3xl">
             <Image
               src="/me/sahan-close-up.webp"
               alt={`Portrait of ${Site.authorFullName}`}
@@ -49,27 +49,27 @@ const HomeHero = ({ content: hero, proof }: HomeHeroProps) => (
         <h1
           id="hero-title"
           style={stagger(1)}
-          className="hero-rise text-balance text-[length:clamp(2.125rem,1rem+4.6vw,5rem)] font-[650] leading-[0.98] tracking-[-0.04em]"
+          className="hero-rise text-balance text-[length:clamp(2.125rem,1rem+4.6vw,5rem)] font-[650] leading-[0.98] tracking-[-0.04em] flat:text-[1.75rem]"
         >
           {hero.title}
         </h1>
 
         <p
           style={stagger(2)}
-          className="hero-rise max-w-[40ch] text-[length:clamp(1.05rem,0.9rem+0.5vw,1.3rem)] leading-[1.45] text-secondaryT"
+          className="hero-rise max-w-[40ch] text-[length:clamp(1.05rem,0.9rem+0.5vw,1.3rem)] leading-[1.45] text-secondaryT flat:text-[15px]"
         >
           {hero.subtitle}
         </p>
 
         <div
           style={stagger(3)}
-          className="hero-rise mt-2 flex w-full flex-col gap-3 s480:w-auto s480:flex-row s480:items-center"
+          className="hero-rise mt-2 flex w-full short:mt-0 short:items-start flat:mt-0 flex-col gap-3 s480:w-auto s480:flex-row s480:items-center"
         >
-          <Link href={hero.primary.href} className="btn btn-primary arrow-nudge min-h-14 px-7">
+          <Link href={hero.primary.href} className="btn btn-primary arrow-nudge min-h-14 px-7 short:min-h-12 flat:min-h-12">
             {hero.primary.label}
             <Icon name={ctaIcon(hero.primary.href)} className="size-[18px]" />
           </Link>
-          <Link href={hero.secondary.href} className="btn btn-quiet arrow-nudge min-h-14">
+          <Link href={hero.secondary.href} className="btn btn-quiet arrow-nudge min-h-14 short:min-h-12 flat:min-h-12">
             {hero.secondary.label}
             <Icon name={ctaIcon(hero.secondary.href)} className="size-[18px]" />
           </Link>
