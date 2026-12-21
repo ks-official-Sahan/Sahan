@@ -15,9 +15,10 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 - `docs/ai/*`: CONSTRAINTS, ARCHITECTURE, DECISIONS, FLOW, MENTAL-MODEL, CHECKLIST, BUGS, ROADMAP, ROLLBACK, DEPENDENCIES, DIFFS, ENV.template, MODELS, HANDOVER. Index in AGENTS.md.
 - `docs/admin.md` (operator guide, rotation), `docs/backups.md`, `docs/legal.md`, `docs/plan/admin-cms-adr.md`, `docs/plan/admin-cms-security-review.md`.
 
-## Branch and production state (as of 2026-12-20)
+## Branch and production state (as of 2026-12-21)
 
-- Production: `master` at `cf902ee` (PR #128, legal and consent, deployed).
+- Production: `master` at `d20e36e` (redesign shell, home hero, live preview switch and footer, pushed by fast-forward from the redesign branch on owner request, no PR).
+- Not on production yet: `51cb48d` on `feat/site-redesign-1` (filled card surfaces for works, experience, GitHub and npm; footer contact list). Owner has not asked for this push.
 - Current branch: `feat/site-redesign-1` (public site redesign: shell and home in progress; works, about, contact, updates not started). No e2e run on this branch yet.
 - Uncommitted work (owner has not approved commit): fixes for CodeRabbit review of PR #128:
   - chat visitor cookie name `sahan_chat_vid` on cookies page
