@@ -20,8 +20,8 @@ const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])$/;
  */
 export const DEFAULT_SITE_URLS: readonly string[] = [
   "https://sahansachintha.com",
-  "https://sahansac.vercel.app",
   "https://sahansachintha.vercel.app",
+  "https://sahansac.vercel.app",
   "https://sahans.vercel.app",
 ];
 

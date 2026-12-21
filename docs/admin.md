@@ -124,7 +124,7 @@ that answers `/api/health` as this app; if none does yet (for example a
 deployment from before the route existed), the first that answers at all;
 otherwise the first listed. The list is `SITE_URLS`, then `SITE_URL`, then
 the site's own domains (`DEFAULT_SITE_URLS` in `lib/site/active-url.ts`):
-`sahansachintha.com`, `sahansac.vercel.app`, `sahansachintha.vercel.app`,
+`sahansachintha.com`, `sahansachintha.vercel.app`, `sahansac.vercel.app`,
 `sahans.vercel.app`. Canonicals, the sitemap and robots.txt use the same
 active domain. In production, any other domain attached to the Vercel
 project gets a `308` redirect (path and query kept, cached for an hour) to

@@ -90,8 +90,8 @@ export const Identity = {
     "https://www.skool.com/@sahan-sachintha-5401",
     "https://sahansachintha.com",
     "https://sahansac.com",
-    "https://sahansac.vercel.app",
     "https://sahansachintha.vercel.app",
+    "https://sahansac.vercel.app",
   ],
   /** Developer pages on client sites he built: pages about him, not his accounts (schema.org subjectOf). */
   developerPages: [

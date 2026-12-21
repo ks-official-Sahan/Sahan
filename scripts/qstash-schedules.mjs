@@ -82,8 +82,8 @@ export function decide(env) {
 /** Keep in step with DEFAULT_SITE_URLS in lib/site/active-url.ts (a test checks). */
 export const DEFAULT_ORIGINS = [
   "https://sahansachintha.com",
-  "https://sahansac.vercel.app",
   "https://sahansachintha.vercel.app",
+  "https://sahansac.vercel.app",
   "https://sahans.vercel.app",
 ];
 

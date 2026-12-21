@@ -17,10 +17,10 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 ## SEO and identity (2026-12-21)
 
-- Canonical host is `sahansac.vercel.app` until July 2027; the Person `@id` stays on sahansachintha.com.
+- Canonical host is `sahansachintha.vercel.app` until July 2027 (switched from sahansac.vercel.app on 2026-12-21, to match the client developer pages and npm homepages); the Person `@id` stays on sahansachintha.com.
 - `config/site.ts` `Identity` is the one source for aliases, location (Tangalle, near Matara), profiles and client developer pages. Person JSON-LD, llms.txt and `/humans.txt` read it.
 - Works page titles: "<Project> developer case study".
-- Off-site to-do list and Search Console findings: `docs/seo-visibility-plan.md`. Uncommitted.
+- Off-site to-do list and Search Console findings: `docs/seo-visibility-plan.md`.
 
 ## Branch and production state (as of 2026-12-21)
 
