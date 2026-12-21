@@ -5,10 +5,12 @@ import GitHubSection from "@/components/about/GitHubSection";
 import PackagesSection from "@/components/about/PackagesSection";
 import ServiceSection from "@/components/about/ServiceSection";
 import SkillSection from "@/components/about/SkillSection";
+import FeedbackSection from "@/components/home/FeedbackSection";
 import FinalCta from "@/components/home/FinalCta";
 import { HomeContainer } from "@/components/home/HomeSection";
 import ProofStrip from "@/components/home/ProofStrip";
 import type { PageContent } from "@/lib/cms/registry";
+import type { PublicFeedback } from "@/lib/data/feedback";
 import type { GitHubStats } from "@/lib/github";
 import type { GitHubShowcase } from "@/lib/github-feed/showcase";
 import type { PackagesShowcase } from "@/lib/npm/public";
@@ -30,11 +32,14 @@ interface AboutPageViewProps {
   experience: ExperienceEntry[];
   serviceGroups: ServiceCategory[] | null;
   skillGroups: SkillCategory[] | null;
+  /** Featured Feedback; empty shows the invitation to write some. */
+  feedback: PublicFeedback[];
 }
 
 // Story order: who -> proof -> the person behind it -> what I do -> what I
-// use -> where I have done it -> what I am building now -> how to reach me.
-const AboutPageView = ({ content, home, githubStats, github, packages, projects, experience, serviceGroups, skillGroups }: AboutPageViewProps) => (
+// use -> where I have done it -> what I am building now -> what others say ->
+// how to reach me.
+const AboutPageView = ({ content, home, githubStats, github, packages, projects, experience, serviceGroups, skillGroups, feedback }: AboutPageViewProps) => (
   <div className="w-full overflow-clip font-medium">
     <AboutHero content={content} channels={home.channels} />
     <HomeContainer className="mt-10">
@@ -46,6 +51,7 @@ const AboutPageView = ({ content, home, githubStats, github, packages, projects,
     <ExperienceSection content={content} entries={experience} />
     {github && <GitHubSection data={github} content={content.github} />}
     {packages && <PackagesSection data={packages} content={content.packages} />}
+    <FeedbackSection items={feedback} />
     <FinalCta content={home.finalCta} channels={home.channels} />
   </div>
 );

@@ -1,10 +1,12 @@
 "use client";
 
 import CountUp from "@/components/home/CountUp";
+import FeedbackSection from "@/components/home/FeedbackSection";
 import { HomeContainer, stagger } from "@/components/home/HomeSection";
 import WorksBehind from "@/components/works/WorksBehind";
 import WorksExplorer from "@/components/works/WorksExplorer";
 import type { PageContent } from "@/lib/cms/registry";
+import type { PublicFeedback } from "@/lib/data/feedback";
 import { teamOf } from "@/contents/projects";
 import type { Project } from "@/types/project";
 import type { SkillCategory } from "@/types/skills";
@@ -15,9 +17,11 @@ interface WorksPageViewProps {
   projects: Project[];
   finalCta: ReactNode;
   skillGroups: SkillCategory[] | null;
+  /** Featured Feedback; empty shows the invitation to write some. */
+  feedback: PublicFeedback[];
 }
 
-export default function WorksPageView({ content, projects, finalCta, skillGroups }: WorksPageViewProps) {
+export default function WorksPageView({ content, projects, finalCta, skillGroups, feedback }: WorksPageViewProps) {
   const { hero } = content;
   const stats = [
     { value: projects.length, label: "Projects" },
@@ -81,6 +85,7 @@ export default function WorksPageView({ content, projects, finalCta, skillGroups
 
       <WorksExplorer content={content} projects={projects} />
       <WorksBehind content={content} skillGroups={skillGroups} />
+      <FeedbackSection items={feedback} />
       {finalCta}
     </div>
   );

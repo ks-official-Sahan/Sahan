@@ -42,26 +42,28 @@ export default async function PreviewPage({ params }: { params: Promise<{ page: 
   if (!isCmsPage(page)) notFound();
 
   const home = await loadPreviewContent("home");
-  const [projects, experience, serviceGroups, skillGroups] = await Promise.all([
+  const [projects, experience, serviceGroups, skillGroups, allFeedback] = await Promise.all([
     getProjects(Projects),
     getExperience(Experience),
     getServices(),
     getSkills(),
+    getApprovedFeedback(),
   ]);
+  const feedback = homeFeedback(allFeedback);
   const finalCta = <FinalCta key="final-cta" content={home.finalCta} channels={home.channels} />;
 
   let view: React.ReactNode;
   switch (page) {
     case "home":
-      view = <HomePageView content={home} projects={projects} experience={experience} serviceGroups={serviceGroups} skillGroups={skillGroups} feedback={homeFeedback(await getApprovedFeedback())} />;
+      view = <HomePageView content={home} projects={projects} experience={experience} serviceGroups={serviceGroups} skillGroups={skillGroups} feedback={feedback} />;
       break;
     case "about": {
       const [about, githubStats, github, packages] = await Promise.all([loadPreviewContent("about"), getGitHubStats(), getGitHubShowcase(), getPackagesShowcase()]);
-      view = <AboutPageView content={about} home={home} githubStats={githubStats} github={github} packages={packages} projects={projects} experience={experience} serviceGroups={serviceGroups} skillGroups={skillGroups} />;
+      view = <AboutPageView content={about} home={home} githubStats={githubStats} github={github} packages={packages} projects={projects} experience={experience} serviceGroups={serviceGroups} skillGroups={skillGroups} feedback={feedback} />;
       break;
     }
     case "works":
-      view = <WorksPageView content={await loadPreviewContent("works")} projects={projects} finalCta={finalCta} skillGroups={skillGroups} />;
+      view = <WorksPageView content={await loadPreviewContent("works")} projects={projects} finalCta={finalCta} skillGroups={skillGroups} feedback={feedback} />;
       break;
     case "updates": {
       const posts = (await getRecentPosts(50)).map((post) => ({

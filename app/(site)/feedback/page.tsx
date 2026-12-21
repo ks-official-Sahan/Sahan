@@ -1,18 +1,21 @@
 import FeedbackCard from "@/components/feedback/FeedbackCard";
 import FeedbackForm from "@/components/feedback/FeedbackForm";
+import FinalCta from "@/components/home/FinalCta";
 import { HomeContainer, stagger } from "@/components/home/HomeSection";
 import { PageMetadata } from "@/config/site";
+import { getPageContent } from "@/lib/cms/loaders";
 import { getServices } from "@/lib/collections";
 import { getApprovedFeedback } from "@/lib/feedback/public";
 import { pageMetadata } from "@/lib/metadata";
 import type { Metadata } from "next";
+import Link from "next/link";
 
 export const metadata: Metadata = pageMetadata("/feedback", PageMetadata.feedback);
 
 // Plain readable text only: no Review/AggregateRating markup, which search
 // engines ignore (or penalise) for reviews a business shows about itself.
 export default async function FeedbackPage() {
-  const [items, services] = await Promise.all([getApprovedFeedback(), getServices()]);
+  const [items, services, home] = await Promise.all([getApprovedFeedback(), getServices(), getPageContent("home")]);
 
   return (
     <div className="w-full overflow-clip font-medium">
@@ -31,9 +34,17 @@ export default async function FeedbackPage() {
                 <p style={stagger(1)} className="hero-rise max-w-[52ch] text-[length:clamp(1.05rem,0.9rem+0.5vw,1.3rem)] leading-relaxed opacity-70">
                   What clients and collaborators say about working together, in their own words.
                 </p>
-                <a href="#share" style={stagger(2)} className="hero-rise btn btn-quiet btn-sm">
-                  Share your feedback
-                </a>
+                <div style={stagger(2)} className="hero-rise flex flex-wrap gap-3">
+                  <a href="#share" className="btn btn-quiet btn-sm">
+                    Share your feedback
+                  </a>
+                  <Link href="/works" className="btn btn-quiet btn-sm">
+                    See the work
+                  </Link>
+                  <Link href="/about" className="btn btn-quiet btn-sm">
+                    About me
+                  </Link>
+                </div>
               </div>
             </HomeContainer>
           </div>
@@ -63,7 +74,9 @@ export default async function FeedbackPage() {
           <FeedbackForm services={(services ?? []).map((group) => ({ id: String(group.id), name: group.name }))} />
         </HomeContainer>
       </section>
-      <div className="pb-[clamp(4rem,8vw,7rem)]" />
+      <div className="pt-[clamp(4rem,8vw,7rem)]">
+        <FinalCta content={home.finalCta} channels={home.channels} />
+      </div>
     </div>
   );
 }
