@@ -18,7 +18,7 @@ interface ContactPageViewProps {
 
 const ContactPageView = ({ content, home }: ContactPageViewProps) => {
   return (
-    <div className="w-full overflow-hidden font-medium">
+    <div className="w-full overflow-clip font-medium">
       <section aria-labelledby="contact-title" className="w-full">
         <>
           <div className="flex pb-[clamp(2.5rem,5vw,4rem)] pt-[clamp(6.5rem,12vw,9rem)]">

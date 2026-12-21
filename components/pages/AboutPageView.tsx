@@ -35,7 +35,7 @@ interface AboutPageViewProps {
 // Story order: who -> proof -> the person behind it -> what I do -> what I
 // use -> where I have done it -> what I am building now -> how to reach me.
 const AboutPageView = ({ content, home, githubStats, github, packages, projects, experience, serviceGroups, skillGroups }: AboutPageViewProps) => (
-  <div className="w-full overflow-hidden font-medium">
+  <div className="w-full overflow-clip font-medium">
     <AboutHero content={content} channels={home.channels} />
     <HomeContainer className="mt-10">
       <ProofStrip content={home.proof} projects={projects} />

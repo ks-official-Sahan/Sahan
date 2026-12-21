@@ -53,7 +53,7 @@ export default function SiteShell({
         {/* Vercel's scripts are served only on Vercel (elsewhere they 404 and log
             console errors), and load only after the visitor allows analytics. */}
         <ConsentGate vercel={Boolean(process.env.VERCEL)} />
-        <main className="site-page flex flex-col min-h-screen w-full overflow-x-hidden">
+        <main className="site-page flex flex-col min-h-screen w-full overflow-x-clip">
           <div id="main-content" className="flex-1">
             {children}
           </div>

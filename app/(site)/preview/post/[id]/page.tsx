@@ -51,7 +51,7 @@ export default async function PostPreviewPage({
   if (!post) notFound();
 
   return (
-    <div className="w-full overflow-hidden font-medium">
+    <div className="w-full overflow-clip font-medium">
       <PostArticle
         post={post}
         related={[]}

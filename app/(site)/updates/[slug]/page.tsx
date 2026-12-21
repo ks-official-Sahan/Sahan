@@ -157,7 +157,7 @@ export default async function UpdatePostPage({ params }: { params: Promise<{ slu
   const related = relatedPosts(post, posts);
 
   return (
-    <div className="w-full overflow-hidden font-medium">
+    <div className="w-full overflow-clip font-medium">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(postJsonLd(post, origin)) }} />
       <PostArticle post={post} related={related} />
 

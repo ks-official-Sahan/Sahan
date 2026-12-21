@@ -16,7 +16,7 @@ export default function LegalPage({
   children: React.ReactNode;
 }) {
   return (
-    <article aria-labelledby={id} className="w-full overflow-hidden font-medium">
+    <article aria-labelledby={id} className="w-full overflow-clip font-medium">
       <>
         <div className="flex pb-[clamp(2rem,4vw,3rem)] pt-[clamp(6.5rem,12vw,9rem)]">
           <HomeContainer className="max-w-[760px] xl:max-w-[760px] s1920:max-w-[760px]">
