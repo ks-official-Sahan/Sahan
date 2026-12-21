@@ -15,6 +15,7 @@ Summary = PR branch name (text after the last `/`), not a reviewed description. 
 
 | Date | Merge hash | PR | Summary (branch) |
 | --- | --- | --- | --- |
+| 2026-12-21 | (next) | feat(home): larger hero portrait at every size; headline cap 4.5rem to hold the main button above the fold |
 | 2026-12-21 | 0e726ea | fix(site): page wrappers clip instead of hide overflow, so sticky rails stay in view |
 | 2026-12-21 | 76541dd | feat(updates): post page reading progress, active section in contents, author mark, related grid; one focus ring on cards |
 | 2026-12-21 | 68bb4f8 | fix(blog): excerpts keep word breaks between blocks and cut at a word boundary on every source |

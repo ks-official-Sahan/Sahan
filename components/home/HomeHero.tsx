@@ -27,13 +27,13 @@ const HomeHero = ({ content: hero, proof }: HomeHeroProps) => (
       <div className="flex flex-col items-start gap-6 pb-[clamp(3rem,6vw,5rem)] pt-4 short:gap-4 flat:w-[58%] flat:gap-3 flat:pb-8 flat:pt-24 lg:pointer-events-auto lg:min-h-[min(100svh,62rem)] lg:w-[54%] lg:justify-center lg:pb-16 lg:pt-36">
         {/* Who is speaking, before the claim: face, name and availability. */}
         <div style={stagger(0)} className="hero-rise flex items-center gap-4">
-          <span data-hero-portrait className="portrait-ground relative block h-[72px] w-[60px] shrink-0 overflow-hidden rounded-2xl short:h-14 short:w-12 flat:h-14 flat:w-12 lg:h-[120px] lg:w-[100px] lg:rounded-3xl">
+          <span data-hero-portrait className="portrait-ground relative block h-[108px] w-[90px] shrink-0 overflow-hidden rounded-3xl short:h-14 short:w-12 short:rounded-2xl flat:h-14 flat:w-12 flat:rounded-2xl lg:h-[152px] lg:w-[126px] [@media(min-width:1280px)_and_(min-height:820px)]:h-[188px] [@media(min-width:1280px)_and_(min-height:820px)]:w-[156px] [@media(min-width:1280px)_and_(min-height:820px)]:rounded-[28px]">
             <Image
               src="/me/sahan-close-up.webp"
               alt={`Portrait of ${Site.authorFullName}`}
               fill
               preload
-              sizes="(min-width: 1024px) 100px, 60px"
+              sizes="(min-width: 1280px) 156px, (min-width: 1024px) 126px, 90px"
               className="object-cover [object-position:50%_18%]"
             />
           </span>
@@ -49,7 +49,7 @@ const HomeHero = ({ content: hero, proof }: HomeHeroProps) => (
         <h1
           id="hero-title"
           style={stagger(1)}
-          className="hero-rise text-balance text-[length:clamp(2.125rem,1rem+4.6vw,5rem)] font-[650] leading-[0.98] tracking-[-0.04em] flat:text-[1.75rem]"
+          className="hero-rise text-balance text-[length:clamp(2.125rem,1rem+4.6vw,4.5rem)] font-[650] leading-[0.98] tracking-[-0.04em] flat:text-[1.75rem]"
         >
           {hero.title}
         </h1>
