@@ -93,7 +93,7 @@ export default function PostArticle({ post, related, banner }: { post: BlogPostV
           <div className="mt-6 flex items-center gap-3 text-sm text-secondaryT">
             {author === SiteMetadata.author || author === Site.author ? (
               // eslint-disable-next-line @next/next/no-img-element -- 3 KB local mark, no optimizer round trip
-              <img src="/me/sahan-mark.webp" alt="" width={40} height={40} className="size-10 rounded-full object-cover" />
+              <img src="/me/sahan-mark.webp" alt="" width={40} height={40} className="portrait-ground size-10 rounded-full object-cover" />
             ) : null}
             <p>
               <span className="block font-semibold text-foreground">{author}</span>

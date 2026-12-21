@@ -37,8 +37,6 @@ const PortraitViewer = () => {
       setLoaded(true);
       setSide(0);
       dialog.current?.showModal();
-      // The card is a pointer shortcut hidden from assistive tech; start on the switch.
-      dialog.current?.querySelector<HTMLElement>("[aria-pressed]")?.focus();
     };
     window.addEventListener(OPEN_EVENT, open);
     return () => window.removeEventListener(OPEN_EVENT, open);
@@ -75,10 +73,8 @@ const PortraitViewer = () => {
       <div className="flex flex-col items-center gap-5">
         <div className="pv-stage" onPointerMove={lean} onPointerLeave={level}>
           <div ref={tilt} className="pv-tilt">
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-hidden="true"
+            {/* A pointer shortcut only: keyboards and screen readers use the switch below. */}
+            <div
               data-side={side}
               onClick={() => setSide(1 - side)}
               className="pv-flip relative block aspect-[3/4] w-[min(86vw,calc((100dvh-9rem)*0.75),30rem)] cursor-pointer"
@@ -90,7 +86,7 @@ const PortraitViewer = () => {
                   ) : null}
                 </span>
               ))}
-            </button>
+            </div>
           </div>
         </div>
         <div className="flex items-center gap-2">
