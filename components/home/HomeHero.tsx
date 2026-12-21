@@ -2,6 +2,7 @@ import Icon from "@/components/icons/Icon";
 import HeroAssembly from "@/components/home/HeroAssembly";
 import { HomeContainer, stagger } from "@/components/home/HomeSection";
 import type { PageContent } from "@/lib/cms/registry";
+import { PortraitTrigger } from "@/components/site/PortraitViewer";
 import { Site } from "@/config/site";
 import Image from "next/image";
 import Link from "next/link";
@@ -27,7 +28,7 @@ const HomeHero = ({ content: hero, proof }: HomeHeroProps) => (
       <div className="flex flex-col items-start gap-6 pb-[clamp(3rem,6vw,5rem)] pt-4 short:gap-4 flat:w-[58%] flat:gap-3 flat:pb-8 flat:pt-24 lg:pointer-events-auto lg:min-h-[min(100svh,62rem)] lg:w-[54%] lg:justify-center lg:pb-16 lg:pt-36">
         {/* Who is speaking, before the claim: face, name and availability. */}
         <div style={stagger(0)} className="hero-rise flex items-center gap-4">
-          <span data-hero-portrait className="portrait-ground relative block h-[108px] w-[90px] shrink-0 overflow-hidden rounded-3xl short:h-14 short:w-12 short:rounded-2xl flat:h-14 flat:w-12 flat:rounded-2xl lg:h-[152px] lg:w-[126px] [@media(min-width:1280px)_and_(min-height:820px)]:h-[188px] [@media(min-width:1280px)_and_(min-height:820px)]:w-[156px] [@media(min-width:1280px)_and_(min-height:820px)]:rounded-[28px]">
+          <PortraitTrigger data-hero-portrait className="press cursor-zoom-in portrait-ground relative block h-[108px] w-[90px] shrink-0 overflow-hidden rounded-3xl short:h-14 short:w-12 short:rounded-2xl flat:h-14 flat:w-12 flat:rounded-2xl lg:h-[152px] lg:w-[126px] [@media(min-width:1280px)_and_(min-height:820px)]:h-[188px] [@media(min-width:1280px)_and_(min-height:820px)]:w-[156px] [@media(min-width:1280px)_and_(min-height:820px)]:rounded-[28px]">
             <Image
               src="/me/sahan-close-up.webp"
               alt={`Portrait of ${Site.authorFullName}`}
@@ -36,7 +37,7 @@ const HomeHero = ({ content: hero, proof }: HomeHeroProps) => (
               sizes="(min-width: 1280px) 156px, (min-width: 1024px) 126px, 90px"
               className="object-cover [object-position:50%_18%]"
             />
-          </span>
+          </PortraitTrigger>
           <span className="flex flex-col gap-1.5">
             <span className="text-[17px] font-semibold leading-tight lg:text-xl">{Site.authorFullName}</span>
             <span className="inline-flex items-center gap-2.5 text-sm font-medium text-secondaryT">

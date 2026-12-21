@@ -1600,9 +1600,12 @@ body {
     width 300ms var(--ease-out),
     margin-right 300ms var(--ease-out),
     opacity 200ms var(--ease-out),
-    transform 300ms var(--ease-out);
+    transform 300ms var(--ease-out),
+    visibility 300ms;
 }
 html:has([data-hero-portrait]) .nav-avatar:not([data-docked]) {
+  /* Hidden as well as collapsed, so it cannot be focused or clicked. */
+  visibility: hidden;
   width: 0;
   margin-right: 0;
   opacity: 0;
@@ -1718,5 +1721,58 @@ html:has([data-hero-portrait]) .nav-avatar:not([data-docked]) {
 @keyframes read-progress {
   to {
     transform: scaleX(1);
+  }
+}
+
+/* Portrait viewer: one card, a photo on each face. The stage gives depth, the
+   tilt layer leans toward a mouse, the flip layer turns the card over. */
+.pv {
+  overscroll-behavior: contain;
+}
+.pv-stage {
+  perspective: 1200px;
+}
+.pv-tilt {
+  transform-style: preserve-3d;
+  transform: rotateX(var(--pv-rx, 0deg)) rotateY(var(--pv-ry, 0deg));
+  transition: transform 220ms var(--ease-out);
+}
+.pv-flip {
+  transform-style: preserve-3d;
+  transition: transform 650ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pv-flip[data-side="1"] {
+  transform: rotateY(180deg);
+}
+.pv-face {
+  backface-visibility: hidden;
+  box-shadow: 0 40px 80px -30px rgb(0 0 0 / 0.7);
+}
+.pv-face + .pv-face {
+  transform: rotateY(180deg);
+}
+.pv[open] .pv-stage {
+  animation: pv-in 420ms var(--ease-out) both;
+}
+@keyframes pv-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9) rotateY(-24deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* No turn and no lean: the two photos swap in place. */
+  .pv[open] .pv-stage {
+    animation: none;
+  }
+  .pv-tilt,
+  .pv-flip,
+  .pv-flip[data-side="1"],
+  .pv-face + .pv-face {
+    transform: none;
+    transition: none;
+  }
+  .pv-face:not([data-active]) {
+    visibility: hidden;
   }
 }

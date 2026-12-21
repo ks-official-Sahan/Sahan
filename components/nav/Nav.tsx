@@ -1,8 +1,8 @@
 "use client";
 
+import { PortraitTrigger } from "@/components/site/PortraitViewer";
 import React from "react";
 import ThemeSwitch from "../theme/theme-switch";
-import Image from "next/image";
 import Link from "next/link";
 import Icon from "@/components/icons/Icon";
 import { SiteNavigations } from "@/config/nav";
@@ -26,10 +26,12 @@ const NavBar = ({ title, currentPath, opened, toggle }: NavBarProps) => {
 
   return (
     <nav className="dark pointer-events-auto mx-auto flex h-14 w-full max-w-[26rem] items-center gap-1 rounded-full bg-[#16171a] pl-5 [html.dark_&]:bg-[#26272b] pr-1.5 text-[#e7e7e3] shadow-[inset_0_1px_0_rgb(255_255_255/0.1),0_14px_30px_-14px_rgb(0_0_0/0.5)] lg:w-fit lg:max-w-none">
+      {/* Outside the home link: a button cannot sit inside a link. */}
+      <PortraitTrigger data-docked={docked ? "" : undefined} className="nav-avatar press flex h-11 shrink-0 cursor-zoom-in items-center overflow-hidden rounded-full">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a 192 px face crop; the loader's smallest size is the whole 384 px frame */}
+        <img src="/me/sahan-mark.webp" alt="" width={32} height={32} className="portrait-ground size-8 rounded-full" />
+      </PortraitTrigger>
       <Link href="/" className="mr-1 inline-flex min-h-11 items-center text-[15px] font-bold uppercase tracking-[0.04em] lg:mr-3">
-        <span data-docked={docked ? "" : undefined} className="nav-avatar portrait-ground relative block h-8 shrink-0 overflow-hidden rounded-full">
-          <Image src="/me/sahan-close-up.webp" alt="" fill sizes="32px" className="object-cover [object-position:50%_18%]" />
-        </span>
         {title}
       </Link>
 

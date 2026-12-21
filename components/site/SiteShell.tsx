@@ -2,6 +2,7 @@
 import FloatingAudioSwitch from "@/components/common/FloatingAudioSwitch";
 import SiteBackdrop from "@/components/site/SiteBackdrop";
 import SitePalette from "@/components/site/SitePalette";
+import PortraitViewer from "@/components/site/PortraitViewer";
 import ConsentGate from "@/components/site/consent/ConsentGate";
 import Footer from "@/components/foo/Footer";
 import Navigation from "@/components/nav/Navigation";
@@ -50,6 +51,7 @@ export default function SiteShell({
         <Navigation />
         <FloatingAudioSwitch />
         <SitePalette />
+        <PortraitViewer />
         {/* Vercel's scripts are served only on Vercel (elsewhere they 404 and log
             console errors), and load only after the visitor allows analytics. */}
         <ConsentGate vercel={Boolean(process.env.VERCEL)} />
