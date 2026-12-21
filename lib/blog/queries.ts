@@ -6,7 +6,7 @@ import { isValidPostSlug, TAGS } from "@/lib/cache/tags";
 import { repos } from "@/lib/data";
 import { extractText, sanitizeRich } from "@/lib/cms/rich-text";
 import { log } from "@/lib/log";
-import { EXCERPT_CHARS } from "@/lib/blog/excerpt";
+import { autoExcerptOf } from "@/lib/blog/excerpt";
 import { isIndexableArticle } from "@/lib/seo/copy";
 import { isDue, visibleAhead } from "@/lib/blog/visibility";
 import { UpdatesContent } from "@/contents/updates";
@@ -86,7 +86,7 @@ export function defaultPosts(): BlogPostView[] {
       id: post.id,
       slug,
       title: post.title,
-      excerpt: post.content.slice(0, EXCERPT_CHARS),
+      excerpt: autoExcerptOf(post.content),
       contentHtml: html,
       contentText: post.content,
       topic: post.topic,

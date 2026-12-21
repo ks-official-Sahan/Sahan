@@ -132,6 +132,8 @@ export function sanitizeRich(html: string): string {
 
 /** Plain text extracted from sanitized HTML, for search and read-time. */
 export function extractText(html: string): string {
-  const text = sanitizeHtml(html, { allowedTags: [], allowedAttributes: {} });
+  // A block end or line break is a word break: without the space, "<p>one</p><p>two</p>" reads "onetwo".
+  const spaced = html.replace(/<(?:\/(?:p|div|li|h[1-6]|blockquote|pre|tr|td|th|figcaption)|br\s*\/?)>/gi, "$& ");
+  const text = sanitizeHtml(spaced, { allowedTags: [], allowedAttributes: {} });
   return text.replace(/\s+/g, " ").trim();
 }

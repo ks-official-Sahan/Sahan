@@ -51,7 +51,7 @@ export async function seedBlog(client: SeedClient): Promise<SeedBlogResult> {
     return {
       slug,
       title: post.title,
-      excerpt: post.content.slice(0, 200),
+      excerpt: autoExcerptOf(post.content),
       content: contentHtml,
       contentHtml,
       contentText,

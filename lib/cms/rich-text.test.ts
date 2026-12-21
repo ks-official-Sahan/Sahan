@@ -93,6 +93,7 @@ test("re-sanitizing an already-sanitized value is idempotent", () => {
 
 test("extractText strips all tags and collapses whitespace", () => {
   assert.equal(extractText("<p>Hello   <strong>World</strong></p>\n<p>Again</p>"), "Hello World Again");
+  assert.equal(extractText("<p>One.</p><p>Two<br>three</p><ul><li>a</li><li>b</li></ul>"), "One. Two three a b");
 });
 
 // ─── Structured-article tags (work item 1) ─────────────────────────────
