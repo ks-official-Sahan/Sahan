@@ -97,5 +97,6 @@
       "./providers/capture": { "types": "./dist/providers/capture.d.ts", "import": "./dist/providers/capture.js" },
       "./package.json": "./package.json"
     }
-  }
+  },
+  "homepage": "https://sahansachintha.vercel.app"
 }
