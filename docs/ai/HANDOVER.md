@@ -21,10 +21,12 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 - `config/site.ts` `Identity` is the one source for aliases, location (Tangalle, near Matara), profiles and client developer pages. Person JSON-LD, llms.txt and `/humans.txt` read it.
 - Works page titles: "<Project> developer case study".
 - Off-site to-do list and Search Console findings: `docs/seo-visibility-plan.md`.
+- Second pass (2026-12-21): footer shows `Identity.knownAs` and the full legal name as visible text on every page; LinkedIn and npm in footer "Elsewhere"; home title "Sahan Sachintha (Sahan Sac) | ..."; description and `Site.location` name Tangalle; dead `.com` domains removed from `sameAs`; d.valoremrealestate.ae and valorem-ae.vercel.app added to `developerPages`.
+- SEO work reached master in `9e94e4c` (2026-12-21); live canonicals, sitemap and `/humans.txt` not re-checked after deploy.
 
 ## Branch and production state (as of 2026-12-21)
 
-- Production: `master` at `dc44134` (redesign shell, home hero, live preview switch and footer, pushed by fast-forward from the redesign branch on owner request, no PR).
+- Production: `master` at `9e94e4c` (fast-forwarded from `feat/site-redesign-1` on owner request, 2026-12-21, no PR). Adds the feedback sections and layouts, the SEO identity work and canonical host switch, the 8-repo About GitHub list and the accent contrast fix. Deploy not verified after push.
 - Production now also has the card surfaces and footer contact list (`dc44134`, pushed 2026-12-21).
 - Production `master` is at `1b4e1cf` (audio switch, updates pages, overflow clip). Not on production yet: the larger hero portrait (`c4864e6`) and the portrait viewer (`bb0369f`, `fb3fadd`) on `feat/site-redesign-1`. The viewer is CSS 3D in a native dialog, not WebGL; not checked in WebKit. Stored post excerpts keep their old text until each post is saved again.
 - 2026-12-21 `0047d14` (not on production): `FeedbackSection` now renders on home, works and about, before the Final CTA. Below `HOME_FEEDBACK_MIN` (3) Featured it shows a "Write feedback" invite to `/feedback#share` instead of hiding. `/feedback` links to `/works` and `/about` and ends with `FinalCta`. Checked by typecheck and dev-server render only; no e2e run. Not added to project detail pages: Feedback has no project link.
