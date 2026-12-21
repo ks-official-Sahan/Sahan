@@ -19,7 +19,7 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 - Production: `master` at `dc44134` (redesign shell, home hero, live preview switch and footer, pushed by fast-forward from the redesign branch on owner request, no PR).
 - Production now also has the card surfaces and footer contact list (`dc44134`, pushed 2026-12-21).
-- Not on production yet: `0311504` (audio switch) and `ed69dc3` (updates list and post page) on `feat/site-redesign-1`. Owner has not asked for this push.
+- Not on production yet: `0311504` (audio switch), `ed69dc3`, `68bb4f8`, `76541dd` (updates list and post page) and `0e726ea` (overflow clip on page wrappers and `<main>`) on `feat/site-redesign-1`. Stored post excerpts keep their old text until each post is saved again. Owner has not asked for this push.
 - Current branch: `feat/site-redesign-1` (public site redesign: shell and home in progress; works, about, contact, updates not started). No e2e run on this branch yet.
 - Uncommitted work (owner has not approved commit): fixes for CodeRabbit review of PR #128:
   - chat visitor cookie name `sahan_chat_vid` on cookies page

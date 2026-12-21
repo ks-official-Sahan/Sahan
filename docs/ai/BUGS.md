@@ -90,6 +90,7 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 | 2026-10-21 | 279cf20 | db | (see commit) | only migrate databases whose DATABASE_URL is set | not checked |
 | 2026-10-16 | 28ab650 | email | (see commit) | enforce webhook body size limit while streaming | not checked |
 | 2026-12-20 | 29c7069 | works | next page frozen and scroll-locked after a link inside the work detail sheet | the sheet closes before its in-app links navigate | no |
+| 2026-12-21 | 0e726ea | public pages | Sticky elements (post contents rail, home Why and FAQ asides, updates filter) scrolled away: `overflow-x-hidden` on `<main>` and `overflow-hidden` on page wrappers made scroll containers. | Both now use `overflow: clip`, which clips without a scroll container. | yes |
 
 ## Template for new entries
 

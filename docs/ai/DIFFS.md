@@ -15,6 +15,9 @@ Summary = PR branch name (text after the last `/`), not a reviewed description. 
 
 | Date | Merge hash | PR | Summary (branch) |
 | --- | --- | --- | --- |
+| 2026-12-21 | 0e726ea | fix(site): page wrappers clip instead of hide overflow, so sticky rails stay in view |
+| 2026-12-21 | 76541dd | feat(updates): post page reading progress, active section in contents, author mark, related grid; one focus ring on cards |
+| 2026-12-21 | 68bb4f8 | fix(blog): excerpts keep word breaks between blocks and cut at a word boundary on every source |
 | 2026-12-21 | ed69dc3 | feat(updates): whole-card links, capped tag filter, side contents rail and related cards on posts |
 | 2026-12-21 | 0311504 | feat(site): audio switch as one neutral pill, accent only while playing |
 | 2026-12-21 | 62f936a | fix(site): card links answer a press while hovered |
