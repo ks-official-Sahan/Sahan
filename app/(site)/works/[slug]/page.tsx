@@ -38,7 +38,8 @@ export async function generateMetadata({
   const project = await projectBySlug(slug);
   if (!project) return {};
   const metadata = pageMetadata(`/works/${project.slug}`, {
-    title: `${project.title}: ${project.tagline}`,
+    // "<Project> developer" is how clients and their visitors search for who built a site.
+    title: `${project.title} developer case study`,
     description: project.description,
   });
   if (isIndexableProject(project.status)) return metadata;
@@ -53,6 +54,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   if (!project) notFound();
 
   const url = `${origin}/works/${project.slug}`;
+  const live = previewLink(project);
   const employer = project.organization ? teamOf(project) : "";
   const building = project.status === "upcoming" || project.status === "unpublished";
   const roleLine = employer ? `${project.role} at ${employer}` : project.role;
@@ -68,6 +70,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
       inLanguage: "en",
       keywords: project.tech?.length ? project.tech.join(", ") : undefined,
       image: project.image ? `${origin}${project.image.src}` : undefined,
+      sameAs: live?.url,
       author: {
         "@type": "Person",
         "@id": SiteMetadata.personId,
@@ -91,7 +94,6 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   ];
 
   const next = projects.length > 1 ? projects[(index + 1) % projects.length] : undefined;
-  const live = previewLink(project);
   const facts: Array<[string, React.ReactNode]> = [
     ["Role", project.role],
     ["Team", project.organizationUrl ? <a href={project.organizationUrl} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">{teamOf(project)}<span className="sr-only"> (opens in a new tab)</span></a> : teamOf(project)],

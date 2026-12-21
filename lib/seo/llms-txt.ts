@@ -7,7 +7,7 @@ import { getPageContent } from "@/lib/cms/loaders";
 import { Projects } from "@/contents/projects";
 import { Experience } from "@/contents/experience";
 import { MySkills } from "@/contents/skills";
-import { Site, SiteMetadata } from "@/config/site";
+import { Identity, Site, SiteMetadata } from "@/config/site";
 import type { AuthUser } from "@/lib/auth/dal";
 import { isIndexableArticle, isIndexableProject } from "@/lib/seo/copy";
 import { siteUrl } from "@/lib/site-url";
@@ -88,12 +88,20 @@ export async function generateLlmsTxt(): Promise<string> {
     link(origin, "/cv", "CV", "printable résumé: experience, skills, projects, and GitHub"),
     "",
     "## Author",
-    `${SiteMetadata.author} — ${Site.myRole} at ${Site.org}, based in ${Site.location}.`,
+    `${SiteMetadata.author} — ${Site.myRole} at ${Site.org}, from ${Identity.locationLine}. Available for remote work.`,
+    `Full name: ${Identity.fullLegalName}. Also known as: ${Identity.aliases.join(", ")}.`,
+    `Education: BEng (Hons) Software Engineering, ${Identity.education.name} (via ${Identity.education.via}).`,
     about.bento.cardDescription,
     ...(keySkills.length > 0 ? [`Key skills: ${keySkills.join(", ")}.`] : []),
     externalLink(`mailto:${Site.email}`, "Email", Site.email),
     externalLink(Site.gitHubUrl, "GitHub", Site.gitHubUser),
     externalLink(Site.orgUrl, Site.org, "current organization"),
+    "",
+    "## Profiles",
+    ...Identity.profiles.map((url) => externalLink(url, new URL(url).hostname.replace(/^www\./, ""))),
+    "",
+    "## Developer pages on client sites",
+    ...Identity.developerPages.map((url) => externalLink(url, new URL(url).hostname.replace(/^www\./, ""), "built by Sahan Sachintha")),
     "",
     "## Hire me",
     "Available for freelance projects: websites, web apps, mobile apps and business systems, from first sketch to production.",

@@ -15,6 +15,13 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 - `docs/ai/*`: CONSTRAINTS, ARCHITECTURE, DECISIONS, FLOW, MENTAL-MODEL, CHECKLIST, BUGS, ROADMAP, ROLLBACK, DEPENDENCIES, DIFFS, ENV.template, MODELS, HANDOVER. Index in AGENTS.md.
 - `docs/admin.md` (operator guide, rotation), `docs/backups.md`, `docs/legal.md`, `docs/plan/admin-cms-adr.md`, `docs/plan/admin-cms-security-review.md`.
 
+## SEO and identity (2026-12-21)
+
+- Canonical host is `sahansac.vercel.app` until July 2027; the Person `@id` stays on sahansachintha.com.
+- `config/site.ts` `Identity` is the one source for aliases, location (Tangalle, near Matara), profiles and client developer pages. Person JSON-LD, llms.txt and `/humans.txt` read it.
+- Works page titles: "<Project> developer case study".
+- Off-site to-do list and Search Console findings: `docs/seo-visibility-plan.md`. Uncommitted.
+
 ## Branch and production state (as of 2026-12-21)
 
 - Production: `master` at `dc44134` (redesign shell, home hero, live preview switch and footer, pushed by fast-forward from the redesign branch on owner request, no PR).

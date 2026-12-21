@@ -39,6 +39,74 @@ export const SiteMetadata = {
   legalName: "Sahan Sachintha",
 };
 
+/**
+ * Who the site is about, for search engines and AI assistants: every name the
+ * owner goes by, one home location, and the profiles that are his. Feeds the
+ * Person JSON-LD, llms.txt and humans.txt, so all three always agree.
+ * Several other people share the name "Sahan Sachintha"; the location, GitHub
+ * and npm handles are what tell this one apart.
+ */
+export const Identity = {
+  givenName: "Sahan",
+  additionalName: "Sachintha",
+  familyName: "Subasinghe Arachchi",
+  fullLegalName: "Subasinghe Arachchige Sahan Sachintha",
+  aliases: [
+    "Sahan Sac",
+    "Sahan Subasinghe",
+    "Sahan Sub",
+    "S A Sahan",
+    "S A S Sachintha",
+    "KS Official Sahan",
+    "King Sahan",
+    "Sahan Sachintha Subasinghe",
+    "Sahan Sachintha Subasin Arachchi",
+    "Sahan Sachintha Subasinghe Arachchi",
+    "Subasinghe Arachchige Sahan Sachintha",
+    "ks-official-sahan",
+    "sahan-sac",
+  ],
+  /** One home town everywhere. Matara is the nearest city, so profiles listing Matara are the same person. */
+  locality: "Tangalle",
+  region: "Southern Province",
+  country: "LK",
+  nearby: "Matara",
+  locationLine: "Tangalle (near Matara), Southern Province, Sri Lanka; also works from Colombo",
+  /** Same degree as the CV page (app/(site)/cv/page.tsx). */
+  education: { name: "IIC University", via: "Java Institute" },
+  /** Profiles that are the owner's own account: schema.org sameAs. */
+  profiles: [
+    "https://github.com/ks-official-sahan",
+    "https://www.linkedin.com/in/sahan-sachintha",
+    "https://x.com/SahanSubasingha",
+    "https://www.npmjs.com/~ks-official-sahan",
+    "https://www.npmjs.com/org/sahan-sac",
+    "https://www.facebook.com/sahan.sachintha.52",
+    "https://www.instagram.com/sahan.subasinghe",
+    "https://www.youtube.com/@Sahan.Motion",
+    "https://www.youtube.com/channel/UCIw1SBswhS65lMz0a6eM95A",
+    "https://www.tiktok.com/@sahan.sn",
+    "https://www.skool.com/@sahan-sachintha-3378",
+    "https://www.skool.com/@sahan-sachintha-5401",
+    "https://sahansachintha.com",
+    "https://sahansac.com",
+    "https://sahansac.vercel.app",
+    "https://sahansachintha.vercel.app",
+  ],
+  /** Developer pages on client sites he built: pages about him, not his accounts (schema.org subjectOf). */
+  developerPages: [
+    "https://lakeviewtangalle.com/developer",
+    "https://lakeviewtangalle.com/developer/cv",
+    "https://www.evision-it.com/en/developer",
+    "https://valoremrealestate.ae/developer",
+    "https://valorempropertyfinder.com/developer",
+    "https://questside.ae/developer",
+    "https://distresspropertiesindubai.com/developer",
+    "https://greenroamer.vercel.app/developer",
+    "https://ppa-rcc.vercel.app/developer",
+  ],
+} as const;
+
 export const PageMetadata = {
   about: {
     title: "Full-stack engineer in Sri Lanka",
