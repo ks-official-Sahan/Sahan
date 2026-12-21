@@ -25,7 +25,7 @@ Canonical host until July 2027: `https://sahansachintha.vercel.app` (switched fr
 
 ## Second pass (2026-12-21, later)
 
-Found on the live site: production still runs master, which is 62 commits behind this branch. Canonicals, `robots.txt` `Sitemap:` and the sitemap index all still say `sahansac.vercel.app`, and `/humans.txt` answers 404. Nothing in the first pass is live yet. Search Console's "Alternate page with proper canonical tag" (5) on sahansachintha.vercel.app is that old canonical.
+Found on the live site (master 9e94e4c): `/humans.txt` and the first pass are live, but canonicals, `robots.txt` `Sitemap:` and the sitemap index still say `sahansac.vercel.app`. The code defaults to sahansachintha.vercel.app, so the Vercel `SITE_URLS` variable must list sahansac first (it goes in front of the defaults). Search Console's "Alternate page with proper canonical tag" (5) on sahansachintha.vercel.app is that canonical.
 
 Changed:
 
@@ -37,7 +37,7 @@ Changed:
 
 After deploy, in order:
 
-1. Merge to master and deploy. Then check `https://sahansachintha.vercel.app/robots.txt` ends with `Sitemap: https://sahansachintha.vercel.app/sitemap.xml`. If it still says sahansac, the Vercel `SITE_URLS` variable lists sahansac first: reorder it.
+1. In Vercel, reorder `SITE_URLS` so `https://sahansachintha.vercel.app` is first, and redeploy. Then check `https://sahansachintha.vercel.app/robots.txt` ends with `Sitemap: https://sahansachintha.vercel.app/sitemap.xml` (the active host is cached up to 5 minutes).
 2. In Vercel, Settings, Domains: set sahansac.vercel.app to redirect (308) to sahansachintha.vercel.app. A redirect merges the two hosts' signals; a canonical alone is a hint Google may ignore, and two live copies split links and indexing. Keep both Search Console properties.
 3. Search Console on sahansachintha.vercel.app: resubmit the sitemap, then URL Inspection, Request indexing for `/`, `/about`, `/works`, `/cv` and each works page. Bing: submit the sitemap, and send the same URLs through IndexNow.
 4. d.valoremrealestate.ae/developer still links sahansac.vercel.app in two places: change to sahansachintha.vercel.app.
