@@ -15,6 +15,8 @@ Summary = PR branch name (text after the last `/`), not a reviewed description. 
 
 | Date | Merge hash | PR | Summary (branch) |
 | --- | --- | --- | --- |
+| 2026-12-21 | ed69dc3 | feat(updates): whole-card links, capped tag filter, side contents rail and related cards on posts |
+| 2026-12-21 | 0311504 | feat(site): audio switch as one neutral pill, accent only while playing |
 | 2026-12-21 | 62f936a | fix(site): card links answer a press while hovered |
 | 2026-12-21 | 51cb48d | feat(site): filled card surfaces for works, experience, GitHub and npm; footer contact list with phone and location |
 | 2026-12-21 | 3d63c83 | feat(site): footer with email row, copy action, back to top and wider link targets |
