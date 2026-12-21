@@ -105,7 +105,7 @@ const UpdatesExplorer = ({ content, posts: initialPosts, nextCursor: initialCurs
           {/* FILTERS: chips scroll sideways on phones, stick on laptops */}
           <aside
             aria-label="Filter updates"
-            className="flex flex-col gap-6 lg:sticky lg:top-28 lg:self-start"
+            className="flex flex-col gap-6 lg:self-start"
           >
             <div>
               <label htmlFor="updates-search" className="sr-only">

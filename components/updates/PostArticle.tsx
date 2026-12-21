@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cloudinaryImageUrl, cloudinarySrcSet } from "@sahan-sac/media-kit/delivery";
 
 import { HomeContainer } from "@/components/home/HomeSection";
-import { SiteMetadata } from "@/config/site";
+import { Site, SiteMetadata } from "@/config/site";
 import type { BlogPostSummary, BlogPostView } from "@/lib/blog/queries";
 import { extractToc, renderPostContent } from "@/lib/blog/render";
 
@@ -91,7 +91,7 @@ export default function PostArticle({ post, related, banner }: { post: BlogPostV
           </h1>
 
           <div className="mt-6 flex items-center gap-3 text-sm text-secondaryT">
-            {!post.authorName || SiteMetadata.author.startsWith(post.authorName) ? (
+            {author === SiteMetadata.author || author === Site.author ? (
               // eslint-disable-next-line @next/next/no-img-element -- 3 KB local mark, no optimizer round trip
               <img src="/me/sahan-mark.webp" alt="" width={40} height={40} className="size-10 rounded-full object-cover" />
             ) : null}
