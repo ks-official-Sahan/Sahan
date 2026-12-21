@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "components/foo/Footer.tsx"
+        ],
+        "createdAt": "2026-12-21T11:37:39.937Z",
+        "reason": "Claude triage: aria-hidden decorative footer wordmark fading out (commit aa2f55a), not a heading or metric; predates this session"
+      }
+    ]
+  }
+}

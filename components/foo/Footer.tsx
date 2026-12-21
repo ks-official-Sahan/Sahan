@@ -14,6 +14,7 @@ const SITE_LINKS = [
   { href: "/about", label: "About" },
   { href: "/works", label: "Works" },
   { href: "/updates", label: "Updates" },
+  { href: "/feedback", label: "Feedback" },
   { href: "/contact", label: "Contact" },
 ] as const;
 

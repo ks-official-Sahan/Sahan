@@ -10,7 +10,8 @@ const GITHUB = "https://github.com/";
 const REPO_NAME = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export const SHOWCASE_REPOS = 6;
+// 8 = four rows of two, about the height of the languages and activity cards beside them.
+export const SHOWCASE_REPOS = 8;
 export const SHOWCASE_EVENTS = 6;
 export const SHOWCASE_LANGUAGES = 5;
 
