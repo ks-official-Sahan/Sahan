@@ -22,7 +22,7 @@ import { siteUrl } from "@/lib/site-url";
 // the preferred domain has no DNS yet. Relative metadata URLs inherit it.
 export async function generateMetadata(): Promise<Metadata> {
   const origin = await siteUrl();
-  const title = documentTitle(`${SiteMetadata.title} | ${Site.myRole}`);
+  const title = documentTitle(`${SiteMetadata.title} (Sahan Sac) | ${Site.myRole}`);
   const description = metaDescription(SiteMetadata.description);
   return {
   metadataBase: new URL(origin),

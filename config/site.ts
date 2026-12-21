@@ -12,7 +12,7 @@ export const Site = {
   email: "ks.official.sahan@gmail.com",
   phone: PHONE,
   phoneDisplay: "+94 76-870-1148",
-  location: "Sri Lanka - Available for Remote Work",
+  location: "Tangalle, Sri Lanka · Available for remote work",
   org: "Datalake Creative",
   orgUrl: "https://datalakecreative.com",
   myRole: "Full-Stack Software Engineer",
@@ -28,7 +28,7 @@ export const Site = {
 export const SiteMetadata = {
   title: "Sahan Sachintha",
   description:
-    "Sahan Sachintha is a full-stack software engineer at Datalake Creative, taking freelance Next.js, React and mobile app projects remotely from Sri Lanka.",
+    "Sahan Sachintha (Sahan Sac) is a full-stack software engineer from Tangalle, Sri Lanka, at Datalake Creative, building Next.js, React and mobile apps.",
   author: "Sahan Sachintha",
   siteUrl: "https://sahansachintha.com",
   /** Schema.org Person @id shared by this site and every client site's Developer Profile. A fixed identifier, not a link: it stays on .com even while the domain is down. */
@@ -66,6 +66,8 @@ export const Identity = {
     "ks-official-sahan",
     "sahan-sac",
   ],
+  /** The names shown in visible page text (footer), so name searches match words on the page, not only JSON-LD. */
+  knownAs: ["Sahan Sac", "Sahan Subasinghe", "King Sahan"],
   /** One home town everywhere. Matara is the nearest city, so profiles listing Matara are the same person. */
   locality: "Tangalle",
   region: "Southern Province",
@@ -88,8 +90,7 @@ export const Identity = {
     "https://www.tiktok.com/@sahan.sn",
     "https://www.skool.com/@sahan-sachintha-3378",
     "https://www.skool.com/@sahan-sachintha-5401",
-    "https://sahansachintha.com",
-    "https://sahansac.com",
+    // sahansachintha.com and sahansac.com stay out until they resolve again: a sameAs that does not answer is a dead link to crawlers.
     "https://sahansachintha.vercel.app",
     "https://sahansac.vercel.app",
   ],
@@ -99,6 +100,8 @@ export const Identity = {
     "https://lakeviewtangalle.com/developer/cv",
     "https://www.evision-it.com/en/developer",
     "https://valoremrealestate.ae/developer",
+    "https://d.valoremrealestate.ae/developer",
+    "https://valorem-ae.vercel.app/developer",
     "https://valorempropertyfinder.com/developer",
     "https://questside.ae/developer",
     "https://distresspropertiesindubai.com/developer",

@@ -8,6 +8,7 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 - Chat conversation rows link to `/admin/chatbot/conversations/[sessionId]` (`components/admin/chatbot/ConversationsClient.tsx`). No page exists at that route: `app/admin/(panel)/chatbot/conversations/` has only `page.tsx` and `skeleton.tsx`. Result: 404.
 - At width 640px and up, the open cookie banner covers the footer Legal links.
+- Production (master) is 62 commits behind feat/site-redesign-1: live canonicals and sitemap still on sahansac.vercel.app, `/humans.txt` 404. Fixed by merging; see `docs/seo-visibility-plan.md`, "Second pass".
 
 ## Ledger
 

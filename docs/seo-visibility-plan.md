@@ -23,6 +23,25 @@ Canonical host until July 2027: `https://sahansachintha.vercel.app` (switched fr
 - New `/humans.txt` (it answered 404).
 - Works page titles are now "<Project> developer case study | Sahan Sachintha" (were cut mid-phrase, e.g. "Valorem: Dubai real estate brokerage with"). Matches "valorem website developer", "green roamer developer" and similar searches. CreativeWork JSON-LD gets `sameAs` the live client site when it has one.
 
+## Second pass (2026-12-21, later)
+
+Found on the live site: production still runs master, which is 62 commits behind this branch. Canonicals, `robots.txt` `Sitemap:` and the sitemap index all still say `sahansac.vercel.app`, and `/humans.txt` answers 404. Nothing in the first pass is live yet. Search Console's "Alternate page with proper canonical tag" (5) on sahansachintha.vercel.app is that old canonical.
+
+Changed:
+
+- Footer, every page: "Also known as Sahan Sac, Sahan Subasinghe, King Sahan · Subasinghe Arachchige Sahan Sachintha" as visible text. Google matches name queries on page text; JSON-LD `alternateName` alone did not make "Sahan Subasinghe" return the site.
+- Footer "Elsewhere" adds LinkedIn and npm (visible links to own profiles).
+- Home title "Sahan Sachintha (Sahan Sac) | Full-Stack Software Engineer" (58 characters). Description and `Site.location` (footer, contact, CV, chatbot) name Tangalle.
+- `sameAs` drops sahansachintha.com and sahansac.com: they do not resolve. Add them back when the domains return.
+- `developerPages` adds d.valoremrealestate.ae/developer and valorem-ae.vercel.app/developer (both answer 200).
+
+After deploy, in order:
+
+1. Merge to master and deploy. Then check `https://sahansachintha.vercel.app/robots.txt` ends with `Sitemap: https://sahansachintha.vercel.app/sitemap.xml`. If it still says sahansac, the Vercel `SITE_URLS` variable lists sahansac first: reorder it.
+2. In Vercel, Settings, Domains: set sahansac.vercel.app to redirect (308) to sahansachintha.vercel.app. A redirect merges the two hosts' signals; a canonical alone is a hint Google may ignore, and two live copies split links and indexing. Keep both Search Console properties.
+3. Search Console on sahansachintha.vercel.app: resubmit the sitemap, then URL Inspection, Request indexing for `/`, `/about`, `/works`, `/cv` and each works page. Bing: submit the sitemap, and send the same URLs through IndexNow.
+4. d.valoremrealestate.ae/developer still links sahansac.vercel.app in two places: change to sahansachintha.vercel.app.
+
 ## Off-site work (owner, in priority order)
 
 These move rankings and AI answers more than any further on-page change. Each one is a link or fact that points at the same person.

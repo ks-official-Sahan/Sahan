@@ -6,7 +6,7 @@ import { homeContainer } from "@/components/home/HomeSection";
 import Icon from "@/components/icons/Icon";
 import { BackToTop, CopyEmailButton } from "@/components/foo/FooterActions";
 import CookieSettingsButton from "@/components/site/consent/CookieSettingsButton";
-import { Site } from "@/config/site";
+import { Identity, Site } from "@/config/site";
 import { cn } from "@/lib/utils";
 
 const SITE_LINKS = [
@@ -20,6 +20,8 @@ const SITE_LINKS = [
 
 const ELSEWHERE = [
   { href: Site.gitHubUrl, label: "GitHub" },
+  { href: "https://www.linkedin.com/in/sahan-sachintha", label: "LinkedIn" },
+  { href: "https://www.npmjs.com/org/sahan-sac", label: "npm" },
   { href: Site.whatsAppUrl, label: "WhatsApp" },
   { href: Site.telegramUrl, label: "Telegram" },
 ] as const;
@@ -55,6 +57,10 @@ const Footer = () => (
             <p className="flex flex-col gap-1">
               <span className="text-[17px] font-semibold leading-tight">{Site.authorFullName}</span>
               <span className="text-sm text-secondaryT">{Site.myRole}</span>
+              {/* Visible on every page so name searches ("Sahan Sac", "Sahan Subasinghe") match page text, not only JSON-LD. */}
+              <span className="text-xs text-secondaryT">
+                Also known as {Identity.knownAs.join(", ")} · {Identity.fullLegalName}
+              </span>
             </p>
           </div>
 
