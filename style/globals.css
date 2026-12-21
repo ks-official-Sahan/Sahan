@@ -1645,10 +1645,15 @@ html:has([data-hero-portrait]) .nav-avatar:not([data-docked]) {
       0 0 0 1px rgb(255 255 255 / 0.2),
       0 0 36px -12px rgb(255 255 255 / 0.12);
   }
+  /* After :hover: on a pointer, a press always happens while hovering. */
+  a.surface:active {
+    transform: scale(0.98);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .surface,
-  a.surface:hover {
+  a.surface:hover,
+  a.surface:active {
     transform: none;
     transition: none;
   }
