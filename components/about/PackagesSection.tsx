@@ -37,11 +37,11 @@ export default function PackagesSection({ data, content }: { data: PackagesShowc
             <a
               href={pkg.url}
               {...external}
-              className="press group flex h-full flex-col gap-2 rounded-xl border border-bBORDERFADE p-4 transition-colors hover:border-current/30 focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="press surface group flex h-full flex-col gap-2 rounded-2xl bg-bCARD p-5 focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <span className="flex items-center justify-between gap-3">
                 <span className="min-w-0 break-words font-mono text-sm font-semibold">{pkg.name}</span>
-                <Icon name="arrow-up-right" className="size-4 shrink-0 opacity-50 transition-opacity group-hover:opacity-100" />
+                <Icon name="arrow-up-right" className="size-4 shrink-0 opacity-50 transition-[opacity,transform] duration-200 ease-out group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none" />
               </span>
               {pkg.description && <span className="line-clamp-3 text-sm leading-snug opacity-70">{pkg.description}</span>}
               <span className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs tabular-nums opacity-60">

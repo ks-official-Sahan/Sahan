@@ -51,19 +51,19 @@ export default function GitHubSection({ data, content }: { data: GitHubShowcase;
         }
       />
 
-      <dl className="mt-10 flex flex-wrap gap-x-14 gap-y-6 border-y border-bBORDERFADE py-6">
+      <dl className="surface mt-10 flex flex-wrap gap-x-14 gap-y-6 rounded-2xl bg-bCARD p-6">
         {stats.map((stat) => (
           <Stat key={stat.label} {...stat} />
         ))}
       </dl>
 
       {data.calendar && (
-        <div className="mt-8">
+        <div className="surface mt-3 rounded-2xl bg-bCARD p-6">
           <ContributionCalendar calendar={data.calendar} label={content.contributionsLabel} />
         </div>
       )}
 
-      <div className="mt-12 grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-16">
+      <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-8">
         {data.repos.length > 0 && (
           <div>
             <h3 className="text-xs uppercase tracking-[0.12em] opacity-60">{content.reposTitle}</h3>
@@ -73,11 +73,11 @@ export default function GitHubSection({ data, content }: { data: GitHubShowcase;
                   <a
                     href={repo.url}
                     {...external}
-                    className="press group flex h-full flex-col gap-2 rounded-xl border border-bBORDERFADE p-4 transition-colors hover:border-current/30 focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className="press surface group flex h-full flex-col gap-2 rounded-2xl bg-bCARD p-5 focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
                     <span className="flex items-center justify-between gap-3">
                       <span className="truncate font-semibold">{repo.name}</span>
-                      <Icon name="arrow-up-right" className="size-4 shrink-0 opacity-50 transition-opacity group-hover:opacity-100" />
+                      <Icon name="arrow-up-right" className="size-4 shrink-0 opacity-50 transition-[opacity,transform] duration-200 ease-out group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none" />
                     </span>
                     {repo.description && <span className="line-clamp-2 text-sm leading-snug opacity-70">{repo.description}</span>}
                     <span className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs tabular-nums opacity-60">
@@ -93,9 +93,9 @@ export default function GitHubSection({ data, content }: { data: GitHubShowcase;
           </div>
         )}
 
-        <div className="flex flex-col gap-12">
+        <div className="flex flex-col gap-3 lg:mt-8">
           {data.languages.length > 0 && (
-            <div>
+            <div className="surface rounded-2xl bg-bCARD p-6">
               <h3 className="text-xs uppercase tracking-[0.12em] opacity-60">{content.languagesTitle}</h3>
               <div className="mt-4 flex h-2 overflow-hidden rounded-full" aria-hidden="true">
                 {data.languages.map((language, index) => (
@@ -117,7 +117,7 @@ export default function GitHubSection({ data, content }: { data: GitHubShowcase;
           )}
 
           {data.activity.length > 0 && (
-            <div>
+            <div className="surface rounded-2xl bg-bCARD p-6">
               <h3 className="text-xs uppercase tracking-[0.12em] opacity-60">{content.activityTitle}</h3>
               <ol className="mt-4 flex flex-col gap-3 border-l border-bBORDERFADE pl-4 text-sm">
                 {data.activity.map((item) => (

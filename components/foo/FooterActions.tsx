@@ -32,14 +32,17 @@ export const CopyEmailButton = () => {
 
   return (
     <>
-      {/* Fixed width, so the label change never moves the row. */}
-      <button type="button" onClick={copy} className="btn btn-quiet w-[8.5rem] shrink-0">
-        <Icon name={copied ? "checked" : "copy"} className="size-[18px]" />
-        {copied ? "Copied" : "Copy"}
-        <span className="sr-only"> email address</span>
+      {/* The mark changes in place; the word beside it confirms what happened. */}
+      <button
+        type="button"
+        onClick={copy}
+        className="press inline-flex size-11 shrink-0 items-center justify-center rounded-full text-secondaryT transition-colors duration-200 hover:bg-foreground/[0.08] hover:text-foreground"
+      >
+        <Icon name={copied ? "checked" : "copy"} className="size-4" />
+        <span className="sr-only">Copy email address</span>
       </button>
-      <span role="status" className="sr-only">
-        {copied ? "Email address copied" : ""}
+      <span role="status" className="text-xs text-secondaryT">
+        {copied ? "Copied" : ""}
       </span>
     </>
   );

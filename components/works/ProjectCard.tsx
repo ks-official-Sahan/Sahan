@@ -72,7 +72,7 @@ const ProjectCard = ({ project, variant = "default", priority = false }: Project
       <article
       id={project.slug}
       className={cn(
-        "lift group flex h-full flex-col overflow-hidden rounded-[20px] border border-bBORDERFADE bg-bCARD",
+        "surface lift group flex h-full flex-col overflow-hidden rounded-[20px] bg-bCARD",
         featured && "lg:flex-row"
       )}
     >

@@ -14,7 +14,7 @@ interface ExperienceSectionProps {
 const chip =
   "rounded-full border border-bBORDERFADE bg-bCHIP px-2.5 py-0.5 text-xs";
 
-// A plain ledger: period on the left, the work on the right. Read top to
+// One card per role: period on the left, the work on the right. Read top to
 // bottom it is the career; nothing here is scroll-jacked or animated by JS.
 const ExperienceSection = ({ content, entries }: ExperienceSectionProps) => {
   const typeLabels: Record<string, string> = {
@@ -33,11 +33,11 @@ const ExperienceSection = ({ content, entries }: ExperienceSectionProps) => {
       description={content.experience.description}
     />
 
-    <ol className="mt-10 divide-y divide-bBORDERFADE border-y border-bBORDERFADE">
+    <ol className="mt-10 flex flex-col gap-3">
       {entries.map((entry) => (
         <li
           key={`${entry.company}-${entry.period}`}
-          className="reveal grid grid-cols-1 gap-3 py-8 lg:grid-cols-[200px_1fr] lg:gap-10"
+          className="reveal surface grid grid-cols-1 gap-3 rounded-2xl bg-bCARD p-6 lg:grid-cols-[200px_1fr] lg:gap-10 lg:p-8"
         >
           <div className="text-sm font-semibold tabular-nums opacity-70 lg:text-base">
             {entry.period}
