@@ -2,7 +2,7 @@
 
 Purpose: give a new chat session the state it needs in one read. Update at the end of each session.
 
-Last updated: 2026-12-20
+Last updated: 2026-12-21
 
 ## What this repo is
 
@@ -20,6 +20,8 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 - Production: `master` at `dc44134` (redesign shell, home hero, live preview switch and footer, pushed by fast-forward from the redesign branch on owner request, no PR).
 - Production now also has the card surfaces and footer contact list (`dc44134`, pushed 2026-12-21).
 - Production `master` is at `1b4e1cf` (audio switch, updates pages, overflow clip). Not on production yet: the larger hero portrait (`c4864e6`) and the portrait viewer (`bb0369f`, `fb3fadd`) on `feat/site-redesign-1`. The viewer is CSS 3D in a native dialog, not WebGL; not checked in WebKit. Stored post excerpts keep their old text until each post is saved again.
+- 2026-12-21 `0047d14` (not on production): `FeedbackSection` now renders on home, works and about, before the Final CTA. Below `HOME_FEEDBACK_MIN` (3) Featured it shows a "Write feedback" invite to `/feedback#share` instead of hiding. `/feedback` links to `/works` and `/about` and ends with `FinalCta`. Checked by typecheck and dev-server render only; no e2e run. Not added to project detail pages: Feedback has no project link.
+- Uncommitted on this branch, not from the feedback session (owner's or another session's): `app/(site)/works/[slug]/page.tsx`, `components/seo/JsonLd.tsx`, `config/site.ts`, `lib/seo/llms-txt.ts`, new `app/humans.txt/`. Check `git diff` before committing them.
 - Current branch: `feat/site-redesign-1` (public site redesign: shell and home in progress; works, about, contact, updates not started). No e2e run on this branch yet.
 - Uncommitted work (owner has not approved commit): fixes for CodeRabbit review of PR #128:
   - chat visitor cookie name `sahan_chat_vid` on cookies page

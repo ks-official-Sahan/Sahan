@@ -1,6 +1,6 @@
 # Audit trail: merged PRs and recent commits on master.
 
-Last updated: 2026-12-20
+Last updated: 2026-12-21
 
 Source of truth: git. This table is a snapshot generated from `git log`. Regenerate with:
 
@@ -15,6 +15,7 @@ Summary = PR branch name (text after the last `/`), not a reviewed description. 
 
 | Date | Merge hash | PR | Summary (branch) |
 | --- | --- | --- | --- |
+| 2026-12-21 | 0047d14 | feat(site): feedback section on home, works and about with a write invite when none are Featured; feedback page links to works, about and the closing contact section |
 | 2026-12-21 | bb0369f | feat(site): portrait viewer (`components/site/PortraitViewer.tsx`): native dialog, two-sided CSS 3D card, opened by the hero and nav portraits; `sahan-mark.webp` recut at 192 px and used in the nav |
 | 2026-12-21 | c4864e6 | feat(home): larger hero portrait at every size; headline cap 4.5rem to hold the main button above the fold |
 | 2026-12-21 | 0e726ea | fix(site): page wrappers clip instead of hide overflow, so sticky rails stay in view |

@@ -1,6 +1,6 @@
 # Bug ledger: hallucinations, edge-case regressions, fixes.
 
-Last updated: 2026-12-20
+Last updated: 2026-12-21
 
 Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" column (yes / no / not checked). Hashes must exist in `git log`; write "uncommitted" otherwise.
 
@@ -13,6 +13,7 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-21 | 0047d14 | home, feedback | Home feedback section returned null below 3 Featured, so the path to write feedback was hidden; `/feedback` had no internal links beyond its own `#share` anchor | Section shows a write invite when empty and also renders on works and about; `/feedback` links to works, about and ends with `FinalCta` | no |
 | session (date not in git) | not in git log | admin/monitoring | "New product" form opened inline, leaving a gap in the layout | Moved to a side Sheet | not checked |
 | session (date not in git) | not in git log | e2e/api-clients | Touch-target check failed: 16px checkboxes on /admin/api-clients | Raised to 24px | not checked |
 | 2026-12-20 | 6563521 | home hero | labels 3 and 4 drifted over the headline on tablets after d4a7ce9 | reset the inline top offset once on resize | no |
