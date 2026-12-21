@@ -90,8 +90,8 @@ describe("avatar", () => {
 describe("homeFeedback", () => {
   const item = (id: string, featured: boolean): PublicFeedback => ({ id, name: id, roleLine: null, message: "m", rating: null, avatarUrl: null, featured, createdAt: "2026-01-01T00:00:00.000Z", serviceName: null });
 
-  it("hides below three Featured", () => {
-    assert.deepEqual(homeFeedback([item("a", true), item("b", true), item("c", false)]), []);
+  it("keeps only Featured, even one", () => {
+    assert.deepEqual(homeFeedback([item("a", false), item("b", true), item("c", false)]).map((row) => row.id), ["b"]);
   });
   it("keeps order and caps at six", () => {
     const all = ["1", "2", "3", "4", "5", "6", "7"].map((id) => item(id, true));

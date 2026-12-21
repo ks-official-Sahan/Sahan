@@ -44,7 +44,7 @@ const TeamsMarquee = ({ content: teams, experience }: TeamsMarqueeProps) => {
             {names.map((name) => (
               <span
                 key={name}
-                className="whitespace-nowrap text-xl font-semibold opacity-60 transition-opacity duration-200 hover:opacity-100"
+                className="whitespace-nowrap text-xl font-semibold opacity-75 transition-opacity duration-200 hover:opacity-100"
               >
                 {name}
               </span>

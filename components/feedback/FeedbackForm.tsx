@@ -174,7 +174,7 @@ const FeedbackForm = ({ services }: FeedbackFormProps) => {
     <form ref={formRef} noValidate onSubmit={submit} aria-busy={submitting} className="flex flex-col gap-5 rounded-[20px] border border-bBORDERFADE bg-bCARD p-6 s640:p-8">
       <div>
         <h2 className="text-xl font-semibold">Share your feedback</h2>
-        <p className="mt-2 text-sm leading-relaxed opacity-70">Worked with me? A few honest lines help others decide. It&apos;s reviewed before it appears, and your email is never shown.</p>
+        <p className="mt-2 text-sm leading-relaxed opacity-70">Worked with me? A few honest lines help others decide.</p>
       </div>
 
       <div className="grid grid-cols-1 gap-5 s640:grid-cols-2">

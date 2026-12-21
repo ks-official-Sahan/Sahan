@@ -12,9 +12,8 @@ import { log } from "@/lib/log";
 
 /** The most the /feedback page lists. */
 export const FEEDBACK_PAGE_LIMIT = 200;
-/** The home section shows up to this many Featured, and hides below the minimum. */
+/** The home, works and about sections show up to this many Featured. */
 export const HOME_FEEDBACK_MAX = 6;
-export const HOME_FEEDBACK_MIN = 3;
 
 const readApproved = cached(() => repos.feedback.listPublic(FEEDBACK_PAGE_LIMIT), ["feedback", "public"], { tags: [TAGS.feedback] });
 
@@ -31,8 +30,7 @@ export async function getApprovedFeedback(): Promise<PublicFeedback[]> {
   }
 }
 
-/** The home section's Featured Feedback, or none when fewer than the minimum are Featured. */
+/** Featured Feedback for the home, works and about sections; with none, the section invites the first entry. */
 export function homeFeedback(all: PublicFeedback[]): PublicFeedback[] {
-  const featured = all.filter((item) => item.featured).slice(0, HOME_FEEDBACK_MAX);
-  return featured.length >= HOME_FEEDBACK_MIN ? featured : [];
+  return all.filter((item) => item.featured).slice(0, HOME_FEEDBACK_MAX);
 }

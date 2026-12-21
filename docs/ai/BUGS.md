@@ -13,6 +13,8 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-21 | this commit | feedback | With 1 or 2 entries the grids left a lone card in a 3-column row; home hid the section below 3 Featured | `FeedbackGrid` fills the row with a write invite below 3; no minimum | no |
+| 2026-12-21 | this commit | works, about, home | axe color-contrast: accent text on `bg-bICON_FADE` chips (works platform filter, about service tabs) was 4.33:1; teams marquee at `opacity-60` was 4.41:1 | `--b-icon` light value `#b8260f` to `#ad230e` (4.76:1 on the fade, 5.65:1 on the page); marquee `opacity-75` | no |
 | 2026-12-21 | 0047d14 | home, feedback | Home feedback section returned null below 3 Featured, so the path to write feedback was hidden; `/feedback` had no internal links beyond its own `#share` anchor | Section shows a write invite when empty and also renders on works and about; `/feedback` links to works, about and ends with `FinalCta` | no |
 | session (date not in git) | not in git log | admin/monitoring | "New product" form opened inline, leaving a gap in the layout | Moved to a side Sheet | not checked |
 | session (date not in git) | not in git log | e2e/api-clients | Touch-target check failed: 16px checkboxes on /admin/api-clients | Raised to 24px | not checked |

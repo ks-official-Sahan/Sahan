@@ -523,9 +523,10 @@ public until a Developer or Super admin approves it.
   Approving emails the writer that it is live. Rejecting sends nothing.
   Only Developers and Super admins hold `feedback:approve`; it cannot be
   granted to other roles. Managers can view the list but not moderate.
-- **Featured:** only Approved Feedback can be Featured. The home page shows
-  up to 6 Featured in the order set in the "Featured order" panel, and hides
-  the section when fewer than 3 are Featured. `/feedback` shows Featured
+- **Featured:** only Approved Feedback can be Featured. The home, works and
+  about pages show up to 6 Featured in the order set in the "Featured order"
+  panel. With one or two, an invitation to write fills the rest of the row;
+  with none, the section shows only the invitation. `/feedback` shows Featured
   first, then the rest newest first.
 - **Edits:** the message is never editable. You can fix the role line and
   remove or replace the photo.

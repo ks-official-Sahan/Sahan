@@ -70,7 +70,7 @@
     /* The one loud colour: fills only (button, the part in focus). Ink text on it is 5:1. */
     --b-chip-selected: #ff3b1f;
     /* Accent as text or icon: darkened to 4.6:1 on the ground and on chips. */
-    --b-icon: #b8260f;
+    --b-icon: #ad230e;
     --b-icon-fade: #ff3b1f24;
     --ink: #16171a;
     --accent-rgb: 255 59 31;

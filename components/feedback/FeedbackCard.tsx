@@ -29,11 +29,17 @@ export const Rating = ({ value }: { value: number }) => (
   </p>
 );
 
-// Plain text only: a writer's words are never rendered as HTML.
-const FeedbackCard = ({ item, className }: { item: PublicFeedback; className?: string }) => (
-  <figure className={cn("flex h-full flex-col gap-5 rounded-[20px] border border-bBORDERFADE bg-bCARD p-6 s640:p-7", className)}>
+// Plain text only: a writer's words are never rendered as HTML. `large` is the
+// single-entry layout, where one quote carries the whole section.
+const FeedbackCard = ({ item, className, large = false }: { item: PublicFeedback; className?: string; large?: boolean }) => (
+  <figure className={cn("relative flex h-full flex-col gap-5 rounded-[20px] border border-bBORDERFADE bg-bCARD p-6 s640:p-7", large && "s640:gap-6 lg:p-9", className)}>
+    {large && (
+      <span aria-hidden="true" className="pointer-events-none absolute right-6 top-2 select-none font-serif text-[7rem] leading-none text-bICON opacity-15 s640:right-8">
+        &ldquo;
+      </span>
+    )}
     {item.rating ? <Rating value={item.rating} /> : null}
-    <blockquote className="flex-1 whitespace-pre-line text-pretty text-[15px] leading-relaxed s640:text-base">
+    <blockquote className={cn("flex-1 whitespace-pre-line text-pretty text-[15px] leading-relaxed s640:text-base", large && "text-[length:clamp(1.05rem,0.95rem+0.5vw,1.35rem)] s640:text-[length:clamp(1.05rem,0.95rem+0.5vw,1.35rem)]")}>
       <p>{item.message}</p>
     </blockquote>
     <figcaption className="flex items-center gap-3 border-t border-bBORDERFADE pt-5">
