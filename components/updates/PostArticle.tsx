@@ -31,22 +31,40 @@ export default function PostArticle({ post, related, banner }: { post: BlogPostV
   // chart SVGs and table scroll regions (lib/blog/render.ts).
   const bodyHtml = renderPostContent(post.contentHtml);
   const toc = extractToc(bodyHtml);
+  // One list, shown twice: a closed disclosure in the column on small screens,
+  // a sticky rail beside it on wide ones. Only one is displayed at a time.
+  const tocList =
+    toc.length >= 3 ? (
+      <ol className="space-y-0.5">
+        {toc.map((item) => (
+          <li key={item.id} className={item.level === 3 ? "pl-4" : undefined}>
+            <a
+              href={`#${item.id}`}
+              className={`flex min-h-9 items-center py-1 leading-snug hover:text-bICON hover:underline ${item.level === 3 ? "text-secondaryT" : ""}`}
+            >
+              {item.text}
+            </a>
+          </li>
+        ))}
+      </ol>
+    ) : null;
 
   return (
     <article aria-labelledby="post-title" className="w-full pb-16 pt-[clamp(6.5rem,12vw,9rem)]">
       <HomeContainer>
-        <div className="mx-auto max-w-[72ch]">
+        <div className="mx-auto max-w-[72ch] s1280:grid s1280:max-w-[70rem] s1280:grid-cols-[minmax(0,72ch)_16rem] s1280:justify-between s1280:gap-12">
+        <div className="min-w-0">
           {banner}
-          <nav aria-label="Breadcrumb" className="text-sm opacity-70">
+          <nav aria-label="Breadcrumb" className="text-sm text-secondaryT">
             <ol className="flex flex-wrap items-center gap-1.5">
               <li>
-                <Link href="/" className="hover:underline">
+                <Link href="/" className="inline-flex min-h-11 items-center hover:text-foreground hover:underline">
                   Home
                 </Link>
               </li>
               <li aria-hidden="true">/</li>
               <li>
-                <Link href="/updates" className="hover:underline">
+                <Link href="/updates" className="inline-flex min-h-11 items-center hover:text-foreground hover:underline">
                   Updates
                 </Link>
               </li>
@@ -57,7 +75,7 @@ export default function PostArticle({ post, related, banner }: { post: BlogPostV
             <span className="rounded-full bg-bICON_FADE px-3 py-1 text-xs font-semibold text-bICON">
               {post.topic}
             </span>
-            <span className="opacity-70">{post.readMinutes} min read</span>
+            <span className="text-secondaryT">{post.readMinutes} min read</span>
           </div>
 
           <h1
@@ -67,7 +85,7 @@ export default function PostArticle({ post, related, banner }: { post: BlogPostV
             {post.title}
           </h1>
 
-          <p className="mt-4 text-sm opacity-70">
+          <p className="mt-4 text-sm text-secondaryT">
             By <span className="font-semibold">{author}</span>
             {post.publishedAt ? (
               <>
@@ -102,21 +120,16 @@ export default function PostArticle({ post, related, banner }: { post: BlogPostV
             />
           ) : null}
 
-          {toc.length >= 3 ? (
-            <nav aria-labelledby="toc-title" className="mt-8 rounded-[20px] border border-bBORDERFADE bg-bCARD p-5 text-sm">
-              <p id="toc-title" className="text-xs font-semibold uppercase tracking-[0.08em] opacity-70">
+          {tocList ? (
+            <details className="surface mt-8 rounded-[20px] bg-bCARD text-sm s1280:hidden">
+              <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-5 font-semibold">
                 On this page
-              </p>
-              <ol className="mt-3 space-y-1.5">
-                {toc.map((item) => (
-                  <li key={item.id} className={item.level === 3 ? "pl-4 opacity-80" : undefined}>
-                    <a href={`#${item.id}`} className="hover:text-bICON hover:underline">
-                      {item.text}
-                    </a>
-                  </li>
-                ))}
-              </ol>
-            </nav>
+                <span className="text-xs font-medium tabular-nums text-secondaryT">{toc.length} sections</span>
+              </summary>
+              <nav aria-label="On this page" className="px-5 pb-4">
+                {tocList}
+              </nav>
+            </details>
           ) : null}
 
           <div
@@ -138,22 +151,36 @@ export default function PostArticle({ post, related, banner }: { post: BlogPostV
           ) : null}
 
           {related.length > 0 ? (
-            <section aria-labelledby="related-title" className="mt-14 border-t border-bBORDERFADE pt-8">
-              <h2 id="related-title" className="text-lg font-semibold">
+            <section aria-labelledby="related-title" className="mt-16">
+              <h2 id="related-title" className="text-xl font-semibold">
                 Related updates
               </h2>
-              <ul className="mt-4 space-y-4">
+              <ul className="mt-5 flex flex-col gap-3">
                 {related.map((item) => (
                   <li key={item.slug}>
-                    <Link href={`/updates/${item.slug}`} className="group block">
+                    <Link href={`/updates/${item.slug}`} className="press surface group block rounded-2xl bg-bCARD p-5">
                       <span className="font-semibold group-hover:underline">{item.title}</span>
-                      <span className="mt-1 block text-sm opacity-70">{item.excerpt}</span>
+                      <span className="mt-1.5 line-clamp-2 block text-sm leading-relaxed text-secondaryT">{item.excerpt}</span>
                     </Link>
                   </li>
                 ))}
               </ul>
             </section>
           ) : null}
+          <p className="mt-12">
+            <Link href="/updates" className="btn btn-quiet btn-sm">
+              All updates
+            </Link>
+          </p>
+        </div>
+        {tocList ? (
+          <aside className="hidden s1280:block">
+            <nav aria-label="On this page" className="no-scrollbar sticky top-28 max-h-[calc(100dvh-13rem)] overflow-y-auto text-sm">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.08em] text-secondaryT">On this page</p>
+              {tocList}
+            </nav>
+          </aside>
+        ) : null}
         </div>
       </HomeContainer>
     </article>

@@ -10,7 +10,9 @@ import React, { useMemo, useState } from "react";
 const chip =
   "press min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors";
 const on = "border-transparent bg-bICON_FADE text-bICON";
-const off = "border-bBORDERFADE bg-bCHIP opacity-80 hover:opacity-100";
+const off = "border-bBORDERFADE bg-bCHIP text-secondaryT hover:text-foreground";
+// Hick's law: the filter shows the few tags that matter until asked for the rest.
+const TAG_CAP = 8;
 
 export interface UpdatesListPost {
   id: string;
@@ -51,6 +53,9 @@ const UpdatesExplorer = ({ content, posts: initialPosts, nextCursor: initialCurs
   const [topic, setTopic] = useState<string | null>(null);
   const [tag, setTag] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [allTags, setAllTags] = useState(false);
+  // A selected tag is never hidden by the cap.
+  const shownTags = allTags || (tag && tags.findIndex((item) => item.name === tag) >= TAG_CAP) ? tags : tags.slice(0, TAG_CAP);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -155,7 +160,7 @@ const UpdatesExplorer = ({ content, posts: initialPosts, nextCursor: initialCurs
             <div className="flex flex-col gap-3">
               <h2 className="text-sm font-semibold">{content.filters.tagsTitle}</h2>
               <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 s640:-mx-8 s640:px-8 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
-                {tags.map((item) => (
+                {shownTags.map((item) => (
                   <button
                     key={item.name}
                     type="button"
@@ -166,6 +171,16 @@ const UpdatesExplorer = ({ content, posts: initialPosts, nextCursor: initialCurs
                     #{item.name}
                   </button>
                 ))}
+                {tags.length > TAG_CAP && (
+                  <button
+                    type="button"
+                    aria-expanded={allTags}
+                    onClick={() => setAllTags(!allTags)}
+                    className="press min-h-11 shrink-0 whitespace-nowrap rounded-full px-3 text-sm font-semibold text-bICON hover:underline"
+                  >
+                    {allTags ? "Show fewer tags" : `Show all ${tags.length} tags`}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -186,8 +201,9 @@ const UpdatesExplorer = ({ content, posts: initialPosts, nextCursor: initialCurs
             <p aria-live="polite" className="sr-only">
               Showing {visible.length} {visible.length === 1 ? "update" : "updates"}
             </p>
-            <p className="mb-4 text-sm text-muted-foreground">
-              Showing {posts.length} recent updates{nextCursor ? "; load older updates to browse further back." : "."}
+            <p className="mb-4 text-sm tabular-nums text-secondaryT">
+              {filtered ? `${visible.length} of ${posts.length} updates match` : `${posts.length} ${posts.length === 1 ? "update" : "updates"}`}
+              {nextCursor ? ". Load older updates to browse further back." : "."}
             </p>
 
             {visible.length > 0 ? (
@@ -210,7 +226,7 @@ const UpdatesExplorer = ({ content, posts: initialPosts, nextCursor: initialCurs
                 ))}
               </ol>
             ) : (
-              <div className="flex flex-col items-start gap-4 rounded-[20px] border border-bBORDERFADE bg-bCARD p-8">
+              <div className="surface flex flex-col items-start gap-4 rounded-[20px] bg-bCARD p-8">
                 <p className="text-base opacity-80">
                   No updates match those filters.
                 </p>

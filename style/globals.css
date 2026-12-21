@@ -712,7 +712,7 @@ body:has(dialog[open]) {
     border-radius: 6px;
     background: var(--b-chip);
     padding: 0.15em 0.4em;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
     font-size: 0.875em;
   }
   .post-content pre {
@@ -786,7 +786,6 @@ body:has(dialog[open]) {
   .post-content aside[data-callout] {
     --callout: hsl(var(--color-3));
     border: 1px solid color-mix(in oklab, var(--callout) 35%, transparent);
-    border-left: 4px solid var(--callout);
     border-radius: 12px;
     background: color-mix(in oklab, var(--callout) 8%, transparent);
     padding: 0.9em 1.1em;
