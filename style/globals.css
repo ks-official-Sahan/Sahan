@@ -714,6 +714,8 @@ body:has(dialog[open]) {
     padding: 0.15em 0.4em;
     font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
     font-size: 0.875em;
+    /* A long URL in inline code wraps instead of running off a phone screen. */
+    overflow-wrap: anywhere;
   }
   .post-content pre {
     overflow-x: auto;
@@ -1692,4 +1694,29 @@ html:has([data-hero-portrait]) .nav-avatar:not([data-docked]) {
 }
 .site-backdrop[data-ready] {
   opacity: 1;
+}
+
+/* Post reading progress: a 2px accent line under the top edge, driven by the
+   page scroll position. No script; browsers without scroll timelines show nothing. */
+.read-progress {
+  display: none;
+}
+@supports (animation-timeline: scroll()) {
+  .read-progress {
+    display: block;
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 60;
+    height: 2px;
+    background: var(--b-icon);
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+    animation: read-progress linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+@keyframes read-progress {
+  to {
+    transform: scaleX(1);
+  }
 }

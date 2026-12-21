@@ -8,6 +8,8 @@ import { SiteMetadata } from "@/config/site";
 import type { BlogPostSummary, BlogPostView } from "@/lib/blog/queries";
 import { extractToc, renderPostContent } from "@/lib/blog/render";
 
+import TocSpy from "./TocSpy";
+
 // One post as an article: the public /updates/[slug] page and the signed
 // preview (/preview/post/[id]) render the same markup, so a preview cannot
 // drift from what readers will see.
@@ -35,12 +37,12 @@ export default function PostArticle({ post, related, banner }: { post: BlogPostV
   // a sticky rail beside it on wide ones. Only one is displayed at a time.
   const tocList =
     toc.length >= 3 ? (
-      <ol className="space-y-0.5">
+      <ol data-toc className="space-y-0.5">
         {toc.map((item) => (
           <li key={item.id} className={item.level === 3 ? "pl-4" : undefined}>
             <a
               href={`#${item.id}`}
-              className={`flex min-h-9 items-center py-1 leading-snug hover:text-bICON hover:underline ${item.level === 3 ? "text-secondaryT" : ""}`}
+              className={`flex min-h-9 items-center border-l-2 border-transparent py-1 pl-3 leading-snug hover:text-foreground hover:underline aria-[current]:border-bICON aria-[current]:font-semibold aria-[current]:text-bICON ${item.level === 3 ? "text-secondaryT" : ""}`}
             >
               {item.text}
             </a>
@@ -51,6 +53,9 @@ export default function PostArticle({ post, related, banner }: { post: BlogPostV
 
   return (
     <article aria-labelledby="post-title" className="w-full pb-16 pt-[clamp(6.5rem,12vw,9rem)]">
+      {/* Reading progress: CSS scroll timeline only, so it costs no script and is absent where unsupported. */}
+      <div aria-hidden="true" className="read-progress" />
+      {tocList ? <TocSpy ids={toc.map((item) => item.id)} /> : null}
       <HomeContainer>
         <div className="mx-auto max-w-[72ch] s1280:grid s1280:max-w-[70rem] s1280:grid-cols-[minmax(0,72ch)_16rem] s1280:justify-between s1280:gap-12">
         <div className="min-w-0">
@@ -85,15 +90,19 @@ export default function PostArticle({ post, related, banner }: { post: BlogPostV
             {post.title}
           </h1>
 
-          <p className="mt-4 text-sm text-secondaryT">
-            By <span className="font-semibold">{author}</span>
+          <div className="mt-6 flex items-center gap-3 text-sm text-secondaryT">
+            {!post.authorName || SiteMetadata.author.startsWith(post.authorName) ? (
+              // eslint-disable-next-line @next/next/no-img-element -- 3 KB local mark, no optimizer round trip
+              <img src="/me/sahan-mark.webp" alt="" width={40} height={40} className="size-10 rounded-full object-cover" />
+            ) : null}
+            <p>
+              <span className="block font-semibold text-foreground">{author}</span>
             {post.publishedAt ? (
               <>
-                {" · "}
                 <time dateTime={post.publishedAt}>{dayFormat.format(new Date(post.publishedAt))}</time>
               </>
             ) : post.date ? (
-              <> · {post.date}</>
+              <>{post.date}</>
             ) : null}
             {wasUpdated(post) ? (
               <>
@@ -101,7 +110,8 @@ export default function PostArticle({ post, related, banner }: { post: BlogPostV
                 <time dateTime={post.updatedAt!}>{dayFormat.format(new Date(post.updatedAt!))}</time>
               </>
             ) : null}
-          </p>
+            </p>
+          </div>
 
           {post.coverUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- remote Cloudinary or LOCAL asset, not build-time optimized here
@@ -155,10 +165,13 @@ export default function PostArticle({ post, related, banner }: { post: BlogPostV
               <h2 id="related-title" className="text-xl font-semibold">
                 Related updates
               </h2>
-              <ul className="mt-5 flex flex-col gap-3">
+              <ul className="mt-5 grid gap-3 s640:grid-cols-2">
                 {related.map((item) => (
-                  <li key={item.slug}>
-                    <Link href={`/updates/${item.slug}`} className="press surface group block rounded-2xl bg-bCARD p-5">
+                  <li key={item.slug} className="s640:only:col-span-2">
+                    <Link href={`/updates/${item.slug}`} className="press surface group block h-full rounded-2xl bg-bCARD p-5">
+                      <span className="mb-2 block text-xs font-medium text-secondaryT">
+                        {item.topic} · {item.readMinutes} min read
+                      </span>
                       <span className="font-semibold group-hover:underline">{item.title}</span>
                       <span className="mt-1.5 line-clamp-2 block text-sm leading-relaxed text-secondaryT">{item.excerpt}</span>
                     </Link>
@@ -175,7 +188,7 @@ export default function PostArticle({ post, related, banner }: { post: BlogPostV
         </div>
         {tocList ? (
           <aside className="hidden s1280:block">
-            <nav aria-label="On this page" className="no-scrollbar sticky top-28 max-h-[calc(100dvh-13rem)] overflow-y-auto text-sm">
+            <nav aria-label="On this page" className="no-scrollbar sticky top-28 max-h-[calc(100dvh-13rem)] overflow-y-auto pb-10 text-sm [mask-image:linear-gradient(to_bottom,#000_calc(100%-2.5rem),transparent)]">
               <p className="mb-3 text-xs font-semibold uppercase tracking-[0.08em] text-secondaryT">On this page</p>
               {tocList}
             </nav>

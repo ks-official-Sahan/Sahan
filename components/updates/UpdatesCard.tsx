@@ -7,7 +7,7 @@ import Icon from "@/components/icons/Icon";
 const UpdatesCard = ({ id, slug, title, date, content, topic, tags }: UpdatesCardProps) => (
   <article
     aria-labelledby={`update-${id}`}
-    className="surface lift group relative flex flex-col gap-4 rounded-[20px] bg-bCARD p-6 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-bICON s640:p-8"
+    className="surface lift group relative flex flex-col gap-4 rounded-[20px] bg-bCARD p-6 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-bICON s640:p-8"
   >
     <div className="flex flex-wrap items-center justify-between gap-3">
       <span className="rounded-full bg-bICON_FADE px-3 py-1 text-xs font-semibold text-bICON">
@@ -22,7 +22,7 @@ const UpdatesCard = ({ id, slug, title, date, content, topic, tags }: UpdatesCar
         className="text-balance text-xl font-semibold leading-snug s768:text-2xl"
       >
         {/* The link covers the whole card, so the card is one large target. */}
-        <Link href={`/updates/${slug}`} className="outline-none after:absolute after:inset-0 after:rounded-[20px]">
+        <Link href={`/updates/${slug}`} className="focus-visible:outline-none after:absolute after:inset-0 after:rounded-[20px]">
           {title}
         </Link>
       </h3>
