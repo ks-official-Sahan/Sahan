@@ -2,11 +2,11 @@
 import React, { useEffect, useRef } from "react";
 import { useAudio } from "@/context/AudioContext";
 
-const SIZE = 40;
+const SIZE = 28;
 const POINTS = 3;
-const AMPLITUDE = 15;
+const AMPLITUDE = 10;
 const SPEED = 0.3;
-const BASELINE = 20;
+const BASELINE = 14;
 
 /** The wave outline at phase `t`; the same curve react-wavify drew. */
 function wavePath(t: number): string {
@@ -51,7 +51,7 @@ function AudioWave({ playing }: { playing: boolean }) {
 
   return (
     <svg width={SIZE} height={SIZE} className="block" aria-hidden="true">
-      <path ref={pathRef} d={wavePath(0)} fill="#84cc16" />
+      <path ref={pathRef} d={wavePath(0)} fill="currentColor" />
     </svg>
   );
 }
@@ -61,29 +61,31 @@ const FloatingAudioSwitch = () => {
 
   return (
     <div className="floating-audio fixed bottom-8 right-10 z-[2000] hidden lg:block">
-      <div className="flex items-center gap-4">
-        <div className="text-[12px] font-medium">
-          AUDIO{" "}
-          <span className="text-bICON">{isPlaying ? "ON" : "OFF"}</span>
-        </div>
-        <button
-          type="button"
-          onClick={toggleAudio}
-          aria-label={isPlaying ? "Pause background audio" : "Play background audio"}
-          aria-pressed={isPlaying}
-          className="cursor-pointer relative rounded-full overflow-hidden border backdrop-blur-sm hover:shadow-[inset_0_0_8px_4px_rgba(132,204,22,0.4)] hover:border-bCHIPSELECTED hover:scale-[98%] transition-shadow duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bCHIPSELECTED"
+      {/* aria-pressed carries the state, so the visible On/Off is hidden from assistive tech. */}
+      <button
+        type="button"
+        onClick={toggleAudio}
+        aria-pressed={isPlaying}
+        className="press surface group inline-flex min-h-11 cursor-pointer items-center gap-3 rounded-full bg-bCARD py-2 pl-4 pr-2 text-[13px] font-medium text-secondaryT hover:text-foreground"
+      >
+        <span>
+          Sound{" "}
+          <span aria-hidden="true" className={isPlaying ? "font-semibold text-bICON" : "font-semibold text-foreground"}>
+            {isPlaying ? "on" : "off"}
+          </span>
+        </span>
+        {/* Neutral at rest; the accent marks only the playing state. */}
+        <span
+          className={`relative block overflow-hidden rounded-full bg-foreground/[0.08] ${isPlaying ? "text-bICON" : "text-foreground/40"}`}
         >
           {/* Inner glow: pulses from CSS (.audio-glow) while playing */}
-          <div
+          <span
             data-playing={isPlaying}
-            className="audio-glow absolute inset-0 rounded-full"
-            style={{
-              backgroundColor: isPlaying ? "rgba(132,204,22,0.4)" : "",
-            }}
+            className={`audio-glow absolute inset-0 rounded-full ${isPlaying ? "bg-current" : ""}`}
           />
           <AudioWave playing={isPlaying} />
-        </button>
-      </div>
+        </span>
+      </button>
     </div>
   );
 };
