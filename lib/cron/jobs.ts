@@ -1,6 +1,8 @@
 import "server-only";
 
 import { repos, withTx, type Repos } from "@/lib/data";
+import { knowledgeRebuildJob } from "@/lib/chatbot/knowledge/job";
+import { syncKnowledge } from "@/lib/chatbot/knowledge/sync";
 import { invalidate } from "@/lib/cache/invalidate";
 import { forPostList } from "@/lib/cache/plan";
 import { audit } from "@/lib/admin/audit";
@@ -45,7 +47,7 @@ export type AuditPruneDb = Pick<Repos, "maintenance" | "audit">;
  * Flips Post.status from SCHEDULED to PUBLISHED and sets publishedAt.
  * Idempotent: a post already PUBLISHED never matches the where clause again.
  */
-export async function blogPublishJob(client: BlogPublishDb = repos): Promise<{ published: number; error?: string }> {
+export async function blogPublishJob(client: BlogPublishDb = repos, syncPosts: () => Promise<unknown> = () => withTx((tx) => syncKnowledge(tx, "post"))): Promise<{ published: number; error?: string }> {
   try {
     const now = new Date();
 
@@ -55,6 +57,14 @@ export async function blogPublishJob(client: BlogPublishDb = repos): Promise<{ p
     if (result.count === 0) {
       log.info("blog publish cron: no posts to publish");
       return { published: 0 };
+    }
+
+    // The public site shows a due post by its time alone, so a failure here only
+    // delays the chatbot: the daily Knowledge check adds the post then.
+    try {
+      await syncPosts();
+    } catch (err) {
+      log.warn("blog publish cron: knowledge sync failed", { error: err instanceof Error ? err.name : "unknown" });
     }
 
     // A cache-invalidation failure (for example: called outside a Next.js
@@ -272,7 +282,7 @@ export async function conversationPruneJob(tx: typeof withTx = withTx, now = Dat
 export async function housekeepingPruneJob(
   options: { retentionDays?: number } = {}
 ): Promise<{ deleted: number; auditRows: number; revisions: number; sectionVersions: number; trash: number; webhooks: number; emails: number; apiUsage: number; conversations: number; error?: string }> {
-  const [auditResult, revisionResult, sectionResult, trashResult, webhookResult, emailResult, monitorResult, apiUsageResult, feedbackResult, aiResult, aiConfigResult, conversationResult] = await Promise.all([
+  const [auditResult, revisionResult, sectionResult, trashResult, webhookResult, emailResult, monitorResult, apiUsageResult, feedbackResult, aiResult, aiConfigResult, conversationResult, knowledgeResult] = await Promise.all([
     auditPruneJob(options),
     revisionPruneJob(),
     sectionPruneJob(),
@@ -285,6 +295,7 @@ export async function housekeepingPruneJob(
     aiActivityPruneJob(),
     aiConfigPruneJob(),
     conversationPruneJob(),
+    knowledgeRebuildJob(),
   ]);
   const error =
     auditResult.error ??
@@ -298,7 +309,8 @@ export async function housekeepingPruneJob(
     feedbackResult.error ??
     aiResult.error ??
     aiConfigResult.error ??
-    conversationResult.error;
+    conversationResult.error ??
+    knowledgeResult.error;
   return {
     deleted:
       auditResult.deleted +

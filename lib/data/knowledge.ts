@@ -5,8 +5,8 @@ import type { PublicSourceKind } from "@sahan-sac/blog-kit/sources";
 // all a chat request gets (lib/data/knowledge-reader.ts); the rest is for the
 // admin panel, the sync (lib/chatbot/knowledge/sync.ts) and the jobs.
 
-/** `owner` is the site's own configuration, `page` a page's text, `training` a Training entry. */
-export const KNOWLEDGE_KINDS = ["owner", "page", "work", "experience", "skill", "service", "package", "repository", "post", "feedback", "training"] as const;
+/** In the order `all` returns them: what must never be cut comes first. `owner` is the site's own configuration, `page` a page's text, `training` a Training entry. */
+export const KNOWLEDGE_KINDS = ["owner", "training", "page", "service", "work", "experience", "package", "repository", "post", "feedback", "skill"] as const;
 export type KnowledgeKind = "owner" | "page" | "training" | PublicSourceKind;
 
 /** Whether a kind's items are in the Knowledge when nobody decided otherwise. */

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 
 import { authorizeAction } from "@/lib/actions/guard";
 import type { ActionState } from "@/lib/actions/state";
@@ -26,6 +27,7 @@ import { readManifest } from "@/lib/backup/store";
 import { invalidate } from "@/lib/cache/invalidate";
 import { forCacheClear } from "@/lib/cache/plan";
 import { kv } from "@/lib/cache/redis";
+import { knowledgeRebuildJob } from "@/lib/chatbot/knowledge/job";
 import { log } from "@/lib/log";
 import { getSetting, updateSetting } from "@/lib/settings/service";
 
@@ -223,6 +225,8 @@ export async function runRestoreAction(_previous: ActionState, formData: FormDat
     return fail(`Nothing was restored: ${outcome.error}`);
   }
   await invalidate(forCacheClear());
+  // The restored rows may be older than the Knowledge, or the other way round.
+  after(() => knowledgeRebuildJob());
   revalidatePath("/admin", "layout");
   const skipped = outcome.result.skipped.reduce((sum, each) => sum + each.rows, 0);
   return done(`Restored ${outcome.result.tables.length} tables. The pre-restore backup can undo this for 30 days.${skipped ? ` ${skipped} rows were left out because the user they belonged to no longer exists.` : ""}`);

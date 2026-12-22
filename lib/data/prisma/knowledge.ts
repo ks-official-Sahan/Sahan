@@ -7,8 +7,8 @@ import { table } from "./raw";
 
 const SELECT = { id: true, kind: true, refId: true, part: true, title: true, text: true, url: true, core: true, blockedReason: true, updatedAt: true } as const;
 const ORDER: Prisma.KnowledgePartOrderByWithRelationInput[] = [{ kind: "asc" }, { title: "asc" }, { refId: "asc" }, { part: "asc" }];
-/** Rows per INSERT, far below Postgres' 65,535 parameters. */
-const INSERT_BATCH = 500;
+/** Originals per statement. At 12 parameters a part, Postgres' limit of 65,535 is far away. */
+const BATCH = 100;
 
 const rowsOf = (rows: unknown) => rows as KnowledgePartRow[];
 
@@ -61,21 +61,22 @@ export function knowledgeRepo(client: DbClient): KnowledgeRepo {
       });
     },
     async replace(kind, originals) {
-      if (originals.length === 0) return;
-      // Parts past the new end; the others are overwritten in place, which keeps their vectors.
-      await client.knowledgePart.deleteMany({ where: { kind, OR: originals.map(({ refId, parts }) => ({ refId, part: { gte: parts.length } })) } });
       const at = new Date();
-      const rows = originals.flatMap(({ refId, parts }) =>
-        parts.map((part) => Prisma.sql`(gen_random_uuid()::text, ${kind}, ${refId}, ${part.part}, ${part.title}, ${part.text}, ${part.url}, ${part.core}, ${part.hash}, ${part.blockedReason}, ${at}, ${at})`),
-      );
-      for (let start = 0; start < rows.length; start += INSERT_BATCH) {
+      for (let start = 0; start < originals.length; start += BATCH) {
+        const batch = originals.slice(start, start + BATCH);
+        // Parts past the new end go; the others are overwritten in place, which keeps their vectors.
+        await client.knowledgePart.deleteMany({ where: { kind, OR: batch.map(({ refId, parts }) => ({ refId, part: { gte: parts.length } })) } });
+        const rows = batch.flatMap(({ refId, parts }) =>
+          parts.map((part) => Prisma.sql`(gen_random_uuid()::text, ${kind}::text, ${refId}::text, ${part.part}::integer, ${part.title}::text, ${part.text}::text, ${part.url}::text, ${part.core}::boolean, ${part.hash}::text, ${part.blockedReason}::text, ${at}::timestamp, ${at}::timestamp)`),
+        );
+        if (rows.length === 0) continue;
         await client.$executeRaw`
           INSERT INTO ${table("knowledge_parts")} AS k ("id", "kind", "refId", "part", "title", "text", "url", "core", "hash", "blockedReason", "createdAt", "updatedAt")
-          VALUES ${Prisma.join(rows.slice(start, start + INSERT_BATCH))}
+          VALUES ${Prisma.join(rows)}
           ON CONFLICT ("kind", "refId", "part") DO UPDATE SET
             "title" = EXCLUDED."title", "text" = EXCLUDED."text", "url" = EXCLUDED."url", "core" = EXCLUDED."core",
             "hash" = EXCLUDED."hash", "blockedReason" = EXCLUDED."blockedReason", "updatedAt" = EXCLUDED."updatedAt",
-            "embedding" = CASE WHEN EXCLUDED."blockedReason" IS NULL THEN k."embedding" ELSE '{}' END,
+            "embedding" = CASE WHEN EXCLUDED."blockedReason" IS NULL THEN k."embedding" ELSE '{}'::real[] END,
             "embeddedHash" = CASE WHEN EXCLUDED."blockedReason" IS NULL THEN k."embeddedHash" END`;
       }
     },

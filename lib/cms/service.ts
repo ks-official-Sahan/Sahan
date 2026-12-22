@@ -1,5 +1,6 @@
 import "server-only";
 
+import { syncKnowledge } from "@/lib/chatbot/knowledge/sync";
 import { audit, type AuditEvent } from "@/lib/admin/audit";
 import { repos, withTx, type Repos } from "@/lib/data";
 import type { ContentBlockRow } from "@/lib/data/content";
@@ -275,6 +276,7 @@ async function publishIn(
     note: note?.trim() || null,
   });
   if (!promoted) throw new Abort(fail("conflict", CONFLICT));
+  await syncKnowledge(tx, "page", [definition.page]);
 
   await audit(
     auditFor("content.published", actor, definition, {

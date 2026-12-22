@@ -10,6 +10,7 @@ import { audit, auditMany } from "@/lib/admin/audit";
 import { hasPermission } from "@/lib/auth/dal";
 import { invalidate } from "@/lib/cache/invalidate";
 import { forPost, forPostList, mergePlans } from "@/lib/cache/plan";
+import { syncKnowledge } from "@/lib/chatbot/knowledge/sync";
 import { isDbUnavailable, repos, withTx } from "@/lib/data";
 import type { Repos } from "@/lib/data/repos";
 import { UniqueViolation } from "@/lib/data/errors";
@@ -152,6 +153,7 @@ export async function createPostAction(_previous: ActionState, formData: FormDat
       await syncPostMediaUsage(tx, row.id, row.coverMediaId, row.content);
       // An old slug of another post now belongs to this one.
       await tx.posts.releaseSlug(row.slug);
+      await syncKnowledge(tx, "post", [row.id]);
       await audit(
         {
           action: resolved.status === "DRAFT" ? "post.created" : "post.created.published",
@@ -251,6 +253,7 @@ export async function updatePostAction(_previous: ActionState, formData: FormDat
       if (!row) throw new UpdateConflictError();
       await syncPostMediaUsage(tx, id, row.coverMediaId, row.content);
       await tx.posts.recordRename(id, before.slug, row.slug);
+      await syncKnowledge(tx, "post", [id]);
       // A save that changed nothing editable leaves no revision behind.
       if (!sameSnapshot(previous, next)) {
         await tx.postRevisions.create({ postId: id, title: previous.title, data: previous, reason: "update", createdById: auth.user.id });
@@ -325,6 +328,7 @@ export async function restorePostRevisionAction(_previous: ActionState, formData
       if (!row) throw new UpdateConflictError();
       await syncPostMediaUsage(tx, postId, row.coverMediaId, row.content);
       await tx.posts.recordRename(postId, before.slug, row.slug);
+      await syncKnowledge(tx, "post", [postId]);
       await tx.postRevisions.create({ postId, title: before.title, data: snapshotOf(before), reason: "restore", createdById: auth.user.id });
       await audit(
         {
@@ -367,6 +371,7 @@ async function deleteOne(id: string, actor: { id: string; email: string }): Prom
     await tx.trash.put((await tx.trash.snapshotPosts([id])).map((item) => ({ entityType: "Post", entityId: item.id, label: item.label, data: item.data, deletedById: actor.id })));
     await tx.media.clearUsage("Post", id);
     await tx.posts.delete(id);
+    await syncKnowledge(tx, "post", [id]);
     await audit({ action: "post.deleted", actor, entityType: "Post", entityId: id, before, after: null }, tx);
   });
 
@@ -431,6 +436,7 @@ async function applyStatus(
       // change with a status decided against the older row.
       const row = await tx.posts.updateIfUnchanged(id, before.updatedAt, data);
       if (!row) throw new UpdateConflictError();
+      await syncKnowledge(tx, "post", [id]);
       await audit(
         {
           action: STATUS_AUDIT_ACTION[action],
@@ -541,6 +547,7 @@ export async function bulkPostStatusAction(_previous: ActionState, formData: For
 
     await withTx(async (tx) => {
       await tx.posts.updateMany(ids, data);
+      await syncKnowledge(tx, "post", ids);
       await auditMany(
         befores.map((before) => ({
           action: STATUS_AUDIT_ACTION[action],
@@ -588,6 +595,7 @@ export async function bulkArchivePostsAction(_previous: ActionState, formData: F
 
     await withTx(async (tx) => {
       await tx.posts.updateMany(befores.map((post) => post.id), data);
+      await syncKnowledge(tx, "post", befores.map((post) => post.id));
       await auditMany(
         befores.map((before) => ({
           action: STATUS_AUDIT_ACTION.archive,
@@ -631,6 +639,7 @@ export async function bulkDeletePostsAction(_previous: ActionState, formData: Fo
       await tx.trash.put(snapshots.map((item) => ({ entityType: "Post", entityId: item.id, label: item.label, data: item.data, deletedById: auth.user.id })));
       await tx.media.clearUsage("Post", befores.map((post) => post.id));
       await tx.posts.deleteMany(befores.map((post) => post.id));
+      await syncKnowledge(tx, "post", befores.map((post) => post.id));
       await auditMany(
         befores.map((before) => ({
           action: "post.deleted",
