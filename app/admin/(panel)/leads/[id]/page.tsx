@@ -17,6 +17,9 @@ interface PageProps {
   }>;
 }
 
+// The AI proposal of a draft answer runs inside this page's function.
+export const maxDuration = 60;
+
 export const metadata = {
   title: "Lead Details",
 };

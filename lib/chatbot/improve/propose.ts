@@ -12,6 +12,7 @@ import { z } from "zod";
 import type { KnowledgeReader } from "@/lib/data/knowledge";
 
 import { privateDetailIn } from "../private-details";
+import { REMOVED } from "./redact";
 
 // Asks the AI for a Draft answer. It gets text that was already redacted
 // (redact.ts) and parts of the public Knowledge, both fenced as data. When the
@@ -53,7 +54,7 @@ function parseReply(text: string) {
 }
 
 async function ask(text: string, wantsQuestion: boolean, deps: ProposeDeps, deadlineMs: number): Promise<Proposal> {
-  const matches = await deps.reader.search(text, 8);
+  const matches = await deps.reader.search(text.replaceAll(REMOVED, " "), 8);
   // Nothing public matches, so there is nothing to draft from.
   if (matches.length === 0 && !wantsQuestion) return { ok: true, question: text, answer: "" };
   const seen = new Set(matches.map((part) => part.id));

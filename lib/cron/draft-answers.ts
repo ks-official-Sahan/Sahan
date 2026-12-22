@@ -32,7 +32,7 @@ async function announce({ created, returned }: WeeklyResult): Promise<void> {
     const link = await absoluteUrl("/admin/chatbot/improvements");
     const ready = `${total} new draft answer${total === 1 ? " is" : "s are"} waiting for review.`;
     const note = "The chatbot uses none of them until someone approves it.";
-    const sent = await sendEmail({ to, subject: ready, text: `${ready} ${note}\n\n${link}`, html: `<p>${ready} ${note}</p><p><a href="${link}">Review draft answers</a></p>`, category: "contact" });
+    const sent = await sendEmail({ to, subject: ready, text: `${ready} ${note}\n\n${link}`, html: `<p>${ready} ${note}</p><p><a href="${link}">Review draft answers</a></p>`, category: "security" });
     if (!sent.ok) log.warn("weekly drafts: email not sent");
   } catch (error) {
     log.warn("weekly drafts: email not sent", { error: error instanceof Error ? error.name : "unknown" });
