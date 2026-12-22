@@ -227,3 +227,56 @@ test("several domains: each ceremony runs for the domain it names, never an unli
   assert.deepEqual(seen.expected.at(-1), ["example.com", "example.vercel.app"]);
   assert.throws(() => createPasskeys({ adapter, mfa, authSecret: SECRET, audit: async () => undefined, rpName: "x", rpID: [" "], origin: "https://x" }), /at least one domain/);
 });
+
+async function enrolPasskey(h: ReturnType<typeof harness>) {
+  const { challengeId } = await h.passkeys.registrationOptions(h.user);
+  const result = await h.passkeys.verifyRegistration(h.user, { challengeId, response: registration(h.issued()), name: "Laptop" });
+  assert.ok(result.ok);
+}
+
+test("step-up with a passkey: passes once with user verification, and is refused when reused", async () => {
+  const h = harness();
+  await enrolPasskey(h);
+  const started = await h.passkeys.stepUpOptions(h.user.id);
+  assert.ok(started);
+  const response = { id: "cred-1", challenge: h.issued(), counter: 1, userVerified: true } as never;
+  assert.deepEqual(await h.passkeys.verifyStepUp({ userId: h.user.id, challengeId: started.challengeId, response }), { ok: true });
+  assert.deepEqual(await h.passkeys.verifyStepUp({ userId: h.user.id, challengeId: started.challengeId, response: { ...(response as object), counter: 2 } as never }), { ok: false, reason: "expired" });
+});
+
+test("step-up with a passkey is refused without user verification (fingerprint, face or PIN)", async () => {
+  const h = harness();
+  await enrolPasskey(h);
+  const started = await h.passkeys.stepUpOptions(h.user.id);
+  assert.ok(started);
+  const response = { id: "cred-1", challenge: h.issued(), counter: 1, userVerified: false } as never;
+  assert.deepEqual(await h.passkeys.verifyStepUp({ userId: h.user.id, challengeId: started.challengeId, response }), { ok: false, reason: "invalid" });
+});
+
+test("a sign-in challenge is refused for step-up, and a step-up challenge for sign-in", async () => {
+  const h = harness();
+  await enrolPasskey(h);
+  const signIn = await h.passkeys.authenticationOptions(h.user.id);
+  assert.ok(signIn);
+  const step = await h.passkeys.stepUpOptions(h.user.id);
+  assert.ok(step);
+  const ticket = await h.mfa.openTicket({ userId: h.user.id, purpose: "SIGN_IN" });
+  assert.ok(ticket.ok);
+
+  const signInChallenge = signIn.options.challenge;
+  const stepChallenge = step.options.challenge;
+  const refusedForStepUp = await h.passkeys.verifyStepUp({ userId: h.user.id, challengeId: signIn.challengeId, response: { id: "cred-1", challenge: signInChallenge, counter: 1, userVerified: true } as never });
+  assert.equal(refusedForStepUp.ok, false);
+  const refusedForSignIn = await h.passkeys.verifyAuthentication({ ticketId: ticket.challengeId, challengeId: step.challengeId, userId: h.user.id, email: h.user.email, response: { id: "cred-1", challenge: stepChallenge, counter: 1 } as never });
+  assert.equal(refusedForSignIn.ok, false);
+});
+
+test("a step-up challenge belongs to its user", async () => {
+  const h = harness();
+  await enrolPasskey(h);
+  const started = await h.passkeys.stepUpOptions(h.user.id);
+  assert.ok(started);
+  const other = h.adapter.addUser({ email: "other@example.com", passwordHash: "x", role: "DEVELOPER", name: "Other" });
+  const result = await h.passkeys.verifyStepUp({ userId: other.id, challengeId: started.challengeId, response: { id: "cred-1", challenge: h.issued(), counter: 1, userVerified: true } as never });
+  assert.equal(result.ok, false);
+});
