@@ -194,7 +194,7 @@ test("the view: a super admin sees configured and where from, never a hint; a de
 test("openAll opens every saved set, and a set sealed with another key is reported, not used", () => {
   const good = sealSecretSet(KEY, "anthropic", { ANTHROPIC_API_KEY: CANARY });
   const other = sealSecretSet("u".repeat(40), "openai", { OPENAI_API_KEY: "sk-other-1111" });
-  const result = openAll(KEY, [
+  const result = openAll([KEY], [
     { providerId: "anthropic", sealed: good },
     { providerId: "openai", sealed: other },
   ]);

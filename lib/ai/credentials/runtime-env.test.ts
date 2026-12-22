@@ -43,6 +43,13 @@ test("without a valid key nothing is opened and the environment stands", async (
   const result = await applySavedCredentials(base as never, { secret: "short", rows, addressCheck: async () => undefined });
   assert.equal(result.env.ANTHROPIC_API_KEY, "env-key");
   assert.equal(result.keyProblem, "short");
+  assert.deepEqual(result.unreadable, ["anthropic"], "saved sets exist, so they are reported as unreadable");
+});
+
+test("without a valid key, only saved sets that exist are reported; with none saved, nothing is reported", async () => {
+  const none = await applySavedCredentials(base as never, { secret: undefined, rows: [], addressCheck: async () => undefined });
+  assert.equal(none.keyProblem, "missing");
+  assert.deepEqual(none.unreadable, []);
 });
 
 test("a saved credential never grants paid use: the paid switch and the other variables are untouched", async () => {
@@ -50,4 +57,15 @@ test("a saved credential never grants paid use: the paid switch and the other va
   const env = { ...base, AI_ALLOW_PAID: false } as never;
   const result = await applySavedCredentials(env, { secret: KEY, rows, addressCheck: async () => undefined });
   assert.equal(result.env.AI_ALLOW_PAID, false);
+});
+
+test("a set sealed with the previous key still opens while it is configured, and an unreadable one falls back to the environment", async () => {
+  const OLD = "o".repeat(40);
+  const rows = [{ providerId: "anthropic", sealed: sealSecretSet(OLD, "anthropic", { ANTHROPIC_API_KEY: "saved-old-1234" }) }];
+  const without = await applySavedCredentials(base as never, { secret: KEY, rows, addressCheck: async () => undefined });
+  assert.equal(without.env.ANTHROPIC_API_KEY, "env-key", "an unreadable saved set falls back to the environment's key");
+  assert.deepEqual(without.unreadable, ["anthropic"]);
+  const withPrevious = await applySavedCredentials(base as never, { secret: KEY, previousSecret: OLD, rows, addressCheck: async () => undefined });
+  assert.equal(withPrevious.env.ANTHROPIC_API_KEY, "saved-old-1234");
+  assert.deepEqual(withPrevious.unreadable, []);
 });

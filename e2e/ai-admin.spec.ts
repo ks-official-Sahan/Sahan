@@ -260,3 +260,40 @@ test.describe("developer removes the saved credential", () => {
     await expect(search.getByText("Credential: Not configured")).toBeVisible();
   });
 });
+
+// Key rotation (#137). The run sets a fake AI_CREDENTIALS_KEY_PREVIOUS, and the fixtures seal one saved credential
+// (Mistral) with it, so Re-encrypt has exactly one row to reseal. Other saved credentials use the current key.
+test.describe("developer and key rotation", () => {
+  test.use({ storageState: STORAGE_STATE.developer });
+
+  test("Re-encrypt reseals the one credential sealed with the previous key, then says the previous key can be removed", async ({ page }) => {
+    const secret = process.env.E2E_TOTP_SECRET;
+    test.skip(!secret, "needs the run's authenticator secret");
+    page.on("dialog", (dialog) => void dialog.accept());
+    await page.goto("/admin/ai");
+    // The window may already be open from an earlier test in this file.
+    const unlock = page.getByRole("button", { name: "Unlock with a check" });
+    if (await unlock.isVisible()) {
+      await unlock.click();
+      await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
+    }
+    await expect(page.getByRole("timer")).toBeVisible();
+
+    await page.goto("/admin/ai/providers");
+    const rotation = page.locator('section[aria-labelledby="key-rotation"]');
+    await expect(rotation.getByText("1 saved credential still uses the previous key.", { exact: false })).toBeVisible();
+    await rotation.getByRole("button", { name: "Re-encrypt saved credentials" }).click();
+    await expect(rotation.getByRole("status")).toContainText("Resealed 1.");
+    await expect(rotation.getByText("The previous key can be removed")).toBeVisible();
+  });
+});
+
+test.describe("super admin and key rotation", () => {
+  test.use({ storageState: STORAGE_STATE.owner });
+
+  test("Overview shows no unreadable-credential error when every saved set opens", async ({ page }) => {
+    await page.goto("/admin/ai");
+    await expect(page.getByRole("heading", { name: "AI overview", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Saved credentials that cannot be opened", exact: true })).toHaveCount(0);
+  });
+});
