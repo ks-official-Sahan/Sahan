@@ -10,6 +10,8 @@ import { cardClass } from "@/components/admin/ui/styles";
 import { BUILTIN_ADAPTERS } from "@sahan-sac/ai-core/adapters";
 import { builtInModels } from "@sahan-sac/ai-core/catalog";
 import { mergeModels } from "@sahan-sac/ai-core/catalog-merge";
+import { paidAllowed } from "@sahan-sac/ai-core/models";
+import { getEnv } from "@/lib/env";
 import { changedPrices } from "@sahan-sac/ai-core/config";
 import { LIVE_LIST_ENDPOINTS } from "@sahan-sac/ai-core/live-models";
 import { loadLiveModels } from "@/lib/ai/models/load";
@@ -28,11 +30,19 @@ export const metadata = {
 };
 
 function liveNoteText(id: string, note: Awaited<ReturnType<typeof loadLiveModels>>): string {
-  if (!LIVE_LIST_ENDPOINTS[id]) return "This provider has no model list endpoint, so the built-in list is shown.";
-  if (note.note === "unavailable") return "The live model list could not be read, so the built-in list is shown.";
-  if (note.note === "not_checked") return "The live model list was not read: the provider is off or has no key.";
   const when = note.checkedAt ? note.checkedAt.toISOString().slice(0, 16).replace("T", " ") + " UTC" : "";
-  return `Live model list read ${when}.`;
+  switch (note.note) {
+    case "address":
+      return "This provider uses a saved address, so its live model list is not read. The built-in list is shown.";
+    case "unavailable":
+      return "The live model list could not be read, so the built-in list is shown.";
+    case "not_checked":
+      return LIVE_LIST_ENDPOINTS[id] ? "The live model list was not read: the provider is off or has no key." : "This provider has no model list endpoint, so the built-in list is shown.";
+    case "stale":
+      return `The live model list could not be read now. Showing the list read ${when}.`;
+    default:
+      return `Live model list read ${when}.`;
+  }
 }
 
 async function ProviderModelsContent({ params }: PageProps) {
@@ -45,7 +55,7 @@ async function ProviderModelsContent({ params }: PageProps) {
   const readable = saved.kind !== "unreadable";
   const config = saved.kind === "saved" ? saved.saved.config : {};
   const version = saved.kind === "saved" ? saved.saved.version : 0;
-  const models = mergeModels({ builtIn: builtInModels(id), live: live.live, changed: changedPrices(config, id) });
+  const models = mergeModels({ builtIn: builtInModels(id), live: live.models, changed: changedPrices(config, id), paidUse: paidAllowed(getEnv()) });
   const stepUpProps = stepUp ? { factors: stepUp.factors, secondsLeft: stepUp.secondsLeft } : { factors: { totp: false, passkey: false }, secondsLeft: 0 };
 
   return (

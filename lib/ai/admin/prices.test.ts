@@ -95,3 +95,36 @@ test("a save that loses the version race reports stale", async () => {
   const { deps } = fakeDeps({ version: 2, config: {} }, { save: async () => ({ ok: false, error: "taken" }) });
   assert.deepEqual(await setModelPrice(input(), deps), { ok: false, error: "stale" });
 });
+
+test("the same price again writes nothing: changed false, no version, no audit row", async () => {
+  const { deps, saved } = fakeDeps({ version: 2, config: { prices: { anthropic: { "claude-opus-5-6": { input: 4, output: 20 } } } } });
+  assert.deepEqual(await setModelPrice(input(), deps), { ok: true, changed: false, version: 2 });
+  assert.equal(saved.length, 0);
+});
+
+test("removing an edit that does not exist writes nothing", async () => {
+  const { deps, saved } = fakeDeps({ version: 2, config: {} });
+  assert.deepEqual(await setModelPrice(input({ price: null }), deps), { ok: true, changed: false, version: 2 });
+  assert.equal(saved.length, 0);
+});
+
+test("prototype keys as model ids are refused before anything is read or written", async () => {
+  for (const model of ["__proto__", "constructor", "prototype"]) {
+    let read = false;
+    const { deps, saved } = fakeDeps(null, {
+      read: async () => {
+        read = true;
+        return null;
+      },
+    });
+    assert.deepEqual(await setModelPrice(input({ model }), deps), { ok: false, error: "invalid_model" });
+    assert.equal(read, false);
+    assert.equal(saved.length, 0);
+  }
+});
+
+test("a model named like an Object prototype key is stored as an ordinary key", async () => {
+  const { deps, saved } = fakeDeps({ version: 2, config: {} });
+  assert.deepEqual(await setModelPrice(input({ model: "toString" }), deps), { ok: true, changed: true, version: 3 });
+  assert.deepEqual(saved[0].config, { prices: { anthropic: { toString: { input: 4, output: 20 } } } });
+});

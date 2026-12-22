@@ -6,6 +6,7 @@ import { useId, useState } from "react";
 import { setModelPriceAction } from "@/lib/actions/ai-prices";
 import type { CatalogModel } from "@sahan-sac/ai-core/catalog-merge";
 import { toast } from "@/lib/admin/toast";
+import { priceText } from "@/lib/ai/admin/prices-format";
 import { buttonVariants, fieldCompactClass } from "@/components/admin/ui/styles";
 import { useStepUp } from "./use-step-up";
 
@@ -23,6 +24,7 @@ const STATUS_TEXT: Record<CatalogModel["status"], string> = {
 const ERRORS: Record<string, string> = {
   invalid: "Enter a price from 0 to 1000 dollars per million tokens.",
   invalid_price: "Enter a price from 0 to 1000 dollars per million tokens.",
+  invalid_model: "That model id is not allowed.",
   stale: "Someone else changed this. Review their change first.",
   unknown_provider: "That provider is not known.",
   unreadable: "The saved AI setup could not be read, so nothing was changed.",
@@ -30,15 +32,20 @@ const ERRORS: Record<string, string> = {
   unexpected: "Something went wrong. Please try again.",
 };
 
-export function priceText(price: CatalogModel["price"]): string {
-  if (price === null) return "Unknown";
-  return `$${price.input.toFixed(2)} in / $${price.output.toFixed(2)} out`;
+function effortText(efforts: CatalogModel["efforts"]): string {
+  if (efforts === null) return "Effort support unknown";
+  return efforts.length ? efforts.join(", ") : "No effort setting";
 }
 
 function sourceText(model: CatalogModel): string {
   if (model.priceSource === "changed") return "Changed by a developer";
   if (model.priceSource === "unknown" || !model.checkedAt) return "";
   return `Checked ${model.checkedAt}`;
+}
+
+/** The price a model shows as text, with a free tier named as such. */
+export function modelPriceText(model: CatalogModel): string {
+  return priceText(model.price, model.freeTier && model.priceSource !== "changed");
 }
 
 export default function ModelPrices({
@@ -65,8 +72,8 @@ export default function ModelPrices({
 
   async function save(model: CatalogModel, price: { input: number; output: number } | null) {
     const change = price
-      ? `Change the price of ${model.label} (${model.id}) from ${priceText(model.price)} to $${price.input.toFixed(2)} in / $${price.output.toFixed(2)} out per million tokens? Later cost estimates use the new price. Rows already logged do not change.`
-      : `Use the built-in price for ${model.label} (${model.id}) again? Later cost estimates use it. Rows already logged do not change.`;
+      ? `Change the price of ${model.label} (${model.id}) from ${modelPriceText(model)} to ${priceText(price)} per million tokens? Later cost estimates use the new price. Rows already logged do not change.`
+      : `Use the built-in price for ${model.label} (${model.id}) again${model.builtInPrice ? `: ${priceText(model.builtInPrice, model.freeTier)}` : ", which is not recorded: its price becomes unknown"}. Later cost estimates use it. Rows already logged do not change.`;
     if (!window.confirm(change)) return;
     setBusy(true);
     setNotice(null);
@@ -120,10 +127,11 @@ export default function ModelPrices({
                     <div className="font-mono text-xs text-muted-foreground">{model.id}</div>
                   </td>
                   <td className="py-3 pr-4">{STATUS_TEXT[model.status]}</td>
-                  <td className="py-3 pr-4">{model.efforts.length ? model.efforts.join(", ") : "No effort setting"}</td>
+                  <td className="py-3 pr-4">{effortText(model.efforts)}</td>
                   <td className="py-3 pr-4">
-                    <div>{priceText(model.price)}</div>
+                    <div>{modelPriceText(model)}</div>
                     {sourceText(model) ? <div className="text-xs text-muted-foreground">{sourceText(model)}</div> : null}
+                    {model.note ? <div className="text-xs text-muted-foreground">{model.note}</div> : null}
                   </td>
                   {canEdit ? (
                     <td className="py-3">

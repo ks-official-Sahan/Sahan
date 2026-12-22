@@ -3,12 +3,25 @@ import type { Prisma } from "@prisma/client";
 import type { AiProviderModelsRow, AiProviderStateRepo } from "../ai-provider-state";
 import type { DbClient } from "./client";
 
+/** Stored models are checked on read: anything else is no list, never a crash. */
+function parseStored(value: unknown): Array<{ id: string; label: string }> | null {
+  if (!Array.isArray(value)) return null;
+  const models: Array<{ id: string; label: string }> = [];
+  for (const entry of value) {
+    if (typeof entry !== "object" || entry === null) return null;
+    const { id, label } = entry as { id?: unknown; label?: unknown };
+    if (typeof id !== "string" || typeof label !== "string") return null;
+    models.push({ id, label });
+  }
+  return models;
+}
+
 export function aiProviderStateRepo(client: DbClient): AiProviderStateRepo {
   return {
     async models(providerId): Promise<AiProviderModelsRow | null> {
       const row = await client.aiProviderState.findUnique({ where: { providerId }, select: { models: true, modelsAt: true } });
       if (!row) return null;
-      const models = Array.isArray(row.models) && row.models.every((id) => typeof id === "string") ? (row.models as string[]) : null;
+      const models = parseStored(row.models);
       return { models, modelsAt: row.modelsAt };
     },
     async saveModels(providerId, models, at) {

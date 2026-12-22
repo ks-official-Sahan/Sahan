@@ -79,7 +79,6 @@ test.describe("super admin", () => {
   });
 });
 
-// The developer fixture gets a passkey for this test and loses it again at the end.
 // Model lists and prices (#138): read-only for a super admin, editable for a developer. Nothing is saved here.
 test.describe("super admin and provider models", () => {
   test.use({ storageState: STORAGE_STATE.owner });
@@ -106,6 +105,7 @@ test.describe("developer and provider models", () => {
   });
 });
 
+// The developer fixture gets a passkey for this test and loses it again at the end.
 test.describe("developer with an authenticator app and a passkey", () => {
   test.use({ storageState: STORAGE_STATE.developer });
 
