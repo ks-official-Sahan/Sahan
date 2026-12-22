@@ -6,7 +6,7 @@ import { assertHttpUrl, resolvePublicAddresses, UnsafeTargetError } from "@/lib/
 
 type Lookup = (host: string) => Promise<string[]>;
 
-export const ADDRESS_PASS_TTL_MS = 5 * 60_000;
+const ADDRESS_PASS_TTL_MS = 5 * 60_000;
 
 /** A check function: resolves when the address is safe to use, throws UnsafeTargetError otherwise. */
 export function createAddressCheck(lookup?: Lookup, now: () => number = Date.now, ttlMs = ADDRESS_PASS_TTL_MS): (raw: string) => Promise<void> {

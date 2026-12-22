@@ -7,6 +7,7 @@ import { setModelLimitsAction, setProviderLimitsAction } from "@/lib/actions/ai-
 import { toast } from "@/lib/admin/toast";
 import type { LimitSet, Metric, Period } from "@sahan-sac/ai-core/limits";
 import type { UsedSoFar } from "@/lib/ai/limits-usage";
+import { formatMicros } from "@/lib/ai/activity/model";
 import { buttonVariants, fieldCompactClass } from "@/components/admin/ui/styles";
 import { useStepUp } from "./use-step-up";
 
@@ -31,12 +32,12 @@ const ERRORS: Record<string, string> = {
 };
 
 /** The text of a saved limit, for the model table. */
-export function limitSummary(set: LimitSet): string {
+function limitSummary(set: LimitSet): string {
   const parts: string[] = [];
   for (const period of ["daily", "monthly"] as const) {
     for (const metric of ["requests", "tokens", "cost"] as const) {
       const value = set[period]?.[metric];
-      if (value !== undefined) parts.push(`${PERIOD_LABEL[period]} ${metric === "cost" ? `$${(value / 1_000_000).toFixed(4)}` : value.toLocaleString("en-US")} ${metric}`);
+      if (value !== undefined) parts.push(`${PERIOD_LABEL[period]} ${metric === "cost" ? formatMicros(value) : value.toLocaleString("en-US")} ${metric}`);
     }
   }
   return parts.length ? parts.join(", ") : "No limit";
@@ -44,7 +45,7 @@ export function limitSummary(set: LimitSet): string {
 
 function usedText(metric: Metric, value: number | null): string {
   if (value === null) return "Unknown";
-  return metric === "cost" ? `$${(value / 1_000_000).toFixed(4)}` : value.toLocaleString("en-US");
+  return metric === "cost" ? formatMicros(value) : value.toLocaleString("en-US");
 }
 
 type Draft = Record<Period, Record<Metric, string>>;

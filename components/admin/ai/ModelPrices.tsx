@@ -44,7 +44,7 @@ function sourceText(model: CatalogModel): string {
 }
 
 /** The price a model shows as text, with a free tier named as such. */
-export function modelPriceText(model: CatalogModel): string {
+function modelPriceText(model: CatalogModel): string {
   return priceText(model.price, model.freeTier && model.priceSource !== "changed");
 }
 

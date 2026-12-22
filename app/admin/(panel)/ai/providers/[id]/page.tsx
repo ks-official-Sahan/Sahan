@@ -126,7 +126,7 @@ async function ProviderModelsContent({ params }: PageProps) {
       {id === "anthropic-2" ? <p className="text-sm text-muted-foreground">This key always uses api.anthropic.com. ANTHROPIC_BASE_URL does not apply to it.</p> : null}
       {claudeEnvRefusal(id, credentialed.env) ? (
         <p role="alert" className="text-sm text-destructive">
-          {SUBSCRIPTION_TOKEN_REASON} Not set up until the environment key is replaced.
+          {SUBSCRIPTION_TOKEN_REASON} Not set up until the environment&apos;s credential is replaced.
         </p>
       ) : null}
       {stepUp && canEdit ? <StepUpPanel secondsLeft={stepUp.secondsLeft} factors={stepUp.factors} /> : null}

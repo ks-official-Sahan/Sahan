@@ -68,7 +68,7 @@ export interface ScheduleResult {
 }
 
 /** Applies one integration probe in its transaction. Three failures in a row open it ("down"); the next success closes it. */
-export function integrationStep(tx: HealthTx, name: string, reachable: boolean, at: Date): Promise<IntegrationTransition | null> {
+function integrationStep(tx: HealthTx, name: string, reachable: boolean, at: Date): Promise<IntegrationTransition | null> {
   const outcome: Outcome = reachable ? { ok: true } : { ok: false, errorClass: "unreachable" };
   const key = `integration:${name}`;
   return tx.healthState.step(key, at, (prev) => {

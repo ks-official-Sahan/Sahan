@@ -154,7 +154,7 @@ async function AiProvidersContent() {
 
       {keyProblem ? (
         <p role="alert" className="text-sm text-destructive">
-          {keyProblem === "missing" ? "Saving credentials is off: AI_CREDENTIALS_KEY is not set." : "Saving credentials is off: AI_CREDENTIALS_KEY is shorter than 32 characters."} Environment keys still work.
+          {keyProblem === "missing" ? "Saving credentials is off: AI_CREDENTIALS_KEY is not set." : "Saving credentials is off: AI_CREDENTIALS_KEY is shorter than 32 characters."} Credentials from the environment still work.
         </p>
       ) : null}
 

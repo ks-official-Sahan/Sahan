@@ -1,9 +1,9 @@
 import Link from "next/link";
 
 import TrendChartLazy from "@/components/admin/dashboard/TrendChartLazy";
-import { badgeClass, buttonVariants, cardClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
-import { dailyTotals, formatMicros, meterText, summarize, type GroupSummary, type LimitMeter } from "@/lib/ai/activity/analytics";
-import { ANALYTICS_PERIODS, ANALYTICS_VIEWS, type AnalyticsPeriod, type AnalyticsView } from "@/lib/ai/activity/model";
+import { badgeClass, cardClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { dailyTotals, meterText, summarize, type GroupSummary, type LimitMeter } from "@/lib/ai/activity/analytics";
+import { ANALYTICS_PERIODS, ANALYTICS_VIEWS, formatMicros, type AnalyticsPeriod, type AnalyticsView } from "@/lib/ai/activity/model";
 import type { AiUsageDayRow } from "@/lib/data/ai-activity";
 
 // The analytics part of Activity: usage against limits, averages, and trends.
@@ -14,6 +14,11 @@ const VIEW_TEXT: Record<AnalyticsView, string> = { provider: "Provider", model: 
 const PERIOD_TEXT: Record<"daily" | "monthly", string> = { daily: "Today", monthly: "This month" };
 const METRIC_TEXT: Record<LimitMeter["metric"], string> = { requests: "Attempts", tokens: "Tokens", cost: "Estimated cost" };
 const DASH = "–";
+
+// The same segmented look as the dashboard's date range (one primary button per view, DESIGN.md).
+const SEGMENT = "flex max-w-full flex-wrap rounded-lg border border-border p-0.5 text-xs";
+const SEGMENT_LINK = "rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const segmentLink = (selected: boolean) => `${SEGMENT_LINK} ${selected ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`;
 
 function analyticsHref(period: AnalyticsPeriod, view: AnalyticsView): string {
   return `/admin/ai/activity?${new URLSearchParams({ period: String(period), view }).toString()}`;
@@ -120,16 +125,16 @@ export default function ActivityAnalytics({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Period" className="flex flex-wrap gap-2">
+        <nav aria-label="Period" className={SEGMENT}>
           {ANALYTICS_PERIODS.map((option) => (
-            <Link key={option} href={analyticsHref(option, view)} aria-current={option === period ? "page" : undefined} className={option === period ? buttonVariants.primary : buttonVariants.secondary}>
+            <Link key={option} href={analyticsHref(option, view)} aria-current={option === period ? "page" : undefined} className={segmentLink(option === period)}>
               Last {option} days
             </Link>
           ))}
         </nav>
-        <nav aria-label="Group by" className="flex flex-wrap gap-2">
+        <nav aria-label="Group by" className={SEGMENT}>
           {ANALYTICS_VIEWS.map((option) => (
-            <Link key={option} href={analyticsHref(period, option)} aria-current={option === view ? "page" : undefined} className={option === view ? buttonVariants.primary : buttonVariants.secondary}>
+            <Link key={option} href={analyticsHref(period, option)} aria-current={option === view ? "page" : undefined} className={segmentLink(option === view)}>
               By {VIEW_TEXT[option].toLowerCase()}
             </Link>
           ))}

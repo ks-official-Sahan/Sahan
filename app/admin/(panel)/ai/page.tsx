@@ -200,7 +200,7 @@ async function AiOverviewContent() {
                 />
               )}
               {chain.now && !chain.next ? (
-                <p className="text-sm text-muted-foreground">Only one provider is configured. If it fails, requests have no fallback.</p>
+                <p className="text-sm text-muted-foreground">Only one provider is configured. If it fails, nothing else is tried.</p>
               ) : null}
               <SourceNote chain={chain} />
               {chain.skipped.length > 0 ? (
