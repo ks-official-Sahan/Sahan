@@ -2,6 +2,12 @@
 
 Renamed from `@sahan-sac/auth-kit-expo`; the entries below were published under that name.
 
+## 0.1.2
+
+### Patch Changes
+
+- 82448cb: Package metadata names the author and links to https://sahansachintha.vercel.app. No code changes.
+
 ## 0.1.1
 
 ### Patch Changes

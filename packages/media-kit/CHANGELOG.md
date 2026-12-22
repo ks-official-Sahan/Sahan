@@ -1,5 +1,11 @@
 # @sahan-sac/media-kit
 
+## 0.4.3
+
+### Patch Changes
+
+- 82448cb: Package metadata names the author and links to https://sahansachintha.vercel.app. No code changes.
+
 ## 0.4.2
 
 ### Patch Changes

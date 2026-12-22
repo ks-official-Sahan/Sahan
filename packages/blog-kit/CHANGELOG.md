@@ -1,5 +1,13 @@
 # @sahan-sac/blog-kit
 
+## 0.6.3
+
+### Patch Changes
+
+- 82448cb: Package metadata names the author and links to https://sahansachintha.vercel.app. No code changes.
+- Updated dependencies [82448cb]
+  - @sahan-sac/ai-core@0.6.3
+
 ## 0.6.2
 
 ### Patch Changes

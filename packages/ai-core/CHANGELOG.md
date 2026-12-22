@@ -1,5 +1,11 @@
 # @sahan-sac/ai-core
 
+## 0.6.3
+
+### Patch Changes
+
+- 82448cb: Package metadata names the author and links to https://sahansachintha.vercel.app. No code changes.
+
 ## 0.6.2
 
 No changes in this release.

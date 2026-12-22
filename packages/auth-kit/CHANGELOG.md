@@ -2,6 +2,12 @@
 
 All notable changes to this package are documented in this file.
 
+## 0.15.2
+
+### Patch Changes
+
+- 82448cb: Package metadata names the author and links to https://sahansachintha.vercel.app. No code changes.
+
 ## 0.15.1
 
 ### Patch Changes
