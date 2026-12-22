@@ -20,6 +20,8 @@ export const PURPOSE_LABEL: Record<string, string> = { blog: "Blog", chat: "Chat
 
 export interface HealthDeps {
   now: () => Date;
+  /** The cap on the scheduled checks. Tests pass a short one. */
+  checkCapMs?: number;
   schedule: ScheduleDeps;
   purposes: () => Promise<PurposeProviders[]>;
   open: () => Promise<OpenIncident[]>;
@@ -47,8 +49,17 @@ export async function withinCap<T>(work: Promise<T>, ms: number): Promise<T | nu
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
+/**
+ * The monitors job and the health pass, side by side. The monitors start at once and
+ * their result never waits on a check: a failed or slow health pass is logged and ignored.
+ */
+export async function runMonitorsAndHealth<T>(monitors: () => Promise<T>, health: () => Promise<unknown>): Promise<T> {
+  const [result] = await Promise.all([monitors(), health().catch((error: unknown) => log.warn("health pass failed", { error: error instanceof Error ? error.name : "unknown" }))]);
+  return result;
+}
+
 export async function runHealthPass(deps: HealthDeps): Promise<HealthSummary> {
-  const checks = await withinCap(runScheduledChecks(deps.schedule), CHECK_CAP_MS).catch((error: unknown) => {
+  const checks = await withinCap(runScheduledChecks(deps.schedule), deps.checkCapMs ?? CHECK_CAP_MS).catch((error: unknown) => {
     log.warn("scheduled checks failed", { error: error instanceof Error ? error.name : "unknown" });
     return null;
   });

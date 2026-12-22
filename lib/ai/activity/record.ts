@@ -11,6 +11,7 @@ import { withTx } from "@/lib/data";
 import type { AiRequestRowInput, AiUsageTotalInput } from "@/lib/data/ai-activity";
 import { log } from "@/lib/log";
 import { readSavedConfig } from "@/lib/ai/runtime";
+import { attemptOutcomes, recordOutcomes } from "@/lib/health/record";
 
 import { priceOf, type AiConfig } from "@sahan-sac/ai-core/config";
 import { paidAllowed } from "@sahan-sac/ai-core/models";
@@ -29,6 +30,8 @@ export interface RecordDeps {
   prices: () => Promise<PriceFor | null>;
   now: () => Date;
   newId: () => string;
+  /** Provider incidents from this run's attempts (#144). Its own step, so a failed log write never skips it. */
+  outcomes?: (report: AiRunReport) => Promise<void>;
 }
 
 /** The price in force now: the saved configuration with the environment's paid setting (ai-core priceOf). */
@@ -54,6 +57,9 @@ const production: RecordDeps = {
   },
   now: () => new Date(),
   newId: () => randomUUID(),
+  outcomes: async (report) => {
+    await recordOutcomes(attemptOutcomes(report.attempts), new Date(), "request", (fn) => withTx((tx) => fn(tx)));
+  },
 };
 
 export function recordAiRun(report: AiRunReport, deps: RecordDeps = production): void {
@@ -65,6 +71,11 @@ export function recordAiRun(report: AiRunReport, deps: RecordDeps = production):
       await deps.write(plan.requests, plan.totals);
     } catch (error) {
       log.warn("AI request log write failed", { error: error instanceof Error ? error.name : "unknown" });
+    }
+    try {
+      await deps.outcomes?.(report);
+    } catch (error) {
+      log.warn("AI provider incident write failed", { error: error instanceof Error ? error.name : "unknown" });
     }
   });
 }
