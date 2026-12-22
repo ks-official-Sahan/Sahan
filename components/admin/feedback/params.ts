@@ -1,3 +1,4 @@
+import { parseTrainingFilter, type TrainingFilter } from "@/lib/chatbot/knowledge/tags";
 import { FEEDBACK_SORTS, type FeedbackSort, type FeedbackStatus } from "@/lib/data/feedback";
 
 // Shared by the server page (parses the URL) and the client list (builds it).
@@ -18,6 +19,7 @@ export interface FeedbackListParams {
   sort: FeedbackSort;
   service: string;
   featured: boolean;
+  training: TrainingFilter | undefined;
   page: number;
 }
 
@@ -35,6 +37,7 @@ export function parseFeedbackListParams(raw: Raw): FeedbackListParams {
     sort,
     service: (one(raw.service) ?? "").slice(0, 64),
     featured: one(raw.featured) === "1",
+    training: parseTrainingFilter(one(raw.training)),
     page,
   };
 }

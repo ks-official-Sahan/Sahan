@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
+import { trainingIds } from "@/lib/chatbot/knowledge/tags";
+import { trainingFor } from "@/lib/chatbot/knowledge/training";
 import { repos } from "@/lib/data";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import FreshState from "@/components/admin/ui/FreshState";
@@ -22,12 +24,14 @@ async function FeedbackPageContent({ searchParams }: PageProps) {
   const canModerate = hasPermission(user, "feedback:approve");
   const params = parseFeedbackListParams(await searchParams);
 
+  const training = await trainingFor("feedback");
   const [{ rows, total }, counts, featured, groups] = await Promise.all([
     repos.feedback.list({
       status: statusForTab(params.tab),
       search: params.q || undefined,
       serviceGroupId: params.service || undefined,
       featuredOnly: params.featured || undefined,
+      ids: trainingIds(training, params.training),
       sort: params.sort,
       take: FEEDBACK_PAGE_SIZE,
       skip: (params.page - 1) * FEEDBACK_PAGE_SIZE,
@@ -61,6 +65,9 @@ async function FeedbackPageContent({ searchParams }: PageProps) {
         counts={countByTab}
         services={groups.map((group) => ({ id: group.id, name: group.name }))}
         canModerate={canModerate}
+        training={training}
+        trainingFilter={params.training}
+        canTrain={hasPermission(user, "manageChatbotTraining")}
       />
     </div>
   );

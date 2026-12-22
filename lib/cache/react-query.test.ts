@@ -43,6 +43,8 @@ test("the list URL leaves defaults out and round-trips through the parser", () =
   assert.equal(adminPostListSearch({ page: 1, q: "", status: "all" }), "");
   const value = { page: 4, q: "rsc cache", status: "PUBLISHED" as const };
   assert.deepEqual(parseAdminPostListParams(new URLSearchParams(adminPostListSearch(value))), value);
+  const trained = { ...value, training: "unused" as const };
+  assert.deepEqual(parseAdminPostListParams(new URLSearchParams(adminPostListSearch(trained))), trained);
 });
 
 test("chat session list params are clamped to a safe window", () => {

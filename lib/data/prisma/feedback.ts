@@ -72,12 +72,13 @@ export function feedbackRepo(client: DbClient): FeedbackRepo {
       return row ? toRow(row) : null;
     },
 
-    async list({ status, search, serviceGroupId, featuredOnly, sort, take, skip }) {
+    async list({ status, search, serviceGroupId, featuredOnly, ids, sort, take, skip }) {
       const term = search?.trim();
       const where: Prisma.FeedbackWhereInput = {
         ...(status ? { status } : {}),
         ...(serviceGroupId ? { serviceGroupId } : {}),
         ...(featuredOnly ? { featured: true } : {}),
+        ...(ids ? { id: ids } : {}),
         ...(term
           ? {
               OR: (["name", "email", "roleLine", "message"] as const).map((field) => ({ [field]: { contains: term, mode: "insensitive" } })),

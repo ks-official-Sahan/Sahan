@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { TrainingControl, TrainingFilterSelect } from "@/components/admin/chatbot/TrainingControl";
 import ActionForm, { SubmitButton } from "@/components/admin/ui/ActionForm";
 import { publishExperienceAction, reorderExperienceAction } from "@/lib/actions/works";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
+import { matchesTraining, parseTrainingFilter } from "@/lib/chatbot/knowledge/tags";
+import { trainingFor } from "@/lib/chatbot/knowledge/training";
 import { repos } from "@/lib/data";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import FlipBody from "@/components/admin/ui/FlipBody";
@@ -16,11 +19,19 @@ import ExperienceSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "Experience", robots: "noindex, nofollow, nocache" };
 
-async function ExperiencePageContent() {
+interface PageProps {
+  searchParams: Promise<{ training?: string | string[] }>;
+}
+
+async function ExperiencePageContent({ searchParams }: PageProps) {
   const user = await requirePermission("editCollections");
   const canPublish = hasPermission(user, "publishCollections");
 
-  const experiences = await repos.experiences.listForAdmin();
+  const canTrain = hasPermission(user, "manageChatbotTraining");
+  const filter = parseTrainingFilter((await searchParams).training);
+  const [experiences, training] = await Promise.all([repos.experiences.listForAdmin(), trainingFor("experience")]);
+  // The index is the place in the whole list, which the order buttons need.
+  const shown = experiences.map((exp, index) => ({ exp, index })).filter((item) => matchesTraining(training, item.exp.id, filter));
 
   return (
     <div className="space-y-8">
@@ -45,6 +56,11 @@ async function ExperiencePageContent() {
           }
         />
       ) : (
+        <div className="space-y-4">
+        <TrainingFilterSelect value={filter} />
+        {shown.length === 0 ? (
+          <EmptyState title="Nothing matches" description="Try another training filter." />
+        ) : (
         <div className={tableFrameClass}>
           <table className={tableClass}>
             <thead className="border-b border-border bg-muted/40">
@@ -73,13 +89,14 @@ async function ExperiencePageContent() {
               </tr>
             </thead>
             <FlipBody className="divide-y divide-border">
-              {experiences.map((exp, index) => (
+              {shown.map(({ exp, index }) => (
                 <tr key={exp.id} data-flip={exp.id} className="hover:bg-muted/40">
                   <td className={tdClass}>
                     <Link href={`/admin/works/experience/${exp.id}`} className={linkClass}>
                       {exp.company}
                     </Link>
                     <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{exp.role} · {exp.period}</span>
+                    <TrainingControl kind="experience" refId={exp.id} name={`${exp.role} at ${exp.company}`} status={training[exp.id]} canManage={canTrain} canAdd={exp.published} className="mt-2" />
                     {canPublish ? (
                       <div className="mt-2 s640:hidden">
                         <OrderControl exp={exp} index={index} count={experiences.length} canPublish={canPublish} />
@@ -115,6 +132,8 @@ async function ExperiencePageContent() {
               ))}
             </FlipBody>
           </table>
+        </div>
+        )}
         </div>
       )}
     </div>
@@ -159,11 +178,11 @@ function OrderControl({ exp, index, count, canPublish }: { exp: Experience; inde
   );
 }
 
-export default function ExperiencePage() {
+export default function ExperiencePage(props: PageProps) {
   return (
     <Suspense fallback={<ExperienceSkeleton />}>
       <FreshState>
-        <ExperiencePageContent />
+        <ExperiencePageContent {...props} />
       </FreshState>
     </Suspense>
   );

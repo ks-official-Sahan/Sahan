@@ -100,7 +100,9 @@ export interface KnowledgeRepo extends KnowledgeReader {
   /** Decisions of people, one kind or all. No row means INCLUDED_BY_DEFAULT. */
   decisions(kind?: KnowledgeKind, refIds?: readonly string[]): Promise<TrainingSourceDecision[]>;
   /** Stores the decision only. Call syncKnowledge() in the same transaction to apply it. */
-  setIncluded(input: TrainingSourceDecision & { userId: string }): Promise<void>;
+  setIncluded(input: { kind: KnowledgeKind; refIds: readonly string[]; included: boolean; userId: string }): Promise<void>;
+  /** Ids of the leads whose approved Draft answer is in the Knowledge now. Never their text. */
+  leadsUsed(): Promise<string[]>;
 
   /** Usable parts without a current vector of `model`, oldest first. */
   toEmbed(model: string, limit: number): Promise<PartToEmbed[]>;

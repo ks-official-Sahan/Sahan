@@ -62,6 +62,15 @@ test("saveEmbeddings writes only while the text is still the one that was embedd
   assert.deepEqual(calls[0].args, { where: { id: "1", hash: "h", blockedReason: null }, data: { embedding: [0.1], embeddingModel: "m", embeddedHash: "h" } });
 });
 
+test("setIncluded writes any number of choices in two statements", async () => {
+  const { calls, client } = recorder();
+  await knowledgeRepo(client).setIncluded({ kind: "feedback", refIds: ["a", "b"], included: true, userId: "u" });
+  assert.deepEqual(calls, [
+    { method: "updateMany", args: { where: { kind: "feedback", refId: { in: ["a", "b"] } }, data: { included: true, createdById: "u" } } },
+    { method: "createMany", args: { data: ["a", "b"].map((refId) => ({ kind: "feedback", refId, included: true, createdById: "u" })), skipDuplicates: true } },
+  ]);
+});
+
 test("only usable parts with a vector of this model and this text count as ready", async () => {
   const { sql, client } = recorder();
   await knowledgeRepo(client).embeddedCount("m");

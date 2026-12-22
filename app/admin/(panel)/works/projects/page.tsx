@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { TrainingControl, TrainingFilterSelect } from "@/components/admin/chatbot/TrainingControl";
 import ActionForm, { SubmitButton } from "@/components/admin/ui/ActionForm";
 import { featureProjectAction, publishProjectAction, reorderProjectAction } from "@/lib/actions/works";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
+import { matchesTraining, parseTrainingFilter } from "@/lib/chatbot/knowledge/tags";
+import { trainingFor } from "@/lib/chatbot/knowledge/training";
 import { repos } from "@/lib/data";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import FlipBody from "@/components/admin/ui/FlipBody";
@@ -16,7 +19,11 @@ import ProjectsSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "Projects", robots: "noindex, nofollow, nocache" };
 
-async function ProjectsPageContent() {
+interface PageProps {
+  searchParams: Promise<{ training?: string | string[] }>;
+}
+
+async function ProjectsPageContent({ searchParams }: PageProps) {
   const user = await requirePermission("editCollections");
   // publishCollections gates publish/feature/reorder (authorizeAction inside
   // each action) but not editCollections, which only covers create/update —
@@ -24,7 +31,11 @@ async function ProjectsPageContent() {
   // hidden rather than rendered disabled-on-submit.
   const canPublish = hasPermission(user, "publishCollections");
 
-  const projects = await repos.projects.listForAdmin();
+  const canTrain = hasPermission(user, "manageChatbotTraining");
+  const filter = parseTrainingFilter((await searchParams).training);
+  const [projects, training] = await Promise.all([repos.projects.listForAdmin(), trainingFor("work")]);
+  // The index is the place in the whole list, which the order buttons need.
+  const shown = projects.map((project, index) => ({ project, index })).filter((item) => matchesTraining(training, item.project.id, filter));
 
   return (
     <div className="space-y-8">
@@ -49,6 +60,11 @@ async function ProjectsPageContent() {
           }
         />
       ) : (
+        <div className="space-y-4">
+        <TrainingFilterSelect value={filter} />
+        {shown.length === 0 ? (
+          <EmptyState title="Nothing matches" description="Try another training filter." />
+        ) : (
         <div className={tableFrameClass}>
           <table className={tableClass}>
             <thead className="border-b border-border bg-muted/40">
@@ -77,13 +93,14 @@ async function ProjectsPageContent() {
               </tr>
             </thead>
             <FlipBody className="divide-y divide-border">
-              {projects.map((project, index) => (
+              {shown.map(({ project, index }) => (
                 <tr key={project.id} data-flip={project.id} className="hover:bg-muted/40">
                   <td className={tdClass}>
                     <Link href={`/admin/works/projects/${project.id}`} className={linkClass}>
                       {project.title}
                     </Link>
                     <span className="mt-0.5 block text-xs text-muted-foreground lg:hidden">{project.category} · {project.status}</span>
+                    <TrainingControl kind="work" refId={project.id} name={project.title} status={training[project.id]} canManage={canTrain} canAdd={project.published} className="mt-2" />
                     {canPublish ? (
                       <div className="mt-2 flex flex-wrap items-center gap-2 lg:hidden">
                         <div className="s640:hidden">
@@ -130,6 +147,8 @@ async function ProjectsPageContent() {
               ))}
             </FlipBody>
           </table>
+        </div>
+        )}
         </div>
       )}
     </div>
@@ -192,11 +211,11 @@ function OrderControl({ project, index, count, canPublish }: { project: Project;
   );
 }
 
-export default function ProjectsPage() {
+export default function ProjectsPage(props: PageProps) {
   return (
     <Suspense fallback={<ProjectsSkeleton />}>
       <FreshState>
-        <ProjectsPageContent />
+        <ProjectsPageContent {...props} />
       </FreshState>
     </Suspense>
   );
