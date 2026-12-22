@@ -86,7 +86,7 @@ test.describe("super admin and provider models", () => {
   test("reads the Anthropic models with efforts and prices, and cannot edit a price", async ({ page }) => {
     await page.goto("/admin/ai/providers/anthropic");
     await expect(page.getByRole("heading", { name: "Anthropic (Claude) models", level: 1 })).toBeVisible();
-    await expect(page.getByRole("row", { name: /Claude Opus 5\.6/ })).toBeVisible();
+    await expect(page.getByRole("table", { name: "Models of this provider with their status, efforts and prices" }).getByRole("row", { name: /Claude Opus 5\.6/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Edit price" })).toHaveCount(0);
   });
 
@@ -100,7 +100,7 @@ test.describe("developer and provider models", () => {
 
   test("sees the Edit price control on the models page", async ({ page }) => {
     await page.goto("/admin/ai/providers/anthropic");
-    await expect(page.getByRole("row", { name: /Claude Opus 5\.6/ })).toBeVisible();
+    await expect(page.getByRole("table", { name: "Models of this provider with their status, efforts and prices" }).getByRole("row", { name: /Claude Opus 5\.6/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Edit price" }).first()).toBeVisible();
   });
 });
@@ -352,7 +352,7 @@ test.describe("usage limits (#142)", () => {
   // A model's limit needs no MFA window, only a confirmation. Saving the same limit again changes nothing, so a run that fails midway can be repeated.
   test("a super admin sets a model's daily request limit and removes it again", async ({ page }) => {
     await page.goto("/admin/ai/providers/gemini");
-    const row = page.getByRole("row", { name: /gemini-2\.5-flash/ });
+    const row = page.getByRole("table", { name: "Usage limits of each model of this provider" }).getByRole("row", { name: /gemini-2\.5-flash/ });
     await row.getByRole("button", { name: /Edit limits for/ }).click();
     await row.getByRole("group", { name: "Daily limit" }).getByLabel("Requests", { exact: true }).fill("1000");
     page.once("dialog", (dialog) => dialog.accept());
@@ -368,7 +368,7 @@ test.describe("usage limits (#142)", () => {
 
   test("a cost limit on a model without a known price is disabled and points to the token limit", async ({ page }) => {
     await page.goto("/admin/ai/providers/openai");
-    const row = page.getByRole("row", { name: /gpt-5-mini/ });
+    const row = page.getByRole("table", { name: "Usage limits of each model of this provider" }).getByRole("row", { name: /gpt-5-mini/ });
     await row.getByRole("button", { name: /Edit limits for/ }).click();
     const cost = row.getByLabel("Estimated cost, $", { exact: false }).first();
     await expect(cost).toBeDisabled();
