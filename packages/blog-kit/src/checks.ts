@@ -15,6 +15,10 @@ export type CheckKind =
   /** A site that refuses automatic checks, a timeout, or a link over the limit: unknown, not broken. */
   | "unchecked-link"
   | "overlap"
+  /** Found by the host: the post may name or link to a private Post source. Never says which. */
+  | "private-source"
+  /** The host could not look for a private Post source: unknown, not clean. */
+  | "unchecked-source"
   /** From the claims check, which uses AI: a hint, never proof. */
   | "unsupported-claim";
 

@@ -3,12 +3,15 @@ import "server-only";
 import type { CheckResult } from "@sahan-sac/blog-kit/checks";
 
 import { Site } from "@/config/site";
+import { realSourceDeps } from "@/lib/blog/sources/readers";
 import { repos } from "@/lib/data";
+import { log } from "@/lib/log";
 import { runHttpCheck } from "@/lib/monitoring/runners";
 import { siteOrigins, siteUrl } from "@/lib/site-url";
 import { isInternalHost } from "@/lib/webhooks/url-guard";
 
 import { toCheckablePost, type PostFields } from "./extract";
+import { privateMentionFindings } from "./private-mentions";
 import { runPostCheck } from "./run";
 
 const LINK_TIMEOUT_MS = 5_000;
@@ -32,8 +35,18 @@ export async function savedPostFields(id: string): Promise<PostFields | null> {
 }
 
 export async function checkBeforePublishing(fields: PostFields, postId?: string): Promise<CheckResult> {
+  // Only the saved session says which sources were used. A post not saved yet has none.
+  const privateMentions = postId
+    ? privateMentionFindings(
+        fields,
+        async () => (await repos.writing.findByPost(postId))?.sources ?? [],
+        realSourceDeps(),
+        // The name only: a message can quote a source.
+        (error) => log.error("private source check failed", { error: error instanceof Error ? error.name : "unknown" }),
+      )
+    : [];
   const [origin, posts] = await Promise.all([siteUrl(), repos.posts.listPublishedPage(EARLIER_POSTS)]);
-  return runPostCheck(toCheckablePost(fields), {
+  const { findings } = await runPostCheck(toCheckablePost(fields), {
     rules: {
       siteOrigins: [origin, ...siteOrigins()],
       ownEmails: [Site.email],
@@ -45,4 +58,5 @@ export async function checkBeforePublishing(fields: PostFields, postId?: string)
     },
     fetchLink: (url) => runHttpCheck({ url }, { timeoutMs: LINK_TIMEOUT_MS }),
   });
+  return { findings: [...(await privateMentions), ...findings] };
 }
