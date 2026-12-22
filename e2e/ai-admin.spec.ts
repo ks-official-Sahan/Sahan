@@ -142,3 +142,70 @@ test.describe("editor", () => {
     await expect(page.locator('a[href="/admin/ai"]')).toHaveCount(0);
   });
 });
+
+// Saved provider credentials (#136). Voyage is the search provider: saving it sends no request (its
+// check is "not checked"), so the test server needs no outside access. The key below is a fake string.
+const FAKE_VOYAGE_KEY = "voy-e2e-FAKE-key-WXYZ-0001";
+const HINT = "0001";
+
+test.describe.configure({ mode: "serial" });
+
+test.describe("developer and saved credentials", () => {
+  test.use({ storageState: STORAGE_STATE.developer });
+
+  test("a developer saves, reveals and removes a fake Voyage credential", async ({ page }) => {
+    const secret = process.env.E2E_TOTP_SECRET;
+    test.skip(!secret, "needs the run's authenticator secret");
+    page.on("dialog", (dialog) => void dialog.accept());
+    await page.goto("/admin/ai");
+    await page.getByRole("button", { name: "Unlock with a check" }).click();
+    await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
+    await expect(page.getByRole("timer")).toBeVisible();
+
+    await page.goto("/admin/ai/providers");
+    const search = page.locator('section[aria-labelledby="search-list"]');
+    await expect(search.getByText("Blocked until a developer allows it")).toBeVisible();
+    await search.getByText("Credential", { exact: true }).click();
+    await search.getByLabel("API key", { exact: true }).fill(FAKE_VOYAGE_KEY);
+    await search.getByRole("button", { name: "Save credential" }).click();
+    await expect(search.getByText("Saved. Not checked: this provider has no free check here.")).toBeVisible();
+
+    await search.getByRole("button", { name: "Reveal API key" }).click();
+    await expect(search.getByText(FAKE_VOYAGE_KEY, { exact: true })).toBeVisible();
+  });
+});
+
+test.describe("super admin and saved credentials", () => {
+  test.use({ storageState: STORAGE_STATE.owner });
+
+  test("a super admin sees that a credential is configured, never a hint, a value or a reveal", async ({ page }) => {
+    await page.goto("/admin/ai/providers");
+    const search = page.locator('section[aria-labelledby="search-list"]');
+    await search.getByText("Credential", { exact: true }).click();
+    await expect(search.getByText("Blocked until a developer allows it")).toBeVisible();
+    await expect(search.getByText("Credential: Saved on this site")).toBeVisible();
+    await expect(search.getByRole("button", { name: /Reveal|Copy/ })).toHaveCount(0);
+    const html = await page.content();
+    expect(html).not.toContain(FAKE_VOYAGE_KEY);
+    expect(html).not.toContain(`…${HINT}`);
+    expect(html).not.toContain(`WXYZ-${HINT}`);
+  });
+});
+
+// Runs after the super admin check above (serial file): the saved credential is still there until now.
+test.describe("developer removes the saved credential", () => {
+  test.use({ storageState: STORAGE_STATE.developer });
+
+  test("removing needs the provider's name typed, and then nothing is saved for Voyage", async ({ page }) => {
+    page.on("dialog", (dialog) => void dialog.accept());
+    await page.goto("/admin/ai/providers");
+    const search = page.locator('section[aria-labelledby="search-list"]');
+    await search.getByText("Credential", { exact: true }).click();
+    const remove = search.getByRole("button", { name: "Remove saved credential" });
+    await expect(remove).toBeDisabled();
+    await search.getByLabel("Provider name", { exact: true }).fill("Voyage");
+    await expect(remove).toBeEnabled();
+    await remove.click();
+    await expect(search.getByText("Credential: Not configured")).toBeVisible();
+  });
+});

@@ -44,3 +44,10 @@ test("unknown keys survive a parse, so a later save can write them back", () => 
 test("a value of the wrong type fails the schema", () => {
   assert.equal(aiConfigSchema.safeParse({ providers: { groq: { enabled: "no" } } }).success, false);
 });
+
+test("Voyage's switch starts off: no entry means blocked until a developer allows it", async () => {
+  const { providerOn } = await import("./config");
+  assert.equal(providerOn({}, "voyage"), false);
+  assert.equal(providerOn({ providers: { voyage: { enabled: true } } }, "voyage"), true);
+  assert.equal(providerOn({}, "groq"), true);
+});

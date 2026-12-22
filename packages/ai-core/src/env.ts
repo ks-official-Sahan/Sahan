@@ -139,6 +139,9 @@ export const aiEnvSchema = z.object({
   AI_CUSTOM_NAME: text,
   AI_CUSTOM_FREE: flag,
 
+  // Voyage (spec 5.4): search embeddings only, never a chain entry. Stored and checked in release 1.
+  VOYAGE_API_KEY: text,
+
   // Google Vertex service account (paid).
   GOOGLE_CLIENT_EMAIL: text,
   GOOGLE_PRIVATE_KEY: privateKey,

@@ -35,6 +35,8 @@
     "./availability": "./src/availability.ts",
     "./config": "./src/config.ts",
     "./log": "./src/log.ts",
+    "./seal": "./src/seal.ts",
+    "./credentials": "./src/credentials.ts",
     "./package.json": "./package.json"
   },
   "types": "./src/index.ts",

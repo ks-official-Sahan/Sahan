@@ -37,15 +37,15 @@ export function parseSaved(version: number, value: unknown): SavedConfig | null 
   return parsed.success ? { version, config: parsed.data } : null;
 }
 
-export function chooseRuntime(input: { purpose: TextPurpose; env: AiEnv; read: SavedRead; lastKnown: SavedConfig | null }): AiRuntime {
-  const { purpose, env, read } = input;
+export function chooseRuntime(input: { purpose: TextPurpose; env: AiEnv; read: SavedRead; lastKnown: SavedConfig | null; fetch?: typeof fetch }): AiRuntime {
+  const { purpose, env, read, fetch } = input;
   if (read.kind === "empty") {
-    const providers = realProviders(env, purpose);
+    const providers = realProviders(env, purpose, fetch);
     return { source: "environment", version: null, providers, entries: describe(providers), skipped: [], image: imageConfigFromEnv(env) };
   }
   const saved = read.kind === "saved" ? read.saved : input.lastKnown;
   if (saved) {
-    const { providers, entries, skipped } = resolvedProviders(env, purpose, saved.config);
+    const { providers, entries, skipped } = resolvedProviders(env, purpose, saved.config, fetch);
     return {
       source: read.kind === "saved" ? "saved" : "last_known",
       version: saved.version,
@@ -56,7 +56,7 @@ export function chooseRuntime(input: { purpose: TextPurpose; env: AiEnv; read: S
     };
   }
   const free: AiEnv = { ...env, AI_ALLOW_PAID: false };
-  const providers = realProviders(free, purpose);
+  const providers = realProviders(free, purpose, fetch);
   return { source: "free_only", version: null, providers, entries: describe(providers), skipped: [], image: imageConfigFromEnv(free) };
 }
 

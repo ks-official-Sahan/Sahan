@@ -5,10 +5,11 @@ import { cache } from "react";
 import type { TextPurpose } from "@sahan-sac/ai-core/models";
 
 import { repos } from "@/lib/data";
-import { getEnv } from "@/lib/env";
 import { log } from "@/lib/log";
 
 import { chooseRuntime, parseSaved, type AiRuntime, type SavedConfig, type SavedRead } from "./runtime-core";
+import { guardedFetch } from "./credentials/address";
+import { readCredentialedEnv } from "./credentials/server";
 
 export type { AiRuntime, RuntimeSource } from "./runtime-core";
 
@@ -56,5 +57,6 @@ export const readSavedConfig = cache(async (): Promise<SavedRead> => {
 
 /** The runtime for a purpose. Call once per request and keep the result; inside a render, repeated calls share one read. */
 export async function loadAiRuntime(purpose: TextPurpose): Promise<AiRuntime> {
-  return chooseRuntime({ purpose, env: getEnv(), read: await readSavedConfig(), lastKnown });
+  const credentialed = await readCredentialedEnv();
+  return chooseRuntime({ purpose, env: credentialed.env, read: await readSavedConfig(), lastKnown, fetch: guardedFetch(credentialed.savedOrigins) });
 }
