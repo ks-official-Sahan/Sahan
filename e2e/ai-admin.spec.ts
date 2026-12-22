@@ -235,16 +235,31 @@ test.describe("developer removes the saved credential", () => {
   });
 });
 
-// Key rotation (#137). The e2e server sets no AI_CREDENTIALS_KEY_PREVIOUS and has no unreadable saved set, so neither
-// the encryption-key section nor the unreadable error may show. Re-encrypt itself is covered by the unit tests.
+// Key rotation (#137). The run sets a fake AI_CREDENTIALS_KEY_PREVIOUS, and the fixtures seal one saved credential
+// (Mistral) with it, so Re-encrypt has exactly one row to reseal. Other saved credentials use the current key.
 test.describe("developer and key rotation", () => {
   test.use({ storageState: STORAGE_STATE.developer });
 
-  test("with no previous key and no unreadable set, Providers shows no encryption-key section and offers no Re-encrypt", async ({ page }) => {
+  test("Re-encrypt reseals the one credential sealed with the previous key, then says the previous key can be removed", async ({ page }) => {
+    const secret = process.env.E2E_TOTP_SECRET;
+    test.skip(!secret, "needs the run's authenticator secret");
+    test.skip(!process.env.AI_CREDENTIALS_KEY_PREVIOUS, "needs the run's previous key (serve env)");
+    page.on("dialog", (dialog) => void dialog.accept());
+    await page.goto("/admin/ai");
+    // The window may already be open from an earlier test in this file.
+    const unlock = page.getByRole("button", { name: "Unlock with a check" });
+    if (await unlock.isVisible()) {
+      await unlock.click();
+      await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
+    }
+    await expect(page.getByRole("timer")).toBeVisible();
+
     await page.goto("/admin/ai/providers");
-    await expect(page.getByRole("heading", { name: "Providers", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Encryption key", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Re-encrypt saved credentials" })).toHaveCount(0);
+    const rotation = page.locator('section[aria-labelledby="key-rotation"]');
+    await expect(rotation.getByText("1 saved credential still uses the previous key.", { exact: false })).toBeVisible();
+    await rotation.getByRole("button", { name: "Re-encrypt saved credentials" }).click();
+    await expect(rotation.getByRole("status")).toContainText("Resealed 1.");
+    await expect(rotation.getByText("The previous key can be removed")).toBeVisible();
   });
 });
 

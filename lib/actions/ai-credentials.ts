@@ -7,10 +7,9 @@ import { authorizeAction } from "@/lib/actions/guard";
 import { hasPermission, type AuthUser } from "@/lib/auth/dal";
 import { invalidate } from "@/lib/cache/invalidate";
 import { forAiAvailability } from "@/lib/cache/plan";
-import { credentialDeps } from "@/lib/ai/credentials/deps";
+import { credentialDeps, providerLabel, reencryptDeps } from "@/lib/ai/credentials/deps";
 import { removeCredential, revealCredential, saveCredential, type CredentialActor, type CredentialError } from "@/lib/ai/credentials/core";
 import { reencryptCredentials } from "@/lib/ai/admin/reencrypt";
-import { reencryptDeps } from "@/lib/ai/credentials/deps";
 import { log } from "@/lib/log";
 
 // Saved provider credentials (#136). Each action checks its permission first, then
@@ -91,12 +90,15 @@ export async function reencryptAiCredentialsAction() {
   if (!auth.ok) return { ok: false, error: "not_allowed" } as Refused;
   try {
     const result = await reencryptCredentials({ actor: actorOf(auth.user, true) }, reencryptDeps());
+    if (!result.ok) return result;
     // Same values either way, so no availability change to invalidate: only the admin pages show the new state.
-    if (result.ok && result.resealed.length > 0) {
+    if (result.resealed.length > 0) {
       revalidatePath("/admin/ai");
       revalidatePath("/admin/ai/providers");
     }
-    return result;
+    // Provider names for the page, never ids: the client has no access to the labels.
+    const named = (ids: string[]) => ids.map((id) => providerLabel(id) ?? id);
+    return { ok: true as const, resealed: named(result.resealed), current: result.current.length, unreadable: named(result.unreadable), changed: named(result.changed) };
   } catch (error) {
     log.error("re-encrypting saved provider credentials failed", { error: error instanceof Error ? error.name : "unknown" });
     return { ok: false, error: "unexpected" } as Refused;

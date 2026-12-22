@@ -43,6 +43,13 @@ test("without a valid key nothing is opened and the environment stands", async (
   const result = await applySavedCredentials(base as never, { secret: "short", rows, addressCheck: async () => undefined });
   assert.equal(result.env.ANTHROPIC_API_KEY, "env-key");
   assert.equal(result.keyProblem, "short");
+  assert.deepEqual(result.unreadable, ["anthropic"], "saved sets exist, so they are reported as unreadable");
+});
+
+test("without a valid key, only saved sets that exist are reported; with none saved, nothing is reported", async () => {
+  const none = await applySavedCredentials(base as never, { secret: undefined, rows: [], addressCheck: async () => undefined });
+  assert.equal(none.keyProblem, "missing");
+  assert.deepEqual(none.unreadable, []);
 });
 
 test("a saved credential never grants paid use: the paid switch and the other variables are untouched", async () => {

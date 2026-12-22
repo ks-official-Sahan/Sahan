@@ -68,8 +68,10 @@ async function AiOverviewContent() {
   const health = getAiHealth().map((status) => ({ ...status, check: canCheck ? status.check : undefined }));
   // Names only: switch variables that a saved switch has replaced.
   const retired = retiredSwitchVariables(process.env, (await loadAiRuntime("chat")).switches);
-  // Saved credentials that open with neither key (ticket #137). Names only: no key ids, hints or lengths.
-  const unreadable = (await readCredentialedEnv()).unreadable.map((id) => providerLabel(id) ?? id);
+  // Saved credentials that cannot be opened (ticket #137): names and the reason only, never key ids, hints or lengths.
+  const credentialed = await readCredentialedEnv();
+  const unreadable = credentialed.unreadable.map((id) => providerLabel(id) ?? id);
+  const keyReason = credentialed.keyProblem === "missing" ? "AI_CREDENTIALS_KEY is not set" : credentialed.keyProblem === "short" ? "AI_CREDENTIALS_KEY is shorter than 32 characters" : null;
 
   return (
     <div className="space-y-8">
@@ -83,7 +85,7 @@ async function AiOverviewContent() {
             Saved credentials that cannot be opened
           </h2>
           <p role="alert" className="text-sm text-destructive">
-            {unreadable.join(", ")}: the saved credential cannot be opened with the current key. The environment&apos;s key is used if there is one. Review them on Providers.
+            {unreadable.join(", ")}: the saved credential cannot be opened{keyReason ? ` because ${keyReason}` : " with the current key"}. The environment&apos;s key is used if there is one. Review them on Providers.
           </p>
         </section>
       ) : null}

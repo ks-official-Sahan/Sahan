@@ -114,19 +114,29 @@ export interface KeyStatus {
   previousSet: boolean;
   /** The previous key is set but not usable (short). */
   previousProblem: CredentialKeyProblem | null;
-  /** Saved sets still sealed with the previous key: the previous key cannot be removed while any remain. */
+  /** The saved sets could not be read, so what they need is unknown. */
+  readFailed: boolean;
+  /** Only true when the previous key is set, usable, and no readable saved set still needs it. */
+  removable: boolean;
+  /** Saved sets still sealed with the previous key. */
   needsPrevious: string[];
   /** Saved sets that open with neither key. */
   unopenable: string[];
 }
 
-/** The Providers page's key picture: what is set, what still needs the previous key, what cannot be opened. */
-export function keyStatusOf(rows: readonly ReencryptRow[], current: string | undefined, previous: string | undefined): KeyStatus {
+/**
+ * The Providers page's key picture: what is set, what still needs the previous key, what cannot be opened.
+ * `rows` is null when the database could not be read: then nothing is known, so the key is never "removable".
+ */
+export function keyStatusOf(rows: readonly ReencryptRow[] | null, current: string | undefined, previous: string | undefined): KeyStatus {
   const keyProblem = credentialKeyProblem(current);
   const previousSet = previous !== undefined;
   const previousProblem = previousSet ? previousKeyProblem(previous) : null;
-  if (keyProblem) return { keyProblem, previousSet, previousProblem, needsPrevious: [], unopenable: [] };
+  const readFailed = rows === null;
+  if (keyProblem) return { keyProblem, previousSet, previousProblem, readFailed, removable: false, needsPrevious: [], unopenable: [] };
   // The same key twice means no previous key: its ids would mark current rows as needing it.
   const usable = previousSet && previousProblem === null && previous !== current ? previous! : null;
-  return { keyProblem, previousSet, previousProblem, ...keyUse(rows, current!, usable) };
+  const use = keyUse(rows ?? [], current!, usable);
+  const removable = usable !== null && !readFailed && use.needsPrevious.length === 0;
+  return { keyProblem, previousSet, previousProblem, readFailed, removable, ...use };
 }

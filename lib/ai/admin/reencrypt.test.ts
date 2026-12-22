@@ -133,9 +133,17 @@ test("keyStatusOf says whether the previous key can be removed, and names sets t
     { providerId: "anthropic", sealed: sealSecretSet(PREVIOUS, "anthropic", { ANTHROPIC_API_KEY: CANARY }) },
     { providerId: "gemini", sealed: sealSecretSet(UNKNOWN, "gemini", { GEMINI_API_KEY: "sk-fake-UNK2222" }) },
   ];
-  assert.deepEqual(keyStatusOf(rows, CURRENT, PREVIOUS), { keyProblem: null, previousSet: true, previousProblem: null, needsPrevious: ["anthropic"], unopenable: ["gemini"] });
-  assert.deepEqual(keyStatusOf(rows.slice(1), CURRENT, undefined), { keyProblem: null, previousSet: false, previousProblem: null, needsPrevious: [], unopenable: ["gemini"] });
+  assert.deepEqual(keyStatusOf(rows, CURRENT, PREVIOUS), { keyProblem: null, previousSet: true, previousProblem: null, readFailed: false, removable: false, needsPrevious: ["anthropic"], unopenable: ["gemini"] });
+  assert.deepEqual(keyStatusOf(rows.slice(1), CURRENT, undefined), { keyProblem: null, previousSet: false, previousProblem: null, readFailed: false, removable: false, needsPrevious: [], unopenable: ["gemini"] });
   assert.deepEqual(keyStatusOf(rows.slice(0, 1), CURRENT, CURRENT).needsPrevious, [], "the same key twice is no previous key");
   assert.equal(keyStatusOf(rows, CURRENT, "short").previousProblem, "short");
   assert.equal(keyStatusOf(rows, undefined, PREVIOUS).keyProblem, "missing");
+});
+
+test("keyStatusOf never says the previous key can be removed when the saved sets could not be read", () => {
+  const status = keyStatusOf(null, CURRENT, PREVIOUS);
+  assert.equal(status.readFailed, true);
+  assert.equal(status.removable, false);
+  assert.deepEqual(status.needsPrevious, []);
+  assert.equal(keyStatusOf([], CURRENT, PREVIOUS).removable, true, "an empty, readable table: nothing needs it");
 });

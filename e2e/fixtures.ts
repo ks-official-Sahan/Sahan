@@ -5,6 +5,7 @@
 // Idempotent. Refuses any database schema but `sahan_test`, so it can never
 // write test accounts into the real site.
 import { sealFactorSecret } from "../packages/auth-kit/src/mfa/sealed";
+import { sealSecretSet } from "../packages/ai-core/src/seal";
 import { hashPassword } from "../lib/auth/password";
 import { autoExcerptOf } from "../lib/blog/excerpt";
 import { db } from "../lib/db/prisma";
@@ -38,6 +39,17 @@ async function main() {
         : { totpSecretCipher: null, totpEnabledAt: null }),
     };
     await db.user.upsert({ where: { email: user.email }, update: fields, create: { email: user.email, ...fields } });
+  }
+
+  // One saved credential sealed with the previous key (fake value), so the Re-encrypt flow has a row to reseal.
+  const previousKey = process.env.AI_CREDENTIALS_KEY_PREVIOUS;
+  if (previousKey) {
+    const sealed = sealSecretSet(previousKey, "mistral", { MISTRAL_API_KEY: "sk-fake-e2e-previous-9999" });
+    await db.aiCredential.upsert({
+      where: { providerId: "mistral" },
+      update: { sealed, hints: { MISTRAL_API_KEY: "9999" } },
+      create: { providerId: "mistral", sealed, hints: { MISTRAL_API_KEY: "9999" } },
+    });
   }
 
   const author = await db.user.findUniqueOrThrow({ where: { email: E2E_USERS.editor.email }, select: { id: true } });

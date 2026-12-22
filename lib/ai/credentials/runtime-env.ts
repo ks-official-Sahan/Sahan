@@ -28,7 +28,8 @@ export async function applySavedCredentials(
   input: { secret: string | undefined; previousSecret?: string; rows: readonly SavedRowInput[]; addressCheck: (raw: string) => Promise<void> },
 ): Promise<CredentialedEnv> {
   const keyProblem = credentialKeyProblem(input.secret);
-  if (keyProblem) return { env, savedOrigins: new Set(), unreadable: [], refused: [], keyProblem };
+  // Without a usable key every saved set is unreadable; with none saved, nothing is.
+  if (keyProblem) return { env, savedOrigins: new Set(), unreadable: input.rows.map((row) => row.providerId), refused: [], keyProblem };
   const opened = openAll(credentialKeys(input.secret, input.previousSecret), input.rows);
   let next = env;
   const savedOrigins = new Set<string>();
