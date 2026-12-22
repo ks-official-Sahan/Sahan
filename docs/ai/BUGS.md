@@ -8,7 +8,7 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 - Chat conversation rows link to `/admin/chatbot/conversations/[sessionId]` (`components/admin/chatbot/ConversationsClient.tsx`). No page exists at that route: `app/admin/(panel)/chatbot/conversations/` has only `page.tsx` and `skeleton.tsx`. Result: 404.
 - At width 640px and up, the open cookie banner covers the footer Legal links.
-- AI release 1 (`feat/ai-core-1-next`, not pushed): a provider key added to the environment after the release looks like an existing provider to the prompt-training rule, so chat may use it. Overview warns about it; it is not blocked.
+- AI release 1 (`feat/ai-core-1`): a provider key added to the environment after the release looks like an existing provider to the prompt-training rule, so chat may use it. Overview warns about it; it is not blocked.
 - AI release 1: the Activity period and view links (`analyticsHref`, `app/admin/(panel)/ai/activity/analytics.tsx`) drop the log filters. The "Older attempts" link drops the period and view.
 - AI release 1: while a provider incident is open, requests still try that provider. This is by design: the incident is shown, and the next success closes it.
 - AI release 1: a partly failed alert email may be sent again. Its alert state is put back when the send fails, so the next pass tries again.

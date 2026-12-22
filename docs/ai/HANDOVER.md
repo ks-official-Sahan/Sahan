@@ -11,13 +11,13 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 ## Where the rules live
 
 - `AGENTS.md`: project rules. Authorization, audit, cache, sanitizing, origin checks, secrets, Next.js 16 note (read `node_modules/next/dist/docs/` before code).
-- `CLAUDE.md`: imports AGENTS.md. Adds the agent-skill pointers and the sub-agent model rule (Haiku 5.5 only).
+- `CLAUDE.md`: imports AGENTS.md. Adds the agent-skill pointers.
 - `docs/ai/*`: CONSTRAINTS, ARCHITECTURE, DECISIONS, FLOW, MENTAL-MODEL, CHECKLIST, BUGS, ROADMAP, ROLLBACK, DEPENDENCIES, DIFFS, ENV.template, MODELS, HANDOVER. Index in AGENTS.md.
 - `docs/admin.md` (operator guide, rotation), `docs/backups.md`, `docs/legal.md`, `docs/plan/admin-cms-adr.md`, `docs/plan/admin-cms-security-review.md`.
 
 ## AI upgrade: ai-core, blog-kit, chat-kit (2026-12-22, release 1 design approved)
 
-- Release 1 design: `docs/superpowers/specs/2026-12-22-ai-core-release-1-design.md`, approved 2026-12-22 with its migrations. Release 1 (issue #147, portfolio 2.1.0) is built and on `feat/ai-core-1-next`: the AI admin section, the ai-core changes, the `@anthropic-ai/sdk` dependency, the migrations `20261222130000_ai_strict_limits` and `20261222140000_health_state`, the operator guide, and the changeset. It is not pushed and has no PR. The owner says when to push and open the PR.
+- Release 1 design: `docs/superpowers/specs/2026-12-22-ai-core-release-1-design.md`, approved 2026-12-22 with its migrations. Release 1 (issue #147, portfolio 2.1.0) is built and on `feat/ai-core-1`: the AI admin section, the ai-core changes, the `@anthropic-ai/sdk` dependency, the migrations `20261222130000_ai_strict_limits` and `20261222140000_health_state`, the operator guide, and the changeset. Pushed on 2026-12-22 with a pull request to `master`; the owner merges it.
 - Three releases: ai-core with the AI admin section (2.1.0, issue #147), then blog-kit (2.2.0), then chat-kit (2.3.0). Releases 2 and 3 are specified in issues #149 and #150. The packages publish to npm once, as 1.0.0, after the third.
 - Open a pull request only when the owner says so, and never merge.
 - Settled terms are in `packages/{ai-core,blog-kit,chat-kit}/GLOSSARY.md`.
