@@ -57,6 +57,8 @@ export interface ProjectRepo extends SortedRepo<ProjectRecord, NewProject> {
   findBySlug(slug: string): Promise<ProjectRecord | null>;
   /** Published projects in display order. */
   listPublished(): Promise<ProjectRecord[]>;
+  /** Any project by id, published or not. */
+  findMany(ids: string[]): Promise<ProjectRecord[]>;
   listForAdmin(): Promise<Array<Pick<ProjectRecord, "id" | "slug" | "title" | "category" | "status" | "published" | "featured" | "sortOrder">>>;
   count(): Promise<number>;
   createMany(input: NewProject[]): Promise<void>;

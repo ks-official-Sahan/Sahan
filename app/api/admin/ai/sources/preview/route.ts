@@ -5,11 +5,11 @@ import { rateLimitedResponse } from "@/lib/admin/rate-limited";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { previewSources } from "@/lib/blog/sources/core";
 import { realSourceDeps } from "@/lib/blog/sources/readers";
-import { sourceRefsSchema } from "@/lib/blog/sources/schema";
+import { sourceEditsSchema, sourceRefsSchema } from "@/lib/blog/sources/schema";
 import { limit } from "@/lib/cache/ratelimit";
 import { checkOrigin } from "@/lib/security/check-origin";
 
-const bodySchema = z.object({ sources: sourceRefsSchema });
+const bodySchema = z.object({ sources: sourceRefsSchema, edits: sourceEditsSchema.optional() });
 
 // POST /api/admin/ai/sources/preview: the exact text the selected Post sources
 // add to a request, and its digest. Sending needs that digest. Requires
@@ -28,5 +28,5 @@ export async function POST(request: NextRequest) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ ok: false, error: "Those sources cannot be used." }, { status: 400, headers: { "Cache-Control": "no-store" } });
 
-  return NextResponse.json(await previewSources(parsed.data.sources, user, realSourceDeps()), { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(await previewSources(parsed.data.sources, user, realSourceDeps(), parsed.data.edits), { headers: { "Cache-Control": "no-store" } });
 }

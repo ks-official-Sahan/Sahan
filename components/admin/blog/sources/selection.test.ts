@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { SourceOption, SourcesPreview } from "@sahan-sac/blog-kit/sources";
 
-import { filterOptions, NO_SOURCES, previewPending, sourcesBody, withPreview } from "./selection";
+import { confirmationOf, filterOptions, NO_SOURCES, previewPending, sourcesBody, withPreview } from "./selection";
 
 const a: SourceOption = { kind: "work", id: "a", label: "Harbour app", detail: "Bookings" };
 const b: SourceOption = { kind: "post", id: "b", label: "Caching notes" };
@@ -31,4 +31,12 @@ test("search matches every word in the name or the short line, within the kind",
   assert.deepEqual(filterOptions([a, b], " book HARB ", ""), [a]);
   assert.deepEqual(filterOptions([a, b], "", "post"), [b]);
   assert.deepEqual(filterOptions([a, b], "caching", "work"), []);
+});
+
+test("private text needs a confirmation, and a new preview needs a new one", () => {
+  const lead: SourceOption = { kind: "lead", id: "l", label: "New site" };
+  const seen = withPreview({ chosen: [a, lead], preview: null, dropped: [], edits: { "lead:l": "Mine", "work:a": "No", "lead:gone": "No" }, confirmed: true }, preview({}));
+  assert.equal(previewPending(seen), true);
+  assert.equal(confirmationOf(seen), null);
+  assert.deepEqual(confirmationOf({ ...seen, confirmed: true }), { digest: "d", edits: [{ kind: "lead", id: "l", text: "Mine" }] });
 });
