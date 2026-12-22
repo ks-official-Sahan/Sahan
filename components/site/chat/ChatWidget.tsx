@@ -6,11 +6,16 @@ import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/icons/Icon";
 import { useChat } from "@/lib/chatbot/use-chat";
 
+import ChatContactOptions from "./ChatContactOptions";
 import ChatMarkdown from "./ChatMarkdown";
 
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
+  cutShort?: boolean;
+  contact?: boolean;
+  /** Already on screen while it was written, so it does not animate in again. */
+  streamed?: boolean;
 }
 
 interface ChatWidgetProps {
@@ -28,6 +33,8 @@ interface ChatWidgetProps {
 export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: ChatWidgetProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  /** The reply being written: its sentences so far. */
+  const [partial, setPartial] = useState("");
   const [input, setInput] = useState("");
   const [sessionId] = useState(() => {
     // Generate a simple UUID-like sessionId
@@ -41,12 +48,13 @@ export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: Ch
   const didMountRef = useRef(false);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    messagesEndRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
   };
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
+  }, [messages, partial]);
 
   // Move focus into the panel's input on open; return it to the launcher on
   // close. Skips the very first render so mounting the widget never steals
@@ -104,9 +112,14 @@ export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: Ch
     setMessages((prev) => [...prev, userMessage]);
     setInput("");
 
-    const result = await send(userMessage.content);
-    const content = result.ok ? result.reply : result.error;
-    setMessages((prev) => [...prev, { role: "assistant" as const, content }]);
+    let streamed = false;
+    const result = await send(userMessage.content, (text) => {
+      streamed = true;
+      setPartial(text);
+    });
+    const reply = result.ok ? { content: result.reply, cutShort: result.cutShort } : { content: result.error, contact: result.contact };
+    setPartial("");
+    setMessages((prev) => [...prev, { role: "assistant" as const, ...reply, streamed }]);
   };
 
   // The wrapper ignores taps: it keeps the hidden panel's size and would
@@ -153,7 +166,9 @@ export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: Ch
 
         {/* Messages: role="log" + aria-live="polite" announces each new
             message (and the typing indicator below) to screen readers as it
-            arrives, without re-reading the whole history every time. */}
+            arrives, without re-reading the whole history every time. A reply
+            being written is inert, so it is announced once, when it is
+            finished and becomes a message. */}
         <div role="log" aria-live="polite" aria-label="Conversation" className="flex-1 space-y-1 overflow-y-auto overscroll-contain p-4">
           {messages.length === 0 && !isLoading && (
             <div className="flex min-h-full flex-col items-center justify-center gap-1.5 text-center">
@@ -183,7 +198,7 @@ export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: Ch
           {messages.map((msg, idx) => (
             <div
               key={idx}
-              className={`chat-msg flex ${msg.role === "user" ? "justify-end" : "justify-start"} ${
+              className={`${msg.streamed ? "" : "chat-msg"} flex ${msg.role === "user" ? "justify-end" : "justify-start"} ${
                 idx > 0 && messages[idx - 1].role !== msg.role ? "!mt-3" : ""
               }`}
             >
@@ -195,14 +210,25 @@ export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: Ch
                 }`}
               >
                 {msg.role === "assistant" ? (
-                  <ChatMarkdown text={msg.content} />
+                  <>
+                    <ChatMarkdown text={msg.content} />
+                    {msg.cutShort && <p className="mt-2 text-xs opacity-80">This reply was cut short. You can still get in touch:</p>}
+                    {(msg.cutShort || msg.contact) && <ChatContactOptions />}
+                  </>
                 ) : (
                   <p className="break-words leading-relaxed">{msg.content}</p>
                 )}
               </div>
             </div>
           ))}
-          {isLoading && (
+          {partial && (
+            <div inert data-chat-partial="" className="!mt-3 flex justify-start">
+              <div className="max-w-[85%] rounded-[16px] rounded-bl-[6px] bg-bFCARD px-3.5 py-2 text-sm">
+                <ChatMarkdown text={partial} />
+              </div>
+            </div>
+          )}
+          {isLoading && !partial && (
             <div className="flex justify-start">
               <div className="flex items-center gap-1.5 rounded-[16px] rounded-bl-[6px] bg-bFCARD px-3.5 py-3">
                 <span className="sr-only">Portfolio assistant is typing…</span>

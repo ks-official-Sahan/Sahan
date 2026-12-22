@@ -5,6 +5,8 @@ import { z } from "zod";
 
 import { sharedAiHealth } from "@sahan-sac/ai-core/providers";
 import { runChat } from "@sahan-sac/chat-kit/handler";
+import { streamChat } from "@sahan-sac/chat-kit/stream";
+import { CHAT_STREAM_TYPE } from "@sahan-sac/chat-kit/types";
 import {
   chatVisitorCookieOptions,
   newChatVisitorId,
@@ -19,6 +21,7 @@ import { limit } from "@/lib/cache/ratelimit";
 import { getKnowledge } from "@/lib/chatbot/knowledge";
 import { prismaChatStore as store } from "@/lib/chatbot/session";
 import { chatSiteAndLinks } from "@/lib/chatbot/site-links";
+import { streamReply } from "@/lib/chatbot/stream-response";
 import { getEnv } from "@/lib/env";
 import { siteOrigins } from "@/lib/site-url";
 import { log } from "@/lib/log";
@@ -55,11 +58,11 @@ export async function POST(request: NextRequest) {
   const h = await headers();
 
   // A visitor cookie may need to be (re)issued below when the caller's IP is
-  // unknown; every response this handler returns goes through jsonResponse()
+  // unknown; every response this handler returns goes through finish()
   // so that cookie always makes it onto the response, not just the success path.
   let freshVisitorCookie: string | undefined;
-  function jsonResponse(body: unknown, init: ResponseInit = {}): NextResponse {
-    const response = NextResponse.json(body, init);
+  const jsonResponse = (body: unknown, init: ResponseInit = {}) => finish(NextResponse.json(body, init));
+  function finish(response: NextResponse): NextResponse {
     response.headers.set("Cache-Control", "private, no-cache, no-store, max-age=0, must-revalidate");
     if (freshVisitorCookie) {
       response.cookies.set(
@@ -212,16 +215,46 @@ export async function POST(request: NextRequest) {
     );
 
     const started = Date.now();
-    const result = await runChat(
-      {
-        message: chatReq.message,
-        history,
-        knowledge,
-        config: chatbotConfig,
-        ...(await chatSiteAndLinks()),
-      },
-      { providers: runtime.providers, health: sharedAiHealth, logger: log, record: recordAiRun, reserve: runtime.reserve }
-    );
+    const input = {
+      message: chatReq.message,
+      history,
+      knowledge,
+      config: chatbotConfig,
+      ...(await chatSiteAndLinks()),
+    };
+    const deps = { providers: runtime.providers, health: sharedAiHealth, logger: log, record: recordAiRun, reserve: runtime.reserve };
+    // The transcript is written after the response.
+    const storeReply = async (reply: { text: string; tokens: number; latencyMs: number }) => {
+      try {
+        await storedUserMessage;
+        await store.addMessage({
+          sessionId: chatReq.sessionId,
+          role: "assistant",
+          content: reply.text,
+          tokens: reply.tokens,
+          latencyMs: reply.latencyMs,
+        });
+      } catch (error) {
+        log.warn("Failed to store chat transcript", { error: String(error) });
+      }
+    };
+
+    if (h.get("accept")?.includes(CHAT_STREAM_TYPE)) {
+      const { body, finished } = streamReply((visitor) => streamChat(input, { ...deps, ...visitor }), request.signal);
+      // Registered before the response, so the work after a visitor leaves (transcript, request log) still completes.
+      after(async () => {
+        const result = await finished;
+        if (result.ok) await storeReply(result);
+        else if (result.errorClass !== "aborted") log.warn("AI service failed for chat", { error: result.errorClass });
+      });
+      // X-Accel-Buffering: a proxy such as nginx would otherwise hold the sentences back.
+      return finish(new NextResponse(body, { headers: { "Content-Type": CHAT_STREAM_TYPE, "X-Accel-Buffering": "no" } }));
+    }
+
+    const run = runChat(input, { ...deps, signal: request.signal });
+    // vercel.json lets a visitor who leaves end this function: this keeps it until the run is recorded.
+    after(run.then(() => storedUserMessage, () => storedUserMessage));
+    const result = await run;
 
     if (!result.ok) {
       log.warn("AI service failed for chat", { error: result.errorClass });
@@ -229,21 +262,8 @@ export async function POST(request: NextRequest) {
     }
     const { text: filteredResponse, latencyMs } = result;
 
-    // The visitor gets the reply now; the transcript is written after the response.
-    after(async () => {
-      try {
-        await storedUserMessage;
-        await store.addMessage({
-          sessionId: chatReq.sessionId,
-          role: "assistant",
-          content: filteredResponse,
-          tokens: result.tokens,
-          latencyMs,
-        });
-      } catch (error) {
-        log.warn("Failed to store chat transcript", { error: String(error) });
-      }
-    });
+    // The visitor gets the reply now.
+    after(() => storeReply(result));
 
     // Phase timings for monitoring (no content, no identifiers).
     const serverTiming = `prep;dur=${started - t0}, ai;dur=${latencyMs};desc="${result.provider}", total;dur=${Date.now() - t0}`;
