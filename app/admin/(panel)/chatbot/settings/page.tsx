@@ -5,6 +5,7 @@ import { Suspense, type ReactNode } from "react";
 import { chatbotSwitchOn } from "@sahan-sac/ai-core/availability";
 
 import AiSwitchForm from "@/components/admin/ai/AiSwitchForm";
+import PrivacyApproval from "@/components/admin/chatbot/PrivacyApproval";
 import AiContextForm from "@/components/admin/settings/AiContextForm";
 import ChatbotConfigForm from "@/components/admin/settings/ChatbotConfigForm";
 import FreshState from "@/components/admin/ui/FreshState";
@@ -14,7 +15,12 @@ import { loadChatbotSettings } from "@/lib/ai/chatbot-settings";
 import { chatAvailable } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
 import { hasPermission, requireUser } from "@/lib/auth/dal";
+import { SUPER_ROLE } from "@/lib/auth/permissions";
+import { readChatbotPrivacy } from "@/lib/chatbot/privacy";
+import { conversationCutoff } from "@/lib/chatbot/privacy-text";
+import { repos } from "@/lib/data";
 import { getEnv } from "@/lib/env";
+import { log } from "@/lib/log";
 import { getSetting } from "@/lib/settings/service";
 import ChatbotSettingsSkeleton from "./skeleton";
 
@@ -22,11 +28,21 @@ export const metadata: Metadata = {
   title: { absolute: "Chatbot settings - Admin" },
 };
 
+async function loadPrivacy() {
+  try {
+    const [record, expired] = await Promise.all([readChatbotPrivacy(), repos.chat.countExpired(conversationCutoff())]);
+    return { ...record, expired };
+  } catch (error) {
+    log.error("chatbot privacy section could not be read", { error: error instanceof Error ? error.name : "unknown" });
+    return null;
+  }
+}
+
 // The chatbot's switch, tone and greeting, and guidance (#146). Each section keeps
 // the permission it had on Settings: the switch needs manageChatbotTraining and
 // manageChatbot or manageSettings (see lib/actions/ai-switches.ts), the tone and
 // greeting manageChatbot, the guidance manageSettings. The page opens for anyone
-// holding manageChatbot or manageSettings.
+// holding manageChatbot or manageSettings. The privacy record (#178) is for developers only.
 async function ChatbotSettingsContent() {
   const user = await requireUser();
   const canConfigure = hasPermission(user, "manageChatbot");
@@ -34,11 +50,14 @@ async function ChatbotSettingsContent() {
   if (!canConfigure && !canGuide) notFound();
   const canSwitch = (canConfigure || canGuide) && hasPermission(user, "manageChatbotTraining");
 
-  const [runtime, settings, config, aiContext] = await Promise.all([
+  const isDeveloper = user.role === SUPER_ROLE;
+
+  const [runtime, settings, config, aiContext, privacy] = await Promise.all([
     loadAiRuntime("chat"),
     loadChatbotSettings(),
     canConfigure ? getSetting("chatbot.config") : null,
     canGuide ? getSetting("ai.context") : null,
+    isDeveloper ? loadPrivacy() : null,
   ]);
   const on = chatbotSwitchOn(getEnv(), runtime.switches.chatbot, settings);
 
@@ -75,6 +94,18 @@ async function ChatbotSettingsContent() {
         title: "Chatbot guidance",
         description: "Standing guidance for the chatbot: what it should say about availability, rates or projects, and what it must not discuss.",
         content: <AiContextForm value={aiContext} form="chatbot" />,
+      },
+    isDeveloper && {
+        id: "privacy",
+        title: "Conversation deletion and privacy",
+        description: "Conversations are deleted 180 days after their last message, except those linked to a lead. This and the AI uses of conversations stay off until the new privacy wording is live.",
+        content: privacy ? (
+          <PrivacyApproval {...privacy} />
+        ) : (
+          <p role="status" className="text-sm">
+            The privacy record could not be read. Reload the page to try again.
+          </p>
+        ),
       },
   ];
   const visible = sections.filter((section): section is SectionSpec => Boolean(section));

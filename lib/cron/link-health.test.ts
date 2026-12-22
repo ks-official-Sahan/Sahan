@@ -12,6 +12,7 @@ test("verdict: only certain failures count as down; bot walls and timeouts are u
   assert.equal(verdict(result(false, "HTTP 503")), false);
   assert.equal(verdict(result(false, "HTTP 403")), true);
   assert.equal(verdict(result(false, "HTTP 429")), true);
+  assert.equal(verdict(result(false, "HTTP 999")), true);
   assert.equal(verdict(result(false, "ENOTFOUND")), false);
   assert.equal(verdict(result(false, "ECONNREFUSED")), false);
   assert.equal(verdict(result(false, "CERT_HAS_EXPIRED")), false);

@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { partHash } from "@sahan-sac/chat-kit/parts";
+import { matchesQuestion } from "@sahan-sac/chat-kit/retrieve";
 
 import { Experience } from "@/contents/experience";
 import { Projects } from "@/contents/projects";
+import { findParts } from "@/lib/chatbot/find-parts";
 import { knowledgeText } from "@/lib/chatbot/knowledge";
 import { KNOWLEDGE_KINDS, type KnowledgeKind, type KnowledgeOriginal, type KnowledgePartRow } from "@/lib/data/knowledge";
 
@@ -215,29 +217,41 @@ test("the daily check reports what it could not refresh and never throws", async
 });
 
 test("before the first fill the chatbot still knows the owner and where to look", async () => {
-  const text = await knowledgeText({ all: async () => [] });
+  const { text, matched } = knowledgeText({ parts: [], matched: false, search: "text", searchNote: null });
+  assert.equal(matched, null, "an empty Knowledge says nothing about the question");
   assert.match(text, /Email:/);
   assert.match(text, /\/works/);
 });
 
-// What the text before this change (built from the site's data on each request)
-// answered: every question's facts must still be in the text the model gets.
-test("answers are at least as complete as before for the saved questions", async () => {
+// The saved questions from before the search (#165). Then every part went with every
+// question; now each question must bring the core and what it asks about.
+test("the saved questions still get their facts", async () => {
   const works = Projects.map((item, index) => work(`w${index}`, { ...item, id: `w${index}`, image: null, gallery: [] }));
   const experience = Experience.map((item, index) => ({ companyUrl: null, location: null, ...item, id: `e${index}`, published: true, sortOrder: index, createdAt: AT, updatedAt: AT }) as Row);
   const posts = Array.from({ length: 10 }, (_, index) => post(`p${index}`));
   const entries = Array.from({ length: 10 }, (_, index) => training(`t${index}`));
   const state = fake({ works, experience, posts, training: entries });
   await rebuildKnowledge({ external: noExternal, inTx: inTx(state) });
-  const text = await knowledgeText(state.tx.knowledge);
+  // Any shared word matches, as in the real search, whose ranking is tested in lib/data/prisma/knowledge.search.test.ts.
+  const usable = [...state.parts.values()].filter((row) => !row.blockedReason);
+  const reader = {
+    core: async () => usable.filter((row) => row.core),
+    search: async (words: string, limit: number) => usable.filter((row) => matchesQuestion(words, row)).slice(0, limit).map((row) => ({ ...row, rank: 1 })),
+  };
 
-  const saved: Array<[question: string, facts: string[]]> = [
-    ["Who is Sahan and how can I reach him?", ["Email:", "WhatsApp:", "Location:", "Current Position:"]],
-    ["What have you built?", Projects.slice(0, 25).flatMap((item) => [item.title, item.tagline, `/works/${item.slug}`])],
-    ["Where have you worked?", Experience.slice(0, 15).flatMap((item) => [item.role, item.company, item.period])],
-    ["What do you write about?", posts.flatMap((item) => [String(item.title), `/updates/${item.slug}`])],
-    ["Which channels can I use?", ["GitHub", "LinkedIn", "X"]],
-    ["A trained question", entries.flatMap((item) => [String(item.question), String(item.answer)])],
-  ];
-  for (const [question, facts] of saved) for (const fact of facts) assert.ok(text.includes(fact), `${question} misses: ${fact}`);
+  const facts = async (question: string) => knowledgeText(await findParts(question, [], reader)).text;
+  const has = (text: string, wanted: string[]) => wanted.every((fact) => text.includes(fact));
+
+  for (const question of ["Who is Sahan and how can I reach him?", "What have you built?", "Tell me something unrelated"]) {
+    assert.ok(has(await facts(question), ["Email:", "WhatsApp:", "Location:", "Current Position:"]), question);
+  }
+  const worked = await facts("Where have you worked?");
+  assert.ok(has(worked, [Experience[0].role, Experience[0].company, Experience[0].period]));
+  assert.ok(Experience.filter((item) => worked.includes(item.company)).length >= Math.min(3, Experience.length));
+  // As many as fit; the core text points to /works for the rest.
+  const built = await facts("What have you built?");
+  assert.ok(Projects.filter((item) => has(built, [item.title, `/works/${item.slug}`])).length >= Math.min(5, Projects.length));
+  const written = await facts("What do you write about?");
+  assert.ok(posts.every((item) => has(written, [String(item.title), `/updates/${item.slug}`])));
+  assert.match(await facts("Question t3?"), /Answer t3\./);
 });

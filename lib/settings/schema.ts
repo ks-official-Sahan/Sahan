@@ -138,6 +138,15 @@ export const passkeySignInSchema = z.object({
 });
 export type PasskeySignInSetting = z.infer<typeof passkeySignInSchema>;
 
+// The owner's privacy approval for the chatbot (lib/chatbot/privacy.ts). Both dates
+// are set by a DEVELOPER only, never by a general settings save or reset: the first
+// records that the new /privacy wording is live, the second starts deletion. Never public.
+export const chatbotPrivacySchema = z.object({
+  wordingLiveAt: z.iso.datetime().nullable().default(null),
+  deletionStartedAt: z.iso.datetime().nullable().default(null),
+});
+export type ChatbotPrivacySetting = z.infer<typeof chatbotPrivacySchema>;
+
 // The signed GitHub feed (/api/github/v1, lib/github-feed). Repos are GitHub's
 // numeric ids. A private repo is left out unless listed in shownPrivate; private
 // events are shown without their repo name. Never public: it names private repos.
@@ -174,6 +183,7 @@ export const SETTING_SCHEMAS = {
   "maintenance": maintenanceSchema,
   "security.ipAllowlist": ipAllowlistSchema,
   "chatbot.config": chatbotConfigSchema,
+  "chatbot.privacy": chatbotPrivacySchema,
   "email.routing": emailRoutingSchema,
   "ai.context": aiContextSchema,
   "rbac.seedVersion": rbacSeedVersionSchema,
@@ -210,6 +220,7 @@ export const DEFAULT_SETTINGS: Record<SettingKey, unknown> = {
   "maintenance": getSettingDefault("maintenance"),
   "security.ipAllowlist": getSettingDefault("security.ipAllowlist"),
   "chatbot.config": getSettingDefault("chatbot.config"),
+  "chatbot.privacy": getSettingDefault("chatbot.privacy"),
   "email.routing": getSettingDefault("email.routing"),
   "ai.context": getSettingDefault("ai.context"),
   "rbac.seedVersion": getSettingDefault("rbac.seedVersion"),

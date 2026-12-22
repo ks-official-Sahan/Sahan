@@ -1,12 +1,15 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 
 import LocalDateTimeField from "@/components/admin/ui/LocalDateTimeField";
 import { buttonVariants, fieldClass } from "@/components/admin/ui/styles";
 import { archivePostAction, setPostStatusAction } from "@/lib/actions/blog";
 import { idleState } from "@/lib/actions/state";
 import { toast } from "@/lib/admin/toast";
+
+import PublishCheck from "./checks/PublishCheck";
+import PublishSheet from "./checks/PublishSheet";
 
 // Publish / unpublish / archive / schedule for a saved post. These are submit
 // buttons with their own formAction inside the editor's <form>, never a
@@ -18,20 +21,28 @@ import { toast } from "@/lib/admin/toast";
 type PostStatus = "DRAFT" | "SCHEDULED" | "PUBLISHED" | "ARCHIVED";
 
 export default function PostStatusControls({
+  postId,
   status,
   publishAt,
   canPublish,
+  canUseAi,
   canDelete,
 }: {
+  postId: string;
   status: PostStatus;
   publishAt: string | null;
   canPublish: boolean;
+  canUseAi: boolean;
   canDelete: boolean;
 }) {
   const [state, dispatch, pending] = useActionState(setPostStatusAction, idleState);
   const [archiveState, archiveDispatch, archivePending] = useActionState(archivePostAction, idleState);
 
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+
   const handleAction = (actionName: string) => (formData: FormData) => {
+    setPublishOpen(false);
     formData.set("action", actionName);
     dispatch(formData);
   };
@@ -50,9 +61,22 @@ export default function PostStatusControls({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         {canPublish && status !== "PUBLISHED" ? (
-          <button type="submit" formAction={handleAction("publish")} disabled={pending} className={buttonVariants.small}>
-            Publish now
-          </button>
+          <>
+            <button type="button" onClick={() => setPublishOpen(true)} disabled={pending} className={buttonVariants.small}>
+              Publish now
+            </button>
+            <PublishSheet
+              open={publishOpen}
+              onClose={() => setPublishOpen(false)}
+              target={{ postId }}
+              canUseAi={canUseAi}
+              description="Checks and publishes the last saved version. Save first to include your edits."
+            >
+              <button type="submit" formAction={handleAction("publish")} disabled={pending} className={buttonVariants.primary}>
+                {pending ? "Publishing…" : "Publish"}
+              </button>
+            </PublishSheet>
+          </>
         ) : null}
         {canPublish && status !== "DRAFT" && status !== "ARCHIVED" ? (
           <button type="submit" formAction={handleAction("unpublish")} disabled={pending} className={buttonVariants.small}>
@@ -68,7 +92,7 @@ export default function PostStatusControls({
       {(canPublish || canDelete) && <p className="text-xs text-muted-foreground">Acts on the last saved version. Save first to include your edits.</p>}
 
       {canPublish ? (
-        <details>
+        <details onToggle={(event) => setScheduleOpen(event.currentTarget.open)}>
           <summary className="admin-disclosure text-sm">Schedule for later</summary>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <label htmlFor="post-publish-at" className="sr-only">
@@ -80,6 +104,11 @@ export default function PostStatusControls({
             </button>
           </div>
           {state.fieldErrors?.publishAt ? <p className="mt-1 text-xs text-destructive">{state.fieldErrors.publishAt}</p> : null}
+          {scheduleOpen ? (
+            <div className="mt-3">
+              <PublishCheck target={{ postId }} canUseAi={canUseAi} />
+            </div>
+          ) : null}
         </details>
       ) : null}
     </div>

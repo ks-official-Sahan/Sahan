@@ -3,7 +3,7 @@ import "server-only";
 import { fitParts, matchesQuestion, questionWords, searchText } from "@sahan-sac/chat-kit/retrieve";
 import type { ChatTurn } from "@sahan-sac/chat-kit/types";
 
-import type { KnowledgePartRow, KnowledgeReader } from "@/lib/data/knowledge";
+import type { KnowledgeKind, KnowledgePartRow, KnowledgeReader } from "@/lib/data/knowledge";
 import { knowledgeReader } from "@/lib/data/knowledge-reader";
 
 // Chooses what the chatbot is told for one question: the core parts, always, and
@@ -11,10 +11,21 @@ import { knowledgeReader } from "@/lib/data/knowledge-reader";
 // counts as a match) is the same whichever search answered.
 
 /** Together at most the 32,000 characters (about 8,000 tokens) a small free model still accepts. */
-const CORE_LENGTH = 24_000;
-const MATCHES_LENGTH = 8_000;
+const CORE_LENGTH = 20_000;
+const MATCHES_LENGTH = 12_000;
 export const KNOWLEDGE_LENGTH = CORE_LENGTH + MATCHES_LENGTH;
-const MAX_MATCHES = 16;
+/** Read from the table; MATCHES_LENGTH decides how many are sent. */
+const MAX_MATCHES = 50;
+
+// Every part names its kind ("Work: ...", "Experience: ..."), but visitors use
+// other words for it. Without these, "What have you built?" would find nothing.
+const KIND_WORDS: ReadonlyArray<{ asked: RegExp; label: string; kind: KnowledgeKind }> = [
+  { asked: /\b(built|projects?|portfolio)\b/i, label: "work", kind: "work" },
+  { asked: /\b(worked|jobs?|career|employers?|employment)\b/i, label: "experience", kind: "experience" },
+  { asked: /\b(write|writes|writing|wrote|blog|articles?)\b/i, label: "post", kind: "post" },
+  { asked: /\b(technolog(y|ies)|tech|stack)\b/i, label: "skill", kind: "skill" },
+  { asked: /\b(reviews?|testimonials?)\b/i, label: "feedback", kind: "feedback" },
+];
 
 export interface SearchResult {
   /** Best first. May hold core parts. */
@@ -35,11 +46,15 @@ export interface FoundParts extends Omit<SearchResult, "matches"> {
 
 /** Postgres text search, in one indexed query. */
 export async function textSearch(question: string, turns: readonly ChatTurn[], reader: Pick<KnowledgeReader, "search">): Promise<SearchResult> {
-  const found = await reader.search(searchText(question, turns), MAX_MATCHES);
-  const own = found.filter((part) => matchesQuestion(question, part));
-  // After a change of subject the earlier turns still match, so parts about the question itself go first.
-  const matches = [...own, ...found.filter((part) => !own.includes(part))];
-  return { matches, matched: questionWords(question).length === 0 ? null : own.length > 0, search: "text", searchNote: null };
+  const about = KIND_WORDS.filter(({ asked }) => asked.test(question));
+  const asked = [question, ...about.map(({ label }) => label)].join(" ");
+  const found = await reader.search(searchText(asked, turns), MAX_MATCHES);
+  // Parts of a kind that was asked for go first, then other parts about the question. Parts that
+  // only match an earlier turn come last: after a change of subject they are the wrong ones.
+  const own = found.filter((part) => matchesQuestion(asked, part));
+  const ofKind = own.filter((part) => about.some(({ kind }) => kind === part.kind));
+  const matches = [...new Set([...ofKind, ...own, ...found])];
+  return { matches, matched: questionWords(asked).length === 0 ? null : own.length > 0, search: "text", searchNote: null };
 }
 
 /** `turns` is the conversation so far, oldest first, without the question. */
