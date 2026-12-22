@@ -91,7 +91,7 @@ Note: `eslint-plugin-*` entries use `latest`, not a pinned range. Pin them if th
 
 | Package | Version | Key runtime deps (from package.json) |
 | --- | --- | --- |
-| @sahan-sac/ai-core | 0.6.2 | @ai-sdk/openai, ai, zod, server-only |
+| @sahan-sac/ai-core | 0.6.2 | @ai-sdk/openai, @anthropic-ai/sdk, ai, zod, server-only |
 | @sahan-sac/analytics-kit | 0.2.1 | peer: @upstash/redis |
 | @sahan-sac/auth-kit | 0.15.1 | @upstash/ratelimit, @upstash/redis, bcryptjs, ua-parser-js; peers: better-auth, hono, next, pg, drizzle-orm, @simplewebauthn/server |
 | @sahan-sac/auth-kit-client | 0.1.1 | peers: better-auth, react |
@@ -101,3 +101,10 @@ Note: `eslint-plugin-*` entries use `latest`, not a pinned range. Pin them if th
 | @sahan-sac/media-kit | 0.4.2 | zod, server-only |
 
 Package devDependencies (tsup, tsx, typescript, drizzle-kit, hono, pg, prisma, etc.) are listed in each `packages/*/package.json`.
+
+### Approved: `@anthropic-ai/sdk` (ai-core, ticket #131)
+
+- Version: `1.24.0`, pinned exactly in `packages/ai-core/package.json`. Released 2026-12-21, so `pnpm-workspace.yaml` lists it under `minimumReleaseAgeExclude`; remove that entry once the release is a day old or more.
+- Approved by the owner (ticket #131, parent #130).
+- Purpose: Claude calls in `@sahan-sac/ai-core` through the official SDK, replacing the plain REST adapter. It adds effort, native JSON output and refusal fallback. SDK retries are off (`maxRetries: 0`), because the chain retries.
+- Size: one package, with a few transitive packages (`json-schema-to-ts`, `ts-algebra`, `@opentelemetry/api`).
