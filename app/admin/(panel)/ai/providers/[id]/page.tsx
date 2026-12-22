@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { ModelLimits, ProviderLimits, type ModelLimitRow } from "@/components/admin/ai/Limits";
 import ModelPrices from "@/components/admin/ai/ModelPrices";
 import ProviderPolicy from "@/components/admin/ai/ProviderPolicy";
 import StepUpPanel from "@/components/admin/ai/StepUpPanel";
@@ -13,7 +14,10 @@ import { builtInModels } from "@sahan-sac/ai-core/catalog";
 import { mergeModels } from "@sahan-sac/ai-core/catalog-merge";
 import { paidAllowed } from "@sahan-sac/ai-core/models";
 import { getEnv } from "@/lib/env";
-import { changedPrices } from "@sahan-sac/ai-core/config";
+import { changedPrices, priceOf } from "@sahan-sac/ai-core/config";
+import { costAvailable } from "@/lib/ai/admin/limits";
+import { usageForLimits, usedBy } from "@/lib/ai/limits-usage";
+import { repos } from "@/lib/data";
 import { paidFor, trainingTerms } from "@sahan-sac/ai-core/policy";
 import { LIVE_LIST_ENDPOINTS } from "@sahan-sac/ai-core/live-models";
 import { loadLiveModels } from "@/lib/ai/models/load";
@@ -53,6 +57,7 @@ async function ProviderModelsContent({ params }: PageProps) {
   if (!BUILTIN_ADAPTERS.some((adapter) => adapter.id === id)) notFound();
   const label = BUILTIN_ADAPTERS.find((adapter) => adapter.id === id)!.label;
   const canEdit = hasPermission(user, "manageAiProviders");
+  const canEditModels = hasPermission(user, "manageAi");
   const [saved, live, stepUp] = await Promise.all([readSavedConfig(), loadLiveModels(id), canEdit ? stepUpPanelState(user) : null]);
   const readable = saved.kind !== "unreadable";
   const config = saved.kind === "saved" ? saved.saved.config : {};
@@ -64,6 +69,17 @@ async function ProviderModelsContent({ params }: PageProps) {
   const answerOf = (value: boolean | undefined) => (value === undefined ? "environment" : value ? "allowed" : "blocked");
   const terms = trainingTerms(id);
   const stepUpProps = stepUp ? { factors: stepUp.factors, secondsLeft: stepUp.secondsLeft } : { factors: { totp: false, passkey: false }, secondsLeft: 0 };
+  const usage = await usageForLimits(readable ? config : null, { read: (from, to) => repos.aiActivity.usageBetween(from, to), now: new Date() });
+  const priceOfModel = priceOf(config, id, envPaid);
+  const providerLimits = config.limits?.providers?.[id] ?? {};
+  const modelRows: ModelLimitRow[] = models.map((model) => ({
+    id: model.id,
+    label: model.label,
+    limits: config.limits?.models?.[id]?.[model.id] ?? {},
+    used: usedBy(usage, { providerId: id, model: model.id }, priceOfModel),
+    costAvailable: costAvailable(config, id, model.id, envPaid),
+    cap: providerLimits,
+  }));
 
   return (
     <div className="space-y-8">
@@ -107,6 +123,34 @@ async function ProviderModelsContent({ params }: PageProps) {
         <ProviderPolicy providerId={id} field="paidUse" answer={answerOf(saves?.paidUse)} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
         <ProviderPolicy providerId={id} field="promptTraining" answer={answerOf(saves?.promptTraining)} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
         <p className="text-xs text-muted-foreground">Paid use now: {paidUse ? "allowed" : "not allowed"}.</p>
+      </section>
+      <section aria-labelledby="limits" className={`${cardClass} space-y-6`}>
+        <div className="space-y-1">
+          <h2 id="limits" className="text-base font-semibold">
+            Usage limits
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Requests, tokens and estimated cost, daily and monthly. Days and months are UTC. When a limit is reached, the next model takes over. Cost is an estimate: the provider&apos;s invoice is the truth.
+          </p>
+        </div>
+        <div className="space-y-3">
+          <h3 className="text-sm font-semibold">{label} as a whole</h3>
+          <ProviderLimits
+            providerId={id}
+            label={label}
+            limits={providerLimits}
+            used={usedBy(usage, { providerId: id }, priceOfModel)}
+            costAvailable={costAvailable(config, id, null, envPaid)}
+            version={version}
+            canEdit={canEdit && readable}
+            stepUp={stepUpProps}
+          />
+        </div>
+        <div className="space-y-3">
+          <h3 className="text-sm font-semibold">Each model</h3>
+          <p className="text-xs text-muted-foreground">A model&apos;s limit cannot be above the provider&apos;s. When the provider&apos;s limit is lowered later, the lower one applies.</p>
+          <ModelLimits providerId={id} rows={modelRows} version={version} canEdit={canEditModels && readable} />
+        </div>
       </section>
     </div>
   );

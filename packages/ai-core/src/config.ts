@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import type { ModelPrice } from "./catalog";
+import { builtInModels, ownValue, resolvePrice, type ModelPrice } from "./catalog";
+import { checkLimits, describeLimit, limitsSchema, UNKNOWN_LIMIT_TEXT, type UsageInput } from "./limits";
 import { CLAUDE_DEFAULTS, paidFor, trainingGate, type Verdict } from "./policy";
 import type { Effort, TextPurpose } from "./models";
 
@@ -30,6 +31,8 @@ export const aiConfigSchema = z
       .optional(),
     // A developer's price changes, USD per million tokens, by provider then model (#138).
     prices: z.record(z.string(), z.record(z.string(), modelPriceSchema)).optional(),
+    // Usage limits per provider and per model (limits.ts, ticket #142).
+    limits: limitsSchema.optional(),
   })
   .loose();
 
@@ -41,7 +44,7 @@ export function changedPrices(config: AiConfig, providerId: string): Record<stri
   return config.prices?.[providerId] ?? {};
 }
 
-export type SkipReason = "off" | "not_configured" | "needs_paid_use" | "trains_on_prompts";
+export type SkipReason = "off" | "not_configured" | "needs_paid_use" | "trains_on_prompts" | "limit_reached";
 
 /** One provider as the resolver sees it. `name`/`model` are null when it is not configured. */
 export interface ChainCandidate {
@@ -72,6 +75,8 @@ export interface ChainSkip {
   provider: string;
   model: string | null;
   reason: SkipReason;
+  /** A sentence for people when the reason needs one: which limit was reached and when it resets. */
+  detail?: string;
 }
 
 /** Providers that start blocked: on only after a developer switches them on (spec 5.4). */
@@ -89,7 +94,7 @@ export function providerOn(config: AiConfig, id: string): boolean {
  * prompt training are per provider (policy.ts); `purpose` is needed for the training
  * rule, which covers chat only. Once Claude is granted paid use, blog puts it first.
  */
-export function resolveChain(input: { candidates: readonly ChainCandidate[]; config: AiConfig; paidAllowed: boolean; purpose?: TextPurpose }): {
+export function resolveChain(input: { candidates: readonly ChainCandidate[]; config: AiConfig; paidAllowed: boolean; purpose?: TextPurpose; usage?: UsageInput }): {
   entries: ChainEntry[];
   skipped: ChainSkip[];
 } {
@@ -109,10 +114,23 @@ export function resolveChain(input: { candidates: readonly ChainCandidate[]; con
       Object.assign(entry, { model: CLAUDE_DEFAULTS[input.purpose].model, effort: CLAUDE_DEFAULTS[input.purpose].effort });
     }
     if (input.purpose === "chat" && chatGate(candidate, input.config) === "warning") entry.warning = "training_unreviewed";
+    if (input.usage) {
+      const check = checkLimits({ providerId: candidate.id, model: entry.model, limits: input.config.limits, usage: input.usage, priceOf: priceOf(input.config, candidate.id, input.paidAllowed) });
+      const detail = check.status === "reached" ? describeLimit(check.hit) : check.status === "unknown" && candidate.paid ? UNKNOWN_LIMIT_TEXT : null;
+      if (detail) {
+        skipped.push({ provider: candidate.id, model: entry.model, reason: "limit_reached", detail });
+        continue;
+      }
+    }
     if (granted && input.purpose === "blog") first.push({ ...entry, promoted: true });
     else (candidate.paid ? paid : free).push(entry);
   }
   return { entries: [...first, ...free, ...paid], skipped };
+}
+
+/** A provider model's price for cost limits: a developer's change, else the built-in price (catalog.ts). */
+export function priceOf(config: AiConfig, providerId: string, paidAllowed: boolean): (model: string) => ModelPrice | null {
+  return (model) => resolvePrice(ownValue(changedPrices(config, providerId), model), builtInModels(providerId).find((m) => m.id === model), paidFor(config, providerId, paidAllowed));
 }
 
 function chatGate(candidate: ChainCandidate, config: AiConfig): "ok" | "warning" | "blocked" {
