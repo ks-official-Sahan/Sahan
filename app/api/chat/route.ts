@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
-import { realProviders, sharedAiHealth } from "@sahan-sac/ai-core/providers";
+import { sharedAiHealth } from "@sahan-sac/ai-core/providers";
 import { runChat } from "@sahan-sac/chat-kit/handler";
 import {
   chatVisitorCookieOptions,
@@ -12,7 +12,9 @@ import {
   verifyChatVisitorCookie,
 } from "@sahan-sac/chat-kit/visitor-cookie";
 
-import { chatbotEnabled as chatbotAvailable } from "@/lib/ai/availability";
+import { recordAiRun } from "@/lib/ai/activity/record";
+import { chatbotAvailable } from "@/lib/ai/availability";
+import { loadAiRuntime } from "@/lib/ai/runtime";
 import { chatSiteWithGuidance } from "@/lib/ai/context";
 import { limit } from "@/lib/cache/ratelimit";
 import { getKnowledge } from "@/lib/chatbot/knowledge";
@@ -71,7 +73,7 @@ export async function POST(request: NextRequest) {
 
   // Off (ENABLE_CHATBOT=false) or no text provider configured: nothing to do,
   // so answer before any body parsing or rate-limit round trip.
-  if (!chatbotAvailable(env)) {
+  if (!(await chatbotAvailable(env))) {
     return jsonResponse({ error: "Chatbot is not available" }, { status: 503 });
   }
 
@@ -229,7 +231,7 @@ export async function POST(request: NextRequest) {
         siteHostname: new URL(await siteUrl()).hostname,
         extraHosts: ["wa.me", "t.me"],
       },
-      { providers: realProviders(env, "chat"), health: sharedAiHealth, logger: log }
+      { providers: (await loadAiRuntime("chat")).providers, health: sharedAiHealth, logger: log, record: recordAiRun }
     );
 
     if (!result.ok) {

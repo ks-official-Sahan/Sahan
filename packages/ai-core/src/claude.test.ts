@@ -217,6 +217,7 @@ test("a chain attempt records the model, effort and usage; group, model and effo
   assert.equal(result.ok, true);
   assert.deepEqual(result.attempts[0], {
     provider: "anthropic",
+    group: "anthropic",
     ok: true,
     ms: result.attempts[0].ms,
     model: "claude-opus-5-6",

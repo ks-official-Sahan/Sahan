@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
+import { recordAiRun } from "@/lib/ai/activity/record";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
-import { blogAiEnabled } from "@/lib/ai/availability";
+import { blogAiAvailable } from "@/lib/ai/availability";
+import { loadAiRuntime } from "@/lib/ai/runtime";
 import { limit } from "@/lib/cache/ratelimit";
 import { rateLimitedResponse } from "@/lib/admin/rate-limited";
 import { checkOrigin } from "@/lib/security/check-origin";
@@ -30,7 +32,7 @@ const forbidden = () => new NextResponse(null, { status: 403, headers: { "Cache-
 
 export async function POST(request: NextRequest) {
   // Off (ENABLE_BLOG_AI) or no provider configured: the route does not exist.
-  if (!blogAiEnabled()) return notFound();
+  if (!(await blogAiAvailable())) return notFound();
 
   const user = await getOptionalUser();
   if (!user || user.mustChangePassword) return notFound();
@@ -53,7 +55,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: "A title and some content are required." }, { status: 400 });
   }
 
-  const result = await generateSeoSuggestion(parsed.data, realBlogDeps(getEnv(), await blogSiteWithGuidance("seo")), { signal: request.signal });
+  const result = await generateSeoSuggestion(parsed.data, realBlogDeps((await loadAiRuntime("blog")).providers, await blogSiteWithGuidance("seo"), recordAiRun), { signal: request.signal });
   if (!result.ok) return NextResponse.json(result, { status: 502, headers: { "Cache-Control": "no-store" } });
   return NextResponse.json({ ok: true, ...result.seo }, { headers: { "Cache-Control": "no-store" } });
 }

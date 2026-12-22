@@ -30,6 +30,8 @@ const ADMIN_ROUTES = [
   "/admin",
   "/admin/account",
   "/admin/ai",
+  "/admin/ai/activity",
+  "/admin/ai/providers",
   "/admin/audit",
   "/admin/backups",
   "/admin/blog",

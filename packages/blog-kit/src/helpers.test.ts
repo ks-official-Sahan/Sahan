@@ -103,3 +103,18 @@ test("generateFullPost rejects a secret hidden by a JSON escape until the excerp
   );
   assert.equal(result.ok, false);
 });
+
+test("a draft's model call is recorded under the seo purpose, without its prompt or reply", async () => {
+  const { draftPost } = await import("./helpers");
+  const records: { purpose: string; promptChars: number; attempts: { provider: string }[] }[] = [];
+  const deps = {
+    providers: [fakeProvider("a", { ok: true, text: "<p>FAKE_DRAFT_REPLY</p>" })],
+    site: undefined,
+    record: (r: { purpose: string; promptChars: number; attempts: { provider: string }[] }) => records.push(r),
+  };
+  await draftPost({ topic: "FAKE_TOPIC" }, deps as never);
+  assert.equal(records.length, 1);
+  assert.equal(records[0]!.purpose, "seo");
+  assert.deepEqual(records[0]!.attempts.map((a) => a.provider), ["a"]);
+  assert.equal(JSON.stringify(records).includes("FAKE_DRAFT_REPLY"), false);
+});

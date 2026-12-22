@@ -5,7 +5,7 @@ import EmptyState from "@/components/admin/ui/EmptyState";
 import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { cardClass } from "@/components/admin/ui/styles";
-import { purposeChains, type ChainStep, type PurposeChain } from "@/lib/ai/chain-overview";
+import { overviewChains, SKIP_REASON_TEXT, type ChainStep, type OverviewChain, type PurposeChain } from "@/lib/ai/chain-overview";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { stepUpPanelState } from "@/lib/auth/step-up";
 import StepUpPanel from "@/components/admin/ai/StepUpPanel";
@@ -20,6 +20,13 @@ const PURPOSE_TEXT: Record<PurposeChain["purpose"], { title: string; note: strin
   blog: { title: "Blog", note: "Blog posts. The SEO and writing helpers follow this chain too." },
   chat: { title: "Chat", note: "The chatbot's answers to visitors." },
 };
+
+function SourceNote({ chain }: { chain: OverviewChain }) {
+  if (chain.source === "saved") return <p className="text-sm text-muted-foreground">Saved configuration, version {chain.version}.</p>;
+  if (chain.source === "last_known") return <p role="alert" className="text-sm text-destructive">The saved configuration could not be read. Using version {chain.version} from before.</p>;
+  if (chain.source === "free_only") return <p role="alert" className="text-sm text-destructive">The saved configuration could not be read. Only free providers from the environment are used.</p>;
+  return <p className="text-sm text-muted-foreground">Set by environment variables. No configuration is saved yet.</p>;
+}
 
 function Step({ label, step }: { label: string; step: ChainStep | null }) {
   return (
@@ -46,7 +53,7 @@ function Step({ label, step }: { label: string; step: ChainStep | null }) {
 
 async function AiOverviewContent() {
   const user = await requirePermission("viewAi");
-  const chains = purposeChains();
+  const chains = await overviewChains();
   // manageAi gates the unlock; every manageAiProviders holder also holds it (rbac test).
   const unlockable = hasPermission(user, "manageAi");
   const stepUp = unlockable ? await stepUpPanelState(user) : null;
@@ -82,6 +89,26 @@ async function AiOverviewContent() {
               )}
               {chain.now && !chain.next ? (
                 <p className="text-sm text-muted-foreground">Only one provider is configured. If it fails, requests have no fallback.</p>
+              ) : null}
+              <SourceNote chain={chain} />
+              {chain.skipped.length > 0 ? (
+                <div className="space-y-2">
+                  <h3 className="text-sm font-semibold">Skipped</h3>
+                  <ul className="space-y-1 text-sm">
+                    {chain.skipped.map((skip) => (
+                      <li key={skip.provider}>
+                        <span className="font-semibold">{skip.provider}</span>
+                        {skip.model ? (
+                          <>
+                            {" "}
+                            <code className="font-mono text-xs text-muted-foreground">{skip.model}</code>
+                          </>
+                        ) : null}
+                        <span className="text-muted-foreground"> · {SKIP_REASON_TEXT[skip.reason]}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ) : null}
             </section>
           );

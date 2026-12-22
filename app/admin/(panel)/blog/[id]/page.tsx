@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { blogAiEnabled, blogAiImagesEnabled } from "@/lib/ai/availability";
+import { blogAiAvailable, blogAiImagesAvailable } from "@/lib/ai/availability";
 import { auditQueryString } from "@/lib/admin/audit-filters";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
@@ -45,7 +45,7 @@ async function EditBlogPostPageContent({ params }: { params: Promise<{ id: strin
   const canPublish = hasPermission(user, "publishBlog");
   const canDelete = hasPermission(user, "deleteBlog");
   const siteUrl = new URL(SiteMetadata.siteUrl).host;
-  const canUseAi = hasPermission(user, "generateAI") && blogAiEnabled();
+  const canUseAi = hasPermission(user, "generateAI") && (await blogAiAvailable());
   // Status changes live in the audit log, not in revisions (RevisionHistoryCard).
   const activityHref = hasPermission(user, "viewAuditLogs")
     ? `/admin/audit${auditQueryString({ entityType: "Post", entityId: post.id })}`
@@ -80,7 +80,7 @@ async function EditBlogPostPageContent({ params }: { params: Promise<{ id: strin
         key={editorKey}
         action={updatePostAction}
         canUseAi={canUseAi}
-        canGenerateImages={canUseAi && blogAiImagesEnabled()}
+        canGenerateImages={canUseAi && (await blogAiImagesAvailable())}
         canPublish={canPublish}
         existingTopics={topics}
         existingTags={tags}

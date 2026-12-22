@@ -30,7 +30,7 @@ test("a saved row: the resolver's chain, with its skips", () => {
   assert.equal(runtime.source, "saved");
   assert.equal(runtime.version, 3);
   assert.deepEqual(groups(runtime.providers), ["gemini", "nvidia"]);
-  assert.deepEqual(runtime.skipped.map((s) => [s.provider, s.reason]), [["groq", "off"]]);
+  assert.deepEqual(runtime.skipped.find((s) => s.provider === "groq"), { provider: "groq", model: "openai/gpt-oss-20b", reason: "off" });
 });
 
 test("a saved 'everything off' leaves no providers and no image", () => {

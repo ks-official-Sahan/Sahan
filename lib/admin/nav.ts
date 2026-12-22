@@ -1,7 +1,7 @@
 import type { ItshoverIconName } from "@/components/icons/Icon";
 import type { Permission } from "@/lib/auth/permissions";
 
-import { ADMIN_HOME, AI_HOME } from "./active";
+import { ADMIN_HOME, AI_ACTIVITY, AI_HOME, AI_PROVIDERS } from "./active";
 
 // Admin navigation, typed against the permission catalogue. The server filters
 // it per user before anything reaches the browser (docs/plan/admin-cms-adr.md,
@@ -77,6 +77,8 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: "/admin/leads", label: "Leads", icon: "mail-filled", permission: "viewLeads", group: "audience", shortcut: "g l" },
   { href: "/admin/feedback", label: "Feedback", icon: "message-circle", permission: "feedback:read", group: "audience" },
   { href: AI_HOME, label: "Overview", icon: "sparkles", permission: "viewAi", group: "ai" },
+  { href: AI_PROVIDERS, label: "Providers", icon: "plug-connected", permission: "viewAi", group: "ai" },
+  { href: AI_ACTIVITY, label: "Activity", icon: "chart-line", permission: "viewAi", group: "ai" },
   {
     href: "/admin/chatbot",
     label: "Chatbot",

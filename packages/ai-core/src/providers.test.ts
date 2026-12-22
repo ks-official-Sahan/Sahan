@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cooldownFor, createAiHealth, createAiService, geminiOutcome, geminiProvider, realProviders, type AiOutcome, type AiProvider } from "./providers";
+import { cooldownFor, createAiHealth, createAiService, geminiOutcome, geminiProvider, realProviders, runReport, type AiOutcome, type AiProvider } from "./providers";
 import type { AiEnv } from "./env";
 import { DEFAULT_TEXT_MODELS } from "./models";
 import type { ModelPrompt } from "./guard";
@@ -280,4 +280,41 @@ test("an empty prepaid wallet (402) cools for half an hour; quota and timeouts p
   assert.equal(cooldownFor({ ok: false, errorClass: "http_402", retryable: true, status: 402 }), 30 * 60_000);
   assert.equal(cooldownFor({ ok: false, errorClass: "http_429", retryable: true, status: 429 }), 60_000);
   assert.equal(cooldownFor({ ok: true, text: "x" }), 0);
+});
+
+test("a hedged loser is recorded as cancelled, apart from the attempts", async () => {
+  const service = createAiService({ providers: [slowProvider("slow", 10_000), slowProvider("fast", 10)], hedgeAfterMs: 30 });
+  const result = await service.generate(PROMPT);
+  assert.equal(result.provider, "fast");
+  assert.deepEqual(
+    result.attempts.map((a) => [a.provider, a.ok]),
+    [["fast", true]]
+  );
+  assert.deepEqual(
+    (result.cancelled ?? []).map((a) => [a.provider, a.ok, a.errorClass]),
+    [["slow", false, "cancelled"]]
+  );
+});
+
+test("a caller who leaves leaves its running attempt recorded as cancelled", async () => {
+  const service = createAiService({ providers: [slowProvider("slow", 10_000)] });
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), 20);
+  const result = await service.generate(PROMPT, { signal: controller.signal });
+  assert.equal(result.errorClass, "aborted");
+  assert.deepEqual(result.attempts, []);
+  assert.deepEqual(
+    (result.cancelled ?? []).map((a) => a.errorClass),
+    ["cancelled"]
+  );
+});
+
+test("attempts carry the adapter group, and runReport keeps sizes but no text", async () => {
+  const grouped: AiProvider = { name: "anthropic/model-a", group: "anthropic", model: "model-a", generate: async () => ({ ok: true, text: "SECRET ANSWER" }) };
+  const service = createAiService({ providers: [grouped] });
+  const result = await service.generate({ system: "SECRET SYSTEM", user: "SECRET USER" });
+  assert.equal(result.attempts[0]?.group, "anthropic");
+  const report = runReport("chat", { system: "SECRET SYSTEM", user: "SECRET USER" }, result);
+  assert.equal(report.promptChars, "SECRET SYSTEM".length + "SECRET USER".length);
+  assert.equal(JSON.stringify(report).includes("SECRET"), false);
 });

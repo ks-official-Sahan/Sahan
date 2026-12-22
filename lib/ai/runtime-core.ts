@@ -1,6 +1,7 @@
 import { aiConfigSchema, type AiConfig, type ChainEntry, type ChainSkip } from "@sahan-sac/ai-core/config";
 import { imageConfigFromEnv, type ImageConfig } from "@sahan-sac/ai-core/image";
-import { realProviders, resolvedProviders, type AiProvider } from "@sahan-sac/ai-core/adapters";
+import { realProviders, resolvedProviders } from "@sahan-sac/ai-core/adapters";
+import type { AiProvider } from "@sahan-sac/ai-core/providers";
 import type { AiEnv } from "@sahan-sac/ai-core/env";
 import type { TextPurpose } from "@sahan-sac/ai-core/models";
 

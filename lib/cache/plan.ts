@@ -117,6 +117,11 @@ export function forSettings(): InvalidationPlan {
 }
 
 /** Chatbot training entries changed. */
+/** A provider switched on or off: the public layout decides whether the chat widget shows, so it is revalidated. */
+export function forAiAvailability(): InvalidationPlan {
+  return { tags: [TAGS.settingsPublic], paths: [{ path: "/", type: "layout" }] };
+}
+
 export function forTraining(): InvalidationPlan {
   return { tags: [TAGS.chatbotKnowledge], paths: [] };
 }

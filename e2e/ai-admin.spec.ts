@@ -1,4 +1,4 @@
-// AI section of the admin menu, per role, and the AI overview (#132). #146 and #147 extend this file.
+// AI section of the admin menu, per role, the AI overview (#132) and the Activity log (#133). #146 and #147 extend this file.
 import { expect, test } from "./test";
 
 import { totpAt } from "../packages/auth-kit/src/mfa/totp";
@@ -18,6 +18,23 @@ test.describe("super admin", () => {
     await expect(page.locator('a[href="/admin/chatbot"]').first()).toBeVisible();
   });
 
+  test("Activity is in the AI group and its filters take only known values", async ({ page }) => {
+    await page.goto("/admin/ai/activity");
+    await expect(page.getByRole("heading", { name: "AI activity", exact: true })).toBeVisible();
+    await expect(page.locator('a[href="/admin/ai/activity"]').first()).toHaveAttribute("aria-current", "page");
+    await expect(page.locator('a[href="/admin/ai"]').first()).not.toHaveAttribute("aria-current", "page");
+
+    // An unknown purpose and a malformed provider are dropped, not sent to the database: the page still renders.
+    await page.goto("/admin/ai/activity?purpose=admin&provider=x%20y&before=bad");
+    await expect(page.getByRole("heading", { name: "AI activity", exact: true })).toBeVisible();
+    await expect(page.getByLabel("Purpose", { exact: true })).toHaveValue("");
+    await expect(page.getByLabel("Provider", { exact: true })).toHaveValue("");
+
+    await page.goto("/admin/ai/activity?purpose=chat&result=failed");
+    await expect(page.getByLabel("Purpose", { exact: true })).toHaveValue("chat");
+    await expect(page.getByLabel("Result", { exact: true })).toHaveValue("failed");
+  });
+
   test("an authenticator check opens the window with time left, and Lock now ends it", async ({ page }) => {
     const secret = process.env.E2E_TOTP_SECRET;
     test.skip(!secret, "needs the run's authenticator secret");
@@ -28,6 +45,30 @@ test.describe("super admin", () => {
     await expect(page.getByRole("timer")).toBeVisible();
     await page.getByRole("button", { name: "Lock now" }).click();
     await expect(page.getByText("Locked. Confirm to change these settings.")).toBeVisible();
+  });
+
+  test("a provider switched off through the MFA window stays off after a reload, and is switched back on", async ({ page }) => {
+    const secret = process.env.E2E_TOTP_SECRET;
+    test.skip(!secret, "needs the run's authenticator secret");
+    await page.goto("/admin/ai/providers");
+    await expect(page.getByRole("heading", { name: "Providers", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Unlock with a check" }).click();
+    await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
+    await expect(page.getByRole("timer")).toBeVisible();
+
+    const toggle = page.locator('input[role="switch"]:not([disabled])').first();
+    const name = (await toggle.getAttribute("aria-label")) ?? "";
+    expect(await toggle.isChecked()).toBe(true);
+
+    page.once("dialog", (dialog) => void dialog.accept());
+    await toggle.click();
+    await expect(page.getByRole("switch", { name, exact: true })).not.toBeChecked();
+    await page.reload();
+    await expect(page.getByRole("switch", { name, exact: true })).not.toBeChecked();
+
+    page.once("dialog", (dialog) => void dialog.accept());
+    await page.getByRole("switch", { name, exact: true }).click();
+    await expect(page.getByRole("switch", { name, exact: true })).toBeChecked();
   });
 });
 
@@ -95,6 +136,8 @@ test.describe("manager", () => {
     await page.goto("/admin/chatbot");
     await expect(page.locator('a[href="/admin/chatbot"]').first()).toBeVisible();
     await expect(page.locator('a[href="/admin/ai"]')).toHaveCount(0);
+    await expectAdminNotFound(page, "/admin/ai/activity");
+    await expectAdminNotFound(page, "/admin/ai/providers");
   });
 });
 
@@ -103,6 +146,8 @@ test.describe("editor", () => {
 
   test("sees nothing new: no AI group and the overview is not found", async ({ page }) => {
     await expectAdminNotFound(page, "/admin/ai");
+    await expectAdminNotFound(page, "/admin/ai/activity");
+    await expectAdminNotFound(page, "/admin/ai/providers");
     await page.goto("/admin/blog");
     await expect(page.locator('a[href="/admin/chatbot"]')).toHaveCount(0);
     await expect(page.locator('a[href="/admin/ai"]')).toHaveCount(0);
