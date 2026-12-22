@@ -6,17 +6,20 @@ import { Prisma } from "@prisma/client";
 
 import { blogTopicRepo } from "./blog-topics";
 import type { DbClient } from "./client";
+import { table } from "./raw";
 
 // The move's SQL runs on PGlite (real Postgres); the rest records its calls.
 async function moveWorld() {
+  const topics = table("blog_topics").sql;
   const pg = new PGlite();
-  await pg.exec(`CREATE TABLE "blog_topics" ("id" text PRIMARY KEY, "position" integer NOT NULL);
-    INSERT INTO "blog_topics" VALUES ('a', 0), ('b', 1), ('c', 1), ('d', 7);`);
+  await pg.exec(`CREATE SCHEMA IF NOT EXISTS ${topics.split(".")[0]};
+    CREATE TABLE ${topics} ("id" text PRIMARY KEY, "position" integer NOT NULL);
+    INSERT INTO ${topics} VALUES ('a', 0), ('b', 1), ('c', 1), ('d', 7);`);
   const run = (strings: TemplateStringsArray, values: unknown[]) => {
     const statement = Prisma.sql(strings, ...(values as string[]));
     return pg.query<{ id: string }>(statement.text, statement.values);
   };
-  const ids = async () => (await pg.query<{ id: string }>(`SELECT "id" FROM "blog_topics" ORDER BY "position", "id"`)).rows;
+  const ids = async () => (await pg.query<{ id: string }>(`SELECT "id" FROM ${topics} ORDER BY "position", "id"`)).rows;
   const client = {
     $queryRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => (await run(strings, values)).rows,
     $executeRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => (await run(strings, values)).affectedRows,

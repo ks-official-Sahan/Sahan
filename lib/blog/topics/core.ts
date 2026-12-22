@@ -111,6 +111,9 @@ export async function runTopicStep(topicId: string, actor: TopicActor, deps: Top
     return { status: "failed", error };
   };
 
+  // Refused when a topic is saved; checked again here, because nobody previews what the queue sends.
+  if (!topic.sources.every(({ kind }) => isPublicSourceKind(kind))) return failed("A private Post source cannot be used in the Topic queue. Edit the topic and save it.");
+
   const session = await sessionFor(topic, actor, deps);
   if (!session) return { status: "gone" };
 

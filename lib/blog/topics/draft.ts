@@ -3,6 +3,7 @@ import { ensureUniqueSlug, slugify, SLUG_MAX_LENGTH } from "@sahan-sac/blog-kit/
 import type { AuditEvent } from "@/lib/admin/audit";
 import { syncPostMediaUsage } from "@/lib/blog/media-ids";
 import { auditView, bodyColumns } from "@/lib/blog/post-columns";
+import { sanitizeRich } from "@/lib/cms/rich-text";
 import type { BlogTopicRow } from "@/lib/data/blog-topics";
 import type { PostRepo } from "@/lib/data/posts";
 import type { Repos } from "@/lib/data/repos";
@@ -23,8 +24,8 @@ export interface DraftDeps {
 /** Another request finished the topic first: rolls this draft back. */
 class AlreadyFinished extends Error {}
 
-/** The post body: the sections in order. Each one's HTML begins with its own heading. */
-export const draftContent = (session: Pick<WritingSessionRow, "sections">): string => session.sections.map(({ html }) => html).join("");
+/** The post body: the sections in order. Each one's HTML begins with its own heading; it comes from the database, so it is sanitized again. */
+export const draftContent = (session: Pick<WritingSessionRow, "sections">): string => sanitizeRich(session.sections.map(({ html }) => html).join(""));
 
 async function freeSlug(topic: BlogTopicRow, posts: DraftTx["posts"]): Promise<string> {
   const base = slugify(topic.title) || "post";

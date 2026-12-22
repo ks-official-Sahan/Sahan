@@ -21,7 +21,7 @@ const SESSION = {
   id: "s1",
   sections: [
     { heading: "One", html: "<h2>One</h2>\n<p>First.</p>\n" },
-    { heading: "Two", html: "<h2>Two</h2>\n<p>Second.</p>\n" },
+    { heading: "Two", html: "<h2>Two</h2>\n<p>Second.</p>\n<script>alert(1)</script>" },
   ],
 } as unknown as WritingSessionRow;
 
@@ -75,7 +75,8 @@ test("a finished topic becomes a draft with no dates, marked as from the queue",
   assert.equal(post!.fromQueue, true);
   assert.equal(post!.generatedByAI, true);
   assert.equal(post!.authorId, "author");
-  assert.equal(post!.content, "<h2>One</h2>\n<p>First.</p>\n<h2>Two</h2>\n<p>Second.</p>\n");
+  assert.match(post!.content, /One[\s\S]*First\.[\s\S]*Two[\s\S]*Second\./);
+  assert.doesNotMatch(post!.content, /<script/);
   assert.deepEqual(linked, [["s1", "p1"]]);
   assert.deepEqual(audits.map((event) => event.action), ["post.created"]);
 });

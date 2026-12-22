@@ -5,6 +5,7 @@ import { WRITING_LENGTHS, WRITING_TONES } from "@sahan-sac/blog-kit/outline";
 
 import { TOPIC_STATES, type BlogTopicRepo, type BlogTopicRow, type TopicInput } from "../blog-topics";
 import type { DbClient } from "./client";
+import { table } from "./raw";
 
 const WITH_PROGRESS = { writingSession: { select: { id: true, sections: { select: { state: true } } } } } satisfies Prisma.BlogTopicInclude;
 const ORDER = [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }] satisfies Prisma.BlogTopicOrderByWithRelationInput[];
@@ -79,13 +80,13 @@ export function blogTopicRepo(client: DbClient): BlogTopicRepo {
     async move(id, beforeId) {
       if (id === beforeId) return false;
       // Locked, so two moves at once are applied one after the other.
-      await client.$queryRaw`SELECT "id" FROM "blog_topics" ORDER BY "id" FOR UPDATE`;
+      await client.$queryRaw`SELECT "id" FROM ${table("blog_topics")} ORDER BY "id" FOR UPDATE`;
       const ids = (await client.blogTopic.findMany({ orderBy: ORDER, select: { id: true } })).map((row) => row.id);
       if (!ids.includes(id) || (beforeId !== null && !ids.includes(beforeId))) return false;
       const next = ids.filter((each) => each !== id);
       next.splice(beforeId === null ? next.length : next.indexOf(beforeId), 0, id);
       await client.$executeRaw`
-        UPDATE "blog_topics" AS t SET "position" = o."position"
+        UPDATE ${table("blog_topics")} AS t SET "position" = o."position"
         FROM (VALUES ${Prisma.join(next.map((each, index) => Prisma.sql`(${each}::text, ${index}::integer)`))}) AS o("id", "position")
         WHERE t."id" = o."id" AND t."position" <> o."position"`;
       return true;

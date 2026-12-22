@@ -10,7 +10,7 @@ const params = (entries: Record<string, string>) => new URLSearchParams(entries)
 
 test("every list key starts with its `all` key, so one invalidation reaches every page", () => {
   const posts = queryKeys.admin.blogPosts;
-  const list = posts.list({ page: 3, q: "next", status: "DRAFT" });
+  const list = posts.list({ page: 3, q: "next", status: "DRAFT", from: "all" });
   assert.deepEqual(list.slice(0, posts.all.length), [...posts.all]);
 
   const sessions = queryKeys.admin.chatbotSessions;
