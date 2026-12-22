@@ -99,7 +99,7 @@ export async function runStepWithSources<T>({ refs, actor, confirmation, session
     if (allowed.providers.length === 0) return { status: "refused", error: NO_PRIVATE_PROVIDER };
   }
 
-  const sources = await loadSourcesText(refs, actor, confirmation, deps);
+  const sources = await loadSourcesText(refs, actor, confirmation, deps, { includePrivate: true });
   if (sources.status !== "ok") return sources;
 
   const mentions = await outputCheck(saved, deps);

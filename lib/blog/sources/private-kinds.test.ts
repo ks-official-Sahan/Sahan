@@ -46,7 +46,7 @@ const CASES: Array<[PrivateSourceKind, string, string]> = [
 
 for (const [kind, id, kept] of CASES) {
   test(`${kind}: no planted private field comes out`, async () => {
-    const preview = await previewSources([{ kind, id }], developer, reader());
+    const preview = await previewSources([{ kind, id }], developer, reader(), { includePrivate: true });
     assert.equal(preview.items.length, 1);
     assert.ok(preview.text.includes(kept), preview.text);
     assert.doesNotMatch(preview.text, /planted|https?:|github\.com|@|0771234567|kamal/i);
