@@ -78,6 +78,8 @@ export interface AiProvider {
   readonly savedChain?: boolean;
   /** Costs money. Read with savedChain only: a saved chain's paid entry waits while a free one is still running. */
   readonly paid?: boolean;
+  /** A strict limit applies to this provider in the resolved configuration (ticket #152). Without a reserve port it is refused. */
+  readonly strictLimit?: true;
   generate(prompt: ModelPrompt, options?: AiGenerateOptions): Promise<AiOutcome>;
 }
 
@@ -173,6 +175,8 @@ export interface AiReserveCall {
   maxTokens?: number;
   effort?: Effort;
   jsonMode?: JsonMode;
+  /** An image: one request, and no token count (its size in tokens is not known). */
+  image?: boolean;
 }
 export type AiReservation = { ok: true; settle: (usage: AiUsage) => Promise<void> } | { ok: false };
 export type AiReserve = (call: AiReserveCall) => Promise<AiReservation>;
@@ -305,7 +309,7 @@ export function createAiService(deps: AiServiceDeps) {
     const settles: Promise<void>[] = [];
     type Admission = { kind: "go"; reservation?: { settle: (usage: AiUsage) => Promise<void> } } | { kind: "refused" } | { kind: "skip" };
     const admit = async (provider: AiProvider): Promise<Admission> => {
-      if (!deps.reserve) return { kind: "go" };
+      if (!deps.reserve) return { kind: provider.strictLimit ? "refused" : "go" };
       if (cancelLosers.signal.aborted || result) return { kind: "skip" };
       try {
         const reservation = await deps.reserve({ provider: provider.name, group: provider.group, model: provider.model, prompt, maxTokens: options?.maxTokens, effort: options?.effort ?? provider.effort, jsonMode: options?.jsonMode });

@@ -170,7 +170,7 @@ export async function POST(request: NextRequest) {
           return;
         }
 
-        const imageDeps = { config: imageConfig, sink: mediaLibrarySink(actor), record: recordAiRun };
+        const imageDeps = { config: imageConfig, sink: mediaLibrarySink(actor), record: recordAiRun, reserve: runtime.reserve };
         const jobs: Promise<void>[] = [];
 
         if (input.featuredImage) jobs.push(

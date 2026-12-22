@@ -114,3 +114,11 @@ test("markStrict flags only the providers with a strict limit in the resolved co
   assert.equal(marked[1].strictLimit, undefined);
   assert.equal(marked[0].name, "Gemini");
 });
+
+test("a settle that is never run (the request ended first) keeps the reservation and throws nothing", async () => {
+  const { repo, settles } = fakeRepo();
+  const reserve = strictReserve({ config: config({ gemini: { day: { requests: 10 } } }), repo, now: () => NOW, schedule: () => undefined });
+  const result = await reserve({ provider: "gemini", prompt: PROMPT, maxTokens: 100 });
+  if (result.ok) await assert.doesNotReject(result.settle({ inputTokens: 1, outputTokens: 1 }));
+  assert.equal(settles.length, 0);
+});
