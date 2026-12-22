@@ -27,6 +27,8 @@ export interface DraftAnswerText {
   answer: string;
 }
 
+export type DraftAnswerGroup = Pick<DraftAnswerRow, "id" | "state" | "askCount" | "dismissedCount"> & { groupKey: string };
+
 export interface DraftAnswerRepo {
   /** Waiting drafts: most asked first, then newest. */
   listWaiting(options: { limit: number; offset: number }): Promise<DraftAnswerRow[]>;
@@ -35,6 +37,10 @@ export interface DraftAnswerRepo {
   forLead(inquiryId: string): Promise<Pick<DraftAnswerRow, "id" | "state" | "createdAt">[]>;
   /** Existing drafts, in any state, of these question groups. */
   findByGroupKeys(groupKeys: string[]): Promise<DraftAnswerRow[]>;
+  /** The question groups that already have a draft, in any state, newest first. */
+  listGroups(limit: number): Promise<DraftAnswerGroup[]>;
+  /** Adds people to a group's count and returns the new state, or null when there is no such group. An open edit form stays valid. */
+  addAsks(groupKey: string, people: number): Promise<DraftAnswerGroup | null>;
   /** Null when a draft with this groupKey already exists, so a repeated run adds no copy. */
   create(
     input: DraftAnswerText & {

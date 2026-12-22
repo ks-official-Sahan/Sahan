@@ -1,5 +1,6 @@
-import type { DraftAnswerRepo } from "../draft-answers";
+import type { DraftAnswerGroup, DraftAnswerRepo } from "../draft-answers";
 import type { DbClient } from "./client";
+import { table } from "./raw";
 
 export function draftAnswerRepo(client: DbClient): DraftAnswerRepo {
   return {
@@ -23,6 +24,23 @@ export function draftAnswerRepo(client: DbClient): DraftAnswerRepo {
     },
     findByGroupKeys(groupKeys) {
       return client.draftAnswer.findMany({ where: { groupKey: { in: groupKeys } } });
+    },
+    async listGroups(limit) {
+      const rows = await client.draftAnswer.findMany({
+        where: { groupKey: { not: null } },
+        orderBy: { createdAt: "desc" },
+        take: limit,
+        select: { id: true, groupKey: true, state: true, askCount: true, dismissedCount: true },
+      });
+      return rows.flatMap(({ groupKey, ...row }) => (groupKey ? [{ ...row, groupKey }] : []));
+    },
+    async addAsks(groupKey, people) {
+      // Raw, so updatedAt keeps its value: edit and approve compare it with the open form's.
+      const [row] = await client.$queryRaw<DraftAnswerGroup[]>`
+        UPDATE ${table("draft_answers")} SET "askCount" = "askCount" + ${people}
+        WHERE "groupKey" = ${groupKey}
+        RETURNING "id", "groupKey", "state", "askCount", "dismissedCount"`;
+      return row ?? null;
     },
     async create(input) {
       // skipDuplicates, not a caught unique error: that would abort the caller's transaction.

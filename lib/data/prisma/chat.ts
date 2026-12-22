@@ -60,6 +60,24 @@ export function chatRepo(client: DbClient): ChatRepo {
         skip: offset,
       });
     },
+    unreviewedReplies(limit) {
+      const messages = table("chat_messages");
+      return client.$queryRaw<{ id: string; sessionId: string; question: string | null }[]>`
+        SELECT r."id", r."sessionId", q."content" AS "question"
+        FROM ${messages} r
+        LEFT JOIN LATERAL (
+          SELECT u."content" FROM ${messages} u
+          WHERE u."sessionId" = r."sessionId" AND u."role" = 'user' AND u."createdAt" <= r."createdAt"
+          ORDER BY u."createdAt" DESC LIMIT 1
+        ) q ON true
+        WHERE r."role" = 'assistant' AND r."reviewedAt" IS NULL AND (r."answered" = false OR r."rating" = -1)
+        ORDER BY r."createdAt", r."id"
+        LIMIT ${limit}`;
+    },
+    async claimReviewed(ids, at) {
+      const rows = await client.chatMessage.updateManyAndReturn({ where: { id: { in: [...ids] }, reviewedAt: null }, data: { reviewedAt: at }, select: { id: true } });
+      return rows.map(({ id }) => id);
+    },
     async deleteSession(sessionId) {
       const { count } = await client.chatSession.deleteMany({ where: { sessionId } });
       return count > 0;

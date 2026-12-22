@@ -126,6 +126,15 @@ export const chatbotPrivacySchema = z.object({
 });
 export type ChatbotPrivacySetting = z.infer<typeof chatbotPrivacySchema>;
 
+// The two AI uses of visitors' words (lib/chatbot/improve/switches.ts). `approval` is
+// the wordingLiveAt they were saved under; with another value both count as off.
+export const chatbotAiUsesSchema = z.object({
+  weeklyDrafts: z.boolean().default(false),
+  leadDrafts: z.boolean().default(false),
+  approval: z.string().nullable().default(null),
+});
+export type ChatbotAiUsesSetting = z.infer<typeof chatbotAiUsesSchema>;
+
 // The signed GitHub feed (/api/github/v1, lib/github-feed). Repos are GitHub's
 // numeric ids. A private repo is left out unless listed in shownPrivate; private
 // events are shown without their repo name. Never public: it names private repos.
@@ -163,6 +172,7 @@ export const SETTING_SCHEMAS = {
   "security.ipAllowlist": ipAllowlistSchema,
   "chatbot.config": chatbotConfigSchema,
   "chatbot.privacy": chatbotPrivacySchema,
+  "chatbot.aiUses": chatbotAiUsesSchema,
   "email.routing": emailRoutingSchema,
   "ai.context": aiContextSchema,
   "rbac.seedVersion": rbacSeedVersionSchema,
@@ -200,6 +210,7 @@ export const DEFAULT_SETTINGS: Record<SettingKey, unknown> = {
   "security.ipAllowlist": getSettingDefault("security.ipAllowlist"),
   "chatbot.config": getSettingDefault("chatbot.config"),
   "chatbot.privacy": getSettingDefault("chatbot.privacy"),
+  "chatbot.aiUses": getSettingDefault("chatbot.aiUses"),
   "email.routing": getSettingDefault("email.routing"),
   "ai.context": getSettingDefault("ai.context"),
   "rbac.seedVersion": getSettingDefault("rbac.seedVersion"),

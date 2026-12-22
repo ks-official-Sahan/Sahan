@@ -5,6 +5,8 @@ import { repos } from "@/lib/data";
 import { getInquiry } from "@/lib/inquiries/service";
 import { LeadDetail } from "@/components/admin/leads/LeadDetail";
 import LeadDraftAnswers from "@/components/admin/leads/LeadDraftAnswers";
+import { leadMayBeUsed } from "@/lib/chatbot/improve/lead";
+import { aiUsesNow } from "@/lib/chatbot/improve/switches";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
 import LeadDetailSkeleton from "./skeleton";
@@ -29,9 +31,12 @@ async function LeadDetailPageContent({ params }: PageProps) {
     notFound();
   }
 
+  const canTrain = hasPermission(user, "manageChatbotTraining");
+  const canPropose = canTrain && leadMayBeUsed(inquiry.source) && (await aiUsesNow()).leadDrafts;
+
   return (
     <LeadDetail inquiry={inquiry}>
-      <LeadDraftAnswers inquiryId={inquiry.id} drafts={drafts} canTrain={hasPermission(user, "manageChatbotTraining")} />
+      <LeadDraftAnswers inquiryId={inquiry.id} drafts={drafts} canTrain={canTrain} canPropose={canPropose} />
     </LeadDetail>
   );
 }

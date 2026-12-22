@@ -55,7 +55,11 @@ test("skips without failing when there is no token", async () => {
 test("the schedules stay under the daily message cap, retries included", () => {
   assert.equal(dailyMessages([{ cron: "*/5 * * * *", retries: 0 }]), 288);
   assert.equal(dailyMessages([{ cron: "0 2,14 * * *", retries: 2 }]), 6);
-  assert.throws(() => dailyMessages([{ cron: "0 2 * * 1", retries: 0 }]));
-  assert.equal(dailyMessages(SCHEDULES), 308);
+  assert.equal(dailyMessages([{ cron: "0 2 * * 1", retries: 2 }]), 3);
+  assert.throws(() => dailyMessages([{ cron: "0 2 1 * *", retries: 0 }]));
+  assert.throws(() => dailyMessages([{ cron: "0 2 * * 1-5", retries: 0 }]));
+  assert.equal(dailyMessages(SCHEDULES), 311);
   assert.ok(dailyMessages(SCHEDULES) <= DAILY_MESSAGE_CAP);
+  // QStash's free plan holds ten schedules.
+  assert.ok(SCHEDULES.length <= 10);
 });
