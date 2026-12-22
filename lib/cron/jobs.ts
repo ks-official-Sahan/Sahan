@@ -233,7 +233,7 @@ export async function feedbackPruneJob(
 export async function housekeepingPruneJob(
   options: { retentionDays?: number } = {}
 ): Promise<{ deleted: number; auditRows: number; revisions: number; sectionVersions: number; trash: number; webhooks: number; emails: number; apiUsage: number; error?: string }> {
-  const [auditResult, revisionResult, sectionResult, trashResult, webhookResult, emailResult, monitorResult, apiUsageResult, feedbackResult, aiResult] = await Promise.all([
+  const [auditResult, revisionResult, sectionResult, trashResult, webhookResult, emailResult, monitorResult, apiUsageResult, feedbackResult, aiResult, aiConfigResult] = await Promise.all([
     auditPruneJob(options),
     revisionPruneJob(),
     sectionPruneJob(),
@@ -244,6 +244,7 @@ export async function housekeepingPruneJob(
     apiUsagePruneJob(),
     feedbackPruneJob(),
     aiActivityPruneJob(),
+    aiConfigPruneJob(),
   ]);
   const error =
     auditResult.error ??
@@ -255,7 +256,8 @@ export async function housekeepingPruneJob(
     monitorResult.error ??
     apiUsageResult.error ??
     feedbackResult.error ??
-    aiResult.error;
+    aiResult.error ??
+    aiConfigResult.error;
   return {
     deleted:
       auditResult.deleted +
@@ -267,7 +269,8 @@ export async function housekeepingPruneJob(
       monitorResult.deleted +
       apiUsageResult.deleted +
       feedbackResult.deleted +
-      aiResult.deleted,
+      aiResult.deleted +
+      aiConfigResult.deleted,
     auditRows: auditResult.deleted,
     revisions: revisionResult.deleted,
     sectionVersions: sectionResult.deleted,
@@ -284,6 +287,17 @@ export const AI_REQUEST_KEEP_DAYS = 90;
 export const AI_USAGE_KEEP_DAYS = 730;
 
 /** Deletes AI request rows older than AI_REQUEST_KEEP_DAYS in batches, and daily totals older than AI_USAGE_KEEP_DAYS. */
+/** Saved AI configuration versions kept, newest first. */
+export const AI_CONFIG_KEEP_VERSIONS = 100;
+
+export async function aiConfigPruneJob(client: Pick<Repos, "aiConfig"> = repos): Promise<{ deleted: number; error?: string }> {
+  try {
+    return { deleted: await client.aiConfig.pruneOld(AI_CONFIG_KEEP_VERSIONS) };
+  } catch (error) {
+    return { deleted: 0, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 export async function aiActivityPruneJob(
   client: Pick<Repos, "aiActivity"> = repos,
   now = Date.now()

@@ -1,6 +1,7 @@
 import { db } from "@/lib/db/prisma";
 
 import type { Repos, TxOptions } from "../repos";
+import { aiConfigRepo } from "./ai-config";
 import { aiActivityRepo } from "./ai-activity";
 import { apiClientRepo } from "./api-clients";
 import { auditRepo } from "./audit";
@@ -29,6 +30,7 @@ export { isDbUnavailable } from "./errors";
 
 export function createRepos(client: DbClient): Repos {
   return {
+    aiConfig: aiConfigRepo(client),
     aiActivity: aiActivityRepo(client),
     audit: auditRepo(client),
     apiClients: apiClientRepo(client),

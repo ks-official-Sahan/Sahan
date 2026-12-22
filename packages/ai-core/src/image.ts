@@ -1,5 +1,6 @@
 import "server-only";
 
+import { providerOn, type AiConfig } from "./config";
 import type { AiEnv } from "./env";
 import type { AiAttempt } from "./providers";
 
@@ -229,13 +230,14 @@ export interface ImageConfig {
 }
 
 /** The configured image providers, free first; null when there is none. Paid ones only with AI_ALLOW_PAID. */
-export function imageConfigFromEnv(env: AiEnv): ImageConfig | null {
+export function imageConfigFromEnv(env: AiEnv, saved?: AiConfig): ImageConfig | null {
   const models = imageModels(env);
   const paid = paidAllowed(env);
+  const on = (id: string) => !saved || providerOn(saved, id);
   const config: ImageConfig = {};
-  if (env.NVIDIA_API_KEY) config.nvidia = { apiKey: env.NVIDIA_API_KEY, model: models.nvidia };
-  if (paid && env.GEMINI_API_KEY) config.gemini = { apiKey: env.GEMINI_API_KEY, model: models.gemini };
-  if (paid && vertexImageAvailable(env)) {
+  if (env.NVIDIA_API_KEY && on("nvidia")) config.nvidia = { apiKey: env.NVIDIA_API_KEY, model: models.nvidia };
+  if (paid && env.GEMINI_API_KEY && on("gemini")) config.gemini = { apiKey: env.GEMINI_API_KEY, model: models.gemini };
+  if (paid && vertexImageAvailable(env) && on("vertex")) {
     config.vertex = {
       clientEmail: env.GOOGLE_CLIENT_EMAIL!,
       privateKey: env.GOOGLE_PRIVATE_KEY!,

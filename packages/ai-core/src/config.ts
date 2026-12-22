@@ -1,0 +1,72 @@
+import { z } from "zod";
+
+// The saved AI configuration and its resolution to an ordered chain. Pure: no
+// database, Redis or Next.js. This version holds only provider switches; later
+// tickets add chains, models and limits. Values are sparse: an absent switch is on.
+
+/** `.loose()` keeps keys this version does not know, so a read and a later save never drop them. */
+export const aiConfigSchema = z
+  .object({
+    providers: z.record(z.string(), z.object({ enabled: z.boolean().optional() }).loose()).optional(),
+  })
+  .loose();
+
+export type AiConfig = z.infer<typeof aiConfigSchema>;
+
+export type SkipReason = "off" | "not_configured" | "needs_paid_use";
+
+/** One provider as the resolver sees it. `name`/`model` are null when it is not configured. */
+export interface ChainCandidate {
+  id: string;
+  paid: boolean;
+  missing: readonly string[];
+  name: string | null;
+  model: string | null;
+}
+
+export interface ChainEntry {
+  name: string;
+  group: string;
+  model: string | null;
+}
+
+export interface ChainSkip {
+  provider: string;
+  model: string | null;
+  reason: SkipReason;
+}
+
+export function providerOn(config: AiConfig, id: string): boolean {
+  return config.providers?.[id]?.enabled !== false;
+}
+
+/**
+ * Ordered entries (free first, then paid, each in candidate order) and the
+ * candidates left out, each with one reason. Candidates are given in the order
+ * the operator sees them; the resolver never reorders them by speed.
+ */
+export function resolveChain(input: { candidates: readonly ChainCandidate[]; config: AiConfig; paidAllowed: boolean }): {
+  entries: ChainEntry[];
+  skipped: ChainSkip[];
+} {
+  const free: ChainEntry[] = [];
+  const paid: ChainEntry[] = [];
+  const skipped: ChainSkip[] = [];
+  for (const candidate of input.candidates) {
+    const reason = skipReason(candidate, input);
+    if (reason) {
+      skipped.push({ provider: candidate.id, model: candidate.model, reason });
+      continue;
+    }
+    const entry: ChainEntry = { name: candidate.name!, group: candidate.id, model: candidate.model };
+    (candidate.paid ? paid : free).push(entry);
+  }
+  return { entries: [...free, ...paid], skipped };
+}
+
+function skipReason(candidate: ChainCandidate, input: { config: AiConfig; paidAllowed: boolean }): SkipReason | null {
+  if (!providerOn(input.config, candidate.id)) return "off";
+  if (candidate.missing.length > 0) return "not_configured";
+  if (candidate.paid && !input.paidAllowed) return "needs_paid_use";
+  return null;
+}

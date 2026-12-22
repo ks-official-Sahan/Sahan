@@ -95,7 +95,7 @@ SEO and writing helpers follow the blog chain and are logged under their own pur
 - `AiProvider` gains optional `group`, `model` and `effort`. A 401, 402 or 403 skips the group's remaining entries in that request and cools the whole group. A 429 or 404 cools only that model.
 - A successful `AiOutcome` gains optional `usage` (input and output tokens) and `servedModel`. `AiAttempt` carries model, effort and usage.
 - An attempt stopped because another one won is recorded as `cancelled`. Its tokens are estimated from the prompt length and marked as an estimate, because the provider may still bill it.
-- Hedging never starts a paid entry while a free one is still running, unless that paid entry is next in a saved chain **(my call)**.
+- Hedging never starts a paid entry while a free one is still running **(my call)**.
 
 ### 4.3 Claude
 

@@ -14,6 +14,7 @@ export default defineConfig({
     "src/image.ts",
     "src/guard.ts",
     "src/availability.ts",
+    "src/config.ts",
     "src/log.ts",
   ],
   format: ["esm"],

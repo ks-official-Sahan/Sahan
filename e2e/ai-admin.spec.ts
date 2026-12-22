@@ -35,7 +35,7 @@ test.describe("super admin", () => {
     await expect(page.getByLabel("Result", { exact: true })).toHaveValue("failed");
   });
 
-  test("an authenticator check opens the window with time left, and Lock now ends it", async ({ page }) => {
+  test("an authenticator check opens the window, a provider switched off stays off after a reload, and Lock now ends the window", async ({ page }) => {
     const secret = process.env.E2E_TOTP_SECRET;
     test.skip(!secret, "needs the run's authenticator secret");
     await page.goto("/admin/ai");
@@ -43,6 +43,19 @@ test.describe("super admin", () => {
     // The next 30 s window: the sign-in at setup may already have used this one.
     await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
     await expect(page.getByRole("timer")).toBeVisible();
+    // Same window: a one-time code works once, so one test covers unlocking and switching.
+    await page.goto("/admin/ai/providers");
+    const toggle = page.getByRole("switch", { name: "Groq", exact: true });
+    await expect(toggle).toBeChecked();
+    page.once("dialog", (dialog) => void dialog.accept());
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await page.reload();
+    await expect(toggle).not.toBeChecked();
+    page.once("dialog", (dialog) => void dialog.accept());
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+
     await page.getByRole("button", { name: "Lock now" }).click();
     await expect(page.getByText("Locked. Confirm to change these settings.")).toBeVisible();
   });
@@ -113,6 +126,7 @@ test.describe("manager", () => {
     await expect(page.locator('a[href="/admin/chatbot"]').first()).toBeVisible();
     await expect(page.locator('a[href="/admin/ai"]')).toHaveCount(0);
     await expectAdminNotFound(page, "/admin/ai/activity");
+    await expectAdminNotFound(page, "/admin/ai/providers");
   });
 });
 
@@ -122,6 +136,7 @@ test.describe("editor", () => {
   test("sees nothing new: no AI group and the overview is not found", async ({ page }) => {
     await expectAdminNotFound(page, "/admin/ai");
     await expectAdminNotFound(page, "/admin/ai/activity");
+    await expectAdminNotFound(page, "/admin/ai/providers");
     await page.goto("/admin/blog");
     await expect(page.locator('a[href="/admin/chatbot"]')).toHaveCount(0);
     await expect(page.locator('a[href="/admin/ai"]')).toHaveCount(0);

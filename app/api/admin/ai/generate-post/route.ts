@@ -3,7 +3,8 @@ import { z } from "zod";
 
 import { recordAiRun } from "@/lib/ai/activity/record";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
-import { blogAiEnabled } from "@/lib/ai/availability";
+import { blogAvailable } from "@/lib/ai/availability";
+import { loadAiRuntime } from "@/lib/ai/runtime";
 import { limit } from "@/lib/cache/ratelimit";
 import { rateLimitedResponse } from "@/lib/admin/rate-limited";
 import { checkOrigin } from "@/lib/security/check-origin";
@@ -12,7 +13,6 @@ import { realBlogDeps } from "@sahan-sac/blog-kit/deps";
 import { MAX_INSTRUCTIONS_LENGTH, MAX_RESOURCES_LENGTH } from "@sahan-sac/blog-kit/prompts";
 import { generateBlogPost } from "@sahan-sac/blog-kit/generate";
 import { generateBlogImage } from "@sahan-sac/blog-kit/images";
-import { imageConfigFromEnv } from "@sahan-sac/ai-core/image";
 
 import { removeImageToken } from "@sahan-sac/blog-kit/ai-image-tokens";
 import { blogSiteWithGuidance } from "@/lib/ai/context";
@@ -66,9 +66,6 @@ function sseLine(event: string, data: unknown): string {
 const IMAGE_FOLDER = `${MEDIA_UPLOAD_FOLDER}/ai-blog`;
 
 export async function POST(request: NextRequest) {
-  // Off (ENABLE_BLOG_AI) or no provider configured: the route does not exist.
-  if (!blogAiEnabled()) return notFound();
-
   const user = await getOptionalUser();
   if (!user || user.mustChangePassword) return notFound();
   if (!hasPermission(user, "generateAI")) return notFound();
@@ -77,6 +74,10 @@ export async function POST(request: NextRequest) {
 
   const limited = await limit("ai:post:user", user.id);
   if (!limited.ok) return rateLimitedResponse(limited.resetSeconds, "Post generation");
+
+  // Off (ENABLE_BLOG_AI) or no provider configured: the route does not exist.
+  const runtime = await loadAiRuntime("blog");
+  if (!blogAvailable(runtime)) return notFound();
 
   let body: unknown;
   try {
@@ -122,7 +123,7 @@ export async function POST(request: NextRequest) {
         // The admin cancelling (or closing the tab) aborts request.signal,
         // which stops the model calls instead of letting them run to the
         // deadline for nobody.
-        const result = await generateBlogPost(input, realBlogDeps(env, site, recordAiRun), {
+        const result = await generateBlogPost(input, realBlogDeps(runtime.providers, site, recordAiRun), {
           onStatus: (status) => {
             send("provider_status", status);
           },
@@ -161,7 +162,7 @@ export async function POST(request: NextRequest) {
           provider: result.provider,
         });
 
-        const imageConfig = imageConfigFromEnv(env);
+        const imageConfig = runtime.image;
         if (!imageConfig) {
           if (input.featuredImage) send("image", { which: "featured", status: "unavailable" });
           for (const image of post.contentImages) send("image", { which: image.token, status: "unavailable" });

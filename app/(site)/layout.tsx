@@ -4,7 +4,7 @@ import PageViewBeacon from "@/components/site/analytics/PageViewBeacon";
 import ChatWidgetLoader from "@/components/site/chat/ChatWidgetLoader";
 import SiteShell from "@/components/site/SiteShell";
 import { SiteMetadata } from "@/config/site";
-import { chatbotEnabled } from "@/lib/ai/availability";
+import { chatWidgetAvailable } from "@/lib/ai/chat-widget";
 import { RSS_ALTERNATES } from "@/lib/metadata";
 import { getSetting } from "@/lib/settings/service";
 import { siteUrl } from "@/lib/site-url";
@@ -47,7 +47,7 @@ export default async function SiteLayout({
     <SiteShell origin={origin}>
       {children}
       <PageViewBeacon />
-      {features.chatbotEnabled && chatbotEnabled() && (
+      {features.chatbotEnabled && (await chatWidgetAvailable()) && (
         <ChatWidgetLoader enabled config={chatbotConfig} siteUrl={origin} />
       )}
     </SiteShell>

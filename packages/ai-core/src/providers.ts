@@ -74,6 +74,8 @@ export interface AiProvider {
    * behind the healthy ones.
    */
   readonly priority?: number;
+  /** Comes from a saved configuration (lib/config): hedging never starts a paid entry while a free one runs. */
+  readonly savedChain?: boolean;
   generate(prompt: ModelPrompt, options?: AiGenerateOptions): Promise<AiOutcome>;
 }
 
@@ -187,6 +189,8 @@ export type AiAttemptStatus = {
 
 export const HEDGE = Symbol("hedge");
 
+const groupKey = (group: string) => `group:${group}`;
+
 /**
  * Tries providers until one succeeds, a non-retryable failure stops the chain,
  * or the deadline passes. Healthy providers lead, fastest observed first;
@@ -199,8 +203,12 @@ export function createAiService(deps: AiServiceDeps) {
   const health = deps.health ?? createAiHealth();
   const logger = deps.logger ?? consoleAiLogger;
 
+  // A model's own cooldown, or its provider group's (a bad key or no funds cools the whole group).
+  const coolingUntil = (p: AiProvider) =>
+    Math.max(health.cooldownUntil.get(p.name) ?? 0, p.group === undefined ? 0 : health.cooldownUntil.get(groupKey(p.group)) ?? 0);
+
   function rank(at: number): AiProvider[] {
-    const cooling = (p: AiProvider) => Number((health.cooldownUntil.get(p.name) ?? 0) > at);
+    const cooling = (p: AiProvider) => Number(coolingUntil(p) > at);
     const speed = (p: AiProvider) => health.latencyMs.get(p.name) ?? Number.POSITIVE_INFINITY;
     const costly = (p: AiProvider) => Number(Boolean(p.lastResort));
     const chosen = (a: AiProvider, b: AiProvider) =>
@@ -246,6 +254,8 @@ export function createAiService(deps: AiServiceDeps) {
     const flying = new Map<AiProvider, number>();
     const cancelLosers = new AbortController();
     const running = new Set<Promise<void>>();
+    const runningProviders = new Set<AiProvider>();
+    const failedGroups = new Set<string>();
     let next = 0;
     let stopped = false;
     let result: AiResult | null = null;
@@ -267,11 +277,24 @@ export function createAiService(deps: AiServiceDeps) {
       external?.addEventListener("abort", onAbort, { once: true });
     });
 
-    const launch = (): boolean => {
-      if (result || stopped || next >= ordered.length) return false;
+    // The next entry not skipped by a group that failed with 401, 402 or 403 in this request.
+    const eligible = (): number => {
+      let index = next;
+      while (index < ordered.length && ordered[index].group !== undefined && failedGroups.has(ordered[index].group!)) index++;
+      return index;
+    };
+
+    const launch = (hedge = false): boolean => {
+      if (result || stopped) return false;
+      const index = eligible();
+      if (index >= ordered.length) return false;
+      const provider = ordered[index];
+      // A saved chain's paid entry waits for the free ones still running, so a hedge never spends money a free answer may cover.
+      if (hedge && provider.savedChain && provider.lastResort && [...runningProviders].some((p) => !p.lastResort)) return false;
       const remaining = deps.deadlineMs === undefined ? timeoutMs : deps.deadlineMs - (now() - startedAll);
       if (remaining <= 250) return false;
-      const provider = ordered[next++];
+      next = index + 1;
+      runningProviders.add(provider);
       options?.onAttempt?.({ provider: provider.name, stage: "start" });
       const started = now();
       flying.set(provider, started);
@@ -319,7 +342,10 @@ export function createAiService(deps: AiServiceDeps) {
           ...(provider.model ? { model: provider.model } : {}),
           ...(effort ? { effort } : {}),
         });
-        const fallbackTo = next < ordered.length ? ordered[next].name : undefined;
+        const groupFailed = outcome.status === 401 || outcome.status === 402 || outcome.status === 403;
+        if (provider.group !== undefined && groupFailed) failedGroups.add(provider.group);
+        const upcoming = eligible();
+        const fallbackTo = upcoming < ordered.length ? ordered[upcoming].name : undefined;
         options?.onAttempt?.({
           provider: provider.name,
           stage: fallbackTo ? "fallback" : "failure",
@@ -327,12 +353,18 @@ export function createAiService(deps: AiServiceDeps) {
           fallbackTo,
         });
         const cooldown = cooldownFor(outcome);
-        if (cooldown) health.cooldownUntil.set(provider.name, now() + cooldown);
+        if (cooldown) {
+          const key = provider.group !== undefined && groupFailed ? groupKey(provider.group) : provider.name;
+          health.cooldownUntil.set(key, now() + cooldown);
+        }
         // Class only: a parser's message can quote the reply it rejected.
         logger.warn("ai provider failed", { provider: provider.name, errorClass: outcome.errorClass, ms });
         if (!outcome.retryable) stopped = true;
       });
-      const tracked: Promise<void> = run.finally(() => running.delete(tracked));
+      const tracked: Promise<void> = run.finally(() => {
+        running.delete(tracked);
+        runningProviders.delete(provider);
+      });
       running.add(tracked);
       return true;
     };
@@ -343,12 +375,12 @@ export function createAiService(deps: AiServiceDeps) {
         let timer: ReturnType<typeof setTimeout> | undefined;
         // `aborted` returns at once, even from a provider that ignores its signal.
         const racers: Promise<unknown>[] = [...running, aborted];
-        if (deps.hedgeAfterMs !== undefined && next < ordered.length) {
+        if (deps.hedgeAfterMs !== undefined && eligible() < ordered.length) {
           racers.push(new Promise((resolve) => (timer = setTimeout(() => resolve(HEDGE), deps.hedgeAfterMs))));
         }
         const first = await Promise.race(racers);
         clearTimeout(timer);
-        if (first === HEDGE) launch();
+        if (first === HEDGE) launch(true);
       }
     } finally {
       if (onAbort) external?.removeEventListener("abort", onAbort);

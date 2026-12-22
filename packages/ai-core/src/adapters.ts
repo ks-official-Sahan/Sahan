@@ -1,3 +1,4 @@
+import { resolveChain, type AiConfig, type ChainCandidate, type ChainEntry, type ChainSkip } from "./config";
 import type { AiEnv } from "./env";
 import { paidAllowed, textModels, vertexConfigured, type TextPurpose } from "./models";
 import {
@@ -445,4 +446,48 @@ export function realProviders(
     // Explicit order: the operator's sequence stands. Default: paid ones go last.
     return explicit ? { ...base, priority: index } : { ...base, lastResort: adapter.paid(env, purpose) || provider.lastResort };
   });
+}
+
+/** Every provider the chain could use for a purpose, in the operator's order (or the built-in one), each with its name and model when configured. */
+export function chainCandidates(env: AiEnv, purpose: TextPurpose, adapters: readonly ProviderAdapter[] = BUILTIN_ADAPTERS): ChainCandidate[] {
+  const byId = new Map(adapters.map((adapter) => [adapter.id, adapter]));
+  const ids = configuredOrder(env, purpose) ?? adapters.filter((adapter) => !adapter.defaultPurposes || adapter.defaultPurposes.includes(purpose)).map((adapter) => adapter.id);
+  return ids.flatMap((id) => {
+    const adapter = byId.get(id);
+    if (!adapter) return [];
+    const missing = adapter.missing(env);
+    const provider = missing.length ? null : adapter.create({ env, purpose });
+    return [{ id, paid: adapter.paid(env, purpose), missing, name: provider?.name ?? null, model: provider?.model ?? null }];
+  });
+}
+
+/**
+ * The chain for a saved configuration: entries in order, skipped ones with
+ * their reason. Each provider carries its place as `priority`, so the engine
+ * keeps this order and speed does not reorder it.
+ */
+export function resolvedProviders(
+  env: AiEnv,
+  purpose: TextPurpose,
+  config: AiConfig,
+  fetchImpl?: typeof fetch,
+  adapters: readonly ProviderAdapter[] = BUILTIN_ADAPTERS
+): { providers: AiProvider[]; entries: ChainEntry[]; skipped: ChainSkip[] } {
+  const { entries, skipped } = resolveChain({ candidates: chainCandidates(env, purpose, adapters), config, paidAllowed: paidAllowed(env) });
+  const byId = new Map(adapters.map((adapter) => [adapter.id, adapter]));
+  const providers = entries.map((entry, index) => {
+    const adapter = byId.get(entry.group)!;
+    const provider = adapter.create({ env, purpose, fetch: fetchImpl });
+    return {
+      name: provider.name,
+      generate: provider.generate,
+      group: adapter.id,
+      model: provider.model,
+      effort: provider.effort,
+      priority: index,
+      lastResort: adapter.paid(env, purpose),
+      savedChain: true,
+    };
+  });
+  return { providers, entries, skipped };
 }
