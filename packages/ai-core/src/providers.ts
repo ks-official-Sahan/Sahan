@@ -81,6 +81,11 @@ export interface AiProvider {
   /** A strict limit applies to this provider in the resolved configuration (ticket #152). Without a reserve port it is refused. */
   readonly strictLimit?: true;
   generate(prompt: ModelPrompt, options?: AiGenerateOptions): Promise<AiOutcome>;
+  /**
+   * The same request, with the reply handed to `onText` piece by piece. Settles with the outcome of the
+   * whole reply, classified as generate() does. Absent = the reply arrives as one piece from generate().
+   */
+  stream?(prompt: ModelPrompt, options: AiGenerateOptions & { onText: (text: string) => void }): Promise<AiOutcome>;
 }
 
 export interface AiAttempt {
@@ -207,6 +212,34 @@ export type AiAttemptStatus = {
   errorClass?: string;
   fallbackTo?: string;
 };
+
+/** One attempt of a streamed reply, as its receiver sees it. */
+export interface AiStreamAttempt {
+  readonly provider: string;
+  /** Call before showing the first text of this attempt. From then on no other model can take over. */
+  commit(): void;
+  /** Ends the whole reply now and cancels the request (the text failed a check). */
+  stop(): void;
+}
+
+export interface AiStreamOptions {
+  maxTokens?: number;
+  effort?: Effort;
+  /** The visitor left: the running request is cancelled and no other model starts. */
+  signal?: AbortSignal;
+  onAttempt?: (status: AiAttemptStatus) => void;
+  /** Called once per attempt; returns what receives that attempt's text. Text of an earlier attempt must be dropped. */
+  open: (attempt: AiStreamAttempt) => (text: string) => void;
+}
+
+/**
+ * generate()'s result. After commit(), `provider` names the model even when it failed later. `stopped` is
+ * an `errorClass`: the receiver called stop().
+ */
+export interface AiStreamResult extends AiResult {
+  /** commit() was called, so text may have been shown. */
+  committed: boolean;
+}
 
 export const HEDGE = Symbol("hedge");
 
@@ -444,7 +477,16 @@ export function createAiService(deps: AiServiceDeps) {
     return { ok: false, provider: null, errorClass: attempts[attempts.length - 1]?.errorClass ?? "deadline", attempts, cancelled, rejected };
   }
 
-  return { generate };
+  /**
+   * generate() for a reply shown while it is written. One model at a time, never hedged: the next one starts
+   * only when the attempt failed before commit(). `timeoutMs` is the wait for commit(); after it the attempt
+   * may run to `deadlineMs`. Limits, cooldowns and attempts work as in generate().
+   */
+  async function stream(prompt: ModelPrompt, options: AiStreamOptions): Promise<AiStreamResult> {
+    throw new Error("not built yet");
+  }
+
+  return { generate, stream };
 }
 
 function attemptRecord(provider: AiProvider, effort: Effort | undefined, ms: number, outcome: Pick<AiAttempt, "ok" | "errorClass">): AiAttempt {
