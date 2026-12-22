@@ -6,7 +6,9 @@ import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { cardClass } from "@/components/admin/ui/styles";
 import { purposeChains, type ChainStep, type PurposeChain } from "@/lib/ai/chain-overview";
-import { requirePermission } from "@/lib/auth/dal";
+import { hasPermission, requirePermission } from "@/lib/auth/dal";
+import { stepUpPanelState } from "@/lib/auth/step-up";
+import StepUpPanel from "@/components/admin/ai/StepUpPanel";
 import AiSkeleton from "./skeleton";
 
 export const metadata: Metadata = {
@@ -43,12 +45,16 @@ function Step({ label, step }: { label: string; step: ChainStep | null }) {
 }
 
 async function AiOverviewContent() {
-  await requirePermission("viewAi");
+  const user = await requirePermission("viewAi");
   const chains = purposeChains();
+  const unlockable = hasPermission(user, "manageAi") || hasPermission(user, "manageAiProviders");
+  const stepUp = unlockable ? await stepUpPanelState(user) : null;
 
   return (
     <div className="space-y-8">
       <PageHeader title="AI overview" description="Which provider answers each purpose now, and which one is tried next if it fails. Set by environment variables for now." />
+
+      {stepUp ? <StepUpPanel secondsLeft={stepUp.secondsLeft} unlockable={unlockable} hasStrongFactor={stepUp.hasStrongFactor} /> : null}
 
       <div className="grid grid-cols-1 gap-6 s768:grid-cols-2">
         {chains.map((chain) => {

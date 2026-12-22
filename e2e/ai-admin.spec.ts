@@ -1,6 +1,8 @@
 // AI section of the admin menu, per role, and the AI overview (#132). #146 and #147 extend this file.
 import { expect, test } from "./test";
 
+import { totpAt } from "../packages/auth-kit/src/mfa/totp";
+
 import { expectAdminNotFound, STORAGE_STATE } from "./helpers";
 
 test.describe("super admin", () => {
@@ -14,6 +16,18 @@ test.describe("super admin", () => {
     await page.goto("/admin/chatbot");
     await expect(page.locator('a[href="/admin/ai"]').first()).not.toHaveAttribute("aria-current", "page");
     await expect(page.locator('a[href="/admin/chatbot"]').first()).toBeVisible();
+  });
+
+  test("an authenticator check opens the window with time left, and Lock now ends it", async ({ page }) => {
+    const secret = process.env.E2E_TOTP_SECRET;
+    test.skip(!secret, "needs the run's authenticator secret");
+    await page.goto("/admin/ai");
+    await page.getByRole("button", { name: "Unlock with a check" }).click();
+    // The next 30 s window: the sign-in at setup may already have used this one.
+    await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
+    await expect(page.getByRole("timer")).toBeVisible();
+    await page.getByRole("button", { name: "Lock now" }).click();
+    await expect(page.getByText("Locked. Confirm to change these settings.")).toBeVisible();
   });
 });
 
