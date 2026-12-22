@@ -56,6 +56,8 @@ export interface NewMediaAsset {
 export interface MediaRepo {
   find(id: string): Promise<MediaAssetRow | null>;
   findMany(ids: string[]): Promise<MediaAssetRow[]>;
+  /** The asset delivered at exactly this address, for a post image that carries no asset id. */
+  findByUrl(url: string): Promise<MediaAssetRow | null>;
   findWithUsages(id: string): Promise<(MediaAssetRow & { usages: MediaUsageRow[] }) | null>;
   /**
    * Row-locks the asset until the transaction ends (SELECT ... FOR UPDATE).

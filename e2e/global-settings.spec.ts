@@ -141,6 +141,59 @@ test.describe("features as the developer", () => {
   });
 });
 
+// A limit of 0 means the AI is never asked, so this calls no provider.
+test("at the chatbot's daily limit a visitor sees contact options, and Overview shows the count against the limit", async ({ page, browser }) => {
+  const LIMIT = "AI replies a day";
+  const saveLimit = async (value: string) => {
+    await page.getByLabel(LIMIT, { exact: true }).fill(value);
+    await formWith(page, LIMIT).getByRole("button", { name: "Save chatbot", exact: true }).click();
+  };
+  const saveSwitch = async (on: boolean) => {
+    await page.getByLabel(CHATBOT_SWITCH, { exact: true }).setChecked(on);
+    page.once("dialog", (dialog) => void dialog.accept());
+    await formWith(page, CHATBOT_SWITCH).getByRole("button", { name: "Save switch", exact: true }).click();
+    await toast(page, `Chatbot switched ${on ? "on" : "off"}.`);
+  };
+
+  await openChatbotSettings(page);
+  const originalLimit = await page.getByLabel(LIMIT, { exact: true }).inputValue();
+  const originalSwitch = await page.getByLabel(CHATBOT_SWITCH, { exact: true }).isChecked();
+
+  try {
+    await saveLimit("");
+    await expect(formWith(page, LIMIT).getByText("Enter a whole number.")).toBeVisible();
+    await saveLimit("0");
+    await toast(page, "Chatbot configuration updated.");
+    await openChatbotSettings(page);
+    await expect(page.getByLabel(LIMIT, { exact: true })).toHaveValue("0");
+    await saveSwitch(true);
+
+    await page.goto("/admin/ai");
+    await expect(page.getByRole("region", { name: "Chatbot replies today" })).toContainText(/\d+ of 0/);
+
+    const anon = await browser.newContext(visitor);
+    try {
+      const visitorPage = await anon.newPage();
+      await visitorPage.goto("/");
+      await visitorPage.getByRole("button", { name: "Open chat" }).click();
+      const chat = visitorPage.getByRole("dialog", { name: "Chat" });
+      await chat.getByLabel("Message", { exact: true }).fill("Hello");
+      await chat.getByRole("button", { name: "Send message" }).click();
+      const options = chat.getByRole("list", { name: "Contact options" });
+      await expect(options.getByRole("link")).toHaveCount(3);
+      await expect(chat.getByRole("form", { name: "Contact Sahan" })).toBeVisible();
+    } finally {
+      await anon.close();
+    }
+  } finally {
+    await openChatbotSettings(page);
+    await saveLimit(originalLimit);
+    await toast(page, "Chatbot configuration updated.");
+    await openChatbotSettings(page);
+    await saveSwitch(originalSwitch);
+  }
+});
+
 test("email routing saves the provider order and validates override emails", async ({ page }) => {
   await openSettings(page);
   const primary = page.getByLabel("Primary provider", { exact: true });
@@ -385,5 +438,54 @@ test("hiding a repo in the GitHub feed settings removes it from the public /abou
     await expect.poll(firstPublicRepo, { timeout: 15_000 }).toContain(target);
   } finally {
     await anon.close();
+  }
+});
+
+test("the chatbot's code is not loaded on a page where it is off", async ({ page, browser }) => {
+  const saveChatbot = async (shown: boolean, questions: string) => {
+    await openChatbotSettings(page);
+    await waitForHydration(page, 'textarea[name="greeting"]');
+    await page.getByRole("checkbox", { name: "Contact", exact: true }).setChecked(shown);
+    await page.getByLabel("Suggested questions", { exact: true }).fill(questions);
+    await page.getByRole("button", { name: "Save chatbot", exact: true }).click();
+    await toast(page, "Chatbot configuration updated.");
+  };
+
+  await openChatbotSettings(page);
+  const originalShown = await page.getByRole("checkbox", { name: "Contact", exact: true }).isChecked();
+  const originalQuestions = await page.getByLabel("Suggested questions", { exact: true }).inputValue();
+
+  /** Opens a page as a visitor; says whether any script it loaded holds the widget. */
+  const visit = async (path: string, check?: (visitorPage: Page) => Promise<void>) => {
+    const context = await browser.newContext(visitor);
+    try {
+      const visitorPage = await context.newPage();
+      const scripts: Promise<string>[] = [];
+      visitorPage.on("response", (response) => {
+        if (response.request().resourceType() === "script") scripts.push(response.text().catch(() => ""));
+      });
+      await visitorPage.goto(path, { waitUntil: "networkidle" });
+      await check?.(visitorPage);
+      return (await Promise.all(scripts)).some((source) => source.includes("chat-widget-panel"));
+    } finally {
+      await context.close();
+    }
+  };
+
+  try {
+    await saveChatbot(false, "What do you build?");
+    let available = false;
+    const loadedOnAbout = await visit("/about", async (visitorPage) => {
+      const launcher = visitorPage.getByRole("button", { name: "Open chat" });
+      available = (await launcher.count()) > 0;
+      if (!available) return;
+      await launcher.click();
+      await expect(visitorPage.getByRole("button", { name: "What do you build?" })).toBeVisible();
+    });
+    test.skip(!available, "The chatbot is not available here (switched off or no AI provider).");
+    expect(loadedOnAbout).toBe(true);
+    expect(await visit("/contact")).toBe(false);
+  } finally {
+    await saveChatbot(originalShown, originalQuestions);
   }
 });

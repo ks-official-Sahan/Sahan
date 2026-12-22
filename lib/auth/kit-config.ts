@@ -167,7 +167,7 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   manageLeads: { group: "Leads", label: "Manage leads", description: "Change status, add notes and assign leads." },
   exportData: { group: "Leads", label: "Export data", description: "Download CSV exports of leads, audit log and sessions." },
   viewChatHistory: { group: "Chatbot", label: "View chat history", description: "Read chatbot conversations." },
-  manageChatbot: { group: "Chatbot", label: "Configure chatbot", description: "Set the chatbot tone and greeting." },
+  manageChatbot: { group: "Chatbot", label: "Configure chatbot", description: "Set the chatbot tone, greeting and daily limit." },
   manageChatbotTraining: { group: "Chatbot", label: "Train and switch chatbot", description: "Edit training entries and switch the bot on or off." },
   viewAi: { group: "AI", label: "View AI", description: "See the AI overview: which provider answers each purpose now and next." },
   manageAi: { group: "AI", label: "Manage AI", description: "Change chains, models, provider switches and limits, and restore earlier AI setups. Developers and super admins only." },
@@ -307,6 +307,8 @@ export const LIMITS = {
   "ai:post:user": { windowSeconds: 3600, max: 20, failMode: "closed" },
   "ai:image:user": { windowSeconds: 3600, max: 40, failMode: "closed" },
   "ai:text:user": { windowSeconds: 3600, max: 120, failMode: "closed" },
+  // The check before publishing fetches up to 20 links. Closed: publishing works without it.
+  "blog:check:user": { windowSeconds: 600, max: 30, failMode: "closed" },
   // Open: listing and previewing Post sources calls no AI provider.
   "ai:sources:user": { windowSeconds: 3600, max: 300, failMode: "open" },
   "contact:ip": { windowSeconds: 3600, max: 5, failMode: "open" },

@@ -12,6 +12,7 @@ import { apiClientRepo } from "./api-clients";
 import { auditRepo } from "./audit";
 import { authTokenRepo } from "./auth-tokens";
 import { chatRepo, chatTrainingRepo } from "./chat";
+import { chatDailyRepo } from "./chat-daily";
 import type { DbClient } from "./client";
 import { experienceRepo, projectRepo, serviceGroupRepo, serviceRepo, skillGroupRepo, skillRepo } from "./collections";
 import { contentBlockRepo } from "./content";
@@ -30,6 +31,7 @@ import { trashRepo } from "./trash";
 import { userSessionRepo } from "./user-sessions";
 import { userRepo } from "./users";
 import { webhookRepo } from "./webhooks";
+import { writingRepo } from "./writing";
 
 export { authAdapter } from "./auth-adapter";
 export { isDbUnavailable } from "./errors";
@@ -47,6 +49,7 @@ export function createRepos(client: DbClient): Repos {
     apiClients: apiClientRepo(client),
     authTokens: authTokenRepo(client),
     chat: chatRepo(client),
+    chatDaily: chatDailyRepo(client),
     chatTraining: chatTrainingRepo(client),
     contentBlocks: contentBlockRepo(client),
     dashboard: dashboardRepo(client),
@@ -72,6 +75,7 @@ export function createRepos(client: DbClient): Repos {
     trash: trashRepo(client),
     users: userRepo(client),
     webhooks: webhookRepo(client),
+    writing: writingRepo(client),
   };
 }
 

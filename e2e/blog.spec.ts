@@ -50,6 +50,7 @@ test("owner creates a draft, publishes, unpublishes and deletes it", async ({ pa
   await row.getByRole("link", { name: title }).click();
   await expect(page).toHaveURL(/\/admin\/blog\/(?!new$)[^/]+$/);
   await page.getByRole("button", { name: "Publish now", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByRole("button", { name: "Move to draft", exact: true })).toBeVisible();
 
   await expect(async () => {
@@ -159,6 +160,83 @@ test("a model can be chosen for one post, and a fallback is named", async ({ pag
   await expect(page.getByLabel("Model", { exact: true })).toHaveValue("");
 });
 
+test("the check before publishing warns, leads to the place and never blocks", async ({ page }) => {
+  test.setTimeout(180_000);
+  const id = uniqueId(test.info().workerIndex);
+  const secret = `ghp_${"FAKE1fake2".repeat(3)}`;
+  await page.goto("/admin/blog/new");
+  await fillRequired(page, `E2E check ${id}`, id);
+  await page.getByLabel("Post body").fill(`Local notes at http://localhost:3000/setup with ${secret} inside.`);
+
+  const sheet = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Publish now", exact: true }).click();
+  const secretRow = sheet.getByRole("listitem").filter({ hasText: "This looks like a secret key or token." });
+  await expect(secretRow).toBeVisible({ timeout: 30_000 });
+  await expect(sheet.getByText("This link points to a private or local address.")).toBeVisible();
+
+  // The warning selects its text in the editor.
+  await secretRow.getByRole("button", { name: "Show in editor" }).click();
+  await expect(sheet).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(secret);
+
+  // The check fails: the screen says so, and publishing still works.
+  await page.route("**/api/admin/blog/check", (route) => route.fulfill({ status: 500, json: {} }));
+  await page.getByRole("button", { name: "Publish now", exact: true }).click();
+  await expect(sheet.getByText("The check did not run. You can still publish.")).toBeVisible();
+  await sheet.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/blog\/(?!new$)[^/]+$/, { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Move to draft", exact: true })).toBeVisible();
+
+  // Schedule runs the check too.
+  await page.unroute("**/api/admin/blog/check");
+  await page.getByText("Schedule for later", { exact: true }).click();
+  await expect(page.getByLabel("Check before publishing").getByText("This looks like a secret key or token.")).toBeVisible({ timeout: 30_000 });
+
+  await page.getByRole("button", { name: "Move to draft", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Publish now", exact: true })).toBeVisible();
+});
+
+test("title and link suggestions are accepted one by one, and a link is one undo", async ({ page }) => {
+  // The routes are stubbed: no provider is ever called.
+  await page.route("**/api/admin/ai/suggestions/titles", (route) => route.fulfill({ json: { ok: true, titles: ["First idea", "Second idea"] } }));
+  await page.route("**/api/admin/ai/suggestions/links", (route) =>
+    route.fulfill({
+      json: {
+        ok: true,
+        links: [
+          { id: "post-1", kind: "post", title: "Edge cache notes", phrase: "edge cache", href: "/updates/edge-cache-notes" },
+          { id: "work-2", kind: "work", title: "Cache tool", phrase: "small tool", href: "/works/cache-tool" },
+        ],
+      },
+    })
+  );
+
+  await page.goto("/admin/blog/new");
+  await page.getByLabel("Post title").fill("Working title");
+  const body = page.getByLabel("Post body");
+  await body.fill("An edge cache and a small tool.");
+  await page.getByRole("button", { name: "Suggestions", exact: true }).click();
+
+  await page.getByRole("button", { name: "Suggest titles" }).click();
+  await page.getByRole("button", { name: "Use title: Second idea" }).click();
+  await expect(page.getByLabel("Post title")).toHaveValue("Second idea");
+  await expect(page.getByRole("button", { name: "Use title: First idea" })).toBeVisible();
+  await page.getByRole("button", { name: "Undo title change" }).click();
+  await expect(page.getByLabel("Post title")).toHaveValue("Working title");
+
+  await page.getByRole("button", { name: "Suggest links" }).click();
+  await page.getByRole("button", { name: "Add link to Edge cache notes" }).click();
+  await expect(body.locator('a[href="/updates/edge-cache-notes"]')).toHaveText("edge cache");
+  await expect(body.locator("a")).toHaveCount(1);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(body.locator("a")).toHaveCount(0);
+  await expect(body).toHaveText("An edge cache and a small tool.");
+
+  // The fixtures' only provider reads text, so image descriptions are not offered and the reason shows.
+  await expect(page.getByText("Not available: no AI provider that accepts images is switched on for the blog.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Suggest description/ })).toHaveCount(0);
+});
+
 test("Post sources: the preview is what is sent, a changed source is previewed again, and an item can be removed", async ({ page }) => {
   const digest = "a".repeat(64);
   const changedDigest = "b".repeat(64);
@@ -206,4 +284,52 @@ test("a private kind is refused by one-click writing and dropped from a preview"
     data: { prompt: "p", tone: "Technical", length: "Short", sources: [{ kind: "lead", id: "unknown" }] },
   });
   expect(generate.status()).toBe(400);
+});
+
+test("the claims check runs only when asked, is a hint, and its failure leaves the other warnings", async ({ page }) => {
+  test.setTimeout(120_000);
+  const id = uniqueId(test.info().workerIndex);
+  const claim = "It is 40% faster than before.";
+  let calls = 0;
+  let fail = false;
+  await page.route("**/api/admin/ai/claims", (route) => {
+    calls += 1;
+    return fail
+      ? route.fulfill({ status: 502, json: { ok: false, error: "No AI provider answered." } })
+      : route.fulfill({
+          json: {
+            ok: true,
+            findings: [{ kind: "unsupported-claim", message: `No source for: ${claim}`, place: { field: "content", text: claim } }],
+            notes: ["A private Post source was left out and not sent again."],
+          },
+        });
+  });
+  await page.goto("/admin/blog/new");
+  await fillRequired(page, `E2E claims ${id}`, id);
+  await page.getByLabel("Post body").fill(`${claim} See http://localhost:3000/setup for more.`);
+
+  const sheet = page.getByRole("dialog");
+  const otherWarning = sheet.getByText("This link points to a private or local address.");
+  await page.getByRole("button", { name: "Publish now", exact: true }).click();
+  await expect(otherWarning).toBeVisible({ timeout: 30_000 });
+  expect(calls).toBe(0);
+
+  await sheet.getByRole("button", { name: "Check claims with AI" }).click();
+  await expect(sheet.getByText("This is a hint, not proof: the AI can be wrong.")).toBeVisible();
+  await expect(sheet.getByText("A private Post source was left out and not sent again.")).toBeVisible();
+  await expect(otherWarning).toBeVisible();
+  await sheet.getByRole("listitem").filter({ hasText: claim }).getByRole("button", { name: "Show in editor" }).click();
+  await expect(sheet).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(claim);
+
+  // Reopening shows the same answer without a second request.
+  await page.getByRole("button", { name: "Publish now", exact: true }).click();
+  await expect(sheet.getByText("This is a hint, not proof: the AI can be wrong.")).toBeVisible();
+  expect(calls).toBe(1);
+
+  fail = true;
+  await sheet.getByRole("button", { name: "Check claims again" }).click();
+  await expect(sheet.getByText("The claims check did not run. No AI provider answered. You can still publish.")).toBeVisible();
+  await expect(otherWarning).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
 });

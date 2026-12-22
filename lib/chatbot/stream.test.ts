@@ -4,7 +4,11 @@ import { test } from "node:test";
 import type { StreamChatResult } from "@sahan-sac/chat-kit/stream";
 import { CHAT_STREAM_TYPE } from "@sahan-sac/chat-kit/types";
 
+import { NextResponse } from "next/server";
+
+import { signConversationCookie, verifyConversationCookie } from "./conversation-cookie";
 import { readReply } from "./read-reply";
+import { withChatHeaders } from "./response";
 import { streamReply } from "./stream-response";
 
 // The two ends of the streamed /api/chat (ticket #167), joined as the browser joins them.
@@ -17,7 +21,7 @@ async function turn(sentences: string[], result: StreamChatResult | Error) {
     sentences.forEach(onSentence);
     if (result instanceof Error) throw result;
     return result;
-  }, new AbortController().signal);
+  }, new AbortController().signal, "Get in touch:");
   const seen: string[] = [];
   const reply = await readReply(streamed(body), (text) => seen.push(text));
   return { reply, seen, finished: await finished };
@@ -32,7 +36,7 @@ test("a complete reply grows sentence by sentence", async () => {
 test("sources come with the last event, made from the final text", async () => {
   const sources = [{ title: "Shop", url: "/works/shop" }];
   const texts: string[] = [];
-  const { body } = streamReply(async () => ({ ok: true, ending: "complete", text: "One.", ...DONE }), new AbortController().signal, (text) => {
+  const { body } = streamReply(async () => ({ ok: true, ending: "complete", text: "One.", ...DONE }), new AbortController().signal, "Failed", (text) => {
     texts.push(text);
     return { sources };
   });
@@ -56,8 +60,7 @@ test("a cut reply keeps its sentences and says so", async () => {
 test("no reply at all, or a crash, offers the contact options", async () => {
   for (const failure of [{ ok: false, errorClass: "http_500" } as const, new Error("boom")]) {
     const { reply, finished } = await turn([], failure);
-    assert.equal(reply.ok, false);
-    assert.equal(!reply.ok && reply.contact, true);
+    assert.deepEqual(reply, { ok: false, error: "Get in touch:", contact: true });
     assert.equal(finished.ok, false);
   }
 });
@@ -73,7 +76,7 @@ test("the visitor leaving aborts the run", async () => {
   const { body, finished } = streamReply((deps) => {
     signal = deps.signal;
     return new Promise((resolve) => deps.signal.addEventListener("abort", () => resolve({ ok: false, errorClass: "aborted" })));
-  }, new AbortController().signal);
+  }, new AbortController().signal, "Get in touch:");
   await body.cancel();
   assert.equal(signal.aborted, true);
   assert.deepEqual(await finished, { ok: false, errorClass: "aborted" });
@@ -86,4 +89,24 @@ test("JSON answers: today's reply, the daily limit's contact fallback, a rate li
   assert.deepEqual(await read({ error: "Too many requests" }, 429), { ok: false, error: "Too many requests", contact: false });
   const other = await read({ error: "Internal server error" }, 500);
   assert.equal(!other.ok && other.error.includes("Internal"), false);
+});
+
+test("a streamed answer carries the signed conversation cookie in its headers, before any event", async () => {
+  // A run that never answers: everything read here is there before the first byte.
+  const { body } = streamReply(() => new Promise(() => {}), new AbortController().signal, "Get in touch:");
+  const conversation = signConversationCookie("session-12345", "test-secret");
+  const response = withChatHeaders(new NextResponse(body, { headers: { "content-type": CHAT_STREAM_TYPE } }), { visitor: "v", conversation }, true);
+  const cookies = response.headers.getSetCookie();
+  const header = cookies.find((cookie) => cookie.startsWith("sahan_chat_conv="))!;
+  assert.match(header, /HttpOnly/i);
+  assert.match(header, /Secure/i);
+  assert.equal(verifyConversationCookie(response.cookies.get("sahan_chat_conv")?.value, "test-secret"), "session-12345");
+  assert.ok(cookies.some((cookie) => cookie.startsWith("sahan_chat_vid=")));
+  assert.equal(response.headers.get("content-type"), CHAT_STREAM_TYPE);
+  assert.match(response.headers.get("cache-control")!, /no-store/);
+  await body.cancel();
+});
+
+test("no conversation cookie when the conversation is not new", () => {
+  assert.deepEqual(withChatHeaders(NextResponse.json({}), {}, true).headers.getSetCookie(), []);
 });

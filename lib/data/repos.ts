@@ -9,6 +9,7 @@ import type { ApiClientRepo } from "./api-clients";
 import type { AuditRepo } from "./audit";
 import type { AuthTokenRepo } from "./auth-tokens";
 import type { ChatRepo, ChatTrainingRepo } from "./chat";
+import type { ChatDailyRepo } from "./chat-daily";
 import type { ExperienceRepo, ProjectRepo, ServiceGroupRepo, ServiceRepo, SkillGroupRepo, SkillRepo } from "./collections";
 import type { ContentBlockRepo } from "./content";
 import type { EmailDeliveryRepo } from "./email-deliveries";
@@ -24,6 +25,7 @@ import type { RoleRepo } from "./roles";
 import type { SettingRepo } from "./settings";
 import type { TrashRepo } from "./trash";
 import type { WebhookRepo } from "./webhooks";
+import type { WritingRepo } from "./writing";
 import type { UserSessionRepo } from "./user-sessions";
 import type { UserRepo } from "./users";
 
@@ -44,6 +46,7 @@ export interface Repos {
   audit: AuditRepo;
   authTokens: AuthTokenRepo;
   chat: ChatRepo;
+  chatDaily: ChatDailyRepo;
   chatTraining: ChatTrainingRepo;
   contentBlocks: ContentBlockRepo;
   dashboard: DashboardRepo;
@@ -69,6 +72,7 @@ export interface Repos {
   trash: TrashRepo;
   users: UserRepo;
   webhooks: WebhookRepo;
+  writing: WritingRepo;
 }
 
 export interface TxOptions {

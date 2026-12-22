@@ -10,6 +10,9 @@ export function mediaRepo(client: DbClient): MediaRepo {
     find(id) {
       return client.mediaAsset.findUnique({ where: { id } });
     },
+    findByUrl(url) {
+      return client.mediaAsset.findFirst({ where: { url } });
+    },
     findMany(ids) {
       return ids.length === 0 ? Promise.resolve([]) : client.mediaAsset.findMany({ where: { id: { in: ids } } });
     },

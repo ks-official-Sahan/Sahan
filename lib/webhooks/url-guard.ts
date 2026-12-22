@@ -32,6 +32,12 @@ export function isPublicAddress(address: string): boolean {
   return !blocked.check(address, "ipv6");
 }
 
+/** A host name or address that only means something inside a private network (before DNS). */
+export function isInternalHost(host: string): boolean {
+  const bare = host.replace(/^\[|\]$/g, "");
+  return INTERNAL_HOST.test(bare) || (isIP(bare) !== 0 && !isPublicAddress(bare));
+}
+
 function hostOf(url: URL): string {
   return url.hostname.replace(/^\[|\]$/g, "");
 }
