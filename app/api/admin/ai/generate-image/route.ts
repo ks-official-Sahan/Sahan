@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
+import { recordAiRun } from "@/lib/ai/activity/record";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { blogAiImagesEnabled } from "@/lib/ai/availability";
 import { limit } from "@/lib/cache/ratelimit";
@@ -72,7 +73,7 @@ export async function POST(request: NextRequest) {
   const result = await generateBlogImage(
     parsed.data.prompt,
     { alt: parsed.data.alt, folder: IMAGE_FOLDER, aspectRatio: "16:9", signal },
-    { config: imageConfig, sink: mediaLibrarySink({ id: user.id, email: user.email }) }
+    { config: imageConfig, sink: mediaLibrarySink({ id: user.id, email: user.email }), record: recordAiRun }
   );
   if (!result.ok && result.stage === "generate") {
     return NextResponse.json({ ok: false, error: result.error }, { status: 502, headers: { "Cache-Control": "no-store" } });

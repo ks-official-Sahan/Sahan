@@ -1,12 +1,14 @@
 import "server-only";
 
-import { createAiService } from "@sahan-sac/ai-core/providers";
+import { createAiService, runReport } from "@sahan-sac/ai-core/providers";
 
 import type { AiHelperFailure, BlogAiDeps } from "./deps";
 import { buildCoverPrompt, buildDraftPrompt, buildFullPostPrompt, looksLikeLeak } from "./helper-prompts";
 
 /** Whole-chain cap for the draft, cover and full-post helpers: their routes stop at 60 s (Vercel Hobby). */
 const HELPER_DEADLINE_MS = 50_000;
+/** The request log's purpose for these helpers: they share SEO's purpose (spec §4.1). */
+const HELPER_PURPOSE = "seo";
 
 // The draft, cover and full-post helpers behind the admin AI routes
 // (docs/plan/admin-cms-adr.md, Step 12). Providers are injected so this module
@@ -37,6 +39,7 @@ export async function draftPost(input: DraftInput, deps: BlogAiDeps): Promise<Dr
   const prompt = buildDraftPrompt(input, deps.site);
   const service = createAiService({ providers: deps.providers, deadlineMs: HELPER_DEADLINE_MS });
   const result = await service.generate(prompt, { maxTokens: 1400 });
+  deps.record?.(runReport(HELPER_PURPOSE, prompt, result));
 
   if (!result.ok || !result.text) {
     return { ok: false, error: "No AI provider is configured or reachable right now." };
@@ -51,6 +54,7 @@ export async function suggestCover(input: CoverInput, deps: BlogAiDeps): Promise
   const prompt = buildCoverPrompt(input, deps.site);
   const service = createAiService({ providers: deps.providers, deadlineMs: HELPER_DEADLINE_MS });
   const result = await service.generate(prompt, { maxTokens: 200 });
+  deps.record?.(runReport(HELPER_PURPOSE, prompt, result));
 
   if (!result.ok || !result.text) {
     return { ok: false, error: "No AI provider is configured or reachable right now." };
@@ -127,6 +131,7 @@ export async function generateFullPost(input: FullPostInput, deps: BlogAiDeps): 
   const prompt = buildFullPostPrompt(input, deps.site);
   const service = createAiService({ providers: deps.providers, deadlineMs: HELPER_DEADLINE_MS });
   const result = await service.generate(prompt, { maxTokens: FULL_POST_MAX_TOKENS[input.length] });
+  deps.record?.(runReport(HELPER_PURPOSE, prompt, result));
 
   if (!result.ok || !result.text) {
     return { ok: false, error: "No AI provider is configured or reachable right now." };

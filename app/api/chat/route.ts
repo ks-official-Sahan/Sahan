@@ -12,6 +12,7 @@ import {
   verifyChatVisitorCookie,
 } from "@sahan-sac/chat-kit/visitor-cookie";
 
+import { recordAiRun } from "@/lib/ai/activity/record";
 import { chatbotEnabled as chatbotAvailable } from "@/lib/ai/availability";
 import { chatSiteWithGuidance } from "@/lib/ai/context";
 import { limit } from "@/lib/cache/ratelimit";
@@ -229,7 +230,7 @@ export async function POST(request: NextRequest) {
         siteHostname: new URL(await siteUrl()).hostname,
         extraHosts: ["wa.me", "t.me"],
       },
-      { providers: realProviders(env, "chat"), health: sharedAiHealth, logger: log }
+      { providers: realProviders(env, "chat"), health: sharedAiHealth, logger: log, record: recordAiRun }
     );
 
     if (!result.ok) {

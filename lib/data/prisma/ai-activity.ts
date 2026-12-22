@@ -1,0 +1,67 @@
+import type { AiActivityRepo, AiRequestRowInput, AiRequestView, AiUsageTotalInput } from "../ai-activity";
+import type { DbClient } from "./client";
+import { table } from "./raw";
+
+const VIEW = {
+  id: true, requestId: true, purpose: true, providerId: true, model: true, effort: true, result: true, errorClass: true,
+  ms: true, inputTokens: true, outputTokens: true, estimated: true, costMicros: true, createdAt: true,
+} as const;
+
+export function aiActivityRepo(client: DbClient): AiActivityRepo {
+  return {
+    async record(requests, totals) {
+      if (requests.length > 0) {
+        await client.aiRequest.createMany({
+          data: requests.map((row: AiRequestRowInput) => ({ ...row, costMicros: null })),
+        });
+      }
+      // One upsert per day, provider, model and purpose: the database adds the increments, so overlapping requests never lose a count.
+      for (const t of totals as readonly AiUsageTotalInput[]) {
+        await client.$executeRaw`
+          INSERT INTO ${table("ai_usage_daily")} AS daily ("day", "providerId", "model", "purpose", "requests", "failures", "inputTokens", "outputTokens", "costMicros", "unpriced", "ms")
+          VALUES (${t.day}::date, ${t.providerId}, ${t.model}, ${t.purpose}, ${t.requests}, ${t.failures}, ${t.inputTokens}, ${t.outputTokens}, 0, ${t.unpriced}, ${t.ms})
+          ON CONFLICT ("day", "providerId", "model", "purpose") DO UPDATE SET
+            "requests" = daily."requests" + EXCLUDED."requests",
+            "failures" = daily."failures" + EXCLUDED."failures",
+            "inputTokens" = daily."inputTokens" + EXCLUDED."inputTokens",
+            "outputTokens" = daily."outputTokens" + EXCLUDED."outputTokens",
+            "unpriced" = daily."unpriced" + EXCLUDED."unpriced",
+            "ms" = daily."ms" + EXCLUDED."ms"`;
+      }
+    },
+
+    async list({ providerId, model, purpose, result, before }, take) {
+      const rows = await client.aiRequest.findMany({
+        where: {
+          ...(providerId ? { providerId } : {}),
+          ...(model ? { model } : {}),
+          ...(purpose ? { purpose } : {}),
+          ...(result ? { result } : {}),
+          ...(before ? { OR: [{ createdAt: { lt: before.createdAt } }, { createdAt: before.createdAt, id: { lt: before.id } }] } : {}),
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take,
+        select: VIEW,
+      });
+      // BigInt never leaves the repository: money is a plain number of millionths of a dollar.
+      return rows.map((row) => ({ ...row, costMicros: row.costMicros === null ? null : Number(row.costMicros) }) as AiRequestView);
+    },
+
+    async pruneRequestsBefore(before, batch) {
+      const oldest = await client.aiRequest.findMany({
+        where: { createdAt: { lt: before } },
+        orderBy: { createdAt: "asc" },
+        take: batch,
+        select: { id: true },
+      });
+      if (oldest.length === 0) return 0;
+      const { count } = await client.aiRequest.deleteMany({ where: { id: { in: oldest.map((row) => row.id) } } });
+      return count;
+    },
+
+    async pruneUsageBefore(day) {
+      const { count } = await client.aiUsageDaily.deleteMany({ where: { day: { lt: day } } });
+      return count;
+    },
+  };
+}

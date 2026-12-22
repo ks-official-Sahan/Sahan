@@ -7,6 +7,7 @@ import {
   generateImage,
   generateImageVertex,
   imageConfigFromEnv,
+  imageErrorClass,
   imageModelChain,
   nvidiaImageRequest,
   vertexImageAvailable,
@@ -14,6 +15,7 @@ import {
 import { DEFAULT_IMAGE_MODELS as MODEL_DEFAULTS } from "./models";
 import { resetVertexTokenCache } from "./vertex";
 import type { AiEnv } from "./env";
+import type { AiAttempt } from "./providers";
 
 // A syntactically valid RSA private key is required for crypto.createSign to
 // succeed (same fixture as lib/ai/vertex.test.ts).
@@ -215,4 +217,26 @@ test("generateImage falls through to the next provider and reports every failure
   const failing = (async () => new Response("{}", { status: 429 })) as unknown as typeof fetch;
   const failed = await generateImage("x", { nvidia: { apiKey: "nv", model: "m" }, gemini: { apiKey: "gm", model: "g" } }, { fetchImpl: failing });
   assert.deepEqual(failed, { ok: false, error: "Image generation failed (m: HTTP 429; g: HTTP 429)." });
+});
+
+test("imageErrorClass turns a failure text into a fixed class", () => {
+  assert.equal(imageErrorClass("flux: HTTP 429"), "http_429");
+  assert.equal(imageErrorClass("Image generation timed out."), "timeout");
+  assert.equal(imageErrorClass("flux: no image (filtered or empty)"), "no_image");
+  assert.equal(imageErrorClass("flux: socket hang up with key sk-SECRET"), "error");
+});
+
+test("generateImage records one attempt per provider with classes, never the provider's text", async () => {
+  const fetchImpl = (async () => new Response("provider says SECRET", { status: 500 })) as typeof fetch;
+  const attempts: AiAttempt[] = [];
+  const outcome = await generateImage("a cat", { nvidia: { apiKey: "k", model: "flux" }, gemini: { apiKey: "k", model: "gem" } }, { fetchImpl, onAttempt: (a) => attempts.push(a) });
+  assert.equal(outcome.ok, false);
+  assert.deepEqual(
+    attempts.map((a) => [a.provider, a.ok, a.errorClass, a.model]),
+    [
+      ["nvidia", false, "http_500", "flux"],
+      ["gemini", false, "http_500", "gem"],
+    ]
+  );
+  assert.equal(JSON.stringify(outcome).includes("SECRET"), false);
 });

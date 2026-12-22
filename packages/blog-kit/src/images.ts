@@ -1,4 +1,5 @@
 import { generateImage, type AspectRatio, type ImageConfig } from "@sahan-sac/ai-core/image";
+import type { AiAttempt, AiRecorder } from "@sahan-sac/ai-core/providers";
 
 // AI images for a post (featured and inline). Generation comes from
 // @sahan-sac/ai-core; where the image is kept is the host's choice, behind
@@ -37,11 +38,15 @@ export interface BlogImageDeps {
   sink: ImageSink;
   /** Defaults to ai-core's generateImage; tests pass a fake. */
   generate?: typeof generateImage;
+  /** The host's request log; an image counts as one request, whatever providers it tried. */
+  record?: AiRecorder;
 }
 
 export async function generateBlogImage(prompt: string, options: BlogImageOptions, deps: BlogImageDeps): Promise<BlogImageResult> {
   const generate = deps.generate ?? generateImage;
-  const outcome = await generate(prompt, deps.config, { aspectRatio: options.aspectRatio, signal: options.signal });
+  const attempts: AiAttempt[] = [];
+  const outcome = await generate(prompt, deps.config, { aspectRatio: options.aspectRatio, signal: options.signal, onAttempt: (a) => attempts.push(a) });
+  deps.record?.({ purpose: "image", promptChars: prompt.length, attempts });
   if (!outcome.ok) return { ok: false, stage: "generate", error: outcome.error };
 
   const image = { base64: outcome.base64, mimeType: outcome.mimeType };

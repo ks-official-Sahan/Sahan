@@ -233,7 +233,7 @@ export async function feedbackPruneJob(
 export async function housekeepingPruneJob(
   options: { retentionDays?: number } = {}
 ): Promise<{ deleted: number; auditRows: number; revisions: number; sectionVersions: number; trash: number; webhooks: number; emails: number; apiUsage: number; error?: string }> {
-  const [auditResult, revisionResult, sectionResult, trashResult, webhookResult, emailResult, monitorResult, apiUsageResult, feedbackResult] = await Promise.all([
+  const [auditResult, revisionResult, sectionResult, trashResult, webhookResult, emailResult, monitorResult, apiUsageResult, feedbackResult, aiResult] = await Promise.all([
     auditPruneJob(options),
     revisionPruneJob(),
     sectionPruneJob(),
@@ -243,6 +243,7 @@ export async function housekeepingPruneJob(
     monitorPruneJob(),
     apiUsagePruneJob(),
     feedbackPruneJob(),
+    aiActivityPruneJob(),
   ]);
   const error =
     auditResult.error ??
@@ -253,7 +254,8 @@ export async function housekeepingPruneJob(
     emailResult.error ??
     monitorResult.error ??
     apiUsageResult.error ??
-    feedbackResult.error;
+    feedbackResult.error ??
+    aiResult.error;
   return {
     deleted:
       auditResult.deleted +
@@ -264,7 +266,8 @@ export async function housekeepingPruneJob(
       emailResult.deleted +
       monitorResult.deleted +
       apiUsageResult.deleted +
-      feedbackResult.deleted,
+      feedbackResult.deleted +
+      aiResult.deleted,
     auditRows: auditResult.deleted,
     revisions: revisionResult.deleted,
     sectionVersions: sectionResult.deleted,
@@ -274,6 +277,34 @@ export async function housekeepingPruneJob(
     apiUsage: apiUsageResult.deleted,
     ...(error ? { error } : {}),
   };
+}
+
+/** AI request rows kept, and daily AI totals kept, in days. */
+export const AI_REQUEST_KEEP_DAYS = 90;
+export const AI_USAGE_KEEP_DAYS = 730;
+
+/** Deletes AI request rows older than AI_REQUEST_KEEP_DAYS in batches, and daily totals older than AI_USAGE_KEEP_DAYS. */
+export async function aiActivityPruneJob(
+  client: Pick<Repos, "aiActivity"> = repos,
+  now = Date.now()
+): Promise<{ deleted: number; error?: string }> {
+  const day = 24 * 60 * 60 * 1000;
+  try {
+    let deleted = 0;
+    const started = Date.now();
+    for (;;) {
+      const count = await client.aiActivity.pruneRequestsBefore(new Date(now - AI_REQUEST_KEEP_DAYS * day), AUDIT_PRUNE_BATCH);
+      deleted += count;
+      if (count < AUDIT_PRUNE_BATCH || Date.now() - started > AUDIT_PRUNE_BUDGET_MS) break;
+    }
+    // Daily totals are UTC days, so the cutoff is a UTC midnight.
+    deleted += await client.aiActivity.pruneUsageBefore(new Date(Math.floor((now - AI_USAGE_KEEP_DAYS * day) / day) * day));
+    return { deleted };
+  } catch (error) {
+    const name = error instanceof Error ? error.name : "unknown";
+    log.error("AI log prune failed", { error: name });
+    return { deleted: 0, error: name };
+  }
 }
 
 /** Email delivery history kept for the delivery log, in days. */

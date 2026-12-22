@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
+import { recordAiRun } from "@/lib/ai/activity/record";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { blogAiEnabled } from "@/lib/ai/availability";
 import { limit } from "@/lib/cache/ratelimit";
@@ -53,7 +54,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: "A title and some content are required." }, { status: 400 });
   }
 
-  const result = await generateSeoSuggestion(parsed.data, realBlogDeps(getEnv(), await blogSiteWithGuidance("seo")), { signal: request.signal });
+  const result = await generateSeoSuggestion(parsed.data, realBlogDeps(getEnv(), await blogSiteWithGuidance("seo"), recordAiRun), { signal: request.signal });
   if (!result.ok) return NextResponse.json(result, { status: 502, headers: { "Cache-Control": "no-store" } });
   return NextResponse.json({ ok: true, ...result.seo }, { headers: { "Cache-Control": "no-store" } });
 }

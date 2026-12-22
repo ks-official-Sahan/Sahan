@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { DEFAULT_GRANTS, PERMISSIONS, type Permission } from "../auth/permissions";
-import { AI_HOME, isActive } from "./active";
+import { AI_ACTIVITY, AI_HOME, isActive } from "./active";
 import { ADMIN_COMMANDS, ADMIN_NAV, ADMIN_NAV_GROUPS, commandsFor, navFor } from "./nav";
 
 const linksFor = (granted: readonly Permission[]) =>
@@ -86,6 +86,12 @@ test("AI group: after Audience; a manager sees only Chatbot in it; an editor see
   const manager = navFor(DEFAULT_GRANTS.MANAGER).find((section) => section.id === "ai");
   assert.deepEqual(manager?.items.map((item) => item.href), ["/admin/chatbot"]);
   assert.equal(navFor(DEFAULT_GRANTS.EDITOR).some((section) => section.id === "ai"), false);
+});
+
+test("AI group: Activity follows Overview, needs viewAi, and a manager does not see it", () => {
+  const ai = navFor(PERMISSIONS).find((section) => section.id === "ai");
+  assert.deepEqual(ai?.items.map((item) => item.href), ["/admin/ai", "/admin/ai/activity", "/admin/chatbot"]);
+  assert.equal(navFor(DEFAULT_GRANTS.MANAGER).find((section) => section.id === "ai")?.items.some((item) => item.href === AI_ACTIVITY), false);
 });
 
 test("each palette command asks for the same permission its page enforces", () => {

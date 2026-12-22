@@ -1,5 +1,5 @@
 import type { AiEnv } from "@sahan-sac/ai-core/env";
-import { realProviders, sharedAiHealth, type AiHealth, type AiProvider } from "@sahan-sac/ai-core/providers";
+import { realProviders, sharedAiHealth, type AiHealth, type AiProvider, type AiRecorder } from "@sahan-sac/ai-core/providers";
 
 import type { BlogSiteProfile } from "./prompts";
 
@@ -12,11 +12,13 @@ export interface BlogAiDeps {
   health?: AiHealth;
   /** How the full-post and SEO prompts describe the site and which paths they may link to. */
   site?: BlogSiteProfile;
+  /** The host's request log; every model call reports here, cancelled attempts included. */
+  record?: AiRecorder;
 }
 
 export type AiHelperFailure = { ok: false; error: string };
 
 /** The blog chain built from the configured provider keys, sharing process-wide health. */
-export function realBlogDeps(env: AiEnv, site?: BlogSiteProfile): BlogAiDeps {
-  return { providers: realProviders(env, "blog"), health: sharedAiHealth, site };
+export function realBlogDeps(env: AiEnv, site?: BlogSiteProfile, record?: AiRecorder): BlogAiDeps {
+  return { providers: realProviders(env, "blog"), health: sharedAiHealth, site, record };
 }

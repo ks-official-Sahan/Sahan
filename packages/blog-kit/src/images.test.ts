@@ -44,3 +44,24 @@ test("a failed generation never calls the sink", async () => {
   assert.deepEqual(result, { ok: false, stage: "generate", error: "Image generation timed out." });
   assert.equal(called, false);
 });
+
+test("each image call is recorded once as an image request, with its provider attempts", async () => {
+  const records: { purpose: string; promptChars: number; attempts: unknown[] }[] = [];
+  const sink: ImageSink = { storeGenerated: async () => ({ ok: true, mediaId: "m1", url: "https://cdn.example/m1.png" }) };
+  const generate = async (_prompt: string, _config: ImageConfig, opts: { onAttempt?: (a: unknown) => void }) => {
+    opts.onAttempt?.({ provider: "nvidia", group: "nvidia", ok: false, errorClass: "http_500", ms: 3 });
+    opts.onAttempt?.({ provider: "gemini", group: "gemini", ok: true, ms: 4 });
+    return { ok: true as const, base64: "aGVsbG8=", mimeType: "image/png" };
+  };
+  await generateBlogImage("a diagram", options, { config, sink, generate: generate as never, record: (r) => records.push({ ...r, attempts: [...r.attempts] }) });
+  assert.deepEqual(records, [
+    {
+      purpose: "image",
+      promptChars: "a diagram".length,
+      attempts: [
+        { provider: "nvidia", group: "nvidia", ok: false, errorClass: "http_500", ms: 3 },
+        { provider: "gemini", group: "gemini", ok: true, ms: 4 },
+      ],
+    },
+  ]);
+});
