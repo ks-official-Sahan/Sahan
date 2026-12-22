@@ -15,6 +15,7 @@ import { chatRepo, chatTrainingRepo } from "./chat";
 import type { DbClient } from "./client";
 import { experienceRepo, projectRepo, serviceGroupRepo, serviceRepo, skillGroupRepo, skillRepo } from "./collections";
 import { contentBlockRepo } from "./content";
+import { draftAnswerRepo } from "./draft-answers";
 import { emailDeliveryRepo } from "./email-deliveries";
 import { feedbackRepo } from "./feedback";
 import { inquiryRepo } from "./inquiries";
@@ -49,6 +50,7 @@ export function createRepos(client: DbClient): Repos {
     chatTraining: chatTrainingRepo(client),
     contentBlocks: contentBlockRepo(client),
     dashboard: dashboardRepo(client),
+    draftAnswers: draftAnswerRepo(client),
     emailDeliveries: emailDeliveryRepo(client),
     experiences: experienceRepo(client),
     inquiries: inquiryRepo(client),
