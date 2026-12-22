@@ -42,6 +42,7 @@ export default function LeadDraftAnswers({
       )}
       {canTrain ? (
         <div className="mt-4 flex flex-wrap gap-3">
+          {/* The AI proposal (#180) goes beside this link, once the privacy wording is approved. */}
           <Link href={`/admin/chatbot/improvements/new?lead=${inquiryId}`} className={buttonVariants.small}>
             Write a draft answer
           </Link>

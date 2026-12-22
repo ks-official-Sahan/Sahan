@@ -171,6 +171,11 @@ test.describe("editor role", () => {
     await expectAdminNotFound(page, "/admin/chatbot/conversations");
   });
 
+  // Nor manageChatbotTraining, which approving a draft answer needs.
+  test("the improvements pages are not found for an editor", async ({ page }) => {
+    for (const path of ["", "/new", `/${E2E_ROWS.draft.id}`]) await expectAdminNotFound(page, `/admin/chatbot/improvements${path}`);
+  });
+
   test("the sessions API answers 404 for an editor", async ({ request }) => {
     const res = await request.get("/api/admin/chatbot/sessions");
     expect(res.status()).toBe(404);
