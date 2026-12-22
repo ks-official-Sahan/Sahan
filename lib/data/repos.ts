@@ -1,5 +1,6 @@
 import type { AiConfigRepo } from "./ai-config";
 import type { AiCredentialRepo } from "./ai-credentials";
+import type { AiProviderStateRepo } from "./ai-provider-state";
 import type { AiActivityRepo } from "./ai-activity";
 import type { ApiClientRepo } from "./api-clients";
 import type { AuditRepo } from "./audit";
@@ -30,6 +31,7 @@ import type { UserRepo } from "./users";
 export interface Repos {
   aiConfig: AiConfigRepo;
   aiCredentials: AiCredentialRepo;
+  aiProviderState: AiProviderStateRepo;
   aiActivity: AiActivityRepo;
   apiClients: ApiClientRepo;
   audit: AuditRepo;

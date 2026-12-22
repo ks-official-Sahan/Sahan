@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import KeyRotation from "@/components/admin/ai/KeyRotation";
@@ -125,6 +126,14 @@ async function AiProvidersContent() {
         title="Providers"
         description="Each provider's state, whether it uses paid use, and what each purpose does with it. A provider that is off is skipped by every chain from the next request."
       />
+
+      <nav aria-label="Provider models" className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        {BUILTIN_ADAPTERS.filter((adapter) => adapter.id !== "custom").map((adapter) => (
+          <Link key={adapter.id} href={`/admin/ai/providers/${adapter.id}`} className="underline underline-offset-4">
+            {adapter.label} models
+          </Link>
+        ))}
+      </nav>
 
       {stepUp ? <StepUpPanel secondsLeft={stepUp.secondsLeft} factors={stepUp.factors} /> : null}
 
