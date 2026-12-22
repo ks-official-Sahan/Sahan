@@ -1,4 +1,5 @@
 import { resolveChain, type AiConfig, type ChainCandidate, type ChainEntry, type ChainSkip } from "./config";
+import type { UsageInput } from "./limits";
 import type { AiEnv } from "./env";
 import { trainingTerms } from "./policy";
 import { paidAllowed, textModels, vertexConfigured, type Effort, type TextPurpose } from "./models";
@@ -496,9 +497,10 @@ export function resolvedProviders(
   config: AiConfig,
   fetchImpl?: typeof fetch,
   adapters: readonly ProviderAdapter[] = BUILTIN_ADAPTERS,
-  savedCredentialIds: ReadonlySet<string> = new Set()
+  savedCredentialIds: ReadonlySet<string> = new Set(),
+  usage?: UsageInput
 ): { providers: AiProvider[]; entries: ChainEntry[]; skipped: ChainSkip[] } {
-  const { entries, skipped } = resolveChain({ candidates: chainCandidates(env, purpose, adapters, savedCredentialIds), config, paidAllowed: paidAllowed(env), purpose });
+  const { entries, skipped } = resolveChain({ candidates: chainCandidates(env, purpose, adapters, savedCredentialIds), config, paidAllowed: paidAllowed(env), purpose, usage });
   const byId = new Map(adapters.map((adapter) => [adapter.id, adapter]));
   const providers = entries.map((entry, index) => {
     const adapter = byId.get(entry.group)!;

@@ -4,6 +4,7 @@ import { BUILTIN_ADAPTERS, chainCandidates, realProviders, resolvedProviders } f
 import type { AiProvider } from "@sahan-sac/ai-core/providers";
 import type { AiEnv } from "@sahan-sac/ai-core/env";
 import type { TextPurpose } from "@sahan-sac/ai-core/models";
+import type { UsageInput } from "@sahan-sac/ai-core/limits";
 
 // Which providers answer a request, from what the database said. Pure: the
 // read is passed in, so every case is tested with fakes (lib/ai/runtime.ts
@@ -39,22 +40,22 @@ export function parseSaved(version: number, value: unknown): SavedConfig | null 
   return parsed.success ? { version, config: parsed.data } : null;
 }
 
-export function chooseRuntime(input: { purpose: TextPurpose; env: AiEnv; read: SavedRead; lastKnown: SavedConfig | null; fetch?: typeof fetch; savedCredentialIds?: ReadonlySet<string> }): AiRuntime {
-  const { purpose, env, read, fetch, savedCredentialIds } = input;
+export function chooseRuntime(input: { purpose: TextPurpose; env: AiEnv; read: SavedRead; lastKnown: SavedConfig | null; fetch?: typeof fetch; savedCredentialIds?: ReadonlySet<string>; usage?: UsageInput | null }): AiRuntime {
+  const { purpose, env, read, fetch, savedCredentialIds, usage } = input;
   if (read.kind === "empty") {
     const gated = gateChat(purpose, env, realProviders(env, purpose, fetch), input.savedCredentialIds);
     return { source: "environment", version: null, providers: gated.providers, entries: describe(gated.providers, gated.warned), skipped: gated.skipped, image: imageConfigFromEnv(env), switches: {} };
   }
   const saved = read.kind === "saved" ? read.saved : input.lastKnown;
   if (saved) {
-    const { providers, entries, skipped } = resolvedProviders(env, purpose, saved.config, fetch, undefined, savedCredentialIds);
+    const { providers, entries, skipped } = resolvedProviders(env, purpose, saved.config, fetch, undefined, savedCredentialIds, usage ?? undefined);
     return {
       source: read.kind === "saved" ? "saved" : "last_known",
       version: saved.version,
       providers,
       entries,
       skipped,
-      image: imageConfigFromEnv(env, saved.config),
+      image: imageConfigFromEnv(env, saved.config, usage ?? undefined),
       switches: saved.config.switches ?? {},
     };
   }

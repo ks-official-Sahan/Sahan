@@ -168,6 +168,7 @@ async function AiOverviewContent() {
                           </>
                         ) : null}
                         <span className="text-muted-foreground"> · {SKIP_REASON_TEXT[skip.reason]}</span>
+                        {skip.detail ? <span className="block text-xs text-muted-foreground">{skip.detail}</span> : null}
                       </li>
                     ))}
                   </ul>

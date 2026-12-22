@@ -345,3 +345,33 @@ test.describe("super admin sees prompt training but cannot change it", () => {
     await expect(page.getByLabel("Prompt training", { exact: true })).toHaveValue("environment");
   });
 });
+
+test.describe("usage limits (#142)", () => {
+  test.use({ storageState: STORAGE_STATE.owner });
+
+  // A model's limit needs no MFA window, only a confirmation. Saving the same limit again changes nothing, so a run that fails midway can be repeated.
+  test("a super admin sets a model's daily request limit and removes it again", async ({ page }) => {
+    await page.goto("/admin/ai/providers/gemini");
+    const row = page.getByRole("row", { name: /gemini-2\.5-flash/ });
+    await row.getByRole("button", { name: /Edit limits for/ }).click();
+    await row.getByRole("group", { name: "Daily limit" }).getByLabel("Requests", { exact: true }).fill("1000");
+    page.once("dialog", (dialog) => dialog.accept());
+    await row.getByRole("button", { name: "Save limits" }).click();
+    await expect(row).toContainText("Daily 1,000 requests");
+
+    await row.getByRole("button", { name: /Edit limits for/ }).click();
+    await row.getByRole("group", { name: "Daily limit" }).getByLabel("Requests", { exact: true }).fill("");
+    page.once("dialog", (dialog) => dialog.accept());
+    await row.getByRole("button", { name: "Save limits" }).click();
+    await expect(row).toContainText("No limit");
+  });
+
+  test("a cost limit on a model without a known price is disabled and points to the token limit", async ({ page }) => {
+    await page.goto("/admin/ai/providers/openai");
+    const row = page.getByRole("row", { name: /gpt-5-mini/ });
+    await row.getByRole("button", { name: /Edit limits for/ }).click();
+    const cost = row.getByLabel("Estimated cost, $", { exact: false }).first();
+    await expect(cost).toBeDisabled();
+    await expect(row.getByText("Use a token limit instead.").first()).toBeVisible();
+  });
+});

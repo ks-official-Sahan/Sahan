@@ -31,6 +31,17 @@ export interface AiUsageTotalInput {
   unpriced: number;
 }
 
+export interface AiUsageDayRow {
+  /** UTC day, YYYY-MM-DD. */
+  day: string;
+  providerId: string;
+  /** "" when no model was known. */
+  model: string;
+  requests: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+
 export interface AiRequestView {
   id: string;
   requestId: string;
@@ -62,6 +73,8 @@ export interface AiActivityRepo {
   /** Inserts the attempts and upserts each day's totals. */
   record(requests: readonly AiRequestRowInput[], totals: readonly AiUsageTotalInput[]): Promise<void>;
   list(filter: AiRequestFilter, take: number): Promise<AiRequestView[]>;
+  /** Daily totals for UTC days from `fromDay` to `toDay` (both inclusive), grouped by day, provider and model across purposes. One query. */
+  usageBetween(fromDay: string, toDay: string): Promise<AiUsageDayRow[]>;
   /** Deletes up to `batch` request rows older than `before`; returns how many. */
   pruneRequestsBefore(before: Date, batch: number): Promise<number>;
   /** Deletes daily totals for days before `day` (UTC midnight); returns how many. */

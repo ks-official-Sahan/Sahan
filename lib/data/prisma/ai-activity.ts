@@ -1,4 +1,4 @@
-import type { AiActivityRepo, AiRequestRowInput, AiRequestView, AiUsageTotalInput } from "../ai-activity";
+import type { AiActivityRepo, AiRequestRowInput, AiRequestView, AiUsageDayRow, AiUsageTotalInput } from "../ai-activity";
 import type { DbClient } from "./client";
 import { table } from "./raw";
 
@@ -45,6 +45,16 @@ export function aiActivityRepo(client: DbClient): AiActivityRepo {
       });
       // BigInt never leaves the repository: money is a plain number of millionths of a dollar.
       return rows.map((row) => ({ ...row, costMicros: row.costMicros === null ? null : Number(row.costMicros) }) as AiRequestView);
+    },
+
+    async usageBetween(fromDay, toDay) {
+      // The primary key starts with the day, so this is one range scan over the month's rows.
+      const rows = await client.$queryRaw<Array<{ day: string; providerId: string; model: string; requests: bigint; inputTokens: bigint; outputTokens: bigint }>>`
+        SELECT to_char("day", 'YYYY-MM-DD') AS day, "providerId", "model", SUM("requests")::bigint AS requests, SUM("inputTokens")::bigint AS "inputTokens", SUM("outputTokens")::bigint AS "outputTokens"
+        FROM ${table("ai_usage_daily")}
+        WHERE "day" >= ${fromDay}::date AND "day" <= ${toDay}::date
+        GROUP BY "day", "providerId", "model"`;
+      return rows.map((row): AiUsageDayRow => ({ day: row.day, providerId: row.providerId, model: row.model, requests: Number(row.requests), inputTokens: Number(row.inputTokens), outputTokens: Number(row.outputTokens) }));
     },
 
     async pruneRequestsBefore(before, batch) {
