@@ -140,11 +140,32 @@ A dedicated key is used because `docs/ai/ENV.template.md` tells operators they m
 
 ### 5.3 Using them in the admin panel
 
-- Developers only. Super admins see "Configured (saved)" or "Configured (environment)" and nothing else.
-- Fields show the last 4 characters. The page never contains the value; Reveal is a Server Action that returns one field, and it hides again after 30 seconds. Copy works without showing it, and counts as a reveal.
+Changed by the owner on 2026-12-22: super admins may now write credentials, but never read them.
+
+| | Developer | Super admin |
+| --- | --- | --- |
+| See that a provider is configured, and from where | Yes | Yes |
+| Last 4 characters, Reveal, Copy | Yes | No, not even while editing |
+| Add, replace, remove a saved credential | Yes | Yes |
+| Change one field and keep the others | Yes | No: always enters the whole set |
+
+- The server enforces the last row. If a super admin could change only an address (a base URL or `GOOGLE_TOKEN_URI`), the hidden key would be sent to that address and could be read there. A super admin's save therefore never reuses a stored value, and the form starts empty. For a developer, changing an address field also asks for the secret fields again.
+- The page and the actions never send a super admin a hint, a value or a value's length. A super admin's failed save returns no stored value either.
+- Removing means the saved credential. A key in the environment can only be removed in the hosting account; switching the provider off stops its use at once.
+- A credential never grants paid use. That stays with developers.
+- This covers every provider, including Claude (`ANTHROPIC_API_KEY`), Voyage (`VOYAGE_API_KEY`) and Google Vertex (`GOOGLE_CLIENT_EMAIL`, `GOOGLE_PRIVATE_KEY`, `GOOGLE_CLOUD_PROJECT`, and optional `GOOGLE_TOKEN_URI`). The private key field takes several lines and accepts `\n` written as text, like the environment does.
+- For developers, fields show the last 4 characters. The page never contains the value; Reveal is a Server Action that returns one field, and it hides again after 30 seconds. Copy works without showing it, and counts as a reveal.
 - Every reveal, save and delete is audited with the provider and field name, never the value.
 - Save asks for confirmation and first runs the free key check (the provider's models list or key endpoint, never a prompt), showing the result. A failed check can still be saved after a second confirmation, since a provider may simply be down.
-- Delete asks the developer to type the provider's name and says what happens next: the environment's credential takes over, or the provider stops.
+- Delete asks for the provider's name to be typed and says what happens next: the environment's credential takes over, or the provider stops.
+
+### 5.4 Voyage (optional)
+
+- `VOYAGE_API_KEY` is optional. Without it nothing changes and nothing is reported as broken.
+- Voyage has no text model. It makes embeddings and ranks search results, so it is never an entry in a chain and never answers a prompt. The Providers page lists it under "Search", with its credential and its on/off switch.
+- Release 1 stores and checks the credential only. Release 3 is the first to use it: finding the Knowledge parts that fit a question. If the key is missing, switched off, over its limit or failing, Postgres text search answers alone.
+- Only public Knowledge and the visitor's question, after the secret filter, may be sent to it.
+- By default Voyage may train on what it receives, and opting out needs a payment method on the account. It therefore starts blocked, like other providers in section 11, until a developer allows it.
 
 ## 6. MFA window
 
@@ -156,8 +177,9 @@ A dedicated key is used because `docs/ai/ENV.template.md` tells operators they m
 
 | Action | Permission | MFA window | Confirmation |
 | --- | --- | --- | --- |
-| Reveal, copy or save a credential | `manageAiProviders` | Yes | Yes |
-| Delete a credential | `manageAiProviders` | Yes | Typed |
+| Reveal or copy a credential | `manageAiProviders` | Yes | Yes |
+| Save a credential (whole set) | `manageAi` | Yes | Yes |
+| Delete a credential | `manageAi` | Yes | Typed |
 | Paid use, provider limits, prices, prompt-training permission | `manageAiProviders` | Yes | Yes |
 | Main chain, chatbot's chain | `manageAi` | Yes | Yes |
 | Provider on or off | `manageAi` | Yes | Yes |
@@ -166,7 +188,7 @@ A dedicated key is used because `docs/ai/ENV.template.md` tells operators they m
 | Live test | `manageAi` | No | Only for a paid provider |
 | Chatbot on or off | `manageChatbotTraining` | No | Yes |
 
-The rules are the same for developers and super admins.
+The rules are the same for developers and super admins, except for credentials (section 5.3).
 
 - The live test sends one short prompt. It obeys paid use and limits and is counted. For a paid provider the confirmation says it costs money.
 - Adding a paid model to the blog chain needs no MFA, as agreed. It runs only if a developer has granted that provider paid use, and the confirmation names each paid model that would start running.
@@ -178,8 +200,8 @@ Three new permissions, in a new "AI" group, seed version 7:
 | Permission | Holders | Allows |
 | --- | --- | --- |
 | `viewAi` | Developer, Super admin | Overview, Activity, History, provider status |
-| `manageAi` | Developer, Super admin | Chains, models, effort, provider on/off, model limits, restore, blog AI on/off |
-| `manageAiProviders` | Developer | Credentials, paid use, provider limits, prices |
+| `manageAi` | Developer, Super admin | Chains, models, effort, provider on/off, model limits, restore, blog AI on/off, saving and removing credentials without seeing them |
+| `manageAiProviders` | Developer | Seeing credentials, paid use, provider limits, prices |
 
 - `manageAi` and `manageAiProviders` are in `NEVER_GRANTABLE`, so no role edit can hand them out. `manageAiProviders` is also in `SUPER_ADMIN_EXCLUDED`.
 - `manageChatbotTraining` leaves `SUPER_ADMIN_EXCLUDED`, as agreed.
