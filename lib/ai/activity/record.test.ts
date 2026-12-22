@@ -5,12 +5,14 @@ import { createAiService, runReport, type AiProvider } from "@sahan-sac/ai-core/
 
 import type { AiRequestRowInput, AiUsageTotalInput } from "@/lib/data/ai-activity";
 
+import type { PriceFor } from "./model";
 import { recordAiRun, type RecordDeps } from "./record";
 
 const PROMPT = { system: "FAKE_SYSTEM_PROMPT_7731", user: "FAKE_USER_PROMPT_7731" };
 const ANSWER = "FAKE_ANSWER_TEXT_7731";
 const PROVIDER_MESSAGE = "FAKE_PROVIDER_ERROR_MESSAGE_7731";
 const NO_PRICE = null;
+const noPrice: PriceFor = () => null;
 
 function harness(write: RecordDeps["write"] = async () => undefined) {
   const writes: { requests: AiRequestRowInput[]; totals: AiUsageTotalInput[] }[] = [];
@@ -116,7 +118,12 @@ describe("recordAiRun", () => {
 
   test("one configuration read per run, and none for a run with no attempts", async () => {
     let reads = 0;
-    const counted = { prices: async () => (reads += 1, () => null) };
+    const counted = {
+      prices: async () => {
+        reads += 1;
+        return noPrice;
+      },
+    };
     const h = harness();
     recordAiRun({ purpose: "chat", promptChars: 1, attempts: [{ provider: "a", ok: true, ms: 1 }, { provider: "b", ok: false, ms: 1 }] }, { ...h.deps, ...counted });
     await h.flush();
