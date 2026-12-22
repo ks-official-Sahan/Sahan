@@ -286,7 +286,7 @@ export const BUILTIN_ADAPTERS: readonly ProviderAdapter[] = [
       }),
   },
   compatibleAdapter({ id: "openai", label: "OpenAI", envPrefix: "OPENAI", keyVar: "OPENAI_API_KEY", baseUrl: "https://api.openai.com/v1", baseUrlVar: "OPENAI_BASE_URL" }),
-  // Two Claude keys (ticket #151): each its own entry, group and cooldown; they share the model and base address.
+  // Two Claude keys (ticket #151): each its own entry, group and cooldown; they share the model choice, not the address.
   claudeAdapter("anthropic", "ANTHROPIC_API_KEY", "Anthropic (Claude)", true),
   claudeAdapter("anthropic-2", "ANTHROPIC_API_KEY_2", "Claude (second key)", false),
   compatibleAdapter({ id: "deepseek", label: "DeepSeek", envPrefix: "DEEPSEEK", keyVar: "DEEPSEEK_API_KEY", baseUrl: "https://api.deepseek.com/v1" }),
