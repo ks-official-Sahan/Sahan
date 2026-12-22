@@ -8,6 +8,8 @@ export default defineConfig({
     "src/index.ts",
     "src/deps.ts",
     "src/generate.ts",
+    "src/outline.ts",
+    "src/outline-ai.ts",
     "src/helpers.ts",
     "src/prompts.ts",
     "src/helper-prompts.ts",
