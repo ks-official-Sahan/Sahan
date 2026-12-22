@@ -39,8 +39,7 @@ function spansOf(body: string, sections: readonly PlacedSection[]): Map<string, 
     if (writtenAs === null) continue;
     const at = free.findIndex(({ heading }) => heading === writtenAs);
     if (at === -1) continue;
-    const [{ start, end }] = free.splice(at, 1) as [Span];
-    spans.set(id, { start, end });
+    spans.set(id, free.splice(at, 1)[0]!);
   }
   return spans;
 }

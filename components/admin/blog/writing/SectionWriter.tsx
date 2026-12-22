@@ -6,11 +6,12 @@ import { badgeDangerClass, badgeSuccessClass, buttonVariants } from "@/component
 import Icon from "@/components/icons/Icon";
 import { applyLateSectionAction } from "@/lib/actions/blog-sections";
 import type { SourcesConfirmation } from "@/lib/blog/sources/core";
+import type { SourceMention } from "@/lib/blog/sources/private";
 import type { LateSection, Placement, SavedPost } from "@/lib/blog/writing/sections";
 import type { WritingView } from "@/lib/blog/writing/view";
 import { cn } from "@/lib/utils";
 import { firstUnfinished, sectionPrint } from "@sahan-sac/blog-kit/sections";
-import type { SourcesPreview } from "@sahan-sac/blog-kit/sources";
+import type { PostSourceRef, SourcesPreview } from "@sahan-sac/blog-kit/sources";
 
 /** What the editor did with a section the server saved in the post. */
 export type PostUpdate =
@@ -22,12 +23,15 @@ export type PostUpdate =
 
 /** The Post sources as the assistant's picker holds them. */
 export interface SourcesGate {
+  refs: PostSourceRef[];
   /** What the writer read and confirmed; null without sources. */
   confirmation: SourcesConfirmation | null;
   /** The writer has not read, or not confirmed, the text yet: send nothing. */
   pending: boolean;
   /** The server answered with a newer preview: the picker shows it. */
   onPreview: (preview: SourcesPreview) => void;
+  /** The server saved other sources than `refs`: the picker takes those. */
+  onSaved: (refs: PostSourceRef[]) => void;
 }
 
 export interface SectionWriterProps {
@@ -59,10 +63,10 @@ interface Reply {
   error?: string;
   writing?: WritingView;
   post?: SavedPost | null;
-  mentions?: number;
+  mentions?: SourceMention[];
   latest?: WritingView;
   late?: LateSection | null;
-  sourcesPreview?: SourcesPreview;
+  preview?: SourcesPreview;
 }
 
 const UNREACHABLE = "The server did not answer. If the section was finished, it is saved: reload the page to see it.";
@@ -118,7 +122,7 @@ export default function SectionWriter(props: SectionWriterProps) {
       const response = await fetch("/api/admin/ai/writing/section", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId: current.id, version: current.version, ...target, confirmation: live.current.sources.confirmation }),
+        body: JSON.stringify({ sessionId: current.id, version: current.version, ...target, sources: live.current.sources.confirmation }),
       });
       reply = (await response.json().catch(() => null)) ?? { ok: false, error: response.status === 404 ? "This Outline no longer exists." : UNREACHABLE };
     } catch {
@@ -129,7 +133,7 @@ export default function SectionWriter(props: SectionWriterProps) {
     if (latest) live.current.onWriting(latest);
     if (reply.mentions) setWarning("The new text may name a private source. Read it before you publish.");
     if (reply.ok && reply.writing) return showSaved(reply.post) ? reply.writing : null;
-    if (reply.sourcesPreview) live.current.sources.onPreview(reply.sourcesPreview);
+    if (reply.preview) live.current.sources.onPreview(reply.preview);
     if (reply.late) setQuestion({ kind: "late", error: reply.error ?? "", late: reply.late });
     else setError(reply.error ?? UNREACHABLE);
     return null;

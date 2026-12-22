@@ -16,6 +16,9 @@ export interface SourceSelection {
 
 export const NO_SOURCES: SourceSelection = { chosen: [], preview: null, dropped: [] };
 
+/** The saved sources this user may see. */
+export const seenRefs = (sources: ReadonlyArray<PostSourceRef | { kind: "private" }>): PostSourceRef[] => sources.filter((ref): ref is PostSourceRef => "id" in ref);
+
 /** Sources saved with a post. Their names come with their preview. */
 export const savedSelection = (refs: readonly PostSourceRef[]): SourceSelection => ({ ...NO_SOURCES, chosen: refs.map((ref) => ({ ...ref, label: "A saved source" })) });
 

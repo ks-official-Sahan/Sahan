@@ -37,12 +37,7 @@ export const saveWritingSchema = z.object({
   sections: outlineEntriesSchema,
 });
 
-/** `confirmation`: the preview of the Post sources the writer read. Needed when the post has sources. */
-export const planOutlineSchema = z.object({
-  sessionId: idSchema,
-  version: z.number().int().positive(),
-  confirmation: sourcesConfirmationSchema.nullable().default(null),
-});
+export const planOutlineSchema = z.object({ sessionId: idSchema, version: z.number().int().positive(), sources: sourcesConfirmationSchema.nullish() });
 
 const TITLE_FROM_BRIEF_MAX = 80;
 

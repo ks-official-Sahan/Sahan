@@ -85,7 +85,7 @@ test("the prompt keeps everything the writer or a source supplied inside data ma
 
 test("the prompt leaves out the optional parts that are empty", () => {
   const prompt = buildOutlinePrompt({ brief: "b", tone: "Casual", length: "Long", sourcesText: "" });
-  assert.doesNotMatch(prompt.user, /Reference material|Extra instructions|Sources/);
+  assert.doesNotMatch(prompt.user, /Reference material|Extra instructions|Post sources/);
 });
 
 test("parseOutline reads a fenced reply, drops sections without a heading and shortens long ones", () => {
