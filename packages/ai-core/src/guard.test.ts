@@ -55,6 +55,9 @@ test("looksLikeLeak lets ordinary technical writing through", () => {
     "The re_render_count variable and the sk-learn package.",
     "postgres://user:password@localhost:5432/app",
     "A PEM file starts with -----BEGIN PRIVATE KEY----- and then the key.",
+    `-----BEGIN PRIVATE KEY-----${"\n".repeat(60)}`,
+    `-----BEGIN PRIVATE KEY-----${"\\n".repeat(60)}`,
+    `-----BEGIN PRIVATE KEY-----\nabc${"\n".repeat(60)}`,
     "Contact: https://sahansachintha.com/contact",
   ]) {
     assert.equal(looksLikeLeak(text), false, text);
@@ -64,5 +67,6 @@ test("looksLikeLeak lets ordinary technical writing through", () => {
 test("looksLikeLeak stays fast on text that imitates private-key header lines", () => {
   const start = performance.now();
   assert.equal(looksLikeLeak(`-----BEGIN PRIVATE KEY-----\n${"a:x ".repeat(5000)}${"!".repeat(80)}`), false);
+  assert.equal(looksLikeLeak(`-----BEGIN PRIVATE KEY-----\n${"a\n \n".repeat(39)}${"\n \t".repeat(20000)}!`), false);
   assert.ok(performance.now() - start < 1000);
 });

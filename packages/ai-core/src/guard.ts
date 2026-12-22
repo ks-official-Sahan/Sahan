@@ -76,7 +76,8 @@ const SECRET_SHAPES: readonly RegExp[] = [
   /\b[rs]k_live_[a-z0-9]{10,}/gi,
   /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g,
   // Allows header lines (Proc-Type, DEK-Info) and wrapped or escaped line breaks.
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:\s|\\[rn])*(?:[a-z-]+:[^\r\n\\]*(?:[\r\n]|\\[rn])(?:\s|\\[rn])*)*(?:[a-z0-9+/=]|(?:[\r\n]|\\[rn])[ \t]*){40,}/gi,
+  // Only key characters count towards the 40, never the breaks between them.
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:\s|\\[rn])*(?:[a-z-]+:[^\r\n\\]*(?:[\r\n]|\\[rn])(?:\s|\\[rn])*)*(?:[a-z0-9+/=](?:(?:[\r\n]|\\[rn])[ \t]*)*){40,}/gi,
 ];
 
 const KEY_PREFIX = /^(?:sk-(?:proj|svcacct|admin|or-v1|ant-api\d+|ant)-|[a-z]+[-_])/i;
