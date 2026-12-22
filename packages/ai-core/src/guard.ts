@@ -54,29 +54,38 @@ export interface ModelPrompt {
 }
 
 /**
- * Keys recognizable by their prefix. Lengths are long enough that placeholders
- * such as "sk-ant-your-api-key-here" in a blog post pass.
+ * Keys recognizable by their prefix. Placeholders such as
+ * "gsk_your_groq_api_key_here" in a blog post pass (see isPlaceholder).
  * shortcut: keys with no prefix (Mistral, Cloudflare) cannot be told from other
  * text, so keep secrets out of prompts rather than relying on this list.
  */
 const SECRET_SHAPES: readonly RegExp[] = [
   // OpenAI, Anthropic, OpenRouter
-  /\bsk-[a-z0-9]{10,}\b/i,
-  /\bsk-(?:proj|svcacct|admin|or-v1|ant-[a-z0-9]+)-[a-z0-9_-]{20,}/i,
+  /\bsk-[a-z0-9]{10,}\b/gi,
+  /\bsk-(?:proj|svcacct|admin|or-v1|ant-[a-z0-9]+)-[a-z0-9_-]{20,}/gi,
   // Google
-  /\bAIza[a-z0-9_-]{10,}/i,
+  /\bAIza[a-z0-9_-]{10,}/gi,
   // Groq, NVIDIA, xAI, Perplexity, Brevo
-  /\b(?:gsk_|nvapi-|xai-|pplx-|xkeysib-)[a-z0-9_-]{20,}/i,
+  /\b(?:gsk_|nvapi-|xai-|pplx-|xkeysib-)[a-z0-9_-]{20,}/gi,
   // GitHub, npm, Resend
-  /\bgh[pousr]_[a-z0-9]{10,}/i,
-  /\bgithub_pat_[a-z0-9_]{20,}/i,
-  /\bnpm_[a-z0-9]{30,}/i,
-  /\bre_[a-z0-9]{6,}_[a-z0-9]{16,}/i,
+  /\bgh[pousr]_[a-z0-9]{10,}/gi,
+  /\bgithub_pat_[a-z0-9_]{20,}/gi,
+  /\bnpm_[a-z0-9]{30,}/gi,
+  /\bre_[a-z0-9]{6,}_[a-z0-9]{16,}/gi,
   // Stripe, AWS, PEM private keys (with key material, not the header alone)
-  /\b[rs]k_live_[a-z0-9]{10,}/i,
-  /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/,
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----\s*[a-z0-9+/=]{40,}/i,
+  /\b[rs]k_live_[a-z0-9]{10,}/gi,
+  /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g,
+  // Allows header lines (Proc-Type, DEK-Info) and wrapped or escaped line breaks.
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:\s|\\[rn])*(?:[a-z-]+:[^\r\n\\]*(?:[\r\n]|\\[rn])(?:\s|\\[rn])*)*(?:[a-z0-9+/=]|(?:[\r\n]|\\[rn])[ \t]*){40,}/gi,
 ];
+
+const KEY_PREFIX = /^(?:sk-(?:proj|svcacct|admin|or-v1|ant-api\d+|ant)-|[a-z]+[-_])/i;
+
+/** A key-shaped example: spells out "your" or "example" and, unlike a real key, has no digit after its prefix. */
+function isPlaceholder(match: string): boolean {
+  const body = match.replace(KEY_PREFIX, "");
+  return !/\d/.test(body) && /(?:^|[-_])(?:your|example|placeholder)(?:[-_]|$)/i.test(body);
+}
 
 /**
  * A conservative output check: refuses a model reply that looks like it is
@@ -87,6 +96,5 @@ const SECRET_SHAPES: readonly RegExp[] = [
 export function looksLikeLeak(text: string): boolean {
   const lowered = text.toLowerCase();
   if (lowered.includes(DATA_START.toLowerCase()) || lowered.includes(DATA_END.toLowerCase())) return true;
-  if (SECRET_SHAPES.some((shape) => shape.test(text))) return true;
-  return false;
+  return SECRET_SHAPES.some((shape) => [...text.matchAll(shape)].some(([match]) => !isPlaceholder(match)));
 }
