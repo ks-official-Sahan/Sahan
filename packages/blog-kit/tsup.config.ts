@@ -10,6 +10,8 @@ export default defineConfig({
     "src/generate.ts",
     "src/outline.ts",
     "src/outline-ai.ts",
+    "src/sections.ts",
+    "src/sections-ai.ts",
     "src/helpers.ts",
     "src/prompts.ts",
     "src/helper-prompts.ts",
