@@ -48,9 +48,16 @@ export function mergeGuidance(...parts: Array<string | null | undefined>): strin
   return parts.map((part) => part?.trim() ?? "").filter(Boolean).join("\n\n");
 }
 
+export interface PromptImage {
+  mimeType: "image/jpeg" | "image/png" | "image/webp" | "image/gif";
+  base64: string;
+}
+
 export interface ModelPrompt {
   system: string;
   user: string;
+  /** One picture to look at. The engine then uses only providers that accept images (acceptsImages in ./models). */
+  image?: PromptImage;
 }
 
 /**
@@ -88,6 +95,11 @@ function isPlaceholder(match: string): boolean {
   return !/\d/.test(body) && /(?:^|[-_])(?:your|example|placeholder)(?:[-_]|$)/i.test(body);
 }
 
+/** Every part of `text` shaped like a real key, in the order of SECRET_SHAPES. Never log or show the result. */
+export function findSecrets(text: string): string[] {
+  return SECRET_SHAPES.flatMap((shape) => [...text.matchAll(shape)].map(([match]) => match).filter((match) => !isPlaceholder(match)));
+}
+
 /**
  * A conservative output check: refuses a model reply that looks like it is
  * echoing back these very instructions or a secret-shaped token, rather than
@@ -97,5 +109,5 @@ function isPlaceholder(match: string): boolean {
 export function looksLikeLeak(text: string): boolean {
   const lowered = text.toLowerCase();
   if (lowered.includes(DATA_START.toLowerCase()) || lowered.includes(DATA_END.toLowerCase())) return true;
-  return SECRET_SHAPES.some((shape) => [...text.matchAll(shape)].some(([match]) => !isPlaceholder(match)));
+  return findSecrets(text).length > 0;
 }

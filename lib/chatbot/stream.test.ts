@@ -4,7 +4,11 @@ import { test } from "node:test";
 import type { StreamChatResult } from "@sahan-sac/chat-kit/stream";
 import { CHAT_STREAM_TYPE } from "@sahan-sac/chat-kit/types";
 
+import { NextResponse } from "next/server";
+
+import { signConversationCookie, verifyConversationCookie } from "./conversation-cookie";
 import { readReply } from "./read-reply";
+import { withChatHeaders } from "./response";
 import { streamReply } from "./stream-response";
 
 // The two ends of the streamed /api/chat (ticket #167), joined as the browser joins them.
@@ -85,4 +89,24 @@ test("JSON answers: today's reply, the daily limit's contact fallback, a rate li
   assert.deepEqual(await read({ error: "Too many requests" }, 429), { ok: false, error: "Too many requests", contact: false });
   const other = await read({ error: "Internal server error" }, 500);
   assert.equal(!other.ok && other.error.includes("Internal"), false);
+});
+
+test("a streamed answer carries the signed conversation cookie in its headers, before any event", async () => {
+  // A run that never answers: everything read here is there before the first byte.
+  const { body } = streamReply(() => new Promise(() => {}), new AbortController().signal, "Get in touch:");
+  const conversation = signConversationCookie("session-12345", "test-secret");
+  const response = withChatHeaders(new NextResponse(body, { headers: { "content-type": CHAT_STREAM_TYPE } }), { visitor: "v", conversation }, true);
+  const cookies = response.headers.getSetCookie();
+  const header = cookies.find((cookie) => cookie.startsWith("sahan_chat_conv="))!;
+  assert.match(header, /HttpOnly/i);
+  assert.match(header, /Secure/i);
+  assert.equal(verifyConversationCookie(response.cookies.get("sahan_chat_conv")?.value, "test-secret"), "session-12345");
+  assert.ok(cookies.some((cookie) => cookie.startsWith("sahan_chat_vid=")));
+  assert.equal(response.headers.get("content-type"), CHAT_STREAM_TYPE);
+  assert.match(response.headers.get("cache-control")!, /no-store/);
+  await body.cancel();
+});
+
+test("no conversation cookie when the conversation is not new", () => {
+  assert.deepEqual(withChatHeaders(NextResponse.json({}), {}, true).headers.getSetCookie(), []);
 });

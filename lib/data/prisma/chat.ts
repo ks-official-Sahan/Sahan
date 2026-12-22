@@ -1,5 +1,6 @@
 import type { ChatRepo, ChatTrainingRepo } from "../chat";
 import type { DbClient } from "./client";
+import { table } from "./raw";
 
 export function chatRepo(client: DbClient): ChatRepo {
   return {
@@ -40,6 +41,23 @@ export function chatRepo(client: DbClient): ChatRepo {
     async deleteSession(sessionId) {
       const { count } = await client.chatSession.deleteMany({ where: { sessionId } });
       return count > 0;
+    },
+    countExpired(cutoff) {
+      // Every message touches updatedAt, so it is never earlier than the last message.
+      return client.chatSession.count({ where: { inquiryId: null, updatedAt: { lt: cutoff } } });
+    },
+    deleteExpired(cutoff, limit) {
+      // The outer WHERE repeats the rule on purpose: Postgres checks it again once it holds the row,
+      // so a lead linked or a message sent since the inner select keeps the conversation.
+      return client.$executeRaw`
+        DELETE FROM ${table("chat_sessions")}
+        WHERE "id" IN (
+          SELECT "id" FROM ${table("chat_sessions")}
+          WHERE "inquiryId" IS NULL AND "updatedAt" < ${cutoff}::timestamp(3)
+          ORDER BY "updatedAt" ASC
+          LIMIT ${limit}
+        )
+        AND "inquiryId" IS NULL AND "updatedAt" < ${cutoff}::timestamp(3)`;
     },
   };
 }

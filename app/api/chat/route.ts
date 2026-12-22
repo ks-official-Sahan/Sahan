@@ -9,7 +9,6 @@ import { replyFacts } from "@sahan-sac/chat-kit/retrieve";
 import { streamChat } from "@sahan-sac/chat-kit/stream";
 import { CHAT_STREAM_TYPE } from "@sahan-sac/chat-kit/types";
 import {
-  chatVisitorCookieOptions,
   newChatVisitorId,
   signChatVisitorId,
   verifyChatVisitorCookie,
@@ -20,8 +19,10 @@ import { chatSwitchedOn } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
 import { chatSiteWithGuidance } from "@/lib/ai/context";
 import { limit } from "@/lib/cache/ratelimit";
+import { signConversationCookie } from "@/lib/chatbot/conversation-cookie";
 import { getKnowledge, type ChatKnowledge } from "@/lib/chatbot/knowledge";
-import { prismaChatStore as store } from "@/lib/chatbot/session";
+import { prismaChatStore as store, upsertSession } from "@/lib/chatbot/session";
+import { CHAT_VISITOR_COOKIE, withChatHeaders } from "@/lib/chatbot/response";
 import { streamReply } from "@/lib/chatbot/stream-response";
 import { getEnv } from "@/lib/env";
 import { siteOrigins, siteUrl } from "@/lib/site-url";
@@ -30,12 +31,8 @@ import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import { isAllowedOrigin } from "@/lib/security/origin";
 import { readBodyText } from "@/lib/security/read-body";
 import { CONTACT_FALLBACK, claimDailyReply } from "@/lib/chatbot/daily-limit";
-import type { ChatbotConfig } from "@/lib/settings/schema";
+import { getSettingDefault, type ChatbotConfig } from "@/lib/settings/schema";
 import { getPublicSettings } from "@/lib/settings/service";
-
-// The visitor-id cookie's name from before chat-kit had a neutral default;
-// keeping it means existing visitors keep their id.
-const CHAT_VISITOR_COOKIE = "sahan_chat_vid";
 
 // The provider chain stops at 20 s (chat-kit CHAT_BUDGETS.deadlineMs); leave room for the
 // session writes. Vercel Hobby's default can be shorter than that.
@@ -63,18 +60,11 @@ export async function POST(request: NextRequest) {
   // unknown; every response this handler returns goes through finish()
   // so that cookie always makes it onto the response, not just the success path.
   let freshVisitorCookie: string | undefined;
+  // Set when this request starts a conversation (lib/chatbot/conversation-cookie.ts).
+  let conversationCookie: string | undefined;
   const jsonResponse = (body: unknown, init: ResponseInit = {}) => finish(NextResponse.json(body, init));
-  function finish(response: NextResponse): NextResponse {
-    response.headers.set("Cache-Control", "private, no-cache, no-store, max-age=0, must-revalidate");
-    if (freshVisitorCookie) {
-      response.cookies.set(
-        CHAT_VISITOR_COOKIE,
-        freshVisitorCookie,
-        chatVisitorCookieOptions(process.env.NODE_ENV === "production")
-      );
-    }
-    return response;
-  }
+  const finish = (response: NextResponse) =>
+    withChatHeaders(response, { visitor: freshVisitorCookie, conversation: conversationCookie }, process.env.NODE_ENV === "production");
 
   // Content-Type check
   const contentType = h.get("content-type");
@@ -175,13 +165,7 @@ export async function POST(request: NextRequest) {
   try {
     // Stored settings with safe fallbacks (the chatbot switch replaces the two flags once it is saved).
     let featureChatbotEnabled = true;
-    let chatbotConfig: ChatbotConfig = {
-      enabled: true,
-      tone: "professional",
-      greeting: "Hi! How can I help?",
-      trainingDataVersion: 0,
-      dailyReplyLimit: 500,
-    };
+    let chatbotConfig: ChatbotConfig = getSettingDefault("chatbot.config");
 
     try {
       const settings = await getPublicSettings();
@@ -215,7 +199,12 @@ export async function POST(request: NextRequest) {
           log.warn("Failed to read the Knowledge for chat", { error: String(err) });
           return null;
         }),
-        store.upsertSession({ sessionId: chatReq.sessionId, ipHash, userAgent: h.get("user-agent") || undefined }).catch((err) => {
+        upsertSession({ sessionId: chatReq.sessionId, ipHash, userAgent: h.get("user-agent") || undefined }).then((session) => {
+          // Only a new conversation is signed: posting to someone else's id must not hand over its cookie.
+          if (session.messagesCount === 0 && env.INTERNAL_SIGNING_SECRET) {
+            conversationCookie = signConversationCookie(chatReq.sessionId, env.INTERNAL_SIGNING_SECRET);
+          }
+        }).catch((err) => {
           log.warn("Failed to upsert chat session", { error: String(err) });
           return null;
         }),

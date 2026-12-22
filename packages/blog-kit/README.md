@@ -23,6 +23,8 @@ It is headless and framework-agnostic: no Prisma, no Next.js APIs, no React, and
 | `@sahan-sac/blog-kit/generate` | `generateBlogPost`, `generateSeoSuggestion`, `blogGenerationSchema`, `BLOG_RESPONSE_SCHEMA`, `TEXT_BUDGET_MS`, JSON repair helpers |
 | `@sahan-sac/blog-kit/sources` | Post sources: `POST_SOURCE_KINDS`, one approved-field text function per kind, `buildSourcesText`, `sourcesDigest` |
 | `@sahan-sac/blog-kit/helpers` | `draftPost`, `suggestCover`, `generateFullPost` |
+| `@sahan-sac/blog-kit/tools` | `improveText`: rewrite, expand, shorten, correct or change the tone of a selection; the host passes its sanitizer |
+| `@sahan-sac/blog-kit/claims` | `checkClaims`: statements of a post that no source, pasted text or link supports, as `CheckFinding[]`. A hint, not proof; run it only on request |
 | `@sahan-sac/blog-kit/prompts` | Full-post, repair and SEO prompt builders (caller input fenced as data) |
 | `@sahan-sac/blog-kit/helper-prompts` | Draft, cover and full-post helper prompts |
 | `@sahan-sac/blog-kit/images` | `generateBlogImage(prompt, options, { config, sink })`, `ImageSink` |
@@ -35,7 +37,8 @@ It is headless and framework-agnostic: no Prisma, no Next.js APIs, no React, and
 | `@sahan-sac/blog-kit/draft` | Browser draft autosave keys (`draftStorageKey(id, prefix = "admin")`) and freshness check |
 | `@sahan-sac/blog-kit/concurrency` | `parseSubmittedUpdatedAt`, conflict message for optimistic concurrency |
 
-`generate` and `helpers` import `server-only`, and `deps` and `images` reach the provider code. The utilities (`markdown`, `chart`, `slug`, `readtime`, `revisions`, `draft`, `concurrency`, `ai-image-tokens`) are browser-safe.
+`generate`, `helpers` and `tools` import `server-only`, and `deps` and `images` reach the provider code. The utilities (`markdown`, `chart`, `slug`, `readtime`, `revisions`, `draft`, `concurrency`, `ai-image-tokens`) are browser-safe.
+`claims`, `generate` and `helpers` import `server-only`, and `deps` and `images` reach the provider code. The utilities (`markdown`, `chart`, `slug`, `readtime`, `revisions`, `draft`, `concurrency`, `ai-image-tokens`) are browser-safe.
 
 ## Environment
 

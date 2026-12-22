@@ -4,10 +4,20 @@
 export const CHAT_TONES = ["professional", "friendly", "casual"] as const;
 export type ChatTone = (typeof CHAT_TONES)[number];
 
+export const CHAT_REPLY_LENGTHS = ["short", "medium", "long"] as const;
+export type ChatReplyLength = (typeof CHAT_REPLY_LENGTHS)[number];
+
+/** Longest personality text that reaches a prompt. */
+export const MAX_PERSONALITY_LENGTH = 600;
+
 /** The part of the admin-editable chatbot settings that shapes a reply. */
 export interface ChatbotConfig {
   tone: ChatTone;
   greeting?: string;
+  /** How replies should sound, in the owner's words. Style only: it comes after the fixed rules and cannot change them. */
+  personality?: string;
+  /** Default "medium". */
+  replyLength?: ChatReplyLength;
 }
 
 /** Who the assistant speaks for: the site owner's public identity. */

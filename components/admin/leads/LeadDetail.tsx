@@ -8,20 +8,22 @@ import type { InquiryEmailEventRow as InquiryEmailEvent, InquiryRow as Inquiry }
 import { changeInquiryStatus, addInquiryNote, deleteInquiry } from "@/lib/actions/leads";
 import type { ActionState } from "@/lib/actions/state";
 import ActionForm, { ConfirmSubmitButton } from "@/components/admin/ui/ActionForm";
-import { badgeClass, badgeDangerClass, buttonVariants, cardClass, fieldClass, textareaClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeDangerClass, buttonVariants, cardClass, fieldClass, linkClass, textareaClass } from "@/components/admin/ui/styles";
 import { formatDateTime } from "@/lib/admin/format";
 
 interface LeadDetailProps {
   inquiry: Inquiry & {
     assignee?: { id: string; name: string | null; email: string } | null;
     events?: InquiryEmailEvent[];
+    chatSessions?: { sessionId: string }[];
   };
+  canViewChats?: boolean;
 }
 
 // A neutral badge matches every other admin list; SPAM alone gets a
 // destructive tint so it still stands out at a glance.
 
-export function LeadDetail({ inquiry }: LeadDetailProps) {
+export function LeadDetail({ inquiry, canViewChats = false }: LeadDetailProps) {
   const router = useRouter();
   // The lead is gone once this succeeds, so leave its page for the list.
   const deleteAndLeave = async (previous: ActionState, formData: FormData) => {
@@ -142,6 +144,16 @@ export function LeadDetail({ inquiry }: LeadDetailProps) {
               <div className="font-semibold text-muted-foreground">Source</div>
               <div className="capitalize">{inquiry.source}</div>
             </div>
+            {canViewChats && inquiry.chatSessions?.length ? (
+              <div>
+                <div className="font-semibold text-muted-foreground">Conversation</div>
+                {inquiry.chatSessions.map(({ sessionId }) => (
+                  <Link key={sessionId} href={`/admin/chatbot/conversations/${encodeURIComponent(sessionId)}`} className={`${linkClass} inline-flex min-h-6 items-center`}>
+                    View the conversation
+                  </Link>
+                ))}
+              </div>
+            ) : null}
             {inquiry.userAgent && (
               <div>
                 <div className="font-semibold text-muted-foreground">User Agent</div>

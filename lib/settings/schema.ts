@@ -1,6 +1,8 @@
-import { CHAT_TONES } from "@sahan-sac/chat-kit/types";
+import { CHAT_REPLY_LENGTHS, CHAT_TONES, MAX_PERSONALITY_LENGTH } from "@sahan-sac/chat-kit/types";
 import { ORDERABLE_PROVIDERS } from "@sahan-sac/email-kit/env";
 import { z } from "zod";
+
+import { CHAT_PAGE_KEYS, MAX_QUESTION_LENGTH, MAX_SUGGESTED_QUESTIONS } from "@/lib/chatbot/pages";
 
 // Settings schema with zod validation and defaults. Each key can be stored or
 // retrieved independently. All schemas must declare their types so getSettings
@@ -44,11 +46,23 @@ export function enforcedIpAllowlist(setting: IpAllowlist | null | undefined): st
   return setting?.enabled ? setting.ips : [];
 }
 
-// Chatbot: configuration for the chatbot widget
+const suggestedQuestionsSchema = z
+  .array(z.string().trim().min(1).max(MAX_QUESTION_LENGTH, `Keep each question under ${MAX_QUESTION_LENGTH + 1} characters.`))
+  .max(MAX_SUGGESTED_QUESTIONS, `Use at most ${MAX_SUGGESTED_QUESTIONS} questions.`);
+
+// Chatbot: configuration for the chatbot widget. Every field needs a default and
+// no field may become stricter: a stored row that fails here reads as all defaults.
 export const chatbotConfigSchema = z.object({
   enabled: z.boolean().default(true),
   tone: z.enum(CHAT_TONES).default("professional"),
   greeting: z.string().default("Hi! How can I help you today?"),
+  personality: z.string().trim().max(MAX_PERSONALITY_LENGTH, `Keep the personality under ${MAX_PERSONALITY_LENGTH + 1} characters.`).default(""),
+  replyLength: z.enum(CHAT_REPLY_LENGTHS).default("medium"),
+  // Shown on every page without its own list in pageQuestions.
+  suggestedQuestions: suggestedQuestionsSchema.default([]),
+  pageQuestions: z.partialRecord(z.enum(CHAT_PAGE_KEYS), suggestedQuestionsSchema).default({}),
+  // Pages that do not load the chatbot. Off is stored, so a new page shows it.
+  hiddenPages: z.array(z.enum(CHAT_PAGE_KEYS)).default([]),
   trainingDataVersion: z.number().default(0),
   // AI replies a day (UTC) for the whole site; 0 means none (lib/chatbot/daily-limit.ts).
   dailyReplyLimit: z
@@ -124,6 +138,15 @@ export const passkeySignInSchema = z.object({
 });
 export type PasskeySignInSetting = z.infer<typeof passkeySignInSchema>;
 
+// The owner's privacy approval for the chatbot (lib/chatbot/privacy.ts). Both dates
+// are set by a DEVELOPER only, never by a general settings save or reset: the first
+// records that the new /privacy wording is live, the second starts deletion. Never public.
+export const chatbotPrivacySchema = z.object({
+  wordingLiveAt: z.iso.datetime().nullable().default(null),
+  deletionStartedAt: z.iso.datetime().nullable().default(null),
+});
+export type ChatbotPrivacySetting = z.infer<typeof chatbotPrivacySchema>;
+
 // The signed GitHub feed (/api/github/v1, lib/github-feed). Repos are GitHub's
 // numeric ids. A private repo is left out unless listed in shownPrivate; private
 // events are shown without their repo name. Never public: it names private repos.
@@ -160,6 +183,7 @@ export const SETTING_SCHEMAS = {
   "maintenance": maintenanceSchema,
   "security.ipAllowlist": ipAllowlistSchema,
   "chatbot.config": chatbotConfigSchema,
+  "chatbot.privacy": chatbotPrivacySchema,
   "email.routing": emailRoutingSchema,
   "ai.context": aiContextSchema,
   "rbac.seedVersion": rbacSeedVersionSchema,
@@ -196,6 +220,7 @@ export const DEFAULT_SETTINGS: Record<SettingKey, unknown> = {
   "maintenance": getSettingDefault("maintenance"),
   "security.ipAllowlist": getSettingDefault("security.ipAllowlist"),
   "chatbot.config": getSettingDefault("chatbot.config"),
+  "chatbot.privacy": getSettingDefault("chatbot.privacy"),
   "email.routing": getSettingDefault("email.routing"),
   "ai.context": getSettingDefault("ai.context"),
   "rbac.seedVersion": getSettingDefault("rbac.seedVersion"),
