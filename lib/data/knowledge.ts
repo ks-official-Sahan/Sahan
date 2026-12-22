@@ -104,6 +104,8 @@ export interface KnowledgeRepo extends KnowledgeReader {
 
   /** Usable parts without a current vector of `model`, oldest first. */
   toEmbed(model: string, limit: number): Promise<PartToEmbed[]>;
+  /** Usable parts, and how many of them have a current vector of `model`. */
+  embeddedCount(model: string): Promise<{ total: number; ready: number }>;
   /** Saves vectors; a part whose text changed since `hash` is skipped. Returns how many were saved. */
   saveEmbeddings(model: string, rows: readonly { id: string; hash: string; embedding: readonly number[] }[]): Promise<number>;
 }

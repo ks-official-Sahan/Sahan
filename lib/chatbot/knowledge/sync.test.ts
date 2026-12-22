@@ -210,8 +210,9 @@ test("the first fill runs only while there is no owner part", async () => {
 });
 
 test("the daily check reports what it could not refresh and never throws", async () => {
-  assert.deepEqual(await knowledgeRebuildJob(async () => ({ changed: 0, failed: ["package"] })), { changed: 0, error: "Knowledge not refreshed: package" });
-  assert.deepEqual(await knowledgeRebuildJob(async () => { throw new TypeError("x"); }), { changed: 0, error: "TypeError" });
+  const noPrepare = async () => undefined;
+  assert.deepEqual(await knowledgeRebuildJob(async () => ({ changed: 0, failed: ["package"] }), noPrepare), { changed: 0, error: "Knowledge not refreshed: package" });
+  assert.deepEqual(await knowledgeRebuildJob(async () => { throw new TypeError("x"); }, noPrepare), { changed: 0, error: "TypeError" });
 });
 
 test("before the first fill the chatbot still knows the owner and where to look", async () => {
