@@ -40,7 +40,7 @@ export async function setModelPrice(input: PriceInput, deps: ProviderSwitchDeps)
   const current = ownValue(parsed.data.prices?.[input.providerId] ?? {}, input.model);
   const wanted = price === null ? null : price.data;
   // Nothing to change (same price, or removing an edit that is not there): no version, no audit row.
-  if (sameprice(current, wanted)) return { ok: true, changed: false, version: currentVersion };
+  if (samePrice(current, wanted)) return { ok: true, changed: false, version: currentVersion };
 
   const next = withPrice(parsed.data, input.providerId, input.model, wanted);
   const version = currentVersion + 1;
@@ -62,7 +62,7 @@ export async function setModelPrice(input: PriceInput, deps: ProviderSwitchDeps)
   return { ok: true, changed: true, version };
 }
 
-function sameprice(a: ModelPrice | undefined, b: ModelPrice | null): boolean {
+function samePrice(a: ModelPrice | undefined, b: ModelPrice | null): boolean {
   if (a === undefined || b === null) return a === undefined && b === null;
   return a.input === b.input && a.output === b.output;
 }

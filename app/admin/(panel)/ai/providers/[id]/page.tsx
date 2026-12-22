@@ -39,7 +39,7 @@ function liveNoteText(id: string, note: Awaited<ReturnType<typeof loadLiveModels
     case "not_checked":
       return LIVE_LIST_ENDPOINTS[id] ? "The live model list was not read: the provider is off or has no key." : "This provider has no model list endpoint, so the built-in list is shown.";
     case "stale":
-      return `The live model list could not be read now. Showing the list read ${when}.`;
+      return `The live model list was not updated just now. Showing the list read ${when}.`;
     default:
       return `Live model list read ${when}.`;
   }

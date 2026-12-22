@@ -39,3 +39,14 @@ test("resolvePrice: change, then built-in; a free tier is unknown when paid use 
   assert.deepEqual(resolvePrice({ input: 1, output: 1 }, free, true), { input: 1, output: 1 });
   assert.equal(resolvePrice(undefined, undefined), null);
 });
+
+test("an OpenRouter :free id costs nothing even when paid use is allowed", () => {
+  const model = builtInModels("openrouter").find((each) => each.id.endsWith(":free"));
+  assert.deepEqual(resolvePrice(undefined, model, true), { input: 0, output: 0 });
+});
+
+test("the default chat model of Claude has a price, and no effort setting", () => {
+  const model = builtInModels("anthropic").find((each) => each.id === "claude-haiku-4-5-20251001");
+  assert.deepEqual(model?.price, { input: 1, output: 5 });
+  assert.deepEqual(model?.efforts, []);
+});

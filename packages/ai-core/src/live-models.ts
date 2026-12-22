@@ -5,7 +5,7 @@ import { z } from "zod";
 // each id and label is checked and length-capped. Only ids and labels are kept.
 // Errors are classes only, never a message that could echo the key or the response.
 
-export const LIVE_LIST_LIMITS = { maxModels: 200, maxIdLength: 120, maxLabelLength: 120, maxBytes: 2 * 1024 * 1024, timeoutMs: 8_000 } as const;
+export const LIVE_LIST_LIMITS = { maxModels: 1000, maxIdLength: 120, maxLabelLength: 120, maxBytes: 2 * 1024 * 1024, timeoutMs: 8_000 } as const;
 
 const ID = /^[A-Za-z0-9._:/@-]+$/;
 

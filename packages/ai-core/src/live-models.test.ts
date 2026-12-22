@@ -39,7 +39,7 @@ test("parseLiveList: wrong shape is null, not a throw", () => {
 });
 
 test("parseLiveList: caps the count, the id length and the label length", () => {
-  const many = Array.from({ length: 500 }, (_, i) => ({ id: `m-${i}` }));
+  const many = Array.from({ length: LIVE_LIST_LIMITS.maxModels + 1 }, (_, i) => ({ id: `m-${i}` }));
   assert.equal(parseLiveList("data", { data: many })!.length, LIVE_LIST_LIMITS.maxModels);
   const long = "a".repeat(121);
   assert.deepEqual(ids(parseLiveList("data", { data: [{ id: long }, { id: "ok" }] })), ["ok"]);
@@ -125,7 +125,8 @@ test("fetchLiveList: a 1 MB list (OpenRouter-sized) fits the cap", async () => {
   assert.ok(body.length > 900_000 && body.length < LIVE_LIST_LIMITS.maxBytes);
   const { impl } = fakeFetch(() => new Response(body, { status: 200 }));
   const result = await fetchLiveList("openrouter", KEY, impl);
-  assert.equal(result.ok && result.models.length, 200);
+  // Every model is kept: a cut list would mark offered models "not offered now".
+  assert.equal(result.ok && result.models.length, JSON.parse(body).data.length);
 });
 
 test("fetchLiveList: non-JSON and wrong-shape bodies are unreadable", async () => {

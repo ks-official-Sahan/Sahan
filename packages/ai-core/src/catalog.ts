@@ -58,6 +58,7 @@ const CLAUDE_PRICES: Readonly<Record<string, { label: string; price: ModelPrice 
   "claude-sonnet-5": { label: "Claude Sonnet 5", price: { input: 2, output: 10 } },
   "claude-sonnet-4-6": { label: "Claude Sonnet 4.6", price: { input: 3, output: 15 } },
   "claude-haiku-5-5": { label: "Claude Haiku 5.5", price: { input: 0.1, output: 0.5 } },
+  "claude-haiku-4-5-20251001": { label: "Claude Haiku 4.5", price: { input: 1, output: 5 } },
 };
 const HAIKU_LONG_CONTEXT = "Price for prompts up to 100K tokens. Beyond 100K: $0.50 in / $2.50 out per million tokens.";
 
@@ -66,13 +67,13 @@ const FREE_CHECKED = "2026-09-26";
 const ZERO: ModelPrice = { input: 0, output: 0 };
 
 const claude = (id: string): BuiltInModel => {
-  const known = CLAUDE_PRICES[id];
+  const known = CLAUDE_PRICES[id]!;
   return {
     id,
-    label: known?.label ?? id,
-    efforts: CLAUDE_EFFORTS[id] ?? UNKNOWN_EFFORTS,
-    price: known?.price ?? null,
-    checkedAt: known ? CLAUDE_CHECKED : null,
+    label: known.label,
+    efforts: CLAUDE_EFFORTS[id] ?? NO_EFFORT,
+    price: known.price,
+    checkedAt: CLAUDE_CHECKED,
     freeTier: false,
     note: id === "claude-haiku-5-5" ? HAIKU_LONG_CONTEXT : null,
   };
@@ -84,7 +85,7 @@ const unknown = (id: string, label = id): BuiltInModel => ({ id, label, efforts:
 const freeTier = (id: string, label: string): BuiltInModel => ({ id, label, efforts: NO_EFFORT, price: ZERO, checkedAt: FREE_CHECKED, freeTier: true, note: null });
 
 const CATALOG: Readonly<Record<string, readonly BuiltInModel[]>> = {
-  anthropic: [...Object.keys(CLAUDE_PRICES).map(claude), claude("claude-haiku-4-5-20251001")],
+  anthropic: Object.keys(CLAUDE_PRICES).map(claude),
   gemini: [freeTier("gemini-2.5-flash", "Gemini 2.5 Flash"), freeTier("gemini-3.1-flash-lite", "Gemini 3.1 Flash-Lite")],
   nvidia: [freeTier("nvidia/nemotron-3-super-120b-a12b", "Nemotron 3 Super 120B")],
   openrouter: [freeTier("nvidia/nemotron-3-super-120b-a12b:free", "Nemotron 3 Super 120B (free)")],
@@ -111,6 +112,7 @@ export function builtInModels(providerId: string): readonly BuiltInModel[] {
  */
 export function resolvePrice(changed: ModelPrice | undefined, builtIn: BuiltInModel | undefined, paidUse = false): ModelPrice | null {
   if (changed) return changed;
-  if (builtIn?.freeTier && paidUse) return null;
+  // A ":free" id is free on any account; other free tiers are billed once paid use is on.
+  if (builtIn?.freeTier && paidUse && !builtIn.id.endsWith(":free")) return null;
   return builtIn?.price ?? null;
 }
