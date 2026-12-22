@@ -1043,6 +1043,18 @@ model AiProviderIncident {
   @@map("ai_provider_incidents")
 }
 
+// Alert and check state no other row holds (#144): one row per integration, Purpose, limit alert, and the scheduled-check clock.
+model HealthState {
+  key                 String    @id
+  consecutiveFailures Int       @default(0)
+  alertState          String?
+  alertedAt           DateTime?
+  lastError           String?
+  checkedAt           DateTime?
+
+  @@map("health_state")
+}
+
 // One row per attempt. Money is whole millionths of a US dollar.
 model AiRequest {
   id           String   @id @default(cuid())

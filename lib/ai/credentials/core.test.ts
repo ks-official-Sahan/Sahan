@@ -49,7 +49,7 @@ function deps(overrides: Partial<CredentialDeps> = {}, store = new FakeStore()):
       return { status: "ok", reason: "ok" };
     },
     assertAddress: async () => undefined,
-    labelOf: (providerId) => (providerId === "anthropic" ? "Anthropic (Claude)" : providerId === "voyage" ? "Voyage" : null),
+    labelOf: (providerId) => (providerId === "anthropic" ? "Anthropic (Claude)" : providerId === "anthropic-2" ? "Claude (second key)" : providerId === "voyage" ? "Voyage" : null),
     environmentConfigured: () => true,
   };
   return { deps: { ...base, ...overrides }, store, checks };
@@ -245,4 +245,28 @@ test("a damaged stored row lists no fields, so the Providers page shows it and R
   assert.deepEqual(storedFieldNames({ sealed: "{not json", hints: {}, updatedById: null, updatedAt: new Date(0) }), []);
   assert.deepEqual(await removeCredential({ actor: owner, providerId: "anthropic", typedName: "Anthropic (Claude)" }, d), { ok: true, takesOver: "environment" });
   assert.equal(store.rows.size, 0);
+});
+
+// Ticket #151: a subscription token is refused for both Claude entries, and each key saves on its own.
+const SUBSCRIPTION = "  sk-ant-oat01-fake-subscription-token";
+
+test("a Claude subscription token is refused for either Claude entry: nothing is written and nothing is checked", async () => {
+  for (const providerId of ["anthropic", "anthropic-2"]) {
+    const { deps: d, store, checks } = deps();
+    const variable = providerId === "anthropic" ? "ANTHROPIC_API_KEY" : "ANTHROPIC_API_KEY_2";
+    const result = await saveCredential({ actor: dev, providerId, values: { [variable]: SUBSCRIPTION }, acceptFailedCheck: true }, d);
+    assert.deepEqual(result, { ok: false, error: "subscription_token" });
+    assert.equal(store.rows.size, 0);
+    assert.deepEqual(checks, []);
+    assert.deepEqual(store.audit, []);
+  }
+});
+
+test("the second Claude key saves under its own provider id, with its own audit row", async () => {
+  const { deps: d, store } = deps();
+  const result = await saveCredential({ actor: dev, providerId: "anthropic-2", values: { ANTHROPIC_API_KEY_2: "sk-ant-api03-fake-second-key" }, acceptFailedCheck: false }, d);
+  assert.equal(result.ok, true);
+  assert.equal(store.rows.has("anthropic-2"), true);
+  assert.equal(store.rows.has("anthropic"), false);
+  assert.deepEqual((store.audit[0] as { meta: { provider: string } }).meta.provider, "anthropic-2");
 });

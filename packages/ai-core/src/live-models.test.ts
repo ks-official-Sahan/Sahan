@@ -48,7 +48,8 @@ test("parseLiveList: caps the count, the id length and the label length", () => 
 
 test("every list endpoint is on a provider the catalogue knows and reads its own key variable", () => {
   for (const [provider, endpoint] of Object.entries(LIVE_LIST_ENDPOINTS)) {
-    assert.match(endpoint.keyVar, /_API_KEY$/, provider);
+    // Claude's second key is ANTHROPIC_API_KEY_2 (ticket #151); every other key is *_API_KEY.
+    assert.match(endpoint.keyVar, /_API_KEY(_2)?$/, provider);
     assert.ok(endpoint.url.startsWith("https://"), provider);
   }
   assert.ok(LIVE_LIST_ENDPOINTS.openrouter && LIVE_LIST_ENDPOINTS.groq && LIVE_LIST_ENDPOINTS.openai);

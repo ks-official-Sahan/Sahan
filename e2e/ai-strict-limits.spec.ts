@@ -40,7 +40,7 @@ test.describe("developer", () => {
 
     // A total within the allowance, with tokens used elsewhere, is saved.
     await totalTokens.fill("150000000");
-    await page.getByRole("textbox", { name: "Tokens already used elsewhere on this account", exact: false }).fill("2000000");
+    await page.getByLabel("Tokens already used elsewhere on this account", { exact: true }).fill("2000000");
     page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: "Save strict limits" }).click();
     await expect(page.getByText("Strict limits saved for Voyage.")).toBeVisible();

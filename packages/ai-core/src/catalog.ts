@@ -84,8 +84,11 @@ const unknown = (id: string, label = id): BuiltInModel => ({ id, label, efforts:
 
 const freeTier = (id: string, label: string): BuiltInModel => ({ id, label, efforts: NO_EFFORT, price: ZERO, checkedAt: FREE_CHECKED, freeTier: true, note: null });
 
+const CLAUDE_MODELS = Object.keys(CLAUDE_PRICES).map(claude);
+
 const CATALOG: Readonly<Record<string, readonly BuiltInModel[]>> = {
-  anthropic: Object.keys(CLAUDE_PRICES).map(claude),
+  anthropic: CLAUDE_MODELS,
+  "anthropic-2": CLAUDE_MODELS,
   gemini: [freeTier("gemini-2.5-flash", "Gemini 2.5 Flash"), freeTier("gemini-3.1-flash-lite", "Gemini 3.1 Flash-Lite")],
   nvidia: [freeTier("nvidia/nemotron-3-super-120b-a12b", "Nemotron 3 Super 120B")],
   openrouter: [freeTier("nvidia/nemotron-3-super-120b-a12b:free", "Nemotron 3 Super 120B (free)")],

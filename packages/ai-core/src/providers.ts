@@ -626,6 +626,8 @@ export function anthropicProvider(config: {
   baseUrl?: string;
   effort?: Effort;
   fetchImpl?: typeof fetch;
+  /** The entry's name for health, cooldowns and the request log: "anthropic", or "anthropic-2" for the second key. */
+  name?: string;
 }): AiProvider {
   const client = new Anthropic({
     apiKey: config.apiKey,
@@ -640,7 +642,7 @@ export function anthropicProvider(config: {
   });
 
   return {
-    name: "anthropic",
+    name: config.name ?? "anthropic",
     model: config.model,
     effort: config.effort,
     async generate(prompt, options) {

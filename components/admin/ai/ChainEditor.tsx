@@ -87,8 +87,9 @@ export default function ChainEditor({ name, initial, facts, canManage, disabled,
   }
 
   function add() {
-    if (!adding) return;
-    const [provider, model] = adding.split("\u0000") as [string, string];
+    const chosen = addable.find((option) => option.value === adding);
+    if (!chosen) return;
+    const { provider, model } = chosen;
     const next = [...rows, { key: nextKey.current++, provider, model }];
     commit(next);
     setAdding("");
@@ -102,7 +103,7 @@ export default function ChainEditor({ name, initial, facts, canManage, disabled,
   const addable = facts.providers.flatMap((provider) =>
     provider.models
       .filter((model) => model.known && !rows.some((row) => row.provider === provider.id && row.model === model.id))
-      .map((model) => ({ value: `${provider.id}\u0000${model.id}`, text: `${provider.label}: ${model.label}` })),
+      .map((model) => ({ provider: provider.id, model: model.id, value: `${provider.id}/${model.id}`, text: `${provider.label}: ${model.label}` })),
   );
 
   return (

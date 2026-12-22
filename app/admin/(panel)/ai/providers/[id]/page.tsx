@@ -14,6 +14,7 @@ import { BUILTIN_ADAPTERS } from "@sahan-sac/ai-core/adapters";
 import { builtInModels } from "@sahan-sac/ai-core/catalog";
 import { mergeModels } from "@sahan-sac/ai-core/catalog-merge";
 import { paidAllowed } from "@sahan-sac/ai-core/models";
+import { SUBSCRIPTION_TOKEN_REASON, claudeEnvRefusal, isClaudeKeyProvider } from "@sahan-sac/ai-core/credentials";
 import { getEnv } from "@/lib/env";
 import { changedPrices } from "@sahan-sac/ai-core/config";
 import { costAvailable } from "@/lib/ai/admin/limits";
@@ -27,6 +28,7 @@ import { chatTrainingGate } from "@sahan-sac/ai-core/config";
 import { readCredentialedEnv } from "@/lib/ai/credentials/server";
 import { LIVE_LIST_ENDPOINTS } from "@sahan-sac/ai-core/live-models";
 import { loadLiveModels } from "@/lib/ai/models/load";
+import { incidentSummary, liveIncidents } from "@/lib/health/view";
 import { readSavedConfig } from "@/lib/ai/runtime";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { stepUpPanelState } from "@/lib/auth/step-up";
@@ -64,7 +66,8 @@ async function ProviderModelsContent({ params }: PageProps) {
   const label = BUILTIN_ADAPTERS.find((adapter) => adapter.id === id)!.label;
   const canEdit = hasPermission(user, "manageAiProviders");
   const canEditModels = hasPermission(user, "manageAi");
-  const [saved, live, stepUp, credentialed] = await Promise.all([readSavedConfig(), loadLiveModels(id), canEdit ? stepUpPanelState(user) : null, readCredentialedEnv()]);
+  const [saved, live, stepUp, credentialed, openIncidents] = await Promise.all([readSavedConfig(), loadLiveModels(id), canEdit ? stepUpPanelState(user) : null, readCredentialedEnv(), repos.aiIncidents.open()]);
+  const incident = liveIncidents(openIncidents, credentialed.env, saved.kind === "saved" ? saved.saved.config : {}).find((each) => each.providerId === id) ?? null;
   const readable = saved.kind !== "unreadable";
   const config = saved.kind === "saved" ? saved.saved.config : {};
   const version = saved.kind === "saved" ? saved.saved.version : 0;
@@ -99,11 +102,33 @@ async function ProviderModelsContent({ params }: PageProps) {
   return (
     <div className="space-y-8">
       <PageHeader title={`${label} models`} description="The models this provider offers, their effort choices and prices. Prices are USD per million tokens." />
+
+      {incident ? (
+        <section aria-labelledby="provider-incident-title" className={`${cardClass} space-y-2`}>
+          <h2 id="provider-incident-title" className="text-base font-semibold">
+            Open incident
+          </h2>
+          <p role="alert" className="text-sm">
+            {label}: {incidentSummary(incident.startedAt, incident.lastError)}
+          </p>
+        </section>
+      ) : null}
       <p className="text-sm">
         <Link href="/admin/ai/providers" className="underline underline-offset-4">
           Back to Providers
         </Link>
       </p>
+      {isClaudeKeyProvider(id) ? (
+        <p className="text-sm text-muted-foreground">
+          Keys of one Claude organization share its rate limits, so a second key helps only when it belongs to another organization or when one key is revoked or has its own spend limit.
+        </p>
+      ) : null}
+      {id === "anthropic-2" ? <p className="text-sm text-muted-foreground">This key always uses api.anthropic.com. ANTHROPIC_BASE_URL does not apply to it.</p> : null}
+      {claudeEnvRefusal(id, credentialed.env) ? (
+        <p role="alert" className="text-sm text-destructive">
+          {SUBSCRIPTION_TOKEN_REASON} Not set up until the environment key is replaced.
+        </p>
+      ) : null}
       {stepUp && canEdit ? <StepUpPanel secondsLeft={stepUp.secondsLeft} factors={stepUp.factors} /> : null}
       {!readable ? (
         <p role="alert" className="text-sm text-destructive">
@@ -134,7 +159,7 @@ async function ProviderModelsContent({ params }: PageProps) {
             </>
           ) : null}
         </p>
-        {id === "anthropic" ? <p className="text-sm">Claude Opus 5.6 needs 30-day data retention at Anthropic. Check your organization&apos;s retention setting before you use it.</p> : null}
+        {isClaudeKeyProvider(id) ? <p className="text-sm">Claude Opus 5.6 needs 30-day data retention at Anthropic. Check your organization&apos;s retention setting before you use it.</p> : null}
         <ProviderPolicy providerId={id} label={label} field="paidUse" answer={answerOf(saves?.paidUse)} nowText={`paid use is ${paidNow}${saves?.paidUse === undefined ? " (from the environment)" : " (by a developer)"}.`} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
         <ProviderPolicy providerId={id} label={label} field="promptTraining" answer={answerOf(saves?.promptTraining)} nowText={trainingNow} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
       </section>

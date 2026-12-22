@@ -115,6 +115,7 @@ export const aiEnvSchema = z.object({
   BLOG_OPENAI_MODEL: text,
   CHAT_OPENAI_MODEL: text,
   ANTHROPIC_API_KEY: text,
+  ANTHROPIC_API_KEY_2: text,
   ANTHROPIC_BASE_URL: text,
   ANTHROPIC_MODEL: text,
   BLOG_ANTHROPIC_MODEL: text,
