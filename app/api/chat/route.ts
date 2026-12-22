@@ -25,7 +25,7 @@ import { log } from "@/lib/log";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import { isAllowedOrigin } from "@/lib/security/origin";
 import { readBodyText } from "@/lib/security/read-body";
-import type { ChatbotConfig } from "@/lib/settings/schema";
+import { getSettingDefault, type ChatbotConfig } from "@/lib/settings/schema";
 import { getPublicSettings } from "@/lib/settings/service";
 
 // The visitor-id cookie's name from before chat-kit had a neutral default;
@@ -170,12 +170,7 @@ export async function POST(request: NextRequest) {
   try {
     // Stored settings with safe fallbacks (the chatbot switch replaces the two flags once it is saved).
     let featureChatbotEnabled = true;
-    let chatbotConfig: ChatbotConfig = {
-      enabled: true,
-      tone: "professional",
-      greeting: "Hi! How can I help?",
-      trainingDataVersion: 0,
-    };
+    let chatbotConfig: ChatbotConfig = getSettingDefault("chatbot.config");
 
     try {
       const settings = await getPublicSettings();
