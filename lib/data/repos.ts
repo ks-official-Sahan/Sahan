@@ -24,6 +24,7 @@ import type { RoleRepo } from "./roles";
 import type { SettingRepo } from "./settings";
 import type { TrashRepo } from "./trash";
 import type { WebhookRepo } from "./webhooks";
+import type { WritingRepo } from "./writing";
 import type { UserSessionRepo } from "./user-sessions";
 import type { UserRepo } from "./users";
 
@@ -69,6 +70,7 @@ export interface Repos {
   trash: TrashRepo;
   users: UserRepo;
   webhooks: WebhookRepo;
+  writing: WritingRepo;
 }
 
 export interface TxOptions {

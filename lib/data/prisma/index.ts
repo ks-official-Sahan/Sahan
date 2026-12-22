@@ -30,6 +30,7 @@ import { trashRepo } from "./trash";
 import { userSessionRepo } from "./user-sessions";
 import { userRepo } from "./users";
 import { webhookRepo } from "./webhooks";
+import { writingRepo } from "./writing";
 
 export { authAdapter } from "./auth-adapter";
 export { isDbUnavailable } from "./errors";
@@ -72,6 +73,7 @@ export function createRepos(client: DbClient): Repos {
     trash: trashRepo(client),
     users: userRepo(client),
     webhooks: webhookRepo(client),
+    writing: writingRepo(client),
   };
 }
 

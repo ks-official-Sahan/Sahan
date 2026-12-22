@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { acceptsImages } from "@sahan-sac/ai-core/models";
 import { blogAvailable, blogImagesAvailable } from "@/lib/ai/availability";
 import { loadAiRuntime, loadModelChoices } from "@/lib/ai/runtime";
 import { auditQueryString } from "@/lib/admin/audit-filters";
@@ -85,15 +86,18 @@ async function EditBlogPostPageContent({ params }: { params: Promise<{ id: strin
         canUseAi={canUseAi}
         modelChoices={modelChoices}
         canGenerateImages={canUseAi && blogImagesAvailable(runtime)}
+        canDescribeImages={canUseAi && runtime.providers.some(acceptsImages)}
         canPublish={canPublish}
         existingTopics={topics}
         existingTags={tags}
         siteUrl={siteUrl}
         statusPanel={canPublish || canDelete ? (
           <PostStatusControls
+            postId={post.id}
             status={post.status}
             publishAt={post.publishAt?.toISOString() ?? null}
             canPublish={canPublish}
+            canUseAi={canUseAi}
             canDelete={canDelete}
           />
         ) : <span className={badgeClass}>{post.status.charAt(0) + post.status.slice(1).toLowerCase()}</span>}

@@ -134,6 +134,11 @@ export interface PostRepo {
   recordRename(postId: string, oldSlug: string, newSlug: string): Promise<void>;
   /** Drops a redirect that used `slug`, for a new post that takes it. */
   releaseSlug(slug: string): Promise<void>;
+  /**
+   * Text search over posts anyone can open now and search engines may list,
+   * best match first. A post matching any of `words` counts.
+   */
+  searchPublished(words: readonly string[], take: number, excludeId?: string): Promise<Array<{ id: string; slug: string; title: string; excerpt: string | null; autoExcerpt: string }>>;
   find(id: string): Promise<PostRow | null>;
   findWithCoverUrl(id: string): Promise<(PostRow & { coverMedia: { url: string } | null }) | null>;
   /** Any post by id, whatever its status, shaped like findPublished: for a signed preview. */
