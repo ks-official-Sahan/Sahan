@@ -80,7 +80,7 @@ Client developer pages, re-measured 2026-12-22. All answer 200, are indexable, l
 
 | Page | Problem | Fix |
 |---|---|---|
-| d.valoremrealestate.ae, valorem-ae.vercel.app | canonical is `valorem.ae/developer`, which redirects to the valoremrealestate.ae home page. The origin is pinned in code, so an environment variable does not change it | `ValoremAdminPanel/app/(public)/developer/page.tsx`: set the page URL to `https://d.valoremrealestate.ae/developer`, deploy |
+| d.valoremrealestate.ae, valorem-ae.vercel.app | Done 2026-12-22 (`ValoremAdminPanel` `b31d1fc`): both hosts name `https://d.valoremrealestate.ae/developer` as canonical. Every other page of that site still names `valorem.ae`, which redirects | client chooses the site's address: restore `valorem.ae`, or change `CANONICAL_ORIGIN` |
 | valoremrealestate.ae | old build live: old title, no link to `/works/valorem-real-estate`, sahansac.vercel.app in `sameAs`. The new build is already on valoremrealestate.vercel.app | release current `main` on Hostinger |
 | distresspropertiesindubai.com | old build live, no works link, canonical points to valoremrealestate.ae | release current `main` with `NEXT_PUBLIC_BASE_URL=https://distresspropertiesindubai.com` set before the build |
 | ppa-rcc.vercel.app | canonical is ppa-web.vercel.app | Vercel: `NEXT_PUBLIC_SITE_URL=https://ppa-rcc.vercel.app`, redeploy |
