@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: "A topic is required." }, { status: 400 });
   }
 
-  const result = await suggestCover(parsed.data, realBlogDeps(runtime.providers, await blogSiteWithGuidance(), recordAiRun));
+  const result = await suggestCover(parsed.data, realBlogDeps(runtime.providers, await blogSiteWithGuidance(), recordAiRun, runtime.reserve));
   if (!result.ok) return NextResponse.json(result, { status: 502, headers: { "Cache-Control": "no-store" } });
   return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { ModelPrice } from "./catalog";
+import { strictLimitsSchema } from "./strict-limits";
 
 // Usage limits per provider and per model (ticket #142, spec 9). Pure: the usage
 // rows are read by the app and passed in, and the price of a model is given as a
@@ -16,6 +17,8 @@ export const limitsSchema = z
   .object({
     providers: z.record(z.string(), limitSetSchema).optional(),
     models: z.record(z.string(), z.record(z.string(), limitSetSchema)).optional(),
+    /** Strict limits per provider (strict-limits.ts, ticket #152). Sparse: a provider with none is absent. */
+    strict: z.record(z.string(), strictLimitsSchema).optional(),
   })
   .loose();
 

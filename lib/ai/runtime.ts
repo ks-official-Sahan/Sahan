@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 
 import type { AiConfig } from "@sahan-sac/ai-core/config";
+import type { AiReserve } from "@sahan-sac/ai-core/providers";
 import type { TextPurpose } from "@sahan-sac/ai-core/models";
 
 import { repos } from "@/lib/data";
@@ -12,6 +13,7 @@ import { chooseRuntime, parseSaved, type AiRuntime, type SavedConfig, type Saved
 import { usageForLimits } from "./limits-usage";
 import { guardedFetch } from "./credentials/address";
 import { readCredentialedEnv } from "./credentials/server";
+import { configForStrict, strictReserve } from "./strict/reserve";
 
 export type { AiRuntime, RuntimeSource } from "./runtime-core";
 
@@ -61,9 +63,11 @@ export const readSavedConfig = cache(async (): Promise<SavedRead> => {
 export const limitUsage = cache((config: AiConfig) => usageForLimits(config, { read: (from, to) => repos.aiActivity.usageBetween(from, to), now: new Date() }));
 
 /** The runtime for a purpose. Call once per request and keep the result; inside a render, repeated calls share one read. */
-export async function loadAiRuntime(purpose: TextPurpose): Promise<AiRuntime> {
+export async function loadAiRuntime(purpose: TextPurpose): Promise<AiRuntime & { reserve: AiReserve }> {
   const [credentialed, read] = await Promise.all([readCredentialedEnv(), readSavedConfig()]);
   const config = read.kind === "saved" ? read.saved.config : read.kind === "unreadable" ? (lastKnownConfig()?.config ?? null) : null;
   const usage = config ? await limitUsage(config) : null;
-  return chooseRuntime({ purpose, env: credentialed.env, read, lastKnown, fetch: guardedFetch(credentialed.savedOrigins), savedCredentialIds: credentialed.saved, usage });
+  const runtime = chooseRuntime({ purpose, env: credentialed.env, read, lastKnown, fetch: guardedFetch(credentialed.savedOrigins), savedCredentialIds: credentialed.saved, usage });
+  // Strict limits (ticket #152): the engine's reservation port, from the same configuration the chain was resolved with.
+  return { ...runtime, reserve: strictReserve({ config: configForStrict(config), repo: repos.aiStrict, now: () => new Date() }) };
 }

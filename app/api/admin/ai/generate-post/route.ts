@@ -123,7 +123,7 @@ export async function POST(request: NextRequest) {
         // The admin cancelling (or closing the tab) aborts request.signal,
         // which stops the model calls instead of letting them run to the
         // deadline for nobody.
-        const result = await generateBlogPost(input, realBlogDeps(runtime.providers, site, recordAiRun), {
+        const result = await generateBlogPost(input, realBlogDeps(runtime.providers, site, recordAiRun, runtime.reserve), {
           onStatus: (status) => {
             send("provider_status", status);
           },
