@@ -402,7 +402,7 @@ The sidebar group **AI** holds:
 
 | Page | Address | What it does |
 | --- | --- | --- |
-| Overview | `/admin/ai` | Who answers each purpose now and who is tried next. Open provider incidents, limits at 80% or more, and providers waiting for a decision on prompt training. |
+| Overview | `/admin/ai` | Who answers each purpose now and who is tried next. Open provider incidents, limits at 80% or more, providers waiting for a decision on prompt training, and environment variables that no longer have an effect. |
 | Providers | `/admin/ai/providers` | One row per provider: status, switch, paid use and health. A provider's page holds its credential, models and prices, limits, strict limits and live test. Voyage is listed under Search. |
 | Chains | `/admin/ai/chains` | The order of providers and models for Blog and Chat. |
 | Activity | `/admin/ai/activity` | The request log, and usage analytics: usage against limits, cost, time per request and trends. |
@@ -524,8 +524,9 @@ provider's page. The next success closes it. While an incident is open, requests
 still try that provider.
 
 Every 30 minutes the monitors job (it runs every 5 minutes) calls each configured
-provider's free models list or key endpoint. These checks spend no tokens. Each
-network check is capped at 10 seconds.
+provider's free models list or key endpoint. These checks spend no tokens, and
+they refresh the model lists the Chains page offers. Each network check is
+capped at 10 seconds.
 
 Developers are emailed when a purpose has no working provider left, and once more
 when it has one again. Integration health works the same way: three failures in a
