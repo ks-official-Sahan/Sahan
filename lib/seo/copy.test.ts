@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { documentTitle, isIndexableArticle, metaDescription, projectPageTitle, wordCount } from "./copy";
+import { documentTitle, isIndexableArticle, metaDescription, projectPageTitle, roleInSentence, wordCount } from "./copy";
 
 test("document titles keep the name and stay within 60 characters", () => {
   assert.equal(documentTitle("Sahan Sachintha | Full-Stack Software Engineer"), "Sahan Sachintha | Full-Stack Software Engineer");
@@ -15,6 +15,13 @@ test("document titles keep the name and stay within 60 characters", () => {
 test("project titles drop \"case study\" whole instead of cutting it", () => {
   assert.equal(documentTitle(projectPageTitle("Valorem")), "Valorem developer case study | Sahan Sachintha");
   assert.equal(documentTitle(projectPageTitle("Valorem Property Finder")), "Valorem Property Finder developer | Sahan Sachintha");
+  assert.equal(documentTitle(projectPageTitle("Valorem", true)), "Valorem website developer | Sahan Sachintha");
+  assert.equal(documentTitle(projectPageTitle("Distress Properties in Dubai", true)), "Distress Properties in Dubai developer | Sahan Sachintha");
+});
+
+test("roles read as a phrase inside a sentence", () => {
+  assert.equal(roleInSentence("Freelance Full-Stack Developer (free service)"), "a freelance full-stack developer");
+  assert.equal(roleInSentence("Intern Software Engineer"), "an intern software engineer");
 });
 
 test("descriptions finish a sentence instead of a hard cut, and short lines name the author", () => {

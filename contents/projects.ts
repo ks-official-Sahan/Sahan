@@ -594,7 +594,7 @@ const newProjects: Project[] = [
   },
   {
     slug: "ppa-rcc",
-    title: "PPA: Rajapaksha Central College",
+    title: "PPA RCC",
     tagline: "Past pupils' association website, built as a free service",
     description:
       "The website of the Past Pupils' Association of Rajapaksha Central College, Weeraketiya, built and hosted free of charge: a welcome gate, a home page with a turning 3D medallion, the college's heritage timeline from 1935, a photo hall, proud moments, its four houses, membership and a Join the PPA form, with light and dark themes.",
@@ -663,6 +663,13 @@ export function resolveLinks(project: Pick<Project, "links" | "linkHealth">): Re
 export const primaryLink = (project: Project) => resolveLinks(project).find((link) => !link.down);
 
 const PREVIEWABLE = new Set(["website", "webapp", "demo", "mirror"]);
+/** A site he built for a client, and nothing else: its page is titled "<Project> website". */
+export const isWebsiteOnly = (project: Pick<Project, "category" | "platforms" | "links">) =>
+  project.category !== "product" &&
+  project.platforms?.length === 1 &&
+  project.platforms[0] === "web" &&
+  (project.links ?? []).some((link) => link.kind === "website");
+
 // The first working site link whose headers allow an iframe here, for the live preview.
 // None when the Work has its live preview switched off.
 export const previewLink = (project: Pick<Project, "links" | "linkHealth" | "livePreview">) =>

@@ -15,6 +15,7 @@ Summary = PR branch name (text after the last `/`), not a reviewed description. 
 
 | Date | Merge hash | PR | Summary (branch) |
 | --- | --- | --- | --- |
+| 2026-12-22 | (uncommitted) | feat(seo): client websites titled "<Project> website developer" with the builder in the first paragraph; legal name, degree and profile links corrected; contrast of small labels on About and works |
 | 2026-12-21 | (uncommitted) | feat(seo): visible aliases in footer, LinkedIn and npm links, home title with Sahan Sac, Tangalle in description and location, dead .com dropped from sameAs, two more developer pages |
 | 2026-12-21 | 0047d14 | feat(site): feedback section on home, works and about with a write invite when none are Featured; feedback page links to works, about and the closing contact section |
 | 2026-12-21 | bb0369f | feat(site): portrait viewer (`components/site/PortraitViewer.tsx`): native dialog, two-sided CSS 3D card, opened by the hero and nav portraits; `sahan-mark.webp` recut at 192 px and used in the nav |

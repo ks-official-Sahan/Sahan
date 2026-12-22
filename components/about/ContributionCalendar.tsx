@@ -86,7 +86,7 @@ export default function ContributionCalendar({ calendar, label }: { calendar: Sh
           }}
         >
           {calendar.months.map((month) => (
-            <text key={`${month.label}-${month.week}`} x={month.week * STEP} y={10} className="fill-current text-[10px] opacity-60">
+            <text key={`${month.label}-${month.week}`} x={month.week * STEP} y={10} className="fill-current text-[10px] opacity-70">
               {month.label}
             </text>
           ))}
@@ -124,13 +124,13 @@ export default function ContributionCalendar({ calendar, label }: { calendar: Sh
           {active && activeCount !== null ? (
             <>
               <strong className="font-semibold">{contributions(activeCount)}</strong>
-              <span className="opacity-60"> on {fmtDate(calendarDate(calendar, active.week, active.weekday))}</span>
+              <span className="opacity-70"> on {fmtDate(calendarDate(calendar, active.week, active.weekday))}</span>
             </>
           ) : (
-            <span className="opacity-60">Point at a day, or focus the calendar and use the arrow keys, to see its count.</span>
+            <span className="opacity-70">Point at a day, or focus the calendar and use the arrow keys, to see its count.</span>
           )}
         </span>
-        <span className="flex items-center gap-1.5 opacity-60" aria-hidden="true">
+        <span className="flex items-center gap-1.5 opacity-70" aria-hidden="true">
           Less
           {FILL.map((fill) => (
             <svg key={fill} width={CELL} height={CELL} className="block">

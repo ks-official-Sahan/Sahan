@@ -65,6 +65,62 @@ All 10 answer 200, are indexable, link to sahansachintha.vercel.app and `/cv`, a
 
 Pushed to the nine client repos on 2026-12-22: (distresspropertiesindubai.com and valoremrealestate.ae still need a release on their own host) titles name the client ("<Client> website developer: Sahan Sachintha"), a "Read the case study" link to the matching `/works/<slug>`, and the three old hosts out of `sameAs`.
 
+## Fourth pass (2026-12-22)
+
+Changed on the site (not committed yet):
+
+- Client websites get the title "<Project> website developer", the H1 "<Project> website" and a first paragraph that says who built it (`isWebsiteOnly`, `projectPageTitle`, `roleInSentence`). Apps and products keep "<Project> developer case study". Titles that would pass 60 characters fall back to "<Project> developer".
+- CreativeWork `sameAs` uses the project's own site link, so sites that block iframes (QuestSide) have it too.
+- `contents/projects.ts`: "PPA: Rajapaksha Central College" is now "PPA RCC". The live title comes from the database, so it also has to be changed in the admin panel.
+- Legal name is "Subasin Arachchige Sahan Sachintha" (owner, 2026-12-22). "Subasinghe" is the everyday spelling and stays in the footer. Degree: BEng (Hons) in Software Engineering, IIC University of Cambodia.
+- About: visible profile links and a line that tells this Sahan Sachintha apart.
+- `Identity.profiles`: one YouTube URL. The two listed were the same channel.
+
+Client developer pages, re-measured 2026-12-22. All answer 200, are indexable, link to this site, and use the right photo and Person `@id`. Still open:
+
+| Page | Problem | Fix |
+|---|---|---|
+| d.valoremrealestate.ae, valorem-ae.vercel.app | canonical is `valorem.ae/developer`, which redirects to the valoremrealestate.ae home page. The origin is pinned in code, so an environment variable does not change it | `ValoremAdminPanel/app/(public)/developer/page.tsx`: set the page URL to `https://d.valoremrealestate.ae/developer`, deploy |
+| valoremrealestate.ae | old build live: old title, no link to `/works/valorem-real-estate`, sahansac.vercel.app in `sameAs`. The new build is already on valoremrealestate.vercel.app | release current `main` on Hostinger |
+| distresspropertiesindubai.com | old build live, no works link, canonical points to valoremrealestate.ae | release current `main` with `NEXT_PUBLIC_BASE_URL=https://distresspropertiesindubai.com` set before the build |
+| ppa-rcc.vercel.app | canonical is ppa-web.vercel.app | Vercel: `NEXT_PUBLIC_SITE_URL=https://ppa-rcc.vercel.app`, redeploy |
+
+QuestSide, valoremrealestate.ae and Valorem Property Finder publish the same 64 listing URLs, so they compete with each other in search.
+
+## Tracking: recheck monthly
+
+Signed out, English, one check each. "Not in top 10" means not on the first page. Copy the table under a new date each month; do not overwrite it.
+
+### 2026-12-22
+
+| Search | Google (signed out) | Google AI | Gemini | ChatGPT |
+|---|---|---|---|---|
+| Sahan Sachintha | about 7th (home), 9th (CV) | not checked | not checked | not checked |
+| Sahan Sac | 2nd (listed as sahansac.vercel.app); npm mirror 4th | not checked | not checked | not checked |
+| Sahan Subasinghe | not in top 10 | not checked | not checked | not checked |
+| Sahan Sachintha Subasinghe | not in top 10 | not checked | not checked | not checked |
+| Sahan Sachintha Subasinghe Arachchi | not in top 10 | not checked | not checked | not checked |
+| valorem real estate website developer | not in top 10 | not checked | not checked | not checked |
+| lake view tangalle developer | not in top 10 (booking sites); it ranked in the owner's own signed-in results | not checked | not checked | not checked |
+| green roamer developer | 7th (`/works/green-roamer`) | not checked | not checked | not checked |
+| ppa rcc website developer | not in top 10 | not checked | not checked | not checked |
+| evision it website developer | not in top 10 | not checked | not checked | not checked |
+| quest side developer | not in top 10 (SideQuest VR) | not checked | not checked | not checked |
+| who is Sahan Sachintha software engineer Tangalle | not checked | AI Mode: one person, Tangalle, Datalake Creative. Wrong degree (BSc, Birmingham City University). Sources: LinkedIn and Facebook, not this site. Mentions "a separate freelance LinkedIn profile listed in Tangalle" | not checked | not checked |
+
+Bing, "Sahan Sachintha": 5th sahans.vercel.app, 6th and 9th sahansac.vercel.app. Bing has not followed the redirects to the main host yet.
+
+### Baseline 2026-12-21 (owner's own results, possibly personalised)
+
+| Search | Google | AI answers |
+|---|---|---|
+| Sahan Sachintha | about 7th | AI Mode splits one person into two (Tangalle, Matara). ChatGPT: wrong photo, cites d.valoremrealestate.ae. Gemini cites sahansac.vercel.app |
+| Sahan Sac | site not found | AI Overview correct; AI Mode also suggests Turkish cookware |
+| Sahan Subasinghe | nothing | not recorded |
+| Sahan Sachintha Subasinghe | only Facebook and Instagram | not recorded |
+| Sahan Sachintha Subasinghe Arachchi | nothing | says no such person |
+| lake view tangalle developer | ranks | not recorded |
+
 ## Off-site work (owner, in priority order)
 
 These move rankings and AI answers more than any further on-page change. Each one is a link or fact that points at the same person.
@@ -74,8 +130,8 @@ These move rankings and AI answers more than any further on-page change. Each on
 3. **Same location everywhere.** LinkedIn, GitHub, npm, Facebook, Instagram, Skool, RocketReach: set "Tangalle, Southern Province, Sri Lanka". Today some say Matara and some Tangalle, and AI Mode splits the person into two profiles because of it.
 4. **Same photo everywhere.** Use one headshot on LinkedIn, GitHub, X, npm (Gravatar), Facebook, Instagram, and the client developer pages. ChatGPT shows a wrong image because the photos differ.
 5. **Website field on every profile** set to `https://sahansachintha.vercel.app`: LinkedIn (Contact info and Featured), GitHub profile and README, npm (each `@sahan-sac/*` package.json `homepage` and `author.url`), X, Instagram, TikTok, YouTube (both channels: About, links), Facebook, Skool.
-6. **LinkedIn education.** ChatGPT reads Birmingham City University from LinkedIn; the CV says IIC University (via Java Institute). Make LinkedIn match the CV (or fix the CV), so sources agree.
-7. **Merge the two Skool profiles and the two YouTube channels** if both are yours and one is unused; otherwise link each to the other.
+6. **LinkedIn education.** AI Mode still reads "BSc (Hons), Birmingham City University" from LinkedIn. Make the degree "BEng (Hons) in Software Engineering, IIC University of Cambodia". List the UK diplomas as separate entries.
+7. **One LinkedIn profile, one Skool profile.** Google shows a second LinkedIn profile in Tangalle. If it is yours, close it or merge it. (The two YouTube links were the same channel.)
 8. **Names on profiles.** Use "Sahan Sachintha (Sahan Sac)" or put "Sahan Sachintha Subasinghe" in the headline or bio of LinkedIn and GitHub, so "Sahan Subasinghe" and "Sahan Sac" queries meet a profile that names both.
 9. **Wikidata item** for "Sahan Sachintha" (software engineer, Sri Lanka) with aliases, GitHub, npm, LinkedIn and website. Google's knowledge graph and every AI assistant read Wikidata. Only once you have at least 2 to 3 independent references (an interview, a client case study, a conference talk); without them it gets deleted.
 10. **Bing Webmaster Tools:** submit `https://sahansachintha.vercel.app/sitemap.xml`, and use IndexNow (key file already at `/a7a3dd81658743b4aaf65b1b17f6dd54.txt`) after each publish. ChatGPT and Copilot search run on Bing's index.
@@ -85,12 +141,11 @@ These move rankings and AI answers more than any further on-page change. Each on
 
 Pick posts that answer what clients search, written from your own projects (experience is what makes them rank and get cited):
 
-- How much does a real estate website cost in Dubai (from Valorem, QuestSide, Distress Properties)
-- How long does it take to build a web app (with your real timelines)
-- Website vs web app: which does a small business need
-- How to hire a web developer as a non-technical owner: questions to ask
-- Building a villa booking website that sells the stay (Lake View, Serene Hiriketiya)
-- Remote software engineer from Sri Lanka working for a UK team: how it works
+1. What drives the cost of a real estate website in Dubai. Drafted: `docs/drafts/real-estate-website-cost-dubai.md`. Needs the owner's prices.
+2. How to hire a web developer as a non-technical owner. Overlaps in part with the live "vibe coding" post, so link to it and do not repeat the security part.
+3. Website or web app: which one does a small business need.
+4. A villa website that wins direct bookings (Lake View Villa, Serene Villa Hiriketiya).
+5. How long a web app takes to build. Needs the owner's real timelines.
 
 Each post: a direct answer in the first 2 sentences, a short FAQ at the end, and links to the matching works page. Short notes under 300 words stay noindex by design.
 

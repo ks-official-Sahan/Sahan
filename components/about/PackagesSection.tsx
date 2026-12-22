@@ -44,7 +44,7 @@ export default function PackagesSection({ data, content }: { data: PackagesShowc
                 <Icon name="arrow-up-right" className="size-4 shrink-0 opacity-50 transition-[opacity,transform] duration-200 ease-out group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none" />
               </span>
               {pkg.description && <span className="line-clamp-3 text-sm leading-snug opacity-70">{pkg.description}</span>}
-              <span className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs tabular-nums opacity-60">
+              <span className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs tabular-nums opacity-70">
                 <span>v{pkg.version}</span>
                 <span>
                   {num(pkg.weeklyDownloads)} {content.downloadsLabel}
@@ -57,7 +57,7 @@ export default function PackagesSection({ data, content }: { data: PackagesShowc
         ))}
       </ul>
 
-      <p className="mt-10 text-xs opacity-60">
+      <p className="mt-10 text-xs opacity-70">
         {content.updatedLabel} <time dateTime={data.generatedAt}>{dateFmt.format(new Date(data.generatedAt))}</time>
       </p>
     </HomeSection>

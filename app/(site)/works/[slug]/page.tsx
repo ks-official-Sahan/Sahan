@@ -7,11 +7,11 @@ import CoastScene from "@/components/works/CoastScene";
 import LivePreview from "@/components/works/LivePreview";
 import ProjectLinks from "@/components/works/ProjectLinks";
 import ProjectPreview, { platformLabels, StatusBadge } from "@/components/works/ProjectPreview";
-import { Projects, previewLink, teamOf } from "@/contents/projects";
+import { Projects, isWebsiteOnly, previewLink, resolveLinks, teamOf } from "@/contents/projects";
 import { Site, SiteMetadata } from "@/config/site";
 import { getProjects } from "@/lib/collections";
 import { pageMetadata } from "@/lib/metadata";
-import { isIndexableProject, projectPageTitle } from "@/lib/seo/copy";
+import { isIndexableProject, projectPageTitle, roleInSentence } from "@/lib/seo/copy";
 import { jsonLdHtml } from "@/lib/seo/json-ld";
 import { siteUrl } from "@/lib/site-url";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,7 @@ export async function generateMetadata({
   if (!project) return {};
   const metadata = pageMetadata(`/works/${project.slug}`, {
     // "<Project> developer" is how clients and their visitors search for who built a site.
-    title: projectPageTitle(project.title),
+    title: projectPageTitle(project.title, isWebsiteOnly(project)),
     description: project.description,
   });
   if (isIndexableProject(project.status)) return metadata;
@@ -57,7 +57,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   const live = previewLink(project);
   const employer = project.organization ? teamOf(project) : "";
   const building = project.status === "upcoming" || project.status === "unpublished";
-  const roleLine = employer ? `${project.role} at ${employer}` : project.role;
+  const role = roleInSentence(project.role);
+  const roleLine = employer ? `${role} at ${employer}` : role;
+  const name = isWebsiteOnly(project) ? `${project.title} website` : project.title;
+  // The client's own site: the page that this one is about, even when it cannot be shown in a frame.
+  const site = resolveLinks(project).find((link) => !link.down && (link.kind === "website" || link.kind === "webapp"));
   const jsonLd = [
     {
       "@context": "https://schema.org",
@@ -70,7 +74,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
       inLanguage: "en",
       keywords: project.tech?.length ? project.tech.join(", ") : undefined,
       image: project.image ? `${origin}${project.image.src}` : undefined,
-      sameAs: live?.url,
+      sameAs: site?.url,
       author: {
         "@type": "Person",
         "@id": SiteMetadata.personId,
@@ -118,9 +122,12 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
           </span>
         </div>
         <h1 className="mt-4 text-balance text-[length:clamp(2.25rem,1.6rem+2.6vw,3.5rem)] font-semibold leading-[1.05] tracking-[-0.035em]">
-          {project.title}
+          {name}
         </h1>
-        <p className="mt-4 text-pretty text-lg opacity-80 s640:text-xl">{project.tagline}</p>
+        {/* Says who built it before anything else: this page answers "<project> website developer". */}
+        <p className="mt-4 text-pretty text-lg opacity-80 s640:text-xl">
+          {project.tagline}. {SiteMetadata.legalName} {building ? "is building" : "built"} {isWebsiteOnly(project) ? `the ${name}` : name} in {project.year} as {roleLine}.
+        </p>
         <ProjectLinks project={project} className="mt-8" />
       </header>
 
@@ -135,23 +142,20 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
         <div className="max-w-[65ch]">
           <h2 className="sr-only">About the project</h2>
           <p className="text-pretty text-lg leading-relaxed">{project.description}</p>
-          <p className="mt-5 leading-relaxed opacity-80">
-            {SiteMetadata.legalName} {building ? "is building" : "built"} {project.title} in {project.year} as {roleLine}.
-          </p>
         </div>
 
         <aside aria-label="Project facts" className="s768:border-l s768:border-bBORDERFADE s768:pl-8">
           <dl className="grid gap-5">
             {facts.map(([term, value]) => (
               <div key={term}>
-                <dt className="text-xs font-semibold uppercase tracking-wide opacity-60">{term}</dt>
+                <dt className="text-xs font-semibold uppercase tracking-wide opacity-70">{term}</dt>
                 <dd className="mt-1 text-[15px]">{value}</dd>
               </div>
             ))}
           </dl>
           {project.tech && project.tech.length > 0 && (
             <div className="mt-6">
-              <h2 className="text-xs font-semibold uppercase tracking-wide opacity-60">Stack</h2>
+              <h2 className="text-xs font-semibold uppercase tracking-wide opacity-70">Stack</h2>
               <ul className="mt-2 flex flex-wrap gap-2">
                 {project.tech.map((name) => (
                   <li key={name} className="rounded-full border border-bBORDERFADE bg-bCHIP px-3 py-1 text-sm">

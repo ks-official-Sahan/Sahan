@@ -50,9 +50,9 @@ export const Identity = {
   givenName: "Sahan",
   additionalName: "Sachintha",
   familyName: "Subasinghe Arachchi",
-  fullLegalName: "Subasinghe Arachchige Sahan Sachintha",
-  /** The same name in its other spelling; both are in use. */
-  fullNameVariant: "Subasin Arachchige Sahan Sachintha",
+  fullLegalName: "Subasin Arachchige Sahan Sachintha",
+  /** The spelling he uses day to day ("Sahan Subasinghe"), and the one people search for. */
+  fullNameVariant: "Subasinghe Arachchige Sahan Sachintha",
   aliases: [
     "Sahan Sac",
     "Sahan Subasinghe",
@@ -70,7 +70,9 @@ export const Identity = {
     "sahan-sac",
   ],
   /** The names shown in visible page text (footer), so name searches match words on the page, not only JSON-LD. */
-  knownAs: ["Sahan Sac", "Sahan Subasinghe", "King Sahan"],
+  knownAs: ["Sahan Sac", "Sahan Subasinghe", "Sahan Sub",],
+  gamingName: "King Sahan",
+  githubName: "ks-official-Sahan",
   /** One home town everywhere. Matara is the nearest city, so profiles listing Matara are the same person. */
   locality: "Tangalle",
   region: "Southern Province",
@@ -78,7 +80,7 @@ export const Identity = {
   nearby: "Matara",
   locationLine: "Tangalle (near Matara), Southern Province, Sri Lanka; also works from Colombo",
   /** One source for the CV, About, llms.txt and the Person JSON-LD. */
-  education: { degree: "BEng (Hons) Software Engineering", name: "IIC University", via: "Java Institute" },
+  education: { degree: "BEng (Hons) in Software Engineering", name: "IIC University of Cambodia", via: "Java Institute" },
   /** Profiles that are the owner's own account: schema.org sameAs. */
   profiles: [
     "https://github.com/ks-official-sahan",
@@ -89,7 +91,6 @@ export const Identity = {
     "https://www.facebook.com/sahan.sachintha.52",
     "https://www.instagram.com/sahan.subasinghe",
     "https://www.youtube.com/@Sahan.Motion",
-    "https://www.youtube.com/channel/UCIw1SBswhS65lMz0a6eM95A",
     "https://www.tiktok.com/@sahan.sn",
     "https://www.skool.com/@sahan-sachintha-3378",
     "https://www.skool.com/@sahan-sachintha-5401",

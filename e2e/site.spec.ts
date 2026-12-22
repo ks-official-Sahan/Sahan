@@ -304,6 +304,9 @@ test("Lake View Villa project page shows its live coastal scene; other projects 
 
 test("project page: links are real buttons, facts sit beside the story, next project is one click away", async ({ page }) => {
   await page.goto("/works/questside");
+  await expect(page).toHaveTitle("QuestSide Real Estate website developer | Sahan Sachintha");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("QuestSide Real Estate website");
+  await expect(page.getByText(/Sahan Sachintha built the QuestSide Real Estate website in 2024/)).toBeVisible();
   const links = page.getByRole("list", { name: "Links" });
   const main = links.getByRole("link", { name: /Website.*opens in a new tab/ });
   await expect(main).toHaveAttribute("href", "https://questside.ae");

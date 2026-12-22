@@ -23,7 +23,7 @@ const external = { target: "_blank", rel: "noopener noreferrer" } as const;
 const Stat = ({ value, label }: { value: string; label: string }) => (
   <div className="flex flex-col gap-1">
     <dd className="text-[length:clamp(1.5rem,2.6vw,2rem)] font-semibold leading-none tabular-nums tracking-[-0.02em]">{value}</dd>
-    <dt className="order-first text-xs uppercase tracking-[0.12em] opacity-60">{label}</dt>
+    <dt className="order-first text-xs uppercase tracking-[0.12em] opacity-70">{label}</dt>
   </div>
 );
 
@@ -66,7 +66,7 @@ export default function GitHubSection({ data, content }: { data: GitHubShowcase;
       <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-8">
         {data.repos.length > 0 && (
           <div>
-            <h3 className="text-xs uppercase tracking-[0.12em] opacity-60">{content.reposTitle}</h3>
+            <h3 className="text-xs uppercase tracking-[0.12em] opacity-70">{content.reposTitle}</h3>
             <ul className="mt-4 grid grid-cols-1 gap-3 s640:grid-cols-2">
               {data.repos.map((repo) => (
                 <li key={repo.url}>
@@ -80,7 +80,7 @@ export default function GitHubSection({ data, content }: { data: GitHubShowcase;
                       <Icon name="arrow-up-right" className="size-4 shrink-0 opacity-50 transition-[opacity,transform] duration-200 ease-out group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none" />
                     </span>
                     {repo.description && <span className="line-clamp-2 text-sm leading-snug opacity-70">{repo.description}</span>}
-                    <span className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs tabular-nums opacity-60">
+                    <span className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs tabular-nums opacity-70">
                       {repo.language && <span>{repo.language}</span>}
                       {repo.stars > 0 && <span aria-label={`${repo.stars} stars`}>★ {num(repo.stars)}</span>}
                       <span>{fmtDate(repo.pushedAt, true)}</span>
@@ -96,7 +96,7 @@ export default function GitHubSection({ data, content }: { data: GitHubShowcase;
         <div className="flex flex-col gap-3 lg:mt-8">
           {data.languages.length > 0 && (
             <div className="surface rounded-2xl bg-bCARD p-6">
-              <h3 className="text-xs uppercase tracking-[0.12em] opacity-60">{content.languagesTitle}</h3>
+              <h3 className="text-xs uppercase tracking-[0.12em] opacity-70">{content.languagesTitle}</h3>
               <div className="mt-4 flex h-2 overflow-hidden rounded-full" aria-hidden="true">
                 {data.languages.map((language, index) => (
                   <span key={language.name} className="h-full bg-bICON" style={{ width: `${(language.repos / languageTotal) * 100}%`, opacity: 1 - index * 0.17 }} />
@@ -107,7 +107,7 @@ export default function GitHubSection({ data, content }: { data: GitHubShowcase;
                   <li key={language.name} className="flex items-center gap-2">
                     <span className="size-2 rounded-full bg-bICON" style={{ opacity: 1 - index * 0.17 }} aria-hidden="true" />
                     <span className="font-medium">{language.name}</span>
-                    <span className="ml-auto tabular-nums opacity-60">
+                    <span className="ml-auto tabular-nums opacity-70">
                       {Math.round((language.repos / languageTotal) * 100)}%
                     </span>
                   </li>
@@ -118,7 +118,7 @@ export default function GitHubSection({ data, content }: { data: GitHubShowcase;
 
           {data.activity.length > 0 && (
             <div className="surface rounded-2xl bg-bCARD p-6">
-              <h3 className="text-xs uppercase tracking-[0.12em] opacity-60">{content.activityTitle}</h3>
+              <h3 className="text-xs uppercase tracking-[0.12em] opacity-70">{content.activityTitle}</h3>
               <ol className="mt-4 flex flex-col gap-3 border-l border-bBORDERFADE pl-4 text-sm">
                 {data.activity.map((item) => (
                   <li key={item.key} className="relative leading-snug">
@@ -127,8 +127,8 @@ export default function GitHubSection({ data, content }: { data: GitHubShowcase;
                     <a href={item.url} {...external} className="font-medium underline-offset-4 hover:underline">
                       {item.repo.split("/")[1]}
                     </a>
-                    {item.count > 1 && <span className="opacity-60"> ×{item.count}</span>}
-                    <time dateTime={item.date} className="block text-xs tabular-nums opacity-60">
+                    {item.count > 1 && <span className="opacity-70"> ×{item.count}</span>}
+                    <time dateTime={item.date} className="block text-xs tabular-nums opacity-70">
                       {fmtDate(item.date)}
                     </time>
                   </li>
@@ -139,7 +139,7 @@ export default function GitHubSection({ data, content }: { data: GitHubShowcase;
         </div>
       </div>
 
-      <p className="mt-10 text-xs opacity-60">
+      <p className="mt-10 text-xs opacity-70">
         {content.updatedLabel} <time dateTime={data.generatedAt}>{fmtDate(data.generatedAt)}</time>
       </p>
     </HomeSection>

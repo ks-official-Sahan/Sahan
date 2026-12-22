@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 
-import { primaryLink, Projects, resolveLinks } from "@/contents/projects";
+import { isWebsiteOnly, primaryLink, Projects, resolveLinks } from "@/contents/projects";
 
 const links = [
   { kind: "website" as const, url: "https://main.test" },
@@ -59,4 +59,10 @@ test("previewLink: first working site link that allows embedding; never a store 
   const open = { "https://main.test": { up: true, checkedAt: at, embed: true } };
   assert.equal(previewLink({ links, linkHealth: open })?.url, "https://main.test", "absent switch means on");
   assert.equal(previewLink({ links, linkHealth: open, livePreview: false }), undefined, "switched off means no preview");
+});
+
+test("isWebsiteOnly: client sites yes; apps, products and demos no", () => {
+  const slugs = new Set(Projects.filter(isWebsiteOnly).map((project) => project.slug));
+  for (const slug of ["valorem", "lakeview-villa-tangalle", "green-roamer", "ppa-rcc", "evision-it", "questside"]) assert.ok(slugs.has(slug), slug);
+  for (const slug of ["wizzie-words", "encyclos", "d-bone", "weeraman-finance"]) assert.ok(!slugs.has(slug), slug);
 });

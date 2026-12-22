@@ -23,7 +23,9 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 - Off-site to-do list and Search Console findings: `docs/seo-visibility-plan.md`.
 - Second pass (2026-12-21): footer shows `Identity.knownAs` and the full legal name as visible text on every page; LinkedIn and npm in footer "Elsewhere"; home title "Sahan Sachintha (Sahan Sac) | ..."; description and `Site.location` name Tangalle; dead `.com` domains removed from `sameAs`; d.valoremrealestate.ae and valorem-ae.vercel.app added to `developerPages`.
 - Live on 2026-12-22: canonicals, robots.txt, sitemap and `/humans.txt` on sahansachintha.vercel.app; the other vercel.app hosts redirect to it (308).
-- Third pass (2026-12-22): "Who is Sahan Sachintha?" section on About (`AboutFacts.tsx`), whole works titles (`projectPageTitle`), own hosts out of `sameAs`, one source for the degree. Fixes still needed on the client sites are in the plan doc, "Third pass".
+- Third pass (2026-12-22): "Who is Sahan Sachintha?" section on About (`AboutFacts.tsx`), whole works titles (`projectPageTitle`), own hosts out of `sameAs`, one source for the degree. The current list of client site fixes is in the plan doc, "Fourth pass".
+- Fourth pass (2026-12-22, uncommitted): client website pages are titled "<Project> website developer" with who built it in the first paragraph; legal name spelling is Subasin (Subasinghe is the everyday spelling); degree is from IIC University of Cambodia; `opacity-60` labels on About and works pages raised to 70 for contrast. Monthly tracking table is in the plan doc. Blog draft: `docs/drafts/real-estate-website-cost-dubai.md` (needs prices, not published).
+- Open for the owner: rename the PPA work to "PPA RCC" in the admin panel; unpublish the Property Finder webhook post (client runbook).
 
 ## Branch and production state (as of 2026-12-21)
 

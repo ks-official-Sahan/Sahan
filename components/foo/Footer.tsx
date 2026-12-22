@@ -59,7 +59,7 @@ const Footer = () => (
               <span className="text-sm text-secondaryT">{Site.myRole}</span>
               {/* Visible on every page so name searches ("Sahan Sac", "Sahan Subasinghe") match page text, not only JSON-LD. */}
               <span className="text-xs text-secondaryT">
-                Also known as {Identity.knownAs.join(", ")} · {Identity.fullLegalName}
+                Also known as {Identity.knownAs.join(", ")}  <span className="sr-only">{Identity.gamingName} & {Identity.githubName}</span> · {Identity.fullNameVariant}
               </span>
             </p>
           </div>

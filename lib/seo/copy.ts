@@ -47,10 +47,16 @@ export function documentTitle(pageTitle: string, brand = BRAND): string {
   return `${trimWords(clean, TITLE_MAX - suffix.length)}${suffix}`;
 }
 
-/** "<Project> developer case study", or "<Project> developer" when the long form would be cut mid-phrase. */
-export function projectPageTitle(project: string): string {
-  const long = `${project} developer case study`;
+/** The first of these that fits whole: "<Project> website developer" (what people search for a client site), "<Project> developer case study", "<Project> developer". */
+export function projectPageTitle(project: string, website = false): string {
+  const long = website ? `${project} website developer` : `${project} developer case study`;
   return `${long} | ${BRAND}`.length <= TITLE_MAX ? long : `${project} developer`;
+}
+
+/** "a freelance full-stack developer", from a role written as a job title. Bracketed notes stay in the facts list. */
+export function roleInSentence(role: string): string {
+  const lower = role.replace(/\s*\([^)]*\)/g, "").toLowerCase();
+  return `${/^[aeiou]/.test(lower) ? "an" : "a"} ${lower}`;
 }
 
 const AVAILABILITY = /not in the stores|not published|unpublished|upcoming|offline|no public|ask me for a preview/i;
