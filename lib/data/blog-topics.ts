@@ -39,6 +39,10 @@ export interface BlogTopicRepo {
   count(): Promise<number>;
   /** The topic the daily schedule takes next; never a failed one. */
   firstWaiting(): Promise<BlogTopicRow | null>;
+  /** The topic the daily schedule started last, whatever its state; null when it is gone. */
+  lastScheduled(): Promise<BlogTopicRow | null>;
+  /** Takes the one start of a UTC day. False when the day is taken. Inside withTx, with `start`. */
+  claimDay(day: Date, topicId: string): Promise<boolean>;
   /** Adds it at the end of the queue. */
   create(input: TopicInput & { createdById: string | null }): Promise<BlogTopicRow>;
   /** Only while waiting or failed; false when it is being written, finished or gone. */

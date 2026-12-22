@@ -12,6 +12,7 @@ import { listSources } from "@/lib/blog/sources/core";
 import { realSourceDeps } from "@/lib/blog/sources/readers";
 import { topicViews } from "@/lib/blog/topics/view";
 import { repos } from "@/lib/data";
+import { getSetting } from "@/lib/settings/service";
 
 import TopicsSkeleton from "./skeleton";
 
@@ -21,14 +22,14 @@ async function TopicsContent() {
   const user = await requirePermission("generateAI");
   if (!hasPermission(user, "editBlog")) notFound();
 
-  const [topics, runtime] = await Promise.all([repos.blogTopics.list(), loadAiRuntime("blog")]);
+  const [topics, runtime, { length, tone }] = await Promise.all([repos.blogTopics.list(), loadAiRuntime("blog"), getSetting("blog.queue")]);
   // Only for the names of sources already attached; the picker loads its own list.
   const options = topics.some((topic) => topic.sources.length) ? (await listSources(user, realSourceDeps())).options : [];
 
   return (
     <div className="space-y-8">
       <PageHeader title="Topics" description="Subjects waiting to be written, in order. A topic becomes a draft for you to review: nothing here publishes a post." />
-      <TopicsPanel topics={topicViews(topics, options)} available={blogAvailable(runtime)} />
+      <TopicsPanel topics={topicViews(topics, options)} available={blogAvailable(runtime)} defaults={{ length, tone }} />
     </div>
   );
 }

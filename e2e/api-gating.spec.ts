@@ -7,7 +7,7 @@ import { E2E_POSTS } from "./data";
 // never called with the real secret: they have external side effects.
 
 const CONTENT_LISTS = ["posts", "projects", "services", "skills", "experience"] as const;
-const CRON_PURE_DB = ["audit-prune", "blog-publish", "session-cleanup"] as const;
+const CRON_PURE_DB = ["audit-prune", "blog-publish", "blog-topics", "session-cleanup"] as const;
 const CRON_ALL = [...CRON_PURE_DB, "backup", "link-health", "monitors", "sign-in-links"] as const;
 const WEBHOOKS = ["resend", "brevo"] as const;
 const ADMIN_GET = ["ai/sources", "blog", "chatbot/sessions", "email/diagnostics", "export/audit", "export/leads", "media", "uploads/sign"] as const;

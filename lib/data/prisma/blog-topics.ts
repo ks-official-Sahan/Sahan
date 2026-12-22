@@ -96,6 +96,16 @@ export function blogTopicRepo(client: DbClient): BlogTopicRepo {
       const { count } = await client.blogTopic.deleteMany({ where: { id } });
       return count === 1;
     },
+    async lastScheduled() {
+      const last = await client.blogTopicStart.findFirst({ orderBy: { day: "desc" } });
+      const row = last && (await client.blogTopic.findUnique({ where: { id: last.topicId }, include: WITH_PROGRESS }));
+      return row ? toRow(row) : null;
+    },
+    async claimDay(day, topicId) {
+      // skipDuplicates, not a caught violation: Postgres would abort the transaction.
+      const { count } = await client.blogTopicStart.createMany({ data: [{ day, topicId }], skipDuplicates: true });
+      return count === 1;
+    },
     async start(id, from, now) {
       const { count } = await client.blogTopic.updateMany({
         where: { id, state: { in: [...from] } },

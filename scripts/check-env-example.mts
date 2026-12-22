@@ -37,7 +37,7 @@ const OUTSIDE_SCHEMA = new Set([
   "NODE_ENV",
   "MIGRATE_ON_BUILD",
 ]);
-// QSTASH_* are read only by scripts/qstash-schedules.mjs at build time.
+// QSTASH_* are read by scripts/qstash-schedules.mjs at build time and by lib/blog/topics/qstash.ts.
 const OUTSIDE_SCHEMA_PATTERN = /^(BACKUP_|MEDIA_ACCOUNT_\d+_|NEON_|QSTASH_)/;
 
 function namesFromEnvTs(): Set<string> {

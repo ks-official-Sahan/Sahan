@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { MAX_STEPS, STEP_RETRIES } from "@/lib/blog/topics/schedule";
 import { DEFAULT_SITE_URLS } from "@/lib/site/active-url";
 
 import { candidateOrigins, DAILY_MESSAGE_CAP, dailyMessages, decide, DEFAULT_ORIGINS, pickOrigin, SCHEDULES, stale, sync } from "../../scripts/qstash-schedules.mjs";
@@ -56,6 +57,8 @@ test("the schedules stay under the daily message cap, retries included", () => {
   assert.equal(dailyMessages([{ cron: "*/5 * * * *", retries: 0 }]), 288);
   assert.equal(dailyMessages([{ cron: "0 2,14 * * *", retries: 2 }]), 6);
   assert.throws(() => dailyMessages([{ cron: "0 2 * * 1", retries: 0 }]));
-  assert.equal(dailyMessages(SCHEDULES), 308);
-  assert.ok(dailyMessages(SCHEDULES) <= DAILY_MESSAGE_CAP);
+  assert.equal(SCHEDULES.length, 9);
+  assert.equal(dailyMessages(SCHEDULES), 311);
+  // A scheduled topic sends its own step messages on top (lib/blog/topics/schedule.ts).
+  assert.ok(dailyMessages(SCHEDULES) + MAX_STEPS * (1 + STEP_RETRIES) <= DAILY_MESSAGE_CAP);
 });

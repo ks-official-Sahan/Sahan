@@ -1,3 +1,4 @@
+import { WRITING_LENGTHS, WRITING_TONES } from "@sahan-sac/blog-kit/outline";
 import { CHAT_TONES } from "@sahan-sac/chat-kit/types";
 import { ORDERABLE_PROVIDERS } from "@sahan-sac/email-kit/env";
 import { z } from "zod";
@@ -147,6 +148,15 @@ export const tokenReminderSchema = z.object({
 });
 export type PackageChoice = z.infer<typeof sitePackagesSchema>;
 
+// The Topic queue's daily schedule (lib/blog/topics/schedule.ts), off until someone
+// who can publish turns it on, and what a new topic starts with.
+export const blogQueueSchema = z.object({
+  enabled: z.boolean().default(false),
+  length: z.enum(WRITING_LENGTHS).default("Medium"),
+  tone: z.enum(WRITING_TONES).default("Professional"),
+});
+export type BlogQueue = z.infer<typeof blogQueueSchema>;
+
 // Union of all setting keys and their schemas
 export const SETTING_SCHEMAS = {
   "features": featuresSchema,
@@ -162,6 +172,7 @@ export const SETTING_SCHEMAS = {
   "github.feed": githubFeedSchema,
   "npm.packages": sitePackagesSchema,
   "github.tokenReminder": tokenReminderSchema,
+  "blog.queue": blogQueueSchema,
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -198,6 +209,7 @@ export const DEFAULT_SETTINGS: Record<SettingKey, unknown> = {
   "github.feed": getSettingDefault("github.feed"),
   "npm.packages": getSettingDefault("npm.packages"),
   "github.tokenReminder": getSettingDefault("github.tokenReminder"),
+  "blog.queue": getSettingDefault("blog.queue"),
 };
 
 // Public settings: subset safe to expose to client-side or caching layers

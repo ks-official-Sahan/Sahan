@@ -38,6 +38,7 @@ export const SCHEDULES = [
   { id: "sahan-backup", path: "/api/cron/backup", cron: "20 2 * * *", retries: 2 },
   { id: "sahan-link-health", path: "/api/cron/link-health", cron: "25 2 * * *", retries: 1 },
   { id: "sahan-token-expiry", path: "/api/cron/token-expiry", cron: "30 2 * * *", retries: 2 },
+  { id: "sahan-blog-topics", path: "/api/cron/blog-topics", cron: "35 2 * * *", retries: 2 },
 ];
 
 /** Most QStash messages a day this list may cost, retries included. Under the free plan's daily limit, with room. */

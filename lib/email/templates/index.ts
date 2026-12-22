@@ -314,6 +314,16 @@ export function integrationAlert(input: { state: "down" | "recovered"; name: str
   });
 }
 
+/** A scheduled topic became a draft. Nothing is published: a person reviews it. */
+export function topicReady(input: { title: string; url: string }): Rendered {
+  return renderEmail(`Draft ready: ${oneLine(input.title, 120)}`, {
+    preheader: "A draft from the Topic queue is ready to review",
+    heading: "Draft ready to review",
+    paragraphs: [`"${oneLine(input.title, 200)}" was written from the Topic queue.`, "It is a draft. It stays unpublished until a person publishes it."],
+    button: { label: "Review the draft", url: input.url },
+  });
+}
+
 /** A usage limit reached 80%. Provider, scope, period and metric only. */
 export function limitAlert(input: { provider: string; model: string | null; period: "daily" | "monthly"; metric: string; percent: number }): Rendered {
   const scope = input.model ? `${oneLine(input.provider, 80)} / ${oneLine(input.model, 120)}` : oneLine(input.provider, 80);

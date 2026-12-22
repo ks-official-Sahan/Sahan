@@ -698,12 +698,12 @@ time is logged and does not hold up the others.
 ### Schedule the run (Upstash QStash)
 
 Every `/api/cron/*` route (monitors every 5 minutes; blog-publish,
-session-cleanup, audit-prune, sign-in-links, backup, link-health and token-expiry daily from
+session-cleanup, audit-prune, sign-in-links, backup, link-health, token-expiry and blog-topics daily from
 02:00 UTC)
 is triggered by an Upstash QStash schedule, by `GET` or `POST`, with
 `Authorization: Bearer <CRON_SECRET>` forwarded. Schedules sync themselves: with
 `QSTASH_TOKEN` set on Vercel (Production), every production build ends by
-running `scripts/qstash-schedules.mjs`, which upserts the eight schedules under
+running `scripts/qstash-schedules.mjs`, which upserts the nine schedules under
 fixed ids (`sahan-*`) and deletes any other schedule aimed at this site's
 `/api/cron/*` (a hand-made one, or a job dropped from the list). A rotated
 `CRON_SECRET` reaches QStash on the next deploy. A sync failure only warns;
@@ -714,10 +714,22 @@ Destination is the first host, among `SITE_URLS`, Vercel's
 `VERCEL_PROJECT_PRODUCTION_URL` and the default domains, whose
 `/api/cron/monitors` answers 401 itself (live, https, no redirect). It is
 chosen once per deploy, so redeploy after a domain change. `QSTASH_URL` picks a regional
-endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 8 of 10
-schedules, 295 of 1,000 messages a day (308 when every retry is used). The sync
+endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 9 of 10
+schedules, 296 of 1,000 messages a day (311 when every retry is used), plus the
+Topic queue's step messages below. The sync
 refuses a schedule list that could cost more than 950 messages a day, and a
 unit test fails on such a list first.
+
+**Topic queue schedule.** Off by default; someone with `publishBlog` turns it on
+under AI > Blog writer. At 02:35 UTC `/api/cron/blog-topics` starts the first
+waiting topic, at most one for each UTC day ("Write now" does not count). Each
+later step is its own QStash message to `/api/cron/blog-topics/step`, so the
+running site needs `QSTASH_TOKEN` and `CRON_SECRET`: usually 6 to 12 messages for
+a topic, never more than 30 (120 with every retry). Switching it off stops new
+topics; one already being written is finished. When a message is lost, the next
+daily run continues that topic instead of starting another, and after 3 days it
+is marked failed. A failed topic waits for a person. The result is always a
+draft, and people who can publish and manage the queue get one email.
 
 A run that finds another run in progress answers `200 {"skipped": true}`, so
 QStash does not retry it. Old data is pruned by the daily housekeeping cron:
