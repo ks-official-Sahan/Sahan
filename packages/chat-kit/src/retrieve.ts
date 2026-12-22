@@ -1,3 +1,4 @@
+import { REFUSED_REPLY } from "./guard";
 import { queryTerms } from "./knowledge";
 import { partsText } from "./parts";
 import type { ChatSource, ChatTurn } from "./types";
@@ -36,9 +37,11 @@ export function searchText(question: string, turns: readonly ChatTurn[]): string
 const NOT_SEARCHED = new Set(
   "about above after again against all am any because been before being below between both but could did does doing don down during each few further had has having he her here hers herself him himself his if into its itself just more most myself no nor not now off once only other our ours ourselves out over own same she should so some such than their theirs them themselves then there these they those through too under until up very was we were when while who whom why will would yours yourself yourselves".split(" "),
 );
+// A greeting or a thank-you asks nothing, so it cannot be an unanswered question.
+const SMALL_TALK = new Set("hello hey hi ok okay thank thanks bye goodbye morning evening afternoon good great please".split(" "));
 
 /** The words of a question that a search can look for. */
-export const questionWords = (question: string): string[] => queryTerms(question).filter((word) => !NOT_SEARCHED.has(word));
+export const questionWords = (question: string): string[] => queryTerms(question).filter((word) => !NOT_SEARCHED.has(word) && !SMALL_TALK.has(word));
 
 /** "services" and "service", "hiring" and "hire" share a stem. Close to the search's own rule, not equal to it. */
 const stem = (word: string): string => {
@@ -112,15 +115,17 @@ export interface ReplyFacts {
 
 /**
  * The links under a reply, and whether its question was answered: yes when the
- * reply used a part that was sent, otherwise what the search said. The first half
- * is for questions in other languages, which match few words of an English text.
+ * reply used a part the search found, otherwise whether the question matched any
+ * part. The first half is for a follow-up ("and that one?"), which matches only
+ * through the earlier turns. A link to a part that is always sent, such as the
+ * contact page under "I don't have that information", does not make an answer.
  * `reply` is the filtered text the visitor sees.
  */
 export function replyFacts(found: { parts: readonly SentPart[]; matched: boolean | null }, reply: string, question: string): ReplyFacts {
-  const used = usedParts(found.parts, reply, question);
+  const used = reply === REFUSED_REPLY ? [] : usedParts(found.parts, reply, question);
   const sources = new Map<string, ChatSource>();
   for (const { title, url } of [...used.filter((part) => part.matched), ...used.filter((part) => !part.matched)]) {
     if (url && isPublicAddress(url) && !sources.has(url)) sources.set(url, { title, url });
   }
-  return { sources: [...sources.values()].slice(0, MAX_SOURCES), answered: used.length > 0 ? true : found.matched };
+  return { sources: [...sources.values()].slice(0, MAX_SOURCES), answered: used.some((part) => part.matched) || found.matched };
 }

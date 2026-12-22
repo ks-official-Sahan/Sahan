@@ -26,17 +26,31 @@ async function turn(sentences: string[], result: StreamChatResult | Error) {
 test("a complete reply grows sentence by sentence", async () => {
   const { reply, seen } = await turn(["One.", " Two."], { ok: true, ending: "complete", text: "One. Two.", ...DONE });
   assert.deepEqual(seen, ["One.", "One. Two."]);
-  assert.deepEqual(reply, { ok: true, reply: "One. Two.", cutShort: false });
+  assert.deepEqual(reply, { ok: true, reply: "One. Two.", cutShort: false, sources: [] });
+});
+
+test("sources come with the last event, made from the final text", async () => {
+  const sources = [{ title: "Shop", url: "/works/shop" }];
+  const texts: string[] = [];
+  const { body } = streamReply(async () => ({ ok: true, ending: "complete", text: "One.", ...DONE }), new AbortController().signal, (text) => {
+    texts.push(text);
+    return { sources };
+  });
+  const reply = await readReply(streamed(body), () => {});
+  assert.deepEqual(texts, ["One."]);
+  assert.deepEqual(reply.ok && reply.sources, sources);
+  const json = await readReply(Response.json({ response: "Hi", sessionId: "s", sources }), () => {});
+  assert.deepEqual(json.ok && json.sources, sources);
 });
 
 test("a refusal replaces every sentence shown", async () => {
   const { reply } = await turn(["One."], { ok: true, ending: "refused", text: "I cannot.", ...DONE });
-  assert.deepEqual(reply, { ok: true, reply: "I cannot.", cutShort: false });
+  assert.deepEqual(reply, { ok: true, reply: "I cannot.", cutShort: false, sources: [] });
 });
 
 test("a cut reply keeps its sentences and says so", async () => {
   const { reply } = await turn(["One."], { ok: true, ending: "cut-short", text: "One.", ...DONE });
-  assert.deepEqual(reply, { ok: true, reply: "One.", cutShort: true });
+  assert.deepEqual(reply, { ok: true, reply: "One.", cutShort: true, sources: [] });
 });
 
 test("no reply at all, or a crash, offers the contact options", async () => {
@@ -49,7 +63,7 @@ test("no reply at all, or a crash, offers the contact options", async () => {
 });
 
 test("a connection that ends without its last event", async () => {
-  assert.deepEqual(await readReply(streamed('{"type":"sentence","text":"One."}\n{"type":"sen'), () => {}), { ok: true, reply: "One.", cutShort: true });
+  assert.deepEqual(await readReply(streamed('{"type":"sentence","text":"One."}\n{"type":"sen'), () => {}), { ok: true, reply: "One.", cutShort: true, sources: [] });
   const empty = await readReply(streamed(""), () => {});
   assert.equal(!empty.ok && empty.contact, true);
 });
@@ -67,7 +81,7 @@ test("the visitor leaving aborts the run", async () => {
 
 test("JSON answers: today's reply, the daily limit's contact fallback, a rate limit, anything else", async () => {
   const read = (body: unknown, status = 200) => readReply(Response.json(body, { status }), () => assert.fail("not a stream"));
-  assert.deepEqual(await read({ response: "Hi", sessionId: "s" }), { ok: true, reply: "Hi", cutShort: false });
+  assert.deepEqual(await read({ response: "Hi", sessionId: "s" }), { ok: true, reply: "Hi", cutShort: false, sources: [] });
   assert.deepEqual(await read({ error: "Get in touch:", contact: true }, 503), { ok: false, error: "Get in touch:", contact: true });
   assert.deepEqual(await read({ error: "Too many requests" }, 429), { ok: false, error: "Too many requests", contact: false });
   const other = await read({ error: "Internal server error" }, 500);

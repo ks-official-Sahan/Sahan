@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import type { ChatSource } from "@sahan-sac/chat-kit/types";
 
 import Icon from "@/components/icons/Icon";
 import type { ChatbotConfig } from "@/lib/settings/schema";
@@ -9,11 +10,13 @@ import { useChat } from "@/lib/chatbot/use-chat";
 
 import ChatContactOptions from "./ChatContactOptions";
 import ChatMarkdown from "./ChatMarkdown";
+import ChatSources from "./ChatSources";
 
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   cutShort?: boolean;
+  sources?: ChatSource[];
   contact?: boolean;
   /** Already on screen while it was written, so it does not animate in again. */
   streamed?: boolean;
@@ -121,7 +124,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
       streamed = true;
       setPartial(text);
     });
-    const reply = result.ok ? { content: result.reply, cutShort: result.cutShort } : { content: result.error, contact: result.contact };
+    const reply = result.ok ? { content: result.reply, cutShort: result.cutShort, sources: result.sources } : { content: result.error, contact: result.contact };
     setPartial("");
     setMessages((prev) => [...prev, { role: "assistant" as const, ...reply, streamed }]);
   };
@@ -196,6 +199,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
                 {msg.role === "assistant" ? (
                   <>
                     <ChatMarkdown text={msg.content} />
+                    {msg.sources && msg.sources.length > 0 && <ChatSources sources={msg.sources} />}
                     {msg.cutShort && <p className="mt-2 text-xs opacity-80">This reply was cut short. You can still get in touch:</p>}
                     {(msg.cutShort || msg.contact) && <ChatContactOptions />}
                   </>
