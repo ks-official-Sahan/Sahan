@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { Outcome } from "@sahan-sac/ai-core/incidents";
 
 import { CHECK_EVERY_MS, runScheduledChecks, type Probe } from "./checks";
-import { fakeHealthState, fakeIncidents, serialTransact } from "./fakes";
+import { fakeHealthState, fakeIncidents, serialTransact } from "./test-fakes";
 
 const at = new Date("2026-12-22T10:00:00Z");
 

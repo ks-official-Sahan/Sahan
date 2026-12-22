@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { countsAsFailure, INCIDENT_AFTER, nextHealth, outcomeOf, purposeDown } from "./incidents";
+import { applyOutcome, countsAsFailure, INCIDENT_AFTER, nextHealth, outcomeOf, purposeDown } from "./incidents";
 
 test("timeouts, network errors, 5xx and 401-404 count; rate limits, refusals and invalid output do not", () => {
   for (const cls of ["timeout", "transport", "network", "http_500", "http_503", "http_599", "http_401", "http_402", "http_403", "http_404"]) {
@@ -56,4 +56,24 @@ test("a purpose is down only when it has providers and every one of them has an 
   assert.equal(purposeDown(["openai", "groq"], new Set(["openai", "groq"])), true);
   // Nothing configured is not "down": there was no working provider to lose.
   assert.equal(purposeDown([], open), false);
+});
+
+test("a successful check does not reset or close after http_402 or http_404: it does not exercise the credit or the model", () => {
+  for (const lastError of ["http_402", "http_404"]) {
+    const open = { failures: 5, open: true, lastError };
+    assert.deepEqual(applyOutcome(open, { ok: true }, "check"), { failures: 5, open: true, transition: null });
+    const notOpen = { failures: 2, open: false, lastError };
+    assert.deepEqual(applyOutcome(notOpen, { ok: true }, "check"), { failures: 2, open: false, transition: null });
+    // A successful request always resets and closes.
+    assert.deepEqual(applyOutcome(open, { ok: true }, "request"), { failures: 0, open: false, transition: "closed" });
+  }
+});
+
+test("a successful check after any other error class resets and closes as usual", () => {
+  assert.deepEqual(applyOutcome({ failures: 4, open: true, lastError: "http_503" }, { ok: true }, "check"), { failures: 0, open: false, transition: "closed" });
+  assert.deepEqual(applyOutcome({ failures: 4, open: true, lastError: null }, { ok: true }, "check"), { failures: 0, open: false, transition: "closed" });
+});
+
+test("a failed check counts like a failed request", () => {
+  assert.deepEqual(applyOutcome({ failures: 2, open: false, lastError: "http_402" }, { ok: false, errorClass: "timeout" }, "check"), { failures: 3, open: true, transition: "opened" });
 });

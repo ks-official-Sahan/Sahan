@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { Rendered } from "@sahan-sac/email-kit/layout";
 
 import { limitAlertsFrom, purposeAlerts } from "./alerts";
-import { fakeHealthState, fakeIncidents, serialTransact } from "./fakes";
+import { fakeHealthState, fakeIncidents, serialTransact } from "./test-fakes";
 import { runHealthPass, runMonitorsAndHealth, withinCap, type HealthDeps } from "./run";
 import { CHECK_EVERY_MS } from "./checks";
 

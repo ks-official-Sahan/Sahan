@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { attemptOutcomes, recordOutcomes, type HealthTx } from "./record";
-import { fakeHealthState, fakeIncidents, serialTransact } from "./fakes";
+import { fakeHealthState, fakeIncidents, serialTransact } from "./test-fakes";
 
 const at = new Date("2026-12-22T10:00:00Z");
 

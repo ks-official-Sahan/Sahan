@@ -47,3 +47,16 @@ export function nextHealth(prev: HealthState, outcome: Outcome | null): HealthSt
 export function purposeDown(providerIds: readonly string[], openIds: ReadonlySet<string>): boolean {
   return providerIds.length > 0 && providerIds.every((id) => openIds.has(id));
 }
+
+/** Error classes a check cannot disprove: a key check passes with no credit left (402) and with the model gone (404) still served. */
+const CHECK_BLIND = new Set(["http_402", "http_404"]);
+
+/**
+ * nextHealth for one source. A successful check after http_402 or http_404 changes nothing: the check
+ * does not exercise credit or the model, so it would close the incident and reopen it three requests later.
+ * A successful request always resets and closes. A failed check counts like a failed request.
+ */
+export function applyOutcome(prev: HealthState & { lastError: string | null }, outcome: Outcome | null, source: "request" | "check"): HealthStep {
+  if (source === "check" && outcome?.ok && prev.lastError !== null && CHECK_BLIND.has(prev.lastError)) return { failures: prev.failures, open: prev.open, transition: null };
+  return nextHealth(prev, outcome);
+}
