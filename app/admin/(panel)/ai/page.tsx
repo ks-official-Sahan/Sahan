@@ -94,7 +94,7 @@ async function AiOverviewContent() {
   // Limits at 80% or more, from the saved limits and this month's usage (one read, shared with the runtime's per-render cache).
   const saved = await readSavedConfig();
   const nearLimits = saved.kind === "saved" ? limitMeters(saved.saved.config.limits, (await limitUsage(saved.saved.config)) ?? { kind: "unreadable" }).filter((m) => m.state === "near" || m.state === "reached") : [];
-  // Open Provider incidents (#144): named, with the time and the error class; the Providers page has the full list.
+  // Open Provider incidents (#144): each names its Provider, with the time and the error class, and links to that Provider.
   const incidents = await repos.aiIncidents.open();
   const keyReason = credentialed.keyProblem === "missing" ? "AI_CREDENTIALS_KEY is not set" : credentialed.keyProblem === "short" ? "AI_CREDENTIALS_KEY is shorter than 32 characters" : null;
 
