@@ -1,6 +1,7 @@
 import { resolveChain, type AiConfig, type ChainCandidate, type ChainEntry, type ChainSkip } from "./config";
 import type { AiEnv } from "./env";
-import { paidAllowed, textModels, vertexConfigured, type TextPurpose } from "./models";
+import { trainingTerms } from "./policy";
+import { paidAllowed, textModels, vertexConfigured, type Effort, type TextPurpose } from "./models";
 import {
   anthropicProvider,
   createAiService,
@@ -27,6 +28,8 @@ export interface AdapterContext {
   env: AiEnv;
   purpose: TextPurpose;
   fetch?: typeof fetch;
+  /** A saved configuration's model and effort for this entry (Claude once granted paid use). Only Claude reads it. */
+  override?: { model?: string; effort?: Effort };
 }
 
 export interface ProviderAdapter {
@@ -255,11 +258,12 @@ export const BUILTIN_ADAPTERS: readonly ProviderAdapter[] = [
     label: "Anthropic (Claude)",
     paid: () => true,
     missing: (env) => need(env, "ANTHROPIC_API_KEY"),
-    create: ({ env, purpose, fetch }) =>
+    create: ({ env, purpose, fetch, override }) =>
       anthropicProvider({
         apiKey: env.ANTHROPIC_API_KEY!,
         baseUrl: env.ANTHROPIC_BASE_URL,
-        model: modelFor(env, "ANTHROPIC", purpose, PAID_TEXT_MODELS.anthropic),
+        model: override?.model ?? modelFor(env, "ANTHROPIC", purpose, PAID_TEXT_MODELS.anthropic),
+        effort: override?.effort,
         fetchImpl: fetch,
       }),
   },
@@ -405,11 +409,12 @@ export async function checkProvider(
 export async function checkChain(
   env: AiEnv,
   purpose: TextPurpose,
-  options: { fetch?: typeof fetch; deadlineMs?: number; adapters?: readonly ProviderAdapter[]; now?: () => number } = {}
+  options: { fetch?: typeof fetch; deadlineMs?: number; adapters?: readonly ProviderAdapter[]; now?: () => number; providers?: AiProvider[] } = {}
 ): Promise<ProviderCheck> {
   const now = options.now ?? Date.now;
   const id = `chain:${purpose}`;
-  const providers = realProviders(env, purpose, options.fetch, options.adapters);
+  // A saved chain passes its own providers (ticket #139); otherwise the environment's.
+  const providers = options.providers ?? realProviders(env, purpose, options.fetch, options.adapters);
   if (providers.length === 0) return { id, ok: false, errorClass: "no_provider", ms: 0, attempts: [] };
   const started = now();
   const result = await createAiService({
@@ -449,7 +454,13 @@ export function realProviders(
 }
 
 /** Every provider the chain could use for a purpose, in the operator's order (or the built-in one), each with its name and model when configured. */
-export function chainCandidates(env: AiEnv, purpose: TextPurpose, adapters: readonly ProviderAdapter[] = BUILTIN_ADAPTERS): ChainCandidate[] {
+// shortcut: "already answering" is read from facts only (environment keys, not a saved credential, and free or allowed by the environment's AI_ALLOW_PAID). A key added to the environment after release looks like an old one, so it also warns.
+export function chainCandidates(
+  env: AiEnv,
+  purpose: TextPurpose,
+  adapters: readonly ProviderAdapter[] = BUILTIN_ADAPTERS,
+  savedCredentialIds: ReadonlySet<string> = new Set()
+): ChainCandidate[] {
   const byId = new Map(adapters.map((adapter) => [adapter.id, adapter]));
   const ids = configuredOrder(env, purpose) ?? adapters.filter((adapter) => !adapter.defaultPurposes || adapter.defaultPurposes.includes(purpose)).map((adapter) => adapter.id);
   return ids.flatMap((id) => {
@@ -457,7 +468,9 @@ export function chainCandidates(env: AiEnv, purpose: TextPurpose, adapters: read
     if (!adapter) return [];
     const missing = adapter.missing(env);
     const provider = missing.length ? null : adapter.create({ env, purpose });
-    return [{ id, paid: adapter.paid(env, purpose), missing, name: provider?.name ?? null, model: provider?.model ?? null }];
+    const paid = adapter.paid(env, purpose);
+    const answeringAtRelease = !savedCredentialIds.has(id) && (!paid || paidAllowed(env));
+    return [{ id, paid, missing, name: provider?.name ?? null, model: provider?.model ?? null, training: trainingTerms(id).verdict, answeringAtRelease }];
   });
 }
 
@@ -471,13 +484,14 @@ export function resolvedProviders(
   purpose: TextPurpose,
   config: AiConfig,
   fetchImpl?: typeof fetch,
-  adapters: readonly ProviderAdapter[] = BUILTIN_ADAPTERS
+  adapters: readonly ProviderAdapter[] = BUILTIN_ADAPTERS,
+  savedCredentialIds: ReadonlySet<string> = new Set()
 ): { providers: AiProvider[]; entries: ChainEntry[]; skipped: ChainSkip[] } {
-  const { entries, skipped } = resolveChain({ candidates: chainCandidates(env, purpose, adapters), config, paidAllowed: paidAllowed(env) });
+  const { entries, skipped } = resolveChain({ candidates: chainCandidates(env, purpose, adapters, savedCredentialIds), config, paidAllowed: paidAllowed(env), purpose });
   const byId = new Map(adapters.map((adapter) => [adapter.id, adapter]));
   const providers = entries.map((entry, index) => {
     const adapter = byId.get(entry.group)!;
-    const provider = adapter.create({ env, purpose, fetch: fetchImpl });
+    const provider = adapter.create({ env, purpose, fetch: fetchImpl, override: { model: entry.model ?? undefined, effort: entry.effort } });
     return {
       name: provider.name,
       generate: provider.generate,
@@ -485,7 +499,8 @@ export function resolvedProviders(
       model: provider.model,
       effort: provider.effort,
       priority: index,
-      lastResort: adapter.paid(env, purpose),
+      // A granted Claude placed first for blog is not a last resort; everything else paid is.
+      lastResort: adapter.paid(env, purpose) && !entry.promoted,
       savedChain: true,
     };
   });

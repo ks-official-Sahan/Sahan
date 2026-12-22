@@ -1,24 +1,37 @@
 "use server";
 
 import { BUILTIN_ADAPTERS, checkChain, checkProvider } from "@sahan-sac/ai-core/adapters";
+import { paidAllowed } from "@sahan-sac/ai-core/models";
+import { paidFor } from "@sahan-sac/ai-core/policy";
+import type { ProviderCheck } from "@sahan-sac/ai-core/adapters";
+import { providerOn, type AiConfig } from "@sahan-sac/ai-core/config";
 
 import { authorizeAction } from "@/lib/actions/guard";
 import { hasPermission } from "@/lib/auth/dal";
 import { describeAiCheck, type AiCheckView } from "@/lib/admin/ai-check";
 import { auditSafe } from "@/lib/admin/audit";
+import { recordAiRun } from "@/lib/ai/activity/record";
+import { liveTestGate, reportForCheck } from "@/lib/ai/admin/live-test";
+import { guardedFetch } from "@/lib/ai/credentials/address";
+import { readCredentialedEnv } from "@/lib/ai/credentials/server";
+import { loadAiRuntime, readSavedConfig } from "@/lib/ai/runtime";
 import { limit } from "@/lib/cache/ratelimit";
-import { getEnv } from "@/lib/env";
 
 // Manual reachability check for one AI provider or one whole chain, from the
 // Integration health panel's Check button. Sends ai-core's one-line
 // CHECK_PROMPT, so it spends a few tokens: never run automatically, and
 // rate limited in the same bucket as the other AI text tools.
 
-export type AiCheckState = AiCheckView & { ok: boolean };
+export type AiCheckState = AiCheckView & { ok: boolean; /** The server needs the confirmation before a paid call; ask, then send it again. */ needsConfirmation?: true };
+
+const COSTS = "This check sends a paid request, so it costs money. Run it?";
 
 const CHAINS = { "chain:blog": "blog", "chain:chat": "chat" } as const;
 
-export async function checkAiProviderAction(id: string): Promise<AiCheckState> {
+// The live test (ticket #139): saved credentials, the switches and Paid use decide what
+// runs, a paid call needs `confirmed` (checked here, not only in the browser), and every
+// call that reaches a provider is recorded in Activity.
+export async function checkAiProviderAction(id: string, confirmed = false): Promise<AiCheckState> {
   const auth = await authorizeAction("manageSettings");
   if (!auth.ok) return { ok: false, reachable: false, message: auth.error };
   // Integration health is security status as well.
@@ -32,13 +45,33 @@ export async function checkAiProviderAction(id: string): Promise<AiCheckState> {
     return { ok: false, reachable: false, message: "Too many AI requests. Wait a while and try again." };
   }
 
-  let env;
-  try {
-    env = getEnv();
-  } catch {
-    return { ok: false, reachable: false, message: "The AI environment variables do not parse. Check the server log." };
+  const credentialed = await readCredentialedEnv();
+  const env = credentialed.env;
+  const read = await readSavedConfig();
+  if (read.kind === "unreadable") return { ok: false, reachable: false, message: "The saved AI setup could not be read, so nothing was run." };
+  const config: AiConfig = read.kind === "saved" ? read.saved.config : {};
+  const fetchImpl = guardedFetch(credentialed.savedOrigins);
+
+  let result: ProviderCheck;
+  if (chain) {
+    const runtime = await loadAiRuntime(chain);
+    const paid = runtime.entries.some((entry) => BUILTIN_ADAPTERS.find((each) => each.id === entry.group)?.paid(env, chain));
+    const gate = liveTestGate({ on: true, paid, paidAllowed: true, confirmed });
+    if (!gate.ok && gate.error === "costs_money") return { ok: false, reachable: false, needsConfirmation: true, message: COSTS };
+    if (runtime.providers.length === 0) return { ok: false, reachable: false, message: "No provider is answering this chain." };
+    result = await checkChain(env, chain, { providers: runtime.providers, fetch: fetchImpl });
+    recordAiRun(reportForCheck(result, chain));
+  } else {
+    const adapterPaid = adapter!.paid(env, "chat");
+    const gate = liveTestGate({ on: providerOn(config, adapter!.id), paid: adapterPaid, paidAllowed: paidFor(config, adapter!.id, paidAllowed(env)), confirmed });
+    if (!gate.ok) {
+      if (gate.error === "costs_money") return { ok: false, reachable: false, needsConfirmation: true, message: COSTS };
+      const message = gate.error === "off" ? "It is switched off." : "Paid use is not allowed for it.";
+      return { ok: false, reachable: false, message };
+    }
+    result = await checkProvider(env, adapter!.id, { fetch: fetchImpl });
+    recordAiRun(reportForCheck(result, "chat"));
   }
-  const result = chain ? await checkChain(env, chain) : await checkProvider(env, adapter!.id);
   const view = describeAiCheck(result, chain ? `The ${chain} chain` : adapter!.label);
 
   await auditSafe({

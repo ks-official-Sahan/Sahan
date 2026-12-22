@@ -1,0 +1,90 @@
+"use client";
+
+import { useId, useState } from "react";
+import { useRouter } from "next/navigation";
+
+import { setProviderPolicyAction } from "@/lib/actions/ai-policy";
+import { toast } from "@/lib/admin/toast";
+import { useStepUp } from "./use-step-up";
+
+// Paid use and prompt-training permission for one provider (ticket #139). Each answer
+// asks first, then runs through the MFA window. "Follow the environment" removes the
+// saved answer. The saved version travels with each save.
+
+type Answer = "environment" | "allowed" | "blocked";
+export type PolicyField = "paidUse" | "promptTraining";
+
+const LABEL: Record<PolicyField, string> = { paidUse: "Paid use", promptTraining: "Prompt training" };
+const HELP: Record<PolicyField, string> = {
+  paidUse: "Allows requests to this provider to cost money.",
+  promptTraining: "Allows chat messages to be sent to this provider, which may train on them.",
+};
+
+export default function ProviderPolicy({
+  providerId,
+  field,
+  answer,
+  version,
+  canEdit,
+  stepUp,
+}: {
+  providerId: string;
+  field: PolicyField;
+  answer: Answer;
+  version: number;
+  canEdit: boolean;
+  stepUp: { factors: { totp: boolean; passkey: boolean }; secondsLeft: number };
+}) {
+  const router = useRouter();
+  const step = useStepUp(stepUp);
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const id = useId();
+
+  async function choose(next: Answer) {
+    if (next === answer) return;
+    const value = next === "environment" ? null : next === "allowed";
+    const question = `${LABEL[field]} for ${providerId}: ${next === "environment" ? "follow the environment" : next === "allowed" ? "allow" : "block"}? ${HELP[field]}`;
+    if (!window.confirm(question)) return;
+    setPending(true);
+    setNotice(null);
+    try {
+      const result = await step.run(() => setProviderPolicyAction({ providerId, field, value, expectedVersion: version }));
+      if (result.ok) {
+        if (result.changed) toast.success(`${LABEL[field]} saved.`);
+        router.refresh();
+        return;
+      }
+      if (result.error === "step_up_cancelled") return;
+      setNotice(result.error === "stale" ? "Someone else changed this. Review their change first." : "The change could not be saved. Try again.");
+      if (result.error === "stale") router.refresh();
+    } catch {
+      setNotice("The change could not be saved. Try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <label htmlFor={id} className="text-sm font-semibold">
+        {LABEL[field]}
+      </label>
+      <p className="text-xs text-muted-foreground">{HELP[field]}</p>
+      <select
+        id={id}
+        value={answer}
+        disabled={!canEdit || pending || step.busy}
+        onChange={(event) => void choose(event.target.value as Answer)}
+        className="min-h-6 rounded-md border border-input bg-background px-2 text-sm"
+      >
+        <option value="environment">Follow the environment</option>
+        <option value="allowed">Allowed</option>
+        <option value="blocked">Not allowed</option>
+      </select>
+      <p role="status" className="text-xs text-muted-foreground">
+        {notice}
+      </p>
+    </div>
+  );
+}

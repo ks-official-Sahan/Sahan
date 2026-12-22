@@ -18,6 +18,8 @@ export interface CredentialedEnv {
   env: AiEnv;
   /** Origins of saved addresses in use; the fetch guard refuses redirects from these. */
   savedOrigins: Set<string>;
+  /** Providers whose saved set is in use (the environment's set is replaced for them). */
+  saved: Set<string>;
   unreadable: string[];
   refused: string[];
   keyProblem: CredentialKeyProblem | null;
@@ -29,11 +31,12 @@ export async function applySavedCredentials(
 ): Promise<CredentialedEnv> {
   const keyProblem = credentialKeyProblem(input.secret);
   // Without a usable key every saved set is unreadable; with none saved, nothing is.
-  if (keyProblem) return { env, savedOrigins: new Set(), unreadable: input.rows.map((row) => row.providerId), refused: [], keyProblem };
+  if (keyProblem) return { env, savedOrigins: new Set(), saved: new Set(), unreadable: input.rows.map((row) => row.providerId), refused: [], keyProblem };
   const opened = openAll(credentialKeys(input.secret, input.previousSecret), input.rows);
   let next = env;
   const savedOrigins = new Set<string>();
   const refused: string[] = [];
+  const saved = new Set<string>();
   for (const [providerId, values] of Object.entries(opened.values)) {
     const addresses = Object.values(values).filter((value) => /^https?:\/\//i.test(value));
     try {
@@ -44,6 +47,7 @@ export async function applySavedCredentials(
     }
     for (const address of addresses) savedOrigins.add(new URL(address).origin);
     next = applySavedSet(next, providerId, values);
+    saved.add(providerId);
   }
-  return { env: next, savedOrigins, unreadable: opened.unreadable, refused, keyProblem: null };
+  return { env: next, savedOrigins, saved, unreadable: opened.unreadable, refused, keyProblem: null };
 }

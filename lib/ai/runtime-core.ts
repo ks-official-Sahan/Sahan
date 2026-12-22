@@ -39,15 +39,15 @@ export function parseSaved(version: number, value: unknown): SavedConfig | null 
   return parsed.success ? { version, config: parsed.data } : null;
 }
 
-export function chooseRuntime(input: { purpose: TextPurpose; env: AiEnv; read: SavedRead; lastKnown: SavedConfig | null; fetch?: typeof fetch }): AiRuntime {
-  const { purpose, env, read, fetch } = input;
+export function chooseRuntime(input: { purpose: TextPurpose; env: AiEnv; read: SavedRead; lastKnown: SavedConfig | null; fetch?: typeof fetch; savedCredentialIds?: ReadonlySet<string> }): AiRuntime {
+  const { purpose, env, read, fetch, savedCredentialIds } = input;
   if (read.kind === "empty") {
     const providers = realProviders(env, purpose, fetch);
     return { source: "environment", version: null, providers, entries: describe(providers), skipped: [], image: imageConfigFromEnv(env), switches: {} };
   }
   const saved = read.kind === "saved" ? read.saved : input.lastKnown;
   if (saved) {
-    const { providers, entries, skipped } = resolvedProviders(env, purpose, saved.config, fetch);
+    const { providers, entries, skipped } = resolvedProviders(env, purpose, saved.config, fetch, undefined, savedCredentialIds);
     return {
       source: read.kind === "saved" ? "saved" : "last_known",
       version: saved.version,

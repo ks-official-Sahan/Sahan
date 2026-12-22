@@ -39,6 +39,7 @@
     "./credentials": "./src/credentials.ts",
     "./package.json": "./package.json",
     "./catalog": "./src/catalog.ts",
+    "./policy": "./src/policy.ts",
     "./live-models": "./src/live-models.ts",
     "./catalog-merge": "./src/catalog-merge.ts"
   },

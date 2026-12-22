@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import ModelPrices from "@/components/admin/ai/ModelPrices";
+import ProviderPolicy from "@/components/admin/ai/ProviderPolicy";
 import StepUpPanel from "@/components/admin/ai/StepUpPanel";
 import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
@@ -13,6 +14,7 @@ import { mergeModels } from "@sahan-sac/ai-core/catalog-merge";
 import { paidAllowed } from "@sahan-sac/ai-core/models";
 import { getEnv } from "@/lib/env";
 import { changedPrices } from "@sahan-sac/ai-core/config";
+import { paidFor, trainingTerms } from "@sahan-sac/ai-core/policy";
 import { LIVE_LIST_ENDPOINTS } from "@sahan-sac/ai-core/live-models";
 import { loadLiveModels } from "@/lib/ai/models/load";
 import { readSavedConfig } from "@/lib/ai/runtime";
@@ -55,7 +57,12 @@ async function ProviderModelsContent({ params }: PageProps) {
   const readable = saved.kind !== "unreadable";
   const config = saved.kind === "saved" ? saved.saved.config : {};
   const version = saved.kind === "saved" ? saved.saved.version : 0;
-  const models = mergeModels({ builtIn: builtInModels(id), live: live.models, changed: changedPrices(config, id), paidUse: paidAllowed(getEnv()) });
+  const envPaid = paidAllowed(getEnv());
+  const paidUse = paidFor(config, id, envPaid);
+  const models = mergeModels({ builtIn: builtInModels(id), live: live.models, changed: changedPrices(config, id), paidUse });
+  const saves = config.providers?.[id];
+  const answerOf = (value: boolean | undefined) => (value === undefined ? "environment" : value ? "allowed" : "blocked");
+  const terms = trainingTerms(id);
   const stepUpProps = stepUp ? { factors: stepUp.factors, secondsLeft: stepUp.secondsLeft } : { factors: { totp: false, passkey: false }, secondsLeft: 0 };
 
   return (
@@ -78,6 +85,28 @@ async function ProviderModelsContent({ params }: PageProps) {
         </h2>
         <p className="text-sm text-muted-foreground">{liveNoteText(id, live)}</p>
         <ModelPrices providerId={id} models={models} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
+      </section>
+      <section aria-labelledby="policy" className={`${cardClass} space-y-4`}>
+        <h2 id="policy" className="text-base font-semibold">
+          Paid use and prompt training
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Terms: {terms.verdict === "no" ? "no training on what we send" : terms.verdict === "may" ? "may train on what we send" : "unknown"}.{" "}
+          {terms.note}
+          {terms.url ? (
+            <>
+              {" "}
+              <a href={terms.url} className="underline underline-offset-4" rel="noreferrer">
+                Terms page
+              </a>{" "}
+              (read {terms.checkedAt}).
+            </>
+          ) : null}
+        </p>
+        {id === "anthropic" ? <p className="text-sm">Claude Opus 5.6 needs 30-day data retention at Anthropic. Check your organization&apos;s retention setting before you use it.</p> : null}
+        <ProviderPolicy providerId={id} field="paidUse" answer={answerOf(saves?.paidUse)} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
+        <ProviderPolicy providerId={id} field="promptTraining" answer={answerOf(saves?.promptTraining)} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
+        <p className="text-xs text-muted-foreground">Paid use now: {paidUse ? "allowed" : "not allowed"}.</p>
       </section>
     </div>
   );

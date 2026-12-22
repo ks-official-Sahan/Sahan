@@ -43,6 +43,7 @@ export const SKIP_REASON_TEXT: Record<SkipReason, string> = {
   off: "Switched off",
   not_configured: "Not configured",
   needs_paid_use: "Paid use is not allowed",
+  trains_on_prompts: "Waiting for a developer to allow prompt training",
 };
 
 export interface OverviewChain extends PurposeChain {
