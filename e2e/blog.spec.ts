@@ -50,6 +50,7 @@ test("owner creates a draft, publishes, unpublishes and deletes it", async ({ pa
   await row.getByRole("link", { name: title }).click();
   await expect(page).toHaveURL(/\/admin\/blog\/(?!new$)[^/]+$/);
   await page.getByRole("button", { name: "Publish now", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByRole("button", { name: "Move to draft", exact: true })).toBeVisible();
 
   await expect(async () => {
@@ -157,4 +158,40 @@ test("a model can be chosen for one post, and a fallback is named", async ({ pag
   // The choice is not remembered for the next post.
   await page.goto("/admin/blog/new");
   await expect(page.getByLabel("Model", { exact: true })).toHaveValue("");
+});
+
+test("the check before publishing warns, leads to the place and never blocks", async ({ page }) => {
+  test.setTimeout(180_000);
+  const id = uniqueId(test.info().workerIndex);
+  const secret = `ghp_${"FAKE1fake2".repeat(3)}`;
+  await page.goto("/admin/blog/new");
+  await fillRequired(page, `E2E check ${id}`, id);
+  await page.getByLabel("Post body").fill(`Local notes at http://localhost:3000/setup with ${secret} inside.`);
+
+  const sheet = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Publish now", exact: true }).click();
+  const secretRow = sheet.getByRole("listitem").filter({ hasText: "This looks like a secret key or token." });
+  await expect(secretRow).toBeVisible({ timeout: 30_000 });
+  await expect(sheet.getByText("This link points to a private or local address.")).toBeVisible();
+
+  // The warning selects its text in the editor.
+  await secretRow.getByRole("button", { name: "Show in editor" }).click();
+  await expect(sheet).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(secret);
+
+  // The check fails: the screen says so, and publishing still works.
+  await page.route("**/api/admin/blog/check", (route) => route.fulfill({ status: 500, json: {} }));
+  await page.getByRole("button", { name: "Publish now", exact: true }).click();
+  await expect(sheet.getByText("The check did not run. You can still publish.")).toBeVisible();
+  await sheet.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/blog\/(?!new$)[^/]+$/, { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Move to draft", exact: true })).toBeVisible();
+
+  // Schedule runs the check too.
+  await page.unroute("**/api/admin/blog/check");
+  await page.getByText("Schedule for later", { exact: true }).click();
+  await expect(page.getByLabel("Check before publishing").getByText("This looks like a secret key or token.")).toBeVisible({ timeout: 30_000 });
+
+  await page.getByRole("button", { name: "Move to draft", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Publish now", exact: true })).toBeVisible();
 });

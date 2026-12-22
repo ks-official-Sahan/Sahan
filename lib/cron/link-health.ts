@@ -45,8 +45,8 @@ export function verdict(result: CheckResult): boolean | undefined {
   const http = /^HTTP (\d{3})/.exec(result.message);
   if (http) {
     const status = Number(http[1]);
-    if (status === 404 || status === 410 || status >= 500) return false;
-    return true; // 401/403/429 and friends: the site answered, it just turned the bot away.
+    if (status === 404 || status === 410 || (status >= 500 && status < 600)) return false;
+    return true; // 401/403/429, LinkedIn's 999 and friends: the site answered, it just turned the bot away.
   }
   return DOWN_CODES.test(result.message) ? false : undefined;
 }

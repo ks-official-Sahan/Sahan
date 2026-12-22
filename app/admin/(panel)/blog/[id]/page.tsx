@@ -91,6 +91,7 @@ async function EditBlogPostPageContent({ params }: { params: Promise<{ id: strin
         siteUrl={siteUrl}
         statusPanel={canPublish || canDelete ? (
           <PostStatusControls
+            postId={post.id}
             status={post.status}
             publishAt={post.publishAt?.toISOString() ?? null}
             canPublish={canPublish}

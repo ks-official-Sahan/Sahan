@@ -127,6 +127,12 @@ test.describe("admin API hides itself without a session", () => {
   }
 });
 
+test("POST /api/admin/blog/check same-origin without a session is 404", async ({ request }, testInfo) => {
+  const origin = new URL(testInfo.project.use.baseURL ?? "http://localhost:3100").origin;
+  const response = await request.post("/api/admin/blog/check", { headers: { origin }, data: { postId: "x" } });
+  expect(response.status()).toBe(404);
+});
+
 test.describe("collect beacon CSRF and contract", () => {
   test("cross-site POST to /api/collect is refused with 403", async ({ request }) => {
     const response = await request.post("/api/collect", {
