@@ -11,6 +11,8 @@ import {
   openRouterProvider,
   vertexProvider,
   type AiProvider,
+  type AiRecorder,
+  runReport,
 } from "./providers";
 
 // The provider registry (adapter pattern): each adapter knows the env
@@ -383,19 +385,27 @@ export interface ProviderCheck {
 export async function checkProvider(
   env: AiEnv,
   id: string,
-  options: { purpose?: TextPurpose; fetch?: typeof fetch; timeoutMs?: number; adapters?: readonly ProviderAdapter[]; now?: () => number } = {}
+  options: { purpose?: TextPurpose; fetch?: typeof fetch; timeoutMs?: number; adapters?: readonly ProviderAdapter[]; now?: () => number; record?: AiRecorder } = {}
 ): Promise<ProviderCheck> {
   const now = options.now ?? Date.now;
   const adapter = (options.adapters ?? BUILTIN_ADAPTERS).find((candidate) => candidate.id === id);
   if (!adapter) return { id, ok: false, errorClass: "unknown_provider", ms: 0 };
   if (adapter.missing(env).length) return { id, ok: false, errorClass: "not_configured", ms: 0 };
   const started = now();
+  const purpose = options.purpose ?? "chat";
   try {
-    const provider = adapter.create({ env, purpose: options.purpose ?? "chat", fetch: options.fetch });
-    const outcome = await provider.generate(CHECK_PROMPT, { maxTokens: 32, signal: AbortSignal.timeout(options.timeoutMs ?? 20_000) });
-    return outcome.ok
-      ? { id, ok: true, provider: provider.name, ms: now() - started }
-      : { id, ok: false, provider: provider.name, errorClass: outcome.errorClass, ms: now() - started };
+    const provider = adapter.create({ env, purpose, fetch: options.fetch });
+    // One provider through the engine, so the run is reported exactly as a request is (runReport).
+    const result = await createAiService({
+      providers: [provider],
+      timeoutMs: options.timeoutMs ?? 20_000,
+      deadlineMs: options.timeoutMs ?? 20_000,
+      logger: { warn: () => undefined },
+    }).generate(CHECK_PROMPT, { maxTokens: 32 });
+    options.record?.(runReport(purpose, CHECK_PROMPT, result));
+    return result.ok
+      ? { id, ok: true, provider: result.provider ?? provider.name, ms: now() - started }
+      : { id, ok: false, provider: result.provider ?? provider.name, errorClass: result.errorClass, ms: now() - started };
   } catch {
     return { id, ok: false, errorClass: "transport", ms: now() - started };
   }
@@ -410,7 +420,7 @@ export async function checkProvider(
 export async function checkChain(
   env: AiEnv,
   purpose: TextPurpose,
-  options: { fetch?: typeof fetch; deadlineMs?: number; adapters?: readonly ProviderAdapter[]; now?: () => number; providers?: AiProvider[] } = {}
+  options: { fetch?: typeof fetch; deadlineMs?: number; adapters?: readonly ProviderAdapter[]; now?: () => number; providers?: AiProvider[]; record?: AiRecorder } = {}
 ): Promise<ProviderCheck> {
   const now = options.now ?? Date.now;
   const id = `chain:${purpose}`;
@@ -424,6 +434,7 @@ export async function checkChain(
     deadlineMs: options.deadlineMs ?? 40_000,
     logger: { warn: () => undefined },
   }).generate(CHECK_PROMPT, { maxTokens: 32 });
+  options.record?.(runReport(purpose, CHECK_PROMPT, result));
   return {
     id,
     ok: result.ok,

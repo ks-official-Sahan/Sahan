@@ -113,7 +113,7 @@ export function resolveChain(input: { candidates: readonly ChainCandidate[]; con
     if (granted && input.purpose) {
       Object.assign(entry, { model: CLAUDE_DEFAULTS[input.purpose].model, effort: CLAUDE_DEFAULTS[input.purpose].effort });
     }
-    if (input.purpose === "chat" && chatGate(candidate, input.config) === "warning") entry.warning = "training_unreviewed";
+    if (input.purpose === "chat" && chatTrainingGate(candidate, input.config) === "warning") entry.warning = "training_unreviewed";
     if (input.usage) {
       const check = checkLimits({ providerId: candidate.id, model: entry.model, limits: input.config.limits, usage: input.usage, priceOf: priceOf(input.config, candidate.id, input.paidAllowed) });
       const detail = check.status === "reached" ? describeLimit(check.hit) : check.status === "unknown" && candidate.paid ? UNKNOWN_LIMIT_TEXT : null;
@@ -133,7 +133,8 @@ export function priceOf(config: AiConfig, providerId: string, paidAllowed: boole
   return (model) => resolvePrice(ownValue(changedPrices(config, providerId), model), builtInModels(providerId).find((m) => m.id === model), paidFor(config, providerId, paidAllowed));
 }
 
-function chatGate(candidate: ChainCandidate, config: AiConfig): "ok" | "warning" | "blocked" {
+/** The one training rule for chat (policy.ts trainingGate), used by the resolver and by the runtime's environment path. */
+export function chatTrainingGate(candidate: ChainCandidate, config: AiConfig): "ok" | "warning" | "blocked" {
   return trainingGate({
     verdict: candidate.training ?? "unknown",
     decision: config.providers?.[candidate.id]?.promptTraining,
@@ -145,6 +146,6 @@ function skipReason(candidate: ChainCandidate, input: { config: AiConfig; paidAl
   if (!providerOn(input.config, candidate.id)) return "off";
   if (candidate.missing.length > 0) return "not_configured";
   if (candidate.paid && !paidFor(input.config, candidate.id, input.paidAllowed)) return "needs_paid_use";
-  if (input.purpose === "chat" && chatGate(candidate, input.config) === "blocked") return "trains_on_prompts";
+  if (input.purpose === "chat" && chatTrainingGate(candidate, input.config) === "blocked") return "trains_on_prompts";
   return null;
 }

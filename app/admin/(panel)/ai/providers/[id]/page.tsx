@@ -19,6 +19,9 @@ import { costAvailable } from "@/lib/ai/admin/limits";
 import { usageForLimits, usedBy } from "@/lib/ai/limits-usage";
 import { repos } from "@/lib/data";
 import { paidFor, trainingTerms } from "@sahan-sac/ai-core/policy";
+import { chainCandidates } from "@sahan-sac/ai-core/adapters";
+import { chatTrainingGate } from "@sahan-sac/ai-core/config";
+import { readCredentialedEnv } from "@/lib/ai/credentials/server";
 import { LIVE_LIST_ENDPOINTS } from "@sahan-sac/ai-core/live-models";
 import { loadLiveModels } from "@/lib/ai/models/load";
 import { readSavedConfig } from "@/lib/ai/runtime";
@@ -58,7 +61,7 @@ async function ProviderModelsContent({ params }: PageProps) {
   const label = BUILTIN_ADAPTERS.find((adapter) => adapter.id === id)!.label;
   const canEdit = hasPermission(user, "manageAiProviders");
   const canEditModels = hasPermission(user, "manageAi");
-  const [saved, live, stepUp] = await Promise.all([readSavedConfig(), loadLiveModels(id), canEdit ? stepUpPanelState(user) : null]);
+  const [saved, live, stepUp, credentialed] = await Promise.all([readSavedConfig(), loadLiveModels(id), canEdit ? stepUpPanelState(user) : null, readCredentialedEnv()]);
   const readable = saved.kind !== "unreadable";
   const config = saved.kind === "saved" ? saved.saved.config : {};
   const version = saved.kind === "saved" ? saved.saved.version : 0;
@@ -68,6 +71,16 @@ async function ProviderModelsContent({ params }: PageProps) {
   const saves = config.providers?.[id];
   const answerOf = (value: boolean | undefined) => (value === undefined ? "environment" : value ? "allowed" : "blocked");
   const terms = trainingTerms(id);
+  // What the training answer means now: the same rule chat uses (chatTrainingGate), read with saved decisions.
+  const candidate = chainCandidates(credentialed.env, "chat", BUILTIN_ADAPTERS, credentialed.saved).find((each) => each.id === id);
+  const trainingNow = (() => {
+    if (saves?.promptTraining === true) return "Allowed by a developer.";
+    if (saves?.promptTraining === false) return "Blocked: chat does not send messages to it.";
+    if (terms.verdict === "no") return "Not needed: its terms say it does not train on what we send.";
+    if (!candidate || candidate.missing.length > 0) return "Not set up, so chat does not use it.";
+    return chatTrainingGate(candidate, config) === "warning" ? "Already answering chat, so it runs with a warning until a developer decides." : "Blocked for chat until a developer allows it.";
+  })();
+  const paidNow = paidFor(config, id, envPaid) ? "allowed" : "not allowed";
   const stepUpProps = stepUp ? { factors: stepUp.factors, secondsLeft: stepUp.secondsLeft } : { factors: { totp: false, passkey: false }, secondsLeft: 0 };
   const usage = await usageForLimits(readable ? config : null, { read: (from, to) => repos.aiActivity.usageBetween(from, to), now: new Date() });
   const priceOfModel = priceOf(config, id, envPaid);
@@ -120,9 +133,8 @@ async function ProviderModelsContent({ params }: PageProps) {
           ) : null}
         </p>
         {id === "anthropic" ? <p className="text-sm">Claude Opus 5.6 needs 30-day data retention at Anthropic. Check your organization&apos;s retention setting before you use it.</p> : null}
-        <ProviderPolicy providerId={id} field="paidUse" answer={answerOf(saves?.paidUse)} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
-        <ProviderPolicy providerId={id} field="promptTraining" answer={answerOf(saves?.promptTraining)} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
-        <p className="text-xs text-muted-foreground">Paid use now: {paidUse ? "allowed" : "not allowed"}.</p>
+        <ProviderPolicy providerId={id} label={label} field="paidUse" answer={answerOf(saves?.paidUse)} nowText={`paid use is ${paidNow}${saves?.paidUse === undefined ? " (from the environment)" : " (by a developer)"}.`} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
+        <ProviderPolicy providerId={id} label={label} field="promptTraining" answer={answerOf(saves?.promptTraining)} nowText={trainingNow} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
       </section>
       <section aria-labelledby="limits" className={`${cardClass} space-y-6`}>
         <div className="space-y-1">
