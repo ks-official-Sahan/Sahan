@@ -68,15 +68,24 @@ async function AiOverviewContent() {
   // The live check needs manageAi (design section 6); holders are developers and super admins.
   const canCheck = hasPermission(user, "manageAi");
   // The rows see saved credentials as configured too (ticket #139), so the Check button shows for them.
-  const credentialedForHealth = await readCredentialedEnv();
-  const health = getAiHealth(credentialedForHealth.env).map((status) => ({ ...status, check: canCheck ? status.check : undefined }));
+  const credentialed = await readCredentialedEnv();
+  const health = getAiHealth(credentialed.env).map((status) => {
+    // A chain row describes the chain requests really use, not the one the environment alone would give.
+    const chain = chains.find((each) => status.check === `chain:${each.purpose}`);
+    const live = chain
+      ? {
+          configured: chain.entries.length > 0,
+          hint: `${chain.entries.length > 0 ? `Tries ${chain.entries.map((entry) => entry.name).join(", then ")}.` : "No provider can answer."} Check runs the whole chain once, as a real request would.`,
+        }
+      : {};
+    return { ...status, ...live, check: canCheck ? status.check : undefined };
+  });
   // Names only: switch variables that a saved switch has replaced.
   const retired = retiredSwitchVariables(process.env, (await loadAiRuntime("chat")).switches);
   // Saved credentials that cannot be opened (ticket #137): names and the reason only, never key ids, hints or lengths.
-  const credentialed = await readCredentialedEnv();
   const unreadable = credentialed.unreadable.map((id) => providerLabel(id) ?? id);
   // Providers already answering chat that wait for a developer's decision on prompt training (ticket #139).
-  const waiting = [...new Map(chains.flatMap((chain) => chain.entries.filter((entry) => entry.warning).map((entry) => [entry.group, entry.group] as const))).keys()].map(
+  const waiting = [...new Set(chains.flatMap((chain) => chain.entries.filter((entry) => entry.warning).map((entry) => entry.group)))].map(
     (id) => ({ id, label: BUILTIN_ADAPTERS.find((adapter) => adapter.id === id)?.label ?? id }),
   );
   const keyReason = credentialed.keyProblem === "missing" ? "AI_CREDENTIALS_KEY is not set" : credentialed.keyProblem === "short" ? "AI_CREDENTIALS_KEY is shorter than 32 characters" : null;

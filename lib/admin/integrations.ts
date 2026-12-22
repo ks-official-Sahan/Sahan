@@ -194,7 +194,7 @@ const ON_DEMAND = "Not checked automatically: Check sends a one-line prompt, whi
 export function checkAiProviders(env: AiEnv = getEnv()): IntegrationStatus[] {
   return BUILTIN_ADAPTERS.map((adapter) => {
     const vars = AI_VARS[adapter.id] ?? "";
-    const paid = adapter.paid(env) ? "In the chain only while AI_ALLOW_PAID=true." : "";
+    const paid = adapter.paid(env) ? "In the chain only when paid use is allowed: AI_ALLOW_PAID=true, or a developer allows it on Providers." : "";
     return {
       name: adapter.label,
       group: "AI",

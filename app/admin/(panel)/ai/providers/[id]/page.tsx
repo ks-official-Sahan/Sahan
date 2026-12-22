@@ -72,7 +72,7 @@ async function ProviderModelsContent({ params }: PageProps) {
     if (saves?.promptTraining === true) return "Allowed by a developer.";
     if (saves?.promptTraining === false) return "Blocked: chat does not send messages to it.";
     if (terms.verdict === "no") return "Not needed: its terms say it does not train on what we send.";
-    if (!candidate) return "Not set up, so chat does not use it.";
+    if (!candidate || candidate.missing.length > 0) return "Not set up, so chat does not use it.";
     return chatTrainingGate(candidate, config) === "warning" ? "Already answering chat, so it runs with a warning until a developer decides." : "Blocked for chat until a developer allows it.";
   })();
   const paidNow = paidFor(config, id, envPaid) ? "allowed" : "not allowed";
