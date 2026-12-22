@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { AiEnv } from "./env";
+import type { AiAttempt } from "./providers";
 
 import { imageModels, paidAllowed, vertexConfigured } from "./models";
 import { getVertexAccessToken } from "./vertex";
@@ -246,21 +247,44 @@ export function imageConfigFromEnv(env: AiEnv): ImageConfig | null {
   return config.nvidia || config.gemini || config.vertex ? config : null;
 }
 
-/** Tries NVIDIA, then Gemini, then Vertex (whichever are configured) until one returns an image. */
+/**
+ * A fixed class for a failure text. The text can carry an exception message from
+ * the transport, so it is read here and never leaves this module.
+ */
+export function imageErrorClass(error: string): string {
+  if (/timed? ?out|timeout/i.test(error)) return "timeout";
+  const status = /HTTP (\d{3})/.exec(error);
+  if (status) return `http_${status[1]}`;
+  if (/no image/.test(error)) return "no_image";
+  if (/authentication/.test(error)) return "auth";
+  return "error";
+}
+
+/**
+ * Tries NVIDIA, then Gemini, then Vertex (whichever are configured) until one returns an image.
+ * `onAttempt` hears each provider tried, in order; its errors are classes (imageErrorClass), never the provider's text.
+ */
 export async function generateImage(
   prompt: string,
   config: ImageConfig,
-  options: { aspectRatio?: AspectRatio } & ProviderOptions = {}
+  options: { aspectRatio?: AspectRatio; onAttempt?: (attempt: AiAttempt) => void } & ProviderOptions = {}
 ): Promise<ImageOutcome> {
   const aspectRatio = options.aspectRatio ?? "16:9";
-  const attempts: Array<() => Promise<ImageOutcome>> = [];
-  if (config.nvidia) attempts.push(() => generateImageNvidia(prompt, config.nvidia!, aspectRatio, options));
-  if (config.gemini) attempts.push(() => generateImageGemini(prompt, config.gemini!, aspectRatio, options));
-  if (config.vertex) attempts.push(() => generateImageVertex(prompt, config.vertex!, options));
+  const targets: Array<{ provider: string; model?: string; run: () => Promise<ImageOutcome> }> = [];
+  if (config.nvidia) targets.push({ provider: "nvidia", model: config.nvidia.model, run: () => generateImageNvidia(prompt, config.nvidia!, aspectRatio, options) });
+  if (config.gemini) targets.push({ provider: "gemini", model: config.gemini.model, run: () => generateImageGemini(prompt, config.gemini!, aspectRatio, options) });
+  if (config.vertex) targets.push({ provider: "vertex", model: config.vertex.model, run: () => generateImageVertex(prompt, config.vertex!, options) });
   const failures: string[] = [];
-  for (const run of attempts) {
+  for (const target of targets) {
     if (options.signal?.aborted) return { ok: false, error: "Image generation timed out." };
-    const outcome = await run();
+    const started = Date.now();
+    const outcome = await target.run();
+    const base = { provider: target.provider, group: target.provider, ms: Date.now() - started, ...(target.model ? { model: target.model } : {}) };
+    // A failure after the caller left is the caller's doing, not the provider's: it is recorded as cancelled.
+    const stoppedByCaller = !outcome.ok && options.signal?.aborted;
+    options.onAttempt?.(
+      outcome.ok ? { ...base, ok: true } : { ...base, ok: false, errorClass: stoppedByCaller ? "cancelled" : imageErrorClass(outcome.error) }
+    );
     if (outcome.ok) return outcome;
     failures.push(outcome.error);
   }

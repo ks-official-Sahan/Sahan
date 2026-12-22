@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
+import { recordAiRun } from "@/lib/ai/activity/record";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { blogAiEnabled } from "@/lib/ai/availability";
 import { limit } from "@/lib/cache/ratelimit";
@@ -121,7 +122,7 @@ export async function POST(request: NextRequest) {
         // The admin cancelling (or closing the tab) aborts request.signal,
         // which stops the model calls instead of letting them run to the
         // deadline for nobody.
-        const result = await generateBlogPost(input, realBlogDeps(env, site), {
+        const result = await generateBlogPost(input, realBlogDeps(env, site, recordAiRun), {
           onStatus: (status) => {
             send("provider_status", status);
           },
@@ -168,7 +169,7 @@ export async function POST(request: NextRequest) {
           return;
         }
 
-        const imageDeps = { config: imageConfig, sink: mediaLibrarySink(actor) };
+        const imageDeps = { config: imageConfig, sink: mediaLibrarySink(actor), record: recordAiRun };
         const jobs: Promise<void>[] = [];
 
         if (input.featuredImage) jobs.push(

@@ -79,6 +79,8 @@ export interface AiProvider {
 
 export interface AiAttempt {
   provider: string;
+  /** The adapter id the provider came from (what a cooldown and a request log are keyed by). */
+  group?: string;
   ok: boolean;
   errorClass?: string;
   ms: number;
@@ -96,6 +98,8 @@ export interface AiResult {
   text?: string;
   errorClass?: string;
   attempts: AiAttempt[];
+  /** Attempts still running when another one won or the caller left; `errorClass` is "cancelled". Kept apart from `attempts`. */
+  cancelled?: AiAttempt[];
   /** The last reply `accept` turned down, kept so a caller can ask a model to repair it. */
   rejected?: { provider: string; text: string; reason: string };
 }
@@ -237,6 +241,9 @@ export function createAiService(deps: AiServiceDeps) {
     const startedAll = now();
     const ordered = rank(startedAll);
     const attempts: AiAttempt[] = [];
+    const cancelled: AiAttempt[] = [];
+    /** Start time of each attempt still running, so a cancelled one can be recorded when another wins. */
+    const flying = new Map<AiProvider, number>();
     const cancelLosers = new AbortController();
     const running = new Set<Promise<void>>();
     let next = 0;
@@ -244,9 +251,16 @@ export function createAiService(deps: AiServiceDeps) {
     let result: AiResult | null = null;
     let rejected: AiResult["rejected"];
     let onAbort: (() => void) | undefined;
+    const stopRunning = () => {
+      for (const [provider, started] of flying) {
+        cancelled.push(attemptRecord(provider, options?.effort ?? provider.effort, now() - started, { ok: false, errorClass: "cancelled" }));
+      }
+      flying.clear();
+    };
     const aborted = new Promise<void>((resolve) => {
       onAbort = () => {
         stopped = true;
+        stopRunning();
         cancelLosers.abort();
         resolve();
       };
@@ -260,9 +274,11 @@ export function createAiService(deps: AiServiceDeps) {
       const provider = ordered[next++];
       options?.onAttempt?.({ provider: provider.name, stage: "start" });
       const started = now();
+      flying.set(provider, started);
       const call = { maxTokens: options?.maxTokens, jsonMode: options?.jsonMode, effort: options?.effort };
       const run = attempt(provider, prompt, call, Math.min(timeoutMs, remaining), cancelLosers.signal).then((raw) => {
-        if (result || external?.aborted) return; // Lost the race or the caller left; not the provider's fault.
+        flying.delete(provider);
+        if (result || external?.aborted) return; // Lost the race or the caller left; recorded as cancelled, not the provider's fault.
         const ms = now() - started;
         let outcome = raw;
         if (outcome.ok && options?.accept) {
@@ -279,6 +295,7 @@ export function createAiService(deps: AiServiceDeps) {
           const effort = options?.effort ?? provider.effort;
           attempts.push({
             provider: provider.name,
+            ...(provider.group ? { group: provider.group } : {}),
             ok: true,
             ms,
             ...(provider.model ? { model: provider.model } : {}),
@@ -286,7 +303,8 @@ export function createAiService(deps: AiServiceDeps) {
             ...(effort ? { effort } : {}),
             ...(outcome.usage ? { usage: outcome.usage } : {}),
           });
-          result = { ok: true, provider: provider.name, text: outcome.text, attempts };
+          stopRunning();
+          result = { ok: true, provider: provider.name, text: outcome.text, attempts, cancelled };
           options?.onAttempt?.({ provider: provider.name, stage: "success" });
           cancelLosers.abort();
           return;
@@ -294,6 +312,7 @@ export function createAiService(deps: AiServiceDeps) {
         const effort = options?.effort ?? provider.effort;
         attempts.push({
           provider: provider.name,
+          ...(provider.group ? { group: provider.group } : {}),
           ok: false,
           errorClass: outcome.errorClass,
           ms,
@@ -309,12 +328,8 @@ export function createAiService(deps: AiServiceDeps) {
         });
         const cooldown = cooldownFor(outcome);
         if (cooldown) health.cooldownUntil.set(provider.name, now() + cooldown);
-        logger.warn("ai provider failed", {
-          provider: provider.name,
-          errorClass: outcome.errorClass,
-          ms,
-          ...(outcome.errorClass === "invalid_output" && rejected ? { reason: rejected.reason.slice(0, 160) } : {}),
-        });
+        // Class only: a parser's message can quote the reply it rejected.
+        logger.warn("ai provider failed", { provider: provider.name, errorClass: outcome.errorClass, ms });
         if (!outcome.retryable) stopped = true;
       });
       const tracked: Promise<void> = run.finally(() => running.delete(tracked));
@@ -340,11 +355,37 @@ export function createAiService(deps: AiServiceDeps) {
     }
 
     if (result) return result;
-    if (external?.aborted) return { ok: false, provider: null, errorClass: "aborted", attempts, rejected };
-    return { ok: false, provider: null, errorClass: attempts[attempts.length - 1]?.errorClass ?? "deadline", attempts, rejected };
+    if (external?.aborted) return { ok: false, provider: null, errorClass: "aborted", attempts, cancelled, rejected };
+    return { ok: false, provider: null, errorClass: attempts[attempts.length - 1]?.errorClass ?? "deadline", attempts, cancelled, rejected };
   }
 
   return { generate };
+}
+
+function attemptRecord(provider: AiProvider, effort: Effort | undefined, ms: number, outcome: Pick<AiAttempt, "ok" | "errorClass">): AiAttempt {
+  return {
+    provider: provider.name,
+    ...(provider.group ? { group: provider.group } : {}),
+    ...outcome,
+    ms,
+    ...(provider.model ? { model: provider.model } : {}),
+    ...(effort ? { effort } : {}),
+  };
+}
+
+/** One finished generate() call, as the app's request log takes it: sizes and attempts, never the prompt or a reply. */
+export interface AiRunReport {
+  purpose: string;
+  /** Characters sent (system plus user); a cancelled attempt's tokens are estimated from this. */
+  promptChars: number;
+  attempts: readonly AiAttempt[];
+  cancelled?: readonly AiAttempt[];
+}
+
+export type AiRecorder = (report: AiRunReport) => void;
+
+export function runReport(purpose: string, prompt: ModelPrompt, result: Pick<AiResult, "attempts" | "cancelled">): AiRunReport {
+  return { purpose, promptChars: prompt.system.length + prompt.user.length, attempts: result.attempts, cancelled: result.cancelled };
 }
 
 /**

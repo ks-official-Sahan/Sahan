@@ -1,4 +1,4 @@
-// AI section of the admin menu, per role, and the AI overview (#132). #146 and #147 extend this file.
+// AI section of the admin menu, per role, the AI overview (#132) and the Activity log (#133). #146 and #147 extend this file.
 import { expect, test } from "./test";
 
 import { totpAt } from "../packages/auth-kit/src/mfa/totp";
@@ -16,6 +16,23 @@ test.describe("super admin", () => {
     await page.goto("/admin/chatbot");
     await expect(page.locator('a[href="/admin/ai"]').first()).not.toHaveAttribute("aria-current", "page");
     await expect(page.locator('a[href="/admin/chatbot"]').first()).toBeVisible();
+  });
+
+  test("Activity is in the AI group and its filters take only known values", async ({ page }) => {
+    await page.goto("/admin/ai/activity");
+    await expect(page.getByRole("heading", { name: "AI activity", exact: true })).toBeVisible();
+    await expect(page.locator('a[href="/admin/ai/activity"]').first()).toHaveAttribute("aria-current", "page");
+    await expect(page.locator('a[href="/admin/ai"]').first()).not.toHaveAttribute("aria-current", "page");
+
+    // An unknown purpose and a malformed provider are dropped, not sent to the database: the page still renders.
+    await page.goto("/admin/ai/activity?purpose=admin&provider=x%20y&before=bad");
+    await expect(page.getByRole("heading", { name: "AI activity", exact: true })).toBeVisible();
+    await expect(page.getByLabel("Purpose", { exact: true })).toHaveValue("");
+    await expect(page.getByLabel("Provider", { exact: true })).toHaveValue("");
+
+    await page.goto("/admin/ai/activity?purpose=chat&result=failed");
+    await expect(page.getByLabel("Purpose", { exact: true })).toHaveValue("chat");
+    await expect(page.getByLabel("Result", { exact: true })).toHaveValue("failed");
   });
 
   test("an authenticator check opens the window with time left, and Lock now ends it", async ({ page }) => {
@@ -95,6 +112,7 @@ test.describe("manager", () => {
     await page.goto("/admin/chatbot");
     await expect(page.locator('a[href="/admin/chatbot"]').first()).toBeVisible();
     await expect(page.locator('a[href="/admin/ai"]')).toHaveCount(0);
+    await expectAdminNotFound(page, "/admin/ai/activity");
   });
 });
 
@@ -103,6 +121,7 @@ test.describe("editor", () => {
 
   test("sees nothing new: no AI group and the overview is not found", async ({ page }) => {
     await expectAdminNotFound(page, "/admin/ai");
+    await expectAdminNotFound(page, "/admin/ai/activity");
     await page.goto("/admin/blog");
     await expect(page.locator('a[href="/admin/chatbot"]')).toHaveCount(0);
     await expect(page.locator('a[href="/admin/ai"]')).toHaveCount(0);
