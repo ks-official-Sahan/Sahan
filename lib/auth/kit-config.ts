@@ -307,6 +307,8 @@ export const LIMITS = {
   "ai:post:user": { windowSeconds: 3600, max: 20, failMode: "closed" },
   "ai:image:user": { windowSeconds: 3600, max: 40, failMode: "closed" },
   "ai:text:user": { windowSeconds: 3600, max: 120, failMode: "closed" },
+  // The chatbot Playground: a run of every test question or the attack set is one request per question.
+  "ai:playground:user": { windowSeconds: 3600, max: 300, failMode: "closed" },
   // Open: listing and previewing Post sources calls no AI provider.
   "ai:sources:user": { windowSeconds: 3600, max: 300, failMode: "open" },
   "contact:ip": { windowSeconds: 3600, max: 5, failMode: "open" },
