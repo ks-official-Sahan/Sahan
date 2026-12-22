@@ -19,6 +19,7 @@ import { contentBlockRepo } from "./content";
 import { emailDeliveryRepo } from "./email-deliveries";
 import { feedbackRepo } from "./feedback";
 import { inquiryRepo } from "./inquiries";
+import { knowledgeRepo } from "./knowledge";
 import { dashboardRepo, maintenanceRepo } from "./maintenance";
 import { monitorRepo } from "./monitoring";
 import { mediaRepo } from "./media";
@@ -30,6 +31,7 @@ import { trashRepo } from "./trash";
 import { userSessionRepo } from "./user-sessions";
 import { userRepo } from "./users";
 import { webhookRepo } from "./webhooks";
+import { writingRepo } from "./writing";
 
 export { authAdapter } from "./auth-adapter";
 export { isDbUnavailable } from "./errors";
@@ -55,6 +57,7 @@ export function createRepos(client: DbClient): Repos {
     experiences: experienceRepo(client),
     inquiries: inquiryRepo(client),
     feedback: feedbackRepo(client),
+    knowledge: knowledgeRepo(client),
     maintenance: maintenanceRepo(client),
     monitors: monitorRepo(client),
     media: mediaRepo(client),
@@ -72,6 +75,7 @@ export function createRepos(client: DbClient): Repos {
     trash: trashRepo(client),
     users: userRepo(client),
     webhooks: webhookRepo(client),
+    writing: writingRepo(client),
   };
 }
 

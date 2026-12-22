@@ -19,7 +19,7 @@ export function inquiryRepo(client: DbClient): InquiryRepo {
     findDetail(id) {
       return client.inquiry.findUnique({
         where: { id },
-        include: { assignee, events: { orderBy: { createdAt: "desc" } } },
+        include: { assignee, events: { orderBy: { createdAt: "desc" } }, chatSessions: { select: { sessionId: true }, orderBy: { createdAt: "desc" } } },
       });
     },
     async list({ status, source, search, limit, offset }) {

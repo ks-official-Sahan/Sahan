@@ -408,7 +408,7 @@ The sidebar group **AI** holds:
 | Activity | `/admin/ai/activity` | The request log, and usage analytics: usage against limits, cost, time per request and trends. |
 | History | `/admin/ai/history` | The latest 100 saved versions, who saved them, compare, and restore. |
 | Blog writer | `/admin/ai/blog` | Blog AI on or off, and its guidance. |
-| Chatbot | `/admin/chatbot` | Overview, Conversations, Training, and Settings (the chatbot switch, tone, greeting, daily limit and guidance). |
+| Chatbot | `/admin/chatbot` | Overview, Conversations, Training, and Settings (the chatbot switch, tone, personality, reply length, greeting, suggested questions, the pages that show it, daily limit and guidance). |
 
 Permissions for each action:
 
@@ -883,6 +883,16 @@ whole site. Change it on **Chatbot settings**; **AI → Overview** shows today's
 count. At the limit, when no provider can answer, or when the count cannot be
 read, the widget shows contact options and the AI is not asked. A reply counts
 when the AI is asked, even if the provider then fails.
+
+**Conversation deletion.** Developers see "Conversation deletion and privacy" on
+**Chatbot settings**. The proposed `/privacy` wording is in
+`docs/privacy-update-draft.md`. After the approved wording is published, type the
+text shown to record it. That deletes nothing; it only allows weekly drafting and
+AI-written lead drafts. A second typed confirmation, which names how many
+conversations will go, starts deletion. The daily housekeeping job (`audit-prune`)
+then deletes conversations 180 days after their last message, in batches of 200.
+Conversations linked to a lead are kept. **Clear the record** stops both AI
+uses at once and deletion from its next batch; conversations already deleted do not come back.
 
 ## Email providers and delivery tracking
 

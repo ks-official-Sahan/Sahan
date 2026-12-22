@@ -15,6 +15,7 @@ import type { ContentBlockRepo } from "./content";
 import type { EmailDeliveryRepo } from "./email-deliveries";
 import type { FeedbackRepo } from "./feedback";
 import type { InquiryRepo } from "./inquiries";
+import type { KnowledgeRepo } from "./knowledge";
 import type { DashboardRepo, MaintenanceRepo } from "./maintenance";
 import type { MonitorRepo } from "./monitoring";
 import type { MediaRepo } from "./media";
@@ -24,6 +25,7 @@ import type { RoleRepo } from "./roles";
 import type { SettingRepo } from "./settings";
 import type { TrashRepo } from "./trash";
 import type { WebhookRepo } from "./webhooks";
+import type { WritingRepo } from "./writing";
 import type { UserSessionRepo } from "./user-sessions";
 import type { UserRepo } from "./users";
 
@@ -52,6 +54,7 @@ export interface Repos {
   experiences: ExperienceRepo;
   inquiries: InquiryRepo;
   feedback: FeedbackRepo;
+  knowledge: KnowledgeRepo;
   maintenance: MaintenanceRepo;
   monitors: MonitorRepo;
   media: MediaRepo;
@@ -69,6 +72,7 @@ export interface Repos {
   trash: TrashRepo;
   users: UserRepo;
   webhooks: WebhookRepo;
+  writing: WritingRepo;
 }
 
 export interface TxOptions {

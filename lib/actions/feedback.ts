@@ -8,6 +8,7 @@ import { done, fail, type ActionState } from "@/lib/actions/state";
 import { auditMany } from "@/lib/admin/audit";
 import { invalidate } from "@/lib/cache/invalidate";
 import { forFeedback } from "@/lib/cache/plan";
+import { syncKnowledge } from "@/lib/chatbot/knowledge/sync";
 import { repos, withTx } from "@/lib/data";
 import type { FeedbackMove, FeedbackRow } from "@/lib/data/feedback";
 import { normalizeAvatar, removeAvatar, storeAvatar } from "@/lib/feedback/avatar";
@@ -59,6 +60,7 @@ export async function setFeedbackStatusAction(_previous: ActionState, formData: 
     // admin never sends the approval email twice.
     const changed = await withTx(async (tx) => {
       const rows = await tx.feedback.setStatus(ids, to, auth.user.id, new Date());
+      await syncKnowledge(tx, "feedback", ids);
       await auditMany(
         rows.map((row) => ({
           action: to === "APPROVED" ? "feedback.approve" : "feedback.reject",
@@ -135,6 +137,7 @@ export async function updateFeedbackRoleLineAction(_previous: ActionState, formD
     if (!before) return fail("This Feedback no longer exists.");
     await withTx(async (tx) => {
       await tx.feedback.setRoleLine(id, roleLine || null);
+      await syncKnowledge(tx, "feedback", [id]);
       await auditMany([{ action: "feedback.role-line", actor: auth.user, entityType: "Feedback", entityId: id, before: { roleLine: before.roleLine }, after: { roleLine: roleLine || null } }], tx);
     });
     await refresh([id]);
@@ -194,6 +197,7 @@ export async function deleteFeedbackAction(_previous: ActionState, formData: For
     const deleted = await withTx(async (tx) => {
       const rows = await tx.feedback.delete(ids);
       if (rows.length === 0) return rows;
+      await syncKnowledge(tx, "feedback", ids);
       // Restored Feedback comes back un-Featured: its old place in the order is gone.
       await tx.trash.put(rows.map((row) => ({ entityType: "Feedback", entityId: row.id, label: `Feedback from ${row.name}`, data: { row: { ...row, featured: false } }, deletedById: auth.user.id })));
       await auditMany(rows.map((row) => ({ action: "feedback.delete", actor: auth.user, entityType: "Feedback", entityId: row.id, before: view(row) })), tx);

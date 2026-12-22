@@ -10,6 +10,7 @@ import { MediaPicker } from "@/components/admin/media/MediaPicker";
 import { cn } from "@/lib/utils";
 
 import { PreservedBlock } from "./PreservedBlock";
+import TextTools from "./tools/TextTools";
 
 const LibraryImage = Image.extend({
   addAttributes() {
@@ -38,9 +39,11 @@ interface RichEditorProps {
   placeholder?: string;
   /** Sizing for the editable area (e.g. a fixed height in Split mode); it scrolls inside. */
   className?: string;
+  /** Offer the AI tools for selected text. */
+  textTools?: boolean;
 }
 
-export default function RichEditor({ value, onChange, className }: RichEditorProps) {
+export default function RichEditor({ value, onChange, className, textTools }: RichEditorProps) {
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -178,6 +181,7 @@ export default function RichEditor({ value, onChange, className }: RichEditorPro
         </button>
       </div>
       <EditorContent editor={editor} />
+      {textTools ? <TextTools editor={editor} /> : null}
     </div>
   );
 }

@@ -10,8 +10,8 @@ const CONTENT_LISTS = ["posts", "projects", "services", "skills", "experience"] 
 const CRON_PURE_DB = ["audit-prune", "blog-publish", "session-cleanup"] as const;
 const CRON_ALL = [...CRON_PURE_DB, "backup", "link-health", "monitors", "sign-in-links"] as const;
 const WEBHOOKS = ["resend", "brevo"] as const;
-const ADMIN_GET = ["blog", "chatbot/sessions", "email/diagnostics", "export/audit", "export/leads", "media", "uploads/sign"] as const;
-const ADMIN_AI_POST = ["cover", "draft", "generate-full", "generate-image", "generate-post", "seo"] as const;
+const ADMIN_GET = ["ai/sources", "blog", "chatbot/sessions", "email/diagnostics", "export/audit", "export/leads", "media", "uploads/sign"] as const;
+const ADMIN_AI_POST = ["claims", "cover", "draft", "generate-full", "generate-image", "generate-post", "seo", "sources/preview", "tools/text"] as const;
 
 test.describe("headless content API", () => {
   for (const list of CONTENT_LISTS) {
@@ -125,6 +125,12 @@ test.describe("admin API hides itself without a session", () => {
       expect(response.status()).toBe(404);
     });
   }
+});
+
+test("POST /api/admin/blog/check same-origin without a session is 404", async ({ request }, testInfo) => {
+  const origin = new URL(testInfo.project.use.baseURL ?? "http://localhost:3100").origin;
+  const response = await request.post("/api/admin/blog/check", { headers: { origin }, data: { postId: "x" } });
+  expect(response.status()).toBe(404);
 });
 
 test.describe("collect beacon CSRF and contract", () => {
