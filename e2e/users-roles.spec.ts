@@ -206,6 +206,22 @@ test.describe("users and roles (owner)", () => {
     await expect(page.getByRole("row").filter({ hasText: E2E_USERS.editor.email })).toBeVisible();
   });
 
+  test("View sessions closes the sheet, so the sessions page responds", async ({ page }) => {
+    const dialog = await openUserSheet(page, E2E_USERS.editor.email);
+    await dialog.getByRole("link", { name: "View sessions" }).click();
+    await page.waitForURL(/\/admin\/sessions\?/);
+    // A real click: it fails if a modal left open on the hidden users page keeps this one inert.
+    await page.getByRole("link", { name: "Show everyone's sessions" }).click();
+    await expect(page).not.toHaveURL(/user=/);
+    // Back on the users page the sheet stays closed and opens again.
+    await page.goBack();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/admin\/users/);
+    await expect(dialog).toBeHidden();
+    await page.getByRole("button", { name: /^Manage/ }).first().click();
+    await expect(dialog).toBeVisible();
+  });
+
   test("add a role, then delete it", async ({ page }) => {
     const { roleName, roleLabel } = roleNames();
 

@@ -1,6 +1,6 @@
 # Bug ledger: hallucinations, edge-case regressions, fixes.
 
-Last updated: 2026-12-21
+Last updated: 2026-12-22
 
 Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" column (yes / no / not checked). Hashes must exist in `git log`; write "uncommitted" otherwise.
 
@@ -14,6 +14,7 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | this commit | admin sheets | Users, Manage, "View sessions" opened a sessions page that ignored every click until a refresh: `cacheComponents` keeps the users page mounted but hidden, and its `<dialog>` stayed modal, so the browser kept the visible page inert | `Sheet` closes its dialog in the effect cleanup, which runs when the page is hidden; covers every `Sheet` | no |
 | 2026-12-21 | this commit | feedback | With 1 or 2 entries the grids left a lone card in a 3-column row; home hid the section below 3 Featured | `FeedbackGrid` fills the row with a write invite below 3; no minimum | no |
 | 2026-12-21 | this commit | works, about, home | axe color-contrast: accent text on `bg-bICON_FADE` chips (works platform filter, about service tabs) was 4.33:1; teams marquee at `opacity-60` was 4.41:1 | `--b-icon` light value `#b8260f` to `#ad230e` (4.76:1 on the fade, 5.65:1 on the page); marquee `opacity-75` | no |
 | 2026-12-21 | 0047d14 | home, feedback | Home feedback section returned null below 3 Featured, so the path to write feedback was hidden; `/feedback` had no internal links beyond its own `#share` anchor | Section shows a write invite when empty and also renders on works and about; `/feedback` links to works, about and ends with `FinalCta` | no |

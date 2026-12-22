@@ -37,6 +37,9 @@ export default function Sheet({
     if (!dialog) return;
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
+    // Next keeps the page you leave mounted but hidden (cacheComponents), and only runs
+    // this cleanup. A dialog left modal there would keep the new page inert.
+    return () => dialog.close();
   }, [open]);
 
   return (
@@ -44,7 +47,10 @@ export default function Sheet({
       ref={dialogRef}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
-      onClose={onClose}
+      onClose={(event) => {
+        // The close event arrives late: skip it when the effect has already reopened the dialog.
+        if (!event.currentTarget.open) onClose();
+      }}
       onClick={(event) => {
         // A click on the backdrop lands on the dialog element itself.
         if (event.target === event.currentTarget) event.currentTarget.close();
