@@ -142,6 +142,8 @@ export async function flipBlogSwitch(page: Page) {
   await box.setChecked(!before);
   page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "Save switch", exact: true }).click();
+  // Wait for the answer: a reload before it cancels the save on a slow machine.
+  await expect(page.getByText(`Blog AI switched ${before ? "off" : "on"}.`, { exact: true })).toBeVisible({ timeout: 15_000 });
   await page.reload();
   await expect(box).toBeChecked({ checked: !before });
 }

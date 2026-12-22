@@ -2,7 +2,7 @@
 // announced, saves with an unlock, and sees the order after a reload. Blog and chat then each take their
 // own custom list: blog saves with no unlock, chat asks for the unlock, and both go back to following Main.
 // A manager (no manageAi) gets not found.
-import { expect, test, type Locator, type Page } from "./test";
+import { expect, hydrating, test, type Locator, type Page } from "./test";
 
 import { expectAdminNotFound, flipBlogSwitch, openUnlockWindow, STORAGE_STATE } from "./helpers";
 
@@ -126,7 +126,7 @@ test.describe("super admin", () => {
     await fillList(page, list, "Main chain", edited);
 
     // Another tab saves the blog switch twice: the same setup again, two versions later.
-    const other = await context.newPage();
+    const other = hydrating(await context.newPage());
     await flipBlogSwitch(other);
     await flipBlogSwitch(other);
     await other.close();
