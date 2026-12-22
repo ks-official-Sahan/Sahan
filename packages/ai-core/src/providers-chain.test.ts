@@ -72,7 +72,7 @@ test("hedging never starts a paid entry of a saved chain while a free one is sti
     await gate;
     return ok("free");
   }, { priority: 0, savedChain: true });
-  const paid = fake("paid", () => ok("paid"), { priority: 1, lastResort: true, savedChain: true });
+  const paid = fake("paid", () => ok("paid"), { priority: 1, paid: true, savedChain: true });
   const pending = createAiService({ providers: [free, paid], health, hedgeAfterMs: 5, logger: silent }).generate(prompt);
   await new Promise((resolve) => setTimeout(resolve, 40));
   assert.equal(paid.calls, 0);
@@ -88,7 +88,7 @@ test("a saved chain's paid entry starts once the free one running has failed", a
     await gate;
     return fail(500);
   }, { priority: 0, savedChain: true });
-  const paid = fake("paid", () => ok("paid"), { priority: 1, lastResort: true, savedChain: true });
+  const paid = fake("paid", () => ok("paid"), { priority: 1, paid: true, savedChain: true });
   const pending = createAiService({ providers: [free, paid], health, hedgeAfterMs: 5, logger: silent }).generate(prompt);
   await new Promise((resolve) => setTimeout(resolve, 40));
   assert.equal(paid.calls, 0, "still waiting on the free entry");

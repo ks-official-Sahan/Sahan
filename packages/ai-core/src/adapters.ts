@@ -1,7 +1,9 @@
+import { builtInModels } from "./catalog";
 import { resolveChain, type AiConfig, type ChainCandidate, type ChainEntry, type ChainSkip } from "./config";
+import { candidatesFromChain, type ChainFacts, type ProviderFact } from "./chain";
+import { trainingTerms } from "./policy";
 import type { UsageInput } from "./limits";
 import type { AiEnv } from "./env";
-import { trainingTerms } from "./policy";
 import { paidAllowed, textModels, vertexConfigured, type Effort, type TextPurpose } from "./models";
 import {
   anthropicProvider,
@@ -31,7 +33,7 @@ export interface AdapterContext {
   env: AiEnv;
   purpose: TextPurpose;
   fetch?: typeof fetch;
-  /** A saved configuration's model and effort for this entry (Claude once granted paid use). Only Claude reads it. */
+  /** A saved chain entry's model (every adapter) and effort (only a model that accepts one; see catalog.ts). */
   override?: { model?: string; effort?: Effort };
 }
 
@@ -39,6 +41,8 @@ export interface ProviderAdapter {
   /** Lowercase id used in AI_PROVIDER_ORDER. */
   readonly id: string;
   readonly label: string;
+  /** Per model, when the cost depends on the model (a paid route, a paid OpenRouter id). Defaults to `paid`. */
+  paidModel?(env: AiEnv, model: string): boolean;
   /**
    * Purposes it joins under the default order; unset means all. An explicit
    * AI_PROVIDER_ORDER(_BLOG|_CHAT) still adds it anywhere it is listed.
@@ -100,12 +104,12 @@ function compatibleAdapter(spec: {
     label: spec.label,
     paid: () => true,
     missing: (env) => need(env, spec.keyVar),
-    create: ({ env, purpose, fetch }) =>
+    create: ({ env, purpose, fetch, override }) =>
       openAiCompatibleProvider({
         name: spec.id,
         apiKey: env[spec.keyVar] as string,
         baseUrl: (spec.baseUrlVar && (env[spec.baseUrlVar] as string | undefined)) || spec.baseUrl,
-        model: modelFor(env, spec.envPrefix, purpose, PAID_TEXT_MODELS[spec.id]),
+        model: override?.model ?? modelFor(env, spec.envPrefix, purpose, PAID_TEXT_MODELS[spec.id]),
         fetch,
       }),
   };
@@ -152,13 +156,14 @@ const PURPOSES: readonly TextPurpose[] = ["blog", "chat"];
 const openRouterAdapter = (id: string, keyVar: "OPENROUTER_API_KEY" | "OPENROUTER_API_KEY_2"): ProviderAdapter => ({
   id,
   label: id === "openrouter" ? "OpenRouter" : "OpenRouter (second key)",
+  paidModel: (_env, model) => !model.endsWith(":free"),
   // Free models only, unless OPENROUTER_ALLOW_PAID_MODELS: the adapter itself refuses a paid model id.
   paid: () => false,
   missing: (env) => need(env, keyVar),
-  create: ({ env, purpose, fetch }) =>
+  create: ({ env, purpose, fetch, override }) =>
     openRouterProvider({
       apiKey: env[keyVar]!,
-      model: textModels(env, purpose).openrouter,
+      model: override?.model ?? textModels(env, purpose).openrouter,
       baseUrl: env.OPENROUTER_BASE_URL,
       allowPaidModels: env.OPENROUTER_ALLOW_PAID_MODELS,
       fetch,
@@ -175,15 +180,16 @@ export const BUILTIN_ADAPTERS: readonly ProviderAdapter[] = [
     // counts as paid, so it runs as a last resort like any paid provider.
     id: "omniroute",
     label: "OmniRoute (self-hosted gateway)",
+    paidModel: (_env, model) => !isFreeRoute(model),
     paid: (env, purpose) => (purpose ? [purpose] : PURPOSES).some((each) => !isFreeRoute(omniRouteModel(env, each))),
     missing: (env) => (omniRouteBaseUrl(env) ? [] : ["OMNIROUTE_BASE_URL"]),
-    create: ({ env, purpose, fetch }) =>
+    create: ({ env, purpose, fetch, override }) =>
       openAiCompatibleProvider({
         name: "omniroute",
         // A gateway may run without keys; the header must still be well formed.
         apiKey: env.OMNIROUTE_API_KEY || "none",
         baseUrl: omniRouteBaseUrl(env)!,
-        model: omniRouteModel(env, purpose),
+        model: override?.model ?? omniRouteModel(env, purpose),
         fetch,
       }),
   },
@@ -192,19 +198,19 @@ export const BUILTIN_ADAPTERS: readonly ProviderAdapter[] = [
     label: "Gemini",
     paid: () => false,
     missing: (env) => need(env, "GEMINI_API_KEY"),
-    create: ({ env, purpose, fetch }) => geminiProvider({ apiKey: env.GEMINI_API_KEY!, model: textModels(env, purpose).gemini, fetchImpl: fetch }),
+    create: ({ env, purpose, fetch, override }) => geminiProvider({ apiKey: env.GEMINI_API_KEY!, model: override?.model ?? textModels(env, purpose).gemini, fetchImpl: fetch }),
   },
   {
     id: "groq",
     label: "Groq",
     paid: () => false,
     missing: (env) => need(env, "GROQ_API_KEY"),
-    create: ({ env, purpose, fetch }) =>
+    create: ({ env, purpose, fetch, override }) =>
       openAiCompatibleProvider({
         name: "groq",
         apiKey: env.GROQ_API_KEY!,
         baseUrl: "https://api.groq.com/openai/v1",
-        model: modelFor(env, "GROQ", purpose, FREE_TEXT_MODELS.groq),
+        model: override?.model ?? modelFor(env, "GROQ", purpose, FREE_TEXT_MODELS.groq),
         fetch,
       }),
   },
@@ -215,12 +221,12 @@ export const BUILTIN_ADAPTERS: readonly ProviderAdapter[] = [
     label: "NVIDIA",
     paid: () => false,
     missing: (env) => need(env, "NVIDIA_API_KEY"),
-    create: ({ env, purpose, fetch }) =>
+    create: ({ env, purpose, fetch, override }) =>
       openAiCompatibleProvider({
         name: "nvidia",
         apiKey: env.NVIDIA_API_KEY!,
         baseUrl: "https://integrate.api.nvidia.com/v1",
-        model: textModels(env, purpose).nvidia,
+        model: override?.model ?? textModels(env, purpose).nvidia,
         fetch,
       }),
   },
@@ -232,12 +238,12 @@ export const BUILTIN_ADAPTERS: readonly ProviderAdapter[] = [
     // the operator lists it in AI_PROVIDER_ORDER_CHAT.
     defaultPurposes: ["blog"],
     missing: (env) => need(env, "MISTRAL_API_KEY"),
-    create: ({ env, purpose, fetch }) =>
+    create: ({ env, purpose, fetch, override }) =>
       openAiCompatibleProvider({
         name: "mistral",
         apiKey: env.MISTRAL_API_KEY!,
         baseUrl: "https://api.mistral.ai/v1",
-        model: modelFor(env, "MISTRAL", purpose, FREE_TEXT_MODELS.mistral),
+        model: override?.model ?? modelFor(env, "MISTRAL", purpose, FREE_TEXT_MODELS.mistral),
         fetch,
       }),
   },
@@ -246,12 +252,12 @@ export const BUILTIN_ADAPTERS: readonly ProviderAdapter[] = [
     label: "Cloudflare Workers AI",
     paid: () => false,
     missing: (env) => need(env, "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_AI_API_TOKEN"),
-    create: ({ env, purpose, fetch }) =>
+    create: ({ env, purpose, fetch, override }) =>
       openAiCompatibleProvider({
         name: "cloudflare",
         apiKey: env.CLOUDFLARE_AI_API_TOKEN!,
         baseUrl: `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(env.CLOUDFLARE_ACCOUNT_ID!)}/ai/v1`,
-        model: modelFor(env, "CLOUDFLARE_AI", purpose, FREE_TEXT_MODELS.cloudflare),
+        model: override?.model ?? modelFor(env, "CLOUDFLARE_AI", purpose, FREE_TEXT_MODELS.cloudflare),
         fetch,
       }),
   },
@@ -278,13 +284,13 @@ export const BUILTIN_ADAPTERS: readonly ProviderAdapter[] = [
     label: "Custom OpenAI-compatible",
     paid: (env) => !env.AI_CUSTOM_FREE,
     missing: (env) => need(env, "AI_CUSTOM_BASE_URL", "AI_CUSTOM_MODEL"),
-    create: ({ env, fetch }) =>
+    create: ({ env, fetch, override }) =>
       openAiCompatibleProvider({
         name: env.AI_CUSTOM_NAME ? `custom:${env.AI_CUSTOM_NAME}` : "custom",
         // A local server may take no key; the header must still be well formed.
         apiKey: env.AI_CUSTOM_API_KEY ?? "none",
         baseUrl: env.AI_CUSTOM_BASE_URL!,
-        model: env.AI_CUSTOM_MODEL!,
+        model: override?.model ?? env.AI_CUSTOM_MODEL!,
         fetch,
       }),
   },
@@ -293,13 +299,13 @@ export const BUILTIN_ADAPTERS: readonly ProviderAdapter[] = [
     label: "Vertex AI",
     paid: () => true,
     missing: (env) => (vertexConfigured(env) ? [] : need(env, "GOOGLE_CLIENT_EMAIL", "GOOGLE_PRIVATE_KEY", "GOOGLE_CLOUD_PROJECT")),
-    create: ({ env, purpose, fetch }) =>
+    create: ({ env, purpose, fetch, override }) =>
       vertexProvider({
         clientEmail: env.GOOGLE_CLIENT_EMAIL!,
         privateKey: env.GOOGLE_PRIVATE_KEY!,
         tokenUri: env.GOOGLE_TOKEN_URI,
         project: env.GOOGLE_CLOUD_PROJECT!,
-        model: textModels(env, purpose).vertex,
+        model: override?.model ?? textModels(env, purpose).vertex,
         fetchImpl: fetch,
       }),
   },
@@ -487,9 +493,40 @@ export function chainCandidates(
 }
 
 /**
+ * What the saved configuration can choose from, for one purpose: every provider with its
+ * models (built-in, cached live list, the environment's model), configuration, paid use
+ * and training terms. Plain data, no network: the admin page and the server build the
+ * same facts, so the preview and a request agree.
+ */
+export function chainFacts(
+  env: AiEnv,
+  purpose: TextPurpose,
+  live: ReadonlyMap<string, readonly { id: string; label: string }[]> = new Map(),
+  adapters: readonly ProviderAdapter[] = BUILTIN_ADAPTERS,
+  savedCredentialIds: ReadonlySet<string> = new Set()
+): ChainFacts {
+  const allowed = paidAllowed(env);
+  const providers: ProviderFact[] = adapters.map((adapter) => {
+    const missing = adapter.missing(env);
+    const known = new Map<string, { label: string; efforts: readonly Effort[] | null }>();
+    for (const model of builtInModels(adapter.id)) known.set(model.id, { label: model.label, efforts: model.efforts });
+    for (const model of live.get(adapter.id) ?? []) if (!known.has(model.id)) known.set(model.id, { label: model.label, efforts: null });
+    const envModel = missing.length ? null : adapter.create({ env, purpose }).model;
+    if (envModel && !known.has(envModel)) known.set(envModel, { label: envModel, efforts: null });
+    const models = [...known].map(([id, info]) => {
+      const paid = adapter.paidModel ? adapter.paidModel(env, id) : adapter.paid(env, purpose);
+      return { id, label: info.label, efforts: info.efforts, known: true, paid, answeringAtRelease: !savedCredentialIds.has(adapter.id) && (!paid || allowed) };
+    });
+    return { id: adapter.id, label: adapter.label, missing, training: trainingTerms(adapter.id).verdict, models };
+  });
+  return { paidAllowed: allowed, providers };
+}
+
+/**
  * The chain for a saved configuration: entries in order, skipped ones with
  * their reason. Each provider carries its place as `priority`, so the engine
- * keeps this order and speed does not reorder it.
+ * keeps this order and speed does not reorder it. A saved Main chain (config.chains.main)
+ * is used in its own order; otherwise the Default chain.
  */
 export function resolvedProviders(
   env: AiEnv,
@@ -498,22 +535,29 @@ export function resolvedProviders(
   fetchImpl?: typeof fetch,
   adapters: readonly ProviderAdapter[] = BUILTIN_ADAPTERS,
   savedCredentialIds: ReadonlySet<string> = new Set(),
-  usage?: UsageInput
+  usage?: UsageInput,
+  live?: ReadonlyMap<string, readonly { id: string; label: string }[]>
 ): { providers: AiProvider[]; entries: ChainEntry[]; skipped: ChainSkip[] } {
-  const { entries, skipped } = resolveChain({ candidates: chainCandidates(env, purpose, adapters, savedCredentialIds), config, paidAllowed: paidAllowed(env), purpose, usage });
+  const main = config.chains?.main;
+  const candidates = main
+    ? candidatesFromChain(chainFacts(env, purpose, live, adapters, savedCredentialIds), main)
+    : chainCandidates(env, purpose, adapters, savedCredentialIds);
+  const { entries, skipped } = resolveChain({ candidates, config, paidAllowed: paidAllowed(env), purpose, usage });
   const byId = new Map(adapters.map((adapter) => [adapter.id, adapter]));
   const providers = entries.map((entry, index) => {
     const adapter = byId.get(entry.group)!;
     const provider = adapter.create({ env, purpose, fetch: fetchImpl, override: { model: entry.model ?? undefined, effort: entry.effort } });
     return {
-      name: provider.name,
+      // A saved entry is named provider/model; health and limits still key on the group.
+      name: main ? entry.name : provider.name,
       generate: provider.generate,
       group: adapter.id,
       model: provider.model,
       effort: provider.effort,
       priority: index,
-      // A granted Claude placed first for blog is not a last resort; everything else paid is.
-      lastResort: adapter.paid(env, purpose) && !entry.promoted,
+      // A saved chain's order is the order used, so nothing is a last resort. Otherwise a granted Claude placed first is not one; other paid entries are.
+      lastResort: !main && adapter.paid(env, purpose) && !entry.promoted,
+      paid: main ? entry.paid === true : adapter.paid(env, purpose),
       savedChain: true,
     };
   });

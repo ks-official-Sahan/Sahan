@@ -60,10 +60,17 @@ export const readSavedConfig = cache(async (): Promise<SavedRead> => {
 /** The month's usage for the limits, read once per render (React cache), and only when a limit is set (limits-usage.ts). */
 export const limitUsage = cache((config: AiConfig) => usageForLimits(config, { read: (from, to) => repos.aiActivity.usageBetween(from, to), now: new Date() }));
 
+/** The cached live lists of these providers, in one read: a saved chain's models that no built-in list names are checked against them. */
+async function liveModelsFor(providerIds: readonly string[]): Promise<Map<string, { id: string; label: string }[]>> {
+  const rows = await repos.aiProviderState.modelsFor([...new Set(providerIds)]);
+  return new Map([...rows].flatMap(([id, row]) => (row.models ? [[id, row.models] as const] : [])));
+}
+
 /** The runtime for a purpose. Call once per request and keep the result; inside a render, repeated calls share one read. */
 export async function loadAiRuntime(purpose: TextPurpose): Promise<AiRuntime> {
   const [credentialed, read] = await Promise.all([readCredentialedEnv(), readSavedConfig()]);
   const config = read.kind === "saved" ? read.saved.config : read.kind === "unreadable" ? (lastKnownConfig()?.config ?? null) : null;
   const usage = config ? await limitUsage(config) : null;
-  return chooseRuntime({ purpose, env: credentialed.env, read, lastKnown, fetch: guardedFetch(credentialed.savedOrigins), savedCredentialIds: credentialed.saved, usage });
+  const live = config?.chains?.main ? await liveModelsFor(config.chains.main.map((item) => item.provider)) : undefined;
+  return chooseRuntime({ purpose, env: credentialed.env, read, lastKnown, fetch: guardedFetch(credentialed.savedOrigins), savedCredentialIds: credentialed.saved, usage, live });
 }
