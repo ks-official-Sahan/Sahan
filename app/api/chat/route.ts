@@ -19,7 +19,7 @@ import { chatSiteWithGuidance } from "@/lib/ai/context";
 import { limit } from "@/lib/cache/ratelimit";
 import { CHAT_CONVERSATION_COOKIE, conversationCookieOptions, signConversationCookie } from "@/lib/chatbot/conversation-cookie";
 import { getKnowledge } from "@/lib/chatbot/knowledge";
-import { prismaChatStore as store } from "@/lib/chatbot/session";
+import { prismaChatStore as store, upsertSession } from "@/lib/chatbot/session";
 import { getEnv } from "@/lib/env";
 import { siteOrigins, siteUrl } from "@/lib/site-url";
 import { log } from "@/lib/log";
@@ -207,7 +207,7 @@ export async function POST(request: NextRequest) {
       const [hist, kn] = await Promise.all([
         store.getRecentMessages(chatReq.sessionId, 10).catch(() => []),
         getKnowledge().catch(() => null),
-        store.upsertSession({ sessionId: chatReq.sessionId, ipHash, userAgent: h.get("user-agent") || undefined }).then((session) => {
+        upsertSession({ sessionId: chatReq.sessionId, ipHash, userAgent: h.get("user-agent") || undefined }).then((session) => {
           // Only a new conversation is signed: posting to someone else's id must not hand over its cookie.
           if (session.messagesCount === 0 && env.INTERNAL_SIGNING_SECRET) {
             conversationCookie = signConversationCookie(chatReq.sessionId, env.INTERNAL_SIGNING_SECRET);
