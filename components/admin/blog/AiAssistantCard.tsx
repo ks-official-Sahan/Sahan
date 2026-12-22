@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 import ModelPicker from "./ModelPicker";
 import SidebarCard from "./SidebarCard";
-import { confirmationOf, previewPending, refsOf, savedSelection, seenRefs, sourcesBody, withPreview } from "./sources/selection";
+import { confirmationOf, previewPending, refsOf, savedSelection, seenRefs, sentSelection, sourcesBody, withPreview } from "./sources/selection";
 import SourcePicker from "./sources/SourcePicker";
 import type { SectionWriterProps } from "./writing/SectionWriter";
 import WritingSteps from "./writing/WritingSteps";
@@ -512,7 +512,7 @@ export default function AiAssistantCard({
             refs: refsOf(sources),
             confirmation: confirmationOf(sources),
             pending: previewPending(sources),
-            onPreview: (preview) => setSources((current) => withPreview(current, preview)),
+            onPreview: (preview) => setSources((current) => sentSelection(current, preview)),
             onSaved: (refs) => {
               setSources(savedSelection(refs));
               setRestoring(refs);

@@ -22,6 +22,10 @@ export const seenRefs = (sources: ReadonlyArray<PostSourceRef | { kind: "private
 /** Sources saved with a post. Their names come with their preview. */
 export const savedSelection = (refs: readonly PostSourceRef[]): SourceSelection => ({ ...NO_SOURCES, chosen: refs.map((ref) => ({ ...ref, label: "A saved source" })) });
 
+/** The server's own list for a saved post: it can hold a private source that this page left out. */
+export const sentSelection = (selection: SourceSelection, preview: SourcesPreview): SourceSelection =>
+  withPreview({ ...selection, chosen: [...preview.items, ...preview.dropped].map(({ kind, id }) => selection.chosen.find((item) => item.kind === kind && item.id === id) ?? { kind, id, label: "A saved source" }) }, preview);
+
 export const hasPrivate = (selection: SourceSelection): boolean => selection.chosen.some((option) => isPrivateSourceKind(option.kind));
 
 /** True while the writer has not seen the text of what they chose, or not confirmed private text, so nothing may be sent. */

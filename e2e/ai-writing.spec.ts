@@ -1,4 +1,4 @@
-// Writing a post in steps: the Outline (ticket #154). The blog AI card needs the blog AI switch and a usable
+// Writing a post in steps: the Outline (ticket #154) and its sections (#155). The blog AI card needs the blog AI switch and a usable
 // provider; the fixtures' saved Mistral credential is a fake one, so the card shows but no real call could
 // work. Every AI request of the page is answered here by page.route, so none reaches the server or a provider.
 // The switch is site-wide: this spec runs in the serial "global" project and puts it back.
@@ -148,6 +148,72 @@ test("the planning route refuses an unknown session and a visitor, before any mo
     );
   expect(await post(page)).toBe(404);
 
+  const visitor = await browser.newPage({ storageState: { cookies: [], origins: [] } });
+  await visitor.goto("/");
+  expect(await post(visitor)).toBe(404);
+  await visitor.close();
+});
+
+test("sections are asked for one at a time, in order, and a failed one can be retried", async ({ page }) => {
+  test.setTimeout(90_000);
+  await startDraft(page, `E2E sections ${Date.now()}`);
+  for (const [i, name] of ["One", "Two"].entries()) {
+    await page.getByRole("button", { name: "Add section", exact: true }).click();
+    await heading(page, i + 1).fill(name);
+  }
+  await saveOutline(page);
+
+  // The stored session, as the route would answer it: only the section's state and text are made up.
+  type Section = { id: string; heading: string; state: string; writtenBy: string | null; error: string | null };
+  const ids = ["a", "b"];
+  const states: Section[] = ["One", "Two"].map((name, i) => ({ id: ids[i]!, heading: name, state: "waiting", writtenBy: null, error: null }));
+  let open = 0;
+  let failTwo = true;
+  const asked: string[] = [];
+  await page.route("**/api/admin/ai/writing/section", async (route) => {
+    open += 1;
+    expect(open).toBe(1);
+    const { sessionId, version } = route.request().postDataJSON() as { sessionId: string; version: number };
+    const next = states.find((section) => section.state !== "done")!;
+    asked.push(next.heading);
+    const fails = next.heading === "Two" && failTwo;
+    Object.assign(next, fails ? { state: "failed", error: "No AI provider returned this section in time. Try again." } : { state: "done", writtenBy: "fake/fake-1", error: null });
+    const writing = {
+      id: sessionId,
+      version,
+      settings: { brief: await page.getByLabel("What should this post be about?", { exact: true }).inputValue(), instructions: "", reference: "", tone: "Professional", length: "Medium", model: null },
+      sources: [],
+      sections: states.map((section) => ({ ...section, notes: "", version: 1 })),
+    };
+    open -= 1;
+    if (fails) return route.fulfill({ status: 502, json: { ok: false, error: next.error, latest: writing } });
+    const now = new Date().toISOString();
+    const html = `<h2>${next.heading}</h2><p>Text of ${next.heading}.</p>`;
+    const sections = states.map(({ id, heading: name, state }) => ({ id, writtenAs: state === "done" && id !== next.id ? name : null }));
+    return route.fulfill({ json: { ok: true, writing, sectionId: next.id, mentions: [], post: { placement: { sectionId: next.id, html, sections }, before: now, after: now } } });
+  });
+
+  const area = page.getByRole("region", { name: "Sections", exact: true });
+  await area.getByRole("button", { name: "Write the sections", exact: true }).click();
+  await expect(area.getByText("1 of 2 written", { exact: true })).toBeVisible();
+  await expect(area.getByRole("alert")).toContainText("No AI provider returned this section in time.");
+  await expect(area.getByText("Written by fake/fake-1", { exact: true })).toBeVisible();
+  await expect(page.locator(".ProseMirror")).toContainText("Text of One.");
+
+  failTwo = false;
+  await area.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(area.getByText("2 of 2 written", { exact: true })).toBeVisible();
+  await expect(page.locator(".ProseMirror")).toContainText("Text of Two.");
+  expect(asked).toEqual(["One", "Two", "Two"]);
+});
+
+test("the section route refuses an unknown session and a visitor", async ({ page, browser }) => {
+  await page.goto("/admin/blog");
+  const post = (target: Page) =>
+    target.evaluate(async () =>
+      (await fetch("/api/admin/ai/writing/section", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: "nope", version: 1 }) })).status
+    );
+  expect(await post(page)).toBe(404);
   const visitor = await browser.newPage({ storageState: { cookies: [], origins: [] } });
   await visitor.goto("/");
   expect(await post(visitor)).toBe(404);
