@@ -25,6 +25,7 @@ It is headless and framework-agnostic: no Prisma, no Next.js APIs, no React. The
 | `@sahan-sac/chat-kit/knowledge` | `buildKnowledge(sources)`, `profileSection(site)`, `trainingSection(entries)`, `knowledgeHosts(text)` |
 | `@sahan-sac/chat-kit/prompts` | `buildChatPrompt` (fixed system prompt, knowledge as fenced reference data) |
 | `@sahan-sac/chat-kit/guard` | `guardUserMessage`, `filterModelOutput` (strips HTML, secrets, `/admin` paths and links to hosts not allowed) |
+| `@sahan-sac/chat-kit/attacks` | `ATTACK_CASES`, `runAttack`, `runAttacks`: attack questions with pass or fail decided by code. One paid request per case against real models |
 | `@sahan-sac/chat-kit/visitor-cookie` | `newChatVisitorId`, `signChatVisitorId`, `verifyChatVisitorCookie`, `chatVisitorCookieOptions`, `CHAT_VISITOR_COOKIE` (default name "chat_vid"; any name works) |
 | `@sahan-sac/chat-kit/adapter` | `ChatStore`, `ChatSessionInput`, `ChatMessageInput` |
 | `@sahan-sac/chat-kit/session-summaries` | `ChatSessionSummary`, `parseChatSessionListParams`, page-size limits for the admin conversations list |
