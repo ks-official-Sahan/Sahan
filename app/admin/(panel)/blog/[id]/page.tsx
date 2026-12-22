@@ -11,6 +11,7 @@ import PageHeader from "@/components/admin/ui/PageHeader";
 import { badgeClass, cardClass } from "@/components/admin/ui/styles";
 import { deletePostAction, updatePostAction } from "@/lib/actions/blog";
 import { listPostRevisions } from "@/lib/blog/revision-queries";
+import { writingView } from "@/lib/blog/writing/view";
 
 import BlogEditorForm from "@/components/admin/blog/BlogEditorForm";
 import PostStatusControls from "@/components/admin/blog/PostStatusControls";
@@ -36,10 +37,11 @@ async function EditBlogPostPageContent({ params }: { params: Promise<{ id: strin
   const user = await requirePermission("editBlog");
 
   // One round trip of independent reads: none of them needs the post first.
-  const [post, { topics, tags }, revisions] = await Promise.all([
+  const [post, { topics, tags }, revisions, writing] = await Promise.all([
     repos.posts.findWithCoverUrl(id),
     loadTaxonomy(id),
     listPostRevisions(id),
+    repos.writing.findByPost(id),
   ]);
   if (!post) notFound();
 
@@ -84,6 +86,7 @@ async function EditBlogPostPageContent({ params }: { params: Promise<{ id: strin
         action={updatePostAction}
         canUseAi={canUseAi}
         modelChoices={modelChoices}
+        writing={canUseAi && writing ? writingView(writing) : null}
         canGenerateImages={canUseAi && blogImagesAvailable(runtime)}
         canPublish={canPublish}
         existingTopics={topics}

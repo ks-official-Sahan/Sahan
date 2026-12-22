@@ -8,10 +8,12 @@ import { applyImageTokenToHtml } from "@sahan-sac/blog-kit/ai-image-tokens";
 import { markdownToHtml } from "@sahan-sac/blog-kit/markdown";
 import type { ModelChoice } from "@sahan-sac/ai-core/adapters";
 import type { ChainItem } from "@sahan-sac/ai-core/chain";
+import type { WritingView } from "@/lib/blog/writing/view";
 import { cn } from "@/lib/utils";
 
 import ModelPicker from "./ModelPicker";
 import SidebarCard from "./SidebarCard";
+import WritingSteps from "./writing/WritingSteps";
 
 // "AI Assistant" card: one Generate click produces a complete post (title,
 // slug, excerpt, structured Markdown body with inline image placeholders,
@@ -113,6 +115,7 @@ export default function AiAssistantCard({
   imagesAvailable = true,
   defaultOpen = true,
   modelChoices = [],
+  steps,
 }: {
   onPatch: (patch: AiPatch) => void;
   /** The body's current HTML, so a non-empty body triggers the Replace/Insert choice instead of a silent overwrite. */
@@ -124,20 +127,29 @@ export default function AiAssistantCard({
   defaultOpen?: boolean;
   /** Models this post may be written with instead of the blog's Chain. */
   modelChoices?: readonly ModelChoice[];
+  /** Writing in steps for Medium and Long. Left out when the post is not a draft: every length is then written in one go. */
+  steps?: {
+    postId: string | null;
+    writing: WritingView | null;
+    onDraftSaved: () => void;
+    onDirtyChange: (dirty: boolean) => void;
+  };
 }) {
-  const [model, setModel] = useState<ChainItem | null>(null);
+  const saved = steps?.writing?.settings;
+  const [model, setModel] = useState<ChainItem | null>(saved?.model ?? null);
   const [answered, setAnswered] = useState<string | null>(null);
-  const [tone, setTone] = useState<Tone>("Professional");
-  const [length, setLength] = useState<Length>("Medium");
+  const [tone, setTone] = useState<Tone>(saved?.tone ?? "Professional");
+  const [length, setLength] = useState<Length>(saved?.length ?? "Medium");
+  const inSteps = Boolean(steps) && length !== "Short";
   // null = follow the default (on only while there is no featured image), so
   // choosing an image from the library flips it off without an effect.
   const [featuredChoice, setFeaturedChoice] = useState<boolean | null>(null);
   const withFeatured = imagesAvailable && (featuredChoice ?? !hasFeaturedImage);
   const [inlineChoice, setWithInline] = useState(true);
   const withInline = imagesAvailable && inlineChoice;
-  const [prompt, setPrompt] = useState("");
-  const [instructions, setInstructions] = useState("");
-  const [resources, setResources] = useState("");
+  const [prompt, setPrompt] = useState(saved?.brief ?? "");
+  const [instructions, setInstructions] = useState(saved?.instructions ?? "");
+  const [resources, setResources] = useState(saved?.reference ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -317,7 +329,8 @@ export default function AiAssistantCard({
   }
 
   function startGenerate() {
-    if (!prompt.trim() || busy) return;
+    // In steps the shortcut does nothing: planning can replace an Outline, so it needs its button.
+    if (!prompt.trim() || busy || inSteps) return;
     setError(null);
     // A non-empty body always asks first; clicking Generate again while the
     // question is open must not silently replace the body.
@@ -339,7 +352,9 @@ export default function AiAssistantCard({
         What should this post be about?
       </label>
       <p className="mt-0.5 text-xs text-muted-foreground">
-        The assistant writes the whole post (title, structured body, SEO fields, tags) and fills every field.
+        {inSteps
+          ? "A Medium or Long post is written in steps: first an Outline you can change, then its sections one at a time."
+          : "The assistant writes the whole post (title, structured body, SEO fields, tags) and fills every field."}
       </p>
       <textarea
         id="ai-prompt"
@@ -424,7 +439,7 @@ export default function AiAssistantCard({
             ))}
           </select>
         </div>
-        {imagesAvailable ? (
+        {imagesAvailable && !inSteps ? (
           <fieldset className="s640:col-span-2" disabled={busy}>
             <legend className="text-xs font-medium text-muted-foreground">Images</legend>
             <div className="mt-1 flex min-h-10 flex-wrap items-center gap-x-5 gap-y-2 text-sm">
@@ -451,7 +466,26 @@ export default function AiAssistantCard({
         ) : null}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      {steps ? (
+        <WritingSteps
+          postId={steps.postId}
+          initial={steps.writing}
+          settings={{ brief: prompt, instructions, reference: resources, tone, length, model }}
+          active={inSteps}
+          onSettings={(next) => {
+            setPrompt(next.brief);
+            setInstructions(next.instructions);
+            setResources(next.reference);
+            setTone(next.tone);
+            setLength(next.length);
+            setModel(next.model);
+          }}
+          onDraftSaved={steps.onDraftSaved}
+          onDirtyChange={steps.onDirtyChange}
+        />
+      ) : null}
+
+      <div className={cn("mt-4 flex flex-wrap items-center justify-between gap-3", inSteps && "hidden")}>
         <p className="text-xs text-muted-foreground">Ctrl/Cmd + Enter to generate</p>
         <div className="flex flex-wrap items-center gap-2">
           {busy ? (
