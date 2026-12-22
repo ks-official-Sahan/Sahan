@@ -11,10 +11,8 @@ import { privateDetailIn } from "./private-details";
 // started from a lead may still carry something the visitor wrote, and audit
 // rows outlive a deletion.
 
-type DraftTx = Pick<Repos, "draftAnswers" | "chatTraining" | "inquiries" | "audit">;
-
 export interface DraftDeps {
-  withTx: <T>(fn: (tx: DraftTx) => Promise<T>) => Promise<T>;
+  withTx: <T>(fn: (tx: Repos) => Promise<T>) => Promise<T>;
   audit: (event: AuditEvent, target: AuditTarget) => Promise<void>;
 }
 
