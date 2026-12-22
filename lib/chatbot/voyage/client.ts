@@ -16,7 +16,7 @@ import { log } from "@/lib/log";
 export const VOYAGE_MODEL = "voyage-4-lite";
 export const VOYAGE_DIMENSIONS = 1024;
 
-const URL = "https://api.voyageai.com/v1/embeddings";
+const ENDPOINT = "https://api.voyageai.com/v1/embeddings";
 /** Room per text for the instruction Voyage adds ("Represent the document for retrieval: ") and its special tokens. */
 const TOKENS_PER_TEXT = 64;
 /** The part of every limit that preparing the Knowledge may use. The rest is kept for visitors' questions. */
@@ -115,7 +115,7 @@ export async function embed({ texts, type, timeoutMs }: EmbedInput, deps: Voyage
   // From here the reservation stays, whatever happens, unless Voyage says what it used.
   let body: unknown;
   try {
-    const response = await deps.fetch(URL, {
+    const response = await deps.fetch(ENDPOINT, {
       method: "POST",
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
       body: JSON.stringify({ input: texts, model: VOYAGE_MODEL, input_type: type, output_dimension: VOYAGE_DIMENSIONS }),

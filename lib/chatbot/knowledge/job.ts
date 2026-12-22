@@ -6,10 +6,21 @@ import { repos } from "@/lib/data";
 import type { KnowledgeKind } from "@/lib/data/knowledge";
 import { log } from "@/lib/log";
 
+import { prepareKnowledge } from "../voyage/prepare";
 import { rebuildKnowledge } from "./sync";
 
-/** The daily check (inside housekeeping), "Refresh now", and the follow-up of a restore. Never throws. */
-export async function knowledgeRebuildJob(rebuild: () => Promise<{ changed: number; failed: KnowledgeKind[] }> = rebuildKnowledge): Promise<{ changed: number; error?: string }> {
+/** The daily check (inside housekeeping), "Refresh now", and the follow-up of a restore. Then prepares changed parts for Voyage (#171). Never throws. */
+export async function knowledgeRebuildJob(
+  rebuild: () => Promise<{ changed: number; failed: KnowledgeKind[] }> = rebuildKnowledge,
+  prepare: (startedAt: number) => Promise<unknown> = prepareKnowledge,
+): Promise<{ changed: number; error?: string }> {
+  const startedAt = Date.now();
+  const result = await rebuildAll(rebuild);
+  await prepare(startedAt);
+  return result;
+}
+
+async function rebuildAll(rebuild: () => Promise<{ changed: number; failed: KnowledgeKind[] }>): Promise<{ changed: number; error?: string }> {
   try {
     const { changed, failed } = await rebuild();
     if (changed > 0) {
