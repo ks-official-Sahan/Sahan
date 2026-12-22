@@ -72,7 +72,7 @@ const repo = () => aiStrictRepo(shim(pool));
 
 before(async () => {
   if (!URL_) return;
-  const { Pool } = require("pg") as { Pool: new (config: { connectionString: string; max: number }) => typeof pool };
+  const { Pool } = require("pg") as { Pool: new (config: { connectionString: string; max: number; options?: string }) => typeof pool };
   // The app's schema ("sahan", see lib/db/url.ts) on the throwaway database; the pool searches it first.
   const admin = new Pool({ connectionString: URL_, max: 1 });
   await admin.query('CREATE SCHEMA IF NOT EXISTS "sahan"');
