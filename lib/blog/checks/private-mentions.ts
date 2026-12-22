@@ -1,19 +1,24 @@
-import type { CheckField, CheckFinding } from "@sahan-sac/blog-kit/checks";
+import type { CheckField, CheckFinding, CheckMetaField } from "@sahan-sac/blog-kit/checks";
 import { isPrivateSourceKind, type PostSourceRef } from "@sahan-sac/blog-kit/sources";
 
 import { findSourceMentions } from "@/lib/blog/sources/private-steps";
 import type { SourceDeps, SourceItem } from "@/lib/blog/sources/core";
 import type { WritingSourceRef } from "@/lib/data/writing";
 
-import type { PostFields } from "./extract";
+import type { SavedPostFields } from "./extract";
 
-const FIELD_NAMES: Record<CheckField, string> = {
+type Field = CheckField | CheckMetaField;
+
+const FIELD_NAMES: Record<Field, string> = {
   title: "title",
   excerpt: "excerpt",
   content: "body",
   coverAlt: "cover image description",
   seoTitle: "SEO title",
   seoDescription: "SEO description",
+  slug: "slug",
+  category: "category",
+  tags: "tags",
 };
 
 const NOT_CHECKED: CheckFinding = {
@@ -29,7 +34,7 @@ const NOT_CHECKED: CheckFinding = {
  * A failure is itself a finding, so it never hides the other checks.
  */
 export async function privateMentionFindings(
-  fields: PostFields,
+  fields: SavedPostFields,
   loadRefs: () => Promise<readonly WritingSourceRef[]>,
   deps: SourceDeps,
   onError?: (error: unknown) => void,
@@ -54,9 +59,9 @@ export async function privateMentionFindings(
       },
     };
 
-    const texts = { ...fields, coverAlt: fields.coverMediaId ? fields.coverAlt : "" };
+    const texts: Record<Field, string> = { ...fields, coverAlt: fields.coverMediaId ? fields.coverAlt : "", tags: fields.tags.join(", ") };
     const found = await Promise.all(
-      (Object.keys(FIELD_NAMES) as CheckField[]).map(async (field) => ({ field, mentions: await findSourceMentions(texts[field], refs, once) })),
+      (Object.keys(FIELD_NAMES) as Field[]).map(async (field) => ({ field, mentions: await findSourceMentions(texts[field], refs, once) })),
     );
     const findings = found
       .filter(({ mentions }) => mentions.some((mention) => mention.found !== "unknown"))

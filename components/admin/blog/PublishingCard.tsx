@@ -104,6 +104,7 @@ export default function PublishingCard({
           ))}
         </div>
         <input
+          id="post-category"
           className={cn(fieldClass, "mt-2")}
           value={topic}
           onChange={(event) => onTopicChange(event.target.value)}
@@ -130,6 +131,7 @@ export default function PublishingCard({
             in use, without a bespoke combobox widget (existing tags also come pre-
             suggested as chips above). */}
         <input
+          id="post-tags"
           className={cn(fieldClass, "mt-2")}
           placeholder="Type a tag and press Enter"
           aria-label="Add a tag"

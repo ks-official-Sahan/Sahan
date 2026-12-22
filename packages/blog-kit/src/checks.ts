@@ -24,9 +24,12 @@ export type CheckKind =
 
 export type CheckField = "title" | "excerpt" | "content" | "coverAlt" | "seoTitle" | "seoDescription";
 
+/** Public fields that hold no prose: only the private source check reads them. */
+export type CheckMetaField = "slug" | "category" | "tags";
+
 /** Where a finding is: a field and, when known, the exact text, link address or image address in it. */
 export interface CheckPlace {
-  field: CheckField;
+  field: CheckField | CheckMetaField;
   text?: string;
   href?: string;
   src?: string;

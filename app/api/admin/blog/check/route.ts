@@ -32,10 +32,9 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400, headers: NO_STORE });
 
   try {
-    const postId = "postId" in parsed.data ? parsed.data.postId : undefined;
     const fields = "fields" in parsed.data ? parsed.data.fields : await savedPostFields(parsed.data.postId);
     if (!fields) return notFound();
-    return NextResponse.json(await checkBeforePublishing(fields, postId), { headers: NO_STORE });
+    return NextResponse.json(await checkBeforePublishing(fields), { headers: NO_STORE });
   } catch (error) {
     // Never the post's text: it may hold the very secret the check looks for.
     log.error("blog check failed", { error: error instanceof Error ? error.name : "unknown" });

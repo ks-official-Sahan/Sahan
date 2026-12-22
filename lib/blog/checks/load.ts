@@ -10,7 +10,7 @@ import { runHttpCheck } from "@/lib/monitoring/runners";
 import { siteOrigins, siteUrl } from "@/lib/site-url";
 import { isInternalHost } from "@/lib/webhooks/url-guard";
 
-import { toCheckablePost, type PostFields } from "./extract";
+import { toCheckablePost, type PostFields, type SavedPostFields } from "./extract";
 import { privateMentionFindings } from "./private-mentions";
 import { runPostCheck } from "./run";
 
@@ -19,10 +19,14 @@ const LINK_TIMEOUT_MS = 5_000;
 const EARLIER_POSTS = 200;
 
 /** The saved post, which is what Publish and Schedule act on. Null when it is gone. */
-export async function savedPostFields(id: string): Promise<PostFields | null> {
+export async function savedPostFields(id: string): Promise<SavedPostFields | null> {
   const post = await repos.posts.find(id);
   return (
     post && {
+      id: post.id,
+      slug: post.slug,
+      category: post.topic,
+      tags: post.tags,
       title: post.title,
       excerpt: post.excerpt ?? "",
       content: post.content,
@@ -34,12 +38,13 @@ export async function savedPostFields(id: string): Promise<PostFields | null> {
   );
 }
 
-export async function checkBeforePublishing(fields: PostFields, postId?: string): Promise<CheckResult> {
+export async function checkBeforePublishing(fields: PostFields | SavedPostFields): Promise<CheckResult> {
   // Only the saved session says which sources were used. A post not saved yet has none.
-  const privateMentions = postId
+  const saved = "id" in fields ? fields : null;
+  const privateMentions = saved
     ? privateMentionFindings(
-        fields,
-        async () => (await repos.writing.findByPost(postId))?.sources ?? [],
+        saved,
+        async () => (await repos.writing.findByPost(saved.id))?.sources ?? [],
         realSourceDeps(),
         // The name only: a message can quote a source.
         (error) => log.error("private source check failed", { error: error instanceof Error ? error.name : "unknown" }),
@@ -53,7 +58,7 @@ export async function checkBeforePublishing(fields: PostFields, postId?: string)
       ownPhones: [Site.phone],
       isPrivateHost: isInternalHost,
       earlier: posts
-        .filter((post) => post.id !== postId)
+        .filter((post) => post.id !== saved?.id)
         .map((post) => ({ title: post.title, text: post.autoExcerpt, url: `/updates/${post.slug}` })),
     },
     fetchLink: (url) => runHttpCheck({ url }, { timeoutMs: LINK_TIMEOUT_MS }),
