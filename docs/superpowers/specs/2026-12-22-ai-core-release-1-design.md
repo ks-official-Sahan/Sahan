@@ -1,10 +1,10 @@
 # AI upgrade, release 1: ai-core and the AI admin section
 
-Status: draft, waiting for the owner's approval. Nothing in it is built yet.
+Status: approved by the owner on 2026-12-22. Nothing in it is built yet.
 Branch: `feat/ai-core-1`. Portfolio version on release: 2.1.0.
 Terms: `packages/ai-core/GLOSSARY.md`.
 
-Items marked **(my call)** were not decided with the owner. Items marked **(needs a yes)** go beyond something the owner already approved.
+Items marked **(my call)** were proposed by the author and approved with this document.
 
 ## 1. Intent
 
@@ -188,7 +188,7 @@ Three new permissions, in a new "AI" group, seed version 7:
 
 ## 8. Data
 
-One additive migration. **(needs a yes)**: the owner approved history, request logs, daily totals and incidents. This design also needs `ai_credentials`, `ai_provider_state`, and one nullable column on `user_sessions`.
+One additive migration, approved by the owner on 2026-12-22: the six tables below and one nullable column, `stepUpAt`, on `user_sessions`.
 
 | Table | Columns (main ones) | Kept |
 | --- | --- | --- |
@@ -242,7 +242,7 @@ Each adapter states whether the provider's terms let it train on what we send: `
 
 `unknown` is allowed for chat, with a note on the Providers page **(my call)**. The builder reads each provider's current terms before setting the value. Applied strictly, the rule would remove most of the chatbot's current free providers.
 
-**Question 1 for the owner.** Proposed: providers already answering chat keep doing so after the deploy, Overview shows a warning naming them, and a developer allows or blocks each one. A provider added later starts blocked. The alternative is to block all of them on deploy, which leaves chat with Groq, Cloudflare or Claude, if configured.
+**Decided by the owner on 2026-12-22:** providers already answering chat keep doing so after the deploy, Overview shows a warning naming them, and a developer allows or blocks each one. A provider added later starts blocked.
 
 ## 12. Retiring the environment variables
 
@@ -329,7 +329,7 @@ Built in this order, each part leaving the site working:
 5. Activity, History, monitoring and emails.
 6. Documentation, `docs/admin.md`, ADRs, changeset, version 2.1.0.
 
-**The owner does:** approve this design; before the deploy, set `AI_CREDENTIALS_KEY` in Vercel to a random value of 32 characters or more and keep a copy in a password manager (if it is lost, saved credentials must be entered again); after the deploy, check Overview and decide on the training warnings. The pull request is opened and merged only when the owner says so.
+**The owner does:** before the deploy, set `AI_CREDENTIALS_KEY` in Vercel to a random value of 32 characters or more and keep a copy in a password manager (if it is lost, saved credentials must be entered again); after the deploy, check Overview and decide on the training warnings. The pull request is opened and merged only when the owner says so.
 
 **Going back:** the previous deployment ignores the new tables and still reads the environment, so provider keys should stay in Vercel until the owner is satisfied. Removing them is optional.
 

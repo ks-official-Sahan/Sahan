@@ -15,9 +15,9 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 - `docs/ai/*`: CONSTRAINTS, ARCHITECTURE, DECISIONS, FLOW, MENTAL-MODEL, CHECKLIST, BUGS, ROADMAP, ROLLBACK, DEPENDENCIES, DIFFS, ENV.template, MODELS, HANDOVER. Index in AGENTS.md.
 - `docs/admin.md` (operator guide, rotation), `docs/backups.md`, `docs/legal.md`, `docs/plan/admin-cms-adr.md`, `docs/plan/admin-cms-security-review.md`.
 
-## AI upgrade: ai-core, blog-kit, chat-kit (2026-12-22, release 1 design awaiting approval)
+## AI upgrade: ai-core, blog-kit, chat-kit (2026-12-22, release 1 design approved)
 
-- The owner confirmed the overall design on 2026-12-22. Release 1 design: `docs/superpowers/specs/2026-12-22-ai-core-release-1-design.md`. Do not build a release until the owner approves its design. No feature code, migration or dependency has been added.
+- The owner confirmed the overall design on 2026-12-22. Release 1 design: `docs/superpowers/specs/2026-12-22-ai-core-release-1-design.md`. Approved on 2026-12-22, including its migration. Releases 2 and 3 still need their own approved designs. No feature code, migration or dependency has been added.
 - Three releases, each on its own branch and PR: ai-core with the new AI admin section (`feat/ai-core-1`, 2.1.0), then blog-kit (2.2.0), then chat-kit (2.3.0). The packages publish to npm once, as 1.0.0, after the third.
 - Open a pull request only when the owner says so, and never merge.
 - Settled terms are in `packages/{ai-core,blog-kit,chat-kit}/GLOSSARY.md`.
