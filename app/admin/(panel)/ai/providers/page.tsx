@@ -6,8 +6,9 @@ import StepUpPanel from "@/components/admin/ai/StepUpPanel";
 import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { BUILTIN_ADAPTERS } from "@sahan-sac/ai-core/adapters";
+import { providerOn, type AiConfig } from "@sahan-sac/ai-core/config";
 import { SKIP_REASON_TEXT, overviewChains, type OverviewChain } from "@/lib/ai/chain-overview";
-import { readSavedConfig } from "@/lib/ai/runtime";
+import { lastKnownConfig, readSavedConfig } from "@/lib/ai/runtime";
 import { getEnv } from "@/lib/env";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { stepUpPanelState } from "@/lib/auth/step-up";
@@ -22,11 +23,8 @@ export const metadata: Metadata = {
 const PURPOSE_LABEL = { blog: "Blog", chat: "Chat" } as const;
 
 /** One row per provider ai-core knows: its state, paid or free, and what each purpose does with it. Never a key. */
-function rowsFor(chains: OverviewChain[], env: ReturnType<typeof getEnv>): ProviderRow[] {
+function rowsFor(chains: OverviewChain[], env: ReturnType<typeof getEnv>, config: AiConfig): ProviderRow[] {
   return BUILTIN_ADAPTERS.map((adapter) => {
-    const missing = adapter.missing(env).length > 0;
-    const off = chains.some((chain) => chain.skipped.some((skip) => skip.provider === adapter.id && skip.reason === "off"));
-    const state = missing ? "not_configured" : off ? "off" : "on";
     const purposes = chains.map((chain) => {
       const entry = chain.entries.find((each) => each.group === adapter.id);
       const skip = chain.skipped.find((each) => each.provider === adapter.id);
@@ -37,7 +35,7 @@ function rowsFor(chains: OverviewChain[], env: ReturnType<typeof getEnv>): Provi
     const lastFor = chains
       .filter((chain) => chain.entries.some((each) => each.group === adapter.id) && chain.entries.every((each) => each.group === adapter.id))
       .map((chain) => PURPOSE_LABEL[chain.purpose]);
-    return { id: adapter.id, label: adapter.label, paid: adapter.paid(env), state, purposes, lastFor };
+    return { id: adapter.id, label: adapter.label, paid: adapter.paid(env), on: providerOn(config, adapter.id), configured: adapter.missing(env).length === 0, purposes, lastFor };
   });
 }
 
@@ -48,7 +46,8 @@ async function AiProvidersContent() {
   const [chains, saved, stepUp] = await Promise.all([overviewChains(), readSavedConfig(), canManage ? stepUpPanelState(user) : null]);
   const readable = saved.kind !== "unreadable";
   const version = saved.kind === "saved" ? saved.saved.version : 0;
-  const rows = rowsFor(chains, env);
+  const shown = saved.kind === "saved" ? saved.saved.config : ((!readable && lastKnownConfig()?.config) || {});
+  const rows = rowsFor(chains, env, shown);
 
   return (
     <div className="space-y-8">

@@ -16,7 +16,9 @@ export interface ProviderRow {
   id: string;
   label: string;
   paid: boolean;
-  state: "on" | "off" | "not_configured";
+  on: boolean;
+  /** Has its key. One without can still be switched off, so a key added later is not used at once. */
+  configured: boolean;
   purposes: Array<{ label: string; text: string }>;
   /** Purposes that would have no provider left if this one were switched off. */
   lastFor: string[];
@@ -40,7 +42,7 @@ export default function ProviderSwitches({
   const listId = useId();
 
   async function toggle(row: ProviderRow) {
-    const enable = row.state === "off";
+    const enable = !row.on;
     const question = enable
       ? `Switch on ${row.label}? From the next request, chains may use it again.`
       : `Switch off ${row.label}? From the next request, no chain uses it.${row.lastFor.length ? ` ${row.lastFor.join(" and ")} would have no provider left, and requests would show as unavailable.` : ""}`;
@@ -70,7 +72,7 @@ export default function ProviderSwitches({
       <ul id={listId} className="divide-y divide-border">
         {rows.map((row) => {
           const id = `${listId}-${row.id}`;
-          const disabled = !canManage || row.state === "not_configured" || busy !== null || step.busy;
+          const disabled = !canManage || busy !== null || step.busy;
           return (
             <li key={row.id} className="flex flex-col gap-3 py-4 s640:flex-row s640:items-start s640:justify-between">
               <div className="min-w-0 space-y-1">
@@ -79,7 +81,8 @@ export default function ProviderSwitches({
                   <span className="font-normal text-muted-foreground">· {row.paid ? "Paid" : "Free"}</span>
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  {row.state === "on" ? "On" : row.state === "off" ? "Off" : "Not configured"}
+                  {row.on ? "On" : "Off"}
+                  {row.configured ? "" : " · Not configured"}
                 </p>
                 <ul className="space-y-0.5 text-xs text-muted-foreground">
                   {row.purposes.map((purpose) => (
@@ -95,13 +98,13 @@ export default function ProviderSwitches({
                     id={id}
                     type="checkbox"
                     role="switch"
-                    checked={row.state === "on"}
+                    checked={row.on}
                     disabled={disabled}
                     onChange={() => void toggle(row)}
                     aria-label={row.label}
                     className="size-5 cursor-pointer accent-primary disabled:cursor-default"
                   />
-                  <span>{row.state === "on" ? "On" : "Off"}</span>
+                  <span>{row.on ? "On" : "Off"}</span>
                 </label>
               ) : null}
             </li>

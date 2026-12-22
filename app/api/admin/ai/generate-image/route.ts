@@ -36,8 +36,6 @@ const forbidden = () => new NextResponse(null, { status: 403, headers: { "Cache-
 const IMAGE_FOLDER = `${MEDIA_UPLOAD_FOLDER}/ai-blog`;
 
 export async function POST(request: NextRequest) {
-  // Off (ENABLE_BLOG_AI) or no provider configured: the route does not exist.
-
   const user = await getOptionalUser();
   if (!user || user.mustChangePassword) return notFound();
   if (!hasPermission(user, "generateAI")) return notFound();
@@ -47,6 +45,7 @@ export async function POST(request: NextRequest) {
   const limited = await limit("ai:image:user", user.id);
   if (!limited.ok) return rateLimitedResponse(limited.resetSeconds, "Image generation");
 
+  // Off (ENABLE_BLOG_AI) or no provider configured: the route does not exist.
   const runtime = await loadAiRuntime("blog");
   if (!blogImagesAvailable(runtime)) return notFound();
 
