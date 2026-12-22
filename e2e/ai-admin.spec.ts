@@ -1,9 +1,7 @@
 // AI section of the admin menu, per role, the AI overview (#132) and the Activity log (#133). #146 and #147 extend this file.
 import { expect, test } from "./test";
 
-import { totpAt } from "../packages/auth-kit/src/mfa/totp";
-
-import { expectAdminNotFound, STORAGE_STATE } from "./helpers";
+import { enterUnlockCode, expectAdminNotFound, openUnlockWindow, STORAGE_STATE } from "./helpers";
 
 test.describe("super admin", () => {
   test.use({ storageState: STORAGE_STATE.owner });
@@ -49,14 +47,7 @@ test.describe("super admin", () => {
     const secret = process.env.E2E_TOTP_SECRET;
     test.skip(!secret, "needs the run's authenticator secret");
     await page.goto("/admin/ai");
-    // The window may already be open from an earlier check in this session.
-    const unlock = page.getByRole("button", { name: "Unlock with a check" });
-    if (await unlock.isVisible()) {
-      await unlock.click();
-      // The next 30 s window: the sign-in at setup may already have used this one.
-      await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
-    }
-    await expect(page.getByRole("timer")).toBeVisible();
+    await openUnlockWindow(page, secret!);
     // Same window: a one-time code works once, so one test covers unlocking and switching.
     await page.goto("/admin/ai/providers");
     // Groq has no key on the e2e server, so it sits in the collapsed "Not configured" group.
@@ -129,6 +120,11 @@ test.describe("developer with an authenticator app and a passkey", () => {
       const unlock = page.getByRole("button", { name: "Unlock with a check" });
       const passkey = page.getByRole("button", { name: "Use a passkey" });
       const timer = page.getByRole("timer");
+      const lock = page.getByRole("button", { name: "Lock now" });
+
+      // An earlier attempt can leave the window open.
+      await expect(unlock.or(lock)).toBeVisible();
+      if (await lock.isVisible()) await lock.click();
 
       await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: false });
       await unlock.click();
@@ -138,8 +134,7 @@ test.describe("developer with an authenticator app and a passkey", () => {
 
       // The started passkey ended any earlier code ticket: the code form must fetch a new one.
       await expect(passkey).toBeEnabled();
-      await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
-      await expect(timer).toBeVisible();
+      await enterUnlockCode(page, secret!);
       await page.getByRole("button", { name: "Lock now" }).click();
 
       await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: true });
@@ -206,13 +201,7 @@ test.describe("developer and saved credentials", () => {
     test.skip(!secret, "needs the run's authenticator secret");
     page.on("dialog", (dialog) => void dialog.accept());
     await page.goto("/admin/ai");
-    // The window may already be open from the passkey test above.
-    const unlock = page.getByRole("button", { name: "Unlock with a check" });
-    if (await unlock.isVisible()) {
-      await unlock.click();
-      await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
-    }
-    await expect(page.getByRole("timer")).toBeVisible();
+    await openUnlockWindow(page, secret!);
 
     await page.goto("/admin/ai/providers");
     const search = page.locator('section[aria-labelledby="search-list"]');
@@ -234,14 +223,9 @@ test.describe("developer and a refused Claude subscription token", () => {
   test("the second Claude key refuses a subscription token with the reason, and saves nothing", async ({ page }) => {
     const secret = process.env.E2E_TOTP_SECRET;
     test.skip(!secret, "needs the run's authenticator secret");
+    page.on("dialog", (dialog) => void dialog.accept());
     await page.goto("/admin/ai");
-    // The window may already be open from the earlier tests in this file.
-    const unlock = page.getByRole("button", { name: "Unlock with a check" });
-    if (await unlock.isVisible()) {
-      await unlock.click();
-      await page.getByRole("textbox", { name: "Authenticator code" }).fill(totpAt(secret!, Date.now() + 30_000));
-    }
-    await expect(page.getByRole("timer")).toBeVisible();
+    await openUnlockWindow(page, secret!);
 
     await page.goto("/admin/ai/providers");
     await page.getByText(/^Not configured \(\d+\)$/).click();
@@ -299,13 +283,7 @@ test.describe("developer and key rotation", () => {
     test.skip(!secret, "needs the run's authenticator secret");
     page.on("dialog", (dialog) => void dialog.accept());
     await page.goto("/admin/ai");
-    // The window may already be open from an earlier test in this file.
-    const unlock = page.getByRole("button", { name: "Unlock with a check" });
-    if (await unlock.isVisible()) {
-      await unlock.click();
-      await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
-    }
-    await expect(page.getByRole("timer")).toBeVisible();
+    await openUnlockWindow(page, secret!);
 
     await page.goto("/admin/ai/providers");
     const rotation = page.locator('section[aria-labelledby="key-rotation"]');
@@ -335,12 +313,7 @@ test.describe("developer sets prompt training for one provider", () => {
     const secret = process.env.E2E_TOTP_SECRET;
     test.skip(!secret, "needs the run's authenticator secret");
     await page.goto("/admin/ai");
-    const unlock = page.getByRole("button", { name: "Unlock with a check" });
-    if (await unlock.isVisible()) {
-      await unlock.click();
-      await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
-    }
-    await expect(page.getByRole("timer")).toBeVisible();
+    await openUnlockWindow(page, secret!);
 
     await page.goto("/admin/ai/providers/gemini");
     const training = page.getByLabel("Prompt training", { exact: true });

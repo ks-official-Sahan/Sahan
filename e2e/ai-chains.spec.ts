@@ -4,18 +4,7 @@
 // A manager (no manageAi) gets not found.
 import { expect, test, type Locator, type Page } from "./test";
 
-import { totpAt } from "../packages/auth-kit/src/mfa/totp";
-
-import { expectAdminNotFound, STORAGE_STATE } from "./helpers";
-
-// One code use per 30 s window: unlock only when the window is not open (the owner's session keeps it 30 min).
-async function unlockIfNeeded(page: Page, secret: string) {
-  const unlock = page.getByRole("button", { name: "Unlock with a check" });
-  if (!(await unlock.isVisible())) return;
-  await unlock.click();
-  await page.getByRole("textbox", { name: "Authenticator code" }).fill(totpAt(secret, Date.now() + 30_000));
-  await expect(page.getByRole("timer")).toBeVisible();
-}
+import { expectAdminNotFound, openUnlockWindow, STORAGE_STATE } from "./helpers";
 
 // Adds built-in models to a list until it has at least `count` rows. The e2e server has no provider keys.
 async function fillList(page: Page, list: Locator, name: string, count: number) {
@@ -72,7 +61,7 @@ test.describe("super admin", () => {
     await expect(announced(`${thirdName} moved to position 2 of ${count}.`)).toHaveCount(1);
 
     // Save: the unlock, the review, then the save.
-    await unlockIfNeeded(page, secret!);
+    await openUnlockWindow(page, secret!);
     await page.getByRole("button", { name: "Review and save", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Review", exact: true })).toBeVisible();
     await saveReviewed(page);
@@ -104,7 +93,7 @@ test.describe("super admin", () => {
     await chatUses.getByRole("radio", { name: "Custom", exact: true }).check();
     const chatList = page.getByRole("list", { name: "Models in order: Chat chain", exact: true });
     await fillList(page, chatList, "Chat chain", 1);
-    await unlockIfNeeded(page, secret!);
+    await openUnlockWindow(page, secret!);
     await page.getByRole("button", { name: "Review and save", exact: true }).click();
     await expect(page.getByText("This needs the verification window.")).toBeVisible();
     await saveReviewed(page);
@@ -118,7 +107,7 @@ test.describe("super admin", () => {
     // Back to Follow Main for both: the custom lists are kept, only the choice changes.
     await blogUses.getByRole("radio", { name: "Follow Main", exact: true }).check();
     await chatUses.getByRole("radio", { name: "Follow Main", exact: true }).check();
-    await unlockIfNeeded(page, secret!);
+    await openUnlockWindow(page, secret!);
     await page.getByRole("button", { name: "Review and save", exact: true }).click();
     await saveReviewed(page);
     await page.reload();

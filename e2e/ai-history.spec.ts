@@ -5,20 +5,9 @@
 // The e2e server has no provider keys; nothing here calls a provider.
 import { expect, test, type Page } from "./test";
 
-import { totpAt } from "../packages/auth-kit/src/mfa/totp";
-
-import { expectAdminNotFound, STORAGE_STATE } from "./helpers";
+import { expectAdminNotFound, openUnlockWindow, STORAGE_STATE } from "./helpers";
 
 const TABLE = "Saved versions of the AI setup, newest first";
-
-// One code use per 30 s window: unlock only when the window is not open (the owner's session keeps it 30 min).
-async function unlockIfNeeded(page: Page, secret: string) {
-  const unlock = page.getByRole("button", { name: "Unlock with a check" });
-  if (!(await unlock.isVisible())) return;
-  await unlock.click();
-  await page.getByRole("textbox", { name: "Authenticator code", exact: true }).fill(totpAt(secret, Date.now() + 30_000));
-  await expect(page.getByRole("timer")).toBeVisible();
-}
 
 /** The newest version number in the history list (the first row). */
 async function newestVersion(page: Page): Promise<number> {
@@ -64,7 +53,7 @@ test.describe("super admin", () => {
     await expect(page.getByRole("heading", { name: `Restore version ${first}`, exact: true })).toBeVisible();
     const confirm = page.getByRole("button", { name: `Restore version ${first}`, exact: true });
     await expect(confirm).toBeDisabled();
-    await unlockIfNeeded(page, secret!);
+    await openUnlockWindow(page, secret!);
     await page.getByLabel(`Type restore version ${first} to confirm`, { exact: true }).fill(`restore version ${first}`);
     await expect(confirm).toBeEnabled();
     await confirm.click();
