@@ -4,6 +4,7 @@ import type { AiProviderStateRepo } from "./ai-provider-state";
 import type { AiActivityRepo } from "./ai-activity";
 import type { AiIncidentRepo } from "./ai-incidents";
 import type { HealthStateRepo } from "./health-state";
+import type { AiStrictRepo } from "./ai-strict";
 import type { ApiClientRepo } from "./api-clients";
 import type { AuditRepo } from "./audit";
 import type { AuthTokenRepo } from "./auth-tokens";
@@ -37,6 +38,7 @@ export interface Repos {
   aiActivity: AiActivityRepo;
   aiIncidents: AiIncidentRepo;
   healthState: HealthStateRepo;
+  aiStrict: AiStrictRepo;
   apiClients: ApiClientRepo;
   audit: AuditRepo;
   authTokens: AuthTokenRepo;

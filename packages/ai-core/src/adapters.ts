@@ -14,6 +14,7 @@ import {
   vertexProvider,
   type AiProvider,
   type AiRecorder,
+  type AiReserve,
   runReport,
 } from "./providers";
 
@@ -392,7 +393,7 @@ export interface ProviderCheck {
 export async function checkProvider(
   env: AiEnv,
   id: string,
-  options: { purpose?: TextPurpose; fetch?: typeof fetch; timeoutMs?: number; adapters?: readonly ProviderAdapter[]; now?: () => number; record?: AiRecorder } = {}
+  options: { purpose?: TextPurpose; fetch?: typeof fetch; timeoutMs?: number; adapters?: readonly ProviderAdapter[]; now?: () => number; record?: AiRecorder; reserve?: AiReserve; strictLimited?: boolean } = {}
 ): Promise<ProviderCheck> {
   const now = options.now ?? Date.now;
   const adapter = (options.adapters ?? BUILTIN_ADAPTERS).find((candidate) => candidate.id === id);
@@ -401,13 +402,15 @@ export async function checkProvider(
   const started = now();
   const purpose = options.purpose ?? "chat";
   try {
-    const provider = adapter.create({ env, purpose, fetch: options.fetch });
+    // A strict limit on this provider is passed on, so the engine refuses it without a reserve port (ticket #152).
+    const provider = { ...adapter.create({ env, purpose, fetch: options.fetch }), ...(options.strictLimited ? { strictLimit: true as const } : {}) };
     // One provider through the engine, so the run is reported exactly as a request is (runReport).
     const result = await createAiService({
       providers: [provider],
       timeoutMs: options.timeoutMs ?? 20_000,
       deadlineMs: options.timeoutMs ?? 20_000,
       logger: { warn: () => undefined },
+      reserve: options.reserve,
     }).generate(CHECK_PROMPT, { maxTokens: 32 });
     options.record?.(runReport(purpose, CHECK_PROMPT, result));
     return result.ok
@@ -427,7 +430,7 @@ export async function checkProvider(
 export async function checkChain(
   env: AiEnv,
   purpose: TextPurpose,
-  options: { fetch?: typeof fetch; deadlineMs?: number; adapters?: readonly ProviderAdapter[]; now?: () => number; providers?: AiProvider[]; record?: AiRecorder } = {}
+  options: { fetch?: typeof fetch; deadlineMs?: number; adapters?: readonly ProviderAdapter[]; now?: () => number; providers?: AiProvider[]; record?: AiRecorder; reserve?: AiReserve } = {}
 ): Promise<ProviderCheck> {
   const now = options.now ?? Date.now;
   const id = `chain:${purpose}`;
@@ -440,6 +443,7 @@ export async function checkChain(
     timeoutMs: 15_000,
     deadlineMs: options.deadlineMs ?? 40_000,
     logger: { warn: () => undefined },
+    reserve: options.reserve,
   }).generate(CHECK_PROMPT, { maxTokens: 32 });
   options.record?.(runReport(purpose, CHECK_PROMPT, result));
   return {

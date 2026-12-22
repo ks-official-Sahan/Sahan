@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { setProviderEnabledAction } from "@/lib/actions/ai-providers";
@@ -83,7 +84,13 @@ export default function ProviderSwitches({
             <li key={row.id} className="flex flex-col gap-3 py-4 s640:flex-row s640:items-start s640:justify-between">
               <div className="min-w-0 space-y-1">
                 <p className="text-sm font-semibold">
-                  {row.label}
+                  {row.id === "voyage" ? (
+                    <Link href="/admin/ai/providers/voyage" className="underline underline-offset-4">
+                      {row.label}
+                    </Link>
+                  ) : (
+                    row.label
+                  )}
                   {row.paid === null ? null : <span className="font-normal text-muted-foreground"> · {row.paid ? "Paid" : "Free"}</span>}
                 </p>
                 <p className="text-sm text-muted-foreground">

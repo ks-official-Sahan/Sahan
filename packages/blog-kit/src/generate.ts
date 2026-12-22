@@ -388,7 +388,7 @@ export async function generateBlogPost(
   const now = options?.now ?? Date.now;
   const startedAt = now();
   const budgetMs = options?.budgetMs ?? TEXT_BUDGET_MS;
-  const service = createAiService({ providers: deps.providers, health: deps.health, ...GENERATION_BUDGETS, deadlineMs: budgetMs });
+  const service = createAiService({ providers: deps.providers, health: deps.health, ...GENERATION_BUDGETS, deadlineMs: budgetMs, reserve: deps.reserve });
 
   const handleAttempt = (status: AiAttemptStatus) => {
     let message = "";
@@ -458,7 +458,7 @@ export async function generateBlogPost(
     message: "Refining and repairing post structure...",
   });
 
-  const repairService = createAiService({ providers: deps.providers, health: deps.health, ...GENERATION_BUDGETS, deadlineMs: remainingMs });
+  const repairService = createAiService({ providers: deps.providers, health: deps.health, ...GENERATION_BUDGETS, deadlineMs: remainingMs, reserve: deps.reserve });
   const repairPrompt = buildRepairPrompt(input, firstText, issue, deps.site);
   const repair = await repairService.generate(repairPrompt, {
     maxTokens: GENERATION_MAX_TOKENS,
@@ -497,7 +497,7 @@ export async function generateSeoSuggestion(
   deps: BlogAiDeps,
   options?: { signal?: AbortSignal }
 ): Promise<GenerateSeoResult | AiHelperFailure> {
-  const service = createAiService({ providers: deps.providers, health: deps.health, timeoutMs: 25_000, deadlineMs: 45_000 });
+  const service = createAiService({ providers: deps.providers, health: deps.health, timeoutMs: 25_000, deadlineMs: 45_000, reserve: deps.reserve });
   const prompt = buildSeoSuggestPrompt(input, deps.site);
   const result = await service.generate(prompt, { maxTokens: 400, signal: options?.signal });
   deps.record?.(runReport("seo", prompt, result));

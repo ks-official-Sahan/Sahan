@@ -7,6 +7,7 @@ import { aiCredentialRepo } from "./ai-credentials";
 import { aiActivityRepo } from "./ai-activity";
 import { aiIncidentRepo } from "./ai-incidents";
 import { healthStateRepo } from "./health-state";
+import { aiStrictRepo } from "./ai-strict";
 import { apiClientRepo } from "./api-clients";
 import { auditRepo } from "./audit";
 import { authTokenRepo } from "./auth-tokens";
@@ -40,6 +41,7 @@ export function createRepos(client: DbClient): Repos {
     aiActivity: aiActivityRepo(client),
     aiIncidents: aiIncidentRepo(client),
     healthState: healthStateRepo(client),
+    aiStrict: aiStrictRepo(client),
     audit: auditRepo(client),
     apiClients: apiClientRepo(client),
     authTokens: authTokenRepo(client),

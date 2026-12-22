@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
   const result = await generateBlogImage(
     parsed.data.prompt,
     { alt: parsed.data.alt, folder: IMAGE_FOLDER, aspectRatio: "16:9", signal },
-    { config: imageConfig, sink: mediaLibrarySink({ id: user.id, email: user.email }), record: recordAiRun }
+    { config: imageConfig, sink: mediaLibrarySink({ id: user.id, email: user.email }), record: recordAiRun, reserve: runtime.reserve }
   );
   if (!result.ok && result.stage === "generate") {
     return NextResponse.json({ ok: false, error: result.error }, { status: 502, headers: { "Cache-Control": "no-store" } });
