@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { AiStrictRepo, StrictReserveWindow } from "../../data/ai-strict";
-import { strictReserve } from "./reserve";
+import { markStrict, strictReserve } from "./reserve";
 
 // The app's side of the engine port (ticket #152): what is reserved, when nothing is, and refusals.
 
@@ -70,4 +70,47 @@ test("Voyage with nothing saved still reserves against its default total", async
   await reserve({ provider: "voyage", prompt: PROMPT, maxTokens: 0 });
   assert.equal(calls[0].windows[0].kind, "total");
   assert.equal(calls[0].windows[0].tokenLimit, 180_000_000);
+});
+
+// Images, scheduling and the enforcement flag (ticket #152).
+test("an image with a token limit in any window is refused: its size in tokens is unknown", async () => {
+  const { repo, calls } = fakeRepo();
+  const reserve = strictReserve({ config: config({ nvidia: { day: { requests: 10, tokens: 5 } } }), repo, now: () => NOW });
+  assert.deepEqual(await reserve({ provider: "nvidia", prompt: PROMPT, image: true }), { ok: false });
+  assert.equal(calls.length, 0);
+});
+
+test("an image with request limits only reserves one request and no tokens", async () => {
+  const { repo, calls } = fakeRepo();
+  const reserve = strictReserve({ config: config({ nvidia: { day: { requests: 10 } } }), repo, now: () => NOW });
+  assert.equal((await reserve({ provider: "nvidia", prompt: PROMPT, image: true })).ok, true);
+  assert.deepEqual(calls[0].amount, { requests: 1, tokens: 0 });
+});
+
+test("settle is scheduled after the answer, and a failed correction never throws to the answer", async () => {
+  const { repo, settles } = fakeRepo();
+  const tasks: Array<() => Promise<unknown>> = [];
+  const reserve = strictReserve({
+    config: config({ gemini: { day: { requests: 10 } } }),
+    repo: { ...repo, settle: async () => Promise.reject(new Error("write failed")) },
+    now: () => NOW,
+    schedule: (task) => {
+      tasks.push(task);
+    },
+  });
+  const result = await reserve({ provider: "gemini", prompt: PROMPT, maxTokens: 100 });
+  assert.equal(result.ok, true);
+  assert.equal(settles.length, 0);
+  assert.equal(tasks.length, 0);
+  if (result.ok) await result.settle({ inputTokens: 1, outputTokens: 1 });
+  assert.equal(tasks.length, 1);
+  await assert.doesNotReject(tasks[0]());
+});
+
+test("markStrict flags only the providers with a strict limit in the resolved configuration", () => {
+  const providers = [{ name: "Gemini", group: "gemini", generate: async () => ({ ok: true as const, text: "" }) }, { name: "Groq", group: "groq", generate: async () => ({ ok: true as const, text: "" }) }];
+  const marked = markStrict(providers, config({ gemini: { day: { requests: 10 } } }));
+  assert.equal(marked[0].strictLimit, true);
+  assert.equal(marked[1].strictLimit, undefined);
+  assert.equal(marked[0].name, "Gemini");
 });
