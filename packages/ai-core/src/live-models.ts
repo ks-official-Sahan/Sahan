@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isClaudeKeyProvider, refusedClaudeKey } from "./claude-keys";
+
 // A provider's live model list (#138). Read on the server with the provider's own
 // credential. The response is untrusted: it is size-capped, parsed with zod, and
 // each id and label is checked and length-capped. Only ids and labels are kept.
@@ -13,6 +15,7 @@ export type LiveListError = "timeout" | "network" | "http" | "too_large" | "unre
 
 export type LiveListEndpointKey =
   | "ANTHROPIC_API_KEY"
+  | "ANTHROPIC_API_KEY_2"
   | "GEMINI_API_KEY"
   | "NVIDIA_API_KEY"
   | "OPENAI_API_KEY"
@@ -40,6 +43,12 @@ const bearer = (key: string) => ({ authorization: `Bearer ${key}` });
 export const LIVE_LIST_ENDPOINTS: Readonly<Record<string, LiveListEndpoint>> = {
   anthropic: {
     keyVar: "ANTHROPIC_API_KEY",
+    url: "https://api.anthropic.com/v1/models?limit=100",
+    headers: (key) => ({ "x-api-key": key, "anthropic-version": "2023-06-01" }),
+    shape: "data",
+  },
+  "anthropic-2": {
+    keyVar: "ANTHROPIC_API_KEY_2",
     url: "https://api.anthropic.com/v1/models?limit=100",
     headers: (key) => ({ "x-api-key": key, "anthropic-version": "2023-06-01" }),
     shape: "data",
@@ -130,6 +139,8 @@ export async function fetchLiveList(
 ): Promise<LiveListResult> {
   const endpoint = Object.hasOwn(LIVE_LIST_ENDPOINTS, providerId) ? LIVE_LIST_ENDPOINTS[providerId] : undefined;
   if (!endpoint) return { ok: false, error: "unreadable" };
+  // A subscription token is never sent to the API (claude-keys.ts).
+  if (isClaudeKeyProvider(providerId) && refusedClaudeKey(credential)) return { ok: false, error: "unreadable" };
   let response: Response;
   try {
     response = await fetchImpl(endpoint.url, { headers: endpoint.headers(credential), signal: AbortSignal.timeout(limits.timeoutMs), redirect: "manual" });

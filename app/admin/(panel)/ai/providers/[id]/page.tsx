@@ -14,6 +14,7 @@ import { BUILTIN_ADAPTERS } from "@sahan-sac/ai-core/adapters";
 import { builtInModels } from "@sahan-sac/ai-core/catalog";
 import { mergeModels } from "@sahan-sac/ai-core/catalog-merge";
 import { paidAllowed } from "@sahan-sac/ai-core/models";
+import { SUBSCRIPTION_TOKEN_REASON, claudeEnvRefusal, isClaudeKeyProvider } from "@sahan-sac/ai-core/credentials";
 import { getEnv } from "@/lib/env";
 import { changedPrices } from "@sahan-sac/ai-core/config";
 import { costAvailable } from "@/lib/ai/admin/limits";
@@ -117,6 +118,17 @@ async function ProviderModelsContent({ params }: PageProps) {
           Back to Providers
         </Link>
       </p>
+      {isClaudeKeyProvider(id) ? (
+        <p className="text-sm text-muted-foreground">
+          Keys of one Claude organization share its rate limits, so a second key helps only when it belongs to another organization or when one key is revoked or has its own spend limit.
+        </p>
+      ) : null}
+      {id === "anthropic-2" ? <p className="text-sm text-muted-foreground">This key always uses api.anthropic.com. ANTHROPIC_BASE_URL does not apply to it.</p> : null}
+      {claudeEnvRefusal(id, credentialed.env) ? (
+        <p role="alert" className="text-sm text-destructive">
+          {SUBSCRIPTION_TOKEN_REASON} Not set up until the environment key is replaced.
+        </p>
+      ) : null}
       {stepUp && canEdit ? <StepUpPanel secondsLeft={stepUp.secondsLeft} factors={stepUp.factors} /> : null}
       {!readable ? (
         <p role="alert" className="text-sm text-destructive">
@@ -147,7 +159,7 @@ async function ProviderModelsContent({ params }: PageProps) {
             </>
           ) : null}
         </p>
-        {id === "anthropic" ? <p className="text-sm">Claude Opus 5.6 needs 30-day data retention at Anthropic. Check your organization&apos;s retention setting before you use it.</p> : null}
+        {isClaudeKeyProvider(id) ? <p className="text-sm">Claude Opus 5.6 needs 30-day data retention at Anthropic. Check your organization&apos;s retention setting before you use it.</p> : null}
         <ProviderPolicy providerId={id} label={label} field="paidUse" answer={answerOf(saves?.paidUse)} nowText={`paid use is ${paidNow}${saves?.paidUse === undefined ? " (from the environment)" : " (by a developer)"}.`} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
         <ProviderPolicy providerId={id} label={label} field="promptTraining" answer={answerOf(saves?.promptTraining)} nowText={trainingNow} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
       </section>
