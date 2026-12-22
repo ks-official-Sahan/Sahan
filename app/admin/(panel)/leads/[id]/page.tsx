@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { requirePermission } from "@/lib/auth/dal";
+import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { getInquiry } from "@/lib/inquiries/service";
 import { LeadDetail } from "@/components/admin/leads/LeadDetail";
 import { Suspense } from "react";
@@ -18,7 +18,7 @@ export const metadata = {
 };
 
 async function LeadDetailPageContent({ params }: PageProps) {
-  await requirePermission("viewLeads");
+  const user = await requirePermission("viewLeads");
 
   const { id } = await params;
   const inquiry = await getInquiry(id);
@@ -27,7 +27,7 @@ async function LeadDetailPageContent({ params }: PageProps) {
     notFound();
   }
 
-  return <LeadDetail inquiry={inquiry} />;
+  return <LeadDetail inquiry={inquiry} canViewChats={hasPermission(user, "viewChatHistory")} />;
 }
 
 export default function LeadDetailPage(props: Parameters<typeof LeadDetailPageContent>[0]) {

@@ -230,7 +230,7 @@ async function streamOnce(provider: AiProvider) {
 
 const chatChunk = (delta: object, finish_reason: string | null = null) => ({ id: "x", object: "chat.completion.chunk", created: 1, model: "served", choices: [{ index: 0, delta, finish_reason }] });
 const CHAT_END = [chatChunk({}, "stop"), { ...chatChunk({}), choices: [], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } }, "[DONE]"];
-const compatible = (fetchImpl: typeof fetch) => openAiCompatibleProvider({ name: "openai", apiKey: "fake-key", baseURL: "https://api.example/v1", model: "m", fetchImpl });
+const compatible = (fetchImpl: typeof fetch) => openAiCompatibleProvider({ name: "openai", apiKey: "fake-key", baseUrl: "https://api.example/v1", model: "m", fetch: fetchImpl });
 
 test("OpenAI-compatible: text, use and served model", async () => {
   const { fetchImpl } = fakeFetch({ sse: sse([chatChunk({ role: "assistant", content: "Héllo " }), chatChunk({ content: "there." }), ...CHAT_END]) });
@@ -258,7 +258,7 @@ test("OpenAI-compatible: a gateway that refuses a streamed request is asked for 
 });
 
 test("OpenRouter: a paid model stays blocked", async () => {
-  const { outcome } = await streamOnce(openRouterProvider({ apiKey: "fake-key", model: "vendor/paid" }));
+  const { outcome } = await streamOnce(openRouterProvider({ apiKey: "fake-key", model: "vendor/paid", allowPaidModels: false }));
   assert.equal(!outcome.ok && outcome.errorClass, "paid_model_blocked");
 });
 
