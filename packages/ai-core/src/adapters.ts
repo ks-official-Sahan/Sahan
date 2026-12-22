@@ -34,7 +34,7 @@ export interface AdapterContext {
   purpose: TextPurpose;
   fetch?: typeof fetch;
   /** A saved chain entry's model (every adapter) and effort (only a model that accepts one; see catalog.ts). */
-  override?: { model?: string; effort?: Effort };
+  override?: { model?: string; effort?: Effort; /** A saved entry that costs money and passed the paid rule (config.ts). */ paid?: boolean };
 }
 
 export interface ProviderAdapter {
@@ -165,7 +165,8 @@ const openRouterAdapter = (id: string, keyVar: "OPENROUTER_API_KEY" | "OPENROUTE
       apiKey: env[keyVar]!,
       model: override?.model ?? textModels(env, purpose).openrouter,
       baseUrl: env.OPENROUTER_BASE_URL,
-      allowPaidModels: env.OPENROUTER_ALLOW_PAID_MODELS,
+      // A saved paid entry already passed the paid rule and was confirmed by name.
+      allowPaidModels: override?.paid === true || env.OPENROUTER_ALLOW_PAID_MODELS,
       fetch,
       name: id,
     }),
@@ -546,7 +547,7 @@ export function resolvedProviders(
   const byId = new Map(adapters.map((adapter) => [adapter.id, adapter]));
   const providers = entries.map((entry, index) => {
     const adapter = byId.get(entry.group)!;
-    const provider = adapter.create({ env, purpose, fetch: fetchImpl, override: { model: entry.model ?? undefined, effort: entry.effort } });
+    const provider = adapter.create({ env, purpose, fetch: fetchImpl, override: { model: entry.model ?? undefined, effort: entry.effort, paid: entry.paid } });
     return {
       // A saved entry is named provider/model; health and limits still key on the group.
       name: main ? entry.name : provider.name,

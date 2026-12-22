@@ -1,6 +1,5 @@
 // Main chain (#140): a super admin reorders by button and by keyboard, sees each move announced, saves
-// with an unlock, and sees the order after a reload. A manager (no manageAi) gets not found. Written
-// for the run against a serving build; not run as part of this ticket.
+// with an unlock, and sees the order after a reload. A manager (no manageAi) gets not found.
 import { expect, test } from "./test";
 
 import { totpAt } from "../packages/auth-kit/src/mfa/totp";
@@ -16,31 +15,47 @@ test.describe("super admin", () => {
     await page.goto("/admin/ai/chains");
     await expect(page.getByRole("heading", { name: "Chains", level: 1 })).toBeVisible();
 
+    // The e2e server has no provider keys, so the list starts empty: built-in models can be added all the same.
     const list = page.getByRole("list", { name: "Models in order" });
     const rows = list.locator("[data-row]");
+    const picker = page.getByLabel("Model to add");
+    while ((await rows.count()) < 3) {
+      const before = await rows.count();
+      await picker.selectOption({ index: 1 });
+      await page.getByRole("button", { name: "Add model", exact: true }).click();
+      await expect(rows).toHaveCount(before + 1);
+    }
     const count = await rows.count();
-    test.skip(count < 2, "needs at least two models in the chain");
-    const firstName = await rows.nth(0).locator('[data-action="down"]').getAttribute("aria-label");
-    const moved = (firstName ?? "").replace(/^Move /, "").replace(/ down$/, "");
+    const nameAt = async (index: number) => ((await rows.nth(index).locator('[data-action="remove"]').getAttribute("aria-label")) ?? "").replace(/^Remove /, "");
+    const announced = (text: string) => page.getByRole("status").filter({ hasText: text });
 
-    // By button: the first model goes down one place.
-    await rows.nth(0).getByRole("button", { name: `Move ${moved} down`, exact: true }).click();
-    await expect(page.getByRole("status")).toHaveText(`${moved} moved to position 2 of ${count}.`);
-    await expect(rows.nth(1).getByRole("button", { name: `Move ${moved} down`, exact: true })).toBeFocused();
+    // By button: the first model goes down one place and keeps focus.
+    const moved = await nameAt(0);
+    await rows.nth(0).locator('[data-action="down"]').click();
+    await expect(announced(`${moved} moved to position 2 of ${count}.`)).toHaveCount(1);
+    await expect(rows.nth(1).locator('[data-action="down"]')).toBeFocused();
 
-    // By keyboard: Alt+ArrowUp on the third row moves it above the second. The order now differs from the saved one.
-    const third = await rows.nth(2).locator('[data-action="up"]').getAttribute("aria-label");
-    const thirdName = (third ?? "").replace(/^Move /, "").replace(/ up$/, "");
-    await rows.nth(2).getByRole("button", { name: `Move ${thirdName} up`, exact: true }).press("Alt+ArrowUp");
-    await expect(page.getByRole("status")).toHaveText(`${thirdName} moved to position 2 of ${count}.`);
+    // By keyboard, to the top: Up is disabled there, so focus goes to the row's Down button.
+    await page.keyboard.press("Alt+ArrowUp");
+    await expect(announced(`${moved} moved to position 1 of ${count}.`)).toHaveCount(1);
+    await expect(rows.nth(0).locator('[data-action="down"]')).toBeFocused();
 
-    // Save: review, then the unlock dialog, then the save. The review lists the paid models that would start.
+    // The third model moves above the second, so the order differs from the saved one.
+    const thirdName = await nameAt(2);
+    await rows.nth(2).locator('[data-action="up"]').press("Alt+ArrowUp");
+    await expect(announced(`${thirdName} moved to position 2 of ${count}.`)).toHaveCount(1);
+
+    // Save: the unlock, the review, then the save.
+    const unlock = page.getByRole("button", { name: "Unlock with a check" });
+    if (await unlock.isVisible()) {
+      await unlock.click();
+      await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
+    }
+    await expect(page.getByRole("timer")).toBeVisible();
     await page.getByRole("button", { name: "Review and save", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Review", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Save chain", exact: true }).click();
-    const code = page.getByRole("textbox", { name: "Authenticator code" });
-    if (await code.isVisible()) await code.fill(totpAt(secret!, Date.now() + 30_000));
-    await expect(page.getByRole("status").filter({ hasText: "Main chain saved." })).toBeVisible();
+    await expect(page.getByText("Main chain saved.").first()).toBeVisible();
 
     await page.reload();
     await expect(list.locator("[data-row]").nth(1)).toContainText(thirdName);

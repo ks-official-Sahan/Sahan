@@ -106,3 +106,18 @@ test("a saved model that is no longer listed is skipped as unknown_model, the re
   assert.deepEqual(skipped, [{ provider: "gemini", model: "gemini-retired", reason: "unknown_model" }]);
   assert.deepEqual(entries.map((e) => e.name), ["groq/openai/gpt-oss-20b"]);
 });
+
+test("a saved paid OpenRouter model is requested once paid use is allowed, and is skipped otherwise", async () => {
+  const id = "vendor/paid-model";
+  const live = new Map([["openrouter", [{ id, label: "Paid" }]]]);
+  const main = [{ provider: "openrouter", model: id }];
+  const free = { ...KEYS, AI_ALLOW_PAID: undefined } as unknown as AiEnv;
+
+  const blocked = resolvedProviders(free, "blog", { chains: { main } }, undefined, undefined, undefined, undefined, live);
+  assert.deepEqual(blocked.skipped.map((skip) => skip.reason), ["needs_paid_use"]);
+
+  const { calls, fetchImpl } = recordingFetch();
+  const granted = resolvedProviders(free, "blog", { chains: { main }, providers: { openrouter: { paidUse: true } } }, fetchImpl, undefined, undefined, undefined, live);
+  await granted.providers[0]!.generate({ system: "s", user: "u" }, { maxTokens: 8 });
+  assert.ok(calls[0]!.body.includes(id));
+});

@@ -82,7 +82,10 @@ export default function ChainEditor({ initial, source, facts, config, running, v
     const target = focusAfter.current;
     if (!target) return;
     focusAfter.current = null;
-    list.current?.querySelector<HTMLButtonElement>(`[data-row="${target.key}"] [data-action="${target.action}"]`)?.focus();
+    const control = (action: string) => list.current?.querySelector<HTMLButtonElement>(`[data-row="${target.key}"] [data-action="${action}"]`);
+    const used = control(target.action);
+    // At the top or bottom the used button is disabled and cannot hold focus: use its opposite.
+    (used?.disabled ? control(target.action === "up" ? "down" : "up") : used)?.focus();
   }, [rows]);
 
   function move(from: number, to: number, action: string) {
@@ -160,7 +163,11 @@ export default function ChainEditor({ initial, source, facts, config, running, v
         router.refresh();
         return;
       }
-      setNotice("The chain could not be saved. Check the models and try again.");
+      setNotice(
+        result.error === "unknown_model" || result.error === "unknown_provider"
+          ? "A model in the list is not offered now. Remove it and save again."
+          : "The chain could not be saved. Check the models and try again.",
+      );
     } catch {
       setNotice("The chain could not be saved. Try again.");
     } finally {
@@ -267,7 +274,7 @@ export default function ChainEditor({ initial, source, facts, config, running, v
       ) : null}
 
       <div className="space-y-2">
-        <h2 className="text-base font-semibold">Order for each purpose</h2>
+        <h3 className="text-base font-semibold">Order for each purpose</h3>
         {PURPOSES.map((purpose) => (
           <p key={purpose.id} className="text-sm">
             <span className="font-medium">{purpose.label}: </span>
@@ -301,9 +308,9 @@ export default function ChainEditor({ initial, source, facts, config, running, v
 
       {review ? (
         <section aria-labelledby={`${id}-review`} className="space-y-3 rounded-lg border border-border p-4">
-          <h2 id={`${id}-review`} className="text-base font-semibold">
+          <h3 id={`${id}-review`} className="text-base font-semibold">
             Review
-          </h2>
+          </h3>
           <p className="text-sm">{review.starting.length ? `Paid models that would start running: ${review.starting.join(", ")}.` : "No paid model would start running."}</p>
           <div className="flex flex-wrap gap-3">
             <Button type="button" onClick={() => void save(review.starting)} disabled={disabled}>
