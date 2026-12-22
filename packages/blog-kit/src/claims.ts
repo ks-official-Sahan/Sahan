@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
-import { DATA_END, DATA_START, findSecrets, looksLikeLeak, wrapUserData, type ModelPrompt } from "@sahan-sac/ai-core/guard";
+import { DATA_END, DATA_START, findSecrets, wrapUserData, type ModelPrompt } from "@sahan-sac/ai-core/guard";
 import { createAiService, runReport } from "@sahan-sac/ai-core/providers";
 
 import type { CheckField, CheckFinding } from "./checks";
@@ -100,7 +100,7 @@ function findQuote(text: string, quote: string): string | null {
   return new RegExp(pattern).exec(text)?.[0] ?? null;
 }
 
-/** Turns the model's quotes into findings. A quote that is not in the post is dropped. */
+/** Turns the model's quotes into findings. A quote that is not in the post is dropped, so a leaked prompt never reaches the screen. */
 export function claimFindings(claims: readonly string[], texts: ClaimsInput["texts"]): CheckFinding[] {
   const found = new Map<string, CheckFinding>();
   for (const claim of claims) {
@@ -147,6 +147,5 @@ export async function checkClaims(input: ClaimsInput, deps: BlogAiDeps, options:
 
   const claims = result.ok && result.text ? parseClaims(result.text) : null;
   if (!claims) return { ok: false, error: "No AI provider answered." };
-  if (looksLikeLeak(claims.join("\n"))) return { ok: false, error: "The AI response looked unsafe and was discarded." };
   return { ok: true, findings: claimFindings(claims, input.texts), cut: post.length > MAX_CLAIMS_POST_LENGTH };
 }

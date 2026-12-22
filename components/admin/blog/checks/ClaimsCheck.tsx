@@ -8,13 +8,12 @@ import type { ClaimsCheckResult } from "@/lib/blog/checks/claims";
 import FindingRow from "./FindingRow";
 import type { CheckTarget } from "./PublishCheck";
 
-async function fetchClaims(target: CheckTarget, signal: AbortSignal): Promise<ClaimsCheckResult> {
+async function fetchClaims(target: CheckTarget): Promise<ClaimsCheckResult> {
   const response = await fetch("/api/admin/ai/claims", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(target),
     cache: "no-store",
-    signal,
   });
   const body = (await response.json().catch(() => null)) as (ClaimsCheckResult & { error?: string }) | null;
   if (!response.ok || !body) throw new Error(body?.error ?? "");
@@ -23,12 +22,13 @@ async function fetchClaims(target: CheckTarget, signal: AbortSignal): Promise<Cl
 
 /** The part of the check that uses AI. It runs only from its button, and its failure leaves the other findings alone. */
 export default function ClaimsCheck({ target, onGo }: { target: CheckTarget; onGo?: () => void }) {
-  const { data, error, isFetching, refetch } = useQuery({
+  const { data, dataUpdatedAt, error, isFetching, refetch } = useQuery({
     queryKey: ["admin", "blog", "claims", target],
-    queryFn: ({ signal }) => fetchClaims(target, signal),
+    // No abort signal, and the answer is kept: "Show in editor" closes the sheet, and reopening must not cost a second request.
+    queryFn: () => fetchClaims(target),
     // Each run costs an AI request: never on its own, and never twice for one press.
     enabled: false,
-    gcTime: 0,
+    gcTime: 30 * 60_000,
     retry: false,
     networkMode: "always",
   });
@@ -55,6 +55,11 @@ export default function ClaimsCheck({ target, onGo }: { target: CheckTarget; onG
       <p role="status" className="text-sm text-muted-foreground">
         {status}
       </p>
+      {result ? (
+        <p className="text-sm text-muted-foreground">
+          Checked at {new Date(dataUpdatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Later changes are not in this answer.
+        </p>
+      ) : null}
       {result?.notes.map((note) => (
         <p key={note} className="text-sm text-muted-foreground">
           {note}

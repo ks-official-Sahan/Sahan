@@ -18,7 +18,7 @@ import { checkOrigin } from "@/lib/security/check-origin";
 
 // POST /api/admin/ai/claims: the claims check, sent only when the writer
 // presses its button. Requires publishBlog (it is part of the check before
-// publishing) and generateAI. Body: as /api/admin/blog/check. It reads and
+// publishing) and generateAI, and editBlog to read a saved post. Body: as /api/admin/blog/check. It reads and
 // changes nothing but the AI log, and its failure never touches that check.
 
 // Vercel Hobby allows at most 60 s; the AI chain stops at 48 s.
@@ -41,6 +41,7 @@ export async function POST(request: NextRequest) {
 
   const parsed = checkTargetSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400, headers: NO_STORE });
+  if ("postId" in parsed.data && !hasPermission(user, "editBlog")) return notFound();
 
   try {
     const postId = "postId" in parsed.data ? parsed.data.postId : null;
