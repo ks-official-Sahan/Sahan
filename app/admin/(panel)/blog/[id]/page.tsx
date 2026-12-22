@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { acceptsImages } from "@sahan-sac/ai-core/models";
 import { blogAvailable, blogImagesAvailable } from "@/lib/ai/availability";
 import { loadAiRuntime, loadModelChoices } from "@/lib/ai/runtime";
 import { auditQueryString } from "@/lib/admin/audit-filters";
@@ -85,6 +86,7 @@ async function EditBlogPostPageContent({ params }: { params: Promise<{ id: strin
         canUseAi={canUseAi}
         modelChoices={modelChoices}
         canGenerateImages={canUseAi && blogImagesAvailable(runtime)}
+        canDescribeImages={canUseAi && runtime.providers.some(acceptsImages)}
         canPublish={canPublish}
         existingTopics={topics}
         existingTags={tags}

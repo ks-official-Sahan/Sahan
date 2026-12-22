@@ -48,9 +48,16 @@ export function mergeGuidance(...parts: Array<string | null | undefined>): strin
   return parts.map((part) => part?.trim() ?? "").filter(Boolean).join("\n\n");
 }
 
+export interface PromptImage {
+  mimeType: "image/jpeg" | "image/png" | "image/webp" | "image/gif";
+  base64: string;
+}
+
 export interface ModelPrompt {
   system: string;
   user: string;
+  /** One picture to look at. The engine then uses only providers that accept images (acceptsImages in ./models). */
+  image?: PromptImage;
 }
 
 /**

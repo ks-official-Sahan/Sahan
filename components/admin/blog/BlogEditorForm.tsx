@@ -22,6 +22,7 @@ import PostPreviewPane from "./PostPreviewPane";
 import PublishingCard, { PublishButton } from "./PublishingCard";
 import SeoCard from "./SeoCard";
 import SidebarCard from "./SidebarCard";
+import SuggestionsCard from "./suggestions/SuggestionsCard";
 
 /** Kept from before the package default ("admin"), so saved drafts still load. */
 const DRAFT_KEY_PREFIX = "sahan-admin";
@@ -172,6 +173,7 @@ export default function BlogEditorForm({
   post,
   canUseAi,
   canGenerateImages = false,
+  canDescribeImages = false,
   modelChoices,
   canPublish = false,
   existingTopics = [],
@@ -186,6 +188,8 @@ export default function BlogEditorForm({
   canUseAi: boolean;
   /** An image provider is configured too: the image options and the featured-image generator show. */
   canGenerateImages?: boolean;
+  /** A provider in the blog's chain accepts images, so image descriptions can be suggested. */
+  canDescribeImages?: boolean;
   /** Models the assistant may be asked to use for this post. */
   modelChoices?: ModelChoice[];
   /** Whether this actor can publish/schedule (hasPermission(user, "publishBlog")). */
@@ -570,6 +574,19 @@ export default function BlogEditorForm({
             ) : null}
 
             <BodyEditorCard content={content} onChange={setContent} />
+
+            {canUseAi ? (
+              <SuggestionsCard
+                postId={post?.id}
+                title={title}
+                onTitleChange={handleTitleChange}
+                content={content}
+                onContentChange={setContent}
+                cover={coverSrc ? { mediaId: coverMediaId || null, src: coverSrc, alt: coverAlt } : null}
+                onCoverAltChange={setCoverAlt}
+                canDescribeImages={canDescribeImages}
+              />
+            ) : null}
           </div>
 
           {/* Sidebar: two columns of cards on tablets, one sticky column from xl. */}
