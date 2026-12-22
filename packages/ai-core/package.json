@@ -88,13 +88,13 @@
         "types": "./dist/models.d.ts",
         "import": "./dist/models.js"
       },
-      "./adapters": {
-        "types": "./dist/adapters.d.ts",
-        "import": "./dist/adapters.js"
-      },
       "./providers": {
         "types": "./dist/providers.d.ts",
         "import": "./dist/providers.js"
+      },
+      "./adapters": {
+        "types": "./dist/adapters.d.ts",
+        "import": "./dist/adapters.js"
       },
       "./vertex": {
         "types": "./dist/vertex.d.ts",
@@ -112,11 +112,39 @@
         "types": "./dist/availability.d.ts",
         "import": "./dist/availability.js"
       },
+      "./config": {
+        "types": "./dist/config.d.ts",
+        "import": "./dist/config.js"
+      },
       "./log": {
         "types": "./dist/log.d.ts",
         "import": "./dist/log.js"
       },
-      "./package.json": "./package.json"
+      "./seal": {
+        "types": "./dist/seal.d.ts",
+        "import": "./dist/seal.js"
+      },
+      "./credentials": {
+        "types": "./dist/credentials.d.ts",
+        "import": "./dist/credentials.js"
+      },
+      "./package.json": "./package.json",
+      "./catalog": {
+        "types": "./dist/catalog.d.ts",
+        "import": "./dist/catalog.js"
+      },
+      "./policy": {
+        "types": "./dist/policy.d.ts",
+        "import": "./dist/policy.js"
+      },
+      "./live-models": {
+        "types": "./dist/live-models.d.ts",
+        "import": "./dist/live-models.js"
+      },
+      "./catalog-merge": {
+        "types": "./dist/catalog-merge.d.ts",
+        "import": "./dist/catalog-merge.js"
+      }
     }
   },
   "homepage": "https://sahansachintha.vercel.app"

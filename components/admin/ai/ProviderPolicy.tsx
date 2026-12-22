@@ -15,6 +15,8 @@ type Answer = "environment" | "allowed" | "blocked";
 export type PolicyField = "paidUse" | "promptTraining";
 
 const LABEL: Record<PolicyField, string> = { paidUse: "Paid use", promptTraining: "Prompt training" };
+// The empty choice: paid use follows the environment; prompt training has no environment value, so it is "Not decided".
+const EMPTY: Record<PolicyField, string> = { paidUse: "Follow the environment", promptTraining: "Not decided" };
 const HELP: Record<PolicyField, string> = {
   paidUse: "Allows requests to this provider to cost money.",
   promptTraining: "Allows chat messages to be sent to this provider, which may train on them.",
@@ -22,15 +24,21 @@ const HELP: Record<PolicyField, string> = {
 
 export default function ProviderPolicy({
   providerId,
+  label,
   field,
   answer,
+  nowText,
   version,
   canEdit,
   stepUp,
 }: {
   providerId: string;
+  /** The provider's name, used in words the user reads. */
+  label: string;
   field: PolicyField;
   answer: Answer;
+  /** What this means for the provider now (shown under the choice). */
+  nowText: string;
   version: number;
   canEdit: boolean;
   stepUp: { factors: { totp: boolean; passkey: boolean }; secondsLeft: number };
@@ -44,7 +52,8 @@ export default function ProviderPolicy({
   async function choose(next: Answer) {
     if (next === answer) return;
     const value = next === "environment" ? null : next === "allowed";
-    const question = `${LABEL[field]} for ${providerId}: ${next === "environment" ? "follow the environment" : next === "allowed" ? "allow" : "block"}? ${HELP[field]}`;
+    const choice = next === "environment" ? EMPTY[field].toLowerCase() : next === "allowed" ? "allow" : "block";
+    const question = `${LABEL[field]} for ${label}: ${choice}? ${HELP[field]}`;
     if (!window.confirm(question)) return;
     setPending(true);
     setNotice(null);
@@ -71,6 +80,7 @@ export default function ProviderPolicy({
         {LABEL[field]}
       </label>
       <p className="text-xs text-muted-foreground">{HELP[field]}</p>
+      <p className="text-xs text-muted-foreground">Now: {nowText}</p>
       <select
         id={id}
         value={answer}
@@ -78,7 +88,7 @@ export default function ProviderPolicy({
         onChange={(event) => void choose(event.target.value as Answer)}
         className="min-h-6 rounded-md border border-input bg-background px-2 text-sm"
       >
-        <option value="environment">Follow the environment</option>
+        <option value="environment">{EMPTY[field]}</option>
         <option value="allowed">Allowed</option>
         <option value="blocked">Not allowed</option>
       </select>

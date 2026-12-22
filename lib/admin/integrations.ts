@@ -1,6 +1,7 @@
 import "server-only";
 
 import { BUILTIN_ADAPTERS, providerStatuses } from "@sahan-sac/ai-core/adapters";
+import type { AiEnv } from "@sahan-sac/ai-core/env";
 import { describeAccount, storageAccountsFromEnv, type EnvSource, type StorageAccount } from "@sahan-sac/media-kit/accounts";
 import { probeBucket, type BucketProbe } from "@sahan-sac/media-kit/bucket";
 
@@ -183,15 +184,14 @@ const AI_VARS: Record<string, string> = {
   custom: "AI_CUSTOM_BASE_URL and AI_CUSTOM_MODEL (AI_CUSTOM_API_KEY optional). Paid unless AI_CUSTOM_FREE=true.",
   vertex: "GOOGLE_CLIENT_EMAIL, GOOGLE_PRIVATE_KEY and GOOGLE_CLOUD_PROJECT.",
 };
-const ON_DEMAND = "Not checked automatically: Check sends a one-line prompt, which spends a few tokens.";
+const ON_DEMAND = "Not checked automatically: Check sends a one-line prompt, which spends a few tokens. Paid providers ask first.";
 
 /**
  * One row per ai-core adapter, configured when its variables are present
  * (the adapter's own `missing()`, so this list never drifts from the chain).
  * No network: reachability is the manual Check.
  */
-export function checkAiProviders(): IntegrationStatus[] {
-  const env = getEnv();
+export function checkAiProviders(env: AiEnv = getEnv()): IntegrationStatus[] {
   return BUILTIN_ADAPTERS.map((adapter) => {
     const vars = AI_VARS[adapter.id] ?? "";
     const paid = adapter.paid(env) ? "In the chain only while AI_ALLOW_PAID=true." : "";
@@ -211,8 +211,7 @@ export function checkAiProviders(): IntegrationStatus[] {
  * set by AI_PROVIDER_ORDER(_BLOG|_CHAT), filtered by keys and AI_ALLOW_PAID.
  * No network: a provider that fails at request time hands over to the next.
  */
-export function checkAiChains(): IntegrationStatus[] {
-  const env = getEnv();
+export function checkAiChains(env: AiEnv = getEnv()): IntegrationStatus[] {
   return (["blog", "chat"] as const).map((purpose) => {
     const statuses = providerStatuses(env, purpose);
     const active = statuses.filter((status) => status.state === "active").map((status) => status.id);
@@ -269,11 +268,12 @@ export async function getIntegrationHealth(fetchImpl: FetchLike = fetch): Promis
 
 /**
  * The AI provider and chain rows, shown on the AI overview (#146; they left
- * Settings). Environment only: no network, and the manual check is on demand.
+ * Settings). `env` is the environment with saved credentials applied (ticket #139), so a saved
+ * credential counts as configured. No network; the manual check is on demand.
  */
-export function getAiHealth(): IntegrationStatus[] {
+export function getAiHealth(env: AiEnv = getEnv()): IntegrationStatus[] {
   try {
-    return [...checkAiProviders(), ...checkAiChains()];
+    return [...checkAiProviders(env), ...checkAiChains(env)];
   } catch (err) {
     // An invalid AI variable fails the env parse: say so instead of hiding the group.
     log.warn("integration health: AI env invalid", { error: String(err) });

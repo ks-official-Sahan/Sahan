@@ -13,7 +13,7 @@ test("paid use: a saved value wins, no saved value follows the environment", () 
 
 test("training gate: terms that say no need no permission", () => {
   assert.equal(trainingGate({ verdict: "no", decision: undefined, answeringAtRelease: false }), "ok");
-  assert.equal(trainingGate({ verdict: "no", decision: false, answeringAtRelease: false }), "ok");
+  assert.equal(trainingGate({ verdict: "no", decision: false, answeringAtRelease: false }), "blocked");
 });
 
 test("training gate: a developer's decision wins", () => {

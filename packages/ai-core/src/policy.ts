@@ -48,7 +48,11 @@ export function trainingTerms(id: string): TrainingTerms {
 }
 
 /** Paid use for one provider: the saved value, or the environment's answer when nothing is saved. */
-export function paidFor(config: { providers?: Record<string, { paidUse?: boolean } | undefined> } | undefined, id: string, envAllowed: boolean): boolean {
+export function paidFor(
+  config: { providers?: Record<string, { paidUse?: boolean; enabled?: boolean } | undefined> } | undefined,
+  id: string,
+  envAllowed: boolean,
+): boolean {
   return config?.providers?.[id]?.paidUse ?? envAllowed;
 }
 
@@ -58,9 +62,10 @@ export function paidFor(config: { providers?: Record<string, { paidUse?: boolean
  * `blocked`: a developer must allow it. `unknown` is gated like `may`.
  */
 export function trainingGate(input: { verdict: Verdict; decision: boolean | undefined; answeringAtRelease: boolean }): "ok" | "warning" | "blocked" {
-  if (input.verdict === "no") return "ok";
-  if (input.decision === true) return "ok";
+  // An explicit answer always wins, in both directions.
   if (input.decision === false) return "blocked";
+  if (input.decision === true) return "ok";
+  if (input.verdict === "no") return "ok";
   // shortcut: a key added to the environment after release looks the same as an old one, so it also warns; upgrade by recording the release time per provider.
   return input.answeringAtRelease ? "warning" : "blocked";
 }

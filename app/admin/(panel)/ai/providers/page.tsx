@@ -9,6 +9,7 @@ import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { BUILTIN_ADAPTERS } from "@sahan-sac/ai-core/adapters";
 import { providerOn, type AiConfig } from "@sahan-sac/ai-core/config";
+import { paidAllowed } from "@sahan-sac/ai-core/models";
 import { credentialFieldsOf } from "@sahan-sac/ai-core/credentials";
 import type { AiEnv } from "@sahan-sac/ai-core/env";
 import { SKIP_REASON_TEXT, overviewChains, type OverviewChain } from "@/lib/ai/chain-overview";
@@ -37,12 +38,26 @@ type BaseRow = Omit<ProviderRow, "credential">;
 
 function rowsFor(chains: OverviewChain[], env: AiEnv, config: AiConfig): BaseRow[] {
   return BUILTIN_ADAPTERS.map((adapter) => {
-    const purposes = chains.map((chain) => {
+    const purposes: Array<{ label: string; text: string }> = chains.map((chain) => {
       const entry = chain.entries.find((each) => each.group === adapter.id);
       const skip = chain.skipped.find((each) => each.provider === adapter.id);
-      const text = entry ? "Answers requests" : skip ? SKIP_REASON_TEXT[skip.reason] : "Not in this chain";
+      const text = entry?.warning
+        ? "Answers with a warning until a developer decides on prompt training"
+        : entry
+          ? "Answers requests"
+          : skip
+            ? SKIP_REASON_TEXT[skip.reason]
+            : "Not in this chain";
       return { label: PURPOSE_LABEL[chain.purpose], text };
     });
+    // Paid use per provider: a developer's answer, or the environment's when none is saved.
+    const savedPaid = config.providers?.[adapter.id]?.paidUse;
+    if (adapter.paid(env)) {
+      purposes.push({
+        label: "Paid use",
+        text: savedPaid === undefined ? `${paidAllowed(env) ? "Allowed" : "Not allowed"} by the environment` : `${savedPaid ? "Allowed" : "Not allowed"} by a developer`,
+      });
+    }
     // Switching this off would leave a purpose with no provider.
     const lastFor = chains
       .filter((chain) => chain.entries.some((each) => each.group === adapter.id) && chain.entries.every((each) => each.group === adapter.id))

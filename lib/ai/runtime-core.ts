@@ -1,6 +1,6 @@
-import { aiConfigSchema, type AiConfig, type ChainEntry, type ChainSkip, type SavedSwitches } from "@sahan-sac/ai-core/config";
+import { aiConfigSchema, chatTrainingGate, type AiConfig, type ChainEntry, type ChainSkip, type SavedSwitches } from "@sahan-sac/ai-core/config";
 import { imageConfigFromEnv, type ImageConfig } from "@sahan-sac/ai-core/image";
-import { realProviders, resolvedProviders } from "@sahan-sac/ai-core/adapters";
+import { BUILTIN_ADAPTERS, chainCandidates, realProviders, resolvedProviders } from "@sahan-sac/ai-core/adapters";
 import type { AiProvider } from "@sahan-sac/ai-core/providers";
 import type { AiEnv } from "@sahan-sac/ai-core/env";
 import type { TextPurpose } from "@sahan-sac/ai-core/models";
@@ -42,8 +42,8 @@ export function parseSaved(version: number, value: unknown): SavedConfig | null 
 export function chooseRuntime(input: { purpose: TextPurpose; env: AiEnv; read: SavedRead; lastKnown: SavedConfig | null; fetch?: typeof fetch; savedCredentialIds?: ReadonlySet<string> }): AiRuntime {
   const { purpose, env, read, fetch, savedCredentialIds } = input;
   if (read.kind === "empty") {
-    const providers = realProviders(env, purpose, fetch);
-    return { source: "environment", version: null, providers, entries: describe(providers), skipped: [], image: imageConfigFromEnv(env), switches: {} };
+    const gated = gateChat(purpose, env, realProviders(env, purpose, fetch), input.savedCredentialIds);
+    return { source: "environment", version: null, providers: gated.providers, entries: describe(gated.providers, gated.warned), skipped: gated.skipped, image: imageConfigFromEnv(env), switches: {} };
   }
   const saved = read.kind === "saved" ? read.saved : input.lastKnown;
   if (saved) {
@@ -59,10 +59,41 @@ export function chooseRuntime(input: { purpose: TextPurpose; env: AiEnv; read: S
     };
   }
   const free: AiEnv = { ...env, AI_ALLOW_PAID: false };
-  const providers = realProviders(free, purpose, fetch);
-  return { source: "free_only", version: null, providers, entries: describe(providers), skipped: [], image: imageConfigFromEnv(free), switches: {} };
+  const gated = gateChat(purpose, free, realProviders(free, purpose, fetch), input.savedCredentialIds);
+  return { source: "free_only", version: null, providers: gated.providers, entries: describe(gated.providers, gated.warned), skipped: gated.skipped, image: imageConfigFromEnv(free), switches: {} };
 }
 
-function describe(providers: readonly AiProvider[]): ChainEntry[] {
-  return providers.map((provider) => ({ name: provider.name, group: provider.group ?? provider.name, model: provider.model ?? null }));
+// Without a saved configuration, chat still applies the training rule (privacy, ticket #139): the same gate
+// as the resolver (chatTrainingGate), with no saved decisions. Order and models are not changed; a blocked
+// provider is dropped and listed as skipped, a warned one keeps running. Other purposes pass through.
+function gateChat(
+  purpose: TextPurpose,
+  env: AiEnv,
+  providers: AiProvider[],
+  savedCredentialIds: ReadonlySet<string> | undefined,
+): { providers: AiProvider[]; skipped: ChainSkip[]; warned: Set<string> } {
+  const warned = new Set<string>();
+  if (purpose !== "chat") return { providers, skipped: [], warned };
+  const candidates = new Map(chainCandidates(env, purpose, BUILTIN_ADAPTERS, savedCredentialIds).map((candidate) => [candidate.id, candidate]));
+  const kept: AiProvider[] = [];
+  const skipped: ChainSkip[] = [];
+  for (const provider of providers) {
+    const id = provider.group ?? provider.name;
+    const candidate = candidates.get(id);
+    const gate = candidate ? chatTrainingGate(candidate, {}) : "blocked";
+    if (gate === "blocked") {
+      skipped.push({ provider: id, model: provider.model ?? null, reason: "trains_on_prompts" });
+      continue;
+    }
+    if (gate === "warning") warned.add(id);
+    kept.push(provider);
+  }
+  return { providers: kept, skipped, warned };
+}
+
+function describe(providers: readonly AiProvider[], warned: ReadonlySet<string>): ChainEntry[] {
+  return providers.map((provider) => {
+    const group = provider.group ?? provider.name;
+    return { name: provider.name, group, model: provider.model ?? null, ...(warned.has(group) ? { warning: "training_unreviewed" as const } : {}) };
+  });
 }
