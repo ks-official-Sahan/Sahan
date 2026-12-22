@@ -39,9 +39,13 @@ test.describe("super admin", () => {
     const secret = process.env.E2E_TOTP_SECRET;
     test.skip(!secret, "needs the run's authenticator secret");
     await page.goto("/admin/ai");
-    await page.getByRole("button", { name: "Unlock with a check" }).click();
-    // The next 30 s window: the sign-in at setup may already have used this one.
-    await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
+    // The window may already be open from an earlier check in this session.
+    const unlock = page.getByRole("button", { name: "Unlock with a check" });
+    if (await unlock.isVisible()) {
+      await unlock.click();
+      // The next 30 s window: the sign-in at setup may already have used this one.
+      await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
+    }
     await expect(page.getByRole("timer")).toBeVisible();
     // Same window: a one-time code works once, so one test covers unlocking and switching.
     await page.goto("/admin/ai/providers");
@@ -49,7 +53,6 @@ test.describe("super admin", () => {
     await page.getByText(/^Not configured \(/).click();
     const toggle = page.getByRole("switch", { name: "Groq", exact: true });
     await expect(toggle).toBeChecked();
-    page.once("dialog", (dialog) => void dialog.accept());
     await toggle.click();
     await expect(toggle).not.toBeChecked();
     await page.reload();
