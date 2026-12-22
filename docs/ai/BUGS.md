@@ -17,6 +17,7 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | 7a258a2 | cron tests | `lib/cron/monitors-route.test.ts` failed in CI: its route loads the auth kit, which needs `AUTH_SECRET`, and CI sets none. Local runs set it, which hid the failure | The test sets its own value before it loads the route | yes |
 | 2026-12-22 | 2e20604 | admin AI chains | A chain save refused as out of date (another AI setting was saved meanwhile) refreshed the page and dropped the unsaved edits | The editor starts again only when the saved chains change; `e2e/ai-chains.spec.ts` covers it | not checked |
 | 2026-12-22 | e630dd7 | AI runtime | The free-only fallback, used when the saved AI setup cannot be read, could run a paid OpenRouter model | The fallback also turns `OPENROUTER_ALLOW_PAID_MODELS` off (`lib/ai/runtime-core.ts`) | not checked |
 | 2026-12-22 | `feat/ai-core-1` | admin sign-in, reset, unlock | Turnstile wider than the card on phones, empty gap above the button, side gutters lost to the safe-area rule, `ease-[var(--ease-out)]` dropped as ambiguous | Quiet Turnstile, compact size, `:where(.admin-root)`, `ease-out-strong` | `lib/admin/unlock-form.test.ts` (widget only) |
