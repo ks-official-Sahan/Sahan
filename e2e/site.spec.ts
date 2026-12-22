@@ -236,6 +236,8 @@ test.describe("mobile viewport", () => {
     // Push, don't cover: the page becomes a clipped, rounded card of the viewport it showed.
     await expect(page.locator("html")).toHaveAttribute("data-nav-clip", "");
     await expect(page.locator(".site-page")).toHaveCSS("clip-path", /inset\(/);
+    // The rows slide in from the right: measure once they have arrived.
+    await expect.poll(() => drawer.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a instanceof CSSTransition).length)).toBe(0);
     // Every control sits inside the viewport, the theme switch and close button at the top.
     const viewport = page.viewportSize()!;
     for (const control of [

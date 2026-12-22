@@ -39,8 +39,10 @@ test.describe("admin pages with Mantine-backed pickers", () => {
 });
 
 // Regression 8de5b1e: the footer and theme controls lacked accessible names and roles, failing WCAG (axe-core clean pass).
-test("public site exposes a named footer navigation and a named theme radiogroup", async ({ page }) => {
+test("public site exposes named footer navigations and a named theme radiogroup", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("navigation", { name: "Footer" })).toBeAttached();
+  for (const name of ["Site", "Elsewhere", "Legal"]) {
+    await expect(page.locator("footer").getByRole("navigation", { name, exact: true })).toBeAttached();
+  }
   await expect(page.getByRole("radiogroup", { name: "Theme" }).first()).toBeAttached({ timeout: 15_000 });
 });

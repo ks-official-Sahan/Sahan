@@ -225,6 +225,30 @@ test("generateSeoSuggestion fails on an invalid response", async () => {
   assert.equal(result.ok, false);
 });
 
+// ─── escaped keys ─────────────────────────────────────────────────────────
+
+// Shaped like a Groq key, with "_" written as a JSON escape so the raw reply does not match.
+const HIDDEN_KEY = ["gsk", "a1B2c3D4e5a1B2c3D4e5a1B2"].join("\\u005f");
+
+test("generateBlogPost discards a post whose decoded fields hold a key", async () => {
+  const text = JSON.stringify({ ...VALID_POST, tags: ["KEY"] }).replace("KEY", HIDDEN_KEY);
+  const result = await generateBlogPost(INPUT, { providers: [fakeProvider("fake", { ok: true, text })] });
+  assert.match(result.ok ? "" : result.error, /looked unsafe/);
+});
+
+test("generateBlogPost discards a repaired post whose decoded fields hold a key", async () => {
+  const replies = [JSON.stringify(VALID_POST), JSON.stringify({ ...VALID_POST, excerpt: "The key is KEY here." }).replace("KEY", HIDDEN_KEY)];
+  const provider: AiProvider = { name: "fake", generate: async () => ({ ok: true, text: replies.shift()! }) };
+  const result = await generateBlogPost(INPUT, { providers: [provider] });
+  assert.match(result.ok ? "" : result.error, /looked unsafe/);
+});
+
+test("generateSeoSuggestion discards a suggestion whose decoded fields hold a key", async () => {
+  const text = JSON.stringify({ seoTitle: "A great title", seoDescription: "The key is KEY here.", excerpt: "A great excerpt." }).replace("KEY", HIDDEN_KEY);
+  const result = await generateSeoSuggestion({ title: "T", contentText: "C" }, { providers: [fakeProvider("fake", { ok: true, text })] });
+  assert.match(result.ok ? "" : result.error, /looked unsafe/);
+});
+
 // ─── validateStructure ────────────────────────────────────────────────────
 
 /** n distinct, deterministic words — for hitting an exact word-count target without hand-writing prose. */

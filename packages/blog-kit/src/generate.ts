@@ -350,6 +350,12 @@ export function validateStructure(bodyMarkdown: string, length: BlogGenerationIn
   return issues;
 }
 
+/** looksLikeLeak over every decoded string: JSON escapes can hide a key from a check of the raw reply. */
+function hasLeak(value: unknown): boolean {
+  if (typeof value === "string") return looksLikeLeak(value);
+  return typeof value === "object" && value !== null && Object.values(value).some(hasLeak);
+}
+
 /** What a cancelled generation resolves to; nobody is usually left to read it. */
 const CANCELLED: AiHelperFailure = { ok: false, error: "Generation was cancelled." };
 
@@ -421,11 +427,11 @@ export async function generateBlogPost(
   if (!firstText) {
     return { ok: false, error: `No AI provider returned a complete post${summarize(first.attempts)}.` };
   }
-  if (looksLikeLeak(firstText)) {
+  const firstParsed = parseBlogGeneration(firstText);
+  if (looksLikeLeak(firstText) || (firstParsed.ok && hasLeak(firstParsed.data))) {
     return { ok: false, error: "The AI response looked unsafe and was discarded. Try a different brief." };
   }
 
-  const firstParsed = parseBlogGeneration(firstText);
   let issue: string;
   if (firstParsed.ok) {
     const structureIssues = validateStructure(firstParsed.data.bodyMarkdown, input.length);
@@ -464,11 +470,10 @@ export async function generateBlogPost(
     if (firstParsed.ok) return { ok: true, post: firstParsed.data, provider: first.provider ?? "unknown" };
     return { ok: false, error: `The AI could not produce a valid post after one repair attempt (${repair.rejected?.reason ?? issue})${summarize(repair.attempts)}.` };
   }
-  if (looksLikeLeak(repair.text)) {
+  const repairedParsed = parseBlogGeneration(repair.text);
+  if (looksLikeLeak(repair.text) || (repairedParsed.ok && hasLeak(repairedParsed.data))) {
     return { ok: false, error: "The AI response looked unsafe and was discarded. Try a different brief." };
   }
-
-  const repairedParsed = parseBlogGeneration(repair.text);
   if (!repairedParsed.ok) {
     return { ok: false, error: `The AI could not produce a valid post after one repair attempt (${repairedParsed.error}).` };
   }
@@ -494,10 +499,10 @@ export async function generateSeoSuggestion(
   if (!result.ok || !result.text) {
     return { ok: false, error: "No AI provider is configured or reachable right now." };
   }
-  if (looksLikeLeak(result.text)) {
+  const parsed = parseJsonWith(result.text, seoSuggestionSchema);
+  if (looksLikeLeak(result.text) || (parsed.ok && hasLeak(parsed.data))) {
     return { ok: false, error: "The AI response looked unsafe and was discarded." };
   }
-  const parsed = parseJsonWith(result.text, seoSuggestionSchema);
   if (!parsed.ok) return { ok: false, error: parsed.error };
   return { ok: true, seo: parsed.data, provider: result.provider ?? "unknown" };
 }

@@ -54,6 +54,41 @@ export interface ModelPrompt {
 }
 
 /**
+ * Keys recognizable by their prefix. Placeholders such as
+ * "gsk_your_groq_api_key_here" in a blog post pass (see isPlaceholder).
+ * shortcut: keys with no prefix (Mistral, Cloudflare) cannot be told from other
+ * text, so keep secrets out of prompts rather than relying on this list.
+ */
+const SECRET_SHAPES: readonly RegExp[] = [
+  // OpenAI, Anthropic, OpenRouter
+  /\bsk-[a-z0-9]{10,}\b/gi,
+  /\bsk-(?:proj|svcacct|admin|or-v1|ant-[a-z0-9]+)-[a-z0-9_-]{20,}/gi,
+  // Google
+  /\bAIza[a-z0-9_-]{10,}/gi,
+  // Groq, NVIDIA, xAI, Perplexity, Brevo
+  /\b(?:gsk_|nvapi-|xai-|pplx-|xkeysib-)[a-z0-9_-]{20,}/gi,
+  // GitHub, npm, Resend
+  /\bgh[pousr]_[a-z0-9]{10,}/gi,
+  /\bgithub_pat_[a-z0-9_]{20,}/gi,
+  /\bnpm_[a-z0-9]{30,}/gi,
+  /\bre_[a-z0-9]{6,}_[a-z0-9]{16,}/gi,
+  // Stripe, AWS, PEM private keys (with key material, not the header alone)
+  /\b[rs]k_live_[a-z0-9]{10,}/gi,
+  /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g,
+  // Allows header lines (Proc-Type, DEK-Info) and wrapped or escaped line breaks.
+  // Only key characters count towards the 40, never the breaks between them.
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:\s|\\[rn])*(?:[a-z-]+:[^\r\n\\]*(?:[\r\n]|\\[rn])(?:\s|\\[rn])*)*(?:[a-z0-9+/=](?:(?:[\r\n]|\\[rn])[ \t]*)*){40,}/gi,
+];
+
+const KEY_PREFIX = /^(?:sk-(?:proj|svcacct|admin|or-v1|ant-api\d+|ant)-|[a-z]+[-_])/i;
+
+/** A key-shaped example: spells out "your" or "example" and, unlike a real key, has no digit after its prefix. */
+function isPlaceholder(match: string): boolean {
+  const body = match.replace(KEY_PREFIX, "");
+  return !/\d/.test(body) && /(?:^|[-_])(?:your|example|placeholder)(?:[-_]|$)/i.test(body);
+}
+
+/**
  * A conservative output check: refuses a model reply that looks like it is
  * echoing back these very instructions or a secret-shaped token, rather than
  * writing about the topic. Defense in depth only — the system prompt above
@@ -62,7 +97,5 @@ export interface ModelPrompt {
 export function looksLikeLeak(text: string): boolean {
   const lowered = text.toLowerCase();
   if (lowered.includes(DATA_START.toLowerCase()) || lowered.includes(DATA_END.toLowerCase())) return true;
-  // Common secret-shaped prefixes: sk-, ghp_, AIza, long base64/hex runs after "key"/"secret"/"token".
-  if (/\b(sk-[a-z0-9]{10,}|ghp_[a-z0-9]{10,}|AIza[a-z0-9_-]{10,})\b/i.test(text)) return true;
-  return false;
+  return SECRET_SHAPES.some((shape) => [...text.matchAll(shape)].some(([match]) => !isPlaceholder(match)));
 }

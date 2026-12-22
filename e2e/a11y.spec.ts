@@ -102,11 +102,12 @@ async function load(page: Page, path: string): Promise<void> {
   else await page.goto(path);
 }
 
-// Console errors and uncaught exceptions. Favicon noise is the only exempt message.
+// Console errors and uncaught exceptions. Exempt: favicon noise, and what Cloudflare Turnstile's
+// own script logs on pages with its widget.
 function collectErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on("console", (message) => {
-    if (message.type() === "error" && !/favicon/i.test(message.text())) errors.push(message.text());
+    if (message.type() === "error" && !/favicon/i.test(message.text()) && !message.location().url.startsWith("https://challenges.cloudflare.com/")) errors.push(message.text());
   });
   page.on("pageerror", (error) => {
     if (!/favicon/i.test(error.message)) errors.push(error.message);
@@ -171,10 +172,15 @@ async function settle(page: Page): Promise<void> {
       page.evaluate(() => {
         const running = document.getAnimations().filter((a) => a.playState === "running");
         for (const animation of running) {
+          // Scroll-driven: finish() does not last, a later layout change puts it back mid-fade.
+          if (animation.timeline !== document.timeline) {
+            animation.cancel();
+            continue;
+          }
           try {
             animation.finish();
           } catch {
-            animation.cancel(); // infinite or scroll-driven: finish() throws
+            animation.cancel(); // infinite: finish() throws
           }
         }
         // Motion's staggered admin reveals start after a delay, so a fade may not exist yet as an
