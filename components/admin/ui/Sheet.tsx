@@ -56,8 +56,8 @@ export default function Sheet({
         if (event.target === event.currentTarget) event.currentTarget.close();
       }}
       className={cn(
-        "m-0 mt-auto max-h-[88dvh] w-full max-w-none overflow-hidden rounded-t-3xl border border-border bg-card p-0 text-foreground shadow-[var(--admin-pop)]",
-        "s768:ml-auto s768:mt-0 s768:h-dvh s768:max-h-none s768:w-[28rem] s768:rounded-none s768:rounded-l-3xl s768:border-y-0 s768:border-r-0",
+        "m-0 mt-auto max-h-[88dvh] w-full max-w-none overflow-hidden rounded-t-3xl border border-border bg-card p-0 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-foreground shadow-[var(--admin-pop)]",
+        "s768:ml-auto s768:mt-0 s768:h-dvh s768:max-h-none s768:w-[28rem] s768:rounded-none s768:rounded-l-3xl s768:border-y-0 s768:border-r-0 s768:pl-0",
         "admin-sheet open:flex open:flex-col"
       )}
     >
@@ -83,8 +83,8 @@ export default function Sheet({
           <Icon name="x" className="size-5" />
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-6">{children}</div>
-      {footer ? <div className="border-t border-border px-6 py-4">{footer}</div> : null}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6">{children}</div>
+      {footer ? <div className="border-t border-border px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">{footer}</div> : null}
     </dialog>
   );
 }

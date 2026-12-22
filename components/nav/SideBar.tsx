@@ -132,7 +132,7 @@ const SideBar = ({ currentPath, title, opened, close }: SideBarProps) => {
     >
       <div
         ref={columnRef}
-        className="absolute inset-y-0 right-0 flex w-[var(--drawer-w)] flex-col pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-1 pr-4 pt-3"
+        className="absolute inset-y-0 right-0 flex w-[var(--drawer-w)] flex-col pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-1 pr-[max(1rem,env(safe-area-inset-right))] pt-3"
       >
         <div className="drawer-item flex items-center justify-between gap-2" style={{ "--i": 0 } as React.CSSProperties}>
           <ThemeSwitch />
@@ -148,7 +148,7 @@ const SideBar = ({ currentPath, title, opened, close }: SideBarProps) => {
         </div>
 
         {/* Big rows, right-aligned under the thumb and pushed to the bottom; hairlines group them. */}
-        <nav aria-label="Site" className="-mr-1 flex min-h-0 flex-1 flex-col overflow-y-auto pr-1">
+        <nav aria-label="Site" className="-mr-1 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pr-1">
           <ul className="mt-auto flex flex-col pt-6">
             {SiteNavigations.sidebar.map((item, index) => {
               const current = currentPath === item.title.toLowerCase();

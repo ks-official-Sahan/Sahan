@@ -114,6 +114,9 @@ function CodeField({ id, label, numeric, autoFocus }: { id: string; label: strin
         id={id}
         name="code"
         inputMode={numeric ? "numeric" : "text"}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         autoComplete="one-time-code"
         autoFocus={autoFocus}
         required

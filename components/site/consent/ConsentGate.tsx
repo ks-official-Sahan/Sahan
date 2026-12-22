@@ -143,7 +143,7 @@ export default function ConsentGate({ vercel }: { vercel: boolean }) {
           onKeyDown={(event) => {
             if (event.key === "Escape") setOpen(false);
           }}
-          className="consent-banner fixed inset-x-3 bottom-3 z-[2100] rounded-[24px] border border-bBORDERFADE bg-bBG p-5 text-[15px] shadow-[0_12px_32px_-12px_rgb(0_0_0/0.35)] s640:inset-x-auto s640:bottom-6 s640:left-6 s640:max-w-[400px] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.06),0_16px_40px_-12px_rgb(0_0_0/0.8)]"
+          className="consent-banner fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[2100] rounded-[24px] border border-bBORDERFADE bg-bBG p-5 text-[15px] shadow-[0_12px_32px_-12px_rgb(0_0_0/0.35)] s640:inset-x-auto s640:bottom-[max(1.5rem,env(safe-area-inset-bottom))] s640:left-[max(1.5rem,env(safe-area-inset-left))] s640:max-w-[400px] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.06),0_16px_40px_-12px_rgb(0_0_0/0.8)]"
         >
           <h2 id={headingId} className="text-[17px] font-semibold">
             Optional analytics

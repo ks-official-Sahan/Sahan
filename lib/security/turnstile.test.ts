@@ -1,7 +1,7 @@
 import assert from "node:assert";
 import { test } from "node:test";
 
-import { turnstileHostnames, turnstileOutage, verifyTurnstile, TURNSTILE_VERIFY_URL } from "./turnstile";
+import { turnstileHostnames, turnstileOutage, turnstileSecretFor, verifyTurnstile, TURNSTILE_VERIFY_URL } from "./turnstile";
 
 const base = { secret: "s3cret", action: "contact", hostnames: ["example.com"] };
 
@@ -90,4 +90,16 @@ test("an outage is a network failure or a 5xx, never a refusal", () => {
     assert.equal(turnstileOutage({ ok: false, reason }), false, reason);
   }
   assert.equal(turnstileOutage({ ok: true }), false);
+});
+
+test("the test keys pass in dev only; anywhere else their answer is refused", async () => {
+  const secret = turnstileSecretFor("live", true);
+  assert.notEqual(secret, "live");
+  assert.equal(turnstileSecretFor(undefined, true), undefined);
+  assert.equal(turnstileSecretFor("live"), "live");
+  const answer = { success: true, hostname: "example.com" };
+  const check = (testKeys: boolean | undefined, key: string | undefined) => verifyTurnstile({ ...base, secret: key, token: "t", testKeys, fetchImpl: fakeFetch(200, answer) });
+  assert.equal((await check(true, secret)).ok, true);
+  assert.equal((await check(undefined, secret)).ok, false);
+  assert.equal((await check(true, "live")).ok, false);
 });

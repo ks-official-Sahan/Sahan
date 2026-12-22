@@ -64,7 +64,7 @@ function ClientCard({ client, usage, nowMs }: { client: ApiClientView; usage: Cl
   const overlap = overlapUntil(client.previousSecretUntil, nowMs);
   const status = !client.lastUsedAt ? { label: "Never used", className: badgeClass } : total > 0 ? { label: "Active", className: badgeSuccessClass } : { label: "Idle", className: badgeClass };
   return (
-    <li className="group/card relative flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-5 transition-[border-color,transform] duration-150 ease-[var(--ease-out)] hover:border-foreground/25 motion-safe:has-[a:active]:scale-[0.985]">
+    <li className="group/card relative flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-5 transition-[border-color,transform] duration-150 ease-out-strong hover:border-foreground/25 motion-safe:has-[a:active]:scale-[0.985]">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="truncate text-base font-semibold tracking-tight">

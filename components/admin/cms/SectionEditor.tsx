@@ -206,7 +206,7 @@ export default function SectionEditor(props: Props) {
           </p>
         ) : null}
 
-        <div className="sticky bottom-0 -mx-1 space-y-3 border-t border-border bg-background/95 px-1 py-3">
+        <div className="sticky bottom-0 -mx-1 space-y-3 border-t border-border bg-background/95 px-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
           <p role="status" aria-live="polite" className={cn("text-xs", dirty ? "text-foreground" : "text-muted-foreground")}>
             {statusText}
           </p>

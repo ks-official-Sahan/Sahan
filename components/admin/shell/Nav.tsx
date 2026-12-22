@@ -108,7 +108,7 @@ export default function Nav({
                 <span className="flex-1">{section.label}</span>
                 {folded ? <span className="tabular-nums text-muted-foreground">{section.items.length}</span> : null}
                 {holdsCurrent ? null : (
-                  <svg viewBox="0 0 16 16" aria-hidden="true" className={cn("size-3.5 transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none", folded && "-rotate-90")}>
+                  <svg viewBox="0 0 16 16" aria-hidden="true" className={cn("size-3.5 transition-transform duration-200 ease-out-strong motion-reduce:transition-none", folded && "-rotate-90")}>
                     <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 )}
@@ -124,7 +124,7 @@ export default function Nav({
             {/* Accordion: grows and makes room (grid rows 0fr to 1fr), no measured heights. */}
             <div
               className={cn(
-                "grid transition-[grid-template-rows,opacity] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none",
+                "grid transition-[grid-template-rows,opacity] duration-200 ease-out-strong motion-reduce:transition-none",
                 folded ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"
               )}
               inert={folded}
@@ -184,7 +184,7 @@ export default function Nav({
                               !active && "hover:bg-background hover:text-foreground"
                             )}
                           >
-                            <svg viewBox="0 0 16 16" aria-hidden="true" className={cn("size-3.5 transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none", !subOpen && "-rotate-90")}>
+                            <svg viewBox="0 0 16 16" aria-hidden="true" className={cn("size-3.5 transition-transform duration-200 ease-out-strong motion-reduce:transition-none", !subOpen && "-rotate-90")}>
                               <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
                             </svg>
                           </button>
@@ -193,7 +193,7 @@ export default function Nav({
                       {children ? (
                         <div
                           className={cn(
-                            "grid transition-[grid-template-rows,opacity] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none",
+                            "grid transition-[grid-template-rows,opacity] duration-200 ease-out-strong motion-reduce:transition-none",
                             subOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
                           )}
                           inert={!subOpen}

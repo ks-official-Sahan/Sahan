@@ -15,6 +15,8 @@ Summary = PR branch name (text after the last `/`), not a reviewed description. 
 
 | Date | Merge hash | PR | Summary (branch) |
 | --- | --- | --- | --- |
+| 2026-12-22 | `feat/ai-core-1` | fix(auth): Turnstile only shows when a tap is needed and fits phone cards; sign-in gutters; named easing class |
+| 2026-12-22 | `feat/ai-core-1` | fix(mobile): hover only on real pointers, press feedback, 16 px fields on touch, safe areas, status bar colour per theme, keyboard-aware chat |
 | 2026-12-22 | e421667 | fix(ai-core): secret filter knows current key formats; portfolio version 2.0.0 and its rule in AGENTS.md; glossaries for ai-core, chat-kit and blog-kit |
 | 2026-12-22 | (uncommitted) | feat(seo): client websites titled "<Project> website developer" with the builder in the first paragraph; legal name, degree and profile links corrected; contrast of small labels on About and works |
 | 2026-12-21 | (uncommitted) | feat(seo): visible aliases in footer, LinkedIn and npm links, home title with Sahan Sac, Tangalle in description and location, dead .com dropped from sameAs, two more developer pages |
