@@ -85,6 +85,8 @@ test("providers with no documented free check are not checked and send nothing",
   }) as unknown as typeof fetch;
   assert.deepEqual(await checkCredential("voyage", { VOYAGE_API_KEY: "pa-fake" }, never), { status: "not_checked", reason: "not_checked" });
   assert.deepEqual(await checkCredential("perplexity", { PERPLEXITY_API_KEY: "pplx-fake" }, never), { status: "not_checked", reason: "not_checked" });
+  // NVIDIA's model list answers 200 to any key, so a check there would prove nothing.
+  assert.deepEqual(await checkCredential("nvidia", { NVIDIA_API_KEY: "nvapi-fake" }, never), { status: "not_checked", reason: "not_checked" });
 });
 
 test("a set with an address is not checked, so the key never goes to an address from elsewhere", async () => {
