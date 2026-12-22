@@ -408,7 +408,7 @@ The sidebar group **AI** holds:
 | Activity | `/admin/ai/activity` | The request log, and usage analytics: usage against limits, cost, time per request and trends. |
 | History | `/admin/ai/history` | The latest 100 saved versions, who saved them, compare, and restore. |
 | Blog writer | `/admin/ai/blog` | Blog AI on or off, and its guidance. |
-| Chatbot | `/admin/chatbot` | Overview, Conversations, Training, and Settings (the chatbot switch, tone, greeting, daily limit and guidance). |
+| Chatbot | `/admin/chatbot` | Overview, Conversations, Training, and Settings (the chatbot switch, tone, personality, reply length, greeting, suggested questions, the pages that show it, daily limit and guidance). |
 
 Permissions for each action:
 

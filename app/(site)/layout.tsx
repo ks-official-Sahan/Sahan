@@ -44,8 +44,16 @@ export default async function SiteLayout({
       {children}
       <PageViewBeacon />
       {/* The chatbot switch decides (chatWidgetAvailable); the stored enabled flag it replaces is not read here.
-          Only the greeting goes to the browser: the daily limit is not public. */}
-      {(await chatWidgetAvailable()) && <ChatWidgetLoader enabled config={{ greeting: chatbotConfig.greeting }} siteUrl={origin} />}
+          Only what the widget needs goes to the browser: never the personality text or the daily limit. */}
+      {(await chatWidgetAvailable()) && (
+        <ChatWidgetLoader
+          greeting={chatbotConfig.greeting}
+          suggestedQuestions={chatbotConfig.suggestedQuestions}
+          pageQuestions={chatbotConfig.pageQuestions}
+          hiddenPages={chatbotConfig.hiddenPages}
+          siteUrl={origin}
+        />
+      )}
     </SiteShell>
   );
 }

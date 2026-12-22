@@ -84,8 +84,8 @@ async function ChatbotSettingsContent() {
     canConfigure &&
       config && {
         id: "tone",
-        title: "Tone, greeting and daily limit",
-        description: "How the chatbot sounds, what it says first, and how many replies the AI may give in a day.",
+        title: "Personality, questions, pages and daily limit",
+        description: "How the chatbot sounds, what it suggests asking, which pages show it, and how many replies the AI may give in a day.",
         content: <ChatbotConfigForm value={config} />,
       },
     canGuide &&
@@ -112,7 +112,7 @@ async function ChatbotSettingsContent() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Chatbot settings" description="Switch the chatbot on or off, its tone, greeting and daily limit, and its guidance. Every change is audited." />
+      <PageHeader title="Chatbot settings" description="Switch the chatbot on or off, its personality, questions, pages and daily limit, and its guidance. Every change is audited." />
       {!chatAvailable(runtime, settings) ? (
         <p role="status" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
           The chatbot will not answer until a chat provider is set up, even when it is switched on.
