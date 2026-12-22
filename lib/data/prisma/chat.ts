@@ -54,14 +54,6 @@ export function chatTrainingRepo(client: DbClient): ChatTrainingRepo {
         skip: offset,
       });
     },
-    listActive(limit) {
-      return client.chatTrainingEntry.findMany({
-        where: { isActive: true },
-        orderBy: { priority: "desc" },
-        take: limit,
-        select: { question: true, answer: true },
-      });
-    },
     find(id) {
       return client.chatTrainingEntry.findUnique({ where: { id } });
     },

@@ -77,6 +77,8 @@ function fakeMaintenance(data: {
   };
 }
 
+const noSync = async () => {};
+
 describe("blogPublishJob", () => {
   test("publishes scheduled posts whose time has come", async () => {
     const past = new Date(Date.now() - 60_000);
@@ -84,7 +86,7 @@ describe("blogPublishJob", () => {
       { id: "1", status: "SCHEDULED", publishAt: past, publishedAt: null },
       { id: "2", status: "DRAFT", publishAt: past, publishedAt: null },
     ];
-    const result = await blogPublishJob({ maintenance: fakeMaintenance({ posts }) });
+    const result = await blogPublishJob({ maintenance: fakeMaintenance({ posts }) }, noSync);
     assert.equal(result.published, 1);
     assert.equal(posts[0].status, "PUBLISHED");
     assert.equal(posts[1].status, "DRAFT"); // untouched
@@ -93,23 +95,36 @@ describe("blogPublishJob", () => {
   test("leaves posts scheduled for the future alone", async () => {
     const future = new Date(Date.now() + 60_000);
     const posts = [{ id: "1", status: "SCHEDULED", publishAt: future, publishedAt: null }];
-    const result = await blogPublishJob({ maintenance: fakeMaintenance({ posts }) });
+    const result = await blogPublishJob({ maintenance: fakeMaintenance({ posts }) }, noSync);
     assert.equal(result.published, 0);
     assert.equal(posts[0].status, "SCHEDULED");
+  });
+
+  test("updates the Knowledge only when a post was published, and survives its failure", async () => {
+    const posts = [{ id: "1", status: "SCHEDULED", publishAt: new Date(Date.now() - 60_000), publishedAt: null }];
+    let synced = 0;
+    const sync = async () => {
+      synced += 1;
+      throw new Error("database busy");
+    };
+    const client = { maintenance: fakeMaintenance({ posts }) };
+    assert.deepEqual(await blogPublishJob(client, sync), { published: 1 });
+    assert.deepEqual(await blogPublishJob(client, sync), { published: 0 });
+    assert.equal(synced, 1);
   });
 
   test("idempotent: a second run publishes nothing further", async () => {
     const past = new Date(Date.now() - 60_000);
     const client = { maintenance: fakeMaintenance({ posts: [{ id: "1", status: "SCHEDULED", publishAt: past, publishedAt: null }] }) };
-    const first = await blogPublishJob(client);
-    const second = await blogPublishJob(client);
+    const first = await blogPublishJob(client, noSync);
+    const second = await blogPublishJob(client, noSync);
     assert.equal(first.published, 1);
     assert.equal(second.published, 0);
   });
 
   test("db failure is caught and reported, not thrown", async () => {
     const maintenance = { ...fakeMaintenance({}), publishDuePosts: async () => { throw new Error("db down"); } };
-    const result = await blogPublishJob({ maintenance });
+    const result = await blogPublishJob({ maintenance }, noSync);
     assert.equal(result.published, 0);
     assert.ok(result.error);
   });
