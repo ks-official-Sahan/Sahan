@@ -110,6 +110,7 @@ async function ProviderModelsContent({ params }: PageProps) {
           Keys of one Claude organization share its rate limits, so a second key helps only when it belongs to another organization or when one key is revoked or has its own spend limit.
         </p>
       ) : null}
+      {id === "anthropic-2" ? <p className="text-sm text-muted-foreground">This key always uses api.anthropic.com. ANTHROPIC_BASE_URL does not apply to it.</p> : null}
       {claudeEnvRefusal(id, credentialed.env) ? (
         <p role="alert" className="text-sm text-destructive">
           {SUBSCRIPTION_TOKEN_REASON} Not set up until the environment key is replaced.

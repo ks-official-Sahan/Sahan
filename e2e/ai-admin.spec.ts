@@ -239,7 +239,7 @@ test.describe("developer and a refused Claude subscription token", () => {
     const unlock = page.getByRole("button", { name: "Unlock with a check" });
     if (await unlock.isVisible()) {
       await unlock.click();
-      await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
+      await page.getByRole("textbox", { name: "Authenticator code" }).fill(totpAt(secret!, Date.now() + 30_000));
     }
     await expect(page.getByRole("timer")).toBeVisible();
 

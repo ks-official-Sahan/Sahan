@@ -2,6 +2,9 @@
 // A Claude subscription token is not an API key: it is refused on save and when it
 // comes from the environment, and it is never sent.
 
+/** The official Anthropic address. The second key always uses it; the first uses ANTHROPIC_BASE_URL when set. */
+export const CLAUDE_API_URL = "https://api.anthropic.com";
+
 /** Provider id to the environment variable that holds its key. The first key keeps its name. */
 export const CLAUDE_KEY_PROVIDERS: Readonly<Record<string, string>> = { anthropic: "ANTHROPIC_API_KEY", "anthropic-2": "ANTHROPIC_API_KEY_2" };
 

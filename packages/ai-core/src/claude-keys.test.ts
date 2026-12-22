@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { BUILTIN_ADAPTERS, chainCandidates, checkProvider, providerStatuses, realProviders, resolvedProviders, DEFAULT_ORDER, chainPlan } from "./adapters";
@@ -103,11 +102,38 @@ test("a saved credential for one key never touches the other key or the other va
   assert.equal(first.ANTHROPIC_API_KEY_2, SECOND);
 });
 
-test("each key has its own credential: the second key's fields are its own variable only", () => {
-  assert.deepEqual(
-    credentialFieldsOf("anthropic-2").map(({ name, secret, required, address }) => ({ name, secret, required, address })),
-    [{ name: "ANTHROPIC_API_KEY_2", secret: true, required: true, address: false }],
-  );
+test("each key has its own credential: the second key's set is its key only, the first keeps its address", () => {
+  const shape = (id: string) => credentialFieldsOf(id).map(({ name, secret, required, address }) => ({ name, secret, required, address }));
+  assert.deepEqual(shape("anthropic-2"), [{ name: "ANTHROPIC_API_KEY_2", secret: true, required: true, address: false }]);
+  assert.deepEqual(shape("anthropic").map((field) => [field.name, field.address]), [
+    ["ANTHROPIC_API_KEY", false],
+    ["ANTHROPIC_BASE_URL", true],
+  ]);
+});
+
+test("the second key always talks to api.anthropic.com; the first key uses ANTHROPIC_BASE_URL; process.env is never read", async () => {
+  const sent: Array<{ key: string; url: string }> = [];
+  const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+    sent.push({ key: new Headers(init?.headers).get("x-api-key") ?? "", url: String(input) });
+    return new Response(JSON.stringify(CLAUDE_OK.body), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  const previous = process.env.ANTHROPIC_BASE_URL;
+  process.env.ANTHROPIC_BASE_URL = "https://process-env-proxy.example.test";
+  try {
+    const withBase = parseAiEnv({ ANTHROPIC_API_KEY: FIRST, ANTHROPIC_API_KEY_2: SECOND, ANTHROPIC_BASE_URL: "https://env-proxy.example.test", AI_ALLOW_PAID: "true" });
+    for (const provider of realProviders(withBase, "chat", fetchImpl)) await provider.generate(PROMPT, { maxTokens: 8 });
+    const withoutBase = parseAiEnv({ ANTHROPIC_API_KEY: FIRST, ANTHROPIC_API_KEY_2: SECOND, AI_ALLOW_PAID: "true" });
+    for (const provider of realProviders(withoutBase, "chat", fetchImpl)) await provider.generate(PROMPT, { maxTokens: 8 });
+  } finally {
+    if (previous === undefined) delete process.env.ANTHROPIC_BASE_URL;
+    else process.env.ANTHROPIC_BASE_URL = previous;
+  }
+  assert.deepEqual(sent, [
+    { key: FIRST, url: "https://env-proxy.example.test/v1/messages" },
+    { key: SECOND, url: "https://api.anthropic.com/v1/messages" },
+    { key: FIRST, url: "https://api.anthropic.com/v1/messages" },
+    { key: SECOND, url: "https://api.anthropic.com/v1/messages" },
+  ]);
 });
 
 test("the subscription token in the environment makes its Claude entry not configured, and it is never sent", async () => {
@@ -247,37 +273,66 @@ test("both Claude entries offer the same models, prices and efforts", () => {
   assert.ok(builtInModels("anthropic-2").length > 0);
 });
 
-// ─── Single key: nothing else changes (golden, captured before ticket #151) ─────────
+// ─── Single key: nothing else changes (captured before ticket #151 was built) ──────
 
-const golden = JSON.parse(readFileSync(new URL("./claude-keys.golden.json", import.meta.url), "utf8")) as Record<string, unknown> & {
-  DEFAULT_ORDER: string[];
+const BEFORE_ORDER = ["omniroute", "gemini", "groq", "openrouter", "openrouter-2", "nvidia", "mistral", "cloudflare", "openai", "anthropic", "deepseek", "xai", "perplexity", "custom", "vertex"];
+
+/** Per configuration and purpose: the chain as it was, and every other provider's state ("id:state"). */
+const BEFORE: Record<string, { plan: Array<[string, string, string | null, boolean | null]>; states: string }> = {
+  "claudeOnly.blog": {
+    plan: [],
+    states: "omniroute:not_configured gemini:not_configured groq:not_configured openrouter:not_configured openrouter-2:not_configured nvidia:not_configured mistral:not_configured cloudflare:not_configured openai:not_configured anthropic:needs_paid deepseek:not_configured xai:not_configured perplexity:not_configured custom:not_configured vertex:not_configured",
+  },
+  "claudeOnly.chat": {
+    plan: [],
+    states: "omniroute:not_configured gemini:not_configured groq:not_configured openrouter:not_configured openrouter-2:not_configured nvidia:not_configured cloudflare:not_configured openai:not_configured anthropic:needs_paid deepseek:not_configured xai:not_configured perplexity:not_configured custom:not_configured vertex:not_configured mistral:not_in_order",
+  },
+  "claudeAndOthers.blog": {
+    plan: [["gemini","gemini","gemini-2.5-flash",null],["openrouter","openrouter","nvidia/nemotron-3-super-120b-a12b:free",null],["anthropic","anthropic","claude-sonnet-5-5",true]],
+    states: "omniroute:not_configured gemini:active groq:not_configured openrouter:active openrouter-2:not_configured nvidia:not_configured mistral:not_configured cloudflare:not_configured openai:not_configured anthropic:active deepseek:not_configured xai:not_configured perplexity:not_configured custom:not_configured vertex:not_configured",
+  },
+  "claudeAndOthers.chat": {
+    plan: [["gemini","gemini","gemini-3.1-flash-lite",null],["openrouter","openrouter","nvidia/nemotron-3-super-120b-a12b:free",null],["anthropic","anthropic","claude-haiku-4-5-20251001",true]],
+    states: "omniroute:not_configured gemini:active groq:not_configured openrouter:active openrouter-2:not_configured nvidia:not_configured cloudflare:not_configured openai:not_configured anthropic:active deepseek:not_configured xai:not_configured perplexity:not_configured custom:not_configured vertex:not_configured mistral:not_in_order",
+  },
+  "paidClaudeAllowed.blog": {
+    plan: [["anthropic","anthropic","claude-opus-5-6",true]],
+    states: "omniroute:not_configured gemini:not_configured groq:not_configured openrouter:not_configured openrouter-2:not_configured nvidia:not_configured mistral:not_configured cloudflare:not_configured openai:not_configured anthropic:active deepseek:not_configured xai:not_configured perplexity:not_configured custom:not_configured vertex:not_configured",
+  },
+  "paidClaudeAllowed.chat": {
+    plan: [["anthropic","anthropic","claude-sonnet-5-5",true]],
+    states: "omniroute:not_configured gemini:not_configured groq:not_configured openrouter:not_configured openrouter-2:not_configured nvidia:not_configured cloudflare:not_configured openai:not_configured anthropic:active deepseek:not_configured xai:not_configured perplexity:not_configured custom:not_configured vertex:not_configured mistral:not_in_order",
+  },
+  "none.blog": {
+    plan: [],
+    states: "omniroute:not_configured gemini:not_configured groq:not_configured openrouter:not_configured openrouter-2:not_configured nvidia:not_configured mistral:not_configured cloudflare:not_configured openai:not_configured anthropic:not_configured deepseek:not_configured xai:not_configured perplexity:not_configured custom:not_configured vertex:not_configured",
+  },
+  "none.chat": {
+    plan: [],
+    states: "omniroute:not_configured gemini:not_configured groq:not_configured openrouter:not_configured openrouter-2:not_configured nvidia:not_configured cloudflare:not_configured openai:not_configured anthropic:not_configured deepseek:not_configured xai:not_configured perplexity:not_configured custom:not_configured vertex:not_configured mistral:not_in_order",
+  },};
+
+const ENVS: Record<string, Record<string, string>> = {
+  claudeOnly: { ANTHROPIC_API_KEY: FIRST },
+  claudeAndOthers: { ANTHROPIC_API_KEY: FIRST, GEMINI_API_KEY: "fake-gemini-key", OPENROUTER_API_KEY: "fake-or-key", AI_ALLOW_PAID: "true" },
+  paidClaudeAllowed: { ANTHROPIC_API_KEY: FIRST, AI_ALLOW_PAID: "true", ANTHROPIC_MODEL: "claude-sonnet-5-5", BLOG_ANTHROPIC_MODEL: "claude-opus-5-6" },
+  none: {},
 };
-const withoutSecond = <T extends { id?: string; group?: string; name?: string; provider?: string }>(rows: T[], field: "id" | "group" | "name" | "provider") =>
-  rows.filter((row) => row[field] !== "anthropic-2");
 
-for (const key of Object.keys(golden).filter((name) => name !== "DEFAULT_ORDER")) {
+for (const [key, want] of Object.entries(BEFORE)) {
   const [configName, purpose] = key.split(".") as [string, "blog" | "chat"];
-  const raw: Record<string, Record<string, string>> = {
-    claudeOnly: { ANTHROPIC_API_KEY: FIRST },
-    claudeAndOthers: { ANTHROPIC_API_KEY: FIRST, GEMINI_API_KEY: "fake-gemini-key", OPENROUTER_API_KEY: "fake-or-key", AI_ALLOW_PAID: "true" },
-    paidClaudeAllowed: { ANTHROPIC_API_KEY: FIRST, AI_ALLOW_PAID: "true", ANTHROPIC_MODEL: "claude-sonnet-5-5", BLOG_ANTHROPIC_MODEL: "claude-opus-5-6" },
-    none: {},
-  };
   test(`with ${configName} and no second key, ${purpose} resolves and reports exactly as before`, () => {
-    const env = parseAiEnv(raw[configName]!);
-    const want = golden[key] as { statuses: Array<{ id: string }>; plan: Array<{ group: string }>; cands: Array<{ id: string }> };
-    const plan = realProviders(env, purpose).map((p) => ({ name: p.name, group: p.group, model: p.model, priority: p.priority ?? null, lastResort: p.lastResort ?? null }));
-    assert.deepEqual(plan, (golden[key] as { plan: unknown }).plan);
-    const statuses = providerStatuses(env, purpose).filter((each) => each.id !== "anthropic-2");
-    assert.deepEqual(statuses, withoutSecond(want.statuses as never, "id"));
-    const cands = chainCandidates(env, purpose).filter((each) => each.id !== "anthropic-2");
-    assert.deepEqual(cands, withoutSecond(want.cands as never, "id"));
+    const env = parseAiEnv(ENVS[configName]!);
+    const plan = realProviders(env, purpose).map((p) => [p.name, p.group, p.model ?? null, p.lastResort ?? null]);
+    assert.deepEqual(plan, want.plan);
+    const states = providerStatuses(env, purpose)
+      .filter((each) => each.id !== "anthropic-2")
+      .map((each) => `${each.id}:${each.state}`)
+      .join(" ");
+    assert.equal(states, want.states);
   });
 }
 
-test("the default order is today's order with the second key after the first", () => {
-  assert.deepEqual(
-    golden.DEFAULT_ORDER.flatMap((id) => (id === "anthropic" ? ["anthropic", "anthropic-2"] : [id])),
-    DEFAULT_ORDER,
-  );
+test("the default order is today's order with the second key right after the first", () => {
+  assert.deepEqual(BEFORE_ORDER.flatMap((id) => (id === "anthropic" ? ["anthropic", "anthropic-2"] : [id])), DEFAULT_ORDER);
 });

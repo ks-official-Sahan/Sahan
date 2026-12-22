@@ -69,3 +69,26 @@ test("a set sealed with the previous key still opens while it is configured, and
   assert.equal(withPrevious.env.ANTHROPIC_API_KEY, "saved-old-1234");
   assert.deepEqual(withPrevious.unreadable, []);
 });
+
+// Ticket #151: the two Claude keys never share a credential set. Each saved set replaces only its own fields.
+test("a saved second-key set changes neither the first key nor its address", async () => {
+  const env = { ANTHROPIC_API_KEY: "env-key", ANTHROPIC_BASE_URL: "https://env.example.com", ANTHROPIC_API_KEY_2: "env-second" } as Record<string, string | undefined>;
+  const rows = [{ providerId: "anthropic-2", sealed: sealSecretSet(KEY, "anthropic-2", { ANTHROPIC_API_KEY_2: "saved-second-1234" }) }];
+  const result = await applySavedCredentials(env as never, { secret: KEY, rows, addressCheck: async () => undefined });
+  assert.equal(result.env.ANTHROPIC_API_KEY, "env-key");
+  assert.equal(result.env.ANTHROPIC_BASE_URL, "https://env.example.com");
+  assert.equal(result.env.ANTHROPIC_API_KEY_2, "saved-second-1234");
+  assert.deepEqual([...result.savedOrigins], []);
+});
+
+test("a saved first-key set (with its address) leaves the second key's value alone, and both saved sets combine", async () => {
+  const env = { ANTHROPIC_API_KEY: "env-key", ANTHROPIC_BASE_URL: "https://env.example.com", ANTHROPIC_API_KEY_2: "env-second" } as Record<string, string | undefined>;
+  const first = { providerId: "anthropic", sealed: sealSecretSet(KEY, "anthropic", { ANTHROPIC_API_KEY: "saved-first-1234", ANTHROPIC_BASE_URL: "https://gw.example.com" }) };
+  const second = { providerId: "anthropic-2", sealed: sealSecretSet(KEY, "anthropic-2", { ANTHROPIC_API_KEY_2: "saved-second-1234" }) };
+  const onlyFirst = await applySavedCredentials(env as never, { secret: KEY, rows: [first], addressCheck: async () => undefined });
+  assert.equal(onlyFirst.env.ANTHROPIC_API_KEY_2, "env-second");
+  const both = await applySavedCredentials(env as never, { secret: KEY, rows: [first, second], addressCheck: async () => undefined });
+  assert.equal(both.env.ANTHROPIC_API_KEY, "saved-first-1234");
+  assert.equal(both.env.ANTHROPIC_BASE_URL, "https://gw.example.com");
+  assert.equal(both.env.ANTHROPIC_API_KEY_2, "saved-second-1234");
+});

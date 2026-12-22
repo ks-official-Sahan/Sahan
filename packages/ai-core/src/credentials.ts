@@ -29,6 +29,7 @@ export const CREDENTIAL_SPECS: Readonly<Record<string, readonly CredentialField[
   gemini: [key("GEMINI_API_KEY", "API key")],
   openrouter: [key("OPENROUTER_API_KEY", "API key")],
   "openrouter-2": [key("OPENROUTER_API_KEY_2", "API key")],
+  // The second key has no address: it always talks to api.anthropic.com (claude-keys.ts).
   "anthropic-2": [key("ANTHROPIC_API_KEY_2", "API key")],
   nvidia: [key("NVIDIA_API_KEY", "API key")],
   omniroute: [key("OMNIROUTE_API_KEY", "Gateway key"), address("OMNIROUTE_BASE_URL", "Gateway address", true)],
