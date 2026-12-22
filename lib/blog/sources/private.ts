@@ -17,7 +17,7 @@ export const realPrivateSourceDeps = (): PrivateSourceDeps => ({
     auditMany(
       uses.map(({ kind, id }) => ({
         action: "blog.privateSource.use",
-        actor: { id: actor.id, role: actor.role },
+        actor: { id: actor.id, email: actor.email, role: actor.role },
         entityType: kind,
         entityId: id,
         ...(sessionId ? { meta: { writingSessionId: sessionId } } : {}),

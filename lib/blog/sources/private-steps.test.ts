@@ -8,8 +8,8 @@ import { listSources, loadSourcesText, previewSources, type SourceActor } from "
 import { findSourceMentions, NO_PRIVATE_PROVIDER, PRIVATE_NEEDS_DEVELOPER, privateProviders, runStepWithSources, visibleSourceRefs, type PrivateSourceDeps } from "./private-steps";
 import { sourcesConfirmationSchema } from "./schema";
 
-const developer: SourceActor = { id: "dev", role: "DEVELOPER" };
-const superAdmin: SourceActor = { id: "boss", role: "SUPER_ADMIN" };
+const developer: SourceActor = { id: "dev", email: "dev@example.com", role: "DEVELOPER" };
+const superAdmin: SourceActor = { id: "boss", email: "boss@example.com", role: "SUPER_ADMIN" };
 const repo: PostSourceRef = { kind: "privateRepository", id: "1" };
 const provider = (name: string, group?: string) => ({ name, ...(group ? { group } : {}) }) as unknown as AiProvider;
 
@@ -61,7 +61,7 @@ async function step(deps: PrivateSourceDeps, over: Partial<Parameters<typeof run
 }
 
 test("no private kind is listed or read for anyone but a developer", async () => {
-  for (const actor of [superAdmin, { id: "boss", role: "DEVELOPER" }]) {
+  for (const actor of [superAdmin, { id: "boss", email: "boss@example.com", role: "DEVELOPER" }]) {
     const { deps, calls } = fakes();
     await listSources(actor, deps, { includePrivate: true });
     const refs = PRIVATE_SOURCE_KINDS.map((kind) => ({ kind, id: "1" }));
