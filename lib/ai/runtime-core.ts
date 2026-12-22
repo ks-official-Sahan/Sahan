@@ -69,7 +69,7 @@ export function chooseRuntime(input: {
       switches: saved.config.switches ?? {},
     };
   }
-  const free: AiEnv = { ...env, AI_ALLOW_PAID: false };
+  const free: AiEnv = { ...env, AI_ALLOW_PAID: false, OPENROUTER_ALLOW_PAID_MODELS: false };
   const gated = gateChat(purpose, free, realProviders(free, purpose, fetch), input.savedCredentialIds);
   return { source: "free_only", version: null, providers: gated.providers, entries: describe(gated.providers, gated.warned), skipped: gated.skipped, image: imageConfigFromEnv(free), switches: {} };
 }
