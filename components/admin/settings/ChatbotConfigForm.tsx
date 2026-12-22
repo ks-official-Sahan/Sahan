@@ -6,21 +6,10 @@ import { updateChatbotConfigAction } from "@/lib/actions/settings";
 import type { ChatbotConfig } from "@/lib/settings/schema";
 import { cn } from "@/lib/utils";
 
-/** `canToggle`: switching the bot needs manageChatbotTraining; the action ignores the box without it. */
-export default function ChatbotConfigForm({ value, canToggle }: { value: ChatbotConfig; canToggle: boolean }) {
+// Tone and greeting (manageChatbot). The on/off switch is on the same page, in its own form.
+export default function ChatbotConfigForm({ value }: { value: ChatbotConfig }) {
   return (
     <ActionForm action={updateChatbotConfigAction} className="space-y-4">
-      <label className="flex items-center gap-2 text-sm font-medium">
-        <input
-          type="checkbox"
-          name="enabled"
-          defaultChecked={value.enabled}
-          disabled={!canToggle}
-          className="size-4 rounded border-input"
-        />
-        Chatbot answers messages
-      </label>
-
       <div>
         <label htmlFor="tone" className="text-sm font-medium">
           Tone

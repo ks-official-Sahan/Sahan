@@ -10,6 +10,8 @@ import { signInLinkRenewJob } from "@/lib/cron/sign-in-links";
 import { auditSafe } from "@/lib/admin/audit";
 import { hasPermission } from "@/lib/auth/dal";
 import { SUPER_ROLE, type Permission } from "@/lib/auth/permissions";
+import { invalidate } from "@/lib/cache/invalidate";
+import { forAiAvailability } from "@/lib/cache/plan";
 import { isIpAllowed, isValidAllowlistEntry } from "@/lib/security/allowlist";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import {
@@ -31,6 +33,9 @@ import { clearAllCaches, getSetting, updateSetting } from "@/lib/settings/servic
 // caches in one place. Design: docs/plan/admin-cms-adr.md, Step 16.
 
 const ADMIN_SETTINGS_PATH = "/admin/settings";
+// Guidance and the chatbot settings moved off Settings (#146); their stored keys did not change.
+const BLOG_WRITER_PATH = "/admin/ai/blog";
+const CHATBOT_SETTINGS_PATH = "/admin/chatbot/settings";
 
 function checkbox(formData: FormData, name: string): boolean {
   return formData.get(name) === "on" || formData.get(name) === "true";
@@ -47,11 +52,10 @@ export async function updateFeaturesAction(_previous: ActionState, formData: For
   const authz = await authorizeAction("manageSettings");
   if (!authz.ok) return fail(authz.error);
 
-  // Switching the bot on or off is part of training it (manageChatbotTraining):
-  // without it, the stored switch is carried forward whatever the form says.
-  const current = hasPermission(authz.user, "manageChatbotTraining") ? null : await getSetting("features");
+  // The chatbot switch moved to Chatbot settings (#146): the stored flag is carried forward unchanged.
+  const current = await getSetting("features");
   const parsed = featuresSchema.safeParse({
-    chatbotEnabled: current ? current.chatbotEnabled : checkbox(formData, "chatbotEnabled"),
+    chatbotEnabled: current.chatbotEnabled,
     readMoreEnabled: checkbox(formData, "readMoreEnabled"),
   });
   if (!parsed.success) return fail("Could not save feature flags.", fieldErrorsFrom(parsed.error.issues));
@@ -141,11 +145,11 @@ export async function updateChatbotConfigAction(_previous: ActionState, formData
   if (!authz.ok) return fail(authz.error);
 
   // trainingDataVersion is bumped by the chatbot training screen (step 15),
-  // never by this form: carry the stored value forward unchanged. The on/off
-  // switch needs manageChatbotTraining; without it the stored value stays.
+  // never by this form, and `enabled` is the chatbot switch (Chatbot settings):
+  // both are carried forward unchanged here.
   const current = await getSetting("chatbot.config");
   const parsed = chatbotConfigSchema.safeParse({
-    enabled: hasPermission(authz.user, "manageChatbotTraining") ? checkbox(formData, "enabled") : current.enabled,
+    enabled: current.enabled,
     tone: formData.get("tone"),
     greeting: textOrUndefined(formData, "greeting") ?? chatbotConfigSchema.parse({}).greeting,
     trainingDataVersion: current.trainingDataVersion,
@@ -160,7 +164,7 @@ export async function updateChatbotConfigAction(_previous: ActionState, formData
     entityId: "chatbot.config",
     after: parsed.data,
   });
-  revalidatePath(ADMIN_SETTINGS_PATH);
+  revalidatePath(CHATBOT_SETTINGS_PATH);
   return done("Chatbot configuration updated.");
 }
 
@@ -185,22 +189,33 @@ export async function updateEmailRoutingAction(_previous: ActionState, formData:
   return done("Email routing updated.");
 }
 
-export async function updateAiContextAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
+/** Blog, SEO and shared guidance (Blog writer). The chatbot's text is carried forward unchanged. */
+export async function updateBlogGuidanceAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
   const authz = await authorizeAction("manageSettings");
   if (!authz.ok) return fail(authz.error);
 
   const text = (name: string) => String(formData.get(name) ?? "").replace(/\r\n/g, "\n").trim();
-  const parsed = aiContextSchema.safeParse({
-    global: text("global"),
-    blog: text("blog"),
-    seo: text("seo"),
-    chatbot: text("chatbot"),
-  });
-  if (!parsed.success) return fail("Could not save the AI context.", fieldErrorsFrom(parsed.error.issues));
+  const current = await getSetting("ai.context");
+  const parsed = aiContextSchema.safeParse({ ...current, global: text("global"), blog: text("blog"), seo: text("seo") });
+  if (!parsed.success) return fail("Could not save the AI guidance.", fieldErrorsFrom(parsed.error.issues));
 
   await updateSetting("ai.context", parsed.data, authz.user);
-  revalidatePath(ADMIN_SETTINGS_PATH);
-  return done("AI context saved. New AI requests use it now.");
+  revalidatePath(BLOG_WRITER_PATH);
+  return done("AI guidance saved. New AI requests use it now.");
+}
+
+/** The chatbot's guidance (Chatbot settings). Everything else in the stored context is carried forward unchanged. */
+export async function updateChatbotGuidanceAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  const authz = await authorizeAction("manageSettings");
+  if (!authz.ok) return fail(authz.error);
+
+  const current = await getSetting("ai.context");
+  const parsed = aiContextSchema.safeParse({ ...current, chatbot: String(formData.get("chatbot") ?? "").replace(/\r\n/g, "\n").trim() });
+  if (!parsed.success) return fail("Could not save the chatbot guidance.", fieldErrorsFrom(parsed.error.issues));
+
+  await updateSetting("ai.context", parsed.data, authz.user);
+  revalidatePath(CHATBOT_SETTINGS_PATH);
+  return done("AI guidance saved. New AI requests use it now.");
 }
 
 /**
@@ -231,7 +246,11 @@ export async function resetSettingAction(_previous: ActionState, formData: FormD
   const defaultValue = schema.parse({});
 
   await updateSetting(settingKey, defaultValue, authz.user);
+  // The stored chatbot flags decide the public widget until the chatbot switch is saved.
+  if (settingKey === "features" || settingKey === "chatbot.config") await invalidate(forAiAvailability());
   revalidatePath(ADMIN_SETTINGS_PATH);
+  revalidatePath(BLOG_WRITER_PATH);
+  revalidatePath(CHATBOT_SETTINGS_PATH);
   return done("Reset to defaults.");
 }
 

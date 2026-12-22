@@ -8,10 +8,16 @@ import { z } from "zod";
 export const aiConfigSchema = z
   .object({
     providers: z.record(z.string(), z.object({ enabled: z.boolean().optional() }).loose()).optional(),
+    // The chatbot and blog AI switches an admin saves (availability.ts). Absent = never saved.
+    switches: z
+      .object({ chatbot: z.boolean().optional(), blog: z.boolean().optional() })
+      .loose()
+      .optional(),
   })
   .loose();
 
 export type AiConfig = z.infer<typeof aiConfigSchema>;
+export type SavedSwitches = NonNullable<AiConfig["switches"]>;
 
 export type SkipReason = "off" | "not_configured" | "needs_paid_use";
 

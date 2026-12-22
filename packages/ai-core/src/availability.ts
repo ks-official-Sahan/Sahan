@@ -1,4 +1,5 @@
 import { chainPlan } from "./adapters";
+import type { SavedSwitches } from "./config";
 import type { AiEnv } from "./env";
 import { imageConfigFromEnv } from "./image";
 import type { TextPurpose } from "./models";
@@ -17,7 +18,43 @@ export function textAiConfigured(env: AiEnv, purpose?: TextPurpose): boolean {
   return chainPlan(env, "blog").length > 0 || chainPlan(env, "chat").length > 0;
 }
 
-/** The blog AI assistant: ENABLE_BLOG_AI=true (off by default) and a blog text provider. */
+/** The chatbot settings that stay in the database (Settings > Chatbot before #146). */
+export interface ChatbotSettings {
+  featureChatbotEnabled: boolean;
+  chatbotConfigEnabled: boolean;
+}
+
+/**
+ * The chatbot switch. A saved switch decides. Until one is saved, today's
+ * combination decides: ENABLE_CHATBOT and both stored settings. Callers add a
+ * text provider check (textAiConfigured) on top; a switch never implies one.
+ */
+export function chatbotSwitchOn(env: Pick<AiEnv, "ENABLE_CHATBOT">, saved: boolean | undefined, settings: ChatbotSettings): boolean {
+  if (saved !== undefined) return saved;
+  return env.ENABLE_CHATBOT && settings.featureChatbotEnabled && settings.chatbotConfigEnabled;
+}
+
+/** The blog AI switch. A saved switch decides; until then ENABLE_BLOG_AI (off by default). */
+export function blogSwitchOn(env: Pick<AiEnv, "ENABLE_BLOG_AI">, saved: boolean | undefined): boolean {
+  return saved ?? env.ENABLE_BLOG_AI;
+}
+
+/**
+ * Switch variables that are set but no longer do anything, because a saved
+ * switch replaces them. Names only: the Overview lists them for removal.
+ */
+export function retiredSwitchVariables(source: Record<string, string | undefined>, saved: SavedSwitches): string[] {
+  const isSet = (name: string) => (source[name] ?? "").trim() !== "";
+  return [
+    ...(saved.chatbot !== undefined && isSet("ENABLE_CHATBOT") ? ["ENABLE_CHATBOT"] : []),
+    ...(saved.blog !== undefined && isSet("ENABLE_BLOG_AI") ? ["ENABLE_BLOG_AI"] : []),
+  ];
+}
+
+/**
+ * @deprecated Reads ENABLE_BLOG_AI only, ignoring the saved switch. The app
+ * uses blogSwitchOn with the saved switches (lib/ai/availability.ts).
+ */
 export function blogAiEnabled(env: AiEnv): boolean {
   return env.ENABLE_BLOG_AI && textAiConfigured(env, "blog");
 }
@@ -27,7 +64,10 @@ export function blogAiImagesEnabled(env: AiEnv): boolean {
   return blogAiEnabled(env) && imageConfigFromEnv(env) !== null;
 }
 
-/** The chatbot: ENABLE_CHATBOT (on unless set to false) and a text provider. */
+/**
+ * @deprecated Reads ENABLE_CHATBOT only, ignoring the saved switch and the
+ * stored settings. The app uses chatbotSwitchOn (lib/ai/availability.ts).
+ */
 export function chatbotEnabled(env: AiEnv): boolean {
   return env.ENABLE_CHATBOT && textAiConfigured(env, "chat");
 }

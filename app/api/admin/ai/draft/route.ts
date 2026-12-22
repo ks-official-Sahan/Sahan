@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
   const limited = await limit("ai:text:user", user.id);
   if (!limited.ok) return rateLimitedResponse(limited.resetSeconds, "AI assist");
 
-  // Off (ENABLE_BLOG_AI) or no provider configured: the route does not exist.
+  // Off (the blog AI switch) or no provider configured: the route does not exist.
   const runtime = await loadAiRuntime("blog");
   if (!blogAvailable(runtime)) return notFound();
 

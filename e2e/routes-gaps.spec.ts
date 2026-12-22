@@ -234,8 +234,8 @@ test.describe("chat route guards", () => {
   });
 
   test("an empty body from the same origin is refused without a provider call", async ({ request, baseURL }) => {
-    // The route answers 503 "Chatbot is not available" before it parses the body when no
-    // text provider is configured, and 400 "Invalid request" when one is. Neither calls a provider.
+    // The route parses the body first (400 "Invalid request") and answers 503 "Chatbot is not
+    // available" when no chat provider is on. Neither calls a provider.
     const response = await request.post("/api/chat", {
       headers: { origin: new URL(baseURL!).origin, "content-type": "application/json" },
       data: {},

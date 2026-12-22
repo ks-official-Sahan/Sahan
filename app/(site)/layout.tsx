@@ -37,19 +37,14 @@ export default async function SiteLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [features, chatbotConfig, origin] = await Promise.all([
-    getSetting("features"),
-    getSetting("chatbot.config"),
-    siteUrl(),
-  ]);
+  const [chatbotConfig, origin] = await Promise.all([getSetting("chatbot.config"), siteUrl()]);
 
   return (
     <SiteShell origin={origin}>
       {children}
       <PageViewBeacon />
-      {features.chatbotEnabled && (await chatWidgetAvailable()) && (
-        <ChatWidgetLoader enabled config={chatbotConfig} siteUrl={origin} />
-      )}
+      {/* The chatbot switch decides (chatWidgetAvailable); the stored enabled flag it replaces is not read here. */}
+      {(await chatWidgetAvailable()) && <ChatWidgetLoader enabled config={{ ...chatbotConfig, enabled: true }} siteUrl={origin} />}
     </SiteShell>
   );
 }
