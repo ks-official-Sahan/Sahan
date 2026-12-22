@@ -178,9 +178,9 @@ export default function ChainEditor({ name, initial, facts, canManage, disabled,
 
       {canManage ? (
         <div className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1 text-sm">
+          <label className="flex min-w-0 max-w-full flex-col gap-1 text-sm">
             <span>Model to add to {name}</span>
-            <select value={adding} onChange={(event) => setAdding(event.target.value)} disabled={disabled} className="min-h-6 rounded-md border border-input bg-background px-2">
+            <select value={adding} onChange={(event) => setAdding(event.target.value)} disabled={disabled} className="min-h-6 max-w-full rounded-md border border-input bg-background px-2">
               <option value="">Choose a model</option>
               {addable.map((option) => (
                 <option key={option.value} value={option.value}>
