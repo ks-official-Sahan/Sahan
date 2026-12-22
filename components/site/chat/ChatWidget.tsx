@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 
 import Icon from "@/components/icons/Icon";
 import type { ChatbotConfig } from "@/lib/settings/schema";
+import ChatContactForm from "@/components/chatbot/ChatContactForm";
+import { asksForContact } from "@/lib/chatbot/contact-intent";
 import { useChat } from "@/lib/chatbot/use-chat";
 
 import ChatMarkdown from "./ChatMarkdown";
@@ -34,6 +36,9 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
     return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
   });
   const { send, isPending: isLoading } = useChat(sessionId);
+  // "asked": a message asked for contact, so the form shows without taking focus.
+  // "chosen": the visitor pressed the button, so focus moves into it.
+  const [contactForm, setContactForm] = useState<"asked" | "chosen" | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -78,7 +83,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
       if (event.key !== "Tab" || !panelRef.current) return;
 
       const focusable = panelRef.current.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
       );
       if (focusable.length === 0) return;
       const first = focusable[0];
@@ -107,6 +112,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
     const userMessage = { role: "user" as const, content: input };
     setMessages((prev) => [...prev, userMessage]);
     setInput("");
+    if (asksForContact(userMessage.content)) setContactForm((form) => form ?? "asked");
 
     const result = await send(userMessage.content);
     const content = result.ok ? result.reply : result.error;
@@ -157,7 +163,8 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
         {/* Messages: role="log" + aria-live="polite" announces each new
             message (and the typing indicator below) to screen readers as it
             arrives, without re-reading the whole history every time. */}
-        <div role="log" aria-live="polite" aria-label="Conversation" className="flex-1 space-y-1 overflow-y-auto overscroll-contain p-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4">
+        <div role="log" aria-live="polite" aria-label="Conversation" className={`space-y-1 ${messages.length === 0 && !contactForm ? "h-full" : ""}`}>
           {messages.length === 0 && !isLoading && (
             <div className="flex h-full flex-col items-center justify-center gap-1.5 text-center opacity-70">
               <p className="text-sm font-semibold">{config.greeting}</p>
@@ -207,6 +214,20 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
           )}
           <div ref={messagesEndRef} />
         </div>
+        {/* Outside the log, so a screen reader is not read the whole form when it appears. */}
+        {contactForm ? (
+          <div className="mt-3">
+            <ChatContactForm
+              autoFocus={contactForm === "chosen"}
+              onClose={() => {
+                setContactForm(null);
+                inputRef.current?.focus();
+              }}
+            />
+          </div>
+        ) : null}
+        <p role="status" className="sr-only">{contactForm === "asked" ? "A contact form is shown after the conversation." : ""}</p>
+        </div>
 
         {/* Input */}
         <div className="border-t border-bBORDERFADE p-3">
@@ -238,7 +259,14 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
               <Icon name="send" className="size-3.5" />
             </button>
           </div>
-          <p className="mt-1.5 px-1 text-[11px] text-secondaryT">{input.length}/1000</p>
+          <div className="mt-1.5 flex min-h-6 items-center justify-between gap-2 px-1 text-[11px] text-secondaryT">
+            <p>{input.length}/1000</p>
+            {contactForm ? null : (
+              <button type="button" onClick={() => setContactForm("chosen")} className="press min-h-6 font-semibold underline underline-offset-4">
+                Send Sahan a message
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

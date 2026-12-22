@@ -50,6 +50,8 @@ export interface InquiryListRow extends InquiryRow {
 export interface InquiryDetail extends InquiryListRow {
   /** Newest first. */
   events: InquiryEmailEventRow[];
+  /** The conversations this lead was sent from, newest first. */
+  chatSessions: { sessionId: string }[];
 }
 
 export type NewInquiry = Pick<
