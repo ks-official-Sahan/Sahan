@@ -1137,7 +1137,8 @@ select:not([multiple]):not([size]) {
    html[data-nav-clip] spans open + closing, so the card keeps its shape until it
    has settled back; SideBar.tsx sets the clip edges. iOS drawer curve throughout. */
 :root {
-  --drawer-w: clamp(190px, 50vw, 340px);
+  /* Minimum: theme switch (144px) + gap + close button (44px) + column padding. */
+  --drawer-w: clamp(216px, 50vw, 340px);
 }
 .site-drawer {
   visibility: hidden;
