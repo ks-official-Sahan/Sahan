@@ -9,6 +9,15 @@ export function guardUserMessage(message: string): string {
   return wrapUserData(message);
 }
 
+/** The standard refusal: what replaces a reply that fails the filter. */
+export const REFUSED_REPLY = "I apologize, but I cannot respond to that request.";
+
+export interface ReplyFilter {
+  siteHostname?: string;
+  allowedHosts?: string[];
+  siteEmail?: string;
+}
+
 /** Filters model output to prevent leaking secrets, admin URLs, and
  * non-allowed links. Strips HTML tags and sanitizes URLs.
  *
@@ -17,17 +26,17 @@ export function guardUserMessage(message: string): string {
  * siteHostname: the site's own hostname (e.g., "sahansachintha.com"), allows subdomains
  * siteEmail: the site owner's email for mailto: validation
  */
-export function filterModelOutput(
-  text: string,
-  options: {
-    siteHostname?: string;
-    allowedHosts?: string[];
-    siteEmail?: string;
-  } = {}
-): string {
+export function filterModelOutput(text: string, options: ReplyFilter = {}): string {
+  const filtered = filterReply(text, options);
+  if (filtered === null) return REFUSED_REPLY;
+  return filtered || "I apologize, but I cannot provide that response.";
+}
+
+/** filterModelOutput without its two stand-in replies: null when the text must not be shown, "" when nothing is left. */
+export function filterReply(text: string, options: ReplyFilter = {}): string | null {
   // Check for leaked secrets first (before any text manipulation)
   if (looksLikeLeak(text)) {
-    return "I apologize, but I cannot respond to that request.";
+    return null;
   }
 
   // Strip HTML tags completely
@@ -108,5 +117,5 @@ export function filterModelOutput(
   // Remove control characters except space and newline
   filtered = filtered.replace(/[\x00-\x08\x0B-\x0C\x0E-\x1F]/g, "");
 
-  return filtered.trim() || "I apologize, but I cannot provide that response.";
+  return filtered.trim();
 }
