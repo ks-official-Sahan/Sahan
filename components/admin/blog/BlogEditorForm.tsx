@@ -10,12 +10,15 @@ import type { ActionState } from "@/lib/actions/state";
 import { buttonVariants, cardClass } from "@/components/admin/ui/styles";
 import { formatDateTime } from "@/lib/admin/format";
 import { draftStorageKey, isDraftNewer } from "@sahan-sac/blog-kit/draft";
+import { placeSection, sectionIn, sectionPrint } from "@sahan-sac/blog-kit/sections";
 import { slugify } from "@sahan-sac/blog-kit/slug";
 import { cn } from "@/lib/utils";
 
 import AiAssistantCard, { type AiPatch } from "./AiAssistantCard";
 import type { ModelChoice } from "@sahan-sac/ai-core/adapters";
+import type { Placement, SavedPost } from "@/lib/blog/writing/sections";
 import type { WritingView } from "@/lib/blog/writing/view";
+import type { PostUpdate } from "./writing/SectionWriter";
 import BodyEditorCard from "./BodyEditorCard";
 import FeaturedImageCard from "./FeaturedImageCard";
 import PostPreviewPane from "./PostPreviewPane";
@@ -363,6 +366,29 @@ export default function BlogEditorForm({
     clearDraft(storageKey);
   }
 
+  const placeInBody = (placement: Placement) => setContent((body) => placeSection(body, placement));
+
+  /**
+   * The server put a section into the saved post. The editor gets the same
+   * section and the post's new version, so the next Save does not conflict;
+   * unsaved edits elsewhere in the form stay unsaved edits.
+   */
+  function handleSectionSaved({ placement, before, after }: SavedPost): PostUpdate {
+    const { content: savedContent } = JSON.parse(savedKey) as { content: string };
+    const printOf = (body: string) => sectionPrint(sectionIn(body, placement.sectionId, placement.sections));
+    const edited = printOf(content) !== printOf(savedContent);
+    // Kept in step with the saved post, key order included, because dirty compares the two strings.
+    setSavedKey((key) => {
+      const saved = JSON.parse(key) as { content: string };
+      return JSON.stringify({ ...saved, content: placeSection(saved.content, placement) });
+    });
+    if (!edited) placeInBody(placement);
+    if (before !== updatedAt) return "elsewhere";
+    setUpdatedAt(after);
+    setSavedAt(new Date(after));
+    return edited ? "edited" : "applied";
+  }
+
   function handleTitleChange(value: string) {
     setTitle(value);
     if (!slugTouched) setSlug(slugify(value));
@@ -561,7 +587,7 @@ export default function BlogEditorForm({
                 modelChoices={modelChoices}
                 steps={
                   !post?.id || post.status === "DRAFT"
-                    ? { postId: post?.id ?? null, writing, onDraftSaved: forgetLocalDraft, onDirtyChange: setOutlineDirty }
+                    ? { postId: post?.id ?? null, writing, onDraftSaved: forgetLocalDraft, onDirtyChange: setOutlineDirty, onPost: handleSectionSaved, onPlace: placeInBody }
                     : undefined
                 }
                 // Open for a new, empty post; a slim collapsed bar once there is a body.

@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import type { OutlineEntry } from "@sahan-sac/blog-kit/outline";
 
 import OutlineEditor, { type OutlineRow } from "./OutlineEditor";
-import SectionWriter from "./SectionWriter";
+import SectionWriter, { type SectionWriterProps } from "./SectionWriter";
 
 type Settings = WritingView["settings"];
 
@@ -43,6 +43,8 @@ export default function WritingSteps({
   onSettings,
   onDraftSaved,
   onDirtyChange,
+  onPost,
+  onPlace,
 }: {
   /** Null on the new-post page: the first step saves the draft and opens its edit page. */
   postId: string | null;
@@ -55,6 +57,8 @@ export default function WritingSteps({
   /** The new-post form is now a saved draft. */
   onDraftSaved: () => void;
   onDirtyChange: (dirty: boolean) => void;
+  onPost: SectionWriterProps["onPost"];
+  onPlace: SectionWriterProps["onPlace"];
 }) {
   const router = useRouter();
   const root = useRef<HTMLDivElement>(null);
@@ -81,6 +85,15 @@ export default function WritingSteps({
     // Rows line up with what was sent, so keeping the keys keeps the focus.
     setRows((current) => next.sections.map(({ id, heading, notes }, i) => ({ key: current.length === next.sections.length ? current[i]!.key : i, id, heading, notes })));
     setConflict(null);
+  }
+
+  /** The session after a section was written. Rows typed here meanwhile stay. */
+  function sectionWritten(next: WritingView) {
+    if (!outlineDirty || !writing) return adopt(next);
+    // A newer Outline from someone else must not be saved over without asking.
+    if (next.version !== writing.version) {
+      setConflict({ message: "Someone else changed this Outline after you opened it.", mine: entriesOf(rows), mineLabel: "Keep my version", latest: next, latestLabel: "Load their version" });
+    } else setWriting(next);
   }
 
   function refused(result: Extract<WritingResult, { ok: false }>, mine: OutlineEntry[]) {
@@ -281,7 +294,9 @@ export default function WritingSteps({
             </button>
             {dirty ? <span className="text-xs text-muted-foreground">Unsaved changes in the Outline or the fields above.</span> : null}
           </div>
-          {writing.sections.length > 0 ? <SectionWriter writing={writing} disabled={busy !== null || dirty || conflict !== null} onWriting={adopt} /> : null}
+          {writing.sections.length > 0 ? (
+            <SectionWriter writing={writing} disabled={busy !== null || dirty || conflict !== null} onWriting={sectionWritten} onPost={onPost} onPlace={onPlace} />
+          ) : null}
         </section>
       ) : null}
 

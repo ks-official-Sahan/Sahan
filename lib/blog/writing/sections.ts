@@ -1,8 +1,12 @@
+import { randomUUID } from "node:crypto";
+
 import type { BlogAiDeps } from "@sahan-sac/blog-kit/deps";
-import type { PlacedSection } from "@sahan-sac/blog-kit/sections";
+import { firstUnfinished, headingOf, sectionIn, sectionPrint, type PlacedSection } from "@sahan-sac/blog-kit/sections";
+import { generateSection, SUMMARY_MAX, TEXT_BEFORE_MAX } from "@sahan-sac/blog-kit/sections-ai";
 import type { SourcesPreview } from "@sahan-sac/blog-kit/sources";
 
 import type { SourceMention } from "@/lib/blog/sources/private";
+import { extractText, sanitizeRich } from "@/lib/cms/rich-text";
 import type { SectionClaim, SectionText, WritingSessionRow } from "@/lib/data/writing";
 
 import type { WritingActor } from "./store";
@@ -96,10 +100,112 @@ export type WriteSectionResult =
   /** No such session, or no such section in it. */
   | { status: "gone" };
 
+/** Longer than a request may run (60 s), so only a crash leaves a claim to expire. */
+export const CLAIM_MS = 75_000;
+
+const NOT_A_DRAFT = "Only a draft can be written in steps.";
+const UNEXPECTED = "Something went wrong while this section was written. Try again.";
+
+/** The Outline as placeSection() wants it. */
+export const placedSections = (session: WritingSessionRow): PlacedSection[] =>
+  session.sections.map(({ id, state, html }) => ({ id, writtenAs: state === "done" ? headingOf(html) : null }));
+
 /**
  * Writes one section and saves it; about 50 s at most, so run one per request.
  * An unexpected error ends the claim and is thrown on.
  */
-export async function writeSection(_target: SectionTarget, _context: WriteSectionContext): Promise<WriteSectionResult> {
-  throw new Error("Not built yet (#155).");
+export async function writeSection(target: SectionTarget, { actor, purpose, deps }: WriteSectionContext): Promise<WriteSectionResult> {
+  const { sessionId, expectedVersion, rewrite = false } = target;
+  const isStale = (session: WritingSessionRow) => expectedVersion !== undefined && session.version !== expectedVersion;
+
+  const found = await deps.find(sessionId);
+  if (!found) return { status: "gone" };
+  if (isStale(found)) return { status: "stale", session: found };
+  if (found.sections.length === 0) return { status: "failed", error: "The Outline has no sections yet.", session: found };
+  const sectionId = target.sectionId ?? firstUnfinished(found.sections)?.id;
+  if (!sectionId) return { status: "complete", session: found };
+  if (!found.sections.some(({ id }) => id === sectionId)) return { status: "gone" };
+
+  const claim: SectionClaim = { sessionId, sectionId, token: randomUUID() };
+  const now = new Date();
+  // Everything below uses the session as read after the claim.
+  const session = await deps.claim(claim, now, new Date(now.getTime() + CLAIM_MS));
+  if (!session) return { status: "busy" };
+
+  const failed = async (error: string): Promise<WriteSectionResult> => {
+    await deps.fail(claim, error);
+    return { status: "failed", error, session: await deps.find(sessionId) };
+  };
+
+  try {
+    const index = session.sections.findIndex(({ id }) => id === sectionId);
+    const section = session.sections[index];
+    if (!section || isStale(session)) {
+      await deps.release(claim);
+      return { status: "stale", session };
+    }
+    if (section.state === "done" && !rewrite) {
+      await deps.release(claim);
+      return { status: "done", sectionId, session };
+    }
+    const post = await deps.post(session);
+    if (session.postId && !post?.draft) {
+      await deps.release(claim);
+      return { status: "failed", error: NOT_A_DRAFT, session };
+    }
+
+    const body = post?.content ?? "";
+    const placed = placedSections(session);
+    const written = session.sections.slice(0, index).filter(({ state }) => state === "done");
+    const last = written.at(-1);
+    // The writer may have edited the last section in the post, so that text comes first.
+    const textBefore = last ? extractText(sectionIn(body, last.id, placed) ?? sanitizeRich(last.html)).slice(-TEXT_BEFORE_MAX) : "";
+
+    const step = await deps.step(session, actor, ({ sourcesText, ai }) =>
+      generateSection(
+        {
+          ...session,
+          sourcesText,
+          outline: session.sections,
+          index,
+          textBefore,
+          earlier: written.map(({ heading, summary }) => ({ heading, summary })),
+        },
+        ai,
+        { purpose }
+      )
+    );
+    if (step.status === "sources") {
+      await deps.release(claim);
+      return { status: "sources", preview: step.preview };
+    }
+    if (step.status === "refused") return await failed(step.error);
+    const reply = step.value;
+    if (!reply.ok) return await failed(reply.error);
+
+    const html = sanitizeRich(reply.html);
+    const plain = extractText(html);
+    const mentions = step.mentions(html);
+    const text: SectionText = {
+      ...claim,
+      sessionVersion: session.version,
+      sectionVersion: section.version,
+      html,
+      summary: reply.summary || plain.slice(0, SUMMARY_MAX),
+      writtenBy: reply.model ? `${reply.provider}/${reply.model}` : reply.provider,
+    };
+
+    const result = await deps.save(actor, text, sectionPrint(sectionIn(body, sectionId, placed)));
+    if (result.status === "saved") return { status: "saved", sectionId, session: result.session, post: result.post, mentions };
+    const latest = await deps.find(sessionId);
+    if (!latest) return { status: "gone" };
+    if (result.status === "closed") return { status: "failed", error: NOT_A_DRAFT, session: latest };
+    const current = latest.sections.find(({ id }) => id === sectionId);
+    const late = current ? { sessionId, sectionId, sectionVersion: current.version, html, summary: text.summary, writtenBy: text.writtenBy } : null;
+    return { status: "changed", session: latest, late, mentions };
+  } catch (error) {
+    // If this fails too, the claim expires; the first error is the one to report.
+    await deps.fail(claim, UNEXPECTED).catch(() => undefined);
+    throw error;
+  }
 }

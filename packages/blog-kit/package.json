@@ -42,6 +42,7 @@
     "./draft": "./src/draft.ts",
     "./concurrency": "./src/concurrency.ts",
     "./sources": "./src/sources.ts",
+    "./redact": "./src/redact.ts",
     "./checks": "./src/checks.ts",
     "./package.json": "./package.json"
   },
@@ -158,6 +159,10 @@
       "./sources": {
         "types": "./dist/sources.d.ts",
         "import": "./dist/sources.js"
+      },
+      "./redact": {
+        "types": "./dist/redact.d.ts",
+        "import": "./dist/redact.js"
       },
       "./checks": {
         "types": "./dist/checks.d.ts",
