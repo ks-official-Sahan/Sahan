@@ -36,6 +36,7 @@ import type { GitHubFeedSetting, PackageChoice } from "@/lib/settings/schema";
 import { getSetting } from "@/lib/settings/service";
 
 import type { SourceDeps } from "./core";
+import { withPrivateReaders } from "./private-kinds";
 
 // Reads Post sources from live data. Each kind has one query, and that query
 // decides what is public: an id that does not come out of it is not a source,
@@ -224,11 +225,14 @@ function shorten(text: string): string {
 
 /** The readers over this app's own data. */
 export const realSourceDeps = (): SourceDeps =>
-  sourceReaders({
-    repos,
-    github: getGitHubSnapshot,
-    githubSettings: () => getSetting("github.feed"),
-    npm: getNpmSnapshot,
-    npmSettings: () => getSetting("npm.packages"),
-    now: Date.now,
-  });
+  withPrivateReaders(
+    sourceReaders({
+      repos,
+      github: getGitHubSnapshot,
+      githubSettings: () => getSetting("github.feed"),
+      npm: getNpmSnapshot,
+      npmSettings: () => getSetting("npm.packages"),
+      now: Date.now,
+    }),
+    { repos, github: getGitHubSnapshot, now: Date.now },
+  );
