@@ -2,12 +2,14 @@ import "server-only";
 
 import { cache } from "react";
 
+import type { AiConfig } from "@sahan-sac/ai-core/config";
 import type { TextPurpose } from "@sahan-sac/ai-core/models";
 
 import { repos } from "@/lib/data";
 import { log } from "@/lib/log";
 
 import { chooseRuntime, parseSaved, type AiRuntime, type SavedConfig, type SavedRead } from "./runtime-core";
+import { usageForLimits } from "./limits-usage";
 import { guardedFetch } from "./credentials/address";
 import { readCredentialedEnv } from "./credentials/server";
 
@@ -55,8 +57,13 @@ export const readSavedConfig = cache(async (): Promise<SavedRead> => {
   }
 });
 
+/** The month's usage for the limits, read once per render (React cache), and only when a limit is set (limits-usage.ts). */
+export const limitUsage = cache((config: AiConfig) => usageForLimits(config, { read: (from, to) => repos.aiActivity.usageBetween(from, to), now: new Date() }));
+
 /** The runtime for a purpose. Call once per request and keep the result; inside a render, repeated calls share one read. */
 export async function loadAiRuntime(purpose: TextPurpose): Promise<AiRuntime> {
   const [credentialed, read] = await Promise.all([readCredentialedEnv(), readSavedConfig()]);
-  return chooseRuntime({ purpose, env: credentialed.env, read, lastKnown, fetch: guardedFetch(credentialed.savedOrigins), savedCredentialIds: credentialed.saved });
+  const config = read.kind === "saved" ? read.saved.config : read.kind === "unreadable" ? (lastKnownConfig()?.config ?? null) : null;
+  const usage = config ? await limitUsage(config) : null;
+  return chooseRuntime({ purpose, env: credentialed.env, read, lastKnown, fetch: guardedFetch(credentialed.savedOrigins), savedCredentialIds: credentialed.saved, usage });
 }

@@ -16,6 +16,7 @@ export default defineConfig({
     "src/availability.ts",
     "src/config.ts",
     "src/log.ts",
+    "src/limits.ts",
     "src/catalog.ts",
     "src/catalog-merge.ts",
     "src/credentials.ts",

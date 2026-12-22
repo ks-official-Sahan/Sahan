@@ -1,10 +1,10 @@
 "use server";
 
-import { BUILTIN_ADAPTERS, checkChain, checkProvider } from "@sahan-sac/ai-core/adapters";
+import { BUILTIN_ADAPTERS, chainCandidates, checkChain, checkProvider } from "@sahan-sac/ai-core/adapters";
 import { paidAllowed } from "@sahan-sac/ai-core/models";
 import { paidFor } from "@sahan-sac/ai-core/policy";
 import type { ProviderCheck } from "@sahan-sac/ai-core/adapters";
-import { providerOn, type AiConfig } from "@sahan-sac/ai-core/config";
+import { limitStop, providerOn, type AiConfig } from "@sahan-sac/ai-core/config";
 
 import { authorizeAction } from "@/lib/actions/guard";
 import { hasPermission } from "@/lib/auth/dal";
@@ -14,7 +14,7 @@ import { recordAiRun } from "@/lib/ai/activity/record";
 import { liveTestGate } from "@/lib/ai/admin/live-test";
 import { guardedFetch } from "@/lib/ai/credentials/address";
 import { readCredentialedEnv } from "@/lib/ai/credentials/server";
-import { loadAiRuntime, readSavedConfig } from "@/lib/ai/runtime";
+import { limitUsage, loadAiRuntime, readSavedConfig } from "@/lib/ai/runtime";
 import { limit } from "@/lib/cache/ratelimit";
 
 // Manual reachability check for one AI provider or one whole chain, from the
@@ -64,9 +64,13 @@ export async function checkAiProviderAction(id: string, confirmed = false): Prom
     result = await checkChain(env, chain, { providers: runtime.providers, fetch: fetchImpl, record: recordAiRun });
   } else {
     const adapterPaid = adapter!.paid(env, "chat");
-    const gate = liveTestGate({ on: providerOn(config, adapter!.id), paid: adapterPaid, paidAllowed: paidFor(config, adapter!.id, paidAllowed(env)), confirmed });
+    const usage = await limitUsage(config);
+    const model = chainCandidates(env, "chat").find((each) => each.id === adapter!.id)?.model ?? null;
+    const stop = usage ? limitStop({ providerId: adapter!.id, model, paid: adapterPaid, config, usage, paidAllowed: paidAllowed(env) }) : null;
+    const gate = liveTestGate({ limited: stop !== null, on: providerOn(config, adapter!.id), paid: adapterPaid, paidAllowed: paidFor(config, adapter!.id, paidAllowed(env)), confirmed });
     if (!gate.ok) {
       if (gate.error === "costs_money") return { ok: false, reachable: false, needsConfirmation: true, message: costsMoney([adapter!.label]) };
+      if (gate.error === "limit_reached") return { ok: false, reachable: false, message: stop! };
       const message = gate.error === "off" ? "It is switched off." : "Paid use is not allowed for it.";
       return { ok: false, reachable: false, message };
     }
