@@ -50,6 +50,13 @@ export const chatbotConfigSchema = z.object({
   tone: z.enum(CHAT_TONES).default("professional"),
   greeting: z.string().default("Hi! How can I help you today?"),
   trainingDataVersion: z.number().default(0),
+  // AI replies a day (UTC) for the whole site; 0 means none (lib/chatbot/daily-limit.ts).
+  dailyReplyLimit: z
+    .number({ error: "Enter a whole number." })
+    .int("Enter a whole number.")
+    .min(0, "Use 0 or more.")
+    .max(100_000, "Use at most 100,000.")
+    .default(500),
 });
 export type ChatbotConfig = z.infer<typeof chatbotConfigSchema>;
 

@@ -40,7 +40,7 @@ async function readStream(body: ReadableStream<Uint8Array>, onText: (text: strin
         if (!line) continue;
         const event = JSON.parse(line) as ChatStreamEvent;
         if (event.type === "done") return { ok: true, reply: text, cutShort: event.cutShort, ...(event.replyId ? { replyId: event.replyId } : {}) };
-        if (event.type === "error") return { ok: false, error: GENERIC_ERROR, contact: true };
+        if (event.type === "error") return { ok: false, error: event.error, contact: true };
         text = event.type === "replace" ? event.text : text + event.text;
         onText(text);
       }

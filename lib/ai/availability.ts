@@ -30,7 +30,12 @@ export function blogImagesAvailable(runtime: AiRuntime, env: AppEnv = getEnv()):
   return blogAvailable(runtime, env) && runtime.image !== null;
 }
 
+/** The chatbot's switch alone (with the stored settings it replaces), whether or not a provider can answer. */
+export function chatSwitchedOn(runtime: AiRuntime, settings: core.ChatbotSettings, env: AppEnv = getEnv()): boolean {
+  return core.chatbotSwitchOn(env, runtime.switches.chatbot, settings);
+}
+
 /** The chatbot: its switch (with the stored settings it replaces) and at least one chat provider. */
 export function chatAvailable(runtime: AiRuntime, settings: core.ChatbotSettings, env: AppEnv = getEnv()): boolean {
-  return core.chatbotSwitchOn(env, runtime.switches.chatbot, settings) && runtime.providers.length > 0;
+  return chatSwitchedOn(runtime, settings, env) && runtime.providers.length > 0;
 }

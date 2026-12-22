@@ -34,7 +34,7 @@ export const TAGS = {
   /** Every setting read (getSetting, getAllSettings); each key also has settings:<key>. */
   settings: "settings",
   chatbotKnowledge: "chatbot:knowledge",
-  /** Whether the public chat widget can answer (lib/ai/chat-widget). Saving a provider switch expires it. */
+  /** Whether the public chat widget shows (lib/ai/chat-widget). Saving a provider switch expires it. */
   aiAvailability: "ai:availability",
   /** The owner's GitHub data behind /api/github/v1 (lib/github-feed). */
   githubFeed: "github:feed",
