@@ -11,6 +11,7 @@ import { getEnv } from "@/lib/env";
 import { guardedFetch } from "./address";
 import { addressCheckForSaves } from "./server";
 import type { CredentialDeps, CredentialStore } from "./core";
+import type { ReencryptDeps } from "../admin/reencrypt";
 
 // The real dependencies of the saved credentials for the actions (core.ts): the
 // database, the MFA window, the free key check and the address check. Kept apart
@@ -42,6 +43,7 @@ export function credentialDeps(): CredentialDeps {
   const env = getEnv();
   return {
     secret: env.AI_CREDENTIALS_KEY,
+    previousSecret: env.AI_CREDENTIALS_KEY_PREVIOUS,
     requireStepUp: (actor) => requireStepUp({ id: actor.id, sid: actor.sid }) as ReturnType<CredentialDeps["requireStepUp"]>,
     store,
     check: (providerId, values) => checkCredential(providerId, values, guardedFetch(new Set())),
@@ -51,3 +53,24 @@ export function credentialDeps(): CredentialDeps {
   };
 }
 
+/** The real dependencies of Re-encrypt (lib/ai/admin/reencrypt.ts): the same keys, MFA window and transaction. */
+export function reencryptDeps(): ReencryptDeps {
+  const env = getEnv();
+  return {
+    secret: env.AI_CREDENTIALS_KEY,
+    previousSecret: env.AI_CREDENTIALS_KEY_PREVIOUS,
+    requireStepUp: (actor) => requireStepUp({ id: actor.id, sid: actor.sid }) as ReturnType<ReencryptDeps["requireStepUp"]>,
+    store: {
+      transaction: (fn) =>
+        withTx((tx) =>
+          fn({
+            list: () => tx.aiCredentials.list(),
+            replaceSealed: (providerId, expected, sealed) => tx.aiCredentials.replaceSealed(providerId, expected, sealed),
+            audit: async (event) => {
+              await audit(event as Parameters<typeof audit>[0], tx);
+            },
+          }),
+        ),
+    },
+  };
+}

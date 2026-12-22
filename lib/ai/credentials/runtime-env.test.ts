@@ -51,3 +51,14 @@ test("a saved credential never grants paid use: the paid switch and the other va
   const result = await applySavedCredentials(env, { secret: KEY, rows, addressCheck: async () => undefined });
   assert.equal(result.env.AI_ALLOW_PAID, false);
 });
+
+test("a set sealed with the previous key still opens while it is configured, and an unreadable one falls back to the environment", async () => {
+  const OLD = "o".repeat(40);
+  const rows = [{ providerId: "anthropic", sealed: sealSecretSet(OLD, "anthropic", { ANTHROPIC_API_KEY: "saved-old-1234" }) }];
+  const without = await applySavedCredentials(base as never, { secret: KEY, rows, addressCheck: async () => undefined });
+  assert.equal(without.env.ANTHROPIC_API_KEY, "env-key", "an unreadable saved set falls back to the environment's key");
+  assert.deepEqual(without.unreadable, ["anthropic"]);
+  const withPrevious = await applySavedCredentials(base as never, { secret: KEY, previousSecret: OLD, rows, addressCheck: async () => undefined });
+  assert.equal(withPrevious.env.ANTHROPIC_API_KEY, "saved-old-1234");
+  assert.deepEqual(withPrevious.unreadable, []);
+});

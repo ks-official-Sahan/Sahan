@@ -234,3 +234,26 @@ test.describe("developer removes the saved credential", () => {
     await expect(search.getByText("Credential: Not configured")).toBeVisible();
   });
 });
+
+// Key rotation (#137). The e2e server sets no AI_CREDENTIALS_KEY_PREVIOUS and has no unreadable saved set, so neither
+// the encryption-key section nor the unreadable error may show. Re-encrypt itself is covered by the unit tests.
+test.describe("developer and key rotation", () => {
+  test.use({ storageState: STORAGE_STATE.developer });
+
+  test("with no previous key and no unreadable set, Providers shows no encryption-key section and offers no Re-encrypt", async ({ page }) => {
+    await page.goto("/admin/ai/providers");
+    await expect(page.getByRole("heading", { name: "Providers", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Encryption key", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Re-encrypt saved credentials" })).toHaveCount(0);
+  });
+});
+
+test.describe("super admin and key rotation", () => {
+  test.use({ storageState: STORAGE_STATE.owner });
+
+  test("Overview shows no unreadable-credential error when every saved set opens", async ({ page }) => {
+    await page.goto("/admin/ai");
+    await expect(page.getByRole("heading", { name: "AI overview", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Saved credentials that cannot be opened", exact: true })).toHaveCount(0);
+  });
+});

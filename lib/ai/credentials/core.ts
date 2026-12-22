@@ -1,5 +1,5 @@
 import { credentialFieldsOf, normalizePrivateKey, type CredentialCheck, type CredentialField } from "@sahan-sac/ai-core/credentials";
-import { credentialKeyProblem, openSecretSet, sealSecretSet, type CredentialKeyProblem } from "@sahan-sac/ai-core/seal";
+import { credentialKeys, credentialKeyProblem, openSecretSetWithKeys, sealSecretSet, type CredentialKeyProblem } from "@sahan-sac/ai-core/seal";
 
 // Saved provider credentials (spec section 5.3, ticket #136). Pure apart from the
 // injected store, step-up check, free key check and address check: every path is
@@ -46,6 +46,8 @@ export interface CredentialStore {
 export interface CredentialDeps {
   /** AI_CREDENTIALS_KEY, passed in. */
   secret: string | undefined;
+  /** AI_CREDENTIALS_KEY_PREVIOUS, passed in: tried second for values sealed before a rotation. */
+  previousSecret?: string;
   requireStepUp: (actor: Pick<CredentialActor, "id" | "sid">) => Promise<{ ok: true } | { ok: false; error: string }>;
   store: CredentialStore;
   check: (providerId: string, values: Record<string, string>) => Promise<CredentialCheck>;
@@ -79,10 +81,10 @@ export type SaveResult = { ok: true; check: CredentialCheck } | { ok: false; err
 
 const keyProblemOf = (secret: string | undefined): CredentialKeyProblem | null => credentialKeyProblem(secret);
 
-/** Opens a stored set; null when it cannot be opened with this key. */
-function openStored(secret: string, providerId: string, stored: StoredSet): Record<string, string> | null {
+/** Opens a stored set; null when no usable key opens it. */
+function openStored(keys: readonly string[], providerId: string, stored: StoredSet): Record<string, string> | null {
   try {
-    return openSecretSet(secret, providerId, stored.sealed);
+    return openSecretSetWithKeys(keys, providerId, stored.sealed);
   } catch {
     return null;
   }
@@ -148,7 +150,7 @@ export async function saveCredential(
   if (actor.canReveal) {
     const row = await deps.store.get(providerId);
     if (row) {
-      stored = openStored(deps.secret!, providerId, row);
+      stored = openStored(credentialKeys(deps.secret, deps.previousSecret), providerId, row);
       storedUnreadable = !stored;
     }
   }
@@ -188,7 +190,7 @@ export async function revealCredential(input: { actor: CredentialActor; provider
   if (!credentialFieldsOf(providerId).some((each) => each.name === field)) return { ok: false, error: "not_saved" };
   const row = await deps.store.get(providerId);
   if (!row) return { ok: false, error: "not_saved" };
-  const values = openStored(deps.secret!, providerId, row);
+  const values = openStored(credentialKeys(deps.secret, deps.previousSecret), providerId, row);
   if (!values || !(field in values)) return { ok: false, error: values ? "not_saved" : "unreadable" };
   // The audit row is part of the transaction; if it fails, the value never leaves this function.
   try {
@@ -255,12 +257,12 @@ export function credentialView(input: { providerId: string; stored: { fields: st
  * Opens every saved set with the key. A set that does not open is reported by provider id;
  * it is never used, and the environment's set (if any) stands for that provider.
  */
-export function openAll(secret: string, rows: ReadonlyArray<{ providerId: string; sealed: string }>): { values: Record<string, Record<string, string>>; unreadable: string[] } {
+export function openAll(keys: readonly string[], rows: ReadonlyArray<{ providerId: string; sealed: string }>): { values: Record<string, Record<string, string>>; unreadable: string[] } {
   const values: Record<string, Record<string, string>> = {};
   const unreadable: string[] = [];
   for (const row of rows) {
     try {
-      values[row.providerId] = openSecretSet(secret, row.providerId, row.sealed);
+      values[row.providerId] = openSecretSetWithKeys(keys, row.providerId, row.sealed);
     } catch {
       unreadable.push(row.providerId);
     }

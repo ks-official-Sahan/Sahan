@@ -1,5 +1,5 @@
 import { applySavedSet } from "@sahan-sac/ai-core/credentials";
-import { credentialKeyProblem, type CredentialKeyProblem } from "@sahan-sac/ai-core/seal";
+import { credentialKeyProblem, credentialKeys, type CredentialKeyProblem } from "@sahan-sac/ai-core/seal";
 import type { AiEnv } from "@sahan-sac/ai-core/env";
 
 import { openAll } from "./core";
@@ -25,11 +25,11 @@ export interface CredentialedEnv {
 
 export async function applySavedCredentials(
   env: AiEnv,
-  input: { secret: string | undefined; rows: readonly SavedRowInput[]; addressCheck: (raw: string) => Promise<void> },
+  input: { secret: string | undefined; previousSecret?: string; rows: readonly SavedRowInput[]; addressCheck: (raw: string) => Promise<void> },
 ): Promise<CredentialedEnv> {
   const keyProblem = credentialKeyProblem(input.secret);
   if (keyProblem) return { env, savedOrigins: new Set(), unreadable: [], refused: [], keyProblem };
-  const opened = openAll(input.secret!, input.rows);
+  const opened = openAll(credentialKeys(input.secret, input.previousSecret), input.rows);
   let next = env;
   const savedOrigins = new Set<string>();
   const refused: string[] = [];

@@ -21,5 +21,9 @@ export function aiCredentialRepo(client: DbClient): AiCredentialRepo {
       const { count } = await client.aiCredential.deleteMany({ where: { providerId } });
       return count > 0;
     },
+    async replaceSealed(providerId, expected, sealed) {
+      const { count } = await client.aiCredential.updateMany({ where: { providerId, sealed: expected }, data: { sealed } });
+      return count > 0;
+    },
   };
 }
