@@ -39,6 +39,15 @@ test("a super admin restores the chains, provider switches, model limits and blo
   assert.equal(result.switches?.chatbot, true, "the super admin holds the chatbot permissions");
 });
 
+test("a restore by a super admin never turns on a provider that waits for a developer (Voyage); a developer's does", () => {
+  const off = aiConfigSchema.parse({ providers: { voyage: { enabled: false } } });
+  const on = aiConfigSchema.parse({ providers: { voyage: { enabled: true } } });
+  assert.equal(mergeRestore(off, on, superAdmin).providers?.voyage?.enabled, false);
+  assert.equal(mergeRestore({}, on, superAdmin).providers?.voyage, undefined, "still off: nothing saved means off");
+  assert.equal(mergeRestore(off, on, developer).providers?.voyage?.enabled, true);
+  assert.deepEqual(restorePreview(off, on, superAdmin).kept, ["Provider switches"], "the page says a developer must do it");
+});
+
 test("the chatbot switch is kept when the actor lacks manageChatbotTraining", () => {
   const noChatbot = (permission: string) => permission === "manageAi" || permission === "manageSettings";
   assert.equal(mergeRestore(current, snapshot, noChatbot).switches?.chatbot, false);

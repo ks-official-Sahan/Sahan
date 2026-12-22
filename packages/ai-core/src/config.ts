@@ -92,9 +92,14 @@ export interface ChainSkip {
 /** Providers that start blocked: on only after a developer switches them on (spec 5.4). */
 const OFF_UNTIL_ALLOWED = new Set(["voyage"]);
 
+/** Such a provider's switch belongs to developers only; every other switch is an ordinary one. */
+export function offUntilAllowed(id: string): boolean {
+  return OFF_UNTIL_ALLOWED.has(id);
+}
+
 export function providerOn(config: AiConfig, id: string): boolean {
   const enabled = config.providers?.[id]?.enabled;
-  return enabled ?? !OFF_UNTIL_ALLOWED.has(id);
+  return enabled ?? !offUntilAllowed(id);
 }
 
 /**

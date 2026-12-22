@@ -1,6 +1,7 @@
 import { BUILTIN_ADAPTERS } from "@sahan-sac/ai-core/adapters";
-import { aiConfigSchema, providerOn, type AiConfig } from "@sahan-sac/ai-core/config";
+import { aiConfigSchema, offUntilAllowed, providerOn, type AiConfig } from "@sahan-sac/ai-core/config";
 
+import { paidStarting } from "./chains";
 import { exceedsProvider } from "./limits";
 
 // History, compare and restore (ticket #145). Pure: no database, no Next.js. Restoring a version
@@ -15,8 +16,8 @@ type Obj = Record<string, unknown>;
 const isObject = (value: unknown): value is Obj => typeof value === "object" && value !== null && !Array.isArray(value);
 const keysOf = (...values: unknown[]) => [...new Set(values.flatMap((value) => (isObject(value) ? Object.keys(value) : [])))];
 
-/** Super admins (manageAi) restore a provider's switch; everything else on a provider is developer-only. */
-const SUPER_PROVIDER_FIELDS: ReadonlySet<string> = new Set(["enabled"]);
+/** Super admins (manageAi) restore a provider's switch, as they may set it; Voyage's switch and every other provider field are developer-only. */
+const superProviderField = (id: string, field: string) => field === "enabled" && !offUntilAllowed(id);
 
 /** Chatbot needs manageChatbotTraining and one of the two permissions its switch action checks (ai-switches.ts). */
 const chatbotAllowed = (can: Can) => can("manageChatbotTraining") && (can("manageSettings") || can("manageChatbot"));
@@ -28,7 +29,7 @@ function mergeProviders(current: unknown, snapshot: unknown, can: Can): Obj | un
     const then = isObject(snapshot) && isObject(snapshot[id]) ? snapshot[id] : {};
     const part: Obj = {};
     for (const field of keysOf(now, then)) {
-      const fromSnapshot = SUPER_PROVIDER_FIELDS.has(field) ? can("manageAi") : can("manageAiProviders");
+      const fromSnapshot = superProviderField(id, field) ? can("manageAi") : can("manageAiProviders");
       const value = fromSnapshot ? then[field] : now[field];
       if (value !== undefined) part[field] = value;
     }
@@ -169,7 +170,7 @@ function purposeText(choice: { follow: string; custom?: readonly { provider: str
   return `Custom: ${chainText(choice.custom, facts)}`;
 }
 
-function describe(leaf: Leaf, other: Leaf | undefined, config: AiConfig, facts?: DiffFacts): Omit<DiffRow, "before" | "after"> | null {
+function describe(leaf: Leaf, facts?: DiffFacts): Omit<DiffRow, "before" | "after"> {
   const [top, id, second, third, fourth, fifth] = leaf.path;
   if (top === "providers" && id) {
     if (second === "enabled") return { area: "Provider switches", label: providerName(id, facts), path: leaf.path.join(".") };
@@ -190,8 +191,6 @@ function describe(leaf: Leaf, other: Leaf | undefined, config: AiConfig, facts?:
   if (top === "prices" && id && second) {
     return { area: "Prices", label: `${providerName(id, facts)}, ${modelName(id, second, facts)}, ${third} (USD per million)`, path: leaf.path.join(".") };
   }
-  void other;
-  void config;
   return { area: "Other settings", label: leaf.path.join(" "), path: leaf.path.join(".") };
 }
 
@@ -239,8 +238,7 @@ export function diffRows(before: AiConfig, after: AiConfig, facts?: DiffFacts): 
     if (key.startsWith("chains.") || (left && right && JSON.stringify(left.value) === JSON.stringify(right.value))) continue;
     const top = (left ?? right)!.path[0];
     if (top === "providers" && (left ?? right)!.path[2] === "enabled") continue;
-    const described = describe((right ?? left)!, left, after, facts);
-    if (!described) continue;
+    const described = describe((right ?? left)!, facts);
     const pathInfo = (left ?? right)!.path;
     rows.push({ ...described, before: valueText(left, pathInfo), after: valueText(right, pathInfo) });
   }
@@ -346,7 +344,7 @@ export async function restoreAiConfig(input: RestoreInput, deps: RestoreDeps): P
   const paths = changedPaths(current.data, config);
   if (paths.length === 0) return { ok: true, changed: false, version: currentVersion };
 
-  const starting = await paidStartingFor(current.data, config, deps.resolve);
+  const starting = await paidStarting(current.data, config, deps);
   if (!sameList([...(input.confirmed ?? [])].sort(), starting)) return { ok: false, error: "confirmation_required", starting };
 
   const version = currentVersion + 1;
@@ -368,18 +366,6 @@ export async function restoreAiConfig(input: RestoreInput, deps: RestoreDeps): P
   });
   if (!outcome.ok) return { ok: false, error: "stale" };
   return { ok: true, changed: true, version };
-}
-
-/** The paid entries that would start running under `next` (chain save rule: a restore is held to the same rule). */
-async function paidStartingFor(current: AiConfig, next: AiConfig, resolve: RestoreDeps["resolve"]): Promise<string[]> {
-  const names = new Set<string>();
-  for (const purpose of ["blog", "chat"] as const) {
-    const running = await resolve(current, purpose);
-    const after = await resolve(next, purpose);
-    const now = new Set(running.map((entry) => `${entry.group}/${entry.model ?? ""}`));
-    for (const entry of after) if (entry.paid && !now.has(`${entry.group}/${entry.model ?? ""}`)) names.add(entry.name);
-  }
-  return [...names].sort();
 }
 
 // ---- Preview (the page): the difference from the current configuration to the result ----
