@@ -25,6 +25,7 @@ export default defineConfig({
     "src/live-models.ts",
     "src/policy.ts",
     "src/seal.ts",
+    "src/incidents.ts",
   ],
   format: ["esm"],
   dts: { resolve: false },
