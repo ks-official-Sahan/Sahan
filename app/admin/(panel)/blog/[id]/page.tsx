@@ -95,6 +95,7 @@ async function EditBlogPostPageContent({ params }: { params: Promise<{ id: strin
             status={post.status}
             publishAt={post.publishAt?.toISOString() ?? null}
             canPublish={canPublish}
+            canUseAi={canUseAi}
             canDelete={canDelete}
           />
         ) : <span className={badgeClass}>{post.status.charAt(0) + post.status.slice(1).toLowerCase()}</span>}

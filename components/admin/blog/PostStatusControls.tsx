@@ -25,12 +25,14 @@ export default function PostStatusControls({
   status,
   publishAt,
   canPublish,
+  canUseAi,
   canDelete,
 }: {
   postId: string;
   status: PostStatus;
   publishAt: string | null;
   canPublish: boolean;
+  canUseAi: boolean;
   canDelete: boolean;
 }) {
   const [state, dispatch, pending] = useActionState(setPostStatusAction, idleState);
@@ -67,6 +69,7 @@ export default function PostStatusControls({
               open={publishOpen}
               onClose={() => setPublishOpen(false)}
               target={{ postId }}
+              canUseAi={canUseAi}
               description="Checks and publishes the last saved version. Save first to include your edits."
             >
               <button type="submit" formAction={handleAction("publish")} disabled={pending} className={buttonVariants.primary}>
@@ -103,7 +106,7 @@ export default function PostStatusControls({
           {state.fieldErrors?.publishAt ? <p className="mt-1 text-xs text-destructive">{state.fieldErrors.publishAt}</p> : null}
           {scheduleOpen ? (
             <div className="mt-3">
-              <PublishCheck target={{ postId }} />
+              <PublishCheck target={{ postId }} canUseAi={canUseAi} />
             </div>
           ) : null}
         </details>
