@@ -15,7 +15,7 @@ import {
 } from "@sahan-sac/chat-kit/visitor-cookie";
 
 import { recordAiRun } from "@/lib/ai/activity/record";
-import { chatAvailable } from "@/lib/ai/availability";
+import { chatSwitchedOn } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
 import { chatSiteWithGuidance } from "@/lib/ai/context";
 import { limit } from "@/lib/cache/ratelimit";
@@ -28,6 +28,7 @@ import { log } from "@/lib/log";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import { isAllowedOrigin } from "@/lib/security/origin";
 import { readBodyText } from "@/lib/security/read-body";
+import { CONTACT_FALLBACK, claimDailyReply } from "@/lib/chatbot/daily-limit";
 import type { ChatbotConfig } from "@/lib/settings/schema";
 import { getPublicSettings } from "@/lib/settings/service";
 
@@ -178,6 +179,7 @@ export async function POST(request: NextRequest) {
       tone: "professional",
       greeting: "Hi! How can I help?",
       trainingDataVersion: 0,
+      dailyReplyLimit: 500,
     };
 
     try {
@@ -193,8 +195,12 @@ export async function POST(request: NextRequest) {
       log.warn("Failed to load settings in chat route, proceeding with defaults", { error: String(err) });
     }
 
-    if (!chatAvailable(runtime, { featureChatbotEnabled, chatbotConfigEnabled: chatbotConfig.enabled }, env)) {
+    if (!chatSwitchedOn(runtime, { featureChatbotEnabled, chatbotConfigEnabled: chatbotConfig.enabled }, env)) {
       return jsonResponse({ error: "Chatbot is not available" }, { status: 503 });
+    }
+    // The daily count is raised only when a provider could answer, and before anything is stored or asked.
+    if (runtime.providers.length === 0 || !(await claimDailyReply(chatbotConfig.dailyReplyLimit))) {
+      return jsonResponse(CONTACT_FALLBACK, { status: 503 });
     }
 
     // Reads run together; history is taken before this turn is stored.
@@ -247,7 +253,7 @@ export async function POST(request: NextRequest) {
     };
 
     if (h.get("accept")?.includes(CHAT_STREAM_TYPE)) {
-      const { body, finished } = streamReply((visitor) => streamChat(input, { ...deps, ...visitor }), request.signal);
+      const { body, finished } = streamReply((visitor) => streamChat(input, { ...deps, ...visitor }), request.signal, CONTACT_FALLBACK.error);
       // Registered before the response, so the work after a visitor leaves (transcript, request log) still completes.
       after(async () => {
         const result = await finished;
@@ -265,7 +271,7 @@ export async function POST(request: NextRequest) {
 
     if (!result.ok) {
       log.warn("AI service failed for chat", { error: result.errorClass });
-      return jsonResponse({ error: "Failed to generate response" }, { status: 503 });
+      return jsonResponse(CONTACT_FALLBACK, { status: 503 });
     }
     const { text: filteredResponse, latencyMs } = result;
 

@@ -43,8 +43,9 @@ export default async function SiteLayout({
     <SiteShell origin={origin}>
       {children}
       <PageViewBeacon />
-      {/* The chatbot switch decides (chatWidgetAvailable); the stored enabled flag it replaces is not read here. */}
-      {(await chatWidgetAvailable()) && <ChatWidgetLoader enabled config={{ ...chatbotConfig, enabled: true }} siteUrl={origin} />}
+      {/* The chatbot switch decides (chatWidgetAvailable); the stored enabled flag it replaces is not read here.
+          Only the greeting goes to the browser: the daily limit is not public. */}
+      {(await chatWidgetAvailable()) && <ChatWidgetLoader enabled config={{ greeting: chatbotConfig.greeting }} siteUrl={origin} />}
     </SiteShell>
   );
 }

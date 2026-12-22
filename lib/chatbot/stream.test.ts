@@ -17,7 +17,7 @@ async function turn(sentences: string[], result: StreamChatResult | Error) {
     sentences.forEach(onSentence);
     if (result instanceof Error) throw result;
     return result;
-  }, new AbortController().signal);
+  }, new AbortController().signal, "Get in touch:");
   const seen: string[] = [];
   const reply = await readReply(streamed(body), (text) => seen.push(text));
   return { reply, seen, finished: await finished };
@@ -42,8 +42,7 @@ test("a cut reply keeps its sentences and says so", async () => {
 test("no reply at all, or a crash, offers the contact options", async () => {
   for (const failure of [{ ok: false, errorClass: "http_500" } as const, new Error("boom")]) {
     const { reply, finished } = await turn([], failure);
-    assert.equal(reply.ok, false);
-    assert.equal(!reply.ok && reply.contact, true);
+    assert.deepEqual(reply, { ok: false, error: "Get in touch:", contact: true });
     assert.equal(finished.ok, false);
   }
 });
@@ -59,7 +58,7 @@ test("the visitor leaving aborts the run", async () => {
   const { body, finished } = streamReply((deps) => {
     signal = deps.signal;
     return new Promise((resolve) => deps.signal.addEventListener("abort", () => resolve({ ok: false, errorClass: "aborted" })));
-  }, new AbortController().signal);
+  }, new AbortController().signal, "Get in touch:");
   await body.cancel();
   assert.equal(signal.aborted, true);
   assert.deepEqual(await finished, { ok: false, errorClass: "aborted" });

@@ -11,17 +11,18 @@ import ChatContactOptions from "./ChatContactOptions";
 import ChatMarkdown from "./ChatMarkdown";
 
 interface ChatMessage {
+  /** Shows the contact options under the message. */
+  contact?: boolean;
   role: "user" | "assistant";
   content: string;
   cutShort?: boolean;
-  contact?: boolean;
   /** Already on screen while it was written, so it does not animate in again. */
   streamed?: boolean;
 }
 
 interface ChatWidgetProps {
   enabled: boolean;
-  config: ChatbotConfig;
+  config: Pick<ChatbotConfig, "greeting">;
   siteUrl?: string;
 }
 
@@ -105,7 +106,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isOpen]);
 
-  if (!enabled || !config.enabled) {
+  if (!enabled) {
     return null;
   }
 
@@ -121,7 +122,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
       streamed = true;
       setPartial(text);
     });
-    const reply = result.ok ? { content: result.reply, cutShort: result.cutShort } : { content: result.error, contact: result.contact };
+    const reply = result.ok ? { content: result.reply, cutShort: result.cutShort, contact: result.cutShort } : { content: result.error, contact: result.contact };
     setPartial("");
     setMessages((prev) => [...prev, { role: "assistant" as const, ...reply, streamed }]);
   };
@@ -197,7 +198,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
                   <>
                     <ChatMarkdown text={msg.content} />
                     {msg.cutShort && <p className="mt-2 text-xs opacity-80">This reply was cut short. You can still get in touch:</p>}
-                    {(msg.cutShort || msg.contact) && <ChatContactOptions />}
+                    {msg.contact ? <ChatContactOptions withForm={messages.findIndex((m) => m.contact) === idx} /> : null}
                   </>
                 ) : (
                   <p className="break-words leading-relaxed">{msg.content}</p>
