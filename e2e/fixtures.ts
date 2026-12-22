@@ -72,7 +72,7 @@ async function main() {
     await db.post.upsert({ where: { slug: post.slug }, update: fields, create: { slug: post.slug, ...fields } });
   }
 
-  const { email, media, lead, training, conversation, product } = E2E_ROWS;
+  const { email, media, lead, training, conversation, draft, product } = E2E_ROWS;
   const emailFields = { category: "test", recipient: email.recipient, subject: email.subject, status: "FAILED", errorClass: "not_configured", attempts: [] };
   await db.emailDelivery.upsert({ where: { id: email.id }, update: emailFields, create: { id: email.id, ...emailFields } });
   const mediaFields = { provider: "LOCAL" as const, accountId: "local", url: media.url, publicId: media.id, format: "webp", width: 1200, height: 800, sizeBytes: 1024, title: media.title, alt: media.title, folder: "e2e" };
@@ -93,6 +93,8 @@ async function main() {
   for (const { id, ...fields } of messages) {
     await db.chatMessage.upsert({ where: { id }, update: fields, create: { id, sessionId: conversation.sessionId, ...fields } });
   }
+  const draftFields = { question: draft.question, answer: "", origin: "person", state: "waiting" };
+  await db.draftAnswer.upsert({ where: { id: draft.id }, update: draftFields, create: { id: draft.id, ...draftFields } });
   await db.product.upsert({ where: { id: product.id }, update: { name: product.name, slug: product.slug }, create: { id: product.id, name: product.name, slug: product.slug } });
   const monitorFields = { productId: product.id, kind: "HTTP" as const, name: product.monitorName, enabled: false, status: "DOWN" as const, config: { url: "http://127.0.0.1:9/" } };
   await db.monitor.upsert({ where: { id: product.monitorId }, update: monitorFields, create: { id: product.monitorId, ...monitorFields } });

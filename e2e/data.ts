@@ -36,6 +36,7 @@ export const E2E_ROWS = {
   lead: { id: "e2elead", name: "E2E Fixture Lead", email: "lead@e2e.test" },
   training: { id: "e2etrainingentry", question: "E2E fixture question?" },
   conversation: { sessionId: "e2econversation" },
+  draft: { id: "e2edraftanswer", question: "E2E fixture draft question?" },
   // Disabled, with a plain-http target: the cron never checks it and it has no live preview.
   product: { id: "e2eproduct", name: "E2E Fixture Product", slug: "e2e-fixture-product", monitorId: "e2emonitor", monitorName: "E2E fixture monitor" },
 } as const;
