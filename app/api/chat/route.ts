@@ -17,8 +17,9 @@ import { chatSwitchedOn } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
 import { chatSiteWithGuidance } from "@/lib/ai/context";
 import { limit } from "@/lib/cache/ratelimit";
+import { CHAT_CONVERSATION_COOKIE, conversationCookieOptions, signConversationCookie } from "@/lib/chatbot/conversation-cookie";
 import { getKnowledge } from "@/lib/chatbot/knowledge";
-import { prismaChatStore as store } from "@/lib/chatbot/session";
+import { prismaChatStore as store, upsertSession } from "@/lib/chatbot/session";
 import { getEnv } from "@/lib/env";
 import { siteOrigins, siteUrl } from "@/lib/site-url";
 import { log } from "@/lib/log";
@@ -59,6 +60,8 @@ export async function POST(request: NextRequest) {
   // unknown; every response this handler returns goes through jsonResponse()
   // so that cookie always makes it onto the response, not just the success path.
   let freshVisitorCookie: string | undefined;
+  // Set when this request starts a conversation (lib/chatbot/conversation-cookie.ts).
+  let conversationCookie: string | undefined;
   function jsonResponse(body: unknown, init: ResponseInit = {}): NextResponse {
     const response = NextResponse.json(body, init);
     response.headers.set("Cache-Control", "private, no-cache, no-store, max-age=0, must-revalidate");
@@ -68,6 +71,9 @@ export async function POST(request: NextRequest) {
         freshVisitorCookie,
         chatVisitorCookieOptions(process.env.NODE_ENV === "production")
       );
+    }
+    if (conversationCookie) {
+      response.cookies.set(CHAT_CONVERSATION_COOKIE, conversationCookie, conversationCookieOptions(process.env.NODE_ENV === "production"));
     }
     return response;
   }
@@ -207,7 +213,12 @@ export async function POST(request: NextRequest) {
       const [hist, kn] = await Promise.all([
         store.getRecentMessages(chatReq.sessionId, 10).catch(() => []),
         getKnowledge().catch(() => null),
-        store.upsertSession({ sessionId: chatReq.sessionId, ipHash, userAgent: h.get("user-agent") || undefined }).catch((err) => {
+        upsertSession({ sessionId: chatReq.sessionId, ipHash, userAgent: h.get("user-agent") || undefined }).then((session) => {
+          // Only a new conversation is signed: posting to someone else's id must not hand over its cookie.
+          if (session.messagesCount === 0 && env.INTERNAL_SIGNING_SECRET) {
+            conversationCookie = signConversationCookie(chatReq.sessionId, env.INTERNAL_SIGNING_SECRET);
+          }
+        }).catch((err) => {
           log.warn("Failed to upsert chat session", { error: String(err) });
           return null;
         }),

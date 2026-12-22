@@ -164,7 +164,7 @@ export default function ChatContactForm({ intro = "Send Sahan a message and he w
       <div className="flex flex-wrap items-center gap-2">
         {/* aria-disabled, not disabled: a disabled button drops keyboard focus. */}
         <button type="submit" aria-disabled={status === "sending"} className="press min-h-9 rounded-full bg-bICON px-4 text-sm font-semibold text-white aria-disabled:opacity-50 dark:text-black">
-          Send message
+          Send to Sahan
         </button>
         {onClose ? (
           <button type="button" onClick={onClose} className={quietButton}>
