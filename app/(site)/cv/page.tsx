@@ -63,7 +63,7 @@ async function GitHubSection() {
               <a href={repo.url} className={`font-semibold ${link}`}>
                 {repo.name}
               </a>
-              <span className="opacity-60">
+              <span className="opacity-70">
                 {repo.language && ` · ${repo.language}`}
                 {repo.stars > 0 && ` · ${repo.stars}★`}
               </span>
@@ -192,7 +192,7 @@ export default async function CvPage() {
                   <Link href={`/works/${project.slug}`} className={`font-semibold ${link}`}>
                     {project.title}
                   </Link>
-                  <span className="text-sm tabular-nums opacity-60">{project.year}</span>
+                  <span className="text-sm tabular-nums opacity-70">{project.year}</span>
                 </div>
                 <p className="text-sm leading-snug opacity-75">{project.tagline}</p>
                 {project.tech && project.tech.length > 0 && (

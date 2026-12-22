@@ -96,9 +96,10 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 | 2026-10-16 | 28ab650 | email | (see commit) | enforce webhook body size limit while streaming | not checked |
 | 2026-12-20 | 29c7069 | works | next page frozen and scroll-locked after a link inside the work detail sheet | the sheet closes before its in-app links navigate | no |
 | 2026-12-21 | 0e726ea | public pages | Sticky elements (post contents rail, home FAQ aside) scrolled away: `overflow-x-hidden` on `<main>` and `overflow-hidden` on page wrappers made scroll containers. | Both now use `overflow: clip`, which clips without a scroll container. The updates filter panel lost `sticky`: with all tags open it is taller than the screen. | yes |
-| 2026-12-22 | uncommitted | e2e | E2E on master failed at the route coverage step: `/humans.txt` had no spec | `e2e/seo.spec.ts` requests it | no |
-| 2026-12-22 | uncommitted | seo | Long blog titles were cut mid-phrase; articles credited "Sahan" without the Person `@id` | `documentTitle` drops the name or shortens at a colon; `authorName` maps to the full name | no |
-| 2026-12-22 | uncommitted | updates | public post showed "(Add an image here ...)" editor prompts left by failed AI images | `dropImagePrompts` in the public post loader | no |
+| 2026-12-22 | 3983e22 | e2e | E2E on master failed at the route coverage step: `/humans.txt` had no spec | `e2e/seo.spec.ts` requests it | no |
+| 2026-12-22 | 3983e22 | seo | Long blog titles were cut mid-phrase; articles credited "Sahan" without the Person `@id` | `documentTitle` drops the name or shortens at a colon; `authorName` maps to the full name | no |
+| 2026-12-22 | 3983e22 | updates | public post showed "(Add an image here ...)" editor prompts left by failed AI images | `dropImagePrompts` in the public post loader | no |
+| 2026-12-22 | uncommitted | cv | Dates and labels on `/cv` were 4.41:1 in the light theme; hidden because CI stopped before the a11y spec | `opacity-60` raised to 70 | no |
 
 ## Template for new entries
 

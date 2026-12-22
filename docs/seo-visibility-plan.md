@@ -67,7 +67,7 @@ Pushed to the nine client repos on 2026-12-22: (distresspropertiesindubai.com an
 
 ## Fourth pass (2026-12-22)
 
-Changed on the site (not committed yet):
+Changed on the site (see git log for what is committed):
 
 - Client websites get the title "<Project> website developer", the H1 "<Project> website" and a first paragraph that says who built it (`isWebsiteOnly`, `projectPageTitle`, `roleInSentence`). Apps and products keep "<Project> developer case study". Titles that would pass 60 characters fall back to "<Project> developer".
 - CreativeWork `sameAs` uses the project's own site link, so sites that block iframes (QuestSide) have it too.
@@ -102,7 +102,7 @@ Read-only check of production. All 34 sitemap URLs answer 200 with a self canoni
 
 The Search Console exports end on 2026-12-18, before the host switch and the redirects, so they describe the old setup. Export them again in January.
 
-Changed on the site (not committed yet):
+Changed on the site (see git log for what is committed):
 
 - Blog titles are never cut mid-phrase. When the name does not fit, the title stands alone, or shortens at its colon (`documentTitle`).
 - Articles by the account named "Sahan" are credited to "Sahan Sachintha" with the Person `@id`. No admin change is needed.
