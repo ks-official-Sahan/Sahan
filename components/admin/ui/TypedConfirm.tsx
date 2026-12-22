@@ -15,6 +15,7 @@ export default function TypedConfirm({
   actionLabel,
   explanation,
   pending,
+  pendingLabel = "Removing…",
   onConfirm,
 }: {
   expected: string;
@@ -23,6 +24,8 @@ export default function TypedConfirm({
   /** What takes over or stops once confirmed. */
   explanation: string;
   pending?: boolean;
+  /** Shown on the button while pending. */
+  pendingLabel?: string;
   onConfirm: (typed: string) => void;
 }) {
   const id = useId();
@@ -58,7 +61,7 @@ export default function TypedConfirm({
         </p>
       </div>
       <button type="submit" className={buttonVariants.smallDanger} disabled={!ready} aria-disabled={!ready}>
-        {pending ? "Removing…" : actionLabel}
+        {pending ? pendingLabel : actionLabel}
       </button>
     </form>
   );

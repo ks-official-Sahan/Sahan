@@ -8,6 +8,7 @@ export const AI_ACTIVITY = "/admin/ai/activity";
 export const AI_BLOG = "/admin/ai/blog";
 export const AI_PROVIDERS = "/admin/ai/providers";
 export const AI_CHAINS = "/admin/ai/chains";
+export const AI_HISTORY = "/admin/ai/history";
 
 /** Active state of a nav link: exact for the dashboard and the AI overview, prefix for sections. */
 export function isActive(pathname: string, href: string): boolean {

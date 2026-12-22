@@ -126,7 +126,7 @@ export function costAvailable(config: AiConfig, providerId: string, model: strin
 }
 
 /** A model's limit never sits above its provider's for the same period and metric. Other combinations are not compared. */
-function exceedsProvider(model: LimitSet, provider: LimitSet | undefined): boolean {
+export function exceedsProvider(model: LimitSet, provider: LimitSet | undefined): boolean {
   if (!provider) return false;
   return PERIODS.some((period) => METRICS.some((metric) => {
     const cap = provider[period]?.[metric];
