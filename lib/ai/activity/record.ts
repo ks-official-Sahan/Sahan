@@ -6,7 +6,7 @@ import { after } from "next/server";
 
 import type { AiRunReport } from "@sahan-sac/ai-core/providers";
 
-import { repos } from "@/lib/data";
+import { withTx } from "@/lib/data";
 import type { AiRequestRowInput, AiUsageTotalInput } from "@/lib/data/ai-activity";
 import { log } from "@/lib/log";
 
@@ -24,7 +24,8 @@ export interface RecordDeps {
 }
 
 const production: RecordDeps = {
-  write: (requests, totals) => repos.aiActivity.record(requests, totals),
+  // One transaction: a crash never leaves attempt rows without their totals.
+  write: (requests, totals) => withTx((tx) => tx.aiActivity.record(requests, totals)),
   schedule: (task) => {
     try {
       after(task);

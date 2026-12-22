@@ -122,9 +122,12 @@ async function AiActivityContent({ searchParams }: { searchParams: Promise<Recor
                   <td className={tdClass}>
                     <div className="text-sm font-semibold">{row.providerId}</div>
                     {row.model ? <code className="font-mono text-xs text-muted-foreground">{row.model}</code> : <span className="text-xs text-muted-foreground">Model unknown</span>}
-                    {/* Details that are hidden as columns on small screens, folded under the provider. */}
+                    {/* Columns hidden on small screens are folded under the provider instead. */}
                     <div className="mt-1 text-xs text-muted-foreground s640:hidden">
                       {row.effort ?? "No effort"} · {row.ms} ms
+                    </div>
+                    <div className="mt-1 text-xs text-muted-foreground lg:hidden">
+                      <Tokens row={row} /> · {costLabel(row.costMicros)}
                     </div>
                   </td>
                   <td className={`${tdClass} hidden s640:table-cell text-sm`}>{row.effort ?? <span className="text-muted-foreground">None</span>}</td>

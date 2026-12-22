@@ -289,8 +289,9 @@ export async function aiActivityPruneJob(
   now = Date.now()
 ): Promise<{ deleted: number; error?: string }> {
   const day = 24 * 60 * 60 * 1000;
+  // Declared outside the try, so a failure in a later batch still reports what the earlier ones deleted.
+  let deleted = 0;
   try {
-    let deleted = 0;
     const started = Date.now();
     for (;;) {
       const count = await client.aiActivity.pruneRequestsBefore(new Date(now - AI_REQUEST_KEEP_DAYS * day), AUDIT_PRUNE_BATCH);
@@ -302,8 +303,8 @@ export async function aiActivityPruneJob(
     return { deleted };
   } catch (error) {
     const name = error instanceof Error ? error.name : "unknown";
-    log.error("AI log prune failed", { error: name });
-    return { deleted: 0, error: name };
+    log.error("AI log prune failed", { error: name, deleted });
+    return { deleted, error: name };
   }
 }
 

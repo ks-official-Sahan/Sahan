@@ -46,7 +46,8 @@ export async function generateBlogImage(prompt: string, options: BlogImageOption
   const generate = deps.generate ?? generateImage;
   const attempts: AiAttempt[] = [];
   const outcome = await generate(prompt, deps.config, { aspectRatio: options.aspectRatio, signal: options.signal, onAttempt: (a) => attempts.push(a) });
-  deps.record?.({ purpose: "image", promptChars: prompt.length, attempts });
+  const cancelled = attempts.filter((a) => a.errorClass === "cancelled");
+  deps.record?.({ purpose: "image", promptChars: prompt.length, attempts: attempts.filter((a) => a.errorClass !== "cancelled"), cancelled });
   if (!outcome.ok) return { ok: false, stage: "generate", error: outcome.error };
 
   const image = { base64: outcome.base64, mimeType: outcome.mimeType };

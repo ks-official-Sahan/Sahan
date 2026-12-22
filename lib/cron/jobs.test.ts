@@ -405,6 +405,27 @@ describe("aiActivityPruneJob", () => {
     assert.equal(usage.length, 1);
   });
 
+  test("a failure in a later batch returns the rows already deleted, with the error", async () => {
+    const old = Array.from({ length: AUDIT_PRUNE_BATCH + 1 }, (_, i) => new Date(now - (AI_REQUEST_KEEP_DAYS + 1 + i) * DAY));
+    let call = 0;
+    const client = {
+      aiActivity: {
+        pruneRequestsBefore: async (_before: Date, batch: number) => {
+          call += 1;
+          if (call > 1) throw new Error("second batch failed");
+          old.splice(0, batch);
+          return batch;
+        },
+        pruneUsageBefore: unused,
+        record: unused,
+        list: unused,
+      },
+    } as unknown as Parameters<typeof aiActivityPruneJob>[0];
+    const result = await aiActivityPruneJob(client, now);
+    assert.equal(result.deleted, AUDIT_PRUNE_BATCH);
+    assert.equal(result.error, "Error");
+  });
+
   test("a failed prune reports the error name only", async () => {
     const client = {
       aiActivity: {

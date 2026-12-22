@@ -252,7 +252,7 @@ export function imageConfigFromEnv(env: AiEnv): ImageConfig | null {
  * the transport, so it is read here and never leaves this module.
  */
 export function imageErrorClass(error: string): string {
-  if (/timed out/.test(error)) return "timeout";
+  if (/timed? ?out|timeout/i.test(error)) return "timeout";
   const status = /HTTP (\d{3})/.exec(error);
   if (status) return `http_${status[1]}`;
   if (/no image/.test(error)) return "no_image";
@@ -280,7 +280,11 @@ export async function generateImage(
     const started = Date.now();
     const outcome = await target.run();
     const base = { provider: target.provider, group: target.provider, ms: Date.now() - started, ...(target.model ? { model: target.model } : {}) };
-    options.onAttempt?.(outcome.ok ? { ...base, ok: true } : { ...base, ok: false, errorClass: imageErrorClass(outcome.error) });
+    // A failure after the caller left is the caller's doing, not the provider's: it is recorded as cancelled.
+    const stoppedByCaller = !outcome.ok && options.signal?.aborted;
+    options.onAttempt?.(
+      outcome.ok ? { ...base, ok: true } : { ...base, ok: false, errorClass: stoppedByCaller ? "cancelled" : imageErrorClass(outcome.error) }
+    );
     if (outcome.ok) return outcome;
     failures.push(outcome.error);
   }

@@ -58,10 +58,23 @@ test("each image call is recorded once as an image request, with its provider at
     {
       purpose: "image",
       promptChars: "a diagram".length,
+      cancelled: [],
       attempts: [
         { provider: "nvidia", group: "nvidia", ok: false, errorClass: "http_500", ms: 3 },
         { provider: "gemini", group: "gemini", ok: true, ms: 4 },
       ],
     },
   ]);
+});
+
+test("an image attempt the caller cancelled is reported under cancelled, not attempts", async () => {
+  const records: { attempts: readonly { provider: string }[]; cancelled?: readonly { provider: string; errorClass?: string }[] }[] = [];
+  const sink: ImageSink = { storeGenerated: async () => ({ ok: true, mediaId: "m1", url: "u" }) };
+  const generate = async (_p: string, _c: ImageConfig, opts: { onAttempt?: (a: unknown) => void }) => {
+    opts.onAttempt?.({ provider: "nvidia", group: "nvidia", ok: false, errorClass: "cancelled", ms: 2 });
+    return { ok: false as const, error: "Image generation timed out." };
+  };
+  await generateBlogImage("a diagram", options, { config, sink, generate: generate as never, record: (r) => records.push(r) });
+  assert.deepEqual(records[0]!.attempts, []);
+  assert.deepEqual(records[0]!.cancelled?.map((a) => [a.provider, a.errorClass]), [["nvidia", "cancelled"]]);
 });

@@ -240,3 +240,28 @@ test("generateImage records one attempt per provider with classes, never the pro
   );
   assert.equal(JSON.stringify(outcome).includes("SECRET"), false);
 });
+
+test("an image attempt stopped by the caller's signal is reported as cancelled", async () => {
+  const controller = new AbortController();
+  const fetchImpl = (async () => {
+    controller.abort();
+    throw new Error("socket closed by caller");
+  }) as typeof fetch;
+  const attempts: AiAttempt[] = [];
+  const outcome = await generateImage("a cat", { nvidia: { apiKey: "k", model: "flux" }, gemini: { apiKey: "k", model: "gem" } }, {
+    fetchImpl,
+    signal: controller.signal,
+    onAttempt: (a) => attempts.push(a),
+  });
+  assert.equal(outcome.ok, false);
+  assert.deepEqual(attempts.map((a) => [a.provider, a.ok, a.errorClass]), [["nvidia", false, "cancelled"]]);
+});
+
+test("a provider's own timeout stays a timeout, not a cancellation", async () => {
+  const fetchImpl = (async () => {
+    throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+  }) as typeof fetch;
+  const attempts: AiAttempt[] = [];
+  await generateImage("a cat", { nvidia: { apiKey: "k", model: "flux" } }, { fetchImpl, onAttempt: (a) => attempts.push(a) });
+  assert.deepEqual(attempts.map((a) => [a.provider, a.errorClass]), [["nvidia", "timeout"]]);
+});
