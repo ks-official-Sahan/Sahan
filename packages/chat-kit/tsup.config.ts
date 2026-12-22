@@ -15,6 +15,7 @@ export default defineConfig({
     "src/parts.ts",
     "src/lead.ts",
     "src/handler.ts",
+    "src/stream.ts",
     "src/session-summaries.ts",
   ],
   format: ["esm"],
