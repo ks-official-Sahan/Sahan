@@ -137,6 +137,6 @@ export function keyStatusOf(rows: readonly ReencryptRow[] | null, current: strin
   // The same key twice means no previous key: its ids would mark current rows as needing it.
   const usable = previousSet && previousProblem === null && previous !== current ? previous! : null;
   const use = keyUse(rows ?? [], current!, usable);
-  const removable = usable !== null && !readFailed && use.needsPrevious.length === 0;
+  const removable = previousSet && previousProblem === null && !readFailed && use.needsPrevious.length === 0;
   return { keyProblem, previousSet, previousProblem, readFailed, removable, ...use };
 }

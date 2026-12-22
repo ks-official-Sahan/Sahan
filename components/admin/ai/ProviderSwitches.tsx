@@ -109,7 +109,7 @@ export default function ProviderSwitches({
                     disabled={disabled}
                     onChange={() => void toggle(row)}
                     aria-label={row.label}
-                    className="size-5 cursor-pointer accent-primary disabled:cursor-default"
+                    className="size-6 cursor-pointer accent-primary disabled:cursor-default"
                   />
                   <span>{row.on ? "On" : "Off"}</span>
                 </label>

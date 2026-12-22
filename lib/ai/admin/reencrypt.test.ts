@@ -136,6 +136,7 @@ test("keyStatusOf says whether the previous key can be removed, and names sets t
   assert.deepEqual(keyStatusOf(rows, CURRENT, PREVIOUS), { keyProblem: null, previousSet: true, previousProblem: null, readFailed: false, removable: false, needsPrevious: ["anthropic"], unopenable: ["gemini"] });
   assert.deepEqual(keyStatusOf(rows.slice(1), CURRENT, undefined), { keyProblem: null, previousSet: false, previousProblem: null, readFailed: false, removable: false, needsPrevious: [], unopenable: ["gemini"] });
   assert.deepEqual(keyStatusOf(rows.slice(0, 1), CURRENT, CURRENT).needsPrevious, [], "the same key twice is no previous key");
+  assert.equal(keyStatusOf([], CURRENT, CURRENT).removable, true, "a copy of the current key is never needed");
   assert.equal(keyStatusOf(rows, CURRENT, "short").previousProblem, "short");
   assert.equal(keyStatusOf(rows, undefined, PREVIOUS).keyProblem, "missing");
 });
