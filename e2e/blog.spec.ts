@@ -285,3 +285,51 @@ test("a private kind is refused by one-click writing and dropped from a preview"
   });
   expect(generate.status()).toBe(400);
 });
+
+test("the claims check runs only when asked, is a hint, and its failure leaves the other warnings", async ({ page }) => {
+  test.setTimeout(120_000);
+  const id = uniqueId(test.info().workerIndex);
+  const claim = "It is 40% faster than before.";
+  let calls = 0;
+  let fail = false;
+  await page.route("**/api/admin/ai/claims", (route) => {
+    calls += 1;
+    return fail
+      ? route.fulfill({ status: 502, json: { ok: false, error: "No AI provider answered." } })
+      : route.fulfill({
+          json: {
+            ok: true,
+            findings: [{ kind: "unsupported-claim", message: `No source for: ${claim}`, place: { field: "content", text: claim } }],
+            notes: ["A private Post source was left out and not sent again."],
+          },
+        });
+  });
+  await page.goto("/admin/blog/new");
+  await fillRequired(page, `E2E claims ${id}`, id);
+  await page.getByLabel("Post body").fill(`${claim} See http://localhost:3000/setup for more.`);
+
+  const sheet = page.getByRole("dialog");
+  const otherWarning = sheet.getByText("This link points to a private or local address.");
+  await page.getByRole("button", { name: "Publish now", exact: true }).click();
+  await expect(otherWarning).toBeVisible({ timeout: 30_000 });
+  expect(calls).toBe(0);
+
+  await sheet.getByRole("button", { name: "Check claims with AI" }).click();
+  await expect(sheet.getByText("This is a hint, not proof: the AI can be wrong.")).toBeVisible();
+  await expect(sheet.getByText("A private Post source was left out and not sent again.")).toBeVisible();
+  await expect(otherWarning).toBeVisible();
+  await sheet.getByRole("listitem").filter({ hasText: claim }).getByRole("button", { name: "Show in editor" }).click();
+  await expect(sheet).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(claim);
+
+  // Reopening shows the same answer without a second request.
+  await page.getByRole("button", { name: "Publish now", exact: true }).click();
+  await expect(sheet.getByText("This is a hint, not proof: the AI can be wrong.")).toBeVisible();
+  expect(calls).toBe(1);
+
+  fail = true;
+  await sheet.getByRole("button", { name: "Check claims again" }).click();
+  await expect(sheet.getByText("The claims check did not run. No AI provider answered. You can still publish.")).toBeVisible();
+  await expect(otherWarning).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
+});

@@ -25,6 +25,8 @@
     ".": "./src/index.ts",
     "./deps": "./src/deps.ts",
     "./generate": "./src/generate.ts",
+    "./outline": "./src/outline.ts",
+    "./outline-ai": "./src/outline-ai.ts",
     "./helpers": "./src/helpers.ts",
     "./prompts": "./src/prompts.ts",
     "./helper-prompts": "./src/helper-prompts.ts",
@@ -41,6 +43,7 @@
     "./draft": "./src/draft.ts",
     "./concurrency": "./src/concurrency.ts",
     "./checks": "./src/checks.ts",
+    "./claims": "./src/claims.ts",
     "./sources": "./src/sources.ts",
     "./package.json": "./package.json"
   },
@@ -89,6 +92,14 @@
       "./generate": {
         "types": "./dist/generate.d.ts",
         "import": "./dist/generate.js"
+      },
+      "./outline": {
+        "types": "./dist/outline.d.ts",
+        "import": "./dist/outline.js"
+      },
+      "./outline-ai": {
+        "types": "./dist/outline-ai.d.ts",
+        "import": "./dist/outline-ai.js"
       },
       "./helpers": {
         "types": "./dist/helpers.d.ts",
@@ -153,6 +164,10 @@
       "./checks": {
         "types": "./dist/checks.d.ts",
         "import": "./dist/checks.js"
+      },
+      "./claims": {
+        "types": "./dist/claims.d.ts",
+        "import": "./dist/claims.js"
       },
       "./sources": {
         "types": "./dist/sources.d.ts",
