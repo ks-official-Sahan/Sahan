@@ -45,6 +45,7 @@
     "./checks": "./src/checks.ts",
     "./claims": "./src/claims.ts",
     "./sources": "./src/sources.ts",
+    "./redact": "./src/redact.ts",
     "./package.json": "./package.json"
   },
   "types": "./src/index.ts",
@@ -172,6 +173,10 @@
       "./sources": {
         "types": "./dist/sources.d.ts",
         "import": "./dist/sources.js"
+      },
+      "./redact": {
+        "types": "./dist/redact.d.ts",
+        "import": "./dist/redact.js"
       },
       "./package.json": "./package.json"
     }

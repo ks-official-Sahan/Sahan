@@ -7,14 +7,18 @@ import { getSetting } from "@/lib/settings/service";
 
 import type { SourceDeps } from "./core";
 import { sourceReaders } from "./kinds";
+import { withPrivateReaders } from "./private-kinds";
 
 /** The readers over this app's own data. */
 export const realSourceDeps = (): SourceDeps =>
-  sourceReaders({
-    repos,
-    github: getGitHubSnapshot,
-    githubSettings: () => getSetting("github.feed"),
-    npm: getNpmSnapshot,
-    npmSettings: () => getSetting("npm.packages"),
-    now: Date.now,
-  });
+  withPrivateReaders(
+    sourceReaders({
+      repos,
+      github: getGitHubSnapshot,
+      githubSettings: () => getSetting("github.feed"),
+      npm: getNpmSnapshot,
+      npmSettings: () => getSetting("npm.packages"),
+      now: Date.now,
+    }),
+    { repos, github: getGitHubSnapshot, now: Date.now },
+  );

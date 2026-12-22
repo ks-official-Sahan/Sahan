@@ -1,4 +1,4 @@
-import { sourceKey, type PostSourceKind, type PostSourceRef, type SourceOption, type SourcesPreview } from "@sahan-sac/blog-kit/sources";
+import { isPrivateSourceKind, sourceKey, type PostSourceKind, type PostSourceRef, type SourceOption, type SourcesPreview } from "@sahan-sac/blog-kit/sources";
 
 // What the picker holds. Pure, so its rules are tested without a browser.
 
@@ -8,12 +8,31 @@ export interface SourceSelection {
   preview: SourcesPreview | null;
   /** Names of items the server dropped, to tell the writer. */
   dropped: string[];
+  /** A developer's own wording of private sources, by sourceKey. Kept only here, and sent again with every step. */
+  edits?: Readonly<Record<string, string>>;
+  /** The developer confirmed the private text in this exact preview. */
+  confirmed?: boolean;
 }
 
 export const NO_SOURCES: SourceSelection = { chosen: [], preview: null, dropped: [] };
 
-/** True while the writer has not seen the text of what they chose, so nothing may be sent. */
-export const previewPending = (selection: SourceSelection): boolean => selection.chosen.length > 0 && !selection.preview;
+export const hasPrivate = (selection: SourceSelection): boolean => selection.chosen.some((option) => isPrivateSourceKind(option.kind));
+
+/** True while the writer has not seen the text of what they chose, or not confirmed private text, so nothing may be sent. */
+export const previewPending = (selection: SourceSelection): boolean =>
+  selection.chosen.length > 0 && (!selection.preview || (hasPrivate(selection) && !selection.confirmed));
+
+/** The edits of what is still chosen, as the server takes them. */
+export function editsOf({ chosen, edits = {} }: SourceSelection) {
+  return chosen.flatMap(({ kind, id }) => {
+    const text = edits[sourceKey({ kind, id })];
+    return isPrivateSourceKind(kind) && text !== undefined ? [{ kind, id, text }] : [];
+  });
+}
+
+/** What a writing step sends to confirm its sources: the digest of the preview, and the edits it was made with. */
+export const confirmationOf = (selection: SourceSelection) =>
+  selection.preview && !previewPending(selection) ? { digest: selection.preview.digest, edits: editsOf(selection) } : null;
 
 /** Takes a preview from the server: dropped items leave the selection and are named. */
 export function withPreview(selection: SourceSelection, preview: SourcesPreview): SourceSelection {
@@ -22,6 +41,7 @@ export function withPreview(selection: SourceSelection, preview: SourcesPreview)
     chosen: selection.chosen.filter((item) => !gone.has(sourceKey(item))),
     preview,
     dropped: selection.chosen.filter((item) => gone.has(sourceKey(item))).map((item) => item.label),
+    edits: selection.edits,
   };
 }
 

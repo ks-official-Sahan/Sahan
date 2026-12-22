@@ -28,6 +28,7 @@ export default defineConfig({
     "src/checks.ts",
     "src/claims.ts",
     "src/sources.ts",
+    "src/redact.ts",
   ],
   format: ["esm"],
   dts: { resolve: false },
