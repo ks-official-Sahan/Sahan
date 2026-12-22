@@ -89,7 +89,7 @@ test("limit_reached is given with its sentence and keeps the rest of the order",
   const usage: UsageInput = {
     kind: "rows",
     now: new Date("2026-12-22T10:00:00Z"),
-    rows: [{ day: "2026-12-22", providerId: "gemini", model: "", requests: 5, inputTokens: 0, outputTokens: 0 }],
+    rows: [{ day: "2026-12-22", providerId: "gemini", model: "", requests: 5, inputTokens: 0, outputTokens: 0, costMicros: 0, unpriced: 0 }],
   };
   const config: AiConfig = { limits: { providers: { gemini: { daily: { requests: 5 } } } } };
   const result = run([{ provider: "gemini", model: "g-flash" }, { provider: "mistral", model: "m" }], config, { usage, purpose: "blog" });
