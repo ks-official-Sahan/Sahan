@@ -27,12 +27,12 @@ test.describe("super admin", () => {
     // An unknown purpose and a malformed provider are dropped, not sent to the database: the page still renders.
     await page.goto("/admin/ai/activity?purpose=admin&provider=x%20y&before=bad");
     await expect(page.getByRole("heading", { name: "AI activity", exact: true })).toBeVisible();
-    await expect(page.getByLabel("Purpose")).toHaveValue("");
-    await expect(page.getByLabel("Provider")).toHaveValue("");
+    await expect(page.getByLabel("Purpose", { exact: true })).toHaveValue("");
+    await expect(page.getByLabel("Provider", { exact: true })).toHaveValue("");
 
     await page.goto("/admin/ai/activity?purpose=chat&result=failed");
-    await expect(page.getByLabel("Purpose")).toHaveValue("chat");
-    await expect(page.getByLabel("Result")).toHaveValue("failed");
+    await expect(page.getByLabel("Purpose", { exact: true })).toHaveValue("chat");
+    await expect(page.getByLabel("Result", { exact: true })).toHaveValue("failed");
   });
 
   test("an authenticator check opens the window with time left, and Lock now ends it", async ({ page }) => {
