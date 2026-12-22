@@ -55,6 +55,8 @@ export interface AiProvider {
    * behind the healthy ones.
    */
   readonly priority?: number;
+  /** The model this provider asks for, when the factory knows it (for admin screens). */
+  readonly model?: string;
   generate(prompt: ModelPrompt, options?: AiGenerateOptions): Promise<AiOutcome>;
 }
 
@@ -335,6 +337,7 @@ export function openRouterProvider(config: {
 
   return {
     name: config.name ?? "openrouter",
+    model,
     async generate(prompt, options) {
       if (!config.allowPaidModels && !model.endsWith(FREE_SUFFIX)) {
         return { ok: false, errorClass: "paid_model_blocked", retryable: true };
@@ -380,6 +383,7 @@ export function openAiCompatibleProvider(config: {
   const client = createOpenAI({ apiKey: config.apiKey, baseURL: config.baseUrl, headers: config.headers, fetch: config.fetch });
   return {
     name: config.name,
+    model: config.model,
     generate: (prompt, options) => sdkGenerate(client.chat(config.model), prompt, options),
   };
 }
@@ -418,6 +422,7 @@ export function anthropicProvider(config: {
   const base = (config.baseUrl || "https://api.anthropic.com").replace(/\/+$/, "");
   return {
     name: "anthropic",
+    model: config.model,
     async generate(prompt, options) {
       try {
         const system = options?.jsonMode ? `${prompt.system}\n\nReply with one JSON value only, no prose and no code fences.` : prompt.system;
@@ -459,6 +464,7 @@ export function geminiProvider(config: { apiKey: string; model?: string; fetchIm
 
   return {
     name: "gemini",
+    model,
     async generate(prompt, options) {
       try {
         const maxOutputTokens = options?.maxTokens ?? 2400;
@@ -530,6 +536,7 @@ export function vertexProvider(config: {
 
   return {
     name: "vertex",
+    model,
     lastResort: true,
     async generate(prompt, options) {
       try {

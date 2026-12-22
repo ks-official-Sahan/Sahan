@@ -2,9 +2,11 @@
 // whole nav config (labels, links, icons) into the browser bundle.
 
 export const ADMIN_HOME = "/admin";
+/** The AI overview: its sub-pages (providers, chains, ...) are other pages, so it matches only itself. */
+export const AI_HOME = "/admin/ai";
 
-/** Active state of a nav link: exact for the dashboard, prefix for sections. */
+/** Active state of a nav link: exact for the dashboard and the AI overview, prefix for sections. */
 export function isActive(pathname: string, href: string): boolean {
-  if (href === ADMIN_HOME) return pathname === href;
+  if (href === ADMIN_HOME || href === AI_HOME) return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
 }

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { DEFAULT_GRANTS, PERMISSIONS, type Permission } from "../auth/permissions";
-import { isActive } from "./active";
+import { AI_HOME, isActive } from "./active";
 import { ADMIN_COMMANDS, ADMIN_NAV, ADMIN_NAV_GROUPS, commandsFor, navFor } from "./nav";
 
 const linksFor = (granted: readonly Permission[]) =>
@@ -71,6 +71,21 @@ test("isActive: the dashboard matches only itself, sections match nested paths",
   assert.equal(isActive("/admin/users", "/admin/users"), true);
   assert.equal(isActive("/admin/users/42", "/admin/users"), true);
   assert.equal(isActive("/admin/users-archive", "/admin/users"), false);
+});
+
+test("the AI overview is marked only on its own page, not on the AI sub-pages", () => {
+  assert.equal(AI_HOME, "/admin/ai");
+  assert.equal(isActive("/admin/ai", AI_HOME), true);
+  assert.equal(isActive("/admin/ai/providers", AI_HOME), false);
+  assert.equal(isActive("/admin/chatbot", AI_HOME), false);
+});
+
+test("AI group: after Audience; a manager sees only Chatbot in it; an editor sees no AI group", () => {
+  const ids = navFor(PERMISSIONS).map((section) => section.id);
+  assert.equal(ids[ids.indexOf("audience") + 1], "ai");
+  const manager = navFor(DEFAULT_GRANTS.MANAGER).find((section) => section.id === "ai");
+  assert.deepEqual(manager?.items.map((item) => item.href), ["/admin/chatbot"]);
+  assert.equal(navFor(DEFAULT_GRANTS.EDITOR).some((section) => section.id === "ai"), false);
 });
 
 test("each palette command asks for the same permission its page enforces", () => {

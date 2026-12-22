@@ -443,7 +443,7 @@ export function realProviders(
     const provider = adapter.create({ env, purpose, fetch: fetchImpl });
     // Explicit order: the operator's sequence stands. Default: paid ones go last.
     return explicit
-      ? { name: provider.name, generate: provider.generate, priority: index }
-      : { name: provider.name, generate: provider.generate, lastResort: adapter.paid(env, purpose) || provider.lastResort };
+      ? { name: provider.name, model: provider.model, generate: provider.generate, priority: index }
+      : { name: provider.name, model: provider.model, generate: provider.generate, lastResort: adapter.paid(env, purpose) || provider.lastResort };
   });
 }

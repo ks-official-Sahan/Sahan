@@ -232,6 +232,21 @@ test("version 5 gives the four system pages to exactly the roles that held manag
   assert.equal((await seedRolePermissions(db)).inserted, 0, "a second run changes nothing");
 });
 
+test("version 7 adds the AI permissions to no editable role; only the fixed roles hold them", async () => {
+  const { db, grants, settings } = fakeDb();
+  // A version 6 database: MANAGER and EDITOR already hold their defaults.
+  settings.set("rbac.seedVersion", { version: 6 });
+  grants.push({ role: "MANAGER", permission: "viewBlog" }, { role: "EDITOR", permission: "viewBlog" });
+
+  const result = await seedRolePermissions(db);
+  const aiPermissions = ["viewAi", "manageAi", "manageAiProviders"];
+  for (const permission of aiPermissions) {
+    assert.deepEqual(grants.filter((grant) => grant.permission === permission), [], permission);
+  }
+  assert.equal(result.inserted, 0);
+  assert.deepEqual(settings.get("rbac.seedVersion"), { version: RBAC_SEED_VERSION });
+});
+
 test("seeded permissions are always real catalogue keys", async () => {
   const { db, grants } = fakeDb();
   await seedRolePermissions(db);

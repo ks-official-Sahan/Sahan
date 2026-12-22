@@ -26,6 +26,8 @@ test("closeGroups follows dependencies transitively and returns a sorted set", (
 
 test("groupOf puts an unlisted table under other", () => {
   assert.equal(groupOf("posts"), "blog");
+  assert.equal(groupOf("ai_credentials"), "aiSetup");
+  assert.equal(groupOf("ai_usage_daily"), "aiSetup");
   assert.equal(groupOf("table_added_later"), "other");
 });
 

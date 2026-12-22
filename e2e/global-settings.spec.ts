@@ -73,14 +73,14 @@ test("maintenance mode: visitors get the maintenance page, the admin keeps worki
   }
 });
 
-test("the chatbot switch is read-only for the owner (SUPER_ADMIN lacks manageChatbotTraining)", async ({ page }) => {
+test("the owner (SUPER_ADMIN) can switch the chatbot, which needs manageChatbotTraining", async ({ page }) => {
   await openSettings(page);
-  await expect(page.getByLabel("Show the chatbot widget on the public site", { exact: true })).toBeDisabled();
+  await expect(page.getByLabel("Show the chatbot widget on the public site", { exact: true })).toBeEnabled();
   await expect(page.getByLabel('Enable "read more" expansion on long content', { exact: true })).toBeEnabled();
 });
 
 test.describe("features as the developer", () => {
-  // Only DEVELOPER holds manageChatbotTraining, which the chatbot switch needs.
+  // DEVELOPER and SUPER_ADMIN hold manageChatbotTraining, which the chatbot switch needs.
   test.use({ storageState: STORAGE_STATE.developer });
 
   test("features toggles save and restore", async ({ page, browser }) => {

@@ -21,6 +21,15 @@ test("default order: free providers first; paid ones only with AI_ALLOW_PAID, an
   assert.deepEqual(paid.map((provider) => Boolean(provider.lastResort)), [false, false, true, true]);
 });
 
+test("each provider reports the model it will ask for, for the admin Overview", () => {
+  const keys = { GEMINI_API_KEY: FAKE, CHAT_GEMINI_MODEL: "gemini-chat-model", NVIDIA_API_KEY: FAKE };
+  const providers = realProviders(env(keys), "chat");
+  assert.deepEqual(providers.map((provider) => [provider.name, provider.model]), [
+    ["gemini", "gemini-chat-model"],
+    ["nvidia", "nvidia/nemotron-3-super-120b-a12b"],
+  ]);
+});
+
 test("explicit order: only the listed providers run, in that order, and paid still needs AI_ALLOW_PAID", () => {
   const keys = { GEMINI_API_KEY: FAKE, NVIDIA_API_KEY: FAKE, DEEPSEEK_API_KEY: FAKE };
   const ordered = realProviders(env({ ...keys, AI_PROVIDER_ORDER: "NVIDIA, gemini, deepseek, nvidia" }), "chat");

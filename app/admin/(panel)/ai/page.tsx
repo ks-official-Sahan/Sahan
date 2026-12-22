@@ -1,0 +1,95 @@
+import { Metadata } from "next";
+import { Suspense } from "react";
+
+import EmptyState from "@/components/admin/ui/EmptyState";
+import FreshState from "@/components/admin/ui/FreshState";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { cardClass } from "@/components/admin/ui/styles";
+import { purposeChains, type ChainStep, type PurposeChain } from "@/lib/ai/chain-overview";
+import { requirePermission } from "@/lib/auth/dal";
+import AiSkeleton from "./skeleton";
+
+export const metadata: Metadata = {
+  title: "AI",
+  robots: "noindex, nofollow, nocache",
+};
+
+const PURPOSE_TEXT: Record<PurposeChain["purpose"], { title: string; note: string }> = {
+  blog: { title: "Blog", note: "Blog posts. The SEO and writing helpers follow this chain too." },
+  chat: { title: "Chat", note: "The chatbot's answers to visitors." },
+};
+
+function Step({ label, step }: { label: string; step: ChainStep | null }) {
+  return (
+    <div className="space-y-1">
+      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+      <dd className="text-sm">
+        {step ? (
+          <>
+            <span className="font-semibold">{step.provider}</span>
+            {step.model ? (
+              <>
+                {" "}
+                <code className="font-mono text-xs text-muted-foreground">{step.model}</code>
+              </>
+            ) : null}
+          </>
+        ) : (
+          "None"
+        )}
+      </dd>
+    </div>
+  );
+}
+
+async function AiOverviewContent() {
+  await requirePermission("viewAi");
+  const chains = purposeChains();
+
+  return (
+    <div className="space-y-8">
+      <PageHeader title="AI overview" description="Which provider answers each purpose now, and which one is tried next if it fails. Set by environment variables for now." />
+
+      <div className="grid grid-cols-1 gap-6 s768:grid-cols-2">
+        {chains.map((chain) => {
+          const text = PURPOSE_TEXT[chain.purpose];
+          return (
+            <section key={chain.purpose} aria-labelledby={`ai-${chain.purpose}`} className={`${cardClass} space-y-4`}>
+              <div className="space-y-1">
+                <h2 id={`ai-${chain.purpose}`} className="text-base font-semibold">
+                  {text.title}
+                </h2>
+                <p className="text-sm text-muted-foreground">{text.note}</p>
+              </div>
+              {chain.now ? (
+                <dl className="grid gap-4 s640:grid-cols-2">
+                  <Step label="Answers now" step={chain.now} />
+                  <Step label="Next" step={chain.next} />
+                </dl>
+              ) : (
+                <EmptyState
+                  title="No provider is configured"
+                  description="Nothing answers this purpose yet, so requests show as unavailable until a provider is set up."
+                  className="py-8"
+                />
+              )}
+              {chain.now && !chain.next ? (
+                <p className="text-sm text-muted-foreground">Only one provider is configured. If it fails, requests have no fallback.</p>
+              ) : null}
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export default function AiOverview() {
+  return (
+    <Suspense fallback={<AiSkeleton />}>
+      <FreshState>
+        <AiOverviewContent />
+      </FreshState>
+    </Suspense>
+  );
+}
