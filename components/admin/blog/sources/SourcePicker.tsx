@@ -104,7 +104,9 @@ export default function SourcePicker({
 
   // Saved sources arrive without a preview: ask for it once.
   useEffect(() => {
-    if (value.chosen.length && !value.preview) void choose(value.chosen);
+    if (!value.chosen.length || value.preview) return;
+    const timer = setTimeout(() => void choose(value.chosen), 0);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on mount only; later changes go through choose()
   }, []);
 
