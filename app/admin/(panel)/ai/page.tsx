@@ -5,10 +5,14 @@ import EmptyState from "@/components/admin/ui/EmptyState";
 import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { cardClass } from "@/components/admin/ui/styles";
+import IntegrationHealthPanel from "@/components/admin/settings/IntegrationHealthPanel";
+import { getAiHealth } from "@/lib/admin/integrations";
 import { overviewChains, SKIP_REASON_TEXT, type ChainStep, type OverviewChain, type PurposeChain } from "@/lib/ai/chain-overview";
+import { loadAiRuntime } from "@/lib/ai/runtime";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { stepUpPanelState } from "@/lib/auth/step-up";
 import StepUpPanel from "@/components/admin/ai/StepUpPanel";
+import { retiredSwitchVariables } from "@sahan-sac/ai-core/availability";
 import AiSkeleton from "./skeleton";
 
 export const metadata: Metadata = {
@@ -57,6 +61,11 @@ async function AiOverviewContent() {
   // manageAi gates the unlock; every manageAiProviders holder also holds it (rbac test).
   const unlockable = hasPermission(user, "manageAi");
   const stepUp = unlockable ? await stepUpPanelState(user) : null;
+  // The AI health rows left Settings (#146). The live check keeps its own permissions.
+  const canCheck = hasPermission(user, "manageSettings") && hasPermission(user, "viewSecurityStatus");
+  const health = getAiHealth().map((status) => ({ ...status, check: canCheck ? status.check : undefined }));
+  // Names only: switch variables that a saved switch has replaced.
+  const retired = retiredSwitchVariables(process.env, (await loadAiRuntime("chat")).switches);
 
   return (
     <div className="space-y-8">
@@ -114,6 +123,34 @@ async function AiOverviewContent() {
           );
         })}
       </div>
+
+      <section aria-labelledby="ai-health-title" className={`${cardClass} space-y-4`}>
+        <div className="space-y-1">
+          <h2 id="ai-health-title" className="text-base font-semibold">
+            Provider health
+          </h2>
+          <p className="text-sm text-muted-foreground">Configured status for each AI provider and chain, from the environment. A live check sends a short prompt and spends a few tokens.</p>
+        </div>
+        <IntegrationHealthPanel statuses={health} />
+      </section>
+
+      {retired.length > 0 ? (
+        <section aria-labelledby="ai-retired-title" className={`${cardClass} space-y-3`}>
+          <h2 id="ai-retired-title" className="text-base font-semibold">
+            Environment variables with no effect
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            A saved switch replaces these, so they do nothing now. Remove them from your hosting settings.
+          </p>
+          <ul className="space-y-1 text-sm">
+            {retired.map((name) => (
+              <li key={name}>
+                <code className="font-mono text-xs">{name}</code>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

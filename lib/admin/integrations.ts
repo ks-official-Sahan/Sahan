@@ -257,14 +257,6 @@ export async function getIntegrationHealth(fetchImpl: FetchLike = fetch): Promis
   const statuses = results.map((result, index) =>
     result.status === "fulfilled" ? result.value : { ...INTEGRATIONS[index], configured: false, reachable: false }
   );
-  let ai: IntegrationStatus[];
-  try {
-    ai = [...checkAiProviders(), ...checkAiChains()];
-  } catch (err) {
-    // An invalid AI variable fails the env parse: say so instead of hiding the group.
-    log.warn("integration health: AI env invalid", { error: String(err) });
-    ai = [{ ...AI_CHAIN, hint: "The AI environment variables do not parse. Check the server log.", configured: false, reachable: false }];
-  }
   let media: IntegrationStatus[];
   try {
     media = await checkMediaAccounts(fetchImpl);
@@ -272,7 +264,21 @@ export async function getIntegrationHealth(fetchImpl: FetchLike = fetch): Promis
     log.warn("integration health: media check failed", { error: String(err) });
     media = [{ ...MEDIA, configured: false, reachable: false }];
   }
-  return [...statuses, ...media, ...ai];
+  return [...statuses, ...media];
+}
+
+/**
+ * The AI provider and chain rows, shown on the AI overview (#146; they left
+ * Settings). Environment only: no network, and the manual check is on demand.
+ */
+export function getAiHealth(): IntegrationStatus[] {
+  try {
+    return [...checkAiProviders(), ...checkAiChains()];
+  } catch (err) {
+    // An invalid AI variable fails the env parse: say so instead of hiding the group.
+    log.warn("integration health: AI env invalid", { error: String(err) });
+    return [{ ...AI_CHAIN, hint: "The AI environment variables do not parse. Check the server log.", configured: false, reachable: false }];
+  }
 }
 
 const INTEGRATIONS = [DATABASE, REDIS, RESEND, BREVO, INDEXNOW];

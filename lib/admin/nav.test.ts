@@ -90,8 +90,16 @@ test("AI group: after Audience; a manager sees only Chatbot in it; an editor see
 
 test("AI group: Activity follows Overview, needs viewAi, and a manager does not see it", () => {
   const ai = navFor(PERMISSIONS).find((section) => section.id === "ai");
-  assert.deepEqual(ai?.items.map((item) => item.href), ["/admin/ai", "/admin/ai/providers", "/admin/ai/activity", "/admin/chatbot"]);
+  assert.deepEqual(ai?.items.map((item) => item.href), ["/admin/ai", "/admin/ai/providers", "/admin/ai/activity", "/admin/ai/blog", "/admin/chatbot"]);
   assert.equal(navFor(DEFAULT_GRANTS.MANAGER).find((section) => section.id === "ai")?.items.some((item) => item.href === AI_ACTIVITY), false);
+});
+
+test("Blog writer shows to the AI managers and to settings holders, not to anyone else", () => {
+  const blogWriter = (granted: readonly Permission[]) => linksFor(granted).includes("/admin/ai/blog");
+  assert.equal(blogWriter(["manageAi"]), true);
+  assert.equal(blogWriter(["manageSettings"]), true);
+  assert.equal(blogWriter(["viewAi"]), false);
+  assert.equal(blogWriter(DEFAULT_GRANTS.MANAGER), false);
 });
 
 test("each palette command asks for the same permission its page enforces", () => {
@@ -132,7 +140,7 @@ test("sub-pages follow permissions; a lone visible sub-page drops the sub-list",
   }
   assert.deepEqual(
     item(PERMISSIONS, "/admin/chatbot")?.children?.map((child) => child.label),
-    ["Overview", "Conversations", "Training"]
+    ["Overview", "Conversations", "Training", "Settings"]
   );
   // Chat history without training rights: Overview and Conversations only.
   assert.deepEqual(

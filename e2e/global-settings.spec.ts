@@ -22,6 +22,13 @@ async function openSettings(page: Page) {
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
 }
 
+async function openChatbotSettings(page: Page) {
+  await page.goto("/admin/chatbot/settings");
+  await expect(page.getByRole("heading", { name: "Chatbot settings", level: 1 })).toBeVisible();
+}
+
+const CHATBOT_SWITCH = "Show the chatbot widget on the public site";
+
 test("maintenance mode: visitors get the maintenance page, the admin keeps working, and turning it off restores the site", async ({ page, browser }) => {
   await openSettings(page);
   const enabledBox = page.getByLabel("Put the public site into maintenance mode");
@@ -73,29 +80,48 @@ test("maintenance mode: visitors get the maintenance page, the admin keeps worki
   }
 });
 
-test("the owner (SUPER_ADMIN) can switch the chatbot, which needs manageChatbotTraining", async ({ page }) => {
+test("the owner (SUPER_ADMIN) can switch the chatbot on Chatbot settings, which needs manageChatbotTraining", async ({ page }) => {
+  await openChatbotSettings(page);
+  await expect(page.getByLabel(CHATBOT_SWITCH, { exact: true })).toBeEnabled();
   await openSettings(page);
-  await expect(page.getByLabel("Show the chatbot widget on the public site", { exact: true })).toBeEnabled();
   await expect(page.getByLabel('Enable "read more" expansion on long content', { exact: true })).toBeEnabled();
+  await expect(page.getByLabel(CHATBOT_SWITCH, { exact: true })).toHaveCount(0);
 });
 
 test.describe("features as the developer", () => {
   // DEVELOPER and SUPER_ADMIN hold manageChatbotTraining, which the chatbot switch needs.
   test.use({ storageState: STORAGE_STATE.developer });
 
-  test("features toggles save and restore", async ({ page, browser }) => {
+  test("the read-more flag saves and restores", async ({ page }) => {
     await openSettings(page);
-    const chatbot = page.getByLabel("Show the chatbot widget on the public site", { exact: true });
     const readMore = page.getByLabel('Enable "read more" expansion on long content', { exact: true });
-    const originalChatbot = await chatbot.isChecked();
     const originalReadMore = await readMore.isChecked();
-    const save = formWith(page, "Show the chatbot widget on the public site").getByRole("button", { name: "Save feature flags", exact: true });
+    const save = formWith(page, 'Enable "read more" expansion on long content').getByRole("button", { name: "Save feature flags", exact: true });
 
     try {
-      // Off is the observable case: the chat launcher only renders when the flag is on and AI is configured.
-      await chatbot.uncheck();
+      await readMore.setChecked(!originalReadMore);
       await save.click();
       await toast(page, "Feature flags updated.");
+    } finally {
+      await openSettings(page);
+      await readMore.setChecked(originalReadMore);
+      await formWith(page, 'Enable "read more" expansion on long content').getByRole("button", { name: "Save feature flags", exact: true }).click();
+      await toast(page, "Feature flags updated.");
+    }
+  });
+
+  test("the chatbot switch saves and restores, and the public site follows it", async ({ page, browser }) => {
+    await openChatbotSettings(page);
+    const chatbot = page.getByLabel(CHATBOT_SWITCH, { exact: true });
+    const originalChatbot = await chatbot.isChecked();
+    const save = () => formWith(page, CHATBOT_SWITCH).getByRole("button", { name: "Save switch", exact: true });
+
+    try {
+      // Off is the observable case: the chat launcher only renders when the switch is on and AI is configured.
+      await chatbot.uncheck();
+      page.once("dialog", (dialog) => void dialog.accept());
+      await save().click();
+      await toast(page, "Chatbot switched off.");
 
       const anon = await browser.newContext(visitor);
       try {
@@ -106,11 +132,11 @@ test.describe("features as the developer", () => {
         await anon.close();
       }
     } finally {
-      await openSettings(page);
-      await chatbot.setChecked(originalChatbot);
-      await readMore.setChecked(originalReadMore);
-      await formWith(page, "Show the chatbot widget on the public site").getByRole("button", { name: "Save feature flags", exact: true }).click();
-      await toast(page, "Feature flags updated.");
+      await openChatbotSettings(page);
+      await page.getByLabel(CHATBOT_SWITCH, { exact: true }).setChecked(originalChatbot);
+      page.once("dialog", (dialog) => void dialog.accept());
+      await formWith(page, CHATBOT_SWITCH).getByRole("button", { name: "Save switch", exact: true }).click();
+      await toast(page, `Chatbot switched ${originalChatbot ? "on" : "off"}.`);
     }
   });
 });

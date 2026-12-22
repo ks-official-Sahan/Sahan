@@ -5,6 +5,7 @@ export const ADMIN_HOME = "/admin";
 /** The AI overview: its sub-pages (providers, chains, ...) are other pages, so it matches only itself. */
 export const AI_HOME = "/admin/ai";
 export const AI_ACTIVITY = "/admin/ai/activity";
+export const AI_BLOG = "/admin/ai/blog";
 export const AI_PROVIDERS = "/admin/ai/providers";
 
 /** Active state of a nav link: exact for the dashboard and the AI overview, prefix for sections. */

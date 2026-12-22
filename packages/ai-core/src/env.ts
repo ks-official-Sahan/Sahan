@@ -41,7 +41,9 @@ export const aiEnvSchema = z.object({
   AI_ALLOW_PAID: flag,
   // Feature switches. The blog assistant is off until turned on; the chatbot
   // is on unless turned off. Each also needs a text provider key.
+  /** @deprecated Replaced by the blog AI switch saved in the admin (Blog writer). Read until that switch is saved. */
   ENABLE_BLOG_AI: flag,
+  /** @deprecated Replaced by the chatbot switch saved in the admin (Chatbot settings). Read until that switch is saved. */
   ENABLE_CHATBOT: flagDefaultOn,
 
   OPENROUTER_BASE_URL: text,

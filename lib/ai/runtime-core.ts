@@ -1,4 +1,4 @@
-import { aiConfigSchema, type AiConfig, type ChainEntry, type ChainSkip } from "@sahan-sac/ai-core/config";
+import { aiConfigSchema, type AiConfig, type ChainEntry, type ChainSkip, type SavedSwitches } from "@sahan-sac/ai-core/config";
 import { imageConfigFromEnv, type ImageConfig } from "@sahan-sac/ai-core/image";
 import { realProviders, resolvedProviders } from "@sahan-sac/ai-core/adapters";
 import type { AiProvider } from "@sahan-sac/ai-core/providers";
@@ -29,6 +29,8 @@ export interface AiRuntime {
   entries: ChainEntry[];
   skipped: ChainSkip[];
   image: ImageConfig | null;
+  /** The saved chatbot and blog switches (lib/ai/availability.ts decides with them). Empty when nothing is saved. */
+  switches: SavedSwitches;
 }
 
 /** Parses a stored row; null when it does not match the schema. */
@@ -41,7 +43,7 @@ export function chooseRuntime(input: { purpose: TextPurpose; env: AiEnv; read: S
   const { purpose, env, read, fetch } = input;
   if (read.kind === "empty") {
     const providers = realProviders(env, purpose, fetch);
-    return { source: "environment", version: null, providers, entries: describe(providers), skipped: [], image: imageConfigFromEnv(env) };
+    return { source: "environment", version: null, providers, entries: describe(providers), skipped: [], image: imageConfigFromEnv(env), switches: {} };
   }
   const saved = read.kind === "saved" ? read.saved : input.lastKnown;
   if (saved) {
@@ -53,11 +55,12 @@ export function chooseRuntime(input: { purpose: TextPurpose; env: AiEnv; read: S
       entries,
       skipped,
       image: imageConfigFromEnv(env, saved.config),
+      switches: saved.config.switches ?? {},
     };
   }
   const free: AiEnv = { ...env, AI_ALLOW_PAID: false };
   const providers = realProviders(free, purpose, fetch);
-  return { source: "free_only", version: null, providers, entries: describe(providers), skipped: [], image: imageConfigFromEnv(free) };
+  return { source: "free_only", version: null, providers, entries: describe(providers), skipped: [], image: imageConfigFromEnv(free), switches: {} };
 }
 
 function describe(providers: readonly AiProvider[]): ChainEntry[] {

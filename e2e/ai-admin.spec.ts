@@ -18,6 +18,16 @@ test.describe("super admin", () => {
     await expect(page.locator('a[href="/admin/chatbot"]').first()).toBeVisible();
   });
 
+  test("Blog writer and Chatbot settings are in the AI group and open their pages", async ({ page }) => {
+    await page.goto("/admin/ai/blog");
+    await expect(page.getByRole("heading", { name: "Blog writer", level: 1 })).toBeVisible();
+    await expect(page.locator('a[href="/admin/ai/blog"]').first()).toHaveAttribute("aria-current", "page");
+
+    await page.goto("/admin/chatbot/settings");
+    await expect(page.getByRole("heading", { name: "Chatbot settings", level: 1 })).toBeVisible();
+    await expect(page.locator('a[href="/admin/chatbot/settings"]').first()).toBeVisible();
+  });
+
   test("Activity is in the AI group and its filters take only known values", async ({ page }) => {
     await page.goto("/admin/ai/activity");
     await expect(page.getByRole("heading", { name: "AI activity", exact: true })).toBeVisible();
@@ -125,13 +135,15 @@ test.describe("developer with an authenticator app and a passkey", () => {
 test.describe("manager", () => {
   test.use({ storageState: STORAGE_STATE.manager });
 
-  test("sees only Chatbot in the AI group; the overview is not found", async ({ page }) => {
+  test("sees only Chatbot in the AI group; the overview and Blog writer are not found", async ({ page }) => {
     await expectAdminNotFound(page, "/admin/ai");
     await page.goto("/admin/chatbot");
     await expect(page.locator('a[href="/admin/chatbot"]').first()).toBeVisible();
     await expect(page.locator('a[href="/admin/ai"]')).toHaveCount(0);
+    await expect(page.locator('a[href="/admin/ai/blog"]')).toHaveCount(0);
     await expectAdminNotFound(page, "/admin/ai/activity");
     await expectAdminNotFound(page, "/admin/ai/providers");
+    await expectAdminNotFound(page, "/admin/ai/blog");
   });
 });
 
@@ -142,6 +154,8 @@ test.describe("editor", () => {
     await expectAdminNotFound(page, "/admin/ai");
     await expectAdminNotFound(page, "/admin/ai/activity");
     await expectAdminNotFound(page, "/admin/ai/providers");
+    await expectAdminNotFound(page, "/admin/ai/blog");
+    await expectAdminNotFound(page, "/admin/chatbot/settings");
     await page.goto("/admin/blog");
     await expect(page.locator('a[href="/admin/chatbot"]')).toHaveCount(0);
     await expect(page.locator('a[href="/admin/ai"]')).toHaveCount(0);

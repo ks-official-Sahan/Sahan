@@ -179,7 +179,7 @@ export default function BlogEditorForm({
 }: {
   action: (previous: ActionState, formData: FormData) => Promise<ActionState>;
   post?: EditablePost;
-  /** The blog AI assistant is on (ENABLE_BLOG_AI, a provider key) and this actor holds generateAI. */
+  /** The blog AI assistant is on (the blog AI switch, a provider key) and this actor holds generateAI. */
   canUseAi: boolean;
   /** An image provider is configured too: the image options and the featured-image generator show. */
   canGenerateImages?: boolean;

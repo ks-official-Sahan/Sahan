@@ -1,7 +1,7 @@
 import type { ItshoverIconName } from "@/components/icons/Icon";
 import type { Permission } from "@/lib/auth/permissions";
 
-import { ADMIN_HOME, AI_ACTIVITY, AI_HOME, AI_PROVIDERS } from "./active";
+import { ADMIN_HOME, AI_ACTIVITY, AI_BLOG, AI_HOME, AI_PROVIDERS } from "./active";
 
 // Admin navigation, typed against the permission catalogue. The server filters
 // it per user before anything reaches the browser (docs/plan/admin-cms-adr.md,
@@ -79,6 +79,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: AI_HOME, label: "Overview", icon: "sparkles", permission: "viewAi", group: "ai" },
   { href: AI_PROVIDERS, label: "Providers", icon: "plug-connected", permission: "viewAi", group: "ai" },
   { href: AI_ACTIVITY, label: "Activity", icon: "chart-line", permission: "viewAi", group: "ai" },
+  { href: AI_BLOG, label: "Blog writer", icon: "pen", permission: ["manageAi", "manageSettings"], group: "ai" },
   {
     href: "/admin/chatbot",
     label: "Chatbot",
@@ -90,6 +91,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
       { href: "/admin/chatbot", label: "Overview", permission: "viewChatHistory" },
       { href: "/admin/chatbot/conversations", label: "Conversations", permission: "viewChatHistory" },
       { href: "/admin/chatbot/training", label: "Training", permission: "manageChatbotTraining" },
+      { href: "/admin/chatbot/settings", label: "Settings", permission: "manageChatbot" },
     ],
   },
   { href: "/admin/users", label: "Users", icon: "users", permission: "viewUsers", group: "access", shortcut: "g u" },

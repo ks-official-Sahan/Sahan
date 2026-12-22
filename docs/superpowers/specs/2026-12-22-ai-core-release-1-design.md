@@ -107,6 +107,8 @@ SEO and writing helpers follow the blog chain and are logged under their own pur
 - Stop reasons `refusal`, `max_tokens` and `schema_enforcement_failed` become classified failures, and the chain moves on.
 - Server-side refusal fallback (`fallbacks: "default"`) is on for Opus and Sonnet. Cost is counted for the model that answered.
 - Claude Opus 5.6 needs 30-day data retention at Anthropic. The Providers page says so.
+- Two Claude API keys can be used, decided by the owner on 2026-12-22: `ANTHROPIC_API_KEY` and `ANTHROPIC_API_KEY_2`. Each is its own provider entry with its own credential, switch, limits, usage and place in each chain (#151). Keys of one Claude organization share its rate limits, and the page says so.
+- Claude subscription tokens (`CLAUDE_CODE_OAUTH_TOKEN`, values starting with `sk-ant-oat`) are refused and never sent. Anthropic tells developers of products to use API keys and forbids routing users' requests through subscription credentials ([legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)).
 
 ### 4.4 Effort on other providers
 
@@ -163,7 +165,7 @@ Changed by the owner on 2026-12-22: super admins may now write credentials, but 
 
 - `VOYAGE_API_KEY` is optional. Without it nothing changes and nothing is reported as broken.
 - Voyage has no text model. It makes embeddings and ranks search results, so it is never an entry in a chain and never answers a prompt. The Providers page lists it under "Search", with its credential and its on/off switch.
-- Release 1 stores and checks the credential only. Release 3 is the first to use it: finding the Knowledge parts that fit a question. If the key is missing, switched off, over its limit or failing, Postgres text search answers alone.
+- Release 1 stores and checks the credential, and adds its strict limit (section 9). Release 3 is the first to use it (#171, #172): once a developer has allowed it, Voyage is the first choice for finding the Knowledge parts that fit a question. If the key is missing, switched off, not allowed, over its limit or failing, Postgres text search answers in the same request.
 - Only public Knowledge and the visitor's question, after the secret filter, may be sent to it.
 - By default Voyage may train on what it receives, and opting out needs a payment method on the account. It therefore starts blocked, like other providers in section 11, until a developer allows it.
 
@@ -237,6 +239,8 @@ One additive migration, approved by the owner on 2026-12-22: the six tables belo
 - Limits are checked when the chain is resolved. Usage for the current day and month is read in one grouped query, only if any limit is set, and kept in memory for 15 seconds. Requests already running may go slightly over.
 - If usage can't be read, paid providers with a limit are skipped and free ones continue.
 - At 80% developers get one email per limit per period, sent by the monitors job. At 100% the chain moves to the next model.
+- **Strict limits (#152).** A provider can also have a limit that cannot be passed, per minute, day, month or for all time. The largest possible use is reserved in one atomic step before the request, and corrected to the reported use afterwards. If it cannot be read or reserved, the request is not sent. A failed or timed-out request keeps its reservation.
+- Voyage always has strict limits. Its first 200 million tokens per account are free, and its docs state no monthly reset, so the free allowance is treated as one-time ([pricing](https://docs.voyageai.com/docs/pricing), read 2026-12-22). By default it stops for good at 90% of that. A developer can change the limits up to the allowance, never remove them, and can enter tokens already used elsewhere on the account.
 - Attempts, retries, live tests, cancelled attempts and images all count. An image counts as one request; its cost is known only if a price per image is set.
 - Recording happens after the response. A failed write is logged and never fails the visitor's request.
 
