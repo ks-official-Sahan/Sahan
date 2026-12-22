@@ -17,7 +17,7 @@ const MAX_INPUT_LENGTH = 4000;
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 
 /** Removes control characters and any forged delimiter marker, so text can never close or open a data fence. */
-function defuse(text: string): string {
+export function defuse(text: string): string {
   return text.replace(CONTROL, "").split(DATA_START).join("[data]").split(DATA_END).join("[data]");
 }
 
@@ -88,6 +88,11 @@ function isPlaceholder(match: string): boolean {
   return !/\d/.test(body) && /(?:^|[-_])(?:your|example|placeholder)(?:[-_]|$)/i.test(body);
 }
 
+/** Every part of `text` shaped like a real key, in the order of SECRET_SHAPES. Never log or show the result. */
+export function findSecrets(text: string): string[] {
+  return SECRET_SHAPES.flatMap((shape) => [...text.matchAll(shape)].map(([match]) => match).filter((match) => !isPlaceholder(match)));
+}
+
 /**
  * A conservative output check: refuses a model reply that looks like it is
  * echoing back these very instructions or a secret-shaped token, rather than
@@ -97,5 +102,5 @@ function isPlaceholder(match: string): boolean {
 export function looksLikeLeak(text: string): boolean {
   const lowered = text.toLowerCase();
   if (lowered.includes(DATA_START.toLowerCase()) || lowered.includes(DATA_END.toLowerCase())) return true;
-  return SECRET_SHAPES.some((shape) => [...text.matchAll(shape)].some(([match]) => !isPlaceholder(match)));
+  return findSecrets(text).length > 0;
 }

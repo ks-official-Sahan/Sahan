@@ -22,6 +22,8 @@ export default defineConfig({
     "src/ai-image-tokens.ts",
     "src/draft.ts",
     "src/concurrency.ts",
+    "src/sources.ts",
+    "src/checks.ts",
   ],
   format: ["esm"],
   dts: { resolve: false },
