@@ -40,15 +40,25 @@ export function parseSaved(version: number, value: unknown): SavedConfig | null 
   return parsed.success ? { version, config: parsed.data } : null;
 }
 
-export function chooseRuntime(input: { purpose: TextPurpose; env: AiEnv; read: SavedRead; lastKnown: SavedConfig | null; fetch?: typeof fetch; savedCredentialIds?: ReadonlySet<string>; usage?: UsageInput | null }): AiRuntime {
-  const { purpose, env, read, fetch, savedCredentialIds, usage } = input;
+export function chooseRuntime(input: {
+  purpose: TextPurpose;
+  env: AiEnv;
+  read: SavedRead;
+  lastKnown: SavedConfig | null;
+  fetch?: typeof fetch;
+  savedCredentialIds?: ReadonlySet<string>;
+  usage?: UsageInput | null;
+  /** Cached live model lists of the providers in a saved Main chain (ticket #140). */
+  live?: ReadonlyMap<string, readonly { id: string; label: string }[]>;
+}): AiRuntime {
+  const { purpose, env, read, fetch, savedCredentialIds, usage, live } = input;
   if (read.kind === "empty") {
     const gated = gateChat(purpose, env, realProviders(env, purpose, fetch), input.savedCredentialIds);
     return { source: "environment", version: null, providers: gated.providers, entries: describe(gated.providers, gated.warned), skipped: gated.skipped, image: imageConfigFromEnv(env), switches: {} };
   }
   const saved = read.kind === "saved" ? read.saved : input.lastKnown;
   if (saved) {
-    const { providers, entries, skipped } = resolvedProviders(env, purpose, saved.config, fetch, undefined, savedCredentialIds, usage ?? undefined);
+    const { providers, entries, skipped } = resolvedProviders(env, purpose, saved.config, fetch, undefined, savedCredentialIds, usage ?? undefined, live);
     return {
       source: read.kind === "saved" ? "saved" : "last_known",
       version: saved.version,

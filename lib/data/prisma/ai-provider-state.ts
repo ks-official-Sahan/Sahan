@@ -24,6 +24,11 @@ export function aiProviderStateRepo(client: DbClient): AiProviderStateRepo {
       const models = parseStored(row.models);
       return { models, modelsAt: row.modelsAt };
     },
+    async modelsFor(providerIds) {
+      if (providerIds.length === 0) return new Map();
+      const rows = await client.aiProviderState.findMany({ where: { providerId: { in: [...providerIds] } }, select: { providerId: true, models: true, modelsAt: true } });
+      return new Map(rows.map((row) => [row.providerId, { models: parseStored(row.models), modelsAt: row.modelsAt }]));
+    },
     async saveModels(providerId, models, at) {
       const data = { models: models as Prisma.InputJsonValue, modelsAt: at };
       await client.aiProviderState.upsert({ where: { providerId }, create: { providerId, ...data }, update: data });

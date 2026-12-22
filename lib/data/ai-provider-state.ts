@@ -7,5 +7,7 @@ export interface AiProviderModelsRow {
 
 export interface AiProviderStateRepo {
   models(providerId: string): Promise<AiProviderModelsRow | null>;
+  /** The live lists of several providers in one read (a saved chain's providers). Absent providers have no row. */
+  modelsFor(providerIds: readonly string[]): Promise<Map<string, AiProviderModelsRow>>;
   saveModels(providerId: string, models: Array<{ id: string; label: string }>, at: Date): Promise<void>;
 }
