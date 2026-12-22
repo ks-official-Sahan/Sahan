@@ -215,7 +215,7 @@ export default function ActivityAnalytics({
         {near.length > 0 ? <p className="text-sm">{near.length} limit{near.length === 1 ? " is" : "s are"} at 80% or more. Review them above.</p> : null}
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section aria-labelledby="ai-trend-requests" className={`${cardClass} space-y-3`}>
           <h3 id="ai-trend-requests" className="text-base font-semibold">Attempts per day</h3>
           <TrendChartLazy days={chart} series={[{ key: "requests", label: "Attempts", color: "hsl(var(--chart-1))" }]} />
