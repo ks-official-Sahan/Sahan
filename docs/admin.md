@@ -884,6 +884,16 @@ count. At the limit, when no provider can answer, or when the count cannot be
 read, the widget shows contact options and the AI is not asked. A reply counts
 when the AI is asked, even if the provider then fails.
 
+**Conversation deletion.** Developers see "Conversation deletion and privacy" on
+**Chatbot settings**. The proposed `/privacy` wording is in
+`docs/privacy-update-draft.md`. After the approved wording is published, type the
+text shown to record it. That deletes nothing; it only allows weekly drafting and
+AI-written lead drafts. A second typed confirmation, which names how many
+conversations will go, starts deletion. The daily housekeeping job (`audit-prune`)
+then deletes conversations 180 days after their last message, in batches of 200.
+Conversations linked to a lead are kept. **Clear the record** stops both AI
+uses at once and deletion from its next batch; conversations already deleted do not come back.
+
 ## Email providers and delivery tracking
 
 Mail goes out through the first provider that accepts it: **Brevo API**, then

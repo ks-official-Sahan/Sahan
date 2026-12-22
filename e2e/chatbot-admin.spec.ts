@@ -129,3 +129,35 @@ test.describe("editor role", () => {
     expect(res.status()).toBe(404);
   });
 });
+
+test("the privacy record is not shown to the owner, who is not a developer", async ({ page }) => {
+  await page.goto("/admin/chatbot/settings");
+  await expect(page.getByRole("heading", { name: "Tone and greeting" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Conversation deletion and privacy" })).toHaveCount(0);
+});
+
+test.describe("the privacy record, as the developer", () => {
+  test.use({ storageState: STORAGE_STATE.developer });
+
+  // Never starts deletion: the test database is shared.
+  test("records the wording, sees the number to delete, and clears the record", async ({ page }) => {
+    await page.goto("/admin/chatbot/settings");
+    await expect(page.getByText("Deletion is off.")).toBeVisible();
+    // A run that failed half-way may have left the record in the shared database.
+    if (await page.getByRole("button", { name: "Clear the record" }).isVisible()) {
+      page.once("dialog", (dialog) => dialog.accept());
+      await page.getByRole("button", { name: "Clear the record" }).click();
+    }
+    const record = page.getByRole("button", { name: "Record as live" });
+    await expect(record).toBeDisabled();
+    await page.getByLabel("Confirm that the new wording is live").fill("privacy wording is live");
+    await record.click();
+
+    await expect(page.getByText(/The first deletion removes \d+ conversations?/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Start deletion" })).toBeDisabled();
+
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByRole("button", { name: "Clear the record" }).click();
+    await expect(page.getByText("Privacy wording not recorded as live.")).toBeVisible();
+  });
+});
