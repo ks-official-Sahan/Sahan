@@ -208,7 +208,7 @@ test("config: off when nothing is set, a list of problems when half set, keys as
   assert.equal(full.config.account.endpoint, "https://storage.example");
   assert.equal(full.config.prefix, "db");
   assert.ok(full.config.excludeTables.includes("user_sessions") && full.config.excludeTables.includes("webhook_deliveries"));
-  assert.ok(full.config.excludeTables.includes("ai_credentials"), "saved credentials never leave the database in a backup");
+  assert.ok(!full.config.excludeTables.includes("ai_credentials"), "sealed credentials are backed up in the AI setup group (design section 8)");
   assert.equal(full.config.retention.daily, 1, "always keeps at least one");
   assert.equal(parseEncryptionKey("too-short"), null);
   const bad = backupConfigFromEnv({ BACKUP_S3_ENDPOINT: "http://x", BACKUP_S3_BUCKET: "b", BACKUP_S3_ACCESS_KEY_ID: "i", BACKUP_S3_SECRET_ACCESS_KEY: "s", BACKUP_ENCRYPTION_KEY: "x", BACKUP_EXCLUDE_TABLES: "drop table" }, "sahan");

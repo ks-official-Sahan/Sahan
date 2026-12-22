@@ -90,7 +90,12 @@ function openStored(secret: string, providerId: string, stored: StoredSet): Reco
 
 /** The fields a stored set holds, read from the sealed text's keys (plaintext names, no key needed). */
 export function storedFieldNames(stored: StoredSet): string[] {
-  return Object.keys(JSON.parse(stored.sealed) as Record<string, string>).sort();
+  try {
+    return Object.keys(JSON.parse(stored.sealed) as Record<string, string>).sort();
+  } catch {
+    // A damaged row lists no fields: it shows as unreadable and can still be removed.
+    return [];
+  }
 }
 
 function gatherValues(
@@ -104,9 +109,10 @@ function gatherValues(
     }),
   );
   // A developer changing an address re-enters every secret: a kept key must never travel to a new address.
+  // Only a stored secret that would be kept counts: a keyless gateway has none to keep.
   const addressSubmitted = spec.some((field) => field.address && submitted[field.name]);
-  const secretsMissing = spec.some((field) => field.secret && !submitted[field.name]);
-  if (input.actor.canReveal && addressSubmitted && secretsMissing) return { error: "secrets_needed" };
+  const keptSecret = spec.some((field) => field.secret && !submitted[field.name] && input.stored?.[field.name]);
+  if (input.actor.canReveal && addressSubmitted && keptSecret) return { error: "secrets_needed" };
 
   const values: Record<string, string> = {};
   for (const field of spec) {
@@ -136,16 +142,18 @@ export async function saveCredential(
   const problem = keyProblemOf(deps.secret);
   if (problem) return { ok: false, error: "key_unavailable", reason: problem };
 
+  // A set that cannot be opened is replaced by a complete submission; an incomplete one says so.
   let stored: Record<string, string> | null = null;
+  let storedUnreadable = false;
   if (actor.canReveal) {
     const row = await deps.store.get(providerId);
     if (row) {
       stored = openStored(deps.secret!, providerId, row);
-      if (!stored) return { ok: false, error: "unreadable" };
+      storedUnreadable = !stored;
     }
   }
   const gathered = gatherValues(spec, { actor, values: input.values, stored });
-  if ("error" in gathered) return { ok: false, error: gathered.error };
+  if ("error" in gathered) return { ok: false, error: gathered.error === "incomplete" && storedUnreadable ? "unreadable" : gathered.error };
   const values = gathered.values;
 
   for (const field of spec) if (field.address && values[field.name]) {

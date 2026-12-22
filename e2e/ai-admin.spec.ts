@@ -45,6 +45,8 @@ test.describe("super admin", () => {
     await expect(page.getByRole("timer")).toBeVisible();
     // Same window: a one-time code works once, so one test covers unlocking and switching.
     await page.goto("/admin/ai/providers");
+    // Groq has no key on the e2e server, so it sits in the collapsed "Not configured" group.
+    await page.getByText(/^Not configured \(/).click();
     const toggle = page.getByRole("switch", { name: "Groq", exact: true });
     await expect(toggle).toBeChecked();
     page.once("dialog", (dialog) => void dialog.accept());

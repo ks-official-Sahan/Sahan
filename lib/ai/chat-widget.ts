@@ -19,9 +19,8 @@ import { chooseRuntime, parseSaved, type SavedRead } from "./runtime-core";
 
 const storedWidgetAnswer = cached(
   async (): Promise<boolean> => {
-    const row = await repos.aiConfig.latest();
+    const [row, credentialed] = await Promise.all([repos.aiConfig.latest(), readCredentialedEnv()]);
     const read: SavedRead = row ? readOf(row.version, row.config) : { kind: "empty" };
-    const credentialed = await readCredentialedEnv();
     return chooseRuntime({ purpose: "chat", env: credentialed.env, read, lastKnown: null, fetch: guardedFetch(credentialed.savedOrigins) }).providers.length > 0;
   },
   ["ai", "chat-widget"],

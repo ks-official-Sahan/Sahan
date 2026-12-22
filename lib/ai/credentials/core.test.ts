@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { credentialKeyId, sealSecretSet } from "@sahan-sac/ai-core/seal";
 import type { CredentialCheck } from "@sahan-sac/ai-core/credentials";
 
-import { credentialView, openAll, removeCredential, revealCredential, saveCredential, type CredentialActor, type CredentialDeps, type CredentialStore, type CredentialTx } from "./core";
+import { credentialView, openAll, removeCredential, storedFieldNames, revealCredential, saveCredential, type CredentialActor, type CredentialDeps, type CredentialStore, type CredentialTx } from "./core";
 
 // Fake key and values, written for this test. The canary must never show up in a result, an audit event or a view.
 const KEY = "t".repeat(40);
@@ -201,4 +201,48 @@ test("openAll opens every saved set, and a set sealed with another key is report
   assert.deepEqual(result.values, { anthropic: { ANTHROPIC_API_KEY: CANARY } });
   assert.deepEqual(result.unreadable, ["openai"]);
   assert.equal(credentialKeyId(KEY).length, 12);
+});
+
+test("a developer may save a keyless gateway: an address with an optional secret left blank and nothing stored is fine", async () => {
+  const { deps: d, store } = deps();
+  const result = await saveCredential(
+    { actor: dev, providerId: "custom", values: { AI_CUSTOM_BASE_URL: "https://gw.example.com/v1" }, acceptFailedCheck: false },
+    { ...d, labelOf: (id) => (id === "custom" ? "Custom OpenAI-compatible" : null) },
+  );
+  assert.equal(result.ok, true);
+  assert.equal(store.rows.get("custom") !== undefined, true);
+});
+
+test("a developer's address change refuses when a stored secret would otherwise be kept", async () => {
+  const { deps: d, store } = deps();
+  await store.transaction(async (tx) => tx.put("custom", { sealed: sealSecretSet(KEY, "custom", { AI_CUSTOM_BASE_URL: "https://old.example.com", AI_CUSTOM_API_KEY: "sk-stored-1234" }), hints: { AI_CUSTOM_API_KEY: "1234" }, updatedById: "x" }));
+  const result = await saveCredential(
+    { actor: dev, providerId: "custom", values: { AI_CUSTOM_BASE_URL: "https://new.example.com/v1" }, acceptFailedCheck: false },
+    { ...d, labelOf: (id) => (id === "custom" ? "Custom OpenAI-compatible" : null) },
+  );
+  assert.deepEqual(result, { ok: false, error: "secrets_needed" });
+});
+
+test("a developer can replace a set that cannot be opened by entering the whole set", async () => {
+  const { deps: d, store } = deps();
+  await store.transaction(async (tx) => tx.put("anthropic", { sealed: sealSecretSet("q".repeat(40), "anthropic", { ANTHROPIC_API_KEY: "other-key-9999" }), hints: {}, updatedById: "x" }));
+  const replaced = await saveDev(fullDev, d);
+  assert.equal(replaced.ok, true);
+  assert.equal(store.rows.get("anthropic")!.hints.ANTHROPIC_API_KEY, "9876");
+});
+
+test("a developer with an unopenable set and an incomplete submission gets unreadable, and nothing is written", async () => {
+  const { deps: d, store } = deps();
+  await store.transaction(async (tx) => tx.put("anthropic", { sealed: sealSecretSet("q".repeat(40), "anthropic", { ANTHROPIC_API_KEY: "other-key-9999" }), hints: {}, updatedById: "x" }));
+  const result = await saveDev({ ANTHROPIC_BASE_URL: "https://gw.example.com" }, d);
+  assert.deepEqual(result, { ok: false, error: "unreadable" });
+  assert.equal(store.rows.get("anthropic")!.hints.ANTHROPIC_API_KEY, undefined, "the unopenable row is untouched");
+});
+
+test("a damaged stored row lists no fields, so the Providers page shows it and Remove still works", async () => {
+  const { deps: d, store } = deps();
+  await store.transaction(async (tx) => tx.put("anthropic", { sealed: "{not json", hints: {}, updatedById: "x" }));
+  assert.deepEqual(storedFieldNames({ sealed: "{not json", hints: {}, updatedById: null, updatedAt: new Date(0) }), []);
+  assert.deepEqual(await removeCredential({ actor: owner, providerId: "anthropic", typedName: "Anthropic (Claude)" }, d), { ok: true, takesOver: "environment" });
+  assert.equal(store.rows.size, 0);
 });

@@ -41,9 +41,8 @@ export interface BackupConfig {
 /**
  * Short-lived or useless-after-restore rows: restoring a session or a
  * one-time token would only resurrect something already expired or used.
- * Saved provider credentials are never exported: a backup must not carry keys (#136).
  */
-export const DEFAULT_EXCLUDED_TABLES = ["user_sessions", "mfa_challenges", "auth_tokens", "ai_credentials"] as const;
+export const DEFAULT_EXCLUDED_TABLES = ["user_sessions", "mfa_challenges", "auth_tokens"] as const;
 
 export const DEFAULT_RETENTION: RetentionPolicy = { daily: 14, weekly: 8, monthly: 6 };
 

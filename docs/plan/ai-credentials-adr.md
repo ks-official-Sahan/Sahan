@@ -27,4 +27,4 @@ Saved credentials are sealed with `AI_CREDENTIALS_KEY`, a secret that nothing el
 - Rotating `AI_CREDENTIALS_KEY` needs the old key until every row is resealed. That is ticket #137 (re-encrypt), not this one.
 - Losing `AI_CREDENTIALS_KEY` makes saved credentials unreadable. Operators keep a copy in a password manager; saved credentials are then entered again. Environment keys are unaffected.
 - Local and preview deployments that share the production database need the same key, or they use environment keys.
-- Backups never contain saved credentials: `ai_credentials` is in the default excluded tables (`lib/backup/config.ts`). This is stricter than the design's section 8, which allowed sealed values in backups; a backup then does not need the key to be safe.
+- Backups contain the sealed rows of `ai_credentials`, in the "AI setup" restore group, as design section 8 approves. A backup is only readable with `AI_CREDENTIALS_KEY`, so the key must be kept with the backup's own key in the password manager.

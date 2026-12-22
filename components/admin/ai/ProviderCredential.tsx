@@ -65,10 +65,15 @@ export default function ProviderCredential(props: CredentialPanelProps) {
 
   async function reveal(field: string, copy: boolean) {
     const result = (await step.run(() => revealAiCredentialAction({ providerId, field }))) as Result;
+    if (result.error === "step_up_cancelled") return;
     if (!result.ok || result.value === undefined) return setNotice(credentialErrorText(result.error ?? "unexpected", result.reason));
     if (copy) {
-      await navigator.clipboard.writeText(result.value);
-      toast.success("Copied.");
+      try {
+        await navigator.clipboard.writeText(result.value);
+        toast.success("Copied.");
+      } catch {
+        setNotice("Could not copy: the browser refused the clipboard. Reveal the value instead.");
+      }
       return;
     }
     setRevealed((current) => ({ ...current, [field]: { value: result.value!, until: Date.now() + CREDENTIAL_REVEAL_MS } }));
@@ -109,6 +114,8 @@ export default function ProviderCredential(props: CredentialPanelProps) {
       } else if (result.error !== "step_up_cancelled") {
         setNotice(credentialErrorText(result.error ?? "unexpected", result.reason));
       }
+    } catch {
+      setNotice(credentialErrorText("unexpected"));
     } finally {
       setBusy(false);
     }
