@@ -1,13 +1,38 @@
-// Main chain (#140): a super admin reorders by button and by keyboard, sees each move announced, saves
-// with an unlock, and sees the order after a reload. A manager (no manageAi) gets not found.
-import { expect, test } from "./test";
+// Chains (#140, #141): a super admin reorders the Main list by button and by keyboard, sees each move
+// announced, saves with an unlock, and sees the order after a reload. Blog and chat then each take their
+// own custom list: blog saves with no unlock, chat asks for the unlock, and both go back to following Main.
+// A manager (no manageAi) gets not found.
+import { expect, test, type Locator, type Page } from "./test";
 
 import { totpAt } from "../packages/auth-kit/src/mfa/totp";
 
 import { expectAdminNotFound, STORAGE_STATE } from "./helpers";
 
+// One code use per 30 s window: unlock only when the window is not open (the owner's session keeps it 30 min).
+async function unlockIfNeeded(page: Page, secret: string) {
+  const unlock = page.getByRole("button", { name: "Unlock with a check" });
+  if (!(await unlock.isVisible())) return;
+  await unlock.click();
+  await page.getByRole("textbox", { name: "Authenticator code" }).fill(totpAt(secret, Date.now() + 30_000));
+  await expect(page.getByRole("timer")).toBeVisible();
+}
+
+// Adds built-in models to a list until it has at least `count` rows. The e2e server has no provider keys.
+async function fillList(page: Page, list: Locator, name: string, count: number) {
+  const rows = list.locator("[data-row]");
+  const picker = page.getByLabel(`Model to add to ${name}`, { exact: true });
+  while ((await rows.count()) < count) {
+    const before = await rows.count();
+    await picker.selectOption({ index: 1 });
+    await page.getByRole("button", { name: `Add model to ${name}`, exact: true }).click();
+    await expect(rows).toHaveCount(before + 1);
+  }
+}
+
 test.describe("super admin", () => {
   test.use({ storageState: STORAGE_STATE.owner });
+  // The tests share one session's unlock window and one saved configuration: run them in order.
+  test.describe.configure({ mode: "serial" });
 
   test("moves models by button and by keyboard, announces each move, saves with an unlock, and keeps the order after a reload", async ({ page }) => {
     const secret = process.env.E2E_TOTP_SECRET;
@@ -16,15 +41,9 @@ test.describe("super admin", () => {
     await expect(page.getByRole("heading", { name: "Chains", level: 1 })).toBeVisible();
 
     // The e2e server has no provider keys, so the list starts empty: built-in models can be added all the same.
-    const list = page.getByRole("list", { name: "Models in order" });
+    const list = page.getByRole("list", { name: "Models in order: Main chain", exact: true });
     const rows = list.locator("[data-row]");
-    const picker = page.getByLabel("Model to add");
-    while ((await rows.count()) < 3) {
-      const before = await rows.count();
-      await picker.selectOption({ index: 1 });
-      await page.getByRole("button", { name: "Add model", exact: true }).click();
-      await expect(rows).toHaveCount(before + 1);
-    }
+    await fillList(page, list, "Main chain", 3);
     const count = await rows.count();
     const nameAt = async (index: number) => ((await rows.nth(index).locator('[data-action="remove"]').getAttribute("aria-label")) ?? "").replace(/^Remove /, "");
     const announced = (text: string) => page.getByRole("status").filter({ hasText: text });
@@ -46,19 +65,59 @@ test.describe("super admin", () => {
     await expect(announced(`${thirdName} moved to position 2 of ${count}.`)).toHaveCount(1);
 
     // Save: the unlock, the review, then the save.
-    const unlock = page.getByRole("button", { name: "Unlock with a check" });
-    if (await unlock.isVisible()) {
-      await unlock.click();
-      await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
-    }
-    await expect(page.getByRole("timer")).toBeVisible();
+    await unlockIfNeeded(page, secret!);
     await page.getByRole("button", { name: "Review and save", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Review", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Save chain", exact: true }).click();
-    await expect(page.getByText("Main chain saved.").first()).toBeVisible();
+    await expect(page.getByText("Chains saved.").first()).toBeVisible();
 
     await page.reload();
     await expect(list.locator("[data-row]").nth(1)).toContainText(thirdName);
+  });
+
+  test("blog takes its own custom list with no unlock, chat asks for the unlock, and both go back to following Main", async ({ page }) => {
+    const secret = process.env.E2E_TOTP_SECRET;
+    test.skip(!secret, "needs the run's authenticator secret");
+    await page.goto("/admin/ai/chains");
+    await expect(page.getByRole("heading", { name: "Chains", level: 1 })).toBeVisible();
+
+    // Blog: Custom, a list of its own, saved without the window (the review says so).
+    const blogUses = page.getByRole("group", { name: "Blog uses" });
+    await blogUses.getByRole("radio", { name: "Custom", exact: true }).check();
+    const blogList = page.getByRole("list", { name: "Models in order: Blog chain", exact: true });
+    await fillList(page, blogList, "Blog chain", 1);
+    await page.getByRole("button", { name: "Review and save", exact: true }).click();
+    await expect(page.getByText("This needs no verification window.")).toBeVisible();
+    await page.getByRole("button", { name: "Save chain", exact: true }).click();
+    await expect(page.getByText("Chains saved.").first()).toBeVisible();
+
+    // Chat: Custom needs the window; the unlock is reused when it is still open.
+    const chatUses = page.getByRole("group", { name: "Chat uses" });
+    await chatUses.getByRole("radio", { name: "Custom", exact: true }).check();
+    const chatList = page.getByRole("list", { name: "Models in order: Chat chain", exact: true });
+    await fillList(page, chatList, "Chat chain", 1);
+    await unlockIfNeeded(page, secret!);
+    await page.getByRole("button", { name: "Review and save", exact: true }).click();
+    await expect(page.getByText("This needs the verification window.")).toBeVisible();
+    await page.getByRole("button", { name: "Save chain", exact: true }).click();
+    await expect(page.getByText("Chains saved.").first()).toBeVisible();
+
+    // After a reload both purposes keep Custom and their lists.
+    await page.reload();
+    await expect(blogUses.getByRole("radio", { name: "Custom", exact: true })).toBeChecked();
+    await expect(chatUses.getByRole("radio", { name: "Custom", exact: true })).toBeChecked();
+    await expect(blogList.locator("[data-row]").first()).toBeVisible();
+
+    // Back to Follow Main for both: the custom lists are kept, only the choice changes.
+    await blogUses.getByRole("radio", { name: "Follow Main", exact: true }).check();
+    await chatUses.getByRole("radio", { name: "Follow Main", exact: true }).check();
+    await unlockIfNeeded(page, secret!);
+    await page.getByRole("button", { name: "Review and save", exact: true }).click();
+    await page.getByRole("button", { name: "Save chain", exact: true }).click();
+    await expect(page.getByText("Chains saved.").first()).toBeVisible();
+    await page.reload();
+    await expect(blogUses.getByRole("radio", { name: "Follow Main", exact: true })).toBeChecked();
+    await expect(chatUses.getByRole("radio", { name: "Follow Main", exact: true })).toBeChecked();
   });
 });
 

@@ -1,12 +1,11 @@
 import { Metadata } from "next";
 import { Suspense } from "react";
 
-import ChainEditor, { type RunningEntry } from "@/components/admin/ai/ChainEditor";
+import ChainsPanel from "@/components/admin/ai/ChainsPanel";
 import StepUpPanel from "@/components/admin/ai/StepUpPanel";
 import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
-import { cardClass } from "@/components/admin/ui/styles";
-import type { AiConfig } from "@sahan-sac/ai-core/config";
+import type { AiConfig, ChainEntry } from "@sahan-sac/ai-core/config";
 import type { ChainItem } from "@sahan-sac/ai-core/chain";
 import type { TextPurpose } from "@sahan-sac/ai-core/models";
 import { chainSaveDeps, factsNow } from "@/lib/ai/admin/chains-deps";
@@ -22,20 +21,12 @@ export const metadata: Metadata = {
 
 const PURPOSES: readonly TextPurpose[] = ["blog", "chat"];
 
-/** The Default chain as a starting point: the blog order, then any chat-only model. */
-async function defaultItems(config: AiConfig): Promise<ChainItem[]> {
-  const without: AiConfig = { ...config, chains: { ...(config.chains ?? {}), main: undefined } };
-  const seen = new Set<string>();
-  const items: ChainItem[] = [];
-  for (const purpose of PURPOSES) {
-    for (const entry of await chainSaveDeps.resolve(without, purpose)) {
-      const key = `${entry.group}/${entry.model}`;
-      if (entry.model === null || seen.has(key)) continue;
-      seen.add(key);
-      items.push(entry.effort ? { provider: entry.group, model: entry.model, effort: entry.effort } : { provider: entry.group, model: entry.model });
-    }
-  }
-  return items;
+/** Entries as chain items, skipping any without a model. */
+function itemsOf(entries: readonly ChainEntry[]): ChainItem[] {
+  return entries.flatMap((entry): ChainItem[] => {
+    if (entry.model === null) return [];
+    return entry.effort ? [{ provider: entry.group, model: entry.model, effort: entry.effort }] : [{ provider: entry.group, model: entry.model }];
+  });
 }
 
 async function ChainsContent() {
@@ -45,39 +36,44 @@ async function ChainsContent() {
   const readable = saved.kind !== "unreadable";
   const config: AiConfig = saved.kind === "saved" ? saved.saved.config : {};
   const version = saved.kind === "saved" ? saved.saved.version : 0;
-  const mainSaved = config.chains?.main;
-  const initial = mainSaved ?? (await defaultItems(config));
+  // The Default chain: what each purpose runs with no chain parts saved (the starting point for every list).
+  const withoutChains: AiConfig = { ...config, chains: undefined };
+  const defaults = {
+    blog: await chainSaveDeps.resolve(withoutChains, "blog"),
+    chat: await chainSaveDeps.resolve(withoutChains, "chat"),
+  };
   const running = {
-    blog: (await chainSaveDeps.resolve(config, "blog")) as RunningEntry[],
-    chat: (await chainSaveDeps.resolve(config, "chat")) as RunningEntry[],
+    blog: await chainSaveDeps.resolve(config, "blog"),
+    chat: await chainSaveDeps.resolve(config, "chat"),
+  };
+  const starts = {
+    main: itemsOf([...defaults.blog, ...defaults.chat.filter((entry) => !defaults.blog.some((each) => each.group === entry.group && each.model === entry.model))]),
+    blog: itemsOf(running.blog),
+    chat: itemsOf(running.chat),
   };
   const stepUpProps = stepUp ? { factors: stepUp.factors, secondsLeft: stepUp.secondsLeft } : { factors: { totp: false, passkey: false }, secondsLeft: 0 };
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Chains" description="The order providers and models are tried in. One saved Main chain applies to every purpose that follows it. A skipped entry stays here with its reason." />
+      <PageHeader title="Chains" description="The order providers and models are tried in. The Main chain applies to every purpose that follows it. Blog and chat can follow Main, use the Default chain, or have their own. A skipped entry stays here with its reason." />
       {stepUp ? <StepUpPanel secondsLeft={stepUp.secondsLeft} factors={stepUp.factors} /> : null}
       {!readable ? (
         <p role="alert" className="text-sm text-destructive">
-          The saved configuration could not be read, so the chain cannot be changed. Requests use the last known setup or free providers only.
+          The saved configuration could not be read, so the chains cannot be changed. Requests use the last known setup or free providers only.
         </p>
       ) : null}
-      <section aria-labelledby="main-chain" className={`${cardClass} space-y-4`}>
-        <h2 id="main-chain" className="text-base font-semibold">
-          Main chain
-        </h2>
-        <ChainEditor
-          key={version}
-          initial={initial}
-          source={mainSaved ? "saved" : "default"}
-          facts={facts}
-          config={config}
-          running={running}
-          version={version}
-          canManage={canManage && readable}
-          stepUp={stepUpProps}
-        />
-      </section>
+      <ChainsPanel
+        key={version}
+        facts={facts}
+        config={config}
+        version={version}
+        saved={config.chains ?? {}}
+        starts={starts}
+        defaults={defaults}
+        running={running}
+        canManage={canManage && readable}
+        stepUp={stepUpProps}
+      />
     </div>
   );
 }
