@@ -24,18 +24,15 @@ function world(probes: Probe[] = [], providers: string[] = []) {
       providerIds: async () => providers,
       checkProvider: async (id: string): Promise<Outcome | null> => {
         calls.push(id);
-        return id === "openai" ? { ok: false as const, errorClass: "http_503" } : { ok: true as const };
+        return id === "openai" ? { ok: false, errorClass: "http_503" } : { ok: true };
       },
-      integrations: async () => probes,
+      probes: [{ name: "Probes", run: async () => probes }],
     },
   };
 }
 
 test("the scheduled checks run at most once per 30 minutes, even when two runs overlap", async () => {
-  const w = world(
-    [],
-    ["groq"],
-  );
+  const w = world([], ["groq"]);
   const [a, b] = await Promise.all([runScheduledChecks(w.deps), runScheduledChecks(w.deps)]);
   assert.equal([a.ran, b.ran].filter(Boolean).length, 1);
   assert.deepEqual(w.calls, ["groq"]);
@@ -54,7 +51,7 @@ test("every configured provider is checked in parallel, not one after another", 
     peak = Math.max(peak, inFlight);
     await new Promise((resolve) => setTimeout(resolve, 5));
     inFlight--;
-    return { ok: true as const };
+    return { ok: true };
   };
   await runScheduledChecks(w.deps);
   assert.equal(peak, 3);
@@ -87,8 +84,25 @@ test("integration checks: three failures in a row open it once, the next success
     transitions.push(...result.integrations.map((t) => `${t.name}:${t.transition}:${t.failures}`));
   }
   assert.deepEqual(transitions, ["Redis:opened:3"]);
-  w.deps.integrations = async () => [{ name: "Redis", reachable: true }];
+  w.deps.probes = [{ name: "Probes", run: async () => [{ name: "Redis", reachable: true }] }];
   const recovered = await runScheduledChecks({ ...w.deps, now: () => new Date(at.getTime() + 3 * CHECK_EVERY_MS) });
-  assert.deepEqual(recovered.integrations, [{ name: "Redis", transition: "closed", failures: 0 }]);
+  assert.deepEqual(recovered.integrations.map((t) => [t.name, t.transition, t.failures]), [["Redis", "closed", 0]]);
   assert.equal(w.health.rows.get("integration:Database"), undefined);
+});
+
+test("a late provider check and a late probe group give no outcome, are named, and the others still write", async () => {
+  const w = world([{ name: "Redis", reachable: false }], ["openai", "groq"]);
+  w.deps.capMs = 20;
+  w.deps.checkProvider = async (id: string): Promise<Outcome | null> => (id === "groq" ? new Promise(() => {}) : { ok: false, errorClass: "http_503" });
+  w.deps.probes = [
+    { name: "Hanging", run: () => new Promise(() => {}) },
+    { name: "Probes", run: async () => [{ name: "Redis", reachable: false }] },
+  ];
+  const started = Date.now();
+  const result = await runScheduledChecks(w.deps);
+  assert.ok(Date.now() - started < 1_000, "the network part ends at the cap");
+  assert.deepEqual(result.late.sort(), ["Hanging", "provider:groq"]);
+  assert.equal(w.incidents.states.get("openai")?.failures, 1, "the on-time provider is written");
+  assert.equal(w.incidents.states.get("groq"), undefined, "the late provider gives no outcome");
+  assert.equal(w.health.rows.get("integration:Redis")?.consecutiveFailures, 1, "the on-time probe is written");
 });

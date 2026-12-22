@@ -17,8 +17,12 @@ export interface PurposeProviders {
 
 export interface PurposeTransition {
   purpose: string;
+  key: string;
   state: "down" | "recovered";
   providerIds: string[];
+  /** alertState before and after this pass wrote it: a failed send puts `previous` back. */
+  previous: string | null;
+  written: string;
 }
 
 /** Purposes that lost their last working provider, or have one again. A purpose with no providers is left alone. */
@@ -33,12 +37,14 @@ export async function purposeAlerts(input: {
   for (const { purpose, providerIds } of input.purposes) {
     if (providerIds.length === 0) continue;
     const down = purposeDown(providerIds, openIds);
+    const key = `purpose:${purpose}`;
     const transition = await input.transact((tx) =>
-      tx.healthState.step(`purpose:${purpose}`, input.at, (prev) => {
+      tx.healthState.step(key, input.at, (prev) => {
         const change: PurposeTransition["state"] | null = down && prev.alertState !== "down" ? "down" : !down && prev.alertState === "down" ? "recovered" : null;
+        const written = down ? "down" : "up";
         return {
-          next: { consecutiveFailures: prev.consecutiveFailures, alertState: down ? "down" : "up", lastError: null },
-          result: change ? { purpose, state: change, providerIds } : null,
+          next: { consecutiveFailures: prev.consecutiveFailures, alertState: written, lastError: null },
+          result: change ? { purpose, key, state: change, providerIds, previous: prev.alertState, written } : null,
         };
       }),
     );

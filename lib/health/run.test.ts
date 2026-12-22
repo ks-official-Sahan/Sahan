@@ -5,8 +5,8 @@ import type { Rendered } from "@sahan-sac/email-kit/layout";
 
 import { limitAlertsFrom, purposeAlerts } from "./alerts";
 import { fakeHealthState, fakeIncidents, serialTransact } from "./test-fakes";
-import { runHealthPass, runMonitorsAndHealth, withinCap, type HealthDeps } from "./run";
-import { CHECK_EVERY_MS } from "./checks";
+import { runHealthPass, runMonitorsAndHealth, type HealthDeps } from "./run";
+import { CHECK_EVERY_MS, withinCap } from "./checks";
 
 const at = new Date("2026-12-22T10:00:00Z");
 const DAY = 24 * 60 * 60_000;
@@ -25,7 +25,7 @@ function world(opts: { checkProvider?: (id: string) => Promise<{ ok: false; erro
       claimClock: health.repo.claimClock,
       providerIds: async () => ["openai", "groq"],
       checkProvider: opts.checkProvider ?? (async () => null),
-      integrations: async () => [],
+      probes: [],
     },
     purposes: async () => [
       { purpose: "blog", providerIds: ["openai", "groq"] },
@@ -37,7 +37,8 @@ function world(opts: { checkProvider?: (id: string) => Promise<{ ok: false; erro
     healthState: health.repo,
     providerName: (id) => (id === "openai" ? "OpenAI" : id === "groq" ? "Groq" : id),
     mail: async (message) => {
-      mails.push(message);
+      // Only delivered emails are recorded; a failed send returns false, as the real sender does.
+      if (mailOk) mails.push(message);
       return mailOk;
     },
   };
@@ -90,21 +91,60 @@ test("a limit email that fails to send is tried again on the next pass", async (
   await runHealthPass(w.deps);
   w.fixMail();
   await runHealthPass(w.deps);
-  assert.equal(w.mails.filter((m) => m.subject.startsWith("Limit at")).length, 2);
+  assert.equal(w.mails.filter((m) => m.subject.startsWith("Limit at")).length, 1, "delivered once, on the next pass");
   assert.equal(w.health.claims.size, 1);
+});
+
+test("a purpose email that fails to send is sent again on the next pass, and not twice when sending works", async () => {
+  const w = world();
+  w.incidents.incidents.push({ providerId: "openai", startedAt: at, lastError: "timeout", endedAt: null }, { providerId: "groq", startedAt: at, lastError: "timeout", endedAt: null });
+  w.failMail();
+  await runHealthPass(w.deps);
+  assert.equal(w.health.rows.get("purpose:blog")?.alertState ?? null, null, "state given back");
+  w.fixMail();
+  await runHealthPass(w.deps);
+  await runHealthPass(w.deps);
+  assert.equal(w.mails.filter((m) => m.subject.startsWith("No AI provider")).length, 1, "the failed try is not delivered; the next pass sends it once");
+});
+
+test("an integration that fails three times in a row, whose email fails, is announced on the next failure", async () => {
+  const w = world();
+  const pass = (reachable: boolean, n: number) => ({ ...w.deps, schedule: { ...w.deps.schedule, now: () => new Date(at.getTime() + n * CHECK_EVERY_MS), probes: [{ name: "Probes", run: async () => [{ name: "Redis", reachable }] }] } });
+  for (let n = 0; n < 2; n++) await runHealthPass(pass(false, n));
+  w.failMail();
+  await runHealthPass(pass(false, 2));
+  assert.equal(w.mails.filter((m) => m.subject.startsWith("Down: Redis")).length, 0);
+  assert.equal(w.health.rows.get("integration:Redis")?.alertState, "up", "state given back to its previous value");
+  w.fixMail();
+  await runHealthPass(pass(false, 3));
+  await runHealthPass(pass(false, 4));
+  assert.equal(w.mails.filter((m) => m.subject.startsWith("Down: Redis")).length, 1, "sent once, on the next failure");
+});
+
+test("an integration recovery whose email fails is announced on the next success, and not twice", async () => {
+  const w = world();
+  const pass = (reachable: boolean, n: number) => ({ ...w.deps, schedule: { ...w.deps.schedule, now: () => new Date(at.getTime() + n * CHECK_EVERY_MS), probes: [{ name: "Probes", run: async () => [{ name: "Redis", reachable }] }] } });
+  for (let n = 0; n < 3; n++) await runHealthPass(pass(false, n));
+  w.failMail();
+  await runHealthPass(pass(true, 3));
+  assert.equal(w.health.rows.get("integration:Redis")?.alertState, "down", "state given back to down");
+  w.fixMail();
+  await runHealthPass(pass(true, 4));
+  await runHealthPass(pass(true, 5));
+  assert.equal(w.mails.filter((m) => m.subject.startsWith("Recovered: Redis")).length, 1);
 });
 
 test("a hanging check is cut off at the cap, and the rest of the pass still runs", async () => {
   const w = world({ checkProvider: () => new Promise(() => {}) });
-  w.deps.checkCapMs = 20;
+  w.deps.schedule.capMs = 20;
   const summary = await runHealthPass(w.deps);
-  assert.equal(summary.checks, null);
+  assert.deepEqual(summary.checks.late, ["provider:openai", "provider:groq"]);
   assert.equal(summary.limitAlerts, 1, "limits are still checked");
 });
 
 test("the monitors finish while the health pass is still waiting on a check", async () => {
   const w = world({ checkProvider: () => new Promise(() => {}) });
-  w.deps.checkCapMs = 200;
+  w.deps.schedule.capMs = 200;
   let healthDone = false;
   let healthSeen: boolean | null = null;
   const result = await runMonitorsAndHealth(
@@ -120,6 +160,23 @@ test("the monitors finish while the health pass is still waiting on a check", as
   );
   assert.deepEqual(result, { checked: 3 });
   assert.equal(healthSeen, false, "the monitors' result was not held back by the health pass");
+});
+
+test("when the monitors throw, the health pass is still awaited before the error reaches the caller", async () => {
+  let healthDone = false;
+  await assert.rejects(
+    runMonitorsAndHealth(
+      async () => {
+        throw new Error("monitors broke");
+      },
+      async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        healthDone = true;
+      },
+    ),
+    /monitors broke/,
+  );
+  assert.equal(healthDone, true);
 });
 
 test("a health pass that throws leaves the monitors' result untouched", async () => {

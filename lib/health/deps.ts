@@ -10,7 +10,7 @@ import type { Rendered } from "@sahan-sac/email-kit/layout";
 
 import { providerLabel } from "@/lib/ai/credentials/deps";
 import { sendEmail } from "@/lib/email";
-import { getIntegrationHealth } from "@/lib/admin/integrations";
+import { checkBrevo, checkDatabase, checkIndexNow, checkMediaAccounts, checkRedis, checkResend, type IntegrationStatus } from "@/lib/admin/integrations";
 import { guardedFetch } from "@/lib/ai/credentials/address";
 import { readCredentialedEnv } from "@/lib/ai/credentials/server";
 import { limitMeters } from "@/lib/ai/activity/analytics";
@@ -73,6 +73,8 @@ async function checkProvider(providerId: string, credentials: () => Promise<Cred
   return null;
 }
 
+const toProbe = (row: IntegrationStatus) => ({ name: row.name, reachable: row.reachable });
+
 export function healthDeps(now: () => Date = () => new Date()): HealthDeps {
   // One credential read per pass, shared by every Provider check (not one read per Provider).
   let credentialed: Promise<Credentialed> | undefined;
@@ -85,7 +87,15 @@ export function healthDeps(now: () => Date = () => new Date()): HealthDeps {
       claimClock: (key, at, everyMs) => repos.healthState.claimClock(key, at, everyMs),
       providerIds: () => configuredProviderIds(credentials),
       checkProvider: (id) => checkProvider(id, credentials),
-      integrations: async () => (await getIntegrationHealth()).map((row) => ({ name: row.name, reachable: row.reachable })),
+      // One group per check, each capped on its own: a late one gives no outcome and is named in the log. Media names stay out of the log.
+      probes: [
+        { name: "Database", run: async () => [await checkDatabase()].map(toProbe) },
+        { name: "Redis", run: async () => [await checkRedis()].map(toProbe) },
+        { name: "Resend", run: async () => [await checkResend()].map(toProbe) },
+        { name: "Brevo", run: async () => [await checkBrevo()].map(toProbe) },
+        { name: "IndexNow", run: async () => [await checkIndexNow()].map(toProbe) },
+        { name: "Media storage", run: async () => (await checkMediaAccounts()).map(toProbe) },
+      ],
     },
     purposes: async () =>
       Promise.all(

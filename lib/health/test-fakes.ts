@@ -38,6 +38,7 @@ export function fakeIncidents() {
   return { repo, states, incidents };
 }
 
+/** Test-only: the in-memory health repositories. Production code never imports this file. */
 export function fakeHealthState() {
   const rows = new Map<string, HealthRow & { lastError: string | null; checkedAt: Date }>();
   const claims = new Set<string>();
@@ -56,6 +57,10 @@ export function fakeHealthState() {
     },
     async release(key) {
       claims.delete(key);
+    },
+    async restore(key, from, to) {
+      const row = rows.get(key);
+      if (row && row.alertState === from) rows.set(key, { ...row, alertState: to });
     },
     async claimClock(key, at, everyMs) {
       const last = clock.get(key);
