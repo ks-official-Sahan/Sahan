@@ -1,4 +1,4 @@
-import { credentialFieldsOf, normalizePrivateKey, type CredentialCheck, type CredentialField } from "@sahan-sac/ai-core/credentials";
+import { CLAUDE_KEY_PROVIDERS, credentialFieldsOf, isClaudeKeyProvider, normalizePrivateKey, refusedClaudeKey, type CredentialCheck, type CredentialField } from "@sahan-sac/ai-core/credentials";
 import { credentialKeys, credentialKeyProblem, openSecretSetWithKeys, sealSecretSet, type CredentialKeyProblem } from "@sahan-sac/ai-core/seal";
 
 // Saved provider credentials (spec section 5.3, ticket #136). Pure apart from the
@@ -71,6 +71,7 @@ export type CredentialError =
   | "secrets_needed"
   | "too_short"
   | "address_refused"
+  | "subscription_token"
   | "check_failed"
   | "not_saved"
   | "unreadable"
@@ -157,6 +158,9 @@ export async function saveCredential(
   const gathered = gatherValues(spec, { actor, values: input.values, stored });
   if ("error" in gathered) return { ok: false, error: gathered.error === "incomplete" && storedUnreadable ? "unreadable" : gathered.error };
   const values = gathered.values;
+
+  // A subscription token is not an API key: refused before any address or provider call (ticket #151).
+  if (isClaudeKeyProvider(providerId) && refusedClaudeKey(values[CLAUDE_KEY_PROVIDERS[providerId]!]) !== null) return { ok: false, error: "subscription_token" };
 
   for (const field of spec) if (field.address && values[field.name]) {
     try {

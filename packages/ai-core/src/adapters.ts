@@ -1,4 +1,5 @@
 import { builtInModels } from "./catalog";
+import { claudeKeyMissing } from "./claude-keys";
 import { resolveChain, type AiConfig, type ChainCandidate, type ChainEntry, type ChainSkip } from "./config";
 import { candidatesFromChain, type ChainFacts, type ProviderFact } from "./chain";
 import { trainingTerms } from "./policy";
@@ -154,6 +155,23 @@ export function omniRouteModel(env: AiEnv, purpose: TextPurpose): string {
 
 const PURPOSES: readonly TextPurpose[] = ["blog", "chat"];
 
+/** One Claude API key as a paid entry. A subscription token counts as missing (claude-keys.ts). */
+const claudeAdapter = (id: string, keyVar: "ANTHROPIC_API_KEY" | "ANTHROPIC_API_KEY_2", label: string): ProviderAdapter => ({
+  id,
+  label,
+  paid: () => true,
+  missing: (env) => claudeKeyMissing(env[keyVar], keyVar),
+  create: ({ env, purpose, fetch, override }) =>
+    anthropicProvider({
+      apiKey: env[keyVar]!,
+      baseUrl: env.ANTHROPIC_BASE_URL,
+      model: override?.model ?? modelFor(env, "ANTHROPIC", purpose, PAID_TEXT_MODELS.anthropic),
+      effort: override?.effort,
+      fetchImpl: fetch,
+      name: id,
+    }),
+});
+
 const openRouterAdapter = (id: string, keyVar: "OPENROUTER_API_KEY" | "OPENROUTER_API_KEY_2"): ProviderAdapter => ({
   id,
   label: id === "openrouter" ? "OpenRouter" : "OpenRouter (second key)",
@@ -264,20 +282,9 @@ export const BUILTIN_ADAPTERS: readonly ProviderAdapter[] = [
       }),
   },
   compatibleAdapter({ id: "openai", label: "OpenAI", envPrefix: "OPENAI", keyVar: "OPENAI_API_KEY", baseUrl: "https://api.openai.com/v1", baseUrlVar: "OPENAI_BASE_URL" }),
-  {
-    id: "anthropic",
-    label: "Anthropic (Claude)",
-    paid: () => true,
-    missing: (env) => need(env, "ANTHROPIC_API_KEY"),
-    create: ({ env, purpose, fetch, override }) =>
-      anthropicProvider({
-        apiKey: env.ANTHROPIC_API_KEY!,
-        baseUrl: env.ANTHROPIC_BASE_URL,
-        model: override?.model ?? modelFor(env, "ANTHROPIC", purpose, PAID_TEXT_MODELS.anthropic),
-        effort: override?.effort,
-        fetchImpl: fetch,
-      }),
-  },
+  // Two Claude keys (ticket #151): each its own entry, group and cooldown; they share the model and base address.
+  claudeAdapter("anthropic", "ANTHROPIC_API_KEY", "Anthropic (Claude)"),
+  claudeAdapter("anthropic-2", "ANTHROPIC_API_KEY_2", "Claude (second key)"),
   compatibleAdapter({ id: "deepseek", label: "DeepSeek", envPrefix: "DEEPSEEK", keyVar: "DEEPSEEK_API_KEY", baseUrl: "https://api.deepseek.com/v1" }),
   compatibleAdapter({ id: "xai", label: "xAI (Grok)", envPrefix: "XAI", keyVar: "XAI_API_KEY", baseUrl: "https://api.x.ai/v1" }),
   compatibleAdapter({ id: "perplexity", label: "Perplexity", envPrefix: "PERPLEXITY", keyVar: "PERPLEXITY_API_KEY", baseUrl: "https://api.perplexity.ai" }),

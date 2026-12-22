@@ -1,3 +1,7 @@
+import { isClaudeKeyProvider, refusedClaudeKey } from "./claude-keys";
+
+export { CLAUDE_KEY_PROVIDERS, SUBSCRIPTION_TOKEN_REASON, claudeEnvRefusal, isClaudeKeyProvider, refusedClaudeKey } from "./claude-keys";
+
 // Saved provider credentials, as data (spec section 5). Pure: no database, no
 // environment reads, no network except through the fetch it is given. Each
 // provider declares its fields; a saved set replaces the environment's set for
@@ -25,6 +29,7 @@ export const CREDENTIAL_SPECS: Readonly<Record<string, readonly CredentialField[
   gemini: [key("GEMINI_API_KEY", "API key")],
   openrouter: [key("OPENROUTER_API_KEY", "API key")],
   "openrouter-2": [key("OPENROUTER_API_KEY_2", "API key")],
+  "anthropic-2": [key("ANTHROPIC_API_KEY_2", "API key")],
   nvidia: [key("NVIDIA_API_KEY", "API key")],
   omniroute: [key("OMNIROUTE_API_KEY", "Gateway key"), address("OMNIROUTE_BASE_URL", "Gateway address", true)],
   groq: [key("GROQ_API_KEY", "API key")],
@@ -81,6 +86,7 @@ const bearer = (key: string) => ({ authorization: `Bearer ${key}` });
 /** Free endpoints that reject a wrong key. NVIDIA is left out: its list is public. A provider not listed here is "not checked"; no endpoint is invented. */
 const CHECK_ENDPOINTS: Readonly<Record<string, CheckEndpoint>> = {
   anthropic: { url: "https://api.anthropic.com/v1/models", headers: (key) => ({ "x-api-key": key, "anthropic-version": "2023-06-01" }) },
+  "anthropic-2": { url: "https://api.anthropic.com/v1/models", headers: (key) => ({ "x-api-key": key, "anthropic-version": "2023-06-01" }) },
   openai: { url: "https://api.openai.com/v1/models", headers: bearer },
   gemini: { url: "https://generativelanguage.googleapis.com/v1beta/models", headers: (key) => ({ "x-goog-api-key": key }) },
   groq: { url: "https://api.groq.com/openai/v1/models", headers: bearer },
@@ -104,7 +110,9 @@ export async function checkCredential(providerId: string, values: Readonly<Recor
   const hasAddress = fields.some((field) => field.address && values[field.name]);
   const secret = fields.find((field) => field.secret && field.required);
   const key = secret ? values[secret.name] : undefined;
-  if (!endpoint || hasAddress || !key) return { status: "not_checked", reason: "not_checked" };
+  // A subscription token is never sent to a check (claude-keys.ts).
+  const refused = isClaudeKeyProvider(providerId) && refusedClaudeKey(key) !== null;
+  if (!endpoint || hasAddress || !key || refused) return { status: "not_checked", reason: "not_checked" };
   try {
     const response = await fetchImpl(endpoint.url, {
       method: "GET",

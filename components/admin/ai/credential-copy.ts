@@ -1,3 +1,4 @@
+import { SUBSCRIPTION_TOKEN_REASON } from "@sahan-sac/ai-core/credentials";
 import type { CredentialKeyProblem } from "@sahan-sac/ai-core/seal";
 
 // Text for the saved-credential panel. Kept out of the "use server" action file,
@@ -32,6 +33,8 @@ export function credentialErrorText(error: string, reason?: string): string {
       return "A key looks too short. Check it and try again.";
     case "address_refused":
       return "The address must use https and a public host.";
+    case "subscription_token":
+      return SUBSCRIPTION_TOKEN_REASON;
     case "typed_mismatch":
       return "That is not the typed name. Type the provider's name exactly.";
     case "not_saved":

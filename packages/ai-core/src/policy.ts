@@ -1,3 +1,4 @@
+import { isClaudeKeyProvider } from "./claude-keys";
 import type { Effort } from "./models";
 
 // Paid use and prompt-training permission (ticket #139, spec 6, 11). Pure: the
@@ -44,7 +45,9 @@ export const TRAINING_TERMS: Readonly<Record<string, TrainingTerms>> = {
 const UNKNOWN_TERMS: TrainingTerms = { verdict: "unknown", url: null, checkedAt: READ, note: "No terms recorded for this provider." };
 
 export function trainingTerms(id: string): TrainingTerms {
-  return Object.hasOwn(TRAINING_TERMS, id) ? TRAINING_TERMS[id]! : UNKNOWN_TERMS;
+  // Both Claude keys are one vendor's terms (claude-keys.ts).
+  const key = isClaudeKeyProvider(id) ? "anthropic" : id;
+  return Object.hasOwn(TRAINING_TERMS, key) ? TRAINING_TERMS[key]! : UNKNOWN_TERMS;
 }
 
 /** Paid use for one provider: the saved value, or the environment's answer when nothing is saved. */

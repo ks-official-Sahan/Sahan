@@ -59,7 +59,7 @@ test("the Claude entry sends its saved effort only where the model accepts it", 
 });
 
 test("no built-in model outside Claude accepts an effort, so no other adapter is asked for one", () => {
-  for (const id of BUILTIN_ADAPTERS.map((adapter) => adapter.id).filter((id) => id !== "anthropic")) {
+  for (const id of BUILTIN_ADAPTERS.map((adapter) => adapter.id).filter((id) => id !== "anthropic" && id !== "anthropic-2")) {
     const facts = chainFacts(env, "chat");
     const provider = facts.providers.find((each) => each.id === id)!;
     assert.ok(provider.models.every((model) => !model.efforts || model.efforts.length === 0), id);

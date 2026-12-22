@@ -4,6 +4,7 @@ import { builtInModels, ownValue, resolvePrice, type ModelPrice } from "./catalo
 import { checkLimits, describeLimit, limitsSchema, UNKNOWN_LIMIT_TEXT, type UsageInput } from "./limits";
 import { CLAUDE_DEFAULTS, paidFor, trainingGate, type Verdict } from "./policy";
 import { mainChainSchema } from "./chain";
+import { isClaudeKeyProvider } from "./claude-keys";
 import type { Effort, TextPurpose } from "./models";
 
 // The saved AI configuration and its resolution to an ordered chain. Pure: no
@@ -123,7 +124,7 @@ export function resolveChain(input: { candidates: readonly ChainCandidate[]; con
     const entry: ChainEntry = { name: candidate.name!, group: candidate.id, model: candidate.model };
     if (candidate.effort) entry.effort = candidate.effort;
     if (ordered) entry.paid = candidate.paid;
-    const granted = !ordered && input.config.providers?.[candidate.id]?.paidUse === true && candidate.id === "anthropic";
+    const granted = !ordered && input.config.providers?.[candidate.id]?.paidUse === true && isClaudeKeyProvider(candidate.id);
     if (granted && input.purpose) {
       Object.assign(entry, { model: CLAUDE_DEFAULTS[input.purpose].model, effort: CLAUDE_DEFAULTS[input.purpose].effort });
     }

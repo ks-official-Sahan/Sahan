@@ -226,6 +226,34 @@ test.describe("developer and saved credentials", () => {
   });
 });
 
+// Ticket #151: a Claude subscription token is refused for the second Claude key, with the reason, and nothing is saved.
+// The token is a fake string that starts with the subscription prefix; the refusal happens before any request.
+test.describe("developer and a refused Claude subscription token", () => {
+  test.use({ storageState: STORAGE_STATE.developer });
+
+  test("the second Claude key refuses a subscription token with the reason, and saves nothing", async ({ page }) => {
+    const secret = process.env.E2E_TOTP_SECRET;
+    test.skip(!secret, "needs the run's authenticator secret");
+    await page.goto("/admin/ai");
+    // The window may already be open from the earlier tests in this file.
+    const unlock = page.getByRole("button", { name: "Unlock with a check" });
+    if (await unlock.isVisible()) {
+      await unlock.click();
+      await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
+    }
+    await expect(page.getByRole("timer")).toBeVisible();
+
+    await page.goto("/admin/ai/providers");
+    await page.getByText(/^Not configured \(\d+\)$/).click();
+    const row = page.getByRole("listitem").filter({ has: page.getByRole("switch", { name: "Claude (second key)", exact: true }) });
+    await row.getByText("Credential", { exact: true }).click();
+    await row.getByLabel("API key", { exact: true }).fill("sk-ant-oat01-E2E-FAKE-subscription-token");
+    await row.getByRole("button", { name: "Save credential" }).click();
+    await expect(row.getByText("Subscription tokens are for Claude's own apps. Use an API key from the Claude Console.")).toBeVisible();
+    await expect(row.getByText("Credential: Not configured")).toBeVisible();
+  });
+});
+
 test.describe("super admin and saved credentials", () => {
   test.use({ storageState: STORAGE_STATE.owner });
 
