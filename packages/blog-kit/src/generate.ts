@@ -220,7 +220,7 @@ export function repairJsonString(jsonStr: string): string {
 
 export type ParseResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
-function parseJsonWith<T>(text: string, schema: z.ZodType<T>): ParseResult<T> {
+export function parseJsonWith<T>(text: string, schema: z.ZodType<T>): ParseResult<T> {
   const jsonText = extractJsonObject(text);
   if (!jsonText) return { ok: false, error: "No JSON object found in the response." };
 
