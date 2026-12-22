@@ -243,7 +243,6 @@ test.describe("developer and key rotation", () => {
   test("Re-encrypt reseals the one credential sealed with the previous key, then says the previous key can be removed", async ({ page }) => {
     const secret = process.env.E2E_TOTP_SECRET;
     test.skip(!secret, "needs the run's authenticator secret");
-    test.skip(!process.env.AI_CREDENTIALS_KEY_PREVIOUS, "needs the run's previous key (serve env)");
     page.on("dialog", (dialog) => void dialog.accept());
     await page.goto("/admin/ai");
     // The window may already be open from an earlier test in this file.
