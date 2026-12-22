@@ -6,4 +6,4 @@ export type { ChatMessageInput, ChatSessionInput, ChatStore } from "./adapter";
 export type { KnowledgeQuery, KnowledgeSource } from "./knowledge";
 export type { ChatContact } from "./lead";
 export type { RunChatDeps, RunChatInput, RunChatResult } from "./handler";
-export type { ChatSessionSummary } from "./session-summaries";
+export type { ChatSessionFilter, ChatSessionSummary } from "./session-summaries";

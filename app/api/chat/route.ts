@@ -1,4 +1,4 @@
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -8,6 +8,7 @@ import { runChat } from "@sahan-sac/chat-kit/handler";
 import {
   chatVisitorCookieOptions,
   newChatVisitorId,
+  signChatReplyId,
   signChatVisitorId,
   verifyChatVisitorCookie,
 } from "@sahan-sac/chat-kit/visitor-cookie";
@@ -17,6 +18,7 @@ import { chatAvailable } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
 import { chatSiteWithGuidance } from "@/lib/ai/context";
 import { limit } from "@/lib/cache/ratelimit";
+import { CHAT_VISITOR_COOKIE } from "@/lib/chatbot/conversation";
 import { getKnowledge } from "@/lib/chatbot/knowledge";
 import { prismaChatStore as store } from "@/lib/chatbot/session";
 import { getEnv } from "@/lib/env";
@@ -27,10 +29,6 @@ import { isAllowedOrigin } from "@/lib/security/origin";
 import { readBodyText } from "@/lib/security/read-body";
 import type { ChatbotConfig } from "@/lib/settings/schema";
 import { getPublicSettings } from "@/lib/settings/service";
-
-// The visitor-id cookie's name from before chat-kit had a neutral default;
-// keeping it means existing visitors keep their id.
-const CHAT_VISITOR_COOKIE = "sahan_chat_vid";
 
 // The provider chain stops at 20 s (chat-kit CHAT_BUDGETS.deadlineMs); leave room for the
 // session writes. Vercel Hobby's default can be shorter than that.
@@ -106,6 +104,9 @@ export async function POST(request: NextRequest) {
   // packages/auth-kit/src/cache/ratelimit.ts, off limits here), so this
   // reuses chat:session's tighter per-minute limit, keyed by the new
   // visitor id, for that first cookie-less request only.
+  let visitorId = env.INTERNAL_SIGNING_SECRET
+    ? verifyChatVisitorCookie(request.cookies.get(CHAT_VISITOR_COOKIE)?.value, env.INTERNAL_SIGNING_SECRET)
+    : null;
   if (knownIp) {
     const ipLimit = await limit("chat:ip", createHash("sha256").update(knownIp).digest("hex").slice(0, 32));
     if (!ipLimit.ok) {
@@ -115,8 +116,6 @@ export async function POST(request: NextRequest) {
       );
     }
   } else if (env.INTERNAL_SIGNING_SECRET) {
-    const cookieValue = request.cookies.get(CHAT_VISITOR_COOKIE)?.value;
-    const visitorId = verifyChatVisitorCookie(cookieValue, env.INTERNAL_SIGNING_SECRET);
     if (visitorId) {
       const visitorLimit = await limit("chat:ip", visitorId);
       if (!visitorLimit.ok) {
@@ -126,9 +125,9 @@ export async function POST(request: NextRequest) {
         );
       }
     } else {
-      const newId = newChatVisitorId();
-      freshVisitorCookie = signChatVisitorId(newId, env.INTERNAL_SIGNING_SECRET);
-      const freshLimit = await limit("chat:session", newId);
+      visitorId = newChatVisitorId();
+      freshVisitorCookie = signChatVisitorId(visitorId, env.INTERNAL_SIGNING_SECRET);
+      const freshLimit = await limit("chat:session", visitorId);
       if (!freshLimit.ok) {
         return jsonResponse(
           { error: "Too many requests" },
@@ -216,6 +215,18 @@ export async function POST(request: NextRequest) {
       log.warn("Failed to store chat message", { error: String(error) })
     );
 
+    // The reply's id is made before the reply, so the visitor gets it before the row is written.
+    // It is signed for this visitor: only they can rate the reply (/api/chat/rating).
+    const replyMessageId = randomUUID();
+    let replyId: string | undefined;
+    if (env.INTERNAL_SIGNING_SECRET) {
+      if (!visitorId) {
+        visitorId = newChatVisitorId();
+        freshVisitorCookie = signChatVisitorId(visitorId, env.INTERNAL_SIGNING_SECRET);
+      }
+      replyId = signChatReplyId(replyMessageId, visitorId, env.INTERNAL_SIGNING_SECRET);
+    }
+
     const started = Date.now();
     const result = await runChat(
       {
@@ -241,11 +252,14 @@ export async function POST(request: NextRequest) {
       try {
         await storedUserMessage;
         await store.addMessage({
+          id: replyMessageId,
           sessionId: chatReq.sessionId,
           role: "assistant",
           content: filteredResponse,
           tokens: result.tokens,
           latencyMs,
+          provider: result.provider,
+          model: result.model,
         });
       } catch (error) {
         log.warn("Failed to store chat transcript", { error: String(error) });
@@ -255,7 +269,7 @@ export async function POST(request: NextRequest) {
     // Phase timings for monitoring (no content, no identifiers).
     const serverTiming = `prep;dur=${started - t0}, ai;dur=${latencyMs};desc="${result.provider}", total;dur=${Date.now() - t0}`;
     return jsonResponse(
-      { response: filteredResponse, sessionId: chatReq.sessionId },
+      { response: filteredResponse, sessionId: chatReq.sessionId, ...(replyId ? { replyId } : {}) },
       { headers: { "Server-Timing": serverTiming, "Cache-Control": "no-store" } }
     );
   } catch (error) {

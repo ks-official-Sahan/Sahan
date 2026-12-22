@@ -13,7 +13,7 @@ import { useCallback, useRef, useState } from "react";
 const GENERIC_ERROR = "Sorry, I encountered an error. Please try again.";
 const RATE_LIMITED = "Too many requests. Please wait a moment before trying again.";
 
-async function postChat(sessionId: string, message: string): Promise<string> {
+async function postChat(sessionId: string, message: string): Promise<{ reply: string; replyId?: string }> {
   const response = await fetch("/api/chat", {
     method: "POST",
     // A signed visitor cookie may be set server-side for rate limiting; it
@@ -22,8 +22,8 @@ async function postChat(sessionId: string, message: string): Promise<string> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ sessionId, message }),
   });
-  const body = (await response.json().catch(() => null)) as { response?: string; error?: string } | null;
-  if (response.ok && typeof body?.response === "string") return body.response;
+  const body = (await response.json().catch(() => null)) as { response?: string; replyId?: string; error?: string } | null;
+  if (response.ok && typeof body?.response === "string") return { reply: body.response, replyId: body.replyId };
   // 429 and 503 carry a message the visitor can act on; anything else stays generic.
   if (response.status === 429) throw new Error(body?.error || RATE_LIMITED);
   if (response.status === 503 && body?.error) throw new Error(body.error);
@@ -36,12 +36,12 @@ export function useChat(sessionId: string) {
   const inFlight = useRef(false);
 
   const send = useCallback(
-    async (message: string): Promise<{ ok: true; reply: string } | { ok: false; error: string }> => {
+    async (message: string): Promise<{ ok: true; reply: string; replyId?: string } | { ok: false; error: string }> => {
       if (inFlight.current) return { ok: false, error: "Please wait for the current reply." };
       inFlight.current = true;
       setIsPending(true);
       try {
-        return { ok: true, reply: await postChat(sessionId, message) };
+        return { ok: true, ...(await postChat(sessionId, message)) };
       } catch (error) {
         return { ok: false, error: error instanceof Error && error.message ? error.message : GENERIC_ERROR };
       } finally {

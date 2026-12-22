@@ -8,10 +8,13 @@ import type { ChatbotConfig } from "@/lib/settings/schema";
 import { useChat } from "@/lib/chatbot/use-chat";
 
 import ChatMarkdown from "./ChatMarkdown";
+import ReplyRating from "./ReplyRating";
 
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
+  /** Present on stored replies only; what a rating is sent with. */
+  replyId?: string;
 }
 
 interface ChatWidgetProps {
@@ -110,7 +113,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
 
     const result = await send(userMessage.content);
     const content = result.ok ? result.reply : result.error;
-    setMessages((prev) => [...prev, { role: "assistant" as const, content }]);
+    setMessages((prev) => [...prev, { role: "assistant" as const, content, replyId: result.ok ? result.replyId : undefined }]);
   };
 
   // The wrapper ignores taps: it keeps the hidden panel's size and would
@@ -179,7 +182,10 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
                 }`}
               >
                 {msg.role === "assistant" ? (
-                  <ChatMarkdown text={msg.content} />
+                  <>
+                    <ChatMarkdown text={msg.content} />
+                    {msg.replyId ? <ReplyRating replyId={msg.replyId} /> : null}
+                  </>
                 ) : (
                   <p className="break-words leading-relaxed">{msg.content}</p>
                 )}
