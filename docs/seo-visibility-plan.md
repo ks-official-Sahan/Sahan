@@ -60,11 +60,10 @@ All 10 answer 200, are indexable, link to sahansachintha.vercel.app and `/cv`, a
 | Page | Problem | Fix |
 |---|---|---|
 | d.valoremrealestate.ae, valorem-ae.vercel.app | canonical is valorem.ae/developer, which redirects (301) to the valoremrealestate.ae home page, not to a developer page | set the canonical host to a page that answers, or make valorem.ae/developer redirect to valoremrealestate.ae/developer |
-| distresspropertiesindubai.com | canonical is valoremrealestate.ae/developer, so this page will not rank by itself | set the canonical to its own URL |
-| ppa-rcc.vercel.app | canonical is ppa-web.vercel.app/developer (answers 200) | in Vercel set `NEXT_PUBLIC_SITE_URL=https://ppa-rcc.vercel.app` and redeploy (default in PPA-Web `frontend/lib/site.ts`) |
-| all 10 | no link to the matching `/works/<slug>` page here | add one visible link, "Read the <Project> case study" |
-| all 10 | every title is "Sahan Sachintha – Full-Stack Software Engineer", without the client name | "<Client> website developer: Sahan Sachintha" |
-| all 10 | `sameAs` lists sahansachintha.com, www.sahansachintha.com and sahansac.vercel.app | remove the three lines in each developer `page.tsx` |
+| distresspropertiesindubai.com | canonical and the whole sitemap use valoremrealestate.ae URLs | in Vercel set `NEXT_PUBLIC_BASE_URL=https://distresspropertiesindubai.com` on that project and redeploy |
+| ppa-rcc.vercel.app | canonical and sitemap use ppa-web.vercel.app | in Vercel set `NEXT_PUBLIC_SITE_URL=https://ppa-rcc.vercel.app` and redeploy |
+
+Pushed to the nine client repos on 2026-12-22: titles name the client ("<Client> website developer: Sahan Sachintha"), a "Read the case study" link to the matching `/works/<slug>`, and the three old hosts out of `sameAs`.
 
 ## Off-site work (owner, in priority order)
 
