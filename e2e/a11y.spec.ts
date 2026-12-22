@@ -29,6 +29,7 @@ const PUBLIC_ROUTES = [
 const ADMIN_ROUTES = [
   "/admin",
   "/admin/account",
+  "/admin/ai",
   "/admin/audit",
   "/admin/backups",
   "/admin/blog",
