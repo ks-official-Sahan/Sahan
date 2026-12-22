@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { recordAiRun } from "@/lib/ai/activity/record";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
-import { blogAiImagesAvailable } from "@/lib/ai/availability";
+import { blogImagesAvailable } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
 import { limit } from "@/lib/cache/ratelimit";
 import { rateLimitedResponse } from "@/lib/admin/rate-limited";
@@ -37,7 +37,6 @@ const IMAGE_FOLDER = `${MEDIA_UPLOAD_FOLDER}/ai-blog`;
 
 export async function POST(request: NextRequest) {
   // Off (ENABLE_BLOG_AI) or no provider configured: the route does not exist.
-  if (!(await blogAiImagesAvailable())) return notFound();
 
   const user = await getOptionalUser();
   if (!user || user.mustChangePassword) return notFound();
@@ -47,6 +46,9 @@ export async function POST(request: NextRequest) {
 
   const limited = await limit("ai:image:user", user.id);
   if (!limited.ok) return rateLimitedResponse(limited.resetSeconds, "Image generation");
+
+  const runtime = await loadAiRuntime("blog");
+  if (!blogImagesAvailable(runtime)) return notFound();
 
   let body: unknown;
   try {
@@ -60,7 +62,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: "A prompt and alt text are required." }, { status: 400 });
   }
 
-  const imageConfig = (await loadAiRuntime("blog")).image;
+  const imageConfig = runtime.image;
   if (!imageConfig) {
     return NextResponse.json(
       { ok: false, error: "AI image generation is not configured on this server." },

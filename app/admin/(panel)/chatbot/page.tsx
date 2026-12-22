@@ -4,7 +4,8 @@ import { Suspense } from "react";
 
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { cardClass } from "@/components/admin/ui/styles";
-import { chatbotAvailable } from "@/lib/ai/availability";
+import { chatAvailable } from "@/lib/ai/availability";
+import { loadAiRuntime } from "@/lib/ai/runtime";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import FreshState from "@/components/admin/ui/FreshState";
 import ChatbotSkeleton from "./skeleton";
@@ -26,7 +27,7 @@ async function ChatbotDashboardContent() {
     <div className="space-y-8">
       <PageHeader title="Chatbot" />
 
-      {!(await chatbotAvailable()) && (
+      {!chatAvailable(await loadAiRuntime("chat")) && (
         <p role="status" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
           The chatbot is turned off by <code className="font-mono text-xs">ENABLE_CHATBOT</code> (or no AI provider key is set), so visitors do not see it.
           Conversations and training data stay available here.

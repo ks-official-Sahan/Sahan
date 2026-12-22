@@ -12,20 +12,31 @@ import { chooseRuntime, parseSaved, type AiRuntime, type SavedConfig, type Saved
 
 export type { AiRuntime, RuntimeSource } from "./runtime-core";
 
-// The AI runtime of this request: the providers for a purpose, the resolver's
-// entries and skips, and the image providers. The newest saved version is read
-// once per request (React cache); nothing is cached across requests, so a switch
-// applies from the next request. The last configuration this instance read is
-// the fallback when the read fails.
+// The AI runtime: the providers for a purpose, the resolver's entries and skips,
+// and the image providers, built from the newest saved version.
+//
+// Reads: React cache() shares the read within one React render (pages, layouts,
+// Server Components). It does NOT dedupe across route handlers or Server Actions,
+// so a route handler calls loadAiRuntime() once and passes that result on (see
+// app/api/chat/route.ts). Nothing is cached across requests here, so a switch
+// applies from the next request. The public chat widget uses its own cached
+// boolean (lib/ai/chat-widget.ts).
+//
+// The last configuration this instance read is the fallback when a read fails.
 
 /** The last saved configuration this instance read. Per process, not shared. */
 let lastKnown: SavedConfig | null = null;
+
+/** The last saved configuration this instance read, or null. For the fallback only. */
+export function lastKnownConfig(): SavedConfig | null {
+  return lastKnown;
+}
 
 function errorName(error: unknown): string {
   return error instanceof Error ? error.name : "unknown";
 }
 
-/** The newest saved version as this request reads it (shared with loadAiRuntime). */
+/** The newest saved version as this render reads it. Never throws: a failure is `unreadable`. */
 export const readSavedConfig = cache(async (): Promise<SavedRead> => {
   try {
     const row = await repos.aiConfig.latest();
@@ -43,7 +54,7 @@ export const readSavedConfig = cache(async (): Promise<SavedRead> => {
   }
 });
 
-/** The chain for a purpose in this request. Call it freely: the read is shared within the request. */
+/** The runtime for a purpose. Call once per request and keep the result; inside a render, repeated calls share one read. */
 export async function loadAiRuntime(purpose: TextPurpose): Promise<AiRuntime> {
   return chooseRuntime({ purpose, env: getEnv(), read: await readSavedConfig(), lastKnown });
 }

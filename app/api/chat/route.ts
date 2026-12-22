@@ -13,7 +13,7 @@ import {
 } from "@sahan-sac/chat-kit/visitor-cookie";
 
 import { recordAiRun } from "@/lib/ai/activity/record";
-import { chatbotAvailable } from "@/lib/ai/availability";
+import { chatAvailable } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
 import { chatSiteWithGuidance } from "@/lib/ai/context";
 import { limit } from "@/lib/cache/ratelimit";
@@ -71,9 +71,9 @@ export async function POST(request: NextRequest) {
     return response;
   }
 
-  // Off (ENABLE_CHATBOT=false) or no text provider configured: nothing to do,
-  // so answer before any body parsing or rate-limit round trip.
-  if (!(await chatbotAvailable(env))) {
+  // Off (ENABLE_CHATBOT=false) answers before any body parsing or rate-limit
+  // round trip. The saved configuration is read only after the checks below.
+  if (!env.ENABLE_CHATBOT) {
     return jsonResponse({ error: "Chatbot is not available" }, { status: 503 });
   }
 
@@ -167,6 +167,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // The runtime is read once, here, after every cheap check: an anonymous caller
+  // cannot cause a configuration read without passing them. No provider answers
+  // the same way as switched off.
+  const runtime = await loadAiRuntime("chat");
+  if (!chatAvailable(runtime, env)) {
+    return jsonResponse({ error: "Chatbot is not available" }, { status: 503 });
+  }
+
   const t0 = Date.now();
   try {
     // Check if chatbot is enabled with safe fallbacks
@@ -231,7 +239,7 @@ export async function POST(request: NextRequest) {
         siteHostname: new URL(await siteUrl()).hostname,
         extraHosts: ["wa.me", "t.me"],
       },
-      { providers: (await loadAiRuntime("chat")).providers, health: sharedAiHealth, logger: log, record: recordAiRun }
+      { providers: runtime.providers, health: sharedAiHealth, logger: log, record: recordAiRun }
     );
 
     if (!result.ok) {

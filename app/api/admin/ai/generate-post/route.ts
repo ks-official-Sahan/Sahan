@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { recordAiRun } from "@/lib/ai/activity/record";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
-import { blogAiAvailable } from "@/lib/ai/availability";
+import { blogAvailable } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
 import { limit } from "@/lib/cache/ratelimit";
 import { rateLimitedResponse } from "@/lib/admin/rate-limited";
@@ -67,7 +67,6 @@ const IMAGE_FOLDER = `${MEDIA_UPLOAD_FOLDER}/ai-blog`;
 
 export async function POST(request: NextRequest) {
   // Off (ENABLE_BLOG_AI) or no provider configured: the route does not exist.
-  if (!(await blogAiAvailable())) return notFound();
 
   const user = await getOptionalUser();
   if (!user || user.mustChangePassword) return notFound();
@@ -77,6 +76,9 @@ export async function POST(request: NextRequest) {
 
   const limited = await limit("ai:post:user", user.id);
   if (!limited.ok) return rateLimitedResponse(limited.resetSeconds, "Post generation");
+
+  const runtime = await loadAiRuntime("blog");
+  if (!blogAvailable(runtime)) return notFound();
 
   let body: unknown;
   try {
@@ -122,7 +124,7 @@ export async function POST(request: NextRequest) {
         // The admin cancelling (or closing the tab) aborts request.signal,
         // which stops the model calls instead of letting them run to the
         // deadline for nobody.
-        const result = await generateBlogPost(input, realBlogDeps((await loadAiRuntime("blog")).providers, site, recordAiRun), {
+        const result = await generateBlogPost(input, realBlogDeps(runtime.providers, site, recordAiRun), {
           onStatus: (status) => {
             send("provider_status", status);
           },
@@ -161,7 +163,7 @@ export async function POST(request: NextRequest) {
           provider: result.provider,
         });
 
-        const imageConfig = (await loadAiRuntime("blog")).image;
+        const imageConfig = runtime.image;
         if (!imageConfig) {
           if (input.featuredImage) send("image", { which: "featured", status: "unavailable" });
           for (const image of post.contentImages) send("image", { which: image.token, status: "unavailable" });

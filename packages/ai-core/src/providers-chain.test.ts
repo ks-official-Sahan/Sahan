@@ -79,3 +79,21 @@ test("hedging never starts a paid entry of a saved chain while a free one is sti
   release();
   assert.equal((await pending).provider, "free");
 });
+
+test("a saved chain's paid entry starts once the free one running has failed", async () => {
+  const health = createAiHealth();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const free = fake("free", async () => {
+    await gate;
+    return fail(500);
+  }, { priority: 0, savedChain: true });
+  const paid = fake("paid", () => ok("paid"), { priority: 1, lastResort: true, savedChain: true });
+  const pending = createAiService({ providers: [free, paid], health, hedgeAfterMs: 5, logger: silent }).generate(prompt);
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(paid.calls, 0, "still waiting on the free entry");
+  release();
+  const result = await pending;
+  assert.equal(paid.calls, 1);
+  assert.equal(result.provider, "paid");
+});
