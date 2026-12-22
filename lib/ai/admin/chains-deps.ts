@@ -13,7 +13,7 @@ import { readCredentialedEnv } from "@/lib/ai/credentials/server";
 import type { ChainSaveDeps } from "./chains";
 import { providerSwitchDeps } from "./providers-deps";
 
-// The real dependencies of saveMainChain (lib/ai/admin/chains.ts). Live model lists come
+// The real dependencies of saveChains (lib/ai/admin/chains.ts). Live model lists come
 // from the cache (ai_provider_state) in one read; no provider is called from here.
 
 const liveLists = cache(async (): Promise<Map<string, { id: string; label: string }[]>> => {

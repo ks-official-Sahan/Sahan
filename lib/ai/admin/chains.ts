@@ -1,17 +1,22 @@
 import { aiConfigSchema, type AiConfig, type ChainEntry } from "@sahan-sac/ai-core/config";
-import { candidatesFromChain, checkChainItems, sameChain, startingPaid, type ChainFacts, type ChainItem } from "@sahan-sac/ai-core/chain";
+import { checkChainItems, mainChainSchema, purposeChainSchema, sameChain, startingPaid, type ChainCheck, type ChainCheckError, type ChainFacts, type ChainItem, type ChainPurposes } from "@sahan-sac/ai-core/chain";
 import type { TextPurpose } from "@sahan-sac/ai-core/models";
+import { z } from "zod";
 
 import type { ProviderSwitchDeps, SaveRow, SwitchActor, StoredConfig } from "./providers";
+import { changedScopes, PURPOSES, SCOPE_PATH, withChains, type ChainScope, type ChainsConfig } from "./chain-preview";
 
-// Saving the Main chain (ticket #140, spec 4.1, 6). The MFA window is checked first, so a
-// refused request reads and writes nothing. Then the version, then the list is validated
-// against the facts, then the paid models that would start running must be confirmed
-// exactly. The new version and its audit row commit together (deps.save).
+// Saving the chains (tickets #140, #141, spec 4.1, 6). The MFA window is checked first whenever the
+// Main or a chat part is in scope, so a refused request reads and writes nothing. A blog-only save
+// needs no window, only the confirmation. The changed parts must all be in scope. The new version
+// and its audit row commit together (deps.save).
 
 export interface ChainSaveInput {
   actor: SwitchActor;
-  items: unknown;
+  /** The parts the editor changed. Any saved part that differs and is not listed here refuses the save. */
+  scopes: readonly ChainScope[];
+  /** The whole chain part of the draft: the Main list and each purpose's choice (chains.ts validates it). */
+  chains: unknown;
   expectedVersion: number;
   /** The paid models the caller saw in the review (`provider/model`). Must equal the server's list. */
   confirmed?: readonly string[];
@@ -42,11 +47,44 @@ export type ChainSaveResult =
   | { ok: false; error: Exclude<ChainSaveError, "confirmation_required">; starting?: undefined }
   | { ok: false; error: "confirmation_required"; starting: string[] };
 
-const PURPOSES: readonly TextPurpose[] = ["blog", "chat"];
+const draftSchema = z.object({ main: z.unknown().optional(), purposes: z.record(z.string(), z.unknown()).optional() });
 
-/** The configuration with this Main chain in place. Unknown keys and every other setting stay as they were. */
-export function withMainChain(config: AiConfig, items: readonly ChainItem[]): AiConfig {
-  return { ...config, chains: { ...(config.chains ?? {}), main: [...items] } };
+/** A list equal to the saved one passes as it is: a model retired since then is skipped at run time and must not block other saves. */
+function checkList(raw: unknown, stored: ChainItem[] | undefined, facts: ChainFacts): ChainCheck {
+  const shape = mainChainSchema.safeParse(raw);
+  if (stored && shape.success && sameChain(shape.data, stored)) return { ok: true, items: stored };
+  return checkChainItems(raw, facts);
+}
+
+/** Checks every changed list of the draft against the facts (the same rules for the Main list and the custom ones). */
+export function validateChains(input: unknown, facts: ChainFacts, saved?: ChainsConfig): { ok: true; chains: ChainsConfig } | { ok: false; error: ChainCheckError | "invalid" } {
+  const parsed = draftSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const chains: ChainsConfig = {};
+  if (parsed.data.main !== undefined) {
+    const main = checkList(parsed.data.main, saved?.main, facts);
+    if (!main.ok) return { ok: false, error: main.error };
+    chains.main = main.items;
+  }
+  if (parsed.data.purposes) {
+    const purposes: ChainPurposes = {};
+    for (const purpose of PURPOSES) {
+      const raw = parsed.data.purposes[purpose];
+      if (raw === undefined) continue;
+      const choice = purposeChainSchema.safeParse(raw);
+      if (!choice.success) return { ok: false, error: "invalid" };
+      if (choice.data.follow === "custom" && !choice.data.custom) return { ok: false, error: "invalid" };
+      if (choice.data.custom) {
+        const custom = checkList(choice.data.custom, saved?.purposes?.[purpose]?.custom, facts);
+        if (!custom.ok) return { ok: false, error: custom.error };
+        purposes[purpose] = { follow: choice.data.follow, custom: custom.items };
+      } else {
+        purposes[purpose] = { follow: choice.data.follow };
+      }
+    }
+    chains.purposes = purposes;
+  }
+  return { ok: true, chains };
 }
 
 /** The paid entries that would start running under `next` for any purpose, and that do not run now. Sorted, once each. */
@@ -64,9 +102,11 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
-export async function saveMainChain(input: ChainSaveInput, deps: ChainSaveDeps): Promise<ChainSaveResult> {
-  const check = await deps.requireStepUp(input.actor);
-  if (!check.ok) return { ok: false, error: check.error };
+export async function saveChains(input: ChainSaveInput, deps: ChainSaveDeps): Promise<ChainSaveResult> {
+  if (input.scopes.some((scope) => scope !== "blog")) {
+    const check = await deps.requireStepUp(input.actor);
+    if (!check.ok) return { ok: false, error: check.error };
+  }
 
   const stored: StoredConfig | null = await deps.read();
   const currentVersion = stored?.version ?? 0;
@@ -76,29 +116,30 @@ export async function saveMainChain(input: ChainSaveInput, deps: ChainSaveDeps):
   const current = parsed.data;
 
   const facts = await deps.facts();
-  const valid = checkChainItems(input.items, facts);
+  const valid = validateChains(input.chains, facts, current.chains);
   if (!valid.ok) return { ok: false, error: valid.error };
-  const items = valid.items;
+  const next = withChains(current, valid.chains);
 
-  const saved = current.chains?.main ?? null;
-  if (sameChain(saved, items)) return { ok: true, changed: false, version: currentVersion };
+  const changed = changedScopes(current.chains, next.chains ?? {});
+  if (changed.length === 0) return { ok: true, changed: false, version: currentVersion };
+  if (changed.some((scope) => !input.scopes.includes(scope))) return { ok: false, error: "invalid" };
 
-  const next = withMainChain(current, items);
   const starting = await paidStarting(current, next, deps);
   if (!input.confirmed || !sameList([...input.confirmed].sort(), starting)) return { ok: false, error: "confirmation_required", starting };
 
+  const paths = changed.map((scope) => SCOPE_PATH[scope]);
   const version = currentVersion + 1;
   const outcome = await deps.save({
     version,
     config: next,
-    summary: `Main chain saved: ${items.length} ${items.length === 1 ? "entry" : "entries"}`,
+    summary: `Chains saved: ${paths.join(", ")}`,
     actor: input.actor,
     event: {
       action: "ai.chains.saved",
       actor: { id: input.actor.id, email: input.actor.email, role: input.actor.role },
       entityType: "AiConfigVersion",
       entityId: String(version),
-      meta: { version, paths: ["chains.main"] },
+      meta: { version, paths },
     },
   } satisfies SaveRow);
   if (!outcome.ok) return { ok: false, error: "stale" };
