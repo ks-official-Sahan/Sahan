@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
-import { realProviders, sharedAiHealth } from "@sahan-sac/ai-core/providers";
+import { sharedAiHealth } from "@sahan-sac/ai-core/providers";
 import { runChat } from "@sahan-sac/chat-kit/handler";
 import {
   chatVisitorCookieOptions,
@@ -12,7 +12,9 @@ import {
   verifyChatVisitorCookie,
 } from "@sahan-sac/chat-kit/visitor-cookie";
 
-import { chatbotEnabled as chatbotAvailable } from "@/lib/ai/availability";
+import { recordAiRun } from "@/lib/ai/activity/record";
+import { chatAvailable } from "@/lib/ai/availability";
+import { loadAiRuntime } from "@/lib/ai/runtime";
 import { chatSiteWithGuidance } from "@/lib/ai/context";
 import { limit } from "@/lib/cache/ratelimit";
 import { getKnowledge } from "@/lib/chatbot/knowledge";
@@ -67,12 +69,6 @@ export async function POST(request: NextRequest) {
       );
     }
     return response;
-  }
-
-  // Off (ENABLE_CHATBOT=false) or no text provider configured: nothing to do,
-  // so answer before any body parsing or rate-limit round trip.
-  if (!chatbotAvailable(env)) {
-    return jsonResponse({ error: "Chatbot is not available" }, { status: 503 });
   }
 
   // Content-Type check
@@ -165,10 +161,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // The runtime is read once, here, after every cheap check: an anonymous caller
+  // cannot cause a configuration read without passing them. The stored chatbot
+  // settings are read in the try block below, after the same checks.
+  const runtime = await loadAiRuntime("chat");
+
   const t0 = Date.now();
   try {
-    // Check if chatbot is enabled with safe fallbacks
-    let chatbotEnabled = true;
+    // Stored settings with safe fallbacks (the chatbot switch replaces the two flags once it is saved).
+    let featureChatbotEnabled = true;
     let chatbotConfig: ChatbotConfig = {
       enabled: true,
       tone: "professional",
@@ -180,7 +181,7 @@ export async function POST(request: NextRequest) {
       const settings = await getPublicSettings();
       const features = settings?.features as { chatbotEnabled?: boolean } | undefined;
       if (features && typeof features.chatbotEnabled === "boolean") {
-        chatbotEnabled = features.chatbotEnabled;
+        featureChatbotEnabled = features.chatbotEnabled;
       }
       if (settings?.["chatbot.config"]) {
         chatbotConfig = { ...chatbotConfig, ...(settings["chatbot.config"] as Partial<ChatbotConfig>) };
@@ -189,11 +190,8 @@ export async function POST(request: NextRequest) {
       log.warn("Failed to load settings in chat route, proceeding with defaults", { error: String(err) });
     }
 
-    if (!chatbotEnabled) {
+    if (!chatAvailable(runtime, { featureChatbotEnabled, chatbotConfigEnabled: chatbotConfig.enabled }, env)) {
       return jsonResponse({ error: "Chatbot is not available" }, { status: 503 });
-    }
-    if (!chatbotConfig.enabled) {
-      return jsonResponse({ error: "Chatbot is disabled" }, { status: 503 });
     }
 
     // Reads run together; history is taken before this turn is stored.
@@ -229,7 +227,7 @@ export async function POST(request: NextRequest) {
         siteHostname: new URL(await siteUrl()).hostname,
         extraHosts: ["wa.me", "t.me"],
       },
-      { providers: realProviders(env, "chat"), health: sharedAiHealth, logger: log }
+      { providers: runtime.providers, health: sharedAiHealth, logger: log, record: recordAiRun, reserve: runtime.reserve }
     );
 
     if (!result.ok) {

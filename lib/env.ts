@@ -88,6 +88,10 @@ const schema = z.object({
   // AI (blog assistant, chatbot, images): one schema shared with every
   // @sahan-sac AI package, so variable names and defaults never drift.
   ...aiEnvSchema.shape,
+  // Seals saved provider credentials (lib/ai/credentials). Separate from the auth and signing secrets on purpose (ADR).
+  AI_CREDENTIALS_KEY: text,
+  // The key before the last rotation: tried second, until Re-encrypt has resealed every saved credential (ticket #137).
+  AI_CREDENTIALS_KEY_PREVIOUS: text,
 
   // SEO: IndexNow ping and Bing Webmaster diagnostics
   INDEXNOW_KEY: text,

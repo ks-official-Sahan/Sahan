@@ -90,5 +90,15 @@ export function userSessionRepo(client: DbClient): UserSessionRepo {
     async markMfaVerified(id) {
       await client.userSession.update({ where: { id }, data: { mfaVerified: true } });
     },
+    async findStepUpState(id) {
+      const row = await client.userSession.findUnique({
+        where: { id },
+        select: { userId: true, stepUpAt: true, revokedAt: true, expiresAt: true, user: { select: { disabledAt: true } } },
+      });
+      return row && { userId: row.userId, stepUpAt: row.stepUpAt, revokedAt: row.revokedAt, expiresAt: row.expiresAt, disabled: row.user.disabledAt !== null };
+    },
+    async markStepUp(id, stepUpAt) {
+      await client.userSession.update({ where: { id }, data: { stepUpAt } });
+    },
   };
 }

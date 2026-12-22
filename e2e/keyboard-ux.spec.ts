@@ -5,9 +5,9 @@ import { STORAGE_STATE } from "./helpers";
 // Keyboard, focus and feedback contracts. Admin specs read only; the owner
 // never changes its own password (the mismatch is rejected before any write).
 
-/** Moves focus forward with Tab until `target` has it. Bounded, so a broken tab order fails. */
+/** Moves focus forward with Tab until `target` has it. Bounded, so a broken tab order fails; past the owner's whole sidebar (40 stops). */
 async function tabTo(page: Page, target: Locator) {
-  for (let press = 0; press < 40; press++) {
+  for (let press = 0; press < 60; press++) {
     if (await target.evaluate((el) => el === document.activeElement)) return;
     await page.keyboard.press("Tab");
   }

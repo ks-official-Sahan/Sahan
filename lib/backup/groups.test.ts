@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { blockedGroups, blockersOf, closeGroups, groupDependencies, groupOf, parseGroupList, tablesToKeep } from "./groups";
+import { PRESERVED_TABLES } from "./admin-restore";
+import { RESTORE_GROUPS, blockedGroups, blockersOf, closeGroups, groupDependencies, groupOf, parseGroupList, tablesToKeep } from "./groups";
 
 // The live schema's cross-group foreign keys, [child, parent].
 const KEYS = [
@@ -26,6 +27,8 @@ test("closeGroups follows dependencies transitively and returns a sorted set", (
 
 test("groupOf puts an unlisted table under other", () => {
   assert.equal(groupOf("posts"), "blog");
+  assert.equal(groupOf("ai_credentials"), "aiSetup");
+  assert.equal(groupOf("ai_usage_daily"), "aiSetup");
   assert.equal(groupOf("table_added_later"), "other");
 });
 
@@ -57,4 +60,11 @@ test("an older backup blocks parts that newer live tables depend on, and parts w
   const needs = { leads: [groupOf("service_groups")] } as Record<string, ReturnType<typeof groupOf>[]>;
   assert.deepEqual(blockersOf(["leads"], needs, blocked), ["feedback"]);
   assert.deepEqual(blockersOf(["leads"], {}, blocked), []);
+});
+
+test("strict-limit counters are in no restore group and are preserved: a restore never lowers a counter", () => {
+  assert.equal(groupOf("ai_strict_counters"), "other");
+  const keys = RESTORE_GROUPS.flatMap((group) => group.tables) as string[];
+  assert.equal(keys.includes("ai_strict_counters"), false);
+  assert.equal(PRESERVED_TABLES.includes("ai_strict_counters"), true);
 });

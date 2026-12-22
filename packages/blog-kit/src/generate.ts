@@ -3,7 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import { buildBlogGenerationPrompt, buildRepairPrompt, buildSeoSuggestPrompt, contentImageToken, type BlogGenerationInput } from "./prompts";
-import { createAiService, type AiAttemptStatus } from "@sahan-sac/ai-core/providers";
+import { createAiService, runReport, type AiAttemptStatus } from "@sahan-sac/ai-core/providers";
 
 import type { AiHelperFailure, BlogAiDeps } from "./deps";
 import { looksLikeLeak } from "./helper-prompts";
@@ -388,7 +388,7 @@ export async function generateBlogPost(
   const now = options?.now ?? Date.now;
   const startedAt = now();
   const budgetMs = options?.budgetMs ?? TEXT_BUDGET_MS;
-  const service = createAiService({ providers: deps.providers, health: deps.health, ...GENERATION_BUDGETS, deadlineMs: budgetMs });
+  const service = createAiService({ providers: deps.providers, health: deps.health, ...GENERATION_BUDGETS, deadlineMs: budgetMs, reserve: deps.reserve });
 
   const handleAttempt = (status: AiAttemptStatus) => {
     let message = "";
@@ -415,13 +415,15 @@ export async function generateBlogPost(
   const summarize = (attempts: { provider: string; ok: boolean; errorClass?: string }[] | undefined) =>
     attempts?.length ? ` (${attempts.map((a) => `${a.provider}: ${a.errorClass ?? (a.ok ? "ok" : "failed")}`).join(", ")})` : "";
 
-  const first = await service.generate(buildBlogGenerationPrompt(input, deps.site), {
+  const firstPrompt = buildBlogGenerationPrompt(input, deps.site);
+  const first = await service.generate(firstPrompt, {
     maxTokens: GENERATION_MAX_TOKENS,
     jsonMode: { schema: BLOG_RESPONSE_SCHEMA },
     onAttempt: handleAttempt,
     accept,
     signal,
   });
+  deps.record?.(runReport("blog", firstPrompt, first));
   if (signal?.aborted) return CANCELLED;
   const firstText = first.ok ? first.text : first.rejected?.text;
   if (!firstText) {
@@ -456,14 +458,16 @@ export async function generateBlogPost(
     message: "Refining and repairing post structure...",
   });
 
-  const repairService = createAiService({ providers: deps.providers, health: deps.health, ...GENERATION_BUDGETS, deadlineMs: remainingMs });
-  const repair = await repairService.generate(buildRepairPrompt(input, firstText, issue, deps.site), {
+  const repairService = createAiService({ providers: deps.providers, health: deps.health, ...GENERATION_BUDGETS, deadlineMs: remainingMs, reserve: deps.reserve });
+  const repairPrompt = buildRepairPrompt(input, firstText, issue, deps.site);
+  const repair = await repairService.generate(repairPrompt, {
     maxTokens: GENERATION_MAX_TOKENS,
     jsonMode: { schema: BLOG_RESPONSE_SCHEMA },
     onAttempt: handleAttempt,
     accept,
     signal,
   });
+  deps.record?.(runReport("blog", repairPrompt, repair));
   if (signal?.aborted) return CANCELLED;
   if (!repair.ok || !repair.text) {
     // A structurally weak first post is still better than nothing.
@@ -493,8 +497,10 @@ export async function generateSeoSuggestion(
   deps: BlogAiDeps,
   options?: { signal?: AbortSignal }
 ): Promise<GenerateSeoResult | AiHelperFailure> {
-  const service = createAiService({ providers: deps.providers, health: deps.health, timeoutMs: 25_000, deadlineMs: 45_000 });
-  const result = await service.generate(buildSeoSuggestPrompt(input, deps.site), { maxTokens: 400, signal: options?.signal });
+  const service = createAiService({ providers: deps.providers, health: deps.health, timeoutMs: 25_000, deadlineMs: 45_000, reserve: deps.reserve });
+  const prompt = buildSeoSuggestPrompt(input, deps.site);
+  const result = await service.generate(prompt, { maxTokens: 400, signal: options?.signal });
+  deps.record?.(runReport("seo", prompt, result));
   if (options?.signal?.aborted) return CANCELLED;
   if (!result.ok || !result.text) {
     return { ok: false, error: "No AI provider is configured or reachable right now." };

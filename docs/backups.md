@@ -71,7 +71,7 @@ request so each fits Vercel's 60s function limit:
    the live database: rows in the backup against rows now, per part, and any
    backed-up column the live schema no longer has. Nothing is written.
 2. **Choose.** Pick which parts to replace (site settings, page content,
-   work, blog, media, leads, email log, chatbot, feedback, trash, API
+   work, blog, media, leads, email log, chatbot, feedback, trash, AI setup, API
    clients, webhooks, monitoring). Everything starts ticked except API
    clients (restoring them brings back keys revoked since the backup) and
    tables with no named part. A part that

@@ -43,8 +43,10 @@ test.describe("public contact form", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   // Without a solved Turnstile token the form never POSTs: it falls back to the
-  // mailto/copy channel. Upgrade to the success assertion once TURNSTILE_SECRET is set.
+  // mailto/copy channel. Cloudflare's script is blocked, so the result does not
+  // depend on what it answers to localhost. Upgrade to the success assertion once TURNSTILE_SECRET is set.
   test("a valid submission without Turnstile falls back to the open-your-app message", async ({ page }) => {
+    await page.route("https://challenges.cloudflare.com/**", (route) => route.abort());
     const lead = uniqueLead();
     const tokenReady = page.waitForResponse((r) => r.url().endsWith("/api/contact/token"));
     await page.goto("/contact");

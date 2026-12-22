@@ -88,6 +88,10 @@ export const PERMISSIONS = [
   "viewChatHistory",
   "manageChatbot",
   "manageChatbotTraining",
+  // AI (lib/ai admin): seed version 7
+  "viewAi",
+  "manageAi",
+  "manageAiProviders",
   // Monitoring (lib/monitoring): owner and admin only
   "monitoring:read",
   "monitoring:write",
@@ -128,6 +132,7 @@ export type PermissionGroup =
   | "Media"
   | "Leads"
   | "Chatbot"
+  | "AI"
   | "Users"
   | "Security"
   | "Operations"
@@ -164,6 +169,9 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   viewChatHistory: { group: "Chatbot", label: "View chat history", description: "Read chatbot conversations." },
   manageChatbot: { group: "Chatbot", label: "Configure chatbot", description: "Set the chatbot tone and greeting." },
   manageChatbotTraining: { group: "Chatbot", label: "Train and switch chatbot", description: "Edit training entries and switch the bot on or off." },
+  viewAi: { group: "AI", label: "View AI", description: "See the AI overview: which provider answers each purpose now and next." },
+  manageAi: { group: "AI", label: "Manage AI", description: "Change chains, models, provider switches and limits, and restore earlier AI setups. Developers and super admins only." },
+  manageAiProviders: { group: "AI", label: "Manage AI providers", description: "Save or delete provider credentials, grant paid use, and set prices and provider limits. Developers only." },
   viewUsers: { group: "Users", label: "View users", description: "See the user list." },
   inviteUser: { group: "Users", label: "Invite users", description: "Send invitations." },
   manageUsers: { group: "Users", label: "Manage users", description: "Change roles, disable and enable users." },
@@ -188,7 +196,7 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
 
 /** Permissions no role edited in the matrix can hold. Only the roles fixed in code (DEVELOPER, SUPER_ADMIN) may. */
 // feedback:approve and restoreBackups are held only by the fixed roles (DEVELOPER, SUPER_ADMIN): no matrix edit grants them.
-export const NEVER_GRANTABLE: readonly Permission[] = ["managePermissions", "feedback:approve", "restoreBackups"];
+export const NEVER_GRANTABLE: readonly Permission[] = ["managePermissions", "feedback:approve", "restoreBackups", "manageAi", "manageAiProviders"];
 
 /** What a SUPER_ADMIN may never do: the operations kept for developers. */
 const SUPER_ADMIN_EXCLUDED: ReadonlySet<Permission> = new Set<Permission>([
@@ -196,7 +204,7 @@ const SUPER_ADMIN_EXCLUDED: ReadonlySet<Permission> = new Set<Permission>([
   "manageCron",
   "viewSecurityStatus",
   "manageIpAllowlist",
-  "manageChatbotTraining",
+  "manageAiProviders",
 ]);
 
 /**
@@ -210,6 +218,9 @@ export const FIXED_GRANTS: Partial<Record<RoleName, readonly Permission[]>> = {
 };
 
 const MANAGER_DENIED: ReadonlySet<Permission> = new Set<Permission>([
+  "viewAi",
+  "manageAi",
+  "manageAiProviders",
   "deleteUser",
   "monitoring:read",
   "monitoring:write",
@@ -231,7 +242,7 @@ export const DEFAULT_GRANTS: Record<"MANAGER" | "EDITOR", readonly Permission[]>
 };
 
 /** Bump when a release adds permissions, and record them in PERMISSION_ADDED_IN. */
-export const RBAC_SEED_VERSION = 6;
+export const RBAC_SEED_VERSION = 7;
 
 /**
  * Seed version in which a permission first existed. Permissions missing from
@@ -249,6 +260,9 @@ export const PERMISSION_ADDED_IN: Partial<Record<Permission, number>> = {
   "feedback:read": 6,
   "feedback:approve": 6,
   restoreBackups: 6,
+  viewAi: 7,
+  manageAi: 7,
+  manageAiProviders: 7,
 };
 
 /**
@@ -279,6 +293,9 @@ export const LIMITS = {
   "mfa:setup:user": { windowSeconds: 600, max: 10, failMode: "closed" },
   // Passwordless passkey sign-ins started from one address.
   "passkey-sign-in:ip": { windowSeconds: 600, max: 20, failMode: "closed" },
+  // Step-up checks (authenticator codes and passkeys) per user. Every new challenge
+  // would otherwise bring five more guesses.
+  "step-up:user": { windowSeconds: 600, max: 10, failMode: "closed" },
   "invite:actor": { windowSeconds: 3600, max: 20, failMode: "closed" },
   "reset:ip": { windowSeconds: 3600, max: 8, failMode: "closed" },
   "reset:email": { windowSeconds: 3600, max: 3, failMode: "closed" },

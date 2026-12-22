@@ -44,7 +44,7 @@ export default function MonitorItem({
     <li className="rounded-xl border border-border bg-card transition-colors duration-150 has-[>details[open]]:border-foreground/20">
       <details className="group/monitor" open={monitor.status === "DOWN"}>
         <summary className={cn(summaryReset, "flex items-center gap-3 rounded-xl px-4 py-3.5 hover:bg-muted/50 s640:gap-4")}>
-          <Icon lucideIconName="ChevronDown" className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-[var(--ease-out)] group-open/monitor:rotate-180 motion-reduce:transition-none" />
+          <Icon lucideIconName="ChevronDown" className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-out-strong group-open/monitor:rotate-180 motion-reduce:transition-none" />
           {/* A <summary> holds phrasing content and headings only, so the brief figures are spans. */}
           <span className="block min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">

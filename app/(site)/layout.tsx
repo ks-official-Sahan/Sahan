@@ -4,7 +4,7 @@ import PageViewBeacon from "@/components/site/analytics/PageViewBeacon";
 import ChatWidgetLoader from "@/components/site/chat/ChatWidgetLoader";
 import SiteShell from "@/components/site/SiteShell";
 import { SiteMetadata } from "@/config/site";
-import { chatbotEnabled } from "@/lib/ai/availability";
+import { chatWidgetAvailable } from "@/lib/ai/chat-widget";
 import { RSS_ALTERNATES } from "@/lib/metadata";
 import { getSetting } from "@/lib/settings/service";
 import { siteUrl } from "@/lib/site-url";
@@ -37,19 +37,14 @@ export default async function SiteLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [features, chatbotConfig, origin] = await Promise.all([
-    getSetting("features"),
-    getSetting("chatbot.config"),
-    siteUrl(),
-  ]);
+  const [chatbotConfig, origin] = await Promise.all([getSetting("chatbot.config"), siteUrl()]);
 
   return (
     <SiteShell origin={origin}>
       {children}
       <PageViewBeacon />
-      {features.chatbotEnabled && chatbotEnabled() && (
-        <ChatWidgetLoader enabled config={chatbotConfig} siteUrl={origin} />
-      )}
+      {/* The chatbot switch decides (chatWidgetAvailable); the stored enabled flag it replaces is not read here. */}
+      {(await chatWidgetAvailable()) && <ChatWidgetLoader enabled config={{ ...chatbotConfig, enabled: true }} siteUrl={origin} />}
     </SiteShell>
   );
 }

@@ -248,8 +248,8 @@ deploy right after.
 permissions are fixed in code (`FIXED_GRANTS` in `lib/auth/kit-config.ts`),
 so no matrix edit widens or narrows them: every permission except clearing
 the cache, running cron jobs, security status and integration health, the IP
-allowlist, and training or switching the chatbot (`manageChatbotTraining`;
-it still sets the tone and greeting). Its rank keeps it from managing,
+allowlist, and the developer-only AI permission `manageAiProviders` (credentials,
+paid use, provider limits and prices). Its rank keeps it from managing,
 signing out or deleting developers and other super admins, and in the matrix
 it changes only roles ranked below it, granting only what it holds.
 
@@ -268,6 +268,12 @@ default.
 `restoreBackups` (seed version 6) restores a backup from Admin > Backups and
 undoes a restore. Only developers and super admins hold it, in code; it is
 never grantable to an editable role. See docs/backups.md.
+
+The AI permissions (seed version 7) are `viewAi`, `manageAi` and
+`manageAiProviders`. Developers and super admins hold `viewAi` and `manageAi`;
+`manageAiProviders` is for developers only and can never be granted to a role.
+Managers and editors hold none of the three. Run `pnpm db:seed` after deploying
+this release.
 
 ## Vulnerability reports (security.txt)
 
@@ -378,6 +384,217 @@ with access leaves:
    was last rotated, since that alone tells an attacker something.
 6. If the leak was `CRON_SECRET`, also check `/admin/audit` for any cron job
    run you didn't expect around the leak window.
+
+## AI setup
+
+The AI setup is managed in the admin panel: which providers run, in what order,
+with which models, paid use, limits and switches. It replaces most of the AI
+environment variables. Each setting follows the environment until someone saves
+it in the panel; from then on the saved value wins. Keys still come from the
+environment unless one is saved on Providers.
+
+Super admins and developers can both open the AI pages. Managers and editors
+see none of them, except Chatbot for managers.
+
+### The AI pages
+
+The sidebar group **AI** holds:
+
+| Page | Address | What it does |
+| --- | --- | --- |
+| Overview | `/admin/ai` | Who answers each purpose now and who is tried next. Open provider incidents, limits at 80% or more, providers waiting for a decision on prompt training, and environment variables that no longer have an effect. |
+| Providers | `/admin/ai/providers` | One row per provider: status, switch, paid use and health. A provider's page holds its credential, models and prices, limits, strict limits and live test. Voyage is listed under Search. |
+| Chains | `/admin/ai/chains` | The order of providers and models for Blog and Chat. |
+| Activity | `/admin/ai/activity` | The request log, and usage analytics: usage against limits, cost, time per request and trends. |
+| History | `/admin/ai/history` | The latest 100 saved versions, who saved them, compare, and restore. |
+| Blog writer | `/admin/ai/blog` | Blog AI on or off, and its guidance. |
+| Chatbot | `/admin/chatbot` | Overview, Conversations, Training, and Settings (the chatbot switch, tone, greeting and guidance). |
+
+Permissions for each action:
+
+| Action | Holders | Unlock needed |
+| --- | --- | --- |
+| See Overview, Providers, Chains, Activity, History | `viewAi`: developers, super admins | No |
+| Save, replace or delete a saved credential | `manageAi`: developers, super admins | Yes |
+| Reveal or copy a credential, Re-encrypt | `manageAiProviders`: developers | Yes |
+| Paid use, prompt-training permission, provider limits, strict limits, prices | `manageAiProviders`: developers | Yes |
+| Model limits | `manageAi`: developers, super admins | No |
+| Chains (Blog excepted), provider on or off, restore | `manageAi`: developers, super admins | Yes |
+| Blog chain, Blog writer on or off | `manageAi`: developers, super admins | No |
+| Live test | `manageAi`: developers, super admins | No; a paid provider asks first |
+| Chatbot on or off | `manageChatbotTraining`, and `manageSettings` or `manageChatbot` | No |
+
+The rule for credentials differs by role, see below. Each action checks its
+permission before anything else. A Server Action without the permission answers
+"You do not have permission to do that." The admin API routes answer "not found",
+never 403.
+
+### Unlock
+
+Sensitive AI actions need an unlock. Enter a code from an authenticator app, or
+use a passkey (fingerprint, face or PIN). Emailed codes and recovery codes are
+not accepted here. One successful check opens a window of 30 minutes in this
+sign-in session. The page shows the time left and a **Lock now** button. Signing
+out, or revoking the session, also ends the window.
+
+If an action needs the window and it is closed, the page asks for an unlock and
+then sends the same action again. Both roles must have an authenticator app or a
+passkey. Anyone without one is sent to Account security to add it.
+
+### Saving a credential
+
+Only a super admin or a developer can save a credential. Super admins may add,
+replace and remove a saved set, but never see any part of it: no value, no hint
+and no length. They always enter the whole set. Developers also see the last 4
+characters of each secret field. **Reveal** shows one field for 30 seconds, and
+**Copy** works the same way and counts as a reveal.
+
+1. Open the provider's page and unlock.
+2. Enter every field the provider needs. A super admin enters all of them each
+   time. A developer may leave a stored field as it is.
+3. Save. The page first runs the free key check (the provider's model list or key
+   endpoint, never a prompt). If the check fails, you can still save after a
+   second confirmation, because a provider may simply be down.
+
+A saved set replaces the environment's set completely; the two are never mixed.
+A Claude subscription token (a value starting `sk-ant-oat`) is refused. Saved
+addresses must use https and a public host. Removing a saved set asks you to type
+the provider's name. After that the environment's credential takes over, if there is
+one, or the provider stops.
+
+Saving needs `AI_CREDENTIALS_KEY` (32 characters or more). Without it, saving is
+off and the page says why; credentials from the environment still work. If a saved set cannot be
+opened, the environment's credential is used, and Overview and Providers show an error.
+Every save, reveal and removal is audited with the provider and the field name,
+never the value.
+
+### Chains
+
+Blog and Chat each follow the Main chain, use a Default chain, or have their own
+Custom chain. A chain is an ordered list of providers, each with its models and
+an effort for models that accept one. The order shown is the order used. A
+provider that has just failed moves behind the healthy ones for a while.
+
+Entries that cannot run stay visible with a reason: `off`, `not_configured`,
+`needs_paid_use`, `trains_on_prompts`, `limit_reached` or `unknown_model`. Before
+you save, the page shows the resulting order. If a paid model would start
+running, the confirmation names it.
+
+### Paid use and prompt training
+
+A paid provider joins a chain only when a developer grants it paid use on its
+page. Until that provider has a saved setting, `AI_ALLOW_PAID` still applies.
+
+A provider whose terms may let it train on prompts is blocked for Chat until a
+developer allows it. Providers already answering chat keep doing so after this
+release, with a warning on Overview. A provider added later starts blocked.
+Voyage starts blocked too.
+
+### Limits and strict limits
+
+Limits cap requests, tokens (input plus output) and estimated cost, per day or
+per month. A developer sets them on a provider. A super admin may also set them
+on a model. A model's limit cannot be higher than its provider's, and if the
+provider's is lowered, the lower one applies. A cost limit needs a known price.
+
+Limits are read when a chain is resolved. At 80% developers get one email per
+limit and period. At 100% the chain moves on to the next model. Every cost is an
+estimate. The provider's invoice is the record.
+
+Strict limits (developers only) cap requests or tokens per minute, day, month or
+for all time. The largest possible use of a request is reserved before it is sent,
+and corrected to the real use afterwards. If the counter cannot be read or
+reserved, the request is not sent. Counters start when a strict limit is first set,
+and a backup restore never resets them.
+
+Voyage always has a total limit. Its first 200 million tokens per account are
+free, and the default stops it for good at 90% of that (180 million tokens). A
+developer may lower the total or raise it up to 200 million, and may enter tokens
+already used on the same account elsewhere. The total cannot be removed.
+
+### Incidents and alert emails
+
+Timeouts, network errors, 5xx responses, and 401, 402, 403 and 404 count as
+failures. They come from real requests and from scheduled checks. A 429 shows as
+"Rate limited" and opens no incident, because a used-up free quota is normal.
+Truncated, refused and invalid replies are logged in Activity only.
+
+Three failures in a row open a provider incident, shown on Overview and on the
+provider's page. The next success closes it. While an incident is open, requests
+still try that provider.
+
+Every 30 minutes the monitors job (it runs every 5 minutes) calls each configured
+provider's free models list or key endpoint. These checks spend no tokens, and
+they refresh the model lists the Chains page offers. Each network check is
+capped at 10 seconds.
+
+Developers are emailed when a purpose has no working provider left, and once more
+when it has one again. Integration health works the same way: three failures in a
+row send one email, and recovery sends one more. Settings → Integration health
+shows the last scheduled result and its time.
+
+### History and restore
+
+Every save, restore and reset writes a new version. The latest 100 are kept.
+Compare shows what changed before anything is restored. A restore needs an unlock
+and the typed text `restore version N` or `restore defaults`. A restore is itself
+a new version, so it can be undone the same way.
+
+A super admin's restore keeps the current value of everything they may not save:
+paid use, provider limits, strict limits, prices, prompt-training permissions, and
+Voyage's switch. Developers restore everything. A provider no longer configured
+stays in a restored chain but is skipped. **Restore defaults** clears the Main and
+purpose chains only. Credentials and everything else stay.
+
+### Retention
+
+The housekeeping job, which also prunes the audit log, keeps request rows for 90
+days, daily totals for 2 years, closed incidents for 90 days, and limit-alert
+records for 62 days. It keeps the latest 100 saved versions.
+
+## Rotate the AI credentials key
+
+`AI_CREDENTIALS_KEY` seals the provider keys saved on Providers. Unlike
+`INTERNAL_SIGNING_SECRET`, it is not rotated lightly: once a value is changed,
+every saved credential sealed with the old one needs it back. Environment keys
+(set in Vercel, not saved on the site) are never affected.
+
+What the page shows: a saved credential that cannot be opened falls back to the
+environment's credential and shows an error on Providers and on Overview. A super admin
+sees the error and the provider's name only; no key ids, hints or lengths.
+
+The steps, in this order:
+
+1. **Before anything changes**, keep a copy of the current value in a password
+   manager. Losing both values makes saved credentials unreadable; they must then
+   be entered again.
+2. **Set the previous key.** In Vercel, set `AI_CREDENTIALS_KEY_PREVIOUS` to the
+   current `AI_CREDENTIALS_KEY` value, and set `AI_CREDENTIALS_KEY` to the new value
+   (32 characters or more, as above). Do this for **every environment that shares
+   the production database**, including Preview deployments: a deployment that
+   holds only the new key cannot open the rows that are not yet resealed, and a
+   deployment that holds only the old key cannot open the rows that are.
+3. **Redeploy every one of them.** Changing an environment variable does not
+   change a running deployment; each needs a new deployment (or a restart of a
+   local server) before it reads the value.
+4. **Re-encrypt.** Sign in as a developer, unlock with an authenticator app or a
+   passkey, open Providers, and choose *Re-encrypt saved credentials*. Every
+   saved credential is resealed with the new key in one transaction, and one
+   audit row records which providers changed. Running it again is harmless. A
+   credential saved at the same moment is left as it is; run Re-encrypt again.
+5. **Check the page.** Providers should say that the previous key can be removed,
+   and nothing should be listed as unreadable. Overview should show no
+   "Saved credentials that cannot be opened" error. A credential listed there
+   opens with neither key: enter it again on Providers.
+6. **Remove the previous key.** Delete `AI_CREDENTIALS_KEY_PREVIOUS` in Vercel
+   for every environment that had it, and redeploy each one.
+
+Do not remove the previous key before step 5 is clean. Re-encrypt refuses to run
+without the current key, and a single deployment without the previous key turns
+every row it has not resealed into an error for that deployment.
+
+If the old value is lost before step 4, the saved credentials cannot be resealed:
+enter them again on Providers, then continue from step 6.
 
 ## Vercel environment setup
 
@@ -628,34 +845,38 @@ depends on Next.js.
 imports `blog-kit` (blog posts reach the chatbot as a knowledge source), and
 `blog-kit` never imports `media-kit` (images go through `ImageSink`).
 
-Feature switches: `ENABLE_BLOG_AI` (off by default) and `ENABLE_CHATBOT`
-(on by default) each also need a provider that can answer for them.
+Feature switches: `ENABLE_BLOG_AI` and `ENABLE_CHATBOT` are read only until
+their switches are saved, on Blog writer and on Chatbot settings. Each feature
+also needs a provider that can answer for it.
 
 **AI providers.** Each request runs a chain: the first provider answers, and
 any failure (quota, timeout, bad key, retired model, malformed output) hands
-it to the next. Free providers (Gemini, OpenRouter, NVIDIA) run by default;
-paid ones (OpenAI, Anthropic, DeepSeek, xAI, Perplexity, a custom
-OpenAI-compatible endpoint, Vertex) join only with their key set and
-`AI_ALLOW_PAID=true`. `AI_PROVIDER_ORDER` (or `AI_PROVIDER_ORDER_BLOG` /
-`AI_PROVIDER_ORDER_CHAT`) picks exactly which providers run and in what
-order, for example `AI_PROVIDER_ORDER_CHAT=gemini,anthropic,nvidia`.
-**Settings → Integration health** shows each chain ("AI chain (blog)",
-"AI chain (chat)") and every provider's key status. AI rows are never checked
-automatically, because the only real check is a prompt that spends tokens:
-press **Check** on a row to send one short prompt through that provider (or
-through the whole chain, showing which provider answered and which fell
-through). Checks share the AI tools' rate limit (120 an hour per user) and are
-audited as `integration.ai.checked`.
+it to the next. Until a chain is saved in the admin panel, the environment
+decides: free providers (Gemini, OpenRouter, NVIDIA, and the others) run by
+default, and `AI_PROVIDER_ORDER` (or `AI_PROVIDER_ORDER_BLOG` /
+`AI_PROVIDER_ORDER_CHAT`) picks which ones run and in what order. After that the
+saved setup wins. Paid providers (OpenAI, Anthropic, Anthropic-2, DeepSeek, xAI,
+Perplexity, a custom OpenAI-compatible endpoint, Vertex) join a chain only when a
+developer grants paid use on the provider's page or, until a grant is saved,
+with `AI_ALLOW_PAID=true` and their key set. The two Claude keys,
+`ANTHROPIC_API_KEY` and `ANTHROPIC_API_KEY_2`, are separate providers. See
+"AI setup" above.
 
-**AI context.** **Settings → AI context** holds standing guidance for the
-models: "Everywhere", then "Blog assistant", "SEO suggestions" and
-"Chatbot" (up to 6,000 characters each). It is added after each prompt's
-fixed rules, so it can set voice and facts but cannot switch off a safety
-rule. Never paste secrets into it. In the blog assistant, "Instructions and
-references" adds per-post instructions and pasted reference text; links in it
-are not opened. With the chatbot off,
-the site widget is not rendered, `/api/chat` answers 503, and
-`/admin/chatbot` says why.
+**Settings → Integration health** shows each chain ("AI chain (blog)",
+"AI chain (chat)") and every provider's key status. The scheduled checks call
+only each provider's free models list or key endpoint, never a prompt. A prompt
+that spends tokens runs only when you press **Check** on a row: one short prompt
+through that provider, or through the whole chain, showing which provider
+answered and which fell through. Checks share the AI tools' rate limit (120 an
+hour per user) and are audited as `integration.ai.checked`.
+
+**AI context.** Standing guidance for the models is set on **Blog writer** and on
+**Chatbot settings**, not in Settings. Each section holds up to 6,000 characters.
+It is added after each prompt's fixed rules, so it can set voice and facts but
+cannot switch off a safety rule. Never paste secrets into it. In the blog
+assistant, "Instructions and references" adds per-post instructions and pasted
+reference text; links in it are not opened. With the chatbot off, the site widget
+is not rendered, `/api/chat` answers 503, and `/admin/chatbot` says why.
 
 ## Email providers and delivery tracking
 

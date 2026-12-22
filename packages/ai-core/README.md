@@ -16,7 +16,7 @@ Two patterns, kept separate:
 
 The registry (`@sahan-sac/ai-core/adapters`) decides which adapters form a chain and in what order:
 
-1. `AI_PROVIDER_ORDER_BLOG` or `AI_PROVIDER_ORDER_CHAT` for that purpose, else `AI_PROVIDER_ORDER`, else the default order: `gemini, openrouter, openrouter-2, nvidia, openai, anthropic, deepseek, xai, perplexity, custom, vertex`.
+1. `AI_PROVIDER_ORDER_BLOG` or `AI_PROVIDER_ORDER_CHAT` for that purpose, else `AI_PROVIDER_ORDER`, else the default order: `gemini, openrouter, openrouter-2, nvidia, openai, anthropic, anthropic-2, deepseek, xai, perplexity, custom, vertex`.
 2. An adapter runs only when its variables are set. A paid adapter also needs `AI_ALLOW_PAID=true`, even when it is listed.
 3. **Explicit order:** only the listed ids run, in that order. Speed never reorders them; cooling still does.
 4. **Default order:** paid adapters are last resorts, and the free ones are reordered by observed speed.
@@ -34,10 +34,23 @@ The registry (`@sahan-sac/ai-core/adapters`) decides which adapters form a chain
 | `@sahan-sac/ai-core/vertex` | `getVertexAccessToken` (service-account JWT exchange, cached) |
 | `@sahan-sac/ai-core/guard` | `wrapUserData(text, maxLength?)`, `guidanceSection`, `mergeGuidance`, `looksLikeLeak`, `ModelPrompt` |
 | `@sahan-sac/ai-core/log` | `AiLogger`, `consoleAiLogger` |
+| `@sahan-sac/ai-core/config` | `aiConfigSchema` (zod) for the saved configuration, `changedPrices`, `providerOn`, `offUntilAllowed`, `SkipReason` |
+| `@sahan-sac/ai-core/chain` | Chain rules: `chainItemSchema`, `mainChainSchema`, `CHAIN_MAX`, `checkChainItems`, `chainFor` (custom, Main or Default for a Purpose), `candidatesFromChain` |
+| `@sahan-sac/ai-core/catalog` | `builtInModels(providerId)`, `resolvePrice`, `isSafeModelId`, `ModelPrice` |
+| `@sahan-sac/ai-core/catalog-merge` | `mergeModels`: built-in and live model lists merged, with status per model |
+| `@sahan-sac/ai-core/live-models` | `fetchLiveList`, `parseLiveList`, `LIVE_LIST_ENDPOINTS`, `LIVE_LIST_LIMITS` |
+| `@sahan-sac/ai-core/policy` | Prompt-training rules: `TRAINING_TERMS`, `trainingTerms`, `trainingGate` (`ok`, `warning`, `blocked`), `paidFor` |
+| `@sahan-sac/ai-core/credentials` | Saved credential sets: `CREDENTIAL_SPECS`, `credentialFieldsOf`, `applySavedSet` (the set replaces the environment's, never mixed), `checkCredential` (free key check) |
+| `@sahan-sac/ai-core/seal` | Sealing of saved sets: `sealSecretSet`, `openSecretSetWithKeys`, `credentialKeys`, `credentialKeyProblem` (AES-256-GCM, key derived with HKDF, provider id as additional data) |
+| `@sahan-sac/ai-core/limits` | Usage limits: `limitsSchema`, `limitSetSchema`, `METRICS`, `PERIODS`, `LimitHit` |
+| `@sahan-sac/ai-core/strict-limits` | Strict limits: `strictLimitsSchema`, `effectiveStrict`, `strictWindows`, `checkStrictSave`, `VOYAGE_FREE_TOKENS`, `VOYAGE_DEFAULT_TOTAL_TOKENS` |
+| `@sahan-sac/ai-core/incidents` | Provider incident rules: `countsAsFailure`, `nextHealth`, `applyOutcome`, `purposeDown`, `INCIDENT_AFTER` (3) |
 
 `providers`, `adapters`, `image` and `vertex` reach `server-only` code: use them from server code only.
 
 ## Environment
+
+`ENABLE_BLOG_AI` and `ENABLE_CHATBOT` are deprecated (marked in `src/env.ts`). The packages still read them, and `chatbotSwitchOn` / `blogSwitchOn` (`src/availability.ts`) give the answer: a saved switch wins, and nothing saved keeps the old combination.
 
 Spread the schema into your own env module so the names never drift:
 
@@ -49,14 +62,15 @@ const schema = z.object({ ...aiEnvSchema.shape, DATABASE_URL: z.string() });
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `ENABLE_BLOG_AI` | `false` | Blog AI assistant (also needs a blog text provider) |
-| `ENABLE_CHATBOT` | `true` | Chatbot (also needs a chat text provider); `false`/`0`/`no`/`off` turns it off |
+| `ENABLE_BLOG_AI` | `false` | **Deprecated.** Read only until the blog AI switch is saved in the admin (Blog writer). After that the saved switch decides, and this variable does nothing. Blog AI also needs a blog text provider |
+| `ENABLE_CHATBOT` | `true` | **Deprecated.** Read only until the chatbot switch is saved in the admin (Chatbot settings). After that the saved switch decides. `false`/`0`/`no`/`off` turns it off. The chatbot also needs a chat text provider |
 | `AI_ALLOW_PAID` | `false` | Lets paid providers join the chains: OpenAI, Anthropic, DeepSeek, xAI, Perplexity, the custom endpoint (unless `AI_CUSTOM_FREE`), Vertex text and images, Gemini images |
 | `AI_PROVIDER_ORDER`, `AI_PROVIDER_ORDER_BLOG`, `AI_PROVIDER_ORDER_CHAT` | built-in order | Comma-separated adapter ids; only the listed ones run, in that order |
 | `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `OPENROUTER_API_KEY_2`, `NVIDIA_API_KEY` | unset | Free text providers; `NVIDIA_API_KEY` is also the free image provider |
 | `OPENROUTER_BASE_URL`, `OPENROUTER_ALLOW_PAID_MODELS` | OpenRouter API, `false` | OpenRouter settings |
 | `OPENAI_API_KEY`, `OPENAI_BASE_URL` | unset, OpenAI API | OpenAI (paid); the base URL also points it at any OpenAI-compatible gateway |
-| `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL` | unset, Anthropic API | Anthropic Messages API over REST (paid) |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL` | unset, Anthropic API | Anthropic Messages API through `@anthropic-ai/sdk` (paid); `ANTHROPIC_BASE_URL` applies to this key only |
+| `ANTHROPIC_API_KEY_2` | unset | Second Claude key, chain entry `anthropic-2` (paid). Always `https://api.anthropic.com`, never `ANTHROPIC_BASE_URL`. Subscription tokens (`sk-ant-oat…`) are refused for both keys |
 | `OMNIROUTE_BASE_URL`, `OMNIROUTE_API_KEY` | unset | Your self-hosted [OmniRoute](https://github.com/diegosouzapw/OmniRoute) gateway (https, or http on localhost; `/v1` added when missing) and its gateway key. Free only and first in the default order when set. Model `auto/best-free`; override with `OMNIROUTE_MODEL` or `BLOG_`/`CHAT_` variants. An override must be a free route (ends `-free` or `:free`), or the free default replaces it |
 | `OMNIROUTE_ALLOW_PAID` | `false` | Lets an OmniRoute override name a paid route. `AI_ALLOW_PAID` alone never does; both must be on, and the paid route then runs as a last resort |
 | `GROQ_API_KEY` | unset | Groq free plan (no card). Models `openai/gpt-oss-120b` (blog) and `openai/gpt-oss-20b` (chat); override with `GROQ_MODEL` or `BLOG_`/`CHAT_` variants |
@@ -66,6 +80,7 @@ const schema = z.object({ ...aiEnvSchema.shape, DATABASE_URL: z.string() });
 | `AI_CUSTOM_BASE_URL`, `AI_CUSTOM_MODEL`, `AI_CUSTOM_API_KEY`, `AI_CUSTOM_NAME`, `AI_CUSTOM_FREE` | unset, `false` | One custom OpenAI-compatible endpoint. The key is optional for a local server. Paid unless `AI_CUSTOM_FREE=true` |
 | `GOOGLE_CLIENT_EMAIL`, `GOOGLE_PRIVATE_KEY`, `GOOGLE_CLOUD_PROJECT` | unset | Vertex service account (paid). Keep the key on one line with literal `\n` |
 | `GOOGLE_TOKEN_URI` | Google's token endpoint | Override only for testing |
+| `VOYAGE_API_KEY` | unset | Voyage search embeddings. Stored and checked only in release 1, and never a chain entry; it starts blocked until a developer allows it in the admin panel |
 | `BLOG_<P>_MODEL`, `CHAT_<P>_MODEL`, `<P>_MODEL` | built-in defaults | Model per provider `<P>` (`GEMINI`, `OPENROUTER`, `NVIDIA`, `VERTEX`, `OPENAI`, `ANTHROPIC`, `DEEPSEEK`, `XAI`, `PERPLEXITY`): purpose variable, then provider-wide, then default. Paid-provider names change often, so set them |
 | `IMAGE_*_MODEL`, `IMAGEN_MODEL` | verified free defaults | Image models |
 

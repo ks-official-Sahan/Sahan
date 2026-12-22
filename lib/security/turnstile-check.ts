@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { getEnv } from "@/lib/env";
 import { log } from "@/lib/log";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
-import { turnstileHostnames, verifyTurnstile, type TurnstileResult } from "@/lib/security/turnstile";
+import { turnstileHostnames, turnstileSecretFor, verifyTurnstile, type TurnstileResult } from "@/lib/security/turnstile";
 import { siteOrigins } from "@/lib/site-url";
 
 // Resolves the Turnstile secret, hostname allow-list and client IP once per
@@ -28,7 +28,7 @@ export async function checkTurnstile(token: unknown, action: string): Promise<Tu
   const ip = clientIp(await headers());
   const result = await verifyTurnstile({
     token,
-    secret: env.TURNSTILE_SECRET,
+    secret: turnstileSecretFor(env.TURNSTILE_SECRET),
     action,
     hostnames,
     remoteip: ip === UNKNOWN_IP ? undefined : ip,

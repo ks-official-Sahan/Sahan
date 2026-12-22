@@ -21,6 +21,15 @@ test("default order: free providers first; paid ones only with AI_ALLOW_PAID, an
   assert.deepEqual(paid.map((provider) => Boolean(provider.lastResort)), [false, false, true, true]);
 });
 
+test("each provider reports the model it will ask for, for the admin Overview", () => {
+  const keys = { GEMINI_API_KEY: FAKE, CHAT_GEMINI_MODEL: "gemini-chat-model", NVIDIA_API_KEY: FAKE };
+  const providers = realProviders(env(keys), "chat");
+  assert.deepEqual(providers.map((provider) => [provider.name, provider.model]), [
+    ["gemini", "gemini-chat-model"],
+    ["nvidia", "nvidia/nemotron-3-super-120b-a12b"],
+  ]);
+});
+
 test("explicit order: only the listed providers run, in that order, and paid still needs AI_ALLOW_PAID", () => {
   const keys = { GEMINI_API_KEY: FAKE, NVIDIA_API_KEY: FAKE, DEEPSEEK_API_KEY: FAKE };
   const ordered = realProviders(env({ ...keys, AI_PROVIDER_ORDER: "NVIDIA, gemini, deepseek, nvidia" }), "chat");
@@ -172,7 +181,7 @@ test("free tiers call their own endpoints with a model per purpose", async () =>
     );
   };
   const source = { GROQ_API_KEY: FAKE, MISTRAL_API_KEY: FAKE, CLOUDFLARE_ACCOUNT_ID: "acc 1", CLOUDFLARE_AI_API_TOKEN: FAKE, CHAT_GROQ_MODEL: "my-chat-model", AI_PROVIDER_ORDER: "groq,mistral,cloudflare" };
-  for (const provider of realProviders(env(source), "chat", fakeFetch)) assert.deepEqual(await provider.generate(PROMPT), { ok: true, text: "OK" });
+  for (const provider of realProviders(env(source), "chat", fakeFetch)) assert.deepEqual(await provider.generate(PROMPT), { ok: true, text: "OK", servedModel: "m", usage: { inputTokens: 1, outputTokens: 1 } });
   for (const provider of realProviders(env(source), "blog", fakeFetch)) await provider.generate(PROMPT);
   assert.deepEqual(calls, [
     { url: "https://api.groq.com/openai/v1/chat/completions", model: "my-chat-model" },
@@ -207,7 +216,7 @@ test("OmniRoute: free, first in the default order, on only with a valid gateway 
     );
   };
   const [blog] = realProviders(env({ OMNIROUTE_BASE_URL: "https://gw.example.com", BLOG_OMNIROUTE_MODEL: "openrouter/meta-llama/llama-3.3-70b-instruct:free" }), "blog", fakeFetch);
-  assert.deepEqual(await blog.generate(PROMPT), { ok: true, text: "OK" });
+  assert.deepEqual(await blog.generate(PROMPT), { ok: true, text: "OK", servedModel: "m", usage: { inputTokens: 1, outputTokens: 1 } });
   const [chat] = realProviders(env({ OMNIROUTE_BASE_URL: "https://gw.example.com" }), "chat", fakeFetch);
   await chat.generate(PROMPT);
   assert.equal(calls[0].url, "https://gw.example.com/v1/chat/completions");

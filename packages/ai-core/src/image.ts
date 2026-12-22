@@ -1,8 +1,13 @@
 import "server-only";
 
+import { limitStop, providerOn, type AiConfig } from "./config";
+import type { UsageInput } from "./limits";
 import type { AiEnv } from "./env";
+import { effectiveStrict } from "./strict-limits";
+import type { AiAttempt, AiReserve } from "./providers";
 
 import { imageModels, paidAllowed, vertexConfigured } from "./models";
+import { paidFor } from "./policy";
 import { getVertexAccessToken } from "./vertex";
 
 // AI image generation for the blog generator (featured image + inline
@@ -221,46 +226,93 @@ function generateImageGemini(prompt: string, config: { apiKey: string; model: st
 
 // ─── The chain ──────────────────────────────────────────────────────────────
 
+/** `strictLimit`: a strict limit applies to this provider in the saved configuration (ticket #152). */
 export interface ImageConfig {
-  nvidia?: { apiKey: string; model: string };
-  gemini?: { apiKey: string; model: string };
-  vertex?: VertexImageConfig;
+  nvidia?: { apiKey: string; model: string; strictLimit?: true };
+  gemini?: { apiKey: string; model: string; strictLimit?: true };
+  vertex?: VertexImageConfig & { strictLimit?: true };
 }
 
-/** The configured image providers, free first; null when there is none. Paid ones only with AI_ALLOW_PAID. */
-export function imageConfigFromEnv(env: AiEnv): ImageConfig | null {
+/** The configured image providers, free first; null when there is none. Paid ones only with AI_ALLOW_PAID. One at its usage limit is left out. */
+export function imageConfigFromEnv(env: AiEnv, saved?: AiConfig, usage?: UsageInput): ImageConfig | null {
   const models = imageModels(env);
-  const paid = paidAllowed(env);
+  const on = (id: string) => !saved || providerOn(saved, id);
+  // Paid use is per provider once saved (policy.ts); Gemini and Vertex images cost money.
+  const paid = (id: string) => paidFor(saved, id, paidAllowed(env));
+  const underLimit = (id: "nvidia" | "gemini" | "vertex") =>
+    !saved || !usage || limitStop({ providerId: id, model: models[id], paid: id !== "nvidia", config: saved, usage }) === null;
+  const strict = (id: string) => (saved && effectiveStrict(saved.limits?.strict?.[id], id) !== null ? { strictLimit: true as const } : {});
   const config: ImageConfig = {};
-  if (env.NVIDIA_API_KEY) config.nvidia = { apiKey: env.NVIDIA_API_KEY, model: models.nvidia };
-  if (paid && env.GEMINI_API_KEY) config.gemini = { apiKey: env.GEMINI_API_KEY, model: models.gemini };
-  if (paid && vertexImageAvailable(env)) {
+  if (env.NVIDIA_API_KEY && on("nvidia") && underLimit("nvidia")) config.nvidia = { apiKey: env.NVIDIA_API_KEY, model: models.nvidia, ...strict("nvidia") };
+  if (paid("gemini") && env.GEMINI_API_KEY && on("gemini") && underLimit("gemini")) config.gemini = { apiKey: env.GEMINI_API_KEY, model: models.gemini, ...strict("gemini") };
+  if (paid("vertex") && vertexImageAvailable(env) && on("vertex") && underLimit("vertex")) {
     config.vertex = {
       clientEmail: env.GOOGLE_CLIENT_EMAIL!,
       privateKey: env.GOOGLE_PRIVATE_KEY!,
       tokenUri: env.GOOGLE_TOKEN_URI,
       project: env.GOOGLE_CLOUD_PROJECT!,
       model: models.vertex,
+      ...strict("vertex"),
     };
   }
   return config.nvidia || config.gemini || config.vertex ? config : null;
 }
 
-/** Tries NVIDIA, then Gemini, then Vertex (whichever are configured) until one returns an image. */
+/**
+ * A fixed class for a failure text. The text can carry an exception message from
+ * the transport, so it is read here and never leaves this module.
+ */
+export function imageErrorClass(error: string): string {
+  if (/timed? ?out|timeout/i.test(error)) return "timeout";
+  const status = /HTTP (\d{3})/.exec(error);
+  if (status) return `http_${status[1]}`;
+  if (/no image/.test(error)) return "no_image";
+  if (/authentication/.test(error)) return "auth";
+  return "error";
+}
+
+/**
+ * Whether a strict limit stops this image before it is sent (ticket #152): one request is reserved
+ * through the port for each provider tried. A flagged provider with no port is refused, never sent.
+ */
+async function strictRefusal(target: { provider: string; model?: string; strictLimit?: true }, prompt: string, reserve: AiReserve | undefined): Promise<boolean> {
+  if (!reserve) return target.strictLimit === true;
+  try {
+    const reservation = await reserve({ provider: target.provider, group: target.provider, model: target.model, prompt: { system: "", user: prompt }, image: true });
+    return !reservation.ok;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Tries NVIDIA, then Gemini, then Vertex (whichever are configured) until one returns an image.
+ * `onAttempt` hears each provider tried, in order; its errors are classes (imageErrorClass), never the provider's text.
+ */
 export async function generateImage(
   prompt: string,
   config: ImageConfig,
-  options: { aspectRatio?: AspectRatio } & ProviderOptions = {}
+  options: { aspectRatio?: AspectRatio; onAttempt?: (attempt: AiAttempt) => void; reserve?: AiReserve } & ProviderOptions = {}
 ): Promise<ImageOutcome> {
   const aspectRatio = options.aspectRatio ?? "16:9";
-  const attempts: Array<() => Promise<ImageOutcome>> = [];
-  if (config.nvidia) attempts.push(() => generateImageNvidia(prompt, config.nvidia!, aspectRatio, options));
-  if (config.gemini) attempts.push(() => generateImageGemini(prompt, config.gemini!, aspectRatio, options));
-  if (config.vertex) attempts.push(() => generateImageVertex(prompt, config.vertex!, options));
+  const targets: Array<{ provider: string; model?: string; strictLimit?: true; run: () => Promise<ImageOutcome> }> = [];
+  if (config.nvidia) targets.push({ provider: "nvidia", model: config.nvidia.model, strictLimit: config.nvidia.strictLimit, run: () => generateImageNvidia(prompt, config.nvidia!, aspectRatio, options) });
+  if (config.gemini) targets.push({ provider: "gemini", model: config.gemini.model, strictLimit: config.gemini.strictLimit, run: () => generateImageGemini(prompt, config.gemini!, aspectRatio, options) });
+  if (config.vertex) targets.push({ provider: "vertex", model: config.vertex.model, strictLimit: config.vertex.strictLimit, run: () => generateImageVertex(prompt, config.vertex!, options) });
   const failures: string[] = [];
-  for (const run of attempts) {
+  for (const target of targets) {
     if (options.signal?.aborted) return { ok: false, error: "Image generation timed out." };
-    const outcome = await run();
+    const started = Date.now();
+    const refused = await strictRefusal(target, prompt, options.reserve);
+    const outcome: ImageOutcome = refused ? { ok: false, error: "Stopped by a strict limit." } : await target.run();
+    const base = { provider: target.provider, group: target.provider, ms: Date.now() - started, ...(target.model ? { model: target.model } : {}) };
+    // A failure after the caller left is the caller's doing, not the provider's: it is recorded as cancelled.
+    const stoppedByCaller = !outcome.ok && options.signal?.aborted;
+    options.onAttempt?.(
+      outcome.ok
+        ? { ...base, ok: true }
+        : { ...base, ok: false, errorClass: refused ? "limit_reached" : stoppedByCaller ? "cancelled" : imageErrorClass(outcome.error) }
+    );
     if (outcome.ok) return outcome;
     failures.push(outcome.error);
   }

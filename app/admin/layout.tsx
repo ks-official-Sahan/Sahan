@@ -39,7 +39,7 @@ export default async function AdminLayout({
   const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
-    <ThemeProvider nonce={nonce} enableSystem attribute="class" defaultTheme="dark">
+    <ThemeProvider nonce={nonce} enableSystem attribute="class" defaultTheme="dark" barColors={{ light: "#f4f8f6", dark: "#0e1312" }}>
       <MantineSyncProvider>
         <AdminQueryProvider>{children}</AdminQueryProvider>
       </MantineSyncProvider>

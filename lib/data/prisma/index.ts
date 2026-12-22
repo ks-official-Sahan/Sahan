@@ -1,6 +1,13 @@
 import { db } from "@/lib/db/prisma";
 
 import type { Repos, TxOptions } from "../repos";
+import { aiConfigRepo } from "./ai-config";
+import { aiProviderStateRepo } from "./ai-provider-state";
+import { aiCredentialRepo } from "./ai-credentials";
+import { aiActivityRepo } from "./ai-activity";
+import { aiIncidentRepo } from "./ai-incidents";
+import { healthStateRepo } from "./health-state";
+import { aiStrictRepo } from "./ai-strict";
 import { apiClientRepo } from "./api-clients";
 import { auditRepo } from "./audit";
 import { authTokenRepo } from "./auth-tokens";
@@ -28,6 +35,13 @@ export { isDbUnavailable } from "./errors";
 
 export function createRepos(client: DbClient): Repos {
   return {
+    aiConfig: aiConfigRepo(client),
+    aiCredentials: aiCredentialRepo(client),
+    aiProviderState: aiProviderStateRepo(client),
+    aiActivity: aiActivityRepo(client),
+    aiIncidents: aiIncidentRepo(client),
+    healthState: healthStateRepo(client),
+    aiStrict: aiStrictRepo(client),
     audit: auditRepo(client),
     apiClients: apiClientRepo(client),
     authTokens: authTokenRepo(client),

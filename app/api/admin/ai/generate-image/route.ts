@@ -1,13 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
+import { recordAiRun } from "@/lib/ai/activity/record";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
-import { blogAiImagesEnabled } from "@/lib/ai/availability";
+import { blogImagesAvailable } from "@/lib/ai/availability";
+import { loadAiRuntime } from "@/lib/ai/runtime";
 import { limit } from "@/lib/cache/ratelimit";
 import { rateLimitedResponse } from "@/lib/admin/rate-limited";
 import { checkOrigin } from "@/lib/security/check-origin";
 import { getEnv } from "@/lib/env";
-import { imageConfigFromEnv } from "@sahan-sac/ai-core/image";
 import { generateBlogImage } from "@sahan-sac/blog-kit/images";
 
 import { mediaLibrarySink } from "@/lib/ai/image-sink";
@@ -35,9 +36,6 @@ const forbidden = () => new NextResponse(null, { status: 403, headers: { "Cache-
 const IMAGE_FOLDER = `${MEDIA_UPLOAD_FOLDER}/ai-blog`;
 
 export async function POST(request: NextRequest) {
-  // Off (ENABLE_BLOG_AI) or no provider configured: the route does not exist.
-  if (!blogAiImagesEnabled()) return notFound();
-
   const user = await getOptionalUser();
   if (!user || user.mustChangePassword) return notFound();
   if (!hasPermission(user, "generateAI")) return notFound();
@@ -46,6 +44,10 @@ export async function POST(request: NextRequest) {
 
   const limited = await limit("ai:image:user", user.id);
   if (!limited.ok) return rateLimitedResponse(limited.resetSeconds, "Image generation");
+
+  // Off (the blog AI switch) or no provider configured: the route does not exist.
+  const runtime = await loadAiRuntime("blog");
+  if (!blogImagesAvailable(runtime)) return notFound();
 
   let body: unknown;
   try {
@@ -59,7 +61,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: "A prompt and alt text are required." }, { status: 400 });
   }
 
-  const imageConfig = imageConfigFromEnv(getEnv());
+  const imageConfig = runtime.image;
   if (!imageConfig) {
     return NextResponse.json(
       { ok: false, error: "AI image generation is not configured on this server." },
@@ -72,7 +74,7 @@ export async function POST(request: NextRequest) {
   const result = await generateBlogImage(
     parsed.data.prompt,
     { alt: parsed.data.alt, folder: IMAGE_FOLDER, aspectRatio: "16:9", signal },
-    { config: imageConfig, sink: mediaLibrarySink({ id: user.id, email: user.email }) }
+    { config: imageConfig, sink: mediaLibrarySink({ id: user.id, email: user.email }), record: recordAiRun, reserve: runtime.reserve }
   );
   if (!result.ok && result.stage === "generate") {
     return NextResponse.json({ ok: false, error: result.error }, { status: 502, headers: { "Cache-Control": "no-store" } });

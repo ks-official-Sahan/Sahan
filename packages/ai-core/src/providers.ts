@@ -1,11 +1,12 @@
 import "server-only";
 
 import { createOpenAI } from "@ai-sdk/openai";
+import Anthropic, { APIError } from "@anthropic-ai/sdk";
 import { generateText } from "ai";
 
 import type { ModelPrompt } from "./guard";
 import { consoleAiLogger, type AiLogger } from "./log";
-import { DEFAULT_TEXT_MODELS, thinkingConfigFor } from "./models";
+import { CLAUDE_HEADROOM, DEFAULT_TEXT_MODELS, claudeEffortFor, claudeRefusalFallback, thinkingConfigFor, type Effort } from "./models";
 import { getVertexAccessToken } from "./vertex";
 
 // Two patterns, kept apart on purpose:
@@ -20,12 +21,24 @@ import { getVertexAccessToken } from "./vertex";
 // registry and its env guards). The chain logic here is pure and unit tested
 // with fakes; real network calls only happen through the adapters.
 
+export interface AiUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
 export type AiOutcome =
-  | { ok: true; text: string }
+  | { ok: true; text: string; usage?: AiUsage; servedModel?: string }
   | { ok: false; errorClass: string; retryable: boolean; status?: number };
+
+/** `usage` and `servedModel` only when the provider reported them. */
+function reported(usage: AiUsage | undefined, servedModel: string | undefined): { usage?: AiUsage; servedModel?: string } {
+  return { ...(usage ? { usage } : {}), ...(servedModel ? { servedModel } : {}) };
+}
 
 export interface AiGenerateOptions {
   maxTokens?: number;
+  /** Thinking depth for this call; sent only to a model that accepts it (see CLAUDE_EFFORTS). */
+  effort?: Effort;
   /** Aborted when the attempt times out, so a slow provider stops consuming a socket. */
   signal?: AbortSignal;
   /**
@@ -47,6 +60,12 @@ function jsonConfig(jsonMode: JsonMode | undefined): Record<string, unknown> {
 
 export interface AiProvider {
   readonly name: string;
+  /** The adapter id this provider came from (the Provider a group cooldown applies to). */
+  readonly group?: string;
+  /** The model this provider calls, when it has one. */
+  readonly model?: string;
+  /** The effort this provider's calls use unless a call says otherwise. */
+  readonly effort?: Effort;
   /** Paid or otherwise costly: tried only after every other provider, whatever its speed or health. */
   readonly lastResort?: boolean;
   /**
@@ -55,14 +74,28 @@ export interface AiProvider {
    * behind the healthy ones.
    */
   readonly priority?: number;
+  /** Comes from a saved configuration (lib/config): hedging never starts a paid entry while a free one runs. */
+  readonly savedChain?: boolean;
+  /** Costs money. Read with savedChain only: a saved chain's paid entry waits while a free one is still running. */
+  readonly paid?: boolean;
+  /** A strict limit applies to this provider in the resolved configuration (ticket #152). Without a reserve port it is refused. */
+  readonly strictLimit?: true;
   generate(prompt: ModelPrompt, options?: AiGenerateOptions): Promise<AiOutcome>;
 }
 
 export interface AiAttempt {
   provider: string;
+  /** The adapter id the provider came from (what a cooldown and a request log are keyed by). */
+  group?: string;
   ok: boolean;
   errorClass?: string;
   ms: number;
+  /** The model that was asked. */
+  model?: string;
+  /** The model that answered, as the provider names it; may differ (a dated name, a refusal fallback). */
+  servedModel?: string;
+  effort?: Effort;
+  usage?: AiUsage;
 }
 
 export interface AiResult {
@@ -71,6 +104,8 @@ export interface AiResult {
   text?: string;
   errorClass?: string;
   attempts: AiAttempt[];
+  /** Attempts still running when another one won or the caller left; `errorClass` is "cancelled". Kept apart from `attempts`. */
+  cancelled?: AiAttempt[];
   /** The last reply `accept` turned down, kept so a caller can ask a model to repair it. */
   rejected?: { provider: string; text: string; reason: string };
 }
@@ -82,10 +117,9 @@ export const AI_COOLDOWN_MS = 60_000;
 async function attempt(
   provider: AiProvider,
   prompt: ModelPrompt,
-  maxTokens: number | undefined,
+  call: { maxTokens?: number; jsonMode?: JsonMode; effort?: Effort },
   ms: number,
-  cancel: AbortSignal,
-  jsonMode?: JsonMode
+  cancel: AbortSignal
 ): Promise<AiOutcome> {
   const controller = new AbortController();
   const onCancel = () => controller.abort();
@@ -98,7 +132,7 @@ async function attempt(
     }, ms);
   });
   try {
-    return await Promise.race([provider.generate(prompt, { maxTokens, signal: controller.signal, jsonMode }), timeout]);
+    return await Promise.race([provider.generate(prompt, { ...call, signal: controller.signal }), timeout]);
   } catch {
     return { ok: false, errorClass: "transport", retryable: true };
   } finally {
@@ -132,8 +166,25 @@ export function cooldownFor(outcome: AiOutcome): number {
   return 0;
 }
 
+/** The strict-limit port (ticket #152): one call per real attempt. Throwing or `{ ok: false }` means the attempt is not sent. */
+export interface AiReserveCall {
+  provider: string;
+  group?: string;
+  model?: string;
+  prompt: ModelPrompt;
+  maxTokens?: number;
+  effort?: Effort;
+  jsonMode?: JsonMode;
+  /** An image: one request, and no token count (its size in tokens is not known). */
+  image?: boolean;
+}
+export type AiReservation = { ok: true; settle: (usage: AiUsage) => Promise<void> } | { ok: false };
+export type AiReserve = (call: AiReserveCall) => Promise<AiReservation>;
+
 export interface AiServiceDeps {
   providers: readonly AiProvider[];
+  /** Strict limits: reserves before each attempt is sent (strict-limits.ts). Absent = no limit work at all. */
+  reserve?: AiReserve;
   /** Per-provider attempt budget. */
   timeoutMs?: number;
   /** Whole-chain budget; the remaining time caps each later attempt. */
@@ -159,6 +210,8 @@ export type AiAttemptStatus = {
 
 export const HEDGE = Symbol("hedge");
 
+const groupKey = (group: string) => `group:${group}`;
+
 /**
  * Tries providers until one succeeds, a non-retryable failure stops the chain,
  * or the deadline passes. Healthy providers lead, fastest observed first;
@@ -171,8 +224,12 @@ export function createAiService(deps: AiServiceDeps) {
   const health = deps.health ?? createAiHealth();
   const logger = deps.logger ?? consoleAiLogger;
 
+  // A model's own cooldown, or its provider group's (a bad key or no funds cools the whole group).
+  const coolingUntil = (p: AiProvider) =>
+    Math.max(health.cooldownUntil.get(p.name) ?? 0, p.group === undefined ? 0 : health.cooldownUntil.get(groupKey(p.group)) ?? 0);
+
   function rank(at: number): AiProvider[] {
-    const cooling = (p: AiProvider) => Number((health.cooldownUntil.get(p.name) ?? 0) > at);
+    const cooling = (p: AiProvider) => Number(coolingUntil(p) > at);
     const speed = (p: AiProvider) => health.latencyMs.get(p.name) ?? Number.POSITIVE_INFINITY;
     const costly = (p: AiProvider) => Number(Boolean(p.lastResort));
     const chosen = (a: AiProvider, b: AiProvider) =>
@@ -186,6 +243,7 @@ export function createAiService(deps: AiServiceDeps) {
     options?: {
       maxTokens?: number;
       jsonMode?: JsonMode;
+      effort?: Effort;
       onAttempt?: (status: AiAttemptStatus) => void;
       /**
        * Output check run on each reply before it counts as a success: return
@@ -212,31 +270,89 @@ export function createAiService(deps: AiServiceDeps) {
     const startedAll = now();
     const ordered = rank(startedAll);
     const attempts: AiAttempt[] = [];
+    const cancelled: AiAttempt[] = [];
+    /** Start time of each attempt still running, so a cancelled one can be recorded when another wins. */
+    const flying = new Map<AiProvider, number>();
     const cancelLosers = new AbortController();
     const running = new Set<Promise<void>>();
+    const runningProviders = new Set<AiProvider>();
+    const failedGroups = new Set<string>();
     let next = 0;
     let stopped = false;
     let result: AiResult | null = null;
     let rejected: AiResult["rejected"];
     let onAbort: (() => void) | undefined;
+    const stopRunning = () => {
+      for (const [provider, started] of flying) {
+        cancelled.push(attemptRecord(provider, options?.effort ?? provider.effort, now() - started, { ok: false, errorClass: "cancelled" }));
+      }
+      flying.clear();
+    };
     const aborted = new Promise<void>((resolve) => {
       onAbort = () => {
         stopped = true;
+        stopRunning();
         cancelLosers.abort();
         resolve();
       };
       external?.addEventListener("abort", onAbort, { once: true });
     });
 
-    const launch = (): boolean => {
-      if (result || stopped || next >= ordered.length) return false;
+    // The next entry not skipped by a group that failed with 401, 402 or 403 in this request.
+    const eligible = (): number => {
+      let index = next;
+      while (index < ordered.length && ordered[index].group !== undefined && failedGroups.has(ordered[index].group!)) index++;
+      return index;
+    };
+
+    // Settles still running when the answer is returned: the correction is written before the caller continues.
+    const settles: Promise<void>[] = [];
+    type Admission = { kind: "go"; reservation?: { settle: (usage: AiUsage) => Promise<void> } } | { kind: "refused" } | { kind: "skip" };
+    const admit = async (provider: AiProvider): Promise<Admission> => {
+      if (!deps.reserve) return { kind: provider.strictLimit ? "refused" : "go" };
+      if (cancelLosers.signal.aborted || result) return { kind: "skip" };
+      try {
+        const reservation = await deps.reserve({ provider: provider.name, group: provider.group, model: provider.model, prompt, maxTokens: options?.maxTokens, effort: options?.effort ?? provider.effort, jsonMode: options?.jsonMode });
+        return reservation.ok ? { kind: "go", reservation } : { kind: "refused" };
+      } catch {
+        return { kind: "refused" };
+      }
+    };
+
+    const launch = (hedge = false): boolean => {
+      if (result || stopped) return false;
+      const index = eligible();
+      if (index >= ordered.length) return false;
+      const provider = ordered[index];
+      // A saved chain's paid entry waits for the free ones still running, so a hedge never spends money a free answer may cover.
+      if (hedge && provider.savedChain && provider.paid && [...runningProviders].some((p) => !p.paid)) return false;
       const remaining = deps.deadlineMs === undefined ? timeoutMs : deps.deadlineMs - (now() - startedAll);
       if (remaining <= 250) return false;
-      const provider = ordered[next++];
+      next = index + 1;
+      runningProviders.add(provider);
       options?.onAttempt?.({ provider: provider.name, stage: "start" });
       const started = now();
-      const run = attempt(provider, prompt, options?.maxTokens, Math.min(timeoutMs, remaining), cancelLosers.signal, options?.jsonMode).then((raw) => {
-        if (result || external?.aborted) return; // Lost the race or the caller left; not the provider's fault.
+      flying.set(provider, started);
+      const call = { maxTokens: options?.maxTokens, jsonMode: options?.jsonMode, effort: options?.effort };
+      const run = admit(provider).then((admission) => {
+        if (admission.kind === "skip") {
+          flying.delete(provider);
+          return;
+        }
+        if (admission.kind === "refused") {
+          // Not sent: no health, cooldown or latency change. The chain moves on at once.
+          flying.delete(provider);
+          const effort = options?.effort ?? provider.effort;
+          attempts.push({ provider: provider.name, ...(provider.group ? { group: provider.group } : {}), ok: false, errorClass: "limit_reached", ms: now() - started, ...(provider.model ? { model: provider.model } : {}), ...(effort ? { effort } : {}) });
+          if (!result && !stopped) launch();
+          return;
+        }
+        const reservation = admission.reservation;
+        return attempt(provider, prompt, call, Math.min(timeoutMs, remaining), cancelLosers.signal).then((raw) => {
+        flying.delete(provider);
+        if (result || external?.aborted) return; // Lost the race or the caller left; recorded as cancelled, not the provider's fault. Its reservation stays.
+        // A reported use is settled from the raw reply, before any output check (a turned-down reply still used tokens).
+        if (raw.ok && raw.usage && reservation) settles.push(reservation.settle(raw.usage).catch(() => logger.warn("ai strict limit correction failed", { provider: provider.name })));
         const ms = now() - started;
         let outcome = raw;
         if (outcome.ok && options?.accept) {
@@ -250,14 +366,37 @@ export function createAiService(deps: AiServiceDeps) {
           health.cooldownUntil.delete(provider.name);
           const previous = health.latencyMs.get(provider.name);
           health.latencyMs.set(provider.name, previous === undefined ? ms : Math.round(previous * 0.7 + ms * 0.3));
-          attempts.push({ provider: provider.name, ok: true, ms });
-          result = { ok: true, provider: provider.name, text: outcome.text, attempts };
+          const effort = options?.effort ?? provider.effort;
+          attempts.push({
+            provider: provider.name,
+            ...(provider.group ? { group: provider.group } : {}),
+            ok: true,
+            ms,
+            ...(provider.model ? { model: provider.model } : {}),
+            ...(outcome.servedModel ? { servedModel: outcome.servedModel } : {}),
+            ...(effort ? { effort } : {}),
+            ...(outcome.usage ? { usage: outcome.usage } : {}),
+          });
+          stopRunning();
+          result = { ok: true, provider: provider.name, text: outcome.text, attempts, cancelled };
           options?.onAttempt?.({ provider: provider.name, stage: "success" });
           cancelLosers.abort();
           return;
         }
-        attempts.push({ provider: provider.name, ok: false, errorClass: outcome.errorClass, ms });
-        const fallbackTo = next < ordered.length ? ordered[next].name : undefined;
+        const effort = options?.effort ?? provider.effort;
+        attempts.push({
+          provider: provider.name,
+          ...(provider.group ? { group: provider.group } : {}),
+          ok: false,
+          errorClass: outcome.errorClass,
+          ms,
+          ...(provider.model ? { model: provider.model } : {}),
+          ...(effort ? { effort } : {}),
+        });
+        const groupFailed = outcome.status === 401 || outcome.status === 402 || outcome.status === 403;
+        if (provider.group !== undefined && groupFailed) failedGroups.add(provider.group);
+        const upcoming = eligible();
+        const fallbackTo = upcoming < ordered.length ? ordered[upcoming].name : undefined;
         options?.onAttempt?.({
           provider: provider.name,
           stage: fallbackTo ? "fallback" : "failure",
@@ -265,16 +404,19 @@ export function createAiService(deps: AiServiceDeps) {
           fallbackTo,
         });
         const cooldown = cooldownFor(outcome);
-        if (cooldown) health.cooldownUntil.set(provider.name, now() + cooldown);
-        logger.warn("ai provider failed", {
-          provider: provider.name,
-          errorClass: outcome.errorClass,
-          ms,
-          ...(outcome.errorClass === "invalid_output" && rejected ? { reason: rejected.reason.slice(0, 160) } : {}),
-        });
+        if (cooldown) {
+          const key = provider.group !== undefined && groupFailed ? groupKey(provider.group) : provider.name;
+          health.cooldownUntil.set(key, now() + cooldown);
+        }
+        // Class only: a parser's message can quote the reply it rejected.
+        logger.warn("ai provider failed", { provider: provider.name, errorClass: outcome.errorClass, ms });
         if (!outcome.retryable) stopped = true;
+        });
       });
-      const tracked: Promise<void> = run.finally(() => running.delete(tracked));
+      const tracked: Promise<void> = run.finally(() => {
+        running.delete(tracked);
+        runningProviders.delete(provider);
+      });
       running.add(tracked);
       return true;
     };
@@ -285,23 +427,50 @@ export function createAiService(deps: AiServiceDeps) {
         let timer: ReturnType<typeof setTimeout> | undefined;
         // `aborted` returns at once, even from a provider that ignores its signal.
         const racers: Promise<unknown>[] = [...running, aborted];
-        if (deps.hedgeAfterMs !== undefined && next < ordered.length) {
+        if (deps.hedgeAfterMs !== undefined && eligible() < ordered.length) {
           racers.push(new Promise((resolve) => (timer = setTimeout(() => resolve(HEDGE), deps.hedgeAfterMs))));
         }
         const first = await Promise.race(racers);
         clearTimeout(timer);
-        if (first === HEDGE) launch();
+        if (first === HEDGE) launch(true);
       }
     } finally {
       if (onAbort) external?.removeEventListener("abort", onAbort);
     }
 
+    await Promise.allSettled(settles);
     if (result) return result;
-    if (external?.aborted) return { ok: false, provider: null, errorClass: "aborted", attempts, rejected };
-    return { ok: false, provider: null, errorClass: attempts[attempts.length - 1]?.errorClass ?? "deadline", attempts, rejected };
+    if (external?.aborted) return { ok: false, provider: null, errorClass: "aborted", attempts, cancelled, rejected };
+    return { ok: false, provider: null, errorClass: attempts[attempts.length - 1]?.errorClass ?? "deadline", attempts, cancelled, rejected };
   }
 
   return { generate };
+}
+
+function attemptRecord(provider: AiProvider, effort: Effort | undefined, ms: number, outcome: Pick<AiAttempt, "ok" | "errorClass">): AiAttempt {
+  return {
+    provider: provider.name,
+    ...(provider.group ? { group: provider.group } : {}),
+    ...outcome,
+    ms,
+    ...(provider.model ? { model: provider.model } : {}),
+    ...(effort ? { effort } : {}),
+  };
+}
+
+/** One finished generate() call, as the app's request log takes it: sizes and attempts, never the prompt or a reply. */
+export interface AiRunReport {
+  purpose: string;
+  /** Characters sent (system plus user); a cancelled attempt's tokens are estimated from this. */
+  promptChars: number;
+  attempts: readonly AiAttempt[];
+  cancelled?: readonly AiAttempt[];
+}
+
+export type AiRecorder = (report: AiRunReport) => void;
+
+export function runReport(purpose: string, prompt: ModelPrompt, result: Pick<AiResult, "attempts" | "cancelled">): AiRunReport {
+  return { purpose, promptChars: prompt.system.length + prompt.user.length, attempts: result.attempts, cancelled: result.cancelled };
 }
 
 /**
@@ -335,6 +504,7 @@ export function openRouterProvider(config: {
 
   return {
     name: config.name ?? "openrouter",
+    model,
     async generate(prompt, options) {
       if (!config.allowPaidModels && !model.endsWith(FREE_SUFFIX)) {
         return { ok: false, errorClass: "paid_model_blocked", retryable: true };
@@ -357,7 +527,9 @@ async function sdkGenerate(model: Parameters<typeof generateText>[0]["model"], p
     });
     if (!result.text) return { ok: false, errorClass: "empty_response", retryable: true };
     if (result.finishReason === "length") return { ok: false, errorClass: "truncated", retryable: true };
-    return { ok: true, text: result.text };
+    const { inputTokens, outputTokens } = result.usage;
+    const usage = inputTokens !== undefined && outputTokens !== undefined ? { inputTokens, outputTokens } : undefined;
+    return { ok: true, text: result.text, ...reported(usage, result.response?.modelId) };
   } catch (error) {
     const status = (error as { statusCode?: number; status?: number })?.statusCode ?? (error as { status?: number })?.status;
     if (status) return httpOutcome(status);
@@ -380,6 +552,7 @@ export function openAiCompatibleProvider(config: {
   const client = createOpenAI({ apiKey: config.apiKey, baseURL: config.baseUrl, headers: config.headers, fetch: config.fetch });
   return {
     name: config.name,
+    model: config.model,
     generate: (prompt, options) => sdkGenerate(client.chat(config.model), prompt, options),
   };
 }
@@ -395,53 +568,115 @@ export function nvidiaProvider(config: { apiKey: string; model?: string; fetch?:
   });
 }
 
-type AnthropicResponse = { content?: Array<{ type?: string; text?: string }>; stop_reason?: string | null };
+type AnthropicResponse = {
+  content?: Array<{ type?: string; text?: string }>;
+  stop_reason?: string | null;
+  model?: string;
+  usage?: { input_tokens?: number; output_tokens?: number };
+};
 
-/** Text of an Anthropic Messages reply; a reply stopped at the token cap is "truncated", a refusal "refused". */
+/** Text of an Anthropic Messages reply. Stops at the token cap, a refusal or a failed schema are classified failures, never a success. */
 export function anthropicOutcome(data: unknown): AiOutcome {
   const reply = data as AnthropicResponse;
   if (reply.stop_reason === "max_tokens") return { ok: false, errorClass: "truncated", retryable: true };
   if (reply.stop_reason === "refusal") return { ok: false, errorClass: "refused", retryable: true };
+  if (reply.stop_reason === "schema_enforcement_failed") return { ok: false, errorClass: "schema_enforcement_failed", retryable: true };
   const text = reply.content?.filter((block) => block.type === "text").map((block) => block.text ?? "").join("") ?? "";
   if (!text) return { ok: false, errorClass: "empty_response", retryable: true };
-  return { ok: true, text };
+  const { input_tokens: inputTokens, output_tokens: outputTokens } = reply.usage ?? {};
+  const usage = inputTokens !== undefined && outputTokens !== undefined ? { inputTokens, outputTokens } : undefined;
+  return { ok: true, text, ...reported(usage, reply.model) };
 }
 
-/** Anthropic's Messages API over plain REST (no extra SDK for one provider). */
+/**
+ * Gemini's schema dialect (OBJECT, uppercase types, propertyOrdering, nullable)
+ * as standard JSON Schema, with every object closed. Claude's structured
+ * output rejects keywords outside JSON Schema.
+ */
+export function toJsonSchema(node: Record<string, unknown>): Record<string, unknown> {
+  const { propertyOrdering: _order, nullable, type, properties, items, ...rest } = node;
+  const kind = typeof type === "string" ? type.toLowerCase() : undefined;
+  const out: Record<string, unknown> = { ...rest };
+  if (kind) out.type = nullable ? [kind, "null"] : kind;
+  if (kind === "object") {
+    out.properties = Object.fromEntries(Object.entries((properties ?? {}) as Record<string, Record<string, unknown>>).map(([key, child]) => [key, toJsonSchema(child)]));
+    out.additionalProperties = false;
+  }
+  if (items && typeof items === "object") out.items = toJsonSchema(items as Record<string, unknown>);
+  return out;
+}
+
+/** Errors the SDK raises: an HTTP status is classified like the REST adapter did; an abort is a timeout. */
+function claudeFailure(error: unknown, signal: AbortSignal | undefined): AiOutcome {
+  if (signal?.aborted) return { ok: false, errorClass: "timeout", retryable: true };
+  if (error instanceof APIError && typeof error.status === "number") return httpOutcome(error.status);
+  return { ok: false, errorClass: "transport", retryable: true };
+}
+
+/**
+ * Claude through the official SDK. SDK retries are off: the chain retries.
+ * Without an effort the request is the one this adapter always sent, pinned to
+ * the same API version. With an effort (for models that accept it): thinking
+ * headroom on max_tokens, output_config.effort, native JSON output for a
+ * schema, and the refusal fallback on Opus and Sonnet.
+ */
 export function anthropicProvider(config: {
   apiKey: string;
   model: string;
   baseUrl?: string;
+  effort?: Effort;
   fetchImpl?: typeof fetch;
+  /** The entry's name for health, cooldowns and the request log: "anthropic", or "anthropic-2" for the second key. */
+  name?: string;
 }): AiProvider {
-  const fetchImpl = config.fetchImpl ?? fetch;
-  const base = (config.baseUrl || "https://api.anthropic.com").replace(/\/+$/, "");
+  const client = new Anthropic({
+    apiKey: config.apiKey,
+    // The SDK sends an apiKey as Authorization: Bearer; Anthropic's key header is x-api-key.
+    defaultHeaders: { "x-api-key": config.apiKey, Authorization: null },
+    baseURL: (config.baseUrl || "https://api.anthropic.com").replace(/\/+$/, ""),
+    fetch: config.fetchImpl,
+    maxRetries: 0,
+    // The chain's abort signal sets the real limit. This one is out of its way,
+    // and setting it skips the SDK's guard against long non-streaming requests.
+    timeout: 600_000,
+  });
+
   return {
-    name: "anthropic",
+    name: config.name ?? "anthropic",
+    model: config.model,
+    effort: config.effort,
     async generate(prompt, options) {
+      const effort = claudeEffortFor(config.model, options?.effort ?? config.effort);
+      const schema = typeof options?.jsonMode === "object" ? options.jsonMode.schema : undefined;
+      const native = Boolean(effort && schema);
+      const instruction = options?.jsonMode && !native ? `\n\nReply with one JSON value only, no prose and no code fences.` : "";
+      const fallback = Boolean(effort && claudeRefusalFallback(config.model));
+      const body = {
+        model: config.model,
+        max_tokens: (options?.maxTokens ?? 1800) + (effort ? CLAUDE_HEADROOM[effort] : 0),
+        system: `${prompt.system}${instruction}`,
+        messages: [{ role: "user" as const, content: prompt.user }],
+        ...(effort ? { output_config: { effort, ...(native ? { format: { type: "json_schema" as const, schema: toJsonSchema(schema!) } } : {}) } } : {}),
+      };
+      // The version this adapter always sent; an effort request takes the SDK's current one.
+      const headers = effort ? undefined : { "anthropic-version": "2023-06-01" };
       try {
-        const system = options?.jsonMode ? `${prompt.system}\n\nReply with one JSON value only, no prose and no code fences.` : prompt.system;
-        const response = await fetchImpl(`${base}/v1/messages`, {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-api-key": config.apiKey, "anthropic-version": "2023-06-01" },
-          signal: options?.signal,
-          body: JSON.stringify({
-            model: config.model,
-            max_tokens: options?.maxTokens ?? 1800,
-            system,
-            messages: [{ role: "user", content: prompt.user }],
-          }),
-        });
-        if (!response.ok) return httpOutcome(response.status);
-        return anthropicOutcome(await response.json());
-      } catch {
-        return { ok: false, errorClass: options?.signal?.aborted ? "timeout" : "transport", retryable: true };
+        const reply = fallback
+          ? await client.beta.messages.create({ ...body, fallbacks: "default", betas: ["server-side-fallback-2026-07-01"] }, { signal: options?.signal, headers })
+          : await client.messages.create(body, { signal: options?.signal, headers });
+        return anthropicOutcome(reply);
+      } catch (error) {
+        return claudeFailure(error, options?.signal);
       }
     },
   };
 }
 
-type GeminiResponse = { candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string; thought?: boolean }> } }> };
+type GeminiResponse = {
+  candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+  modelVersion?: string;
+};
 
 /** Text of a Gemini/Vertex generateContent reply; a reply stopped at the token cap is "truncated", not a success. */
 export function geminiOutcome(data: unknown): AiOutcome {
@@ -449,7 +684,12 @@ export function geminiOutcome(data: unknown): AiOutcome {
   const text = candidate?.content?.parts?.filter((part) => !part.thought).map((part) => part.text ?? "").join("") ?? "";
   if (candidate?.finishReason === "MAX_TOKENS") return { ok: false, errorClass: "truncated", retryable: true };
   if (!text) return { ok: false, errorClass: "empty_response", retryable: true };
-  return { ok: true, text };
+  const meta = (data as GeminiResponse).usageMetadata;
+  // Thinking tokens are billed as output.
+  const usage = meta?.promptTokenCount !== undefined && meta.candidatesTokenCount !== undefined
+    ? { inputTokens: meta.promptTokenCount, outputTokens: meta.candidatesTokenCount + (meta.thoughtsTokenCount ?? 0) }
+    : undefined;
+  return { ok: true, text, ...reported(usage, (data as GeminiResponse).modelVersion) };
 }
 
 /** Gemini's own REST API (not OpenAI-compatible), called directly so no extra SDK is added for one provider. */
@@ -459,6 +699,7 @@ export function geminiProvider(config: { apiKey: string; model?: string; fetchIm
 
   return {
     name: "gemini",
+    model,
     async generate(prompt, options) {
       try {
         const maxOutputTokens = options?.maxTokens ?? 2400;
@@ -531,6 +772,7 @@ export function vertexProvider(config: {
   return {
     name: "vertex",
     lastResort: true,
+    model,
     async generate(prompt, options) {
       try {
         const accessToken = await getVertexAccessToken(

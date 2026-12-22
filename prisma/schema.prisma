@@ -175,6 +175,8 @@ model UserSession {
   revokedAt    DateTime?
   revokedById  String?
   revokeReason String?
+  // When the MFA check passed that unlocks sensitive AI actions for 30 minutes in this session; null when none (#134, lib/auth/step-up.ts).
+  stepUpAt     DateTime?
 
   @@index([userId, revokedAt])
   @@index([expiresAt])
@@ -984,4 +986,126 @@ model Feedback {
   @@index([email])
   @@index([rejectedAt])
   @@map("feedback")
+}
+
+// ─── AI setup (release 1, #132) ───────────────────────────────────────────────
+// No foreign keys: history and usage outlive the users and providers they name.
+
+// Saved copies of the whole AI configuration. The newest row is the current one.
+model AiConfigVersion {
+  id          String   @id @default(cuid())
+  version     Int      @unique
+  config      Json
+  summary     String?
+  reason      String
+  authorId    String?
+  authorEmail String?
+  authorRole  String?
+  createdAt   DateTime @default(now())
+
+  @@map("ai_config_versions")
+}
+
+// One row per provider with saved credentials. `sealed` is AES-256-GCM; `hints` holds the last 4 characters per field.
+model AiCredential {
+  providerId  String   @id
+  sealed      String   @db.Text
+  hints       Json
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("ai_credentials")
+}
+
+// One row per provider: health from real requests and from the scheduled check.
+model AiProviderState {
+  providerId          String    @id
+  consecutiveFailures Int       @default(0)
+  lastOkAt            DateTime?
+  lastFailureAt       DateTime?
+  lastError           String?
+  checkedAt           DateTime?
+  models              Json?
+  modelsAt            DateTime?
+
+  @@map("ai_provider_state")
+}
+
+// A period in which a provider keeps failing. Open while endedAt is null.
+model AiProviderIncident {
+  id         String    @id @default(cuid())
+  providerId String
+  startedAt  DateTime
+  endedAt    DateTime?
+  lastError  String?
+
+  @@index([providerId, endedAt])
+  @@map("ai_provider_incidents")
+}
+
+// Alert and check state no other row holds (#144): one row per integration, Purpose, limit alert, and the scheduled-check clock.
+model HealthState {
+  key                 String    @id
+  consecutiveFailures Int       @default(0)
+  alertState          String?
+  alertedAt           DateTime?
+  lastError           String?
+  checkedAt           DateTime?
+
+  @@map("health_state")
+}
+
+// One row per attempt. Money is whole millionths of a US dollar.
+model AiRequest {
+  id           String   @id @default(cuid())
+  requestId    String
+  purpose      String
+  providerId   String
+  model        String?
+  effort       String?
+  result       String
+  errorClass   String?
+  ms           Int
+  inputTokens  Int?
+  outputTokens Int?
+  estimated    Boolean  @default(false)
+  costMicros   BigInt?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([providerId, purpose, createdAt])
+  @@map("ai_requests")
+}
+
+// Totals per UTC day, provider, model and purpose. model is "" when none was known (a primary key cannot be null).
+model AiUsageDaily {
+  day          DateTime @db.Date
+  providerId   String
+  model        String
+  purpose      String
+  requests     Int      @default(0)
+  failures     Int      @default(0)
+  inputTokens  BigInt   @default(0)
+  outputTokens BigInt   @default(0)
+  costMicros   BigInt   @default(0)
+  unpriced     Int      @default(0)
+  ms           BigInt   @default(0)
+
+  @@id([day, providerId, model, purpose])
+  @@map("ai_usage_daily")
+}
+
+// Strict-limit counters (ticket #152, spec 9): one row per provider, window kind and window start.
+// Counters start when a strict limit is first set; they are never restored from a backup.
+model AiStrictCounter {
+  providerId  String
+  kind        String
+  windowStart DateTime @db.Timestamp(3)
+  requests    BigInt   @default(0)
+  tokens      BigInt   @default(0)
+  updatedAt   DateTime @updatedAt @db.Timestamp(3)
+
+  @@id([providerId, kind, windowStart])
+  @@index([kind, windowStart])
+  @@map("ai_strict_counters")
 }

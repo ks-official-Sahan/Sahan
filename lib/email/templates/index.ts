@@ -289,3 +289,37 @@ export function monitorAlert(input: { state: "down" | "recovered"; product: stri
     ],
   });
 }
+
+/** AI provider incident: a Purpose lost its last working Provider, or has one again. Names and error classes only. */
+export function providerAlert(input: { state: "down" | "recovered"; purpose: string; providers: Array<{ name: string; errorClass: string | null }> }): Rendered {
+  const down = input.state === "down";
+  const purpose = oneLine(input.purpose, 80);
+  return renderEmail(`${down ? "No AI provider" : "AI provider back"}: ${purpose}`, {
+    preheader: down ? "A purpose has no working provider" : "A purpose has a working provider again",
+    heading: down ? "No working AI provider" : "AI provider working again",
+    paragraphs: [
+      `Purpose: ${purpose}`,
+      ...(down ? input.providers.map((p) => `${oneLine(p.name, 80)}: failing${p.errorClass ? `, last error ${oneLine(p.errorClass, 40)}` : ""}`) : []),
+    ],
+  });
+}
+
+/** Integration health: a check failed three times in a row, or passed again. Name and count only. */
+export function integrationAlert(input: { state: "down" | "recovered"; name: string; failures: number }): Rendered {
+  const down = input.state === "down";
+  return renderEmail(`${down ? "Down" : "Recovered"}: ${oneLine(input.name, 80)}`, {
+    preheader: down ? "An integration is failing its checks" : "An integration is passing its checks again",
+    heading: down ? "Integration down" : "Integration recovered",
+    paragraphs: [`Integration: ${oneLine(input.name, 200)}`, ...(down ? [`Failed checks in a row: ${input.failures}`] : [])],
+  });
+}
+
+/** A usage limit reached 80%. Provider, scope, period and metric only. */
+export function limitAlert(input: { provider: string; model: string | null; period: "daily" | "monthly"; metric: string; percent: number }): Rendered {
+  const scope = input.model ? `${oneLine(input.provider, 80)} / ${oneLine(input.model, 120)}` : oneLine(input.provider, 80);
+  return renderEmail(`Limit at ${input.percent}%: ${scope}`, {
+    preheader: "A usage limit is close to its end",
+    heading: "Usage limit at 80% or more",
+    paragraphs: [`Limit: ${scope}`, `Period: ${input.period}, ${oneLine(input.metric, 20)}`, `Used: ${input.percent}% of the limit`],
+  });
+}

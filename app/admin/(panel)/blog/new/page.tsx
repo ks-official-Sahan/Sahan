@@ -1,4 +1,5 @@
-import { blogAiEnabled, blogAiImagesEnabled } from "@/lib/ai/availability";
+import { blogAvailable, blogImagesAvailable } from "@/lib/ai/availability";
+import { loadAiRuntime } from "@/lib/ai/runtime";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { createPostAction } from "@/lib/actions/blog";
 import { repos } from "@/lib/data";
@@ -23,14 +24,15 @@ async function NewBlogPostPageContent() {
   const user = await requirePermission("editBlog");
   const { topics, tags } = await loadTaxonomy();
   const siteUrl = new URL(SiteMetadata.siteUrl).host;
-  const canUseAi = hasPermission(user, "generateAI") && blogAiEnabled();
+  const runtime = await loadAiRuntime("blog");
+  const canUseAi = hasPermission(user, "generateAI") && blogAvailable(runtime);
 
   return (
     <div>
       <BlogEditorForm
         action={createPostAction}
         canUseAi={canUseAi}
-        canGenerateImages={canUseAi && blogAiImagesEnabled()}
+        canGenerateImages={canUseAi && blogImagesAvailable(runtime)}
         canPublish={hasPermission(user, "publishBlog")}
         existingTopics={topics}
         existingTags={tags}
@@ -40,7 +42,7 @@ async function NewBlogPostPageContent() {
   );
 }
 
-export default function NewBlogPostPage() {
+export default async function NewBlogPostPage() {
   return (
     <Suspense fallback={<EditorSkeleton />}>
       <FreshState>

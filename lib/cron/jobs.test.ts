@@ -4,7 +4,7 @@ import { strict as assert } from "node:assert";
 import type { AuditRow } from "@/lib/data/audit";
 import type { MaintenanceRepo } from "@/lib/data/maintenance";
 
-import { AUDIT_PRUNE_BATCH, API_USAGE_KEEP_DAYS, apiUsagePruneJob, auditPruneJob, blogPublishJob, revisionPruneJob, sectionPruneJob, sessionCleanupJob, trashPurgeJob, webhookRetryJob, CLEANUP_GRACE_MS } from "./jobs";
+import { AI_REQUEST_KEEP_DAYS, AI_USAGE_KEEP_DAYS, AUDIT_PRUNE_BATCH, aiActivityPruneJob, API_USAGE_KEEP_DAYS, apiUsagePruneJob, auditPruneJob, blogPublishJob, revisionPruneJob, sectionPruneJob, sessionCleanupJob, trashPurgeJob, webhookRetryJob, CLEANUP_GRACE_MS } from "./jobs";
 import type { ApiClientRepo } from "@/lib/data/api-clients";
 import type { WebhookRepo } from "@/lib/data/webhooks";
 import type { TrashItem, TrashRepo } from "@/lib/data/trash";
@@ -363,5 +363,127 @@ describe("apiUsagePruneJob", () => {
     const result = await apiUsagePruneJob(client as never, now);
     assert.equal(result.deleted, 0);
     assert.equal(result.error, "db down");
+  });
+});
+
+describe("aiActivityPruneJob", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const now = Date.parse("2026-12-22T12:00:00.000Z");
+
+  function fakeAiActivity(requestDates: Date[], usageDays: Date[]) {
+    const pruneCalls: number[] = [];
+    const client = {
+      aiActivity: {
+        async pruneRequestsBefore(before: Date, batch: number) {
+          const due = requestDates.filter((d) => d < before).sort((a, b) => a.getTime() - b.getTime()).slice(0, batch);
+          for (const d of due) requestDates.splice(requestDates.indexOf(d), 1);
+          pruneCalls.push(due.length);
+          return due.length;
+        },
+        async pruneUsageBefore(day: Date) {
+          const before = usageDays.length;
+          for (let i = usageDays.length - 1; i >= 0; i--) if (usageDays[i]! < day) usageDays.splice(i, 1);
+          return before - usageDays.length;
+        },
+        record: unused,
+        list: unused,
+      },
+    };
+    return { client: client as unknown as Parameters<typeof aiActivityPruneJob>[0], pruneCalls };
+  }
+
+  test("closed provider incidents past 90 days and limit-alert claims past 62 days go; open ones and every clock, purpose and integration row stay", async () => {
+    const incidents = [
+      { id: "old-closed", endedAt: new Date(now - 91 * DAY) },
+      { id: "recent-closed", endedAt: new Date(now - 10 * DAY) },
+      { id: "open", endedAt: null as Date | null },
+    ];
+    const rows = new Map<string, Date>([
+      ["limit:groq::daily:requests:2026-01-01", new Date(now - 63 * DAY)],
+      ["limit:groq::monthly:tokens:2026-12-01", new Date(now - 2 * DAY)],
+      ["scheduled-checks", new Date(now - 400 * DAY)],
+      ["purpose:blog", new Date(now - 400 * DAY)],
+      ["integration:Redis", new Date(now - 400 * DAY)],
+    ]);
+    const client = {
+      aiActivity: { pruneRequestsBefore: async () => 0, pruneUsageBefore: async () => 0 },
+      aiStrict: { pruneFinished: async () => 0 },
+      aiIncidents: {
+        pruneClosedBefore: async (before: Date) => {
+          const due = incidents.filter((i) => i.endedAt !== null && i.endedAt < before);
+          for (const i of due) incidents.splice(incidents.indexOf(i), 1);
+          return due.length;
+        },
+      },
+      healthState: {
+        pruneLimitAlertsBefore: async (before: Date) => {
+          let count = 0;
+          for (const [key, alertedAt] of [...rows]) {
+            if (key.startsWith("limit:") && alertedAt < before) {
+              rows.delete(key);
+              count++;
+            }
+          }
+          return count;
+        },
+      },
+    } as unknown as Parameters<typeof aiActivityPruneJob>[0];
+
+    const result = await aiActivityPruneJob(client, now);
+
+    assert.equal(result.error, undefined);
+    assert.equal(result.deleted, 2);
+    assert.deepEqual(incidents.map((i) => i.id), ["recent-closed", "open"]);
+    assert.deepEqual([...rows.keys()].sort(), ["limit:groq::monthly:tokens:2026-12-01", "purpose:blog", "integration:Redis", "scheduled-checks"].sort());
+  });
+
+  test("drops request rows older than 90 days in batches, and totals older than two years", async () => {
+    const old = Array.from({ length: AUDIT_PRUNE_BATCH + 3 }, (_, i) => new Date(now - (AI_REQUEST_KEEP_DAYS + 1 + i) * DAY));
+    const fresh = [new Date(now - 10 * DAY)];
+    const usage = [new Date(now - (AI_USAGE_KEEP_DAYS + 2) * DAY), new Date(now - 5 * DAY)];
+    const { client, pruneCalls } = fakeAiActivity([...old, ...fresh], usage);
+
+    const result = await aiActivityPruneJob(client, now);
+
+    assert.equal(result.deleted, old.length + 1);
+    assert.deepEqual(pruneCalls, [AUDIT_PRUNE_BATCH, 3]);
+    assert.equal(usage.length, 1);
+  });
+
+  test("a failure in a later batch returns the rows already deleted, with the error", async () => {
+    const old = Array.from({ length: AUDIT_PRUNE_BATCH + 1 }, (_, i) => new Date(now - (AI_REQUEST_KEEP_DAYS + 1 + i) * DAY));
+    let call = 0;
+    const client = {
+      aiActivity: {
+        pruneRequestsBefore: async (_before: Date, batch: number) => {
+          call += 1;
+          if (call > 1) throw new Error("second batch failed");
+          old.splice(0, batch);
+          return batch;
+        },
+        pruneUsageBefore: unused,
+        record: unused,
+        list: unused,
+      },
+    } as unknown as Parameters<typeof aiActivityPruneJob>[0];
+    const result = await aiActivityPruneJob(client, now);
+    assert.equal(result.deleted, AUDIT_PRUNE_BATCH);
+    assert.equal(result.error, "Error");
+  });
+
+  test("a failed prune reports the error name only", async () => {
+    const client = {
+      aiActivity: {
+        pruneRequestsBefore: async () => {
+          throw new Error("connection string with secret");
+        },
+        pruneUsageBefore: unused,
+        record: unused,
+        list: unused,
+      },
+    } as unknown as Parameters<typeof aiActivityPruneJob>[0];
+    const result = await aiActivityPruneJob(client, now);
+    assert.equal(result.deleted, 0);
+    assert.equal(result.error, "Error");
   });
 });

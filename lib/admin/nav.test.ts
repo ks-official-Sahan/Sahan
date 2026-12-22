@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { DEFAULT_GRANTS, PERMISSIONS, type Permission } from "../auth/permissions";
-import { isActive } from "./active";
+import { AI_ACTIVITY, AI_HOME, isActive } from "./active";
 import { ADMIN_COMMANDS, ADMIN_NAV, ADMIN_NAV_GROUPS, commandsFor, navFor } from "./nav";
 
 const linksFor = (granted: readonly Permission[]) =>
@@ -73,6 +73,35 @@ test("isActive: the dashboard matches only itself, sections match nested paths",
   assert.equal(isActive("/admin/users-archive", "/admin/users"), false);
 });
 
+test("the AI overview is marked only on its own page, not on the AI sub-pages", () => {
+  assert.equal(AI_HOME, "/admin/ai");
+  assert.equal(isActive("/admin/ai", AI_HOME), true);
+  assert.equal(isActive("/admin/ai/providers", AI_HOME), false);
+  assert.equal(isActive("/admin/chatbot", AI_HOME), false);
+});
+
+test("AI group: after Audience; a manager sees only Chatbot in it; an editor sees no AI group", () => {
+  const ids = navFor(PERMISSIONS).map((section) => section.id);
+  assert.equal(ids[ids.indexOf("audience") + 1], "ai");
+  const manager = navFor(DEFAULT_GRANTS.MANAGER).find((section) => section.id === "ai");
+  assert.deepEqual(manager?.items.map((item) => item.href), ["/admin/chatbot"]);
+  assert.equal(navFor(DEFAULT_GRANTS.EDITOR).some((section) => section.id === "ai"), false);
+});
+
+test("AI group: Providers, Chains, Activity and History follow Overview, need viewAi, and a manager does not see it", () => {
+  const ai = navFor(PERMISSIONS).find((section) => section.id === "ai");
+  assert.deepEqual(ai?.items.map((item) => item.href), ["/admin/ai", "/admin/ai/providers", "/admin/ai/chains", "/admin/ai/activity", "/admin/ai/history", "/admin/ai/blog", "/admin/chatbot"]);
+  assert.equal(navFor(DEFAULT_GRANTS.MANAGER).find((section) => section.id === "ai")?.items.some((item) => item.href === AI_ACTIVITY), false);
+});
+
+test("Blog writer shows to the AI managers and to settings holders, not to anyone else", () => {
+  const blogWriter = (granted: readonly Permission[]) => linksFor(granted).includes("/admin/ai/blog");
+  assert.equal(blogWriter(["manageAi"]), true);
+  assert.equal(blogWriter(["manageSettings"]), true);
+  assert.equal(blogWriter(["viewAi"]), false);
+  assert.equal(blogWriter(DEFAULT_GRANTS.MANAGER), false);
+});
+
 test("each palette command asks for the same permission its page enforces", () => {
   // Palette ids are hrefs: a command repeating a sidebar page would show twice and collide.
   const hrefs = [...ADMIN_COMMANDS, ...ADMIN_NAV].map((item) => item.href);
@@ -111,7 +140,7 @@ test("sub-pages follow permissions; a lone visible sub-page drops the sub-list",
   }
   assert.deepEqual(
     item(PERMISSIONS, "/admin/chatbot")?.children?.map((child) => child.label),
-    ["Overview", "Conversations", "Training"]
+    ["Overview", "Conversations", "Training", "Settings"]
   );
   // Chat history without training rights: Overview and Conversations only.
   assert.deepEqual(

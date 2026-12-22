@@ -42,7 +42,7 @@ export default function TopbarTitle() {
     <p
       aria-hidden="true"
       className={cn(
-        "hidden min-w-0 truncate s768:block text-[0.9375rem] font-semibold tracking-tight transition-[opacity,transform] duration-200 ease-[var(--ease-out)] motion-reduce:transition-opacity",
+        "hidden min-w-0 truncate s768:block text-[0.9375rem] font-semibold tracking-tight transition-[opacity,transform] duration-200 ease-out-strong motion-reduce:transition-opacity",
         shown ? "opacity-100" : "pointer-events-none translate-y-1.5 opacity-0 motion-reduce:translate-y-0"
       )}
     >

@@ -1,6 +1,6 @@
 # Audit trail: merged PRs and recent commits on master.
 
-Last updated: 2026-12-21
+Last updated: 2026-12-22
 
 Source of truth: git. This table is a snapshot generated from `git log`. Regenerate with:
 
@@ -11,10 +11,15 @@ git log --no-merges -n 60 --format='%h|%ad|%s' --date=short
 
 Summary = PR branch name (text after the last `/`), not a reviewed description. Read the PR for detail.
 
+Not on master yet: AI release 1 (issue #147, portfolio 2.1.0) is on `feat/ai-core-1`, in a pull request. Its commits are listed here only after the owner merges it.
+
 ## Merged PRs (first-parent master, last 40 merges)
 
 | Date | Merge hash | PR | Summary (branch) |
 | --- | --- | --- | --- |
+| 2026-12-22 | `feat/ai-core-1` | fix(auth): Turnstile only shows when a tap is needed and fits phone cards; sign-in gutters; named easing class |
+| 2026-12-22 | `feat/ai-core-1` | fix(mobile): hover only on real pointers, press feedback, 16 px fields on touch, safe areas, status bar colour per theme, keyboard-aware chat |
+| 2026-12-22 | e421667 | fix(ai-core): secret filter knows current key formats; portfolio version 2.0.0 and its rule in AGENTS.md; glossaries for ai-core, chat-kit and blog-kit |
 | 2026-12-22 | (uncommitted) | feat(seo): client websites titled "<Project> website developer" with the builder in the first paragraph; legal name, degree and profile links corrected; contrast of small labels on About and works |
 | 2026-12-21 | (uncommitted) | feat(seo): visible aliases in footer, LinkedIn and npm links, home title with Sahan Sac, Tangalle in description and location, dead .com dropped from sameAs, two more developer pages |
 | 2026-12-21 | 0047d14 | feat(site): feedback section on home, works and about with a write invite when none are Featured; feedback page links to works, about and the closing contact section |

@@ -1,5 +1,7 @@
 import { isValidCronSecret } from "@/lib/cron/auth";
 import { runMonitorsLocked } from "@/lib/monitoring/deps";
+import { healthDeps } from "@/lib/health/deps";
+import { runHealthPass, runMonitorsAndHealth } from "@/lib/health/run";
 import { log } from "@/lib/log";
 
 // Cron route: one monitoring pass over every enabled Monitor (lib/monitoring).
@@ -15,7 +17,8 @@ async function run(request: Request): Promise<Response> {
     return new Response(null, { status: 401 });
   }
   try {
-    return Response.json(await runMonitorsLocked({}));
+    // The monitors and the free provider and integration checks run side by side: neither waits for the other (#144).
+    return Response.json(await runMonitorsAndHealth(() => runMonitorsLocked({}), () => runHealthPass(healthDeps())));
   } catch (err) {
     log.error("cron monitors: unexpected error", { error: String(err) });
     return Response.json({ error: "monitor run failed" }, { status: 500 });

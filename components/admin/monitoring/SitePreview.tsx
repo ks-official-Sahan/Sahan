@@ -48,7 +48,7 @@ function Frame({ url, title, width, height, scale, interactive }: { url: string;
         onLoad={() => setLoaded(true)}
         tabIndex={interactive ? undefined : -1}
         className={cn(
-          "absolute left-0 top-0 origin-top-left border-0 bg-white transition-opacity duration-200 ease-[var(--ease-out)]",
+          "absolute left-0 top-0 origin-top-left border-0 bg-white transition-opacity duration-200 ease-out-strong",
           loaded ? "opacity-100" : "opacity-0",
           !interactive && "pointer-events-none"
         )}

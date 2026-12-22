@@ -41,7 +41,9 @@ export const aiEnvSchema = z.object({
   AI_ALLOW_PAID: flag,
   // Feature switches. The blog assistant is off until turned on; the chatbot
   // is on unless turned off. Each also needs a text provider key.
+  /** @deprecated Replaced by the blog AI switch saved in the admin (Blog writer). Read until that switch is saved. */
   ENABLE_BLOG_AI: flag,
+  /** @deprecated Replaced by the chatbot switch saved in the admin (Chatbot settings). Read until that switch is saved. */
   ENABLE_CHATBOT: flagDefaultOn,
 
   OPENROUTER_BASE_URL: text,
@@ -113,6 +115,7 @@ export const aiEnvSchema = z.object({
   BLOG_OPENAI_MODEL: text,
   CHAT_OPENAI_MODEL: text,
   ANTHROPIC_API_KEY: text,
+  ANTHROPIC_API_KEY_2: text,
   ANTHROPIC_BASE_URL: text,
   ANTHROPIC_MODEL: text,
   BLOG_ANTHROPIC_MODEL: text,
@@ -138,6 +141,9 @@ export const aiEnvSchema = z.object({
   AI_CUSTOM_MODEL: text,
   AI_CUSTOM_NAME: text,
   AI_CUSTOM_FREE: flag,
+
+  // Voyage (spec 5.4): search embeddings only, never a chain entry. Stored and checked in release 1.
+  VOYAGE_API_KEY: text,
 
   // Google Vertex service account (paid).
   GOOGLE_CLIENT_EMAIL: text,
