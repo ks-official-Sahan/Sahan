@@ -1,4 +1,5 @@
 import type { DbClient } from "./client";
+import { table } from "./raw";
 import type { AiStrictRepo, StrictReserveWindow } from "../ai-strict";
 
 // Each window is one INSERT ... SELECT ... ON CONFLICT DO UPDATE whose WHERE keeps the counter within
@@ -23,16 +24,16 @@ export function aiStrictRepo(client: DbClient): AiStrictRepo {
             const tokLimit = window.tokenLimit === null ? null : BigInt(window.tokenLimit);
             const offset = BigInt(window.offset);
             const rows = await (tx as DbClient).$queryRaw<Array<{ requests: bigint }>>`
-              INSERT INTO "ai_strict_counters" ("providerId", "kind", "windowStart", "requests", "tokens", "updatedAt")
+              INSERT INTO ${table("ai_strict_counters")} AS counter ("providerId", "kind", "windowStart", "requests", "tokens", "updatedAt")
               SELECT ${providerId}, ${window.kind}, ${window.start}::timestamp(3), ${reqAmount}::bigint, ${tokAmount}::bigint, ${now}::timestamp(3)
               WHERE (${reqLimit}::bigint IS NULL OR ${reqAmount}::bigint <= ${reqLimit}::bigint)
                 AND (${tokLimit}::bigint IS NULL OR ${tokAmount}::bigint + ${offset}::bigint <= ${tokLimit}::bigint)
               ON CONFLICT ("providerId", "kind", "windowStart") DO UPDATE SET
-                "requests" = "ai_strict_counters"."requests" + EXCLUDED."requests",
-                "tokens" = "ai_strict_counters"."tokens" + EXCLUDED."tokens",
+                "requests" = counter."requests" + EXCLUDED."requests",
+                "tokens" = counter."tokens" + EXCLUDED."tokens",
                 "updatedAt" = EXCLUDED."updatedAt"
-              WHERE (${reqLimit}::bigint IS NULL OR "ai_strict_counters"."requests" + EXCLUDED."requests" <= ${reqLimit}::bigint)
-                AND (${tokLimit}::bigint IS NULL OR "ai_strict_counters"."tokens" + EXCLUDED."tokens" + ${offset}::bigint <= ${tokLimit}::bigint)
+              WHERE (${reqLimit}::bigint IS NULL OR counter."requests" + EXCLUDED."requests" <= ${reqLimit}::bigint)
+                AND (${tokLimit}::bigint IS NULL OR counter."tokens" + EXCLUDED."tokens" + ${offset}::bigint <= ${tokLimit}::bigint)
               RETURNING "requests"`;
             if (rows.length === 0) throw new Refused();
           }
@@ -50,7 +51,7 @@ export function aiStrictRepo(client: DbClient): AiStrictRepo {
       await prisma.$transaction(async (tx) => {
         for (const window of windows) {
           await (tx as DbClient).$executeRaw`
-            UPDATE "ai_strict_counters"
+            UPDATE ${table("ai_strict_counters")}
             SET "tokens" = GREATEST(0, "tokens" + ${delta}::bigint), "updatedAt" = ${now}::timestamp(3)
             WHERE "providerId" = ${providerId} AND "kind" = ${window.kind} AND "windowStart" = ${window.start}::timestamp(3)`;
         }
@@ -72,7 +73,7 @@ export function aiStrictRepo(client: DbClient): AiStrictRepo {
       for (const kind of ["minute", "day", "month"] as const) {
         const before = new Date(now.getTime() - MARGIN_MS[kind]);
         count += await (client as unknown as { $executeRaw: (s: TemplateStringsArray, ...v: unknown[]) => Promise<number> })
-          .$executeRaw`DELETE FROM "ai_strict_counters" WHERE "kind" = ${kind} AND "windowStart" < ${before}::timestamp(3)`;
+          .$executeRaw`DELETE FROM ${table("ai_strict_counters")} WHERE "kind" = ${kind} AND "windowStart" < ${before}::timestamp(3)`;
       }
       return count;
     },

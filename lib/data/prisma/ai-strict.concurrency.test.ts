@@ -20,10 +20,33 @@ type Pg = { query: (sql: string, values?: unknown[]) => Promise<{ rows: Record<s
 let pool: { connect: () => Promise<Pg & { release: () => void }>; end: () => Promise<void>; query: Pg["query"] };
 
 function shim(run: Pg): DbClient {
-  const sqlOf = (strings: TemplateStringsArray) => strings.reduce((acc, part, i) => acc + part + (i < strings.length - 1 ? `$${i + 1}` : ""), "");
+  // table() returns a raw fragment (no parameter): inline it; every other value is a bound parameter.
+  const isRaw = (value: unknown): value is { strings: string[]; values: unknown[] } => typeof value === "object" && value !== null && "strings" in value && "values" in value;
+  const build = (strings: readonly string[], values: unknown[]) => {
+    let text = "";
+    const bound: unknown[] = [];
+    strings.forEach((part, i) => {
+      text += part;
+      if (i >= values.length) return;
+      const value = values[i];
+      if (isRaw(value)) text += build(value.strings, value.values).text;
+      else {
+        bound.push(value);
+        text += `$${bound.length}`;
+      }
+    });
+    return { text, bound };
+  };
+  const sqlOf = (strings: TemplateStringsArray, values: unknown[]) => build(strings, values);
   const api = {
-    $queryRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => (await run.query(sqlOf(strings), values)).rows,
-    $executeRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => (await run.query(sqlOf(strings), values)).rowCount ?? 0,
+    $queryRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
+      const sql = sqlOf(strings, values);
+      return (await run.query(sql.text, sql.bound)).rows;
+    },
+    $executeRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
+      const sql = sqlOf(strings, values);
+      return (await run.query(sql.text, sql.bound)).rowCount ?? 0;
+    },
     $transaction: async (fn: (tx: DbClient) => Promise<unknown>) => {
       const client = await pool.connect();
       try {
@@ -50,8 +73,12 @@ const repo = () => aiStrictRepo(shim(pool));
 before(async () => {
   if (!URL_) return;
   const { Pool } = require("pg") as { Pool: new (config: { connectionString: string; max: number }) => typeof pool };
-  pool = new Pool({ connectionString: URL_, max: 20 });
-  // Only the migration this ticket adds: the table and its index, on an empty throwaway database.
+  // The app's schema ("sahan", see lib/db/url.ts) on the throwaway database; the pool searches it first.
+  const admin = new Pool({ connectionString: URL_, max: 1 });
+  await admin.query('CREATE SCHEMA IF NOT EXISTS "sahan"');
+  await admin.end();
+  pool = new Pool({ connectionString: URL_, max: 20, options: "-c search_path=sahan" });
+  // Only the migration this ticket adds: the table and its index, on an empty throwaway schema.
   const sql = readFileSync(new URL("../../../prisma/migrations/20261222130000_ai_strict_limits/migration.sql", import.meta.url), "utf8");
   await pool.query("DROP TABLE IF EXISTS ai_strict_counters");
   await pool.query(sql);
