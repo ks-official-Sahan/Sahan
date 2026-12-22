@@ -1,11 +1,6 @@
 import type { ChainItem } from "@sahan-sac/ai-core/chain";
 import type { OutlineEntry, WritingLength, WritingTone } from "@sahan-sac/blog-kit/outline";
-
-/** A Post source as it is stored: never a name or any content. */
-export interface WritingSourceRef {
-  kind: string;
-  id: string;
-}
+import type { PostSourceRef } from "@sahan-sac/blog-kit/sources";
 
 /** What the writer asked for. Any change to it makes a new session version. */
 export interface WritingSettings {
@@ -17,7 +12,8 @@ export interface WritingSettings {
   length: WritingLength;
   /** The model chosen for this post, or null for the blog's Chain. */
   model: ChainItem | null;
-  sources: WritingSourceRef[];
+  /** Private ones included: show them only through visibleSourceRefs. */
+  sources: PostSourceRef[];
 }
 
 export type WritingSectionState = "waiting" | "done" | "failed";

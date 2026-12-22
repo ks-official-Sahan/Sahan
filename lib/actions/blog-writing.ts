@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { ensureUniqueSlug } from "@sahan-sac/blog-kit/slug";
+import { MAX_SOURCES } from "@sahan-sac/blog-kit/sources";
 
 import { authorizeAction } from "@/lib/actions/guard";
 import { audit } from "@/lib/admin/audit";
@@ -11,7 +12,8 @@ import { syncPostMediaUsage } from "@/lib/blog/media-ids";
 import { auditView, bodyColumns } from "@/lib/blog/post-columns";
 import { firstDraft, saveWritingSchema, startWritingSchema } from "@/lib/blog/writing/schema";
 import { outlineAudit, saveOutlineAs } from "@/lib/blog/writing/store";
-import { chosenSources, writingView, type WritingView } from "@/lib/blog/writing/view";
+import { chosenSources } from "@/lib/blog/writing/core";
+import { writingView, type WritingView } from "@/lib/blog/writing/view";
 import { isDbUnavailable, repos, withTx } from "@/lib/data";
 import { UniqueViolation } from "@/lib/data/errors";
 import { log } from "@/lib/log";
@@ -132,7 +134,9 @@ export async function saveWritingAction(input: unknown): Promise<WritingResult> 
     const post = await repos.posts.find(before.postId);
     if (post?.status !== "DRAFT") return refuse(NOT_A_DRAFT);
 
-    const saved = await saveOutlineAs(auth.user, before, { settings: { ...settings, sources: chosenSources(settings.sources, before.sources, auth.user) }, sections }, "post.outline.saved");
+    const sources = chosenSources(settings.sources, before.sources, auth.user);
+    if (sources.length > MAX_SOURCES) return refuse(`Choose fewer Post sources: a post has at most ${MAX_SOURCES}, with the private ones it already uses.`);
+    const saved = await saveOutlineAs(auth.user, before, { settings: { ...settings, sources }, sections }, "post.outline.saved");
     if (saved) return { ok: true, postId: before.postId, writing: writingView(saved, auth.user) };
     const latest = await repos.writing.find(sessionId);
     return latest ? changed(writingView(latest, auth.user)) : refuse("This Outline no longer exists.");

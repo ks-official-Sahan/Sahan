@@ -4,11 +4,11 @@ import { firstUnfinished, headingOf, sectionIn, sectionPrint, type PlacedSection
 import { generateSection, SUMMARY_MAX, TEXT_BEFORE_MAX } from "@sahan-sac/blog-kit/sections-ai";
 import type { SourcesPreview } from "@sahan-sac/blog-kit/sources";
 
-import type { SourceMention } from "@/lib/blog/sources/private-steps";
+import type { SourceMention, SourcesStepResult } from "@/lib/blog/sources/private";
 import { extractText, sanitizeRich } from "@/lib/cms/rich-text";
 import type { SectionClaim, SectionText, WritingSessionRow } from "@/lib/data/writing";
 
-import type { RunStep } from "./core";
+import type { StepCall } from "./core";
 import type { WritingActor } from "./store";
 
 // Writing one section of a session. The admin route and the Topic queue both
@@ -48,7 +48,7 @@ export interface SectionDeps {
   /** The session's post, or null when it has none (a Topic before its draft exists). */
   post(session: WritingSessionRow): Promise<{ content: string; draft: boolean } | null>;
   /** The one place where a step gets its sources text and its Providers. `run` uses only what it is given. */
-  step: RunStep;
+  runStep<T>(session: WritingSessionRow, actor: WritingActor, call: StepCall<T>): Promise<SourcesStepResult<T>>;
   claim(claim: SectionClaim, now: Date, until: Date): Promise<WritingSessionRow | null>;
   release(claim: SectionClaim): Promise<unknown>;
   fail(claim: SectionClaim, error: string): Promise<unknown>;
@@ -87,7 +87,8 @@ export type WriteSectionResult =
   | { status: "stale"; session: WritingSessionRow }
   /** `late` is null when the section was removed from the Outline. Ask, then use applyLateSection(). */
   | { status: "changed"; session: WritingSessionRow; late: LateSection | null; mentions: SourceMention[] }
-  | { status: "sources"; preview: SourcesPreview }
+  /** The writer has not confirmed the Post sources as they are now. No model was called. */
+  | { status: "sources"; reason: "changed" | "unconfirmed"; preview: SourcesPreview }
   /** The finished sections are kept; the same call tries again. */
   | { status: "failed"; error: string; session: WritingSessionRow | null }
   /** No such session, or no such section in it. */
@@ -154,7 +155,7 @@ export async function writeSection(target: SectionTarget, { actor, purpose, deps
     // The writer may have edited the last section in the post, so that text comes first.
     const textBefore = last ? extractText(sectionIn(body, last.id, placed) ?? sanitizeRich(last.html)).slice(-TEXT_BEFORE_MAX) : "";
 
-    const step = await deps.step(session, actor, ({ sourcesText, ai }) =>
+    const step = await deps.runStep(session, actor, ({ sourcesText, ai }) =>
       generateSection(
         {
           ...session,
@@ -168,11 +169,11 @@ export async function writeSection(target: SectionTarget, { actor, purpose, deps
         { purpose }
       )
     );
-    if (step.status === "sources") {
-      await deps.release(claim);
-      return { status: "sources", preview: step.preview };
-    }
     if (step.status === "refused") return await failed(step.error);
+    if (step.status !== "ok") {
+      await deps.release(claim);
+      return { status: "sources", reason: step.status, preview: step.preview };
+    }
     const reply = step.value;
     if (!reply.ok) return await failed(reply.error);
 

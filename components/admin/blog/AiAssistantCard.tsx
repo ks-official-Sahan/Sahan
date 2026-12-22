@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 import ModelPicker from "./ModelPicker";
 import SidebarCard from "./SidebarCard";
-import { confirmationOf, previewPending, refsOf, savedSelection, sourcesBody, withPreview } from "./sources/selection";
+import { confirmationOf, previewPending, refsOf, savedSelection, seenRefs, sourcesBody, withPreview } from "./sources/selection";
 import SourcePicker from "./sources/SourcePicker";
 import type { SectionWriterProps } from "./writing/SectionWriter";
 import WritingSteps from "./writing/WritingSteps";
@@ -142,7 +142,7 @@ export default function AiAssistantCard({
   };
 }) {
   const saved = steps?.writing?.settings;
-  const [sources, setSources] = useState(() => savedSelection(saved?.sources ?? []));
+  const [sources, setSources] = useState(() => savedSelection(seenRefs(steps?.writing?.sources ?? [])));
   const [model, setModel] = useState<ChainItem | null>(saved?.model ?? null);
   const [answered, setAnswered] = useState<string | null>(null);
   const [tone, setTone] = useState<Tone>(saved?.tone ?? "Professional");
@@ -172,7 +172,7 @@ export default function AiAssistantCard({
 
   // Sources saved with the post come without their text, and the writer has to
   // see it before it is sent. `restoring` changes when another version is loaded.
-  const [restoring, setRestoring] = useState(() => saved?.sources ?? []);
+  const [restoring, setRestoring] = useState(() => seenRefs(steps?.writing?.sources ?? []));
   useEffect(() => {
     if (!restoring.length) return;
     const controller = new AbortController();
@@ -507,11 +507,16 @@ export default function AiAssistantCard({
         <WritingSteps
           postId={steps.postId}
           initial={steps.writing}
-          settings={{ brief: prompt, instructions, reference: resources, tone, length, model, sources: refsOf(sources) }}
+          settings={{ brief: prompt, instructions, reference: resources, tone, length, model }}
           sources={{
+            refs: refsOf(sources),
             confirmation: confirmationOf(sources),
             pending: previewPending(sources),
             onPreview: (preview) => setSources((current) => withPreview(current, preview)),
+            onSaved: (refs) => {
+              setSources(savedSelection(refs));
+              setRestoring(refs);
+            },
           }}
           active={inSteps}
           onSettings={(next) => {
@@ -521,8 +526,6 @@ export default function AiAssistantCard({
             setTone(next.tone);
             setLength(next.length);
             setModel(next.model);
-            setSources(savedSelection(next.sources));
-            setRestoring(next.sources);
           }}
           onDraftSaved={steps.onDraftSaved}
           onDirtyChange={steps.onDirtyChange}

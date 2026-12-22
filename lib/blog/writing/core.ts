@@ -1,44 +1,36 @@
 import type { BlogAiDeps } from "@sahan-sac/blog-kit/deps";
 import type { OutlineEntry } from "@sahan-sac/blog-kit/outline";
 import { generateOutline } from "@sahan-sac/blog-kit/outline-ai";
-import type { SourcesPreview } from "@sahan-sac/blog-kit/sources";
+import { isPrivateSourceKind, sourceKey, type PostSourceRef, type SourcesPreview } from "@sahan-sac/blog-kit/sources";
 
-import type { SourceMention } from "@/lib/blog/sources/private-steps";
+import type { SourceActor } from "@/lib/blog/sources/core";
+import { visibleSourceRefs } from "@/lib/blog/sources/private-steps";
+import type { SourceMention, SourcesStepResult } from "@/lib/blog/sources/private";
 import type { WritingSessionRow } from "@/lib/data/writing";
-
-import type { WritingActor } from "./store";
 
 // Planning the Outline of a writing session. It knows no request and no
 // signed-in user, so the admin route and the Topic queue both call it.
 
-export type StepResult<T> =
-  /** Call `mentions` with the new text and show what it finds. */
-  | { status: "ok"; value: T; mentions(text: string): SourceMention[] }
-  /** The writer has not confirmed this text, or it changed since: show it and ask. */
-  | { status: "sources"; preview: SourcesPreview }
-  /** `error` is safe to show and store. */
-  | { status: "refused"; error: string };
-
-type Run<T> = (given: { sourcesText: string; ai: BlogAiDeps }) => Promise<T>;
-
-/** Runs one model call with the sources text and the Providers that may get it (./deps). `run` uses only what it is given. */
-export type RunStep = <T>(session: WritingSessionRow, actor: WritingActor, run: Run<T>) => Promise<StepResult<T>>;
+/** One model call of a step, given the sources' text and only the Providers it may go to. */
+export type StepCall<T> = (step: { sourcesText: string; ai: BlogAiDeps }) => Promise<T>;
 
 export interface PlanDeps {
   find(sessionId: string): Promise<WritingSessionRow | null>;
   /** Replaces the Outline if the session is still at `session.version`; null when it changed or is gone. */
   saveOutline(session: WritingSessionRow, sections: readonly OutlineEntry[]): Promise<WritingSessionRow | null>;
-  step<T>(session: WritingSessionRow, run: Run<T>): Promise<StepResult<T>>;
+  /** Runs the call with the session's Post sources and its chosen model first, or says why it may not. */
+  runStep<T>(session: WritingSessionRow, call: StepCall<T>): Promise<SourcesStepResult<T>>;
 }
 
 export type PlanResult =
-  /** `mentions`: names or links of private sources found in the Outline; show them. */
+  /** `mentions`: private Post sources named in the new Outline. Show them. */
   | { status: "planned"; session: WritingSessionRow; mentions: SourceMention[] }
-  | { status: "sources"; preview: SourcesPreview }
   /** The Outline or the settings changed while the model was answering: nothing was saved, so ask. */
-  | { status: "changed"; session: WritingSessionRow; proposal: OutlineEntry[] }
+  | { status: "changed"; session: WritingSessionRow; proposal: OutlineEntry[]; mentions: SourceMention[] }
   /** The caller has not seen the newest Outline: no model was asked. */
   | { status: "stale"; session: WritingSessionRow }
+  /** The writer has not confirmed the Post sources as they are now: no model was asked. */
+  | { status: "sources"; reason: "changed" | "unconfirmed"; preview: SourcesPreview }
   | { status: "gone" }
   | { status: "failed"; error: string };
 
@@ -52,15 +44,27 @@ export async function planOutline(
   if (!session) return { status: "gone" };
   if (options.expectedVersion !== undefined && options.expectedVersion !== session.version) return { status: "stale", session };
 
-  const step = await deps.step(session, ({ sourcesText, ai }) => generateOutline({ ...session, sourcesText }, ai, options));
-  if (step.status === "sources") return step;
+  const step = await deps.runStep(session, ({ sourcesText, ai }) => generateOutline({ ...session, sourcesText }, ai, options));
   if (step.status === "refused") return { status: "failed", error: step.error };
+  if (step.status !== "ok") return { status: "sources", reason: step.status, preview: step.preview };
   const plan = step.value;
   if (!plan.ok) return { status: "failed", error: plan.error };
 
-  const mentions = step.mentions(plan.sections.map(({ heading, notes }) => `${heading}\n${notes}`).join("\n"));
+  const mentions = step.mentions(plan.sections.map(({ heading, notes }) => `${heading}\n${notes}`).join("\n\n"));
   const saved = await deps.saveOutline(session, plan.sections);
   if (saved) return { status: "planned", session: saved, mentions };
   const latest = await deps.find(sessionId);
-  return latest ? { status: "changed", session: latest, proposal: plan.sections } : { status: "gone" };
+  return latest ? { status: "changed", session: latest, proposal: plan.sections, mentions } : { status: "gone" };
+}
+
+/**
+ * The sources to save when `actor` chose `chosen`. A private source that was
+ * saved before always stays: the text already written came from it, so removing
+ * it must not lift the developer gate. A new one is taken from a developer only.
+ */
+export function chosenSources(chosen: readonly PostSourceRef[], before: readonly PostSourceRef[], actor: Pick<SourceActor, "role">): PostSourceRef[] {
+  const visible = visibleSourceRefs(chosen, actor);
+  const allowed = chosen.filter((_, i) => "id" in visible[i]!);
+  const keys = new Set(allowed.map(sourceKey));
+  return [...before.filter((ref) => isPrivateSourceKind(ref.kind) && !keys.has(sourceKey(ref))), ...allowed];
 }

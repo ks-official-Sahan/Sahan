@@ -3,10 +3,12 @@ import { test } from "node:test";
 
 import type { AiProvider } from "@sahan-sac/ai-core/providers";
 import type { OutlineEntry } from "@sahan-sac/blog-kit/outline";
+import type { SourceMention } from "@/lib/blog/sources/private";
 import type { WritingSectionRow, WritingSessionRow } from "@/lib/data/writing";
 
 import { planOutline, type PlanDeps } from "./core";
 
+const MENTION = { kind: "lead", id: "l1" } as SourceMention;
 const NOW = new Date("2026-12-23T10:00:00Z");
 
 function section(id: string, heading: string, position: number): WritingSectionRow {
@@ -58,10 +60,10 @@ function world({ stored = session(), whilePlanning }: { stored?: WritingSessionR
       current = { ...current, version: current.version + 1, sections: entries.map((entry, i) => ({ ...section(`n${i}`, entry.heading, i), notes: entry.notes })) };
       return current;
     },
-    step: async (_session, run) => ({
+    runStep: async (_session, call) => ({
       status: "ok",
-      value: await run({ sourcesText: "Work: Ceylon Moss", ai: { providers: [provider], record: (report) => void purposes.push(report.purpose) } }),
-      mentions: () => [],
+      value: await call({ sourcesText: "Work: Ceylon Moss", ai: { providers: [provider], record: (run) => void purposes.push(run.purpose) } }),
+      mentions: (text) => (text.includes("Planned") ? [MENTION] : []),
     }),
   };
   return { deps, prompts, purposes, stored: () => current };
@@ -103,19 +105,24 @@ test("a deleted session, before or during planning, reports gone", async () => {
   assert.equal((await planOutline("s1", world({ whilePlanning: () => null }).deps)).status, "gone");
 });
 
-test("sources that changed since the preview stop the plan and come back to be read", async () => {
+test("a private source named in the new Outline is reported", async () => {
+  const result = await planOutline("s1", world().deps);
+  assert.deepEqual(result.status === "planned" && result.mentions, [MENTION]);
+});
+
+test("sources the writer has not confirmed stop the plan before a model is asked", async () => {
   const w = world();
-  const preview = { text: "New", digest: "d", items: [], dropped: [] };
-  const result = await planOutline("s1", { ...w.deps, step: async () => ({ status: "sources", preview }) });
-  assert.deepEqual(result, { status: "sources", preview });
+  const preview = { text: "t", digest: "d", items: [], dropped: [] };
+  const result = await planOutline("s1", { ...w.deps, runStep: async () => ({ status: "unconfirmed", preview }) });
+  assert.deepEqual(result, { status: "sources", reason: "unconfirmed", preview });
   assert.equal(w.prompts.length, 0);
   assert.equal(w.stored()?.version, 3);
 });
 
-test("without a usable model nothing is asked or saved", async () => {
+test("a refused step saves nothing and passes the reason on", async () => {
   const w = world();
-  const result = await planOutline("s1", { ...w.deps, step: async () => ({ status: "refused", error: "No AI provider." }) });
-  assert.equal(result.status, "failed");
+  const result = await planOutline("s1", { ...w.deps, runStep: async () => ({ status: "refused", error: "No provider." }) });
+  assert.deepEqual(result, { status: "failed", error: "No provider." });
   assert.equal(w.stored()?.version, 3);
 });
 
