@@ -17,6 +17,7 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-23 | 9e68d63 | e2e AI specs | `flipBlogSwitch` reloaded before the save had answered, so on CI the save was cancelled and `ai-chains` failed | The helper waits for the saved message; the second tab in `ai-chains` waits for hydration | yes |
 | 2026-12-23 | f16b2e0 | admin AI activity | The trend charts pushed the page 4 px past a 375 px screen in CI (Linux fonts); it fitted on macOS | The chart grid has `grid-cols-1`, so its tables scroll inside their cards; `e2e/a11y.spec.ts` covers it | yes |
 | 2026-12-22 | 7a258a2 | cron tests | `lib/cron/monitors-route.test.ts` failed in CI: its route loads the auth kit, which needs `AUTH_SECRET`, and CI sets none. Local runs set it, which hid the failure | The test sets its own value before it loads the route | yes |
 | 2026-12-22 | 2e20604 | admin AI chains | A chain save refused as out of date (another AI setting was saved meanwhile) refreshed the page and dropped the unsaved edits | The editor starts again only when the saved chains change; `e2e/ai-chains.spec.ts` covers it | not checked |
