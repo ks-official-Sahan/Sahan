@@ -50,6 +50,13 @@ async function ChatbotDashboardContent() {
             <p className="mt-1 text-sm text-muted-foreground">Create and manage FAQ entries and training examples.</p>
           </Link>
         ) : null}
+
+        {canTrain ? (
+          <Link href="/admin/chatbot/improvements" className={cardLinkClass}>
+            <h2 className="text-base font-medium">Improvements</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Approve, edit or dismiss draft answers.</p>
+          </Link>
+        ) : null}
       </div>
     </div>
   );
