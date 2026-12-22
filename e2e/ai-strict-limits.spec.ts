@@ -48,6 +48,8 @@ test.describe("super admin", () => {
     await page.goto("/admin/ai/providers/voyage");
     await expect(page.getByRole("heading", { name: "Voyage", level: 1 })).toBeVisible();
     await expect(page.getByText("Only a developer can change strict limits.")).toBeVisible();
+    // Without Voyage the card says so plainly (#171).
+    await expect(page.getByRole("region", { name: "Search by meaning" })).toContainText(/\d+ of \d+ Knowledge parts are ready\./);
     await expect(page.getByRole("button", { name: "Save strict limits" })).toHaveCount(0);
     await expect(page.getByRole("group", { name: ALL_TIME, exact: true }).getByLabel("Tokens", { exact: true })).toBeDisabled();
   });
