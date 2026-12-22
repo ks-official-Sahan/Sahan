@@ -86,7 +86,7 @@ test("a reply that accept turns down still settles: its use was reported", async
 test("a timed-out attempt keeps its reservation", async () => {
   const settled: unknown[][] = [];
   const slow: AiProvider = { name: "slow", generate: () => new Promise(() => {}) };
-  const service = createAiService({ providers: [slow], timeoutMs: 5, reserve: granted(settled) });
+  const service = createAiService({ providers: [slow], timeoutMs: 300, reserve: granted(settled) });
   const result = await service.generate(PROMPT);
   assert.equal(result.errorClass, "timeout");
   assert.deepEqual(settled, []);

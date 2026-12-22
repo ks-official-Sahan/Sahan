@@ -405,6 +405,7 @@ export function createAiService(deps: AiServiceDeps) {
         // Class only: a parser's message can quote the reply it rejected.
         logger.warn("ai provider failed", { provider: provider.name, errorClass: outcome.errorClass, ms });
         if (!outcome.retryable) stopped = true;
+        });
       });
       const tracked: Promise<void> = run.finally(() => {
         running.delete(tracked);
@@ -431,6 +432,7 @@ export function createAiService(deps: AiServiceDeps) {
       if (onAbort) external?.removeEventListener("abort", onAbort);
     }
 
+    await Promise.allSettled(settles);
     if (result) return result;
     if (external?.aborted) return { ok: false, provider: null, errorClass: "aborted", attempts, cancelled, rejected };
     return { ok: false, provider: null, errorClass: attempts[attempts.length - 1]?.errorClass ?? "deadline", attempts, cancelled, rejected };
