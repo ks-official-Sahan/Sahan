@@ -29,6 +29,7 @@ describe("setting keys", () => {
       [
         "ai.context",
         "chatbot.config",
+        "chatbot.privacy",
         "email.routing",
         "github.feed",
         "github.tokenReminder",
@@ -152,5 +153,12 @@ describe("security.passkeySignIn", () => {
   test("is off by default and never public", () => {
     assert.deepEqual(getSettingDefault("security.passkeySignIn"), { enabled: false });
     assert.equal(isPublicSetting("security.passkeySignIn"), false);
+  });
+});
+
+describe("chatbot.privacy", () => {
+  test("is not approved by default and never public", () => {
+    assert.deepEqual(getSettingDefault("chatbot.privacy"), { wordingLiveAt: null, deletionStartedAt: null });
+    assert.equal(isPublicSetting("chatbot.privacy"), false);
   });
 });

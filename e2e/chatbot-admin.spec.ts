@@ -143,6 +143,11 @@ test.describe("the privacy record, as the developer", () => {
   test("records the wording, sees the number to delete, and clears the record", async ({ page }) => {
     await page.goto("/admin/chatbot/settings");
     await expect(page.getByText("Deletion is off.")).toBeVisible();
+    // A run that failed half-way may have left the record in the shared database.
+    if (await page.getByRole("button", { name: "Clear the record" }).isVisible()) {
+      page.once("dialog", (dialog) => dialog.accept());
+      await page.getByRole("button", { name: "Clear the record" }).click();
+    }
     const record = page.getByRole("button", { name: "Record as live" });
     await expect(record).toBeDisabled();
     await page.getByLabel("Confirm that the new wording is live").fill("privacy wording is live");
