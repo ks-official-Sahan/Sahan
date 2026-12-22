@@ -14,6 +14,8 @@ import { STEP_UP_WINDOW_MS } from "@sahan-sac/auth-kit/mfa";
 export interface StepUpActor {
   id: string;
   email: string;
+  /** Goes on the audit row. Without it audit() looks the role up on a second connection while the transaction is open. */
+  role: string;
   /** The session the window belongs to. */
   sid: string;
 }
@@ -48,7 +50,7 @@ export type CompleteResult = { ok: true; secondsLeft: number } | { ok: false; er
 
 const event = (action: string, actor: StepUpActor, meta: Record<string, unknown>): AuditEvent => ({
   action,
-  actor: { id: actor.id, email: actor.email },
+  actor: { id: actor.id, email: actor.email, role: actor.role },
   entityType: "User",
   entityId: actor.id,
   meta,

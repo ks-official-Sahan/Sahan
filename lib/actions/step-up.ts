@@ -22,7 +22,7 @@ function refused(auth: { error: string }) {
 }
 
 function actorOf(user: AuthUser): StepUpActor {
-  return { id: user.id, email: user.email, sid: user.sid };
+  return { id: user.id, email: user.email, role: user.role, sid: user.sid };
 }
 
 /** Six digits, spaces and dashes ignored; anything else is refused before it reaches the check. */

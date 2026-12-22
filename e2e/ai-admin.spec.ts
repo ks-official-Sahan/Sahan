@@ -31,6 +31,62 @@ test.describe("super admin", () => {
   });
 });
 
+// The developer fixture gets a passkey for this test and loses it again at the end.
+test.describe("developer with an authenticator app and a passkey", () => {
+  test.use({ storageState: STORAGE_STATE.developer });
+
+  test("a passkey without a fingerprint, face or PIN is refused, a code still works after it, and a verified passkey unlocks", async ({ page }) => {
+    test.slow();
+    const secret = process.env.E2E_TOTP_SECRET;
+    test.skip(!secret, "needs the run's authenticator secret");
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("WebAuthn.enable");
+    const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
+      options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+    });
+    const name = `E2E unlock ${Date.now().toString(36)}`;
+    const item = page.getByRole("listitem").filter({ hasText: name });
+    await page.goto("/admin/account");
+    await page.getByLabel("Name (optional)", { exact: true }).fill(name);
+    await page.getByRole("button", { name: "Add a passkey", exact: true }).click();
+    await expect(item).toBeVisible({ timeout: 15_000 });
+    try {
+      await page.goto("/admin/ai");
+      const unlock = page.getByRole("button", { name: "Unlock with a check" });
+      const passkey = page.getByRole("button", { name: "Use a passkey" });
+      const timer = page.getByRole("timer");
+
+      await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: false });
+      await unlock.click();
+      await passkey.click();
+      await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible({ timeout: 15_000 });
+      await expect(timer).toHaveCount(0);
+
+      // The started passkey ended any earlier code ticket: the code form must fetch a new one.
+      await expect(passkey).toBeEnabled();
+      await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
+      await expect(timer).toBeVisible();
+      await page.getByRole("button", { name: "Lock now" }).click();
+
+      await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: true });
+      await unlock.click();
+      await passkey.click();
+      await expect(timer).toBeVisible({ timeout: 15_000 });
+      // The window is stored on the server, not only shown.
+      await page.reload();
+      await expect(timer).toBeVisible();
+      await page.getByRole("button", { name: "Lock now" }).click();
+      await expect(unlock).toBeVisible();
+    } finally {
+      await page.goto("/admin/account");
+      await item.locator("summary").click();
+      await item.getByLabel("Your password", { exact: true }).fill(process.env.E2E_PASSWORD ?? "");
+      await item.getByRole("button", { name: "Remove", exact: true }).click();
+      await expect(item).toHaveCount(0);
+    }
+  });
+});
+
 test.describe("manager", () => {
   test.use({ storageState: STORAGE_STATE.manager });
 

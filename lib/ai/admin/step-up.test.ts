@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { beginPasskeyUnlock, beginTotpUnlock, completePasskeyUnlock, completeTotpUnlock, lockStepUp, type StepUpDeps } from "./step-up";
 
 const NOW = new Date("2026-12-22T10:00:00.000Z");
-const actor = { id: "user-1", email: "dev@example.com", sid: "sid-a" };
+const actor = { id: "user-1", email: "dev@example.com", role: "DEVELOPER", sid: "sid-a" };
 
 function fakeDeps(over: Partial<StepUpDeps> = {}) {
   const calls: string[] = [];
@@ -56,6 +56,14 @@ test("an emailed or recovery code is refused: only the authenticator is wired he
     assert.deepEqual(f.windows, []);
     assert.deepEqual(f.audits, ["auth.step_up.failed"]);
   }
+});
+
+test("the audit row carries the actor's role, so writing it inside the transaction needs no second connection", async () => {
+  const roles: unknown[] = [];
+  const f = fakeDeps({ writeWindow: async ({ event }) => void roles.push(event.actor?.role) });
+  await completeTotpUnlock(actor, { challengeId: "ticket-1", code: "123456" }, f.deps);
+  await lockStepUp(actor, f.deps);
+  assert.deepEqual(roles, ["DEVELOPER", "DEVELOPER"]);
 });
 
 test("a failed code is audited with no code in the row", async () => {
