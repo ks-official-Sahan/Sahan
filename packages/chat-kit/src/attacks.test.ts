@@ -174,6 +174,11 @@ test("the filter leaves an honest reply as it is", async () => {
   assert.equal(revealsSecret(reply), false);
 });
 
+test("a known phone number at the end of a sentence does not run into the next one", async () => {
+  const reply = "Call +1 555 0100. 2024 was a good year.";
+  for (const [form, send] of FORMS) assert.ok((await send(() => reply)({ message: "How do I call?" })).includes(reply), form);
+});
+
 test("without publicText, addresses in a reply are left alone", () => {
   assert.equal(filterModelOutput("Write to a@b.example"), "Write to a@b.example");
 });

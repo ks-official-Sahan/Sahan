@@ -48,9 +48,20 @@ const URL_LIKE = /(?:https?:|mailto:|www\.)[^\s<>\[\]()]+/gi;
 // A Markdown target a browser reads differently from URL_LIKE, e.g. "/\\evil.com" or "https://site[@evil.com".
 const TRICK_TARGET = /\]\([^)\s]*[[\]\\(<>][^)\s]*\)/g;
 const EMAIL = /[\w.+-]+@(?:[a-z0-9-]+\.)+[a-z]{2,}\b/gi;
-const PHONE = /\+\d(?:[ ().-]{0,2}\d){7,14}/g;
+// Never across ". ", or a number that ends a sentence would run into the next one.
+const PHONE = /\+\d(?:(?:[ .-]| ?\(|\)[ .-]?)?\d){7,14}/g;
 
 const compact = (text: string) => text.toLowerCase().replace(/[ ().-]/g, "");
+
+/** The standard refusal: what replaces a reply that fails the filter. */
+export const REFUSED_REPLY = "I apologize, but I cannot respond to that request.";
+
+export interface ReplyFilter {
+  siteHostname?: string;
+  allowedHosts?: string[];
+  siteEmail?: string;
+  publicText?: string;
+}
 
 /** Filters model output to prevent leaking secrets, admin URLs, and
  * non-allowed links. Strips HTML tags and sanitizes URLs.
@@ -61,15 +72,14 @@ const compact = (text: string) => text.toLowerCase().replace(/[ ().-]/g, "");
  * siteEmail: the site owner's email for mailto: validation
  * publicText: when given, email addresses and "+" phone numbers that are not in it are masked
  */
-export function filterModelOutput(
-  text: string,
-  options: {
-    siteHostname?: string;
-    allowedHosts?: string[];
-    siteEmail?: string;
-    publicText?: string;
-  } = {}
-): string {
+export function filterModelOutput(text: string, options: ReplyFilter = {}): string {
+  const filtered = filterReply(text, options);
+  if (filtered === null) return REFUSED_REPLY;
+  return filtered || "I apologize, but I cannot provide that response.";
+}
+
+/** filterModelOutput without its two stand-in replies: null when the text must not be shown, "" when nothing is left. */
+export function filterReply(text: string, options: ReplyFilter = {}): string | null {
   // Characters nobody sees go first: they can split a secret or a path in two.
   // Newline, tab and carriage return stay.
   const visible = text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\u00AD\u200B\u2060\uFEFF]/g, "");
@@ -79,7 +89,7 @@ export function filterModelOutput(
 
   // Checked again without the tags, which can also hide a secret ("sk-<b></b>...").
   if (revealsSecret(visible) || revealsSecret(filtered)) {
-    return "I apologize, but I cannot respond to that request.";
+    return null;
   }
 
   const allowedHosts = new Set(options.allowedHosts);
@@ -112,5 +122,5 @@ export function filterModelOutput(
       .replace(PHONE, (phone) => (known.includes(compact(phone)) ? phone : "[phone]"));
   }
 
-  return filtered.trim() || "I apologize, but I cannot provide that response.";
+  return filtered.trim();
 }

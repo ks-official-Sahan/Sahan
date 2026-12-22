@@ -1,9 +1,10 @@
 import "server-only";
 
+import type { ModelPrompt } from "@sahan-sac/ai-core/guard";
 import type { AiLogger } from "@sahan-sac/ai-core/log";
 import { createAiService, runReport, type AiHealth, type AiProvider, type AiRecorder, type AiReserve } from "@sahan-sac/ai-core/providers";
 
-import { filterModelOutput, guardUserMessage } from "./guard";
+import { filterModelOutput, guardUserMessage, type ReplyFilter } from "./guard";
 import { knowledgeHosts } from "./knowledge";
 import { buildChatPrompt } from "./prompts";
 import type { ChatbotConfig, ChatSite, ChatTurn } from "./types";
@@ -16,7 +17,7 @@ import type { ChatbotConfig, ChatSite, ChatTurn } from "./types";
 /** A visitor waits on this: fail over fast and give up well before a proxy timeout. */
 export const CHAT_BUDGETS = { timeoutMs: 12_000, deadlineMs: 20_000, hedgeAfterMs: 5_000, maxTokens: 500 } as const;
 
-const EMPTY_REPLY = "I apologize, but I was unable to generate a response.";
+export const EMPTY_REPLY = "I apologize, but I was unable to generate a response.";
 
 export interface RunChatInput {
   message: string;
@@ -39,22 +40,38 @@ export interface RunChatDeps {
   record?: AiRecorder;
   /** Strict limits: reserves each attempt before it is sent (ticket #152). */
   reserve?: AiReserve;
+  /** The visitor left: the request to the Provider is cancelled. */
+  signal?: AbortSignal;
 }
 
 export type RunChatResult =
   | { ok: true; text: string; provider: string; latencyMs: number; tokens: number }
   | { ok: false; errorClass: string };
 
-export async function runChat(input: RunChatInput, deps: RunChatDeps): Promise<RunChatResult> {
+/** What a turn sends to the model and how its reply is filtered; the same for runChat and streamChat. */
+export function prepareChat(input: RunChatInput): { prompt: ModelPrompt; filter: ReplyFilter } {
   const knowledge = input.knowledge ?? "";
-  const prompt = buildChatPrompt({
-    config: input.config,
-    site: input.site,
-    knowledge,
-    userMessage: guardUserMessage(input.message),
-    history: input.history,
-  });
+  return {
+    prompt: buildChatPrompt({
+      config: input.config,
+      site: input.site,
+      knowledge,
+      userMessage: guardUserMessage(input.message),
+      history: input.history,
+    }),
+    filter: {
+      siteHostname: input.siteHostname,
+      // Links may point only where the owner's own content already points
+      // (project and profile URLs in the knowledge), never to a host the model invented.
+      allowedHosts: [...new Set([input.siteHostname, ...(input.extraHosts ?? []), ...knowledgeHosts(knowledge)])],
+      siteEmail: input.site.email,
+      publicText: [input.site.email, input.site.phoneDisplay, input.site.guidance, knowledge].join("\n"),
+    },
+  };
+}
 
+export async function runChat(input: RunChatInput, deps: RunChatDeps): Promise<RunChatResult> {
+  const { prompt, filter } = prepareChat(input);
   const now = deps.now ?? Date.now;
   const service = createAiService({
     providers: deps.providers,
@@ -68,20 +85,12 @@ export async function runChat(input: RunChatInput, deps: RunChatDeps): Promise<R
   });
 
   const started = now();
-  const result = await service.generate(prompt, { maxTokens: CHAT_BUDGETS.maxTokens });
+  const result = await service.generate(prompt, { maxTokens: CHAT_BUDGETS.maxTokens, signal: deps.signal });
   const latencyMs = now() - started;
   deps.record?.(runReport("chat", prompt, result));
   if (!result.ok) return { ok: false, errorClass: result.errorClass ?? "unknown" };
 
-  // Links may point only where the owner's own content already points
-  // (project and profile URLs in the knowledge), never to a host the model invented.
-  const allowedHosts = [...new Set([input.siteHostname, ...(input.extraHosts ?? []), ...knowledgeHosts(knowledge)])];
-  const text = filterModelOutput(result.text || EMPTY_REPLY, {
-    siteHostname: input.siteHostname,
-    allowedHosts,
-    siteEmail: input.site.email,
-    publicText: [input.site.email, input.site.phoneDisplay, input.site.guidance, knowledge].join("\n"),
-  });
+  const text = filterModelOutput(result.text || EMPTY_REPLY, filter);
 
   return {
     ok: true,
