@@ -132,4 +132,19 @@ describe("recordAiRun", () => {
     await h.flush();
     assert.equal(reads, 1);
   });
+  test("provider incidents are recorded after the log write, and a failing incident write never reaches the caller", async () => {
+    const seen: string[] = [];
+    const h = harness();
+    const report = { purpose: "chat" as const, promptChars: 3, attempts: [{ provider: "groq", ok: false, errorClass: "timeout", ms: 1 }] };
+    recordAiRun(report, {
+      ...h.deps,
+      outcomes: async (r) => {
+        seen.push(r.attempts[0]!.provider);
+        throw new Error("db down");
+      },
+    });
+    await assert.doesNotReject(h.flush());
+    assert.deepEqual(seen, ["groq"]);
+    assert.equal(h.writes.length, 1, "the request log is still written");
+  });
 });

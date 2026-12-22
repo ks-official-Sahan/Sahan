@@ -45,16 +45,18 @@ async function mailDevelopers(message: Rendered): Promise<boolean> {
   return ok && developers.length > 0;
 }
 
+type Credentialed = Awaited<ReturnType<typeof readCredentialedEnv>>;
+
 /** Providers that are configured and switched on. Their free check is the only thing that runs. */
-async function configuredProviderIds(): Promise<string[]> {
-  const [credentialed, read] = await Promise.all([readCredentialedEnv(), readSavedConfig()]);
+async function configuredProviderIds(credentials: () => Promise<Credentialed>): Promise<string[]> {
+  const [credentialed, read] = await Promise.all([credentials(), readSavedConfig()]);
   const config = read.kind === "saved" ? read.saved.config : {};
   return BUILTIN_ADAPTERS.filter((adapter) => adapter.missing(credentialed.env).length === 0 && providerOn(config, adapter.id)).map((adapter) => adapter.id);
 }
 
 /** One free key check: the Provider's own key endpoint. Refreshes its model list when it has one. No tokens are spent. */
-async function checkProvider(providerId: string): Promise<Outcome | null> {
-  const credentialed = await readCredentialedEnv();
+async function checkProvider(providerId: string, credentials: () => Promise<Credentialed>): Promise<Outcome | null> {
+  const credentialed = await credentials();
   const env = credentialed.env as unknown as Record<string, unknown>;
   const fetchFree = guardedFetch(credentialed.savedOrigins);
   const values = Object.fromEntries(credentialFieldsOf(providerId).map((field) => [field.name, typeof env[field.name] === "string" ? (env[field.name] as string) : undefined]));
@@ -72,14 +74,17 @@ async function checkProvider(providerId: string): Promise<Outcome | null> {
 }
 
 export function healthDeps(now: () => Date = () => new Date()): HealthDeps {
+  // One credential read per pass, shared by every Provider check (not one read per Provider).
+  let credentialed: Promise<Credentialed> | undefined;
+  const credentials = () => (credentialed ??= readCredentialedEnv());
   return {
     now,
     schedule: {
       now,
       transact: (fn) => withTx((tx) => fn(tx)),
       claimClock: (key, at, everyMs) => repos.healthState.claimClock(key, at, everyMs),
-      providerIds: configuredProviderIds,
-      checkProvider,
+      providerIds: () => configuredProviderIds(credentials),
+      checkProvider: (id) => checkProvider(id, credentials),
       integrations: async () => (await getIntegrationHealth()).map((row) => ({ name: row.name, reachable: row.reachable })),
     },
     purposes: async () =>

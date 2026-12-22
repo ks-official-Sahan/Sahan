@@ -85,7 +85,9 @@ export async function runHealthPass(deps: HealthDeps): Promise<HealthSummary> {
 
   for (const integration of checks?.integrations ?? []) {
     const state = integration.transition === "opened" ? "down" : "recovered";
-    await send(integrationAlert({ state, name: integration.name, failures: integration.failures }));
+    // A media account's row names its bucket or cloud: the email says only that it is a media account.
+    const name = integration.name.startsWith("Media: ") ? "Media storage account" : integration.name;
+    await send(integrationAlert({ state, name, failures: integration.failures }));
   }
 
   // One email per limit and period: claimed first, given back if the send fails, so the next pass tries again.

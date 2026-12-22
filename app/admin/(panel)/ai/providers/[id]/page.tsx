@@ -24,6 +24,7 @@ import { chatTrainingGate } from "@sahan-sac/ai-core/config";
 import { readCredentialedEnv } from "@/lib/ai/credentials/server";
 import { LIVE_LIST_ENDPOINTS } from "@sahan-sac/ai-core/live-models";
 import { loadLiveModels } from "@/lib/ai/models/load";
+import { incidentSummary } from "@/lib/health/view";
 import { readSavedConfig } from "@/lib/ai/runtime";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { stepUpPanelState } from "@/lib/auth/step-up";
@@ -61,7 +62,8 @@ async function ProviderModelsContent({ params }: PageProps) {
   const label = BUILTIN_ADAPTERS.find((adapter) => adapter.id === id)!.label;
   const canEdit = hasPermission(user, "manageAiProviders");
   const canEditModels = hasPermission(user, "manageAi");
-  const [saved, live, stepUp, credentialed] = await Promise.all([readSavedConfig(), loadLiveModels(id), canEdit ? stepUpPanelState(user) : null, readCredentialedEnv()]);
+  const [saved, live, stepUp, credentialed, openIncidents] = await Promise.all([readSavedConfig(), loadLiveModels(id), canEdit ? stepUpPanelState(user) : null, readCredentialedEnv(), repos.aiIncidents.open()]);
+  const incident = openIncidents.find((each) => each.providerId === id) ?? null;
   const readable = saved.kind !== "unreadable";
   const config = saved.kind === "saved" ? saved.saved.config : {};
   const version = saved.kind === "saved" ? saved.saved.version : 0;
@@ -96,6 +98,17 @@ async function ProviderModelsContent({ params }: PageProps) {
   return (
     <div className="space-y-8">
       <PageHeader title={`${label} models`} description="The models this provider offers, their effort choices and prices. Prices are USD per million tokens." />
+
+      {incident ? (
+        <section aria-labelledby="provider-incident-title" className={`${cardClass} space-y-2`}>
+          <h2 id="provider-incident-title" className="text-base font-semibold">
+            Open incident
+          </h2>
+          <p role="alert" className="text-sm">
+            {label}: {incidentSummary(incident.startedAt, incident.lastError)}
+          </p>
+        </section>
+      ) : null}
       <p className="text-sm">
         <Link href="/admin/ai/providers" className="underline underline-offset-4">
           Back to Providers
