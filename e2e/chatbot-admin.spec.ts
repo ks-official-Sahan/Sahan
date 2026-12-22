@@ -92,6 +92,8 @@ test("approved feedback is added to the Knowledge from its list and removed from
   await expect(page.getByRole("link", { name: new RegExp(`Open feedback from ${name}`) })).toHaveCount(0);
 
   await page.goto(`/admin/chatbot/knowledge?kind=feedback&q=${encodeURIComponent(name)}`);
+  await expect(page.getByText(/\d+ of \d+ Knowledge parts are ready\./)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Refresh now" })).toBeVisible();
   const part = page.getByRole("listitem").filter({ hasText: name });
   await expect(part).toContainText("a pleasure to work with");
   await expect(part).not.toContainText("training-private@e2e.test");

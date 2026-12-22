@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import VoyagePreparation from "@/components/admin/chatbot/VoyagePreparation";
 import { StrictLimitsForm } from "@/components/admin/ai/StrictLimits";
 import StepUpPanel from "@/components/admin/ai/StepUpPanel";
 import FreshState from "@/components/admin/ui/FreshState";
@@ -42,6 +43,7 @@ async function VoyageContent() {
           The saved configuration could not be read, so strict limits cannot be changed here.
         </p>
       ) : null}
+      <VoyagePreparation />
       <section aria-labelledby="strict" className={`${cardClass} space-y-4`}>
         <h2 id="strict" className="text-base font-semibold">
           Strict limits

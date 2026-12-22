@@ -10,6 +10,8 @@ import { log } from "@/lib/log";
 // Idempotent, logs counts only, and the job itself writes an audit row for
 // the prune. Design: docs/plan/admin-cms-adr.md, Step 16.
 
+export const maxDuration = 60;
+
 export async function GET(request: Request) {
   if (!isValidCronSecret(request.headers.get("authorization"), process.env.CRON_SECRET)) {
     return new Response(null, { status: 401 });

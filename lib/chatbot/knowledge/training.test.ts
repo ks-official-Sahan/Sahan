@@ -125,9 +125,10 @@ test("no kind exists for private items, so no role can choose one", () => {
 });
 
 // A Server Action needs a request to run, so this reads its source.
-test("the action checks the permission first and audits inside the transaction", () => {
+test("the actions check the permission first, and a choice is audited inside the transaction", () => {
   const source = readFileSync(join(import.meta.dirname, "../../actions/training-sources.ts"), "utf8");
   const body = source.slice(source.indexOf("export async function setTrainingSourcesAction"));
   assert.match(body, /^[^\n]*\n  const auth = await authorizeAction\("manageChatbotTraining"\);\n  if \(!auth\.ok\) return fail/);
+  assert.match(source, /refreshKnowledgeAction[^\n]*\n  const auth = await authorizeAction\("manageChatbotTraining"\);\n  if \(!auth\.ok\) return fail/);
   assert.match(body, /withTx\(async \(tx\) => \{\s+const result = await setTrainingSources\(tx,[\s\S]*?await auditMany\([\s\S]*?\n        tx\n      \);\s+return result;/);
 });

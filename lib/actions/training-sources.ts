@@ -4,9 +4,11 @@ import { revalidatePath } from "next/cache";
 
 import { authorizeAction } from "@/lib/actions/guard";
 import { done, fail, type ActionState } from "@/lib/actions/state";
-import { auditMany } from "@/lib/admin/audit";
+import { audit, auditMany } from "@/lib/admin/audit";
 import { invalidate } from "@/lib/cache/invalidate";
 import { forTraining } from "@/lib/cache/plan";
+import { TAGS } from "@/lib/cache/tags";
+import { knowledgeRebuildJob } from "@/lib/chatbot/knowledge/job";
 import { loadExternal, type ExternalData } from "@/lib/chatbot/knowledge/sync";
 import { isChoosableKind, type ChoosableKind } from "@/lib/chatbot/knowledge/tags";
 import { setTrainingSources, type TrainingChange } from "@/lib/chatbot/knowledge/training";
@@ -109,4 +111,24 @@ export async function setTrainingSourcesAction(_previous: ActionState, formData:
     log.error("training source change failed", { kind, error: error instanceof Error ? error.name : "unknown" });
     return fail("Could not change the Training sources. Try again.");
   }
+}
+
+/** "Refresh now": the daily check at once, with fresh GitHub and npm data, then parts for Voyage. The Knowledge page sets maxDuration for it. */
+export async function refreshKnowledgeAction(_previous: ActionState, _formData: FormData): Promise<ActionState> {
+  const auth = await authorizeAction("manageChatbotTraining");
+  if (!auth.ok) return fail(auth.error);
+
+  await invalidate({ tags: [TAGS.githubFeed, TAGS.npmPackages], paths: [] });
+  const { changed, error } = await knowledgeRebuildJob();
+  // Each kind is its own transaction inside the job, so this row can only follow them.
+  if (changed > 0) {
+    try {
+      await audit({ action: "chatbot.knowledge.refreshed", actor: auth.user, entityType: "KnowledgePart", after: { changed } });
+    } catch (cause) {
+      log.error("knowledge refresh audit failed", { error: cause instanceof Error ? cause.name : "unknown" });
+    }
+  }
+  revalidatePath("/admin/chatbot/knowledge");
+  if (error) return fail(`${error}. The rest is up to date.`);
+  return done(changed === 0 ? "The Knowledge was already up to date." : `${items(changed)} updated.`);
 }

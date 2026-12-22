@@ -3,10 +3,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { TrainingControl } from "@/components/admin/chatbot/TrainingControl";
+import VoyagePreparation from "@/components/admin/chatbot/VoyagePreparation";
+import ActionForm, { SubmitButton } from "@/components/admin/ui/ActionForm";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { badgeClass, badgeWarningClass, buttonVariants, fieldCompactClass, linkClass } from "@/components/admin/ui/styles";
+import { refreshKnowledgeAction } from "@/lib/actions/training-sources";
 import { formatDateTime } from "@/lib/admin/format";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { KNOWLEDGE_PAGE_SIZE, KNOWLEDGE_PATH, knowledgeFilter, knowledgeHref, originalOf, parseKnowledgeListParams } from "@/lib/chatbot/knowledge/list-params";
@@ -18,6 +21,9 @@ import { KNOWLEDGE_KINDS, type KnowledgePartRow } from "@/lib/data/knowledge";
 import KnowledgeSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "Chatbot Knowledge", robots: "noindex, nofollow, nocache" };
+
+// "Refresh now" reads GitHub and npm and prepares parts for Voyage inside this route's limit.
+export const maxDuration = 60;
 
 const PREVIEW_LENGTH = 240;
 
@@ -52,7 +58,16 @@ async function KnowledgePageContent({ searchParams }: PageProps) {
       <PageHeader
         title="Knowledge"
         description="Everything the chatbot can use to answer a visitor, part by part. Edits to an original carry over. Add an item from its own list: Works, feedback, posts, repositories and the others."
+        actions={
+          <ActionForm action={refreshKnowledgeAction} showMessage={false}>
+            <SubmitButton variant="secondary" pendingLabel="Refreshing…">
+              Refresh now
+            </SubmitButton>
+          </ActionForm>
+        }
       />
+
+      <VoyagePreparation />
 
       <form key={knowledgeHref(params)} method="get" className="flex flex-wrap items-end gap-3" aria-label="Filter the Knowledge">
         <label className="space-y-1 text-sm">
@@ -91,7 +106,7 @@ async function KnowledgePageContent({ searchParams }: PageProps) {
       {rows.length === 0 ? (
         <EmptyState
           title={filtered || total > 0 ? "Nothing here" : "The Knowledge is empty"}
-          description={total > 0 ? "This page is past the end of the list." : filtered ? "Nothing matches these filters." : "It fills by itself on the next daily check."}
+          description={total > 0 ? "This page is past the end of the list." : filtered ? "Nothing matches these filters." : "It fills by itself on the next daily check, or now with Refresh now."}
           action={
             total > 0 ? (
               <Link href={knowledgeHref({ ...params, page: 1 })} className={buttonVariants.secondary}>

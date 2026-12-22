@@ -70,3 +70,11 @@ test("setIncluded writes any number of choices in two statements", async () => {
     { method: "createMany", args: { data: ["a", "b"].map((refId) => ({ kind: "feedback", refId, included: true, createdById: "u" })), skipDuplicates: true } },
   ]);
 });
+
+test("only usable parts with a vector of this model and this text count as ready", async () => {
+  const { sql, client } = recorder();
+  await knowledgeRepo(client).embeddedCount("m");
+  assert.ok(sql[0].text.includes(`"embeddedHash" = "hash" AND "embeddingModel" =`));
+  assert.ok(sql[0].text.includes(`"blockedReason" IS NULL`));
+  assert.ok(sql[0].values.includes("m"));
+});
