@@ -38,6 +38,7 @@
     "./draft": "./src/draft.ts",
     "./concurrency": "./src/concurrency.ts",
     "./checks": "./src/checks.ts",
+    "./sources": "./src/sources.ts",
     "./package.json": "./package.json"
   },
   "types": "./src/index.ts",
@@ -137,6 +138,10 @@
       "./checks": {
         "types": "./dist/checks.d.ts",
         "import": "./dist/checks.js"
+      },
+      "./sources": {
+        "types": "./dist/sources.d.ts",
+        "import": "./dist/sources.js"
       },
       "./package.json": "./package.json"
     }
