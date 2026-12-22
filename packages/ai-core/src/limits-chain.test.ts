@@ -12,7 +12,7 @@ const candidates: ChainCandidate[] = [
   { id: "anthropic", paid: true, missing: [], name: "anthropic", model: "claude-opus-5-6" },
   { id: "groq", paid: false, missing: [], name: "groq", model: "q-model" },
 ];
-const row = (over: Partial<UsageRow>): UsageRow => ({ day: "2026-12-22", providerId: "gemini", model: "g-model", requests: 0, inputTokens: 0, outputTokens: 0, ...over });
+const row = (over: Partial<UsageRow>): UsageRow => ({ day: "2026-12-22", providerId: "gemini", model: "g-model", requests: 0, inputTokens: 0, outputTokens: 0, costMicros: 0, unpriced: 0, ...over });
 const rows = (...list: UsageRow[]): UsageInput => ({ kind: "rows", now: NOW, rows: list });
 
 test("a provider at its daily request limit is skipped with limit_reached and a sentence naming the limit and reset", () => {
@@ -48,10 +48,10 @@ test("usage unreadable: a paid provider with a limit is skipped; a free one with
   });
 });
 
-test("an unknown price makes a cost limit unknown: a paid provider is skipped, a free one continues", () => {
-  // The "mystery" model has no price, so the provider's cost cannot be computed.
+test("an unpriced attempt makes a cost limit unknown: a paid provider is skipped, a free one continues", () => {
+  // The recorder stored these attempts as unpriced (no known price when they ran), so their cost is unknown.
   const config = { limits: { providers: { anthropic: { daily: { cost: 5 } }, gemini: { daily: { cost: 5 } } } } };
-  const usage = rows(row({ providerId: "anthropic", model: "mystery", inputTokens: 3 }), row({ providerId: "gemini", model: "mystery", inputTokens: 3 }));
+  const usage = rows(row({ providerId: "anthropic", model: "mystery", inputTokens: 3, unpriced: 1 }), row({ providerId: "gemini", model: "mystery", inputTokens: 3, unpriced: 1 }));
   const { entries, skipped } = resolveChain({ candidates, config, paidAllowed: true, usage });
   assert.equal(skipped.find((s) => s.provider === "anthropic")?.reason, "limit_reached");
   assert.equal(entries.some((e) => e.group === "gemini"), true);

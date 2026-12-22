@@ -18,6 +18,7 @@ export default defineConfig({
     "src/log.ts",
     "src/limits.ts",
     "src/strict-limits.ts",
+    "src/chain.ts",
     "src/catalog.ts",
     "src/catalog-merge.ts",
     "src/credentials.ts",

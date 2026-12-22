@@ -76,6 +76,8 @@ export interface AiProvider {
   readonly priority?: number;
   /** Comes from a saved configuration (lib/config): hedging never starts a paid entry while a free one runs. */
   readonly savedChain?: boolean;
+  /** Costs money. Read with savedChain only: a saved chain's paid entry waits while a free one is still running. */
+  readonly paid?: boolean;
   generate(prompt: ModelPrompt, options?: AiGenerateOptions): Promise<AiOutcome>;
 }
 
@@ -319,7 +321,7 @@ export function createAiService(deps: AiServiceDeps) {
       if (index >= ordered.length) return false;
       const provider = ordered[index];
       // A saved chain's paid entry waits for the free ones still running, so a hedge never spends money a free answer may cover.
-      if (hedge && provider.savedChain && provider.lastResort && [...runningProviders].some((p) => !p.lastResort)) return false;
+      if (hedge && provider.savedChain && provider.paid && [...runningProviders].some((p) => !p.paid)) return false;
       const remaining = deps.deadlineMs === undefined ? timeoutMs : deps.deadlineMs - (now() - startedAll);
       if (remaining <= 250) return false;
       next = index + 1;

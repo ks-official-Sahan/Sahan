@@ -15,7 +15,7 @@ import { builtInModels } from "@sahan-sac/ai-core/catalog";
 import { mergeModels } from "@sahan-sac/ai-core/catalog-merge";
 import { paidAllowed } from "@sahan-sac/ai-core/models";
 import { getEnv } from "@/lib/env";
-import { changedPrices, priceOf } from "@sahan-sac/ai-core/config";
+import { changedPrices } from "@sahan-sac/ai-core/config";
 import { costAvailable } from "@/lib/ai/admin/limits";
 import { effectiveStrict, strictWindows } from "@sahan-sac/ai-core/strict-limits";
 import { strictUsage } from "@/lib/ai/strict/usage";
@@ -86,13 +86,12 @@ async function ProviderModelsContent({ params }: PageProps) {
   const paidNow = paidFor(config, id, envPaid) ? "allowed" : "not allowed";
   const stepUpProps = stepUp ? { factors: stepUp.factors, secondsLeft: stepUp.secondsLeft } : { factors: { totp: false, passkey: false }, secondsLeft: 0 };
   const usage = await usageForLimits(readable ? config : null, { read: (from, to) => repos.aiActivity.usageBetween(from, to), now: new Date() });
-  const priceOfModel = priceOf(config, id, envPaid);
   const providerLimits = config.limits?.providers?.[id] ?? {};
   const modelRows: ModelLimitRow[] = models.map((model) => ({
     id: model.id,
     label: model.label,
     limits: config.limits?.models?.[id]?.[model.id] ?? {},
-    used: usedBy(usage, { providerId: id, model: model.id }, priceOfModel),
+    used: usedBy(usage, { providerId: id, model: model.id }),
     costAvailable: costAvailable(config, id, model.id, envPaid),
     cap: providerLimits,
   }));
@@ -154,7 +153,7 @@ async function ProviderModelsContent({ params }: PageProps) {
             providerId={id}
             label={label}
             limits={providerLimits}
-            used={usedBy(usage, { providerId: id }, priceOfModel)}
+            used={usedBy(usage, { providerId: id })}
             costAvailable={costAvailable(config, id, null, envPaid)}
             version={version}
             canEdit={canEdit && readable}

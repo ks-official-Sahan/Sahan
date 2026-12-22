@@ -1,7 +1,7 @@
 import "server-only";
 
 import { realProviders } from "@sahan-sac/ai-core/providers";
-import type { ChainEntry, ChainSkip, SkipReason } from "@sahan-sac/ai-core/config";
+import type { ChainEntry, ChainSkip } from "@sahan-sac/ai-core/config";
 import type { TextPurpose } from "@sahan-sac/ai-core/models";
 
 import { getEnv, type AppEnv } from "@/lib/env";
@@ -38,14 +38,7 @@ export function purposeChains(env: AppEnv = getEnv()): PurposeChain[] {
   return AI_PURPOSES.map((purpose) => ({ purpose, ...firstTwo(realProviders(env, purpose)) }));
 }
 
-/** Words for each skip reason, shared by Overview and the Providers page. */
-export const SKIP_REASON_TEXT: Record<SkipReason, string> = {
-  off: "Switched off",
-  not_configured: "Not configured",
-  needs_paid_use: "Paid use is not allowed",
-  trains_on_prompts: "Waiting for a developer to allow prompt training",
-  limit_reached: "Usage limit reached",
-};
+export { SKIP_REASON_TEXT } from "./admin/chain-preview";
 
 export interface OverviewChain extends PurposeChain {
   entries: ChainEntry[];

@@ -66,7 +66,7 @@ export async function checkAiProviderAction(id: string, confirmed = false): Prom
     const adapterPaid = adapter!.paid(env, "chat");
     const usage = await limitUsage(config);
     const model = chainCandidates(env, "chat").find((each) => each.id === adapter!.id)?.model ?? null;
-    const stop = usage ? limitStop({ providerId: adapter!.id, model, paid: adapterPaid, config, usage, paidAllowed: paidAllowed(env) }) : null;
+    const stop = usage ? limitStop({ providerId: adapter!.id, model, paid: adapterPaid, config, usage }) : null;
     const gate = liveTestGate({ limited: stop !== null, on: providerOn(config, adapter!.id), paid: adapterPaid, paidAllowed: paidFor(config, adapter!.id, paidAllowed(env)), confirmed });
     if (!gate.ok) {
       if (gate.error === "costs_money") return { ok: false, reachable: false, needsConfirmation: true, message: costsMoney([adapter!.label]) };

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { builtInModels, ownValue, resolvePrice, type ModelPrice } from "./catalog";
 import { checkLimits, describeLimit, limitsSchema, UNKNOWN_LIMIT_TEXT, type UsageInput } from "./limits";
 import { CLAUDE_DEFAULTS, paidFor, trainingGate, type Verdict } from "./policy";
+import { mainChainSchema } from "./chain";
 import type { Effort, TextPurpose } from "./models";
 
 // The saved AI configuration and its resolution to an ordered chain. Pure: no
@@ -33,6 +34,8 @@ export const aiConfigSchema = z
     prices: z.record(z.string(), z.record(z.string(), modelPriceSchema)).optional(),
     // Usage limits per provider and per model (limits.ts, ticket #142).
     limits: limitsSchema.optional(),
+    // The saved Main chain, in order (chain.ts, ticket #140). Absent = the Default chain.
+    chains: z.object({ main: mainChainSchema.optional() }).loose().optional(),
   })
   .loose();
 
@@ -44,7 +47,7 @@ export function changedPrices(config: AiConfig, providerId: string): Record<stri
   return config.prices?.[providerId] ?? {};
 }
 
-export type SkipReason = "off" | "not_configured" | "needs_paid_use" | "trains_on_prompts" | "limit_reached";
+export type SkipReason = "off" | "not_configured" | "unknown_model" | "needs_paid_use" | "trains_on_prompts" | "limit_reached";
 
 /** One provider as the resolver sees it. `name`/`model` are null when it is not configured. */
 export interface ChainCandidate {
@@ -57,6 +60,10 @@ export interface ChainCandidate {
   training?: Verdict;
   /** Already answering from the environment alone, free or allowed by the environment's paid setting (adapters.ts). */
   answeringAtRelease?: boolean;
+  /** A saved Main chain entry: its effort (only when the model accepts it), whether its model is known, and that it keeps the saved order. */
+  effort?: Effort;
+  modelKnown?: boolean;
+  fromChain?: true;
 }
 
 export interface ChainEntry {
@@ -69,6 +76,8 @@ export interface ChainEntry {
   promoted?: true;
   /** Set when chat sends to a provider that already answered at release and has no developer decision yet. */
   warning?: "training_unreviewed";
+  /** Costs money for this model. Set on a saved Main chain only (chain.ts startingPaid reads it). */
+  paid?: boolean;
 }
 
 export interface ChainSkip {
@@ -101,7 +110,10 @@ export function resolveChain(input: { candidates: readonly ChainCandidate[]; con
   const free: ChainEntry[] = [];
   const paid: ChainEntry[] = [];
   const first: ChainEntry[] = [];
+  const saved: ChainEntry[] = [];
   const skipped: ChainSkip[] = [];
+  // A saved Main chain (candidates from candidatesFromChain) keeps its own order and models: no free-first, no Claude swap.
+  const ordered = input.candidates.some((candidate) => candidate.fromChain === true);
   for (const candidate of input.candidates) {
     const reason = skipReason(candidate, input);
     if (reason) {
@@ -109,30 +121,33 @@ export function resolveChain(input: { candidates: readonly ChainCandidate[]; con
       continue;
     }
     const entry: ChainEntry = { name: candidate.name!, group: candidate.id, model: candidate.model };
-    const granted = input.config.providers?.[candidate.id]?.paidUse === true && candidate.id === "anthropic";
+    if (candidate.effort) entry.effort = candidate.effort;
+    if (ordered) entry.paid = candidate.paid;
+    const granted = !ordered && input.config.providers?.[candidate.id]?.paidUse === true && candidate.id === "anthropic";
     if (granted && input.purpose) {
       Object.assign(entry, { model: CLAUDE_DEFAULTS[input.purpose].model, effort: CLAUDE_DEFAULTS[input.purpose].effort });
     }
     if (input.purpose === "chat" && chatTrainingGate(candidate, input.config) === "warning") entry.warning = "training_unreviewed";
     if (input.usage) {
-      const detail = limitStop({ providerId: candidate.id, model: entry.model, paid: candidate.paid, config: input.config, usage: input.usage, paidAllowed: input.paidAllowed });
+      const detail = limitStop({ providerId: candidate.id, model: entry.model, paid: candidate.paid, config: input.config, usage: input.usage });
       if (detail) {
         skipped.push({ provider: candidate.id, model: entry.model, reason: "limit_reached", detail });
         continue;
       }
     }
-    if (granted && input.purpose === "blog") first.push({ ...entry, promoted: true });
+    if (ordered) saved.push(entry);
+    else if (granted && input.purpose === "blog") first.push({ ...entry, promoted: true });
     else (candidate.paid ? paid : free).push(entry);
   }
-  return { entries: [...first, ...free, ...paid], skipped };
+  return { entries: ordered ? saved : [...first, ...free, ...paid], skipped };
 }
 
 /**
  * Why a usage limit stops this call, as a sentence, or null when it may go ahead. The one rule for the
  * chain, images and the live test. A limit that cannot be checked stops paid providers only.
  */
-export function limitStop(input: { providerId: string; model: string | null; paid: boolean; config: AiConfig; usage: UsageInput; paidAllowed: boolean }): string | null {
-  const check = checkLimits({ providerId: input.providerId, model: input.model, limits: input.config.limits, usage: input.usage, priceOf: priceOf(input.config, input.providerId, input.paidAllowed) });
+export function limitStop(input: { providerId: string; model: string | null; paid: boolean; config: AiConfig; usage: UsageInput }): string | null {
+  const check = checkLimits({ providerId: input.providerId, model: input.model, limits: input.config.limits, usage: input.usage });
   if (check.status === "reached") return describeLimit(check.hit);
   return check.status === "unknown" && input.paid ? UNKNOWN_LIMIT_TEXT : null;
 }
@@ -154,6 +169,7 @@ export function chatTrainingGate(candidate: ChainCandidate, config: AiConfig): "
 function skipReason(candidate: ChainCandidate, input: { config: AiConfig; paidAllowed: boolean; purpose?: TextPurpose }): SkipReason | null {
   if (!providerOn(input.config, candidate.id)) return "off";
   if (candidate.missing.length > 0) return "not_configured";
+  if (candidate.modelKnown === false) return "unknown_model";
   if (candidate.paid && !paidFor(input.config, candidate.id, input.paidAllowed)) return "needs_paid_use";
   if (input.purpose === "chat" && chatTrainingGate(candidate, input.config) === "blocked") return "trains_on_prompts";
   return null;

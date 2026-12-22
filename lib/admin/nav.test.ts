@@ -88,9 +88,9 @@ test("AI group: after Audience; a manager sees only Chatbot in it; an editor see
   assert.equal(navFor(DEFAULT_GRANTS.EDITOR).some((section) => section.id === "ai"), false);
 });
 
-test("AI group: Activity follows Overview, needs viewAi, and a manager does not see it", () => {
+test("AI group: Providers, Chains and Activity follow Overview, need viewAi, and a manager does not see it", () => {
   const ai = navFor(PERMISSIONS).find((section) => section.id === "ai");
-  assert.deepEqual(ai?.items.map((item) => item.href), ["/admin/ai", "/admin/ai/providers", "/admin/ai/activity", "/admin/ai/blog", "/admin/chatbot"]);
+  assert.deepEqual(ai?.items.map((item) => item.href), ["/admin/ai", "/admin/ai/providers", "/admin/ai/chains", "/admin/ai/activity", "/admin/ai/blog", "/admin/chatbot"]);
   assert.equal(navFor(DEFAULT_GRANTS.MANAGER).find((section) => section.id === "ai")?.items.some((item) => item.href === AI_ACTIVITY), false);
 });
 

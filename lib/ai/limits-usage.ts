@@ -1,4 +1,4 @@
-import { hasLimits, periodWindow, usedSoFar, type Metric, type Period, type PriceOf, type UsageInput, type UsageRow } from "@sahan-sac/ai-core/limits";
+import { hasLimits, periodWindow, usedSoFar, type Metric, type Period, type UsageInput, type UsageRow } from "@sahan-sac/ai-core/limits";
 import type { AiConfig } from "@sahan-sac/ai-core/config";
 
 import { log } from "@/lib/log";
@@ -34,11 +34,11 @@ const UNKNOWN_USED: UsedSoFar = {
 };
 
 /** Use so far for the rows of one provider (`model` omitted) or one model. Null when no limit set, so nothing was read. */
-export function usedBy(usage: UsageInput | null, scope: { providerId: string; model?: string }, priceOf: PriceOf): UsedSoFar | null {
+export function usedBy(usage: UsageInput | null, scope: { providerId: string; model?: string }): UsedSoFar | null {
   if (!usage) return null;
   if (usage.kind === "unreadable") return UNKNOWN_USED;
   const match = (row: UsageRow) => row.providerId === scope.providerId && (scope.model === undefined || row.model === scope.model);
-  const value = (period: Period, metric: Metric) => usedSoFar({ usage, match, period, metric, priceOf });
+  const value = (period: Period, metric: Metric) => usedSoFar({ usage, match, period, metric });
   return {
     daily: { requests: value("daily", "requests"), tokens: value("daily", "tokens"), cost: value("daily", "cost") },
     monthly: { requests: value("monthly", "requests"), tokens: value("monthly", "tokens"), cost: value("monthly", "cost") },
