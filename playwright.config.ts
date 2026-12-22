@@ -41,7 +41,7 @@ export default defineConfig({
   projects: [
     // Signs each role in once and saves the session for the specs that need it.
     { name: "setup", testMatch: /.*\.setup\.ts/, use: { ...devices["Desktop Chrome"] } },
-    { name: "chromium", dependencies: ["setup"], testIgnore: /(global-settings|content|auth-flows|ai-admin|ai-chains|ai-history|ai-strict-limits)\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
+    { name: "chromium", dependencies: ["setup"], testIgnore: /(global-settings|content|auth-flows|ai-admin|ai-chains|ai-history|ai-strict-limits|ai-writing)\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
     // Site-wide switches (maintenance, features, cache): alone, one worker, after
     // everything else, so no parallel test sees the site in maintenance. Page
     // content too: a /updates render already running when a publish revalidates
@@ -52,7 +52,7 @@ export default defineConfig({
     {
       name: "global",
       dependencies: ["chromium"],
-      testMatch: /(global-settings|content|auth-flows|ai-admin|ai-chains|ai-history|ai-strict-limits)\.spec\.ts/,
+      testMatch: /(global-settings|content|auth-flows|ai-admin|ai-chains|ai-history|ai-strict-limits|ai-writing)\.spec\.ts/,
       fullyParallel: false,
       workers: 1,
       use: { ...devices["Desktop Chrome"] },

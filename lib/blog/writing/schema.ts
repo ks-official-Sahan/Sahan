@@ -1,0 +1,50 @@
+import { z } from "zod";
+
+import { chainItemSchema } from "@sahan-sac/ai-core/chain";
+import { outlineEntriesSchema, WRITING_LENGTHS, WRITING_TONES } from "@sahan-sac/blog-kit/outline";
+import { MAX_INSTRUCTIONS_LENGTH, MAX_RESOURCES_LENGTH } from "@sahan-sac/blog-kit/prompts";
+import { slugify } from "@sahan-sac/blog-kit/slug";
+
+import { postInputSchema } from "@/lib/blog/schema";
+
+const idSchema = z.string().min(1).max(60);
+
+/** The assistant's fields. Post sources are not here: they are not accepted from the browser yet. */
+export const writingSettingsSchema = z.object({
+  brief: z.string().trim().min(1, "Say what the post should be about.").max(2000),
+  instructions: z.string().trim().max(MAX_INSTRUCTIONS_LENGTH).default(""),
+  reference: z.string().trim().max(MAX_RESOURCES_LENGTH).default(""),
+  tone: z.enum(WRITING_TONES),
+  length: z.enum(WRITING_LENGTHS),
+  // Rechecked by loadAiRuntime before it is used.
+  model: chainItemSchema.nullable().default(null),
+});
+
+export const startWritingSchema = z.object({
+  /** Null on the new-post page: the draft is saved first. */
+  postId: idSchema.nullable(),
+  settings: writingSettingsSchema,
+});
+
+export const saveWritingSchema = z.object({
+  sessionId: idSchema,
+  version: z.number().int().positive(),
+  settings: writingSettingsSchema,
+  sections: outlineEntriesSchema,
+});
+
+export const planOutlineSchema = z.object({ sessionId: idSchema, version: z.number().int().positive() });
+
+const TITLE_FROM_BRIEF_MAX = 80;
+
+/**
+ * The new-post form as a first draft: what was typed is kept, a body and a
+ * topic may be missing, and a missing title comes from the brief.
+ */
+export function firstDraft(raw: Record<string, unknown>, brief: string) {
+  const text = (key: string) => (typeof raw[key] === "string" ? (raw[key] as string).trim() : "");
+  const title = text("title") || brief.trim().split("\n")[0]!.slice(0, TITLE_FROM_BRIEF_MAX).trim();
+  return postInputSchema
+    .extend({ content: z.string().trim().max(200_000).default(""), topic: z.string().trim().max(50).default("") })
+    .safeParse({ ...raw, title, slug: slugify(text("slug") || title) || "post" });
+}
