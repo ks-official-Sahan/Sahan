@@ -1,0 +1,298 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+
+import { buttonVariants } from "@/components/admin/ui/styles";
+import Icon from "@/components/icons/Icon";
+import { saveWritingAction, startWritingAction, type WritingResult } from "@/lib/actions/blog-writing";
+import { toast } from "@/lib/admin/toast";
+import type { WritingView } from "@/lib/blog/writing/view";
+import { cn } from "@/lib/utils";
+import type { OutlineEntry } from "@sahan-sac/blog-kit/outline";
+
+import OutlineEditor, { type OutlineRow } from "./OutlineEditor";
+import SectionWriter from "./SectionWriter";
+
+type Settings = WritingView["settings"];
+
+/** Two versions of the Outline exist; the writer picks one and nothing is lost until then. */
+interface Conflict {
+  message: string;
+  mine: OutlineEntry[];
+  mineLabel: string;
+  latest: WritingView;
+  latestLabel: string;
+}
+
+const UNREACHABLE = "The server could not be reached. Your text is still here: try again.";
+
+const rowsOf = (entries: readonly OutlineEntry[]): OutlineRow[] => entries.map(({ id, heading, notes }, key) => ({ key, id, heading, notes }));
+const entriesOf = (rows: readonly OutlineEntry[]): OutlineEntry[] => rows.map(({ id, heading, notes }) => ({ ...(id ? { id } : {}), heading, notes }));
+const keyOf = (rows: readonly OutlineEntry[]) => JSON.stringify(rows.map(({ id, heading, notes }) => [id, heading.trim(), notes.trim()]));
+const settingsKey = ({ brief, instructions, reference, tone, length, model }: Settings) =>
+  JSON.stringify([brief.trim(), instructions.trim(), reference.trim(), tone, length, model && [model.provider, model.model, model.effort]]);
+
+// Writing a Medium or Long post in steps, below the assistant's fields: plan
+// or type the Outline, save it, then write its sections (SectionWriter).
+export default function WritingSteps({
+  postId,
+  initial,
+  settings,
+  active,
+  onSettings,
+  onDraftSaved,
+  onDirtyChange,
+}: {
+  /** Null on the new-post page: the first step saves the draft and opens its edit page. */
+  postId: string | null;
+  initial: WritingView | null;
+  settings: Settings;
+  /** False while Short is chosen: hidden, but unsaved sections stay. */
+  active: boolean;
+  /** Puts another person's saved fields into the assistant. */
+  onSettings: (settings: Settings) => void;
+  /** The new-post form is now a saved draft. */
+  onDraftSaved: () => void;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
+  const router = useRouter();
+  const root = useRef<HTMLDivElement>(null);
+  const planning = useRef<AbortController | null>(null);
+  const [writing, setWriting] = useState(initial);
+  const [rows, setRows] = useState<OutlineRow[]>(() => rowsOf(initial?.sections ?? []));
+  const [busy, setBusy] = useState<"start" | "save" | "plan" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
+  const [conflict, setConflict] = useState<Conflict | null>(null);
+
+  const outlineDirty = writing !== null && keyOf(rows) !== keyOf(writing.sections);
+  const dirty = outlineDirty || (active && writing !== null && settingsKey(settings) !== settingsKey(writing.settings));
+  const canStart = Boolean(settings.brief.trim());
+
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
+  useEffect(() => {
+    const running = planning;
+    return () => running.current?.abort();
+  }, []);
+
+  function adopt(next: WritingView) {
+    setWriting(next);
+    // Rows line up with what was sent, so keeping the keys keeps the focus.
+    setRows((current) => next.sections.map(({ id, heading, notes }, i) => ({ key: current.length === next.sections.length ? current[i]!.key : i, id, heading, notes })));
+    setConflict(null);
+  }
+
+  function refused(result: Extract<WritingResult, { ok: false }>, mine: OutlineEntry[]) {
+    if (result.latest && !writing) {
+      // Nothing was typed into an Outline here yet, so there is nothing to choose between.
+      adopt(result.latest);
+      setError(result.error);
+    } else if (result.latest) {
+      setConflict({ message: result.error, mine, mineLabel: "Keep my version", latest: result.latest, latestLabel: "Load their version" });
+    } else setError(result.error);
+  }
+
+  async function start(): Promise<Extract<WritingResult, { ok: true }> | null> {
+    const form = postId ? null : (root.current?.closest("form") ?? null);
+    const result = await startWritingAction({ postId, settings }, form && new FormData(form));
+    if (!result.ok) {
+      refused(result, []);
+      return null;
+    }
+    if (!postId) onDraftSaved();
+    return result;
+  }
+
+  async function save(sections: OutlineEntry[], base: WritingView): Promise<WritingView | null> {
+    const result = await saveWritingAction({ sessionId: base.id, version: base.version, settings, sections });
+    if (result.ok) return result.writing;
+    refused(result, sections);
+    return null;
+  }
+
+  /** Runs one step at a time, and always leaves the buttons usable again. */
+  async function run(step: NonNullable<typeof busy>, work: () => Promise<void>) {
+    if (busy) return;
+    setBusy(step);
+    setError(null);
+    setNotice("");
+    try {
+      await work();
+    } catch {
+      setError(UNREACHABLE);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const saveOutline = (sections: OutlineEntry[], base: WritingView) =>
+    run("save", async () => {
+      const next = await save(sections, base);
+      if (!next) return;
+      adopt(next);
+      setNotice("Outline saved.");
+    });
+
+  const startByHand = () =>
+    run("start", async () => {
+      const started = await start();
+      if (!started) return;
+      if (postId) adopt(started.writing);
+      else router.push(`/admin/blog/${started.postId}`);
+    });
+
+  function plan() {
+    const written = writing?.sections.filter((section) => section.state === "done").length ?? 0;
+    const lost = written ? ` ${written} written ${written === 1 ? "section" : "sections"} will be deleted.` : "";
+    if (rows.length > 0 && !window.confirm(`Replace this Outline with a new one?${lost}`)) return;
+    void run("plan", async () => {
+      let base = writing;
+      let openPost: string | null = null;
+      if (!base) {
+        const started = await start();
+        if (!started) return;
+        base = started.writing;
+        if (postId) adopt(base);
+        else openPost = started.postId;
+      } else if (settingsKey(settings) !== settingsKey(base.settings)) {
+        // The plan is made from the saved fields. Unsaved rows stay on the page until the new Outline is here.
+        base = await save(entriesOf(base.sections), base);
+        if (!base) return;
+        setWriting(base);
+      }
+      const controller = new AbortController();
+      planning.current = controller;
+      const problem = await requestPlan(base, controller.signal);
+      planning.current = null;
+      if (openPost) {
+        // The draft exists now, whatever became of the plan: continue on its page.
+        if (problem) toast.error(problem);
+        router.push(`/admin/blog/${openPost}`);
+      } else if (problem) setError(problem);
+    });
+  }
+
+  /** Null when the plan arrived or a choice is on screen; else what went wrong. */
+  async function requestPlan(base: WritingView, signal: AbortSignal): Promise<string | null> {
+    try {
+      const response = await fetch("/api/admin/ai/writing/outline", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId: base.id, version: base.version }),
+        signal,
+      });
+      const body = (await response.json().catch(() => null)) as
+        | { ok: true; writing: WritingView }
+        | { ok: false; error?: string; latest?: WritingView; proposal?: OutlineEntry[] }
+        | null;
+      if (body?.ok) {
+        adopt(body.writing);
+        setNotice(`Outline ready: ${body.writing.sections.length} sections.`);
+        return null;
+      }
+      const message = body?.error ?? "The Outline could not be planned. Try again.";
+      if (!body?.latest) return message;
+      setConflict(
+        body.proposal
+          ? { message, mine: body.proposal, mineLabel: "Use the new Outline", latest: body.latest, latestLabel: "Keep the changed Outline" }
+          : { message, mine: entriesOf(rows), mineLabel: "Keep my version", latest: body.latest, latestLabel: "Load their version" }
+      );
+      return null;
+    } catch {
+      return signal.aborted ? "Planning was cancelled." : UNREACHABLE;
+    }
+  }
+
+  const planLabel = busy === "plan" ? "Planning…" : rows.length > 0 ? "Plan it again" : "Plan the Outline";
+
+  return (
+    <div ref={root} hidden={!active} className="mt-4 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">
+          {postId ? "First an Outline, then one section at a time." : "First an Outline. This saves the post as a draft and opens it."}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {busy === "plan" ? (
+            <button type="button" onClick={() => planning.current?.abort()} className={buttonVariants.secondary}>
+              Cancel
+            </button>
+          ) : null}
+          {writing ? null : (
+            <button type="button" onClick={() => void startByHand()} disabled={busy !== null || !canStart} className={buttonVariants.secondary}>
+              {busy === "start" ? "Opening…" : "Write the Outline yourself"}
+            </button>
+          )}
+          <button type="button" onClick={plan} disabled={busy !== null || !canStart || conflict !== null} className={cn(buttonVariants.secondary, "gap-2")}>
+            {busy === "plan" ? (
+              <Icon lucideIconName="Loader2" className="size-[15px] animate-spin motion-reduce:animate-none" />
+            ) : (
+              <Icon name="sparkles" className="size-[15px]" />
+            )}
+            {planLabel}
+          </button>
+        </div>
+      </div>
+
+      {conflict ? (
+        <div role="alertdialog" aria-label="Two versions of the Outline" className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
+          <p>{conflict.message} Choose which one to use.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy !== null}
+              className={buttonVariants.small}
+              onClick={() => {
+                const { mine, latest } = conflict;
+                setWriting(latest);
+                setRows(rowsOf(mine));
+                void saveOutline(mine, latest);
+              }}
+            >
+              {conflict.mineLabel}
+            </button>
+            <button
+              type="button"
+              disabled={busy !== null}
+              className={buttonVariants.small}
+              onClick={() => {
+                adopt(conflict.latest);
+                onSettings(conflict.latest.settings);
+              }}
+            >
+              {conflict.latestLabel}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {writing ? (
+        <section aria-label="Outline" className="space-y-3 border-t border-border pt-4">
+          <h3 className="text-sm font-semibold">Outline</h3>
+          <OutlineEditor rows={rows} saved={writing.sections} disabled={busy !== null || conflict !== null} onChange={setRows} />
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void saveOutline(entriesOf(rows), writing)}
+              disabled={busy !== null || conflict !== null || !dirty}
+              className={buttonVariants.secondary}
+            >
+              {busy === "save" ? "Saving…" : "Save Outline"}
+            </button>
+            {dirty ? <span className="text-xs text-muted-foreground">Unsaved changes in the Outline or the fields above.</span> : null}
+          </div>
+          {writing.sections.length > 0 ? <SectionWriter writing={writing} disabled={busy !== null || dirty || conflict !== null} onWriting={adopt} /> : null}
+        </section>
+      ) : null}
+
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+      <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
+        {notice}
+      </p>
+    </div>
+  );
+}
