@@ -32,5 +32,5 @@ export const readCredentialedEnv = cache(async (): Promise<CredentialedEnv> => {
   const env = getEnv();
   const rows = await readCredentialRows();
   if (!rows) return { env, savedOrigins: new Set(), unreadable: [], refused: [], keyProblem: null };
-  return applySavedCredentials(env, { secret: env.AI_CREDENTIALS_KEY, rows, addressCheck });
+  return applySavedCredentials(env, { secret: env.AI_CREDENTIALS_KEY, previousSecret: env.AI_CREDENTIALS_KEY_PREVIOUS, rows, addressCheck });
 });

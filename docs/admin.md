@@ -379,6 +379,50 @@ with access leaves:
 6. If the leak was `CRON_SECRET`, also check `/admin/audit` for any cron job
    run you didn't expect around the leak window.
 
+## Rotate the AI credentials key
+
+`AI_CREDENTIALS_KEY` seals the provider keys saved on Providers. Unlike
+`INTERNAL_SIGNING_SECRET`, it is not rotated lightly: once a value is changed,
+every saved credential sealed with the old one needs it back. Environment keys
+(set in Vercel, not saved on the site) are never affected.
+
+What the page shows: a saved credential that cannot be opened falls back to the
+environment's key and shows an error on Providers and on Overview. A super admin
+sees the error and the provider's name only; no key ids, hints or lengths.
+
+The steps, in this order:
+
+1. **Before anything changes**, keep a copy of the current value in a password
+   manager. Losing both values makes saved credentials unreadable; they must then
+   be entered again.
+2. **Set the previous key.** In Vercel, set `AI_CREDENTIALS_KEY_PREVIOUS` to the
+   current `AI_CREDENTIALS_KEY` value, and set `AI_CREDENTIALS_KEY` to the new value
+   (32 characters or more, as above). Do this for **every environment that shares
+   the production database**, including Preview deployments: a deployment that
+   holds only the new key cannot open the rows that are not yet resealed, and a
+   deployment that holds only the old key cannot open the rows that are.
+3. **Redeploy every one of them.** Changing an environment variable does not
+   change a running deployment; each needs a new deployment (or a restart of a
+   local server) before it reads the value.
+4. **Re-encrypt.** Sign in as a developer, unlock with an authenticator app or a
+   passkey, open Providers, and choose *Re-encrypt saved credentials*. Every
+   saved credential is resealed with the new key in one transaction, and one
+   audit row records which providers changed. Running it again is harmless. A
+   credential saved at the same moment is left as it is; run Re-encrypt again.
+5. **Check the page.** Providers should say that the previous key can be removed,
+   and nothing should be listed as unreadable. Overview should show no
+   "Saved credentials that cannot be opened" error. A credential listed there
+   opens with neither key: enter it again on Providers.
+6. **Remove the previous key.** Delete `AI_CREDENTIALS_KEY_PREVIOUS` in Vercel
+   for every environment that had it, and redeploy each one.
+
+Do not remove the previous key before step 5 is clean. Re-encrypt refuses to run
+without the current key, and a single deployment without the previous key turns
+every row it has not resealed into an error for that deployment.
+
+If the old value is lost before step 4, the saved credentials cannot be resealed:
+enter them again on Providers, then continue from step 6.
+
 ## Vercel environment setup
 
 Set every `.env.example` variable marked `(admin)` in the Vercel project's

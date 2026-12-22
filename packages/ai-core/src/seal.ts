@@ -57,8 +57,37 @@ export function sealSecretSet(secret: string, providerId: string, values: Record
 
 /** Opens a stored set. Throws when any field does not open (wrong key, wrong provider or field, altered text). */
 export function openSecretSet(secret: string, providerId: string, stored: string): Record<string, string> {
+  return openSecretSetWithKeys([secret], providerId, stored);
+}
+
+/** The usable keys, current first: AI_CREDENTIALS_KEY and, if valid and different, AI_CREDENTIALS_KEY_PREVIOUS. */
+export function credentialKeys(current: string | undefined, previous: string | undefined): string[] {
+  const keys = [current, previous].filter((key): key is string => credentialKeyProblem(key) === null);
+  return keys.filter((key, index) => keys.indexOf(key) === index);
+}
+
+/** Why the previous key cannot be used, or null when it is unset or valid. Unset is not a problem. */
+export function previousKeyProblem(previous: string | undefined): CredentialKeyProblem | null {
+  return previous?.trim() ? credentialKeyProblem(previous) : null;
+}
+
+/** The key id each field of a stored set was sealed with, read from the text alone: no key is needed. */
+export function sealedKeyIds(stored: string): string[] {
+  return Object.values(JSON.parse(stored) as Record<string, string>).map((sealed) => sealed.split(".")[1] ?? "");
+}
+
+/**
+ * Opens a stored set with whichever key each field names in its id. Throws when a field's key is not in the list.
+ * The key is picked by id, never by trying every key.
+ */
+export function openSecretSetWithKeys(secrets: readonly string[], providerId: string, stored: string): Record<string, string> {
+  const byId = new Map(secrets.map((secret) => [credentialKeyId(secret), secret]));
   const parsed = JSON.parse(stored) as Record<string, string>;
   const values: Record<string, string> = {};
-  for (const [field, sealed] of Object.entries(parsed)) values[field] = openValue(secret, providerId, field, sealed);
+  for (const [field, sealed] of Object.entries(parsed)) {
+    const secret = byId.get(sealed.split(".")[1] ?? "");
+    if (!secret) throw new Error("credential not readable with the keys given");
+    values[field] = openValue(secret, providerId, field, sealed);
+  }
   return values;
 }

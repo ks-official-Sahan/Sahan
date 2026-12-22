@@ -8,6 +8,8 @@ import { cardClass } from "@/components/admin/ui/styles";
 import IntegrationHealthPanel from "@/components/admin/settings/IntegrationHealthPanel";
 import { getAiHealth } from "@/lib/admin/integrations";
 import { overviewChains, SKIP_REASON_TEXT, type ChainStep, type OverviewChain, type PurposeChain } from "@/lib/ai/chain-overview";
+import { providerLabel } from "@/lib/ai/credentials/deps";
+import { readCredentialedEnv } from "@/lib/ai/credentials/server";
 import { loadAiRuntime } from "@/lib/ai/runtime";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { stepUpPanelState } from "@/lib/auth/step-up";
@@ -66,12 +68,27 @@ async function AiOverviewContent() {
   const health = getAiHealth().map((status) => ({ ...status, check: canCheck ? status.check : undefined }));
   // Names only: switch variables that a saved switch has replaced.
   const retired = retiredSwitchVariables(process.env, (await loadAiRuntime("chat")).switches);
+  // Saved credentials that cannot be opened (ticket #137): names and the reason only, never key ids, hints or lengths.
+  const credentialed = await readCredentialedEnv();
+  const unreadable = credentialed.unreadable.map((id) => providerLabel(id) ?? id);
+  const keyReason = credentialed.keyProblem === "missing" ? "AI_CREDENTIALS_KEY is not set" : credentialed.keyProblem === "short" ? "AI_CREDENTIALS_KEY is shorter than 32 characters" : null;
 
   return (
     <div className="space-y-8">
       <PageHeader title="AI overview" description="Which provider answers each purpose now, and which one is tried next if it fails. Set by environment variables for now." />
 
       {stepUp ? <StepUpPanel secondsLeft={stepUp.secondsLeft} factors={stepUp.factors} /> : null}
+
+      {unreadable.length > 0 ? (
+        <section aria-labelledby="ai-unreadable-title" className={`${cardClass} space-y-3`}>
+          <h2 id="ai-unreadable-title" className="text-base font-semibold">
+            Saved credentials that cannot be opened
+          </h2>
+          <p role="alert" className="text-sm text-destructive">
+            {unreadable.join(", ")}: the saved credential cannot be opened{keyReason ? ` because ${keyReason}` : " with the current key"}. The environment&apos;s key is used if there is one. Review them on Providers.
+          </p>
+        </section>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-6 s768:grid-cols-2">
         {chains.map((chain) => {

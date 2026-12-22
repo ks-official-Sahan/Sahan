@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { credentialKeyProblem, credentialKeyId, openSecretSet, sealSecretSet } from "./seal";
+import { credentialKeyProblem, credentialKeyId, credentialKeys, openSecretSet, openSecretSetWithKeys, previousKeyProblem, sealSecretSet, sealedKeyIds } from "./seal";
 
 const KEY = "k".repeat(40);
 const OTHER = "z".repeat(40);
@@ -58,4 +58,25 @@ test("a wrong key is refused and the key id names the key that sealed it", () =>
 
 test("sealing with a short key throws", () => {
   assert.throws(() => sealSecretSet("short", "anthropic", { ANTHROPIC_API_KEY: "x" }));
+});
+
+test("a set sealed with the previous key opens while that key is listed, and names its key id", () => {
+  const OLD = "o".repeat(40);
+  const sealed = sealSecretSet(OLD, "anthropic", { ANTHROPIC_API_KEY: "sk-fake-OLD11112222" });
+  assert.throws(() => openSecretSetWithKeys([KEY], "anthropic", sealed));
+  assert.deepEqual(openSecretSetWithKeys([KEY, OLD], "anthropic", sealed), { ANTHROPIC_API_KEY: "sk-fake-OLD11112222" });
+  assert.deepEqual(sealedKeyIds(sealed), [credentialKeyId(OLD)]);
+});
+
+test("credentialKeys lists the current key and a valid previous one, once each", () => {
+  assert.deepEqual(credentialKeys(KEY, undefined), [KEY]);
+  assert.deepEqual(credentialKeys(KEY, "short"), [KEY]);
+  assert.deepEqual(credentialKeys(KEY, KEY), [KEY]);
+  assert.deepEqual(credentialKeys(KEY, OTHER), [KEY, OTHER]);
+});
+
+test("a previous key that is too short is reported", () => {
+  assert.equal(previousKeyProblem(undefined), null);
+  assert.equal(previousKeyProblem("x".repeat(31)), "short");
+  assert.equal(previousKeyProblem(OTHER), null);
 });

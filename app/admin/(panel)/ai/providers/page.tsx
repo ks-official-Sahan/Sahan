@@ -1,6 +1,7 @@
 import { Metadata } from "next";
 import { Suspense } from "react";
 
+import KeyRotation from "@/components/admin/ai/KeyRotation";
 import ProviderSwitches, { type ProviderRow } from "@/components/admin/ai/ProviderSwitches";
 import StepUpPanel from "@/components/admin/ai/StepUpPanel";
 import FreshState from "@/components/admin/ui/FreshState";
@@ -8,10 +9,11 @@ import PageHeader from "@/components/admin/ui/PageHeader";
 import { BUILTIN_ADAPTERS } from "@sahan-sac/ai-core/adapters";
 import { providerOn, type AiConfig } from "@sahan-sac/ai-core/config";
 import { credentialFieldsOf } from "@sahan-sac/ai-core/credentials";
-import { credentialKeyProblem } from "@sahan-sac/ai-core/seal";
 import type { AiEnv } from "@sahan-sac/ai-core/env";
 import { SKIP_REASON_TEXT, overviewChains, type OverviewChain } from "@/lib/ai/chain-overview";
+import { keyStatusOf } from "@/lib/ai/admin/reencrypt";
 import { credentialView, storedFieldNames } from "@/lib/ai/credentials/core";
+import { providerLabel } from "@/lib/ai/credentials/deps";
 import { readCredentialRows, readCredentialedEnv } from "@/lib/ai/credentials/server";
 import { lastKnownConfig, readSavedConfig } from "@/lib/ai/runtime";
 import { getEnv } from "@/lib/env";
@@ -89,7 +91,8 @@ async function AiProvidersContent() {
   const version = saved.kind === "saved" ? saved.saved.version : 0;
   const shown = saved.kind === "saved" ? saved.saved.config : ((!readable && lastKnownConfig()?.config) || {});
   const runtimeEnv = credentialed.env;
-  const keyProblem = credentialKeyProblem(env.AI_CREDENTIALS_KEY);
+  const keyStatus = keyStatusOf(rows, env.AI_CREDENTIALS_KEY, env.AI_CREDENTIALS_KEY_PREVIOUS);
+  const keyProblem = keyStatus.keyProblem;
   const storedById = new Map((rows ?? []).map((row) => [row.providerId, { fields: storedFieldNames(row), hints: row.hints, updatedAt: row.updatedAt }]));
   const stepUpProps = stepUp ? { factors: stepUp.factors, secondsLeft: stepUp.secondsLeft } : { factors: { totp: false, passkey: false }, secondsLeft: 0 };
 
@@ -105,7 +108,7 @@ async function AiProvidersContent() {
         canReveal,
         environmentConfigured,
         keyProblem,
-        unreadable: credentialed.unreadable.includes(row.id) || credentialed.refused.includes(row.id),
+        unreadable: credentialed.unreadable.includes(row.id) || credentialed.refused.includes(row.id) || keyStatus.unopenable.includes(row.id),
         stepUp: stepUpProps,
       },
     };
@@ -129,6 +132,24 @@ async function AiProvidersContent() {
         <p role="alert" className="text-sm text-destructive">
           {keyProblem === "missing" ? "Saving credentials is off: AI_CREDENTIALS_KEY is not set." : "Saving credentials is off: AI_CREDENTIALS_KEY is shorter than 32 characters."} Environment keys still work.
         </p>
+      ) : null}
+
+      {!keyProblem && (keyStatus.previousSet || keyStatus.unopenable.length > 0 || keyStatus.readFailed) ? (
+        <section aria-labelledby="key-rotation" className={`${cardClass} space-y-4`}>
+          <h2 id="key-rotation" className="text-base font-semibold">
+            Encryption key
+          </h2>
+          <KeyRotation
+            previousSet={keyStatus.previousSet}
+            previousProblem={keyStatus.previousProblem}
+            readFailed={keyStatus.readFailed}
+            removable={keyStatus.removable}
+            needsPrevious={keyStatus.needsPrevious.length}
+            unopenable={keyStatus.unopenable.map((id) => providerLabel(id) ?? id)}
+            canReencrypt={canReveal}
+            stepUp={stepUpProps}
+          />
+        </section>
       ) : null}
 
       <section aria-labelledby="providers-list" className={`${cardClass} space-y-4`}>
