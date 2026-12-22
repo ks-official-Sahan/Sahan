@@ -234,6 +234,50 @@ export function createPasskeys(deps: PasskeysDeps) {
     });
   }
 
+  /**
+   * Options for a step-up check: a signed-in user confirms with one of their
+   * passkeys, with user verification required. The challenge is a STEP_UP row.
+   */
+  async function stepUpOptions(userId: string, ceremony: CeremonyOptions = {}): Promise<{ challengeId: string; options: PublicKeyCredentialRequestOptionsJSON } | null> {
+    const passkeys = await adapter.listPasskeys(userId);
+    if (passkeys.length === 0) return null;
+    const options = await lib.generateAuthenticationOptions({
+      rpID: rpFor(ceremony),
+      userVerification: "required",
+      allowCredentials: passkeys.map((passkey) => ({ id: passkey.id, transports: passkey.transports as never })),
+    });
+    return { challengeId: await storeChallenge(userId, "STEP_UP", options.challenge), options };
+  }
+
+  /**
+   * Verifies a step-up passkey. The STEP_UP challenge is the ticket: it is taken
+   * once (counted), must belong to this user, and is consumed on success. A
+   * response without user verification is refused.
+   */
+  async function verifyStepUp(input: { userId: string; challengeId: string; response: AuthenticationResponseJSON }): Promise<{ ok: true } | { ok: false; reason: "invalid" | "expired" }> {
+    const expectedChallenge = await takeChallenge(input.userId, "STEP_UP", input.challengeId);
+    if (!expectedChallenge) return { ok: false, reason: "expired" };
+    const passkey = typeof input.response?.id === "string" ? await adapter.findPasskey(input.response.id) : null;
+    if (!passkey || passkey.userId !== input.userId) return { ok: false, reason: "invalid" };
+    let verification: Awaited<ReturnType<WebAuthnLib["verifyAuthenticationResponse"]>>;
+    try {
+      verification = await lib.verifyAuthenticationResponse({
+        response: input.response,
+        expectedChallenge,
+        expectedOrigin: origin,
+        expectedRPID,
+        credential: { id: passkey.id, publicKey: new Uint8Array(Buffer.from(passkey.publicKey, "base64url")), counter: passkey.counter, transports: passkey.transports as never },
+        requireUserVerification: true,
+      });
+    } catch {
+      return { ok: false, reason: "invalid" };
+    }
+    if (!verification.verified || !verification.authenticationInfo.userVerified) return { ok: false, reason: "invalid" };
+    if (!(await finishChallenge(input.challengeId, input.userId, "STEP_UP"))) return { ok: false, reason: "expired" };
+    await adapter.updatePasskeyUse(passkey.id, verification.authenticationInfo.newCounter, new Date());
+    return { ok: true };
+  }
+
   const passwordlessKey = (challenge: string) => `webauthn:passwordless:${challengeHash(challenge, "passwordless", authSecret)}`;
 
   /**
@@ -292,5 +336,5 @@ export function createPasskeys(deps: PasskeysDeps) {
     });
   }
 
-  return { registrationOptions, verifyRegistration, authenticationOptions, verifyAuthentication, passwordlessOptions, verifyPasswordless, removePasskey };
+  return { registrationOptions, verifyRegistration, authenticationOptions, verifyAuthentication, stepUpOptions, verifyStepUp, passwordlessOptions, verifyPasswordless, removePasskey };
 }

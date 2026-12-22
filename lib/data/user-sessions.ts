@@ -64,4 +64,16 @@ export interface UserSessionRepo {
   isOwnedBy(id: string, userId: string): Promise<boolean>;
   listIdsForUser(userId: string): Promise<string[]>;
   markMfaVerified(id: string): Promise<void>;
+  /** The step-up window's inputs for one session, read fresh (never cached). */
+  findStepUpState(id: string): Promise<StepUpSessionState | null>;
+  /** Sets when the MFA check passed (the window starts then), or null to end it. */
+  markStepUp(id: string, stepUpAt: Date | null): Promise<void>;
+}
+
+export interface StepUpSessionState {
+  userId: string;
+  stepUpAt: Date | null;
+  revokedAt: Date | null;
+  expiresAt: Date;
+  disabled: boolean;
 }

@@ -175,7 +175,7 @@ model UserSession {
   revokedAt    DateTime?
   revokedById  String?
   revokeReason String?
-  // End of the 30-minute window that unlocks sensitive AI actions; null when none (AI setup, #132).
+  // When the MFA check passed that unlocks sensitive AI actions for 30 minutes in this session; null when none (#134, lib/auth/step-up.ts).
   stepUpAt     DateTime?
 
   @@index([userId, revokedAt])

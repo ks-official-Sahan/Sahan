@@ -293,6 +293,9 @@ export const LIMITS = {
   "mfa:setup:user": { windowSeconds: 600, max: 10, failMode: "closed" },
   // Passwordless passkey sign-ins started from one address.
   "passkey-sign-in:ip": { windowSeconds: 600, max: 20, failMode: "closed" },
+  // Step-up checks (authenticator codes and passkeys) per user. Every new challenge
+  // would otherwise bring five more guesses.
+  "step-up:user": { windowSeconds: 600, max: 10, failMode: "closed" },
   "invite:actor": { windowSeconds: 3600, max: 20, failMode: "closed" },
   "reset:ip": { windowSeconds: 3600, max: 8, failMode: "closed" },
   "reset:email": { windowSeconds: 3600, max: 3, failMode: "closed" },

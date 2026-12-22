@@ -35,3 +35,19 @@ export function readStepUp(secret: string, userId: string, ticket: unknown): Ste
   const action = Buffer.from(encoded, "base64url").toString("utf8");
   return constantTimeEqual(signature, mac(secret, userId, challengeId, action)) ? { challengeId, action } : null;
 }
+
+/** A passed MFA check unlocks sensitive AI actions for this long, in that session. */
+export const STEP_UP_WINDOW_MS = 30 * 60_000;
+
+/** True while `stepUpAt` has passed and less than the window has elapsed. A future time is never valid. */
+export function stepUpOpen(stepUpAt: Date | null, now: Date): boolean {
+  if (!stepUpAt) return false;
+  const at = stepUpAt.getTime();
+  return at <= now.getTime() && now.getTime() < at + STEP_UP_WINDOW_MS;
+}
+
+/** Whole seconds left, rounded up so an open window never shows 0; 0 when closed. */
+export function stepUpSecondsLeft(stepUpAt: Date | null, now: Date): number {
+  if (!stepUpAt || !stepUpOpen(stepUpAt, now)) return 0;
+  return Math.ceil((stepUpAt.getTime() + STEP_UP_WINDOW_MS - now.getTime()) / 1000);
+}
