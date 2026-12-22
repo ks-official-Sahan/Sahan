@@ -57,6 +57,16 @@ export function aiStrictRepo(client: DbClient): AiStrictRepo {
       });
     },
 
+    async counters(providerId, windows) {
+      if (windows.length === 0) return [];
+      const rows = await (client as unknown as { aiStrictCounter: { findMany: (args: unknown) => Promise<Array<{ kind: string; windowStart: Date; requests: bigint; tokens: bigint }>> } })
+        .aiStrictCounter.findMany({
+          where: { providerId, OR: windows.map((w) => ({ kind: w.kind, windowStart: w.start })) },
+          select: { kind: true, windowStart: true, requests: true, tokens: true },
+        });
+      return rows.map((row) => ({ kind: row.kind, start: row.windowStart, requests: Number(row.requests), tokens: Number(row.tokens) }));
+    },
+
     async pruneFinished(now) {
       let count = 0;
       for (const kind of ["minute", "day", "month"] as const) {

@@ -16,6 +16,8 @@ export interface AiStrictRepo {
   reserve(providerId: string, windows: readonly StrictReserveWindow[], amount: { requests: number; tokens: number }, now: Date): Promise<boolean>;
   /** Corrects the same rows a reservation touched by the difference between reported and reserved tokens. */
   settle(providerId: string, windows: readonly Pick<StrictReserveWindow, "kind" | "start">[], deltaTokens: number, now: Date): Promise<void>;
+  /** The counters of the given windows (what the screen shows as used). Windows with no row yet read as zero. */
+  counters(providerId: string, windows: ReadonlyArray<{ kind: StrictReserveWindow["kind"]; start: Date }>): Promise<Array<{ kind: string; start: Date; requests: number; tokens: number }>>;
   /** Deletes minute, day and month rows that have finished. Totals are never pruned. Returns how many. */
   pruneFinished(now: Date): Promise<number>;
 }

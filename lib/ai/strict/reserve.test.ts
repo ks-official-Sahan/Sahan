@@ -21,6 +21,7 @@ function fakeRepo(granted = true) {
       settles.push({ providerId, delta: deltaTokens });
     },
     pruneFinished: async () => 0,
+    counters: async () => [],
   };
   return { repo, calls, settles };
 }

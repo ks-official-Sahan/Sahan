@@ -77,7 +77,6 @@ function withStrict(config: AiConfig, providerId: string, next: StrictLimits): A
   const strict = { ...(config.limits?.strict ?? {}) };
   if (Object.keys(next).length === 0) delete strict[providerId];
   else strict[providerId] = next;
-  const limits = { ...(config.limits ?? {}), strict };
-  if (Object.keys(strict).length === 0) delete limits.strict;
-  return { ...config, limits };
+  const { strict: _previous, ...rest } = config.limits ?? {};
+  return { ...config, limits: Object.keys(strict).length === 0 ? rest : { ...rest, strict } };
 }
