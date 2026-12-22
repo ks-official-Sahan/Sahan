@@ -1,11 +1,12 @@
 import "server-only";
 
 import { createOpenAI } from "@ai-sdk/openai";
+import Anthropic, { APIError } from "@anthropic-ai/sdk";
 import { generateText } from "ai";
 
 import type { ModelPrompt } from "./guard";
 import { consoleAiLogger, type AiLogger } from "./log";
-import { DEFAULT_TEXT_MODELS, thinkingConfigFor } from "./models";
+import { CLAUDE_HEADROOM, DEFAULT_TEXT_MODELS, claudeEffortFor, claudeRefusalFallback, thinkingConfigFor, type Effort } from "./models";
 import { getVertexAccessToken } from "./vertex";
 
 // Two patterns, kept apart on purpose:
@@ -20,12 +21,24 @@ import { getVertexAccessToken } from "./vertex";
 // registry and its env guards). The chain logic here is pure and unit tested
 // with fakes; real network calls only happen through the adapters.
 
+export interface AiUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
 export type AiOutcome =
-  | { ok: true; text: string }
+  | { ok: true; text: string; usage?: AiUsage; servedModel?: string }
   | { ok: false; errorClass: string; retryable: boolean; status?: number };
+
+/** `usage` and `servedModel` only when the provider reported them. */
+function reported(usage: AiUsage | undefined, servedModel: string | undefined): { usage?: AiUsage; servedModel?: string } {
+  return { ...(usage ? { usage } : {}), ...(servedModel ? { servedModel } : {}) };
+}
 
 export interface AiGenerateOptions {
   maxTokens?: number;
+  /** Thinking depth for this call; sent only to a model that accepts it (see CLAUDE_EFFORTS). */
+  effort?: Effort;
   /** Aborted when the attempt times out, so a slow provider stops consuming a socket. */
   signal?: AbortSignal;
   /**
@@ -47,6 +60,12 @@ function jsonConfig(jsonMode: JsonMode | undefined): Record<string, unknown> {
 
 export interface AiProvider {
   readonly name: string;
+  /** The adapter id this provider came from (the Provider a group cooldown applies to). */
+  readonly group?: string;
+  /** The model this provider calls, when it has one. */
+  readonly model?: string;
+  /** The effort this provider's calls use unless a call says otherwise. */
+  readonly effort?: Effort;
   /** Paid or otherwise costly: tried only after every other provider, whatever its speed or health. */
   readonly lastResort?: boolean;
   /**
@@ -55,8 +74,6 @@ export interface AiProvider {
    * behind the healthy ones.
    */
   readonly priority?: number;
-  /** The model this provider asks for, when the factory knows it (for admin screens). */
-  readonly model?: string;
   generate(prompt: ModelPrompt, options?: AiGenerateOptions): Promise<AiOutcome>;
 }
 
@@ -65,6 +82,12 @@ export interface AiAttempt {
   ok: boolean;
   errorClass?: string;
   ms: number;
+  /** The model that was asked. */
+  model?: string;
+  /** The model that answered, as the provider names it; may differ (a dated name, a refusal fallback). */
+  servedModel?: string;
+  effort?: Effort;
+  usage?: AiUsage;
 }
 
 export interface AiResult {
@@ -84,10 +107,9 @@ export const AI_COOLDOWN_MS = 60_000;
 async function attempt(
   provider: AiProvider,
   prompt: ModelPrompt,
-  maxTokens: number | undefined,
+  call: { maxTokens?: number; jsonMode?: JsonMode; effort?: Effort },
   ms: number,
-  cancel: AbortSignal,
-  jsonMode?: JsonMode
+  cancel: AbortSignal
 ): Promise<AiOutcome> {
   const controller = new AbortController();
   const onCancel = () => controller.abort();
@@ -100,7 +122,7 @@ async function attempt(
     }, ms);
   });
   try {
-    return await Promise.race([provider.generate(prompt, { maxTokens, signal: controller.signal, jsonMode }), timeout]);
+    return await Promise.race([provider.generate(prompt, { ...call, signal: controller.signal }), timeout]);
   } catch {
     return { ok: false, errorClass: "transport", retryable: true };
   } finally {
@@ -188,6 +210,7 @@ export function createAiService(deps: AiServiceDeps) {
     options?: {
       maxTokens?: number;
       jsonMode?: JsonMode;
+      effort?: Effort;
       onAttempt?: (status: AiAttemptStatus) => void;
       /**
        * Output check run on each reply before it counts as a success: return
@@ -237,7 +260,8 @@ export function createAiService(deps: AiServiceDeps) {
       const provider = ordered[next++];
       options?.onAttempt?.({ provider: provider.name, stage: "start" });
       const started = now();
-      const run = attempt(provider, prompt, options?.maxTokens, Math.min(timeoutMs, remaining), cancelLosers.signal, options?.jsonMode).then((raw) => {
+      const call = { maxTokens: options?.maxTokens, jsonMode: options?.jsonMode, effort: options?.effort };
+      const run = attempt(provider, prompt, call, Math.min(timeoutMs, remaining), cancelLosers.signal).then((raw) => {
         if (result || external?.aborted) return; // Lost the race or the caller left; not the provider's fault.
         const ms = now() - started;
         let outcome = raw;
@@ -252,13 +276,30 @@ export function createAiService(deps: AiServiceDeps) {
           health.cooldownUntil.delete(provider.name);
           const previous = health.latencyMs.get(provider.name);
           health.latencyMs.set(provider.name, previous === undefined ? ms : Math.round(previous * 0.7 + ms * 0.3));
-          attempts.push({ provider: provider.name, ok: true, ms });
+          const effort = options?.effort ?? provider.effort;
+          attempts.push({
+            provider: provider.name,
+            ok: true,
+            ms,
+            ...(provider.model ? { model: provider.model } : {}),
+            ...(outcome.servedModel ? { servedModel: outcome.servedModel } : {}),
+            ...(effort ? { effort } : {}),
+            ...(outcome.usage ? { usage: outcome.usage } : {}),
+          });
           result = { ok: true, provider: provider.name, text: outcome.text, attempts };
           options?.onAttempt?.({ provider: provider.name, stage: "success" });
           cancelLosers.abort();
           return;
         }
-        attempts.push({ provider: provider.name, ok: false, errorClass: outcome.errorClass, ms });
+        const effort = options?.effort ?? provider.effort;
+        attempts.push({
+          provider: provider.name,
+          ok: false,
+          errorClass: outcome.errorClass,
+          ms,
+          ...(provider.model ? { model: provider.model } : {}),
+          ...(effort ? { effort } : {}),
+        });
         const fallbackTo = next < ordered.length ? ordered[next].name : undefined;
         options?.onAttempt?.({
           provider: provider.name,
@@ -360,7 +401,9 @@ async function sdkGenerate(model: Parameters<typeof generateText>[0]["model"], p
     });
     if (!result.text) return { ok: false, errorClass: "empty_response", retryable: true };
     if (result.finishReason === "length") return { ok: false, errorClass: "truncated", retryable: true };
-    return { ok: true, text: result.text };
+    const { inputTokens, outputTokens } = result.usage;
+    const usage = inputTokens !== undefined && outputTokens !== undefined ? { inputTokens, outputTokens } : undefined;
+    return { ok: true, text: result.text, ...reported(usage, result.response?.modelId) };
   } catch (error) {
     const status = (error as { statusCode?: number; status?: number })?.statusCode ?? (error as { status?: number })?.status;
     if (status) return httpOutcome(status);
@@ -399,54 +442,113 @@ export function nvidiaProvider(config: { apiKey: string; model?: string; fetch?:
   });
 }
 
-type AnthropicResponse = { content?: Array<{ type?: string; text?: string }>; stop_reason?: string | null };
+type AnthropicResponse = {
+  content?: Array<{ type?: string; text?: string }>;
+  stop_reason?: string | null;
+  model?: string;
+  usage?: { input_tokens?: number; output_tokens?: number };
+};
 
-/** Text of an Anthropic Messages reply; a reply stopped at the token cap is "truncated", a refusal "refused". */
+/** Text of an Anthropic Messages reply. Stops at the token cap, a refusal or a failed schema are classified failures, never a success. */
 export function anthropicOutcome(data: unknown): AiOutcome {
   const reply = data as AnthropicResponse;
   if (reply.stop_reason === "max_tokens") return { ok: false, errorClass: "truncated", retryable: true };
   if (reply.stop_reason === "refusal") return { ok: false, errorClass: "refused", retryable: true };
+  if (reply.stop_reason === "schema_enforcement_failed") return { ok: false, errorClass: "schema_enforcement_failed", retryable: true };
   const text = reply.content?.filter((block) => block.type === "text").map((block) => block.text ?? "").join("") ?? "";
   if (!text) return { ok: false, errorClass: "empty_response", retryable: true };
-  return { ok: true, text };
+  const { input_tokens: inputTokens, output_tokens: outputTokens } = reply.usage ?? {};
+  const usage = inputTokens !== undefined && outputTokens !== undefined ? { inputTokens, outputTokens } : undefined;
+  return { ok: true, text, ...reported(usage, reply.model) };
 }
 
-/** Anthropic's Messages API over plain REST (no extra SDK for one provider). */
+/**
+ * Gemini's schema dialect (OBJECT, uppercase types, propertyOrdering, nullable)
+ * as standard JSON Schema, with every object closed. Claude's structured
+ * output rejects keywords outside JSON Schema.
+ */
+export function toJsonSchema(node: Record<string, unknown>): Record<string, unknown> {
+  const { propertyOrdering: _order, nullable, type, properties, items, ...rest } = node;
+  const kind = typeof type === "string" ? type.toLowerCase() : undefined;
+  const out: Record<string, unknown> = { ...rest };
+  if (kind) out.type = nullable ? [kind, "null"] : kind;
+  if (kind === "object") {
+    out.properties = Object.fromEntries(Object.entries((properties ?? {}) as Record<string, Record<string, unknown>>).map(([key, child]) => [key, toJsonSchema(child)]));
+    out.additionalProperties = false;
+  }
+  if (items && typeof items === "object") out.items = toJsonSchema(items as Record<string, unknown>);
+  return out;
+}
+
+/** Errors the SDK raises: an HTTP status is classified like the REST adapter did; an abort is a timeout. */
+function claudeFailure(error: unknown, signal: AbortSignal | undefined): AiOutcome {
+  if (signal?.aborted) return { ok: false, errorClass: "timeout", retryable: true };
+  if (error instanceof APIError && typeof error.status === "number") return httpOutcome(error.status);
+  return { ok: false, errorClass: "transport", retryable: true };
+}
+
+/**
+ * Claude through the official SDK. SDK retries are off: the chain retries.
+ * Without an effort the request is the one this adapter always sent, pinned to
+ * the same API version. With an effort (for models that accept it): thinking
+ * headroom on max_tokens, output_config.effort, native JSON output for a
+ * schema, and the refusal fallback on Opus and Sonnet.
+ */
 export function anthropicProvider(config: {
   apiKey: string;
   model: string;
   baseUrl?: string;
+  effort?: Effort;
   fetchImpl?: typeof fetch;
 }): AiProvider {
-  const fetchImpl = config.fetchImpl ?? fetch;
-  const base = (config.baseUrl || "https://api.anthropic.com").replace(/\/+$/, "");
+  const client = new Anthropic({
+    apiKey: config.apiKey,
+    // The SDK sends an apiKey as Authorization: Bearer; Anthropic's key header is x-api-key.
+    defaultHeaders: { "x-api-key": config.apiKey, Authorization: null },
+    baseURL: (config.baseUrl || "https://api.anthropic.com").replace(/\/+$/, ""),
+    fetch: config.fetchImpl,
+    maxRetries: 0,
+    // The chain's abort signal sets the real limit. This one is out of its way,
+    // and setting it skips the SDK's guard against long non-streaming requests.
+    timeout: 600_000,
+  });
+
   return {
     name: "anthropic",
     model: config.model,
+    effort: config.effort,
     async generate(prompt, options) {
+      const effort = claudeEffortFor(config.model, options?.effort ?? config.effort);
+      const schema = typeof options?.jsonMode === "object" ? options.jsonMode.schema : undefined;
+      const native = Boolean(effort && schema);
+      const instruction = options?.jsonMode && !native ? `\n\nReply with one JSON value only, no prose and no code fences.` : "";
+      const fallback = Boolean(effort && claudeRefusalFallback(config.model));
+      const body = {
+        model: config.model,
+        max_tokens: (options?.maxTokens ?? 1800) + (effort ? CLAUDE_HEADROOM[effort] : 0),
+        system: `${prompt.system}${instruction}`,
+        messages: [{ role: "user" as const, content: prompt.user }],
+        ...(effort ? { output_config: { effort, ...(native ? { format: { type: "json_schema" as const, schema: toJsonSchema(schema!) } } : {}) } } : {}),
+      };
+      // The version this adapter always sent; an effort request takes the SDK's current one.
+      const headers = effort ? undefined : { "anthropic-version": "2023-06-01" };
       try {
-        const system = options?.jsonMode ? `${prompt.system}\n\nReply with one JSON value only, no prose and no code fences.` : prompt.system;
-        const response = await fetchImpl(`${base}/v1/messages`, {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-api-key": config.apiKey, "anthropic-version": "2023-06-01" },
-          signal: options?.signal,
-          body: JSON.stringify({
-            model: config.model,
-            max_tokens: options?.maxTokens ?? 1800,
-            system,
-            messages: [{ role: "user", content: prompt.user }],
-          }),
-        });
-        if (!response.ok) return httpOutcome(response.status);
-        return anthropicOutcome(await response.json());
-      } catch {
-        return { ok: false, errorClass: options?.signal?.aborted ? "timeout" : "transport", retryable: true };
+        const reply = fallback
+          ? await client.beta.messages.create({ ...body, fallbacks: "default", betas: ["server-side-fallback-2026-07-01"] }, { signal: options?.signal, headers })
+          : await client.messages.create(body, { signal: options?.signal, headers });
+        return anthropicOutcome(reply);
+      } catch (error) {
+        return claudeFailure(error, options?.signal);
       }
     },
   };
 }
 
-type GeminiResponse = { candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string; thought?: boolean }> } }> };
+type GeminiResponse = {
+  candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+  modelVersion?: string;
+};
 
 /** Text of a Gemini/Vertex generateContent reply; a reply stopped at the token cap is "truncated", not a success. */
 export function geminiOutcome(data: unknown): AiOutcome {
@@ -454,7 +556,12 @@ export function geminiOutcome(data: unknown): AiOutcome {
   const text = candidate?.content?.parts?.filter((part) => !part.thought).map((part) => part.text ?? "").join("") ?? "";
   if (candidate?.finishReason === "MAX_TOKENS") return { ok: false, errorClass: "truncated", retryable: true };
   if (!text) return { ok: false, errorClass: "empty_response", retryable: true };
-  return { ok: true, text };
+  const meta = (data as GeminiResponse).usageMetadata;
+  // Thinking tokens are billed as output.
+  const usage = meta?.promptTokenCount !== undefined && meta.candidatesTokenCount !== undefined
+    ? { inputTokens: meta.promptTokenCount, outputTokens: meta.candidatesTokenCount + (meta.thoughtsTokenCount ?? 0) }
+    : undefined;
+  return { ok: true, text, ...reported(usage, (data as GeminiResponse).modelVersion) };
 }
 
 /** Gemini's own REST API (not OpenAI-compatible), called directly so no extra SDK is added for one provider. */
@@ -536,8 +643,8 @@ export function vertexProvider(config: {
 
   return {
     name: "vertex",
-    model,
     lastResort: true,
+    model,
     async generate(prompt, options) {
       try {
         const accessToken = await getVertexAccessToken(

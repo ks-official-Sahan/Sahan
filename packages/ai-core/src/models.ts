@@ -104,6 +104,44 @@ export function imageModels(env: ModelEnv): ImageModels {
   };
 }
 
+/** How much thinking a model is asked for; only Claude takes it today (other providers: #140). */
+export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+
+const ALL_EFFORTS: readonly Effort[] = ["low", "medium", "high", "xhigh", "max"];
+const NO_XHIGH: readonly Effort[] = ["low", "medium", "high", "max"];
+
+/**
+ * Claude models and the effort levels each accepts. A model not listed, or a
+ * level it does not accept, gets no effort at all: it is dropped, never sent.
+ */
+export const CLAUDE_EFFORTS: Readonly<Record<string, readonly Effort[]>> = {
+  "claude-fable-5-2": ALL_EFFORTS,
+  "claude-fable-5-1": ALL_EFFORTS,
+  "claude-fable-5": ALL_EFFORTS,
+  "claude-opus-5-6": ALL_EFFORTS,
+  "claude-opus-5-5": ALL_EFFORTS,
+  "claude-opus-5": ALL_EFFORTS,
+  "claude-opus-4-8": ALL_EFFORTS,
+  "claude-opus-4-7": ALL_EFFORTS,
+  "claude-opus-4-6": NO_XHIGH,
+  "claude-sonnet-5-6": ALL_EFFORTS,
+  "claude-sonnet-5-5": ALL_EFFORTS,
+  "claude-sonnet-5": ALL_EFFORTS,
+  "claude-sonnet-4-6": NO_XHIGH,
+  "claude-haiku-5-5": ALL_EFFORTS,
+};
+
+/** Tokens added to the caller's max_tokens so thinking does not use up the answer's room. */
+export const CLAUDE_HEADROOM: Readonly<Record<Effort, number>> = { low: 1000, medium: 4000, high: 12000, xhigh: 24000, max: 32000 };
+
+/** The effort to send for this model, or undefined when the model does not accept it. */
+export function claudeEffortFor(model: string, effort: Effort | undefined): Effort | undefined {
+  return effort && CLAUDE_EFFORTS[model]?.includes(effort) ? effort : undefined;
+}
+
+/** Opus and Sonnet get the server-side refusal fallback when they run with an effort. */
+export const claudeRefusalFallback = (model: string): boolean => /^claude-(opus|sonnet)-/.test(model);
+
 /** Paid providers (Vertex, Gemini image) join a chain only when this is true. */
 export const paidAllowed = (env: ModelEnv): boolean => env.AI_ALLOW_PAID === true;
 
