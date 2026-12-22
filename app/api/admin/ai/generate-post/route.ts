@@ -5,10 +5,12 @@ import { recordAiRun } from "@/lib/ai/activity/record";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { blogAvailable } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
+import { answeredBy } from "@/lib/ai/runtime-core";
 import { limit } from "@/lib/cache/ratelimit";
 import { rateLimitedResponse } from "@/lib/admin/rate-limited";
 import { checkOrigin } from "@/lib/security/check-origin";
 import { getEnv } from "@/lib/env";
+import { chainItemSchema } from "@sahan-sac/ai-core/chain";
 import { realBlogDeps } from "@sahan-sac/blog-kit/deps";
 import { MAX_INSTRUCTIONS_LENGTH, MAX_RESOURCES_LENGTH } from "@sahan-sac/blog-kit/prompts";
 import { generateBlogPost } from "@sahan-sac/blog-kit/generate";
@@ -54,6 +56,8 @@ const bodySchema = z.object({
   // Pasted text only: no URL is ever fetched for it.
   instructions: z.string().trim().max(MAX_INSTRUCTIONS_LENGTH).optional(),
   resources: z.string().trim().max(MAX_RESOURCES_LENGTH).optional(),
+  // A model chosen for this post; rechecked by loadAiRuntime before it is used.
+  model: chainItemSchema.nullish(),
 });
 
 const notFound = () => new NextResponse(null, { status: 404, headers: { "Cache-Control": "no-store" } });
@@ -75,20 +79,19 @@ export async function POST(request: NextRequest) {
   const limited = await limit("ai:post:user", user.id);
   if (!limited.ok) return rateLimitedResponse(limited.resetSeconds, "Post generation");
 
+  // Read first (the chosen model shapes the runtime); a bad body is answered only
+  // after the availability check, so an unavailable route still says nothing.
+  const body: unknown = await request.json().catch(() => undefined);
+  const parsed = bodySchema.safeParse(body);
+
   // Off (the blog AI switch) or no provider configured: the route does not exist.
-  const runtime = await loadAiRuntime("blog");
+  const runtime = await loadAiRuntime("blog", { first: parsed.success ? parsed.data.model : null });
   if (!blogAvailable(runtime)) return notFound();
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: "Invalid request body." }, { status: 400 });
-  }
-
-  const parsed = bodySchema.safeParse(body);
+  if (body === undefined) return NextResponse.json({ ok: false, error: "Invalid request body." }, { status: 400 });
   if (!parsed.success) {
-    return NextResponse.json({ ok: false, error: "A prompt is required." }, { status: 400 });
+    const badModel = parsed.error.issues.some((issue) => issue.path[0] === "model");
+    return NextResponse.json({ ok: false, error: badModel ? "That model cannot be used." : "A prompt is required." }, { status: 400 });
   }
 
   const input = parsed.data;
@@ -160,6 +163,7 @@ export async function POST(request: NextRequest) {
           featuredImageAlt: post.featuredImage.alt,
           contentImages: post.contentImages.map((image) => ({ token: image.token, alt: image.alt, caption: image.caption })),
           provider: result.provider,
+          answered: answeredBy(runtime.choice, result),
         });
 
         const imageConfig = runtime.image;

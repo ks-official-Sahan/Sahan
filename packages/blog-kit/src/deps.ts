@@ -1,4 +1,4 @@
-import { sharedAiHealth, type AiHealth, type AiProvider, type AiRecorder, type AiReserve } from "@sahan-sac/ai-core/providers";
+import { sharedAiHealth, type AiAttempt, type AiHealth, type AiProvider, type AiRecorder, type AiReserve } from "@sahan-sac/ai-core/providers";
 
 import type { BlogSiteProfile } from "./prompts";
 
@@ -18,6 +18,12 @@ export interface BlogAiDeps {
 }
 
 export type AiHelperFailure = { ok: false; error: string };
+
+/** The model that wrote a successful reply, as the provider named it when it did; undefined when it has none. */
+export function answeringModel(attempts: readonly AiAttempt[]): string | undefined {
+  const won = attempts.find((attempt) => attempt.ok);
+  return won?.servedModel ?? won?.model;
+}
 
 /** The blog chain the host resolved for this request (lib/ai/runtime), sharing process-wide health. */
 export function realBlogDeps(providers: readonly AiProvider[], site?: BlogSiteProfile, record?: AiRecorder, reserve?: AiReserve): BlogAiDeps {

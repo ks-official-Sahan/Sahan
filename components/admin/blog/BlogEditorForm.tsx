@@ -14,6 +14,7 @@ import { slugify } from "@sahan-sac/blog-kit/slug";
 import { cn } from "@/lib/utils";
 
 import AiAssistantCard, { type AiPatch } from "./AiAssistantCard";
+import type { ModelChoice } from "@sahan-sac/ai-core/adapters";
 import BodyEditorCard from "./BodyEditorCard";
 import FeaturedImageCard from "./FeaturedImageCard";
 import PostPreviewPane from "./PostPreviewPane";
@@ -170,6 +171,7 @@ export default function BlogEditorForm({
   post,
   canUseAi,
   canGenerateImages = false,
+  modelChoices,
   canPublish = false,
   existingTopics = [],
   existingTags = [],
@@ -183,6 +185,8 @@ export default function BlogEditorForm({
   canUseAi: boolean;
   /** An image provider is configured too: the image options and the featured-image generator show. */
   canGenerateImages?: boolean;
+  /** Models the assistant may be asked to use for this post. */
+  modelChoices?: ModelChoice[];
   /** Whether this actor can publish/schedule (hasPermission(user, "publishBlog")). */
   canPublish?: boolean;
   /** Distinct topics already in use, offered as chips. */
@@ -542,6 +546,7 @@ export default function BlogEditorForm({
                 existingContent={content}
                 hasFeaturedImage={Boolean(coverMediaId)}
                 imagesAvailable={canGenerateImages}
+                modelChoices={modelChoices}
                 // Open for a new, empty post; a slim collapsed bar once there is a body.
                 defaultOpen={!initial.content.trim()}
               />

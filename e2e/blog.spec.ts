@@ -120,3 +120,41 @@ test("an empty title is refused and nothing is created", async ({ page }) => {
   // Nothing was created under that slug.
   expect((await page.request.get(`/updates/${id}`)).status()).toBe(404);
 });
+
+test("a model can be chosen for one post, and a fallback is named", async ({ page }) => {
+  // The route is stubbed: no provider is ever called. The fixtures' saved credential makes one configured.
+  let sent: { model?: { provider: string; model: string } } = {};
+  const content = {
+    title: "Stubbed post",
+    slug: "stubbed-post",
+    excerpt: "Stubbed.",
+    bodyMarkdown: "## Stubbed\n\nBody.",
+    seoTitle: "Stubbed",
+    seoDescription: "Stubbed.",
+    topic: "E2E",
+    tags: [],
+    featuredImageAlt: "",
+    contentImages: [],
+    answered: { model: "stub-model", fallback: "failed" },
+  };
+  await page.route("**/api/admin/ai/generate-post", async (route) => {
+    sent = route.request().postDataJSON();
+    await route.fulfill({ contentType: "text/event-stream", body: `event: content\ndata: ${JSON.stringify(content)}\n\nevent: done\ndata: {}\n\n` });
+  });
+
+  await page.goto("/admin/blog/new");
+  const picker = page.getByLabel("Model", { exact: true });
+  await expect(picker).toHaveValue("");
+  await expect(picker.locator("option").first()).toHaveText("Blog chain (default)");
+  const chosen = await picker.locator("option").nth(1).getAttribute("value");
+  await picker.selectOption(chosen);
+  await page.getByLabel("What should this post be about?").fill("A stubbed post");
+  await page.getByRole("button", { name: "Generate post" }).click();
+
+  await expect(page.getByText("Your chosen model could not answer, so the blog chain answered. Written by stub-model.")).toBeVisible();
+  expect(`${sent.model?.provider}/${sent.model?.model}`).toBe(chosen);
+
+  // The choice is not remembered for the next post.
+  await page.goto("/admin/blog/new");
+  await expect(page.getByLabel("Model", { exact: true })).toHaveValue("");
+});

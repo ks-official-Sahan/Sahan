@@ -5,7 +5,7 @@ import { z } from "zod";
 import { buildBlogGenerationPrompt, buildRepairPrompt, buildSeoSuggestPrompt, contentImageToken, type BlogGenerationInput } from "./prompts";
 import { createAiService, runReport, type AiAttemptStatus } from "@sahan-sac/ai-core/providers";
 
-import type { AiHelperFailure, BlogAiDeps } from "./deps";
+import { answeringModel, type AiHelperFailure, type BlogAiDeps } from "./deps";
 import { looksLikeLeak } from "./helper-prompts";
 
 // Full blog-post generation (AGENTS.md "AI blog" feature). Providers are
@@ -271,6 +271,8 @@ export interface GenerateBlogPostResult {
   ok: true;
   post: BlogGeneration;
   provider: string;
+  /** The model that wrote it, when the provider has one. */
+  model?: string;
 }
 
 /** Word range per length choice, generous enough to allow real variation while still catching a body that is far too thin or has clearly run on. */
@@ -434,11 +436,16 @@ export async function generateBlogPost(
     return { ok: false, error: "The AI response looked unsafe and was discarded. Try a different brief." };
   }
 
+  const written = (post: BlogGeneration, run: typeof first): GenerateBlogPostResult => {
+    const model = answeringModel(run.attempts);
+    return { ok: true, post, provider: run.provider ?? "unknown", ...(model ? { model } : {}) };
+  };
+
   let issue: string;
   if (firstParsed.ok) {
     const structureIssues = validateStructure(firstParsed.data.bodyMarkdown, input.length);
     if (structureIssues.length === 0) {
-      return { ok: true, post: firstParsed.data, provider: first.provider ?? "unknown" };
+      return written(firstParsed.data, first);
     }
     issue = `The post parsed but did not meet the structure requirements: ${structureIssues.join(" ")}`;
   } else {
@@ -448,7 +455,7 @@ export async function generateBlogPost(
   // Not enough time left for a repair to finish: keep a parsed post as it is.
   const remainingMs = budgetMs - (now() - startedAt);
   if (remainingMs < MIN_REPAIR_MS) {
-    if (firstParsed.ok) return { ok: true, post: firstParsed.data, provider: first.provider ?? "unknown" };
+    if (firstParsed.ok) return written(firstParsed.data, first);
     return { ok: false, error: `The AI could not produce a valid post in time (${issue}). Try again, or pick a shorter length.` };
   }
 
@@ -471,7 +478,7 @@ export async function generateBlogPost(
   if (signal?.aborted) return CANCELLED;
   if (!repair.ok || !repair.text) {
     // A structurally weak first post is still better than nothing.
-    if (firstParsed.ok) return { ok: true, post: firstParsed.data, provider: first.provider ?? "unknown" };
+    if (firstParsed.ok) return written(firstParsed.data, first);
     return { ok: false, error: `The AI could not produce a valid post after one repair attempt (${repair.rejected?.reason ?? issue})${summarize(repair.attempts)}.` };
   }
   const repairedParsed = parseBlogGeneration(repair.text);
@@ -483,7 +490,7 @@ export async function generateBlogPost(
   }
   // Best-effort past this point: a structurally imperfect but valid post is
   // still useful, unlike a JSON parse failure — no second structure check.
-  return { ok: true, post: repairedParsed.data, provider: repair.provider ?? "unknown" };
+  return written(repairedParsed.data, repair);
 }
 
 export interface GenerateSeoResult {

@@ -6,8 +6,11 @@ import Icon from "@/components/icons/Icon";
 import { buttonVariants, fieldClass, textareaClass } from "@/components/admin/ui/styles";
 import { applyImageTokenToHtml } from "@sahan-sac/blog-kit/ai-image-tokens";
 import { markdownToHtml } from "@sahan-sac/blog-kit/markdown";
+import type { ModelChoice } from "@sahan-sac/ai-core/adapters";
+import type { ChainItem } from "@sahan-sac/ai-core/chain";
 import { cn } from "@/lib/utils";
 
+import ModelPicker from "./ModelPicker";
 import SidebarCard from "./SidebarCard";
 
 // "AI Assistant" card: one Generate click produces a complete post (title,
@@ -76,6 +79,12 @@ function imageLabel(token: string): string {
   return number ? `Inline image ${number}` : "Inline image";
 }
 
+function answeredText({ model, fallback }: { model: string; fallback: null | "unavailable" | "failed" }): string {
+  if (!fallback) return `Written by ${model}.`;
+  const why = fallback === "failed" ? "could not answer" : "is no longer available";
+  return `Your chosen model ${why}, so the blog chain answered. Written by ${model}.`;
+}
+
 /** A single row in the generation-progress stepper. */
 function StepRow({ state, label }: { state: StepState; label: string }) {
   return (
@@ -103,6 +112,7 @@ export default function AiAssistantCard({
   hasFeaturedImage,
   imagesAvailable = true,
   defaultOpen = true,
+  modelChoices = [],
 }: {
   onPatch: (patch: AiPatch) => void;
   /** The body's current HTML, so a non-empty body triggers the Replace/Insert choice instead of a silent overwrite. */
@@ -112,7 +122,11 @@ export default function AiAssistantCard({
   /** False when no image provider is configured: the image options are hidden and never requested. */
   imagesAvailable?: boolean;
   defaultOpen?: boolean;
+  /** Models this post may be written with instead of the blog's Chain. */
+  modelChoices?: readonly ModelChoice[];
 }) {
+  const [model, setModel] = useState<ChainItem | null>(null);
+  const [answered, setAnswered] = useState<string | null>(null);
   const [tone, setTone] = useState<Tone>("Professional");
   const [length, setLength] = useState<Length>("Medium");
   // null = follow the default (on only while there is no featured image), so
@@ -162,6 +176,7 @@ export default function AiAssistantCard({
     setBusy(true);
     setError(null);
     setNotice(null);
+    setAnswered(null);
     setProviderStatus(null);
     setDraftStep("active");
     setImagesStep("pending");
@@ -187,6 +202,7 @@ export default function AiAssistantCard({
           inlineImages: withInline,
           ...(instructions.trim() ? { instructions } : {}),
           ...(resources.trim() ? { resources } : {}),
+          ...(model ? { model } : {}),
         }),
         signal: controller.signal,
       });
@@ -235,7 +251,9 @@ export default function AiAssistantCard({
               tags: string[];
               featuredImageAlt: string;
               contentImages: ContentImageMeta[];
+              answered?: { model: string; fallback: null | "unavailable" | "failed" };
             };
+            if (payload.answered) setAnswered(answeredText(payload.answered));
             for (const image of payload.contentImages) pendingTokens.add(image.token);
             setDraftStep("done");
             setImagesStep("active");
@@ -380,7 +398,8 @@ export default function AiAssistantCard({
         </div>
       </details>
 
-      <div className="mt-3 grid gap-3 s640:grid-cols-2 [@media(min-width:1280px)]:grid-cols-4">
+      <div className="mt-3 grid grid-cols-1 gap-3 s640:grid-cols-2 [@media(min-width:1280px)]:grid-cols-4">
+        {modelChoices.length ? <ModelPicker choices={modelChoices} value={model} onChange={setModel} disabled={busy} /> : null}
         <div>
           <label htmlFor="ai-tone" className="text-xs font-medium text-muted-foreground">
             Tone
@@ -499,6 +518,10 @@ export default function AiAssistantCard({
           ))}
         </ul>
       ) : null}
+
+      <p role="status" className="mt-2 text-xs text-muted-foreground empty:mt-0">
+        {answered}
+      </p>
 
       {notice ? (
         <p role="status" className="mt-2 text-xs text-muted-foreground">
