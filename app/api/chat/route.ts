@@ -15,12 +15,12 @@ import {
 import { recordAiRun } from "@/lib/ai/activity/record";
 import { chatAvailable } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
-import { chatSiteWithGuidance } from "@/lib/ai/context";
 import { limit } from "@/lib/cache/ratelimit";
 import { getKnowledge } from "@/lib/chatbot/knowledge";
 import { prismaChatStore as store } from "@/lib/chatbot/session";
+import { chatSiteAndLinks } from "@/lib/chatbot/site-links";
 import { getEnv } from "@/lib/env";
-import { siteOrigins, siteUrl } from "@/lib/site-url";
+import { siteOrigins } from "@/lib/site-url";
 import { log } from "@/lib/log";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import { isAllowedOrigin } from "@/lib/security/origin";
@@ -218,9 +218,7 @@ export async function POST(request: NextRequest) {
         history,
         knowledge,
         config: chatbotConfig,
-        site: await chatSiteWithGuidance(),
-        siteHostname: new URL(await siteUrl()).hostname,
-        extraHosts: ["wa.me", "t.me"],
+        ...(await chatSiteAndLinks()),
       },
       { providers: runtime.providers, health: sharedAiHealth, logger: log, record: recordAiRun, reserve: runtime.reserve }
     );

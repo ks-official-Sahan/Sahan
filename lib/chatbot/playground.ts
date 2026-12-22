@@ -5,13 +5,14 @@ import { z } from "zod";
 import { parseChatbotConfigForm } from "@/lib/chatbot/config-form";
 import type { ChatbotConfig } from "@/lib/settings/schema";
 
+import { HISTORY_TURNS } from "./playground-shared";
+
 // The Playground: one question answered with settings that are not saved. How a
 // question is answered comes in through `deps`, from the code the live chatbot
 // runs (playground-live.ts). Nothing here can write a conversation or a lead.
 
 /** The same limits as a visitor's message (app/api/chat/route.ts). */
 const MAX_MESSAGE_LENGTH = 1000;
-export const HISTORY_TURNS = 10;
 /** Each saved question is one paid request when they run together. */
 export const MAX_TEST_QUESTIONS = 30;
 
@@ -100,28 +101,4 @@ export async function runPlayground(request: PlaygroundRequest, deps: Playground
 
   const reply = await deps.answer({ message: request.question, history: request.history }, config.value);
   return reply.ok ? { ok: true, result: reply.result } : { ok: false, status: 502, error: NO_ANSWER };
-}
-
-export interface RunCost {
-  /** The first model of the Chain; a later one answers when it fails. */
-  model: string;
-  /** The most one question should cost with it, in millionths of a dollar. Null: its price is not known. */
-  maxMicros: number | null;
-}
-
-/** An upper estimate: every character the prompt may hold, and the longest reply. About 4 characters make a token. */
-export function maxCostMicros(price: { input: number; output: number } | null, promptChars: number, maxReplyTokens: number): number | null {
-  return price && Math.ceil((promptChars / 4) * price.input + maxReplyTokens * price.output);
-}
-
-/** What `count` questions will cost, said before they are sent. */
-export function costText(cost: RunCost, count: number): string {
-  const requests = count === 1 ? "1 AI request" : `${count} AI requests, one per question`;
-  const price =
-    cost.maxMicros === null
-      ? "price not known"
-      : cost.maxMicros === 0
-        ? "free"
-        : `at most about $${Math.max((cost.maxMicros * count) / 1_000_000, 0.0001).toFixed(4)}`;
-  return `${requests} to ${cost.model}: ${price}.`;
 }
