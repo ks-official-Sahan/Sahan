@@ -33,6 +33,7 @@
     "./image": "./src/image.ts",
     "./guard": "./src/guard.ts",
     "./availability": "./src/availability.ts",
+    "./config": "./src/config.ts",
     "./log": "./src/log.ts",
     "./package.json": "./package.json"
   },

@@ -1,3 +1,4 @@
+import type { AiConfigRepo } from "./ai-config";
 import type { ApiClientRepo } from "./api-clients";
 import type { AuditRepo } from "./audit";
 import type { AuthTokenRepo } from "./auth-tokens";
@@ -25,6 +26,7 @@ import type { UserRepo } from "./users";
  * and its audit row commit or roll back together.
  */
 export interface Repos {
+  aiConfig: AiConfigRepo;
   apiClients: ApiClientRepo;
   audit: AuditRepo;
   authTokens: AuthTokenRepo;
