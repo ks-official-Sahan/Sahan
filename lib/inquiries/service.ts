@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { IdFilter } from "@/lib/chatbot/knowledge/tags";
 import { repos } from "@/lib/data";
 import type { InquiryRow } from "@/lib/data/inquiries";
 
@@ -55,6 +56,7 @@ export async function listInquiries(
     status?: "NEW" | "CONTACTED" | "CLOSED" | "SPAM";
     source?: string;
     search?: string;
+    ids?: IdFilter;
     limit?: number;
     offset?: number;
   }
@@ -63,6 +65,7 @@ export async function listInquiries(
     status: filters?.status,
     source: filters?.source,
     search: filters?.search,
+    ids: filters?.ids,
     limit: filters?.limit ?? 50,
     offset: filters?.offset ?? 0,
   });

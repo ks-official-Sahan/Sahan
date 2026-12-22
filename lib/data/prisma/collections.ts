@@ -160,7 +160,7 @@ export function serviceGroupRepo(client: DbClient): ServiceGroupRepo {
     listForAdmin: () =>
       client.serviceGroup.findMany({
         orderBy: { sortOrder: "asc" },
-        select: { id: true, name: true, services: { select: { published: true }, orderBy: { sortOrder: "asc" } } },
+        select: { id: true, name: true, services: { select: { id: true, published: true }, orderBy: { sortOrder: "asc" } } },
       }),
     count: () => client.serviceGroup.count(),
     async nextSortOrder() {
@@ -227,7 +227,7 @@ export function skillGroupRepo(client: DbClient): SkillGroupRepo {
     listForAdmin: () =>
       client.skillGroup.findMany({
         orderBy: { sortOrder: "asc" },
-        select: { id: true, key: true, label: true, skills: { select: { published: true }, orderBy: { sortOrder: "asc" } } },
+        select: { id: true, key: true, label: true, skills: { select: { id: true, published: true }, orderBy: { sortOrder: "asc" } } },
       }),
     count: () => client.skillGroup.count(),
     async nextSortOrder() {

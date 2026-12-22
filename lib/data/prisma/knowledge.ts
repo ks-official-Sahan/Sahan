@@ -90,12 +90,17 @@ export function knowledgeRepo(client: DbClient): KnowledgeRepo {
       });
       return rows as TrainingSourceDecision[];
     },
-    async setIncluded({ kind, refId, included, userId }) {
-      await client.trainingSource.upsert({
-        where: { kind_refId: { kind, refId } },
-        update: { included, createdById: userId },
-        create: { kind, refId, included, createdById: userId },
-      });
+    async setIncluded({ kind, refIds, included, userId }) {
+      // Two statements for any number of ids; the kind's lock keeps another change out between them.
+      await client.trainingSource.updateMany({ where: { kind, refId: { in: [...refIds] } }, data: { included, createdById: userId } });
+      await client.trainingSource.createMany({ data: refIds.map((refId) => ({ kind, refId, included, createdById: userId })), skipDuplicates: true });
+    },
+    async leadsUsed() {
+      const rows = await client.$queryRaw<{ id: string }[]>`
+        SELECT DISTINCT d."inquiryId" AS "id" FROM ${table("draft_answers")} d
+        JOIN ${table("knowledge_parts")} k ON k."kind" = 'training' AND k."refId" = d."trainingEntryId" AND k."blockedReason" IS NULL
+        WHERE d."inquiryId" IS NOT NULL AND d."state" = 'approved'`;
+      return rows.map((row) => row.id);
     },
     toEmbed(model, limit) {
       return client.$queryRaw<PartToEmbed[]>`

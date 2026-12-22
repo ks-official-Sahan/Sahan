@@ -140,7 +140,7 @@ test("sub-pages follow permissions; a lone visible sub-page drops the sub-list",
   }
   assert.deepEqual(
     item(PERMISSIONS, "/admin/chatbot")?.children?.map((child) => child.label),
-    ["Overview", "Conversations", "Training", "Settings"]
+    ["Overview", "Conversations", "Knowledge", "Training", "Settings"]
   );
   // Chat history without training rights: Overview and Conversations only.
   assert.deepEqual(
