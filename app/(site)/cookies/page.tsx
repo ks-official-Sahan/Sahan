@@ -43,9 +43,6 @@ export default function CookiesPage() {
         <li>
           <strong>Cloudflare Turnstile</strong>: may set its own cookie while checking a form submission is from a person.
         </li>
-        <li>
-          <strong>sahan_chat_conv</strong>: the signed id of your chat conversation, set only when you use the chat assistant. If you send the contact form in the chat, it links your message to that conversation. Until you close your browser.
-        </li>
       </ul>
 
       <h2>Analytics (only if you allow them)</h2>
