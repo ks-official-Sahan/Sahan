@@ -17,7 +17,7 @@ const MAX_INPUT_LENGTH = 4000;
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 
 /** Removes control characters and any forged delimiter marker, so text can never close or open a data fence. */
-function defuse(text: string): string {
+export function defuse(text: string): string {
   return text.replace(CONTROL, "").split(DATA_START).join("[data]").split(DATA_END).join("[data]");
 }
 

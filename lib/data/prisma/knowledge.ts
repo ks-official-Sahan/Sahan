@@ -1,0 +1,115 @@
+import { Prisma } from "@prisma/client";
+import { queryTerms } from "@sahan-sac/chat-kit/knowledge";
+
+import { KNOWLEDGE_KINDS, type KnowledgeMatch, type KnowledgePartRow, type KnowledgeRepo, type PartToEmbed, type TrainingSourceDecision } from "../knowledge";
+import type { DbClient } from "./client";
+import { table } from "./raw";
+
+const SELECT = { id: true, kind: true, refId: true, part: true, title: true, text: true, url: true, core: true, blockedReason: true, updatedAt: true } as const;
+const ORDER: Prisma.KnowledgePartOrderByWithRelationInput[] = [{ kind: "asc" }, { title: "asc" }, { refId: "asc" }, { part: "asc" }];
+/** Rows per INSERT, far below Postgres' 65,535 parameters. */
+const INSERT_BATCH = 500;
+
+const rowsOf = (rows: unknown) => rows as KnowledgePartRow[];
+
+export function knowledgeRepo(client: DbClient): KnowledgeRepo {
+  return {
+    async core() {
+      return rowsOf(await client.knowledgePart.findMany({ where: { core: true, blockedReason: null }, select: SELECT, orderBy: ORDER }));
+    },
+    async search(text, limit) {
+      // Letters and digits only, so no term can be read as search syntax. Any word may match; the rank sorts.
+      const terms = queryTerms(text).slice(0, 40);
+      if (terms.length === 0) return [];
+      // The vector expression must stay exactly the index's own, or the index is not used.
+      const vector = Prisma.sql`to_tsvector('english'::regconfig, "title" || ' ' || "text")`;
+      const query = Prisma.sql`websearch_to_tsquery('english'::regconfig, ${terms.join(" or ")})`;
+      return client.$queryRaw<KnowledgeMatch[]>`
+        SELECT "id", "kind", "refId", "part", "title", "text", "url", "core", "blockedReason", "updatedAt", ts_rank(${vector}, ${query})::float8 AS "rank"
+        FROM ${table("knowledge_parts")}
+        WHERE ${vector} @@ ${query} AND "blockedReason" IS NULL
+        ORDER BY "rank" DESC, "id"
+        LIMIT ${limit}`;
+    },
+    async all(limit) {
+      return client.$queryRaw<KnowledgePartRow[]>`
+        SELECT "id", "kind", "refId", "part", "title", "text", "url", "core", "blockedReason", "updatedAt"
+        FROM ${table("knowledge_parts")}
+        WHERE "blockedReason" IS NULL
+        ORDER BY "core" DESC, array_position(${[...KNOWLEDGE_KINDS]}::text[], "kind"), "refId", "part"
+        LIMIT ${limit}`;
+    },
+    async list({ kind, query, blocked, limit, offset }) {
+      const where: Prisma.KnowledgePartWhereInput = {
+        ...(kind ? { kind } : {}),
+        ...(blocked === undefined ? {} : { blockedReason: blocked ? { not: null } : null }),
+        ...(query ? { OR: [{ title: { contains: query, mode: "insensitive" } }, { text: { contains: query, mode: "insensitive" } }] } : {}),
+      };
+      const [rows, total] = await Promise.all([
+        client.knowledgePart.findMany({ where, select: SELECT, orderBy: ORDER, take: limit, skip: offset }),
+        client.knowledgePart.count({ where }),
+      ]);
+      return { rows: rowsOf(rows), total };
+    },
+    async lock(kind) {
+      await client.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`knowledge:${kind}`}))`;
+    },
+    states(kind, refIds) {
+      return client.knowledgePart.findMany({
+        where: { kind, ...(refIds ? { refId: { in: [...refIds] } } : {}) },
+        select: { refId: true, part: true, url: true, core: true, blockedReason: true, hash: true },
+      });
+    },
+    async replace(kind, originals) {
+      if (originals.length === 0) return;
+      // Parts past the new end; the others are overwritten in place, which keeps their vectors.
+      await client.knowledgePart.deleteMany({ where: { kind, OR: originals.map(({ refId, parts }) => ({ refId, part: { gte: parts.length } })) } });
+      const at = new Date();
+      const rows = originals.flatMap(({ refId, parts }) =>
+        parts.map((part) => Prisma.sql`(gen_random_uuid()::text, ${kind}, ${refId}, ${part.part}, ${part.title}, ${part.text}, ${part.url}, ${part.core}, ${part.hash}, ${part.blockedReason}, ${at}, ${at})`),
+      );
+      for (let start = 0; start < rows.length; start += INSERT_BATCH) {
+        await client.$executeRaw`
+          INSERT INTO ${table("knowledge_parts")} AS k ("id", "kind", "refId", "part", "title", "text", "url", "core", "hash", "blockedReason", "createdAt", "updatedAt")
+          VALUES ${Prisma.join(rows.slice(start, start + INSERT_BATCH))}
+          ON CONFLICT ("kind", "refId", "part") DO UPDATE SET
+            "title" = EXCLUDED."title", "text" = EXCLUDED."text", "url" = EXCLUDED."url", "core" = EXCLUDED."core",
+            "hash" = EXCLUDED."hash", "blockedReason" = EXCLUDED."blockedReason", "updatedAt" = EXCLUDED."updatedAt",
+            "embedding" = CASE WHEN EXCLUDED."blockedReason" IS NULL THEN k."embedding" ELSE '{}' END,
+            "embeddedHash" = CASE WHEN EXCLUDED."blockedReason" IS NULL THEN k."embeddedHash" END`;
+      }
+    },
+    async remove(kind, refIds) {
+      if (refIds.length > 0) await client.knowledgePart.deleteMany({ where: { kind, refId: { in: [...refIds] } } });
+    },
+    async decisions(kind, refIds) {
+      const rows = await client.trainingSource.findMany({
+        where: { ...(kind ? { kind } : {}), ...(refIds ? { refId: { in: [...refIds] } } : {}) },
+        select: { kind: true, refId: true, included: true },
+      });
+      return rows as TrainingSourceDecision[];
+    },
+    async setIncluded({ kind, refId, included, userId }) {
+      await client.trainingSource.upsert({
+        where: { kind_refId: { kind, refId } },
+        update: { included, createdById: userId },
+        create: { kind, refId, included, createdById: userId },
+      });
+    },
+    toEmbed(model, limit) {
+      return client.$queryRaw<PartToEmbed[]>`
+        SELECT "id", "title", "text", "hash" FROM ${table("knowledge_parts")}
+        WHERE "blockedReason" IS NULL AND ("embeddedHash" IS DISTINCT FROM "hash" OR "embeddingModel" IS DISTINCT FROM ${model})
+        ORDER BY "updatedAt", "id"
+        LIMIT ${limit}`;
+    },
+    async saveEmbeddings(model, rows) {
+      const saved = await Promise.all(
+        rows.map(({ id, hash, embedding }) =>
+          client.knowledgePart.updateMany({ where: { id, hash, blockedReason: null }, data: { embedding: [...embedding], embeddingModel: model, embeddedHash: hash } }),
+        ),
+      );
+      return saved.reduce((sum, { count }) => sum + count, 0);
+    },
+  };
+}

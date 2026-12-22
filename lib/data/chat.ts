@@ -56,6 +56,10 @@ export interface ChatRepo {
   listSessions(options: { limit: number; offset: number }): Promise<ChatSessionListRow[]>;
   /** Deletes the session; its messages cascade. False when it did not exist. */
   deleteSession(sessionId: string): Promise<boolean>;
+  /** Conversations whose last message is before `cutoff` and that no lead is linked to. */
+  countExpired(cutoff: Date): Promise<number>;
+  /** Deletes at most `limit` of those with their messages, oldest first. Never one linked to a lead. */
+  deleteExpired(cutoff: Date, limit: number): Promise<number>;
 }
 
 export interface ChatTrainingRepo {
