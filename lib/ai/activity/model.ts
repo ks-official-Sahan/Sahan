@@ -34,9 +34,10 @@ export interface AiRunPlan {
 /**
  * Rows for one run. Every attempt counts, cancelled ones too, with tokens
  * estimated from the prompt length. A cost is fixed now, from the price in
- * force: an attempt with tokens and no known price is unpriced and its cost
- * stays null (never zero). `price` null means the configuration could not be
- * read, so every attempt is unpriced.
+ * force. An unknown cost stays null and counts as unpriced, never zero: tokens
+ * with no known price, or a success that reported no tokens (every image)
+ * unless the model is free. A failure without tokens cost nothing. `price` null
+ * means the configuration could not be read, so every attempt is unpriced.
  */
 export function planRun(report: AiRunReport, requestId: string, now: Date, price: PriceFor | null): AiRunPlan {
   const requests: AiRequestRowInput[] = [];
@@ -52,8 +53,11 @@ export function planRun(report: AiRunReport, requestId: string, now: Date, price
     const ms = Math.max(0, Math.round(attempt.ms));
     const tokens = (inputTokens ?? 0) + (outputTokens ?? 0);
     // USD per million tokens times tokens is micro-dollars, so no further scaling.
-    const rate = price && tokens > 0 ? price(attempt.group ?? attempt.provider, model) : null;
-    const costMicros = price === null ? null : tokens === 0 ? 0 : rate ? Math.round((inputTokens ?? 0) * rate.input + (outputTokens ?? 0) * rate.output) : null;
+    const rate = price ? price(providerId, model) : null;
+    const free = rate !== null && rate.input === 0 && rate.output === 0;
+    let costMicros: number | null = null;
+    if (price !== null && tokens === 0 && (result !== "ok" || free)) costMicros = 0;
+    else if (rate && tokens > 0) costMicros = Math.round((inputTokens ?? 0) * rate.input + (outputTokens ?? 0) * rate.output);
 
     requests.push({
       requestId,

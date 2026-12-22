@@ -78,11 +78,21 @@ describe("planRun costs (fixed when the attempt runs)", () => {
     assert.equal(plan.totals[0]!.unpriced, 1);
   });
 
-  test("an attempt with no tokens costs zero whatever its price, so it is not unpriced", () => {
+  test("a failure with no tokens costs zero whatever its price, so it is not unpriced", () => {
     const failed: AiAttempt[] = [{ provider: "anthropic/claude-opus-5-6", group: "anthropic", ok: false, errorClass: "http_500", ms: 5, model: "claude-opus-5-6" }];
     const plan = planRun({ purpose: "chat", promptChars: 1, attempts: failed }, "r", NOW, NO_PRICE);
     assert.equal(plan.requests[0]!.costMicros, 0);
     assert.equal(plan.totals[0]!.unpriced, 0);
+  });
+
+  test("a success that reported no tokens (an image) has an unknown cost, unless the model is free", () => {
+    const image: AiAttempt[] = [{ provider: "gemini", group: "gemini", ok: true, ms: 5, model: "image-model" }];
+    const paid = planRun({ purpose: "image", promptChars: 1, attempts: image }, "r", NOW, priced);
+    assert.equal(paid.requests[0]!.costMicros, null);
+    assert.equal(paid.totals[0]!.unpriced, 1);
+    const free = planRun({ purpose: "image", promptChars: 1, attempts: image }, "r", NOW, () => ({ input: 0, output: 0 }));
+    assert.equal(free.requests[0]!.costMicros, 0);
+    assert.equal(free.totals[0]!.unpriced, 0);
   });
 
   test("an unreadable configuration makes every attempt unpriced, even one with no tokens", () => {

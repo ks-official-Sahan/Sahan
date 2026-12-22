@@ -61,22 +61,22 @@ describe("summarize", () => {
   test("groups by provider, model or purpose, largest first", () => {
     const rows = [row({ requests: 1 }), row({ providerId: "gemini", model: "g", purpose: "seo", requests: 5 })];
     assert.deepEqual(summarize(rows, days, "provider").map((g) => g.key), ["gemini", "anthropic"]);
-    assert.deepEqual(summarize(rows, days, "model").map((g) => g.key), ["g", "claude-opus-5-6"]);
+    assert.deepEqual(summarize(rows, days, "model").map((g) => g.key), ["gemini / g", "anthropic / claude-opus-5-6"]);
     assert.deepEqual(summarize(rows, days, "purpose").map((g) => g.key), ["seo", "chat"]);
   });
 
   test("daily and monthly averages use the whole period, including days with no use", () => {
-    // 7 days, all in December: 14 requests is 2 a day; December counts as one month.
+    // 7 days: 14 requests is 2 a day, so 60 in 30 days.
     const [group] = summarize([row({ requests: 14, costMicros: 70, inputTokens: 1 })], days, "provider");
     assert.equal(group!.perDay.requests, 2);
-    assert.equal(group!.perMonth.requests, 14);
+    assert.equal(group!.perMonth.requests, 60);
     assert.equal(group!.perDay.costMicros, 10);
   });
 
-  test("a period over two calendar months divides the monthly average by the months it touches", () => {
+  test("a period that crosses a month edge has the same 30-day average", () => {
     const span = analyticsDays(new Date("2027-01-03T00:00:00Z"), 7);
-    const [group] = summarize([row({ day: "2027-01-01", requests: 6 })], span, "provider");
-    assert.equal(group!.perMonth.requests, 3);
+    const [group] = summarize([row({ day: "2027-01-01", requests: 7 })], span, "provider");
+    assert.equal(group!.perMonth.requests, 30);
   });
 
   test("no rows: no groups", () => {

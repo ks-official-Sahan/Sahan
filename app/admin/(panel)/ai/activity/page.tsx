@@ -79,6 +79,8 @@ async function AiActivityContent({ searchParams }: { searchParams: Promise<Recor
       <h2 className="text-lg font-semibold">Request log</h2>
 
       <form method="get" className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-4">
+        <input type="hidden" name="period" value={period} />
+        <input type="hidden" name="view" value={view} />
         <div className="min-w-40 flex-1">
           <label htmlFor="provider" className="text-sm font-medium">Provider</label>
           <input id="provider" name="provider" defaultValue={filter.providerId} maxLength={40} placeholder="anthropic" className={`${fieldClass} mt-1.5`} />

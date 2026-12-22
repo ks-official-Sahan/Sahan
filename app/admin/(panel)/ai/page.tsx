@@ -118,7 +118,7 @@ async function AiOverviewContent() {
           </h2>
           <ul className="space-y-2 text-sm">
             {nearLimits.map((meter) => (
-              <li key={`${meter.providerId}-${meter.model ?? ""}-${meter.period}-${meter.metric}`}>
+              <li key={`${meter.scope}-${meter.providerId}-${meter.model ?? ""}-${meter.period}-${meter.metric}`}>
                 <Link href={`/admin/ai/providers/${meter.providerId}`} className="font-semibold underline underline-offset-4">
                   {meter.providerId}
                   {meter.model ? ` / ${meter.model}` : ""}

@@ -11,6 +11,7 @@ import type { AnalyticsView } from "./model";
 // tokens and time by requests, cost by the requests that have a known price.
 
 const DAY_MS = 86_400_000;
+const MONTH_DAYS = 30;
 
 /** The UTC days of a period, oldest first, ending today. */
 export function analyticsDays(now: Date, period: number): string[] {
@@ -55,7 +56,7 @@ export interface GroupSummary extends Totals {
   avgMs: number | null;
   /** Averages per day of the period (days with no use count as zero). */
   perDay: { requests: number; costMicros: number };
-  /** Averages per calendar month the period touches (UTC). */
+  /** The daily average times 30, so a period that crosses a month edge is not halved. */
   perMonth: { requests: number; costMicros: number };
 }
 
@@ -65,12 +66,11 @@ export function summarize(rows: readonly AiUsageDayRow[], days: readonly string[
   const groups = new Map<string, Totals>();
   for (const row of rows) {
     if (!inPeriod.has(row.day)) continue;
-    const key = view === "provider" ? row.providerId : view === "model" ? row.model : row.purpose;
+    const key = view === "provider" ? row.providerId : view === "model" ? `${row.providerId} / ${row.model || "model unknown"}` : row.purpose;
     const total = groups.get(key) ?? { ...EMPTY };
     add(total, row);
     groups.set(key, total);
   }
-  const months = new Set(days.map((day) => day.slice(0, 7))).size;
   return [...groups]
     .map(([key, t]): GroupSummary => ({
       ...t,
@@ -80,7 +80,7 @@ export function summarize(rows: readonly AiUsageDayRow[], days: readonly string[
       avgCostMicros: averageOf(t.costMicros, t.requests - t.unpriced),
       avgMs: averageOf(t.ms, t.requests),
       perDay: { requests: t.requests / days.length, costMicros: t.costMicros / days.length },
-      perMonth: { requests: t.requests / months, costMicros: t.costMicros / months },
+      perMonth: { requests: (t.requests * MONTH_DAYS) / days.length, costMicros: (t.costMicros * MONTH_DAYS) / days.length },
     }))
     .sort((a, b) => b.requests - a.requests || a.key.localeCompare(b.key));
 }
@@ -158,7 +158,6 @@ export function meterText(meter: LimitMeter): string {
 export function formatMicros(micros: number): string {
   return `$${(micros / 1_000_000).toFixed(4)}`;
 }
-
 
 export interface AnalyticsInput {
   /** The saved configuration: its limits, or unreadable (no limits shown). */

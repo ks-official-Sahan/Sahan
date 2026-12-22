@@ -66,11 +66,10 @@ function TrendTable({ caption, rows }: { caption: string; rows: Array<{ day: str
 }
 
 function GroupRow({ group, view }: { group: GroupSummary; view: AnalyticsView }) {
-  const keyText = group.key === "" ? "Model unknown" : group.key;
   return (
     <tr>
       <th scope="row" className={`${tdClass} text-left text-sm font-semibold`}>
-        {view === "model" && group.key !== "" ? <code className="font-mono text-xs">{keyText}</code> : keyText}
+        {view === "model" ? <code className="font-mono text-xs">{group.key}</code> : group.key}
       </th>
       <td className={`${tdClass} text-sm tabular-nums`}>{group.requests}</td>
       <td className={`${tdClass} text-sm tabular-nums`}>{group.failures}</td>
@@ -83,7 +82,7 @@ function GroupRow({ group, view }: { group: GroupSummary; view: AnalyticsView })
       <td className={`${tdClass} text-xs tabular-nums`}>
         {count(group.perMonth.requests)} attempts · {formatMicros(group.perMonth.costMicros)}
       </td>
-      <td className={`${tdClass} text-xs`}>{group.unpriced > 0 ? `${group.unpriced} ${group.unpriced === 1 ? "request" : "requests"} with an unknown price` : "None"}</td>
+      <td className={`${tdClass} text-xs`}>{group.unpriced > 0 ? `${group.unpriced} ${group.unpriced === 1 ? "attempt" : "attempts"} with an unknown price` : "None"}</td>
     </tr>
   );
 }
@@ -171,7 +170,7 @@ export default function ActivityAnalytics({
                 <th scope="col" className={thClass}>Avg estimated cost per priced attempt</th>
                 <th scope="col" className={thClass}>Avg time per attempt</th>
                 <th scope="col" className={thClass}>Per day</th>
-                <th scope="col" className={thClass}>Per month</th>
+                <th scope="col" className={thClass}>Per 30 days</th>
                 <th scope="col" className={thClass}>Unknown price</th>
               </tr>
             </thead>
