@@ -5,7 +5,7 @@
 // The e2e server has no provider keys; nothing here calls a provider.
 import { expect, test, type Page } from "./test";
 
-import { expectAdminNotFound, openUnlockWindow, STORAGE_STATE } from "./helpers";
+import { expectAdminNotFound, flipBlogSwitch, openUnlockWindow, STORAGE_STATE } from "./helpers";
 
 const TABLE = "Saved versions of the AI setup, newest first";
 
@@ -14,18 +14,6 @@ async function newestVersion(page: Page): Promise<number> {
   await page.goto("/admin/ai/history");
   const first = page.getByRole("table", { name: TABLE, exact: true }).locator("tbody tr").first();
   return Number((await first.locator("span").first().innerText()).trim());
-}
-
-/** Flips the blog AI switch and saves it (the browser asks to confirm; accepted). */
-async function flipBlogSwitch(page: Page) {
-  await page.goto("/admin/ai/blog");
-  const box = page.getByLabel("Blog AI assistant is on", { exact: true });
-  const before = await box.isChecked();
-  await box.setChecked(!before);
-  page.once("dialog", (dialog) => void dialog.accept());
-  await page.getByRole("button", { name: "Save switch", exact: true }).click();
-  await page.reload();
-  await expect(page.getByLabel("Blog AI assistant is on", { exact: true })).toBeChecked({ checked: !before });
 }
 
 test.describe("super admin", () => {

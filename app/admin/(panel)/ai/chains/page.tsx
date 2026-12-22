@@ -63,7 +63,8 @@ async function ChainsContent() {
         </p>
       ) : null}
       <ChainsPanel
-        key={version}
+        // Only a change to the saved chains starts the editor again: another setting saved meanwhile keeps unsaved edits.
+        key={JSON.stringify(config.chains ?? {})}
         facts={facts}
         config={config}
         version={version}

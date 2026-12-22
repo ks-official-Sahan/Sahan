@@ -133,6 +133,19 @@ export async function openUnlockWindow(page: Page, totpSecret: string): Promise<
   await expect(page.getByRole("timer")).toBeVisible();
 }
 
+/** Flips the blog AI switch and saves it (the browser asks to confirm; accepted). */
+export async function flipBlogSwitch(page: Page) {
+  await page.goto("/admin/ai/blog");
+  // By role: while the page streams, a hidden copy of the field also has the label.
+  const box = page.getByRole("checkbox", { name: "Blog AI assistant is on", exact: true });
+  const before = await box.isChecked();
+  await box.setChecked(!before);
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.getByRole("button", { name: "Save switch", exact: true }).click();
+  await page.reload();
+  await expect(box).toBeChecked({ checked: !before });
+}
+
 /**
  * Not-found check for the admin panel. Its loading.tsx starts streaming
  * before a page calls notFound(), so the status stays 200 (Next docs,

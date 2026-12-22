@@ -4,7 +4,7 @@
 // A manager (no manageAi) gets not found.
 import { expect, test, type Locator, type Page } from "./test";
 
-import { expectAdminNotFound, openUnlockWindow, STORAGE_STATE } from "./helpers";
+import { expectAdminNotFound, flipBlogSwitch, openUnlockWindow, STORAGE_STATE } from "./helpers";
 
 // Adds built-in models to a list until it has at least `count` rows. The e2e server has no provider keys.
 async function fillList(page: Page, list: Locator, name: string, count: number) {
@@ -113,6 +113,40 @@ test.describe("super admin", () => {
     await page.reload();
     await expect(blogUses.getByRole("radio", { name: "Follow Main", exact: true })).toBeChecked();
     await expect(chatUses.getByRole("radio", { name: "Follow Main", exact: true })).toBeChecked();
+  });
+
+  test("chain edits stay when their save is refused because another AI setting was saved meanwhile", async ({ page, context }) => {
+    test.slow();
+    const secret = process.env.E2E_TOTP_SECRET;
+    test.skip(!secret, "needs the run's authenticator secret");
+    await page.goto("/admin/ai/chains");
+    await openUnlockWindow(page, secret!);
+    const list = page.getByRole("list", { name: "Models in order: Main chain", exact: true });
+    const edited = (await list.locator("[data-row]").count()) + 1;
+    await fillList(page, list, "Main chain", edited);
+
+    // Another tab saves the blog switch twice: the same setup again, two versions later.
+    const other = await context.newPage();
+    await flipBlogSwitch(other);
+    await flipBlogSwitch(other);
+    await other.close();
+
+    // The save is refused and the page refreshes with the new version.
+    await page.getByRole("button", { name: "Review and save", exact: true }).click();
+    const refreshed = page.waitForResponse((response) => response.request().method() === "GET" && new URL(response.url()).pathname === "/admin/ai/chains");
+    await page.getByRole("button", { name: "Save chain", exact: true }).click();
+    await expect(page.getByText("Someone else changed this. Review their change first.")).toBeVisible();
+    await (await refreshed).finished();
+
+    // The edit is still there, and saving it again works.
+    await expect(async () => {
+      await expect(list.locator("[data-row]")).toHaveCount(edited);
+      const review = page.getByRole("button", { name: "Review and save", exact: true });
+      if (await review.isVisible()) await review.click();
+      await saveReviewed(page);
+    }).toPass({ timeout: 30_000 });
+    await page.reload();
+    await expect(list.locator("[data-row]")).toHaveCount(edited);
   });
 });
 

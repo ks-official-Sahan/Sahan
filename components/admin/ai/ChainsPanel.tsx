@@ -135,7 +135,8 @@ export default function ChainsPanel({ facts, config, version, saved, starts, def
         return;
       }
       if (result.error === "stale") {
-        setNotice("Someone else changed this. Review their change first.");
+        // A toast, because the refresh starts this editor again when the saved chains changed.
+        toast.error("Someone else changed this. Review their change first.");
         router.refresh();
         return;
       }
