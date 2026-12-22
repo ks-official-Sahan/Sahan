@@ -13,7 +13,6 @@ interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   cutShort?: boolean;
-  contact?: boolean;
   /** Already on screen while it was written, so it does not animate in again. */
   streamed?: boolean;
 }
@@ -117,7 +116,7 @@ export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: Ch
       streamed = true;
       setPartial(text);
     });
-    const reply = result.ok ? { content: result.reply, cutShort: result.cutShort } : { content: result.error, contact: result.contact };
+    const reply = result.ok ? { content: result.reply, cutShort: result.cutShort, contact: result.cutShort } : { content: result.error, contact: result.contact };
     setPartial("");
     setMessages((prev) => [...prev, { role: "assistant" as const, ...reply, streamed }]);
   };
@@ -213,7 +212,7 @@ export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: Ch
                   <>
                     <ChatMarkdown text={msg.content} />
                     {msg.cutShort && <p className="mt-2 text-xs opacity-80">This reply was cut short. You can still get in touch:</p>}
-                    {(msg.cutShort || msg.contact) && <ChatContactOptions />}
+                    {msg.contact ? <ChatContactOptions withForm={messages.findIndex((m) => m.contact) === idx} /> : null}
                   </>
                 ) : (
                   <p className="break-words leading-relaxed">{msg.content}</p>

@@ -245,7 +245,7 @@ export async function POST(request: NextRequest) {
     };
 
     if (h.get("accept")?.includes(CHAT_STREAM_TYPE)) {
-      const { body, finished } = streamReply((visitor) => streamChat(input, { ...deps, ...visitor }), request.signal);
+      const { body, finished } = streamReply((visitor) => streamChat(input, { ...deps, ...visitor }), request.signal, CONTACT_FALLBACK.error);
       // Registered before the response, so the work after a visitor leaves (transcript, request log) still completes.
       after(async () => {
         const result = await finished;
