@@ -699,11 +699,11 @@ time is logged and does not hold up the others.
 
 Every `/api/cron/*` route (monitors every 5 minutes; blog-publish,
 session-cleanup, audit-prune, sign-in-links, backup, link-health and token-expiry daily from
-02:00 UTC)
+02:00 UTC; draft-answers on Mondays at 02:40 UTC)
 is triggered by an Upstash QStash schedule, by `GET` or `POST`, with
 `Authorization: Bearer <CRON_SECRET>` forwarded. Schedules sync themselves: with
 `QSTASH_TOKEN` set on Vercel (Production), every production build ends by
-running `scripts/qstash-schedules.mjs`, which upserts the eight schedules under
+running `scripts/qstash-schedules.mjs`, which upserts the nine schedules under
 fixed ids (`sahan-*`) and deletes any other schedule aimed at this site's
 `/api/cron/*` (a hand-made one, or a job dropped from the list). A rotated
 `CRON_SECRET` reaches QStash on the next deploy. A sync failure only warns;
@@ -714,10 +714,15 @@ Destination is the first host, among `SITE_URLS`, Vercel's
 `VERCEL_PROJECT_PRODUCTION_URL` and the default domains, whose
 `/api/cron/monitors` answers 401 itself (live, https, no redirect). It is
 chosen once per deploy, so redeploy after a domain change. `QSTASH_URL` picks a regional
-endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 8 of 10
-schedules, 295 of 1,000 messages a day (308 when every retry is used). The sync
+endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 9 of 10
+schedules, at most 296 of 1,000 messages a day (311 when every retry is used). The sync
 refuses a schedule list that could cost more than 950 messages a day, and a
 unit test fails on such a list first.
+
+`draft-answers` does nothing until "Draft answers once a week" is switched on in
+Chatbot settings, which needs the recorded privacy wording. It then drafts
+answers for at most six groups of unanswered or badly rated questions and sends
+one email to `RESEND_RECIPIENT_EMAILS` when new drafts are waiting on Improvements.
 
 A run that finds another run in progress answers `200 {"skipped": true}`, so
 QStash does not retry it. Old data is pruned by the daily housekeeping cron:

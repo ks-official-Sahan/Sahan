@@ -309,3 +309,15 @@ test.describe("the privacy record, as the developer", () => {
     await expect(page.getByText("Privacy wording not recorded as live.")).toBeVisible();
   });
 });
+
+test("the AI uses of visitors' words are off and locked while the privacy wording is not recorded", async ({ page }) => {
+  await page.goto("/admin/chatbot/settings");
+  await expect(page.getByText("These cannot be switched on until a developer records that the new privacy wording is live.")).toBeVisible();
+  for (const label of ["Draft answers once a week from unanswered and badly rated questions", "Let the AI propose a draft answer from a lead"]) {
+    await expect(page.getByLabel(label)).not.toBeChecked();
+    await expect(page.getByLabel(label)).toBeDisabled();
+  }
+  await page.goto(`/admin/leads/${E2E_ROWS.lead.id}`);
+  await expect(page.getByRole("link", { name: "Write a draft answer" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Propose with AI" })).toHaveCount(0);
+});
