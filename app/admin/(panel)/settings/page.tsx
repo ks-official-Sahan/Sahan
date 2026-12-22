@@ -3,8 +3,6 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
-import AiContextForm from "@/components/admin/settings/AiContextForm";
-import ChatbotConfigForm from "@/components/admin/settings/ChatbotConfigForm";
 import ClearCacheButton from "@/components/admin/settings/ClearCacheButton";
 import CronManager from "@/components/admin/settings/CronManager";
 import EmailRoutingForm from "@/components/admin/settings/EmailRoutingForm";
@@ -59,19 +57,16 @@ async function SettingsPageContent() {
   const canClearCache = hasPermission(user, "clearSystemCache");
   const canManageCron = hasPermission(user, "manageCron");
   const canConfigureChatbot = hasPermission(user, "manageChatbot");
-  const canToggleChatbot = hasPermission(user, "manageChatbotTraining");
   const canViewSecurity = hasPermission(user, "viewSecurityStatus");
   // Passwordless sign-in changes how every account signs in: developers only.
   const canSwitchPasskeySignIn = canManageSettings && user.role === SUPER_ROLE;
   if (!canManageSettings && !canManageAllowlist && !canClearCache && !canManageCron && !canConfigureChatbot) notFound();
 
-  const [features, maintenance, ipAllowlist, chatbotConfig, emailRouting, aiContext, requestHeaders, knownIps, passkeySignIn] = await Promise.all([
+  const [features, maintenance, ipAllowlist, emailRouting, requestHeaders, knownIps, passkeySignIn] = await Promise.all([
     canManageSettings ? getSetting("features") : Promise.resolve(null),
     canManageSettings ? getSetting("maintenance") : Promise.resolve(null),
     canManageAllowlist ? getSetting("security.ipAllowlist") : Promise.resolve(null),
-    canConfigureChatbot ? getSetting("chatbot.config") : Promise.resolve(null),
     canManageSettings ? getSetting("email.routing") : Promise.resolve(null),
-    canManageSettings ? getSetting("ai.context") : Promise.resolve(null),
     headersPromise,
     canManageAllowlist ? getKnownIps() : Promise.resolve([]),
     canSwitchPasskeySignIn ? getSetting("security.passkeySignIn") : Promise.resolve(null),
@@ -86,7 +81,7 @@ async function SettingsPageContent() {
         title: "Feature flags",
         nav: "Features",
         description: "Control which features are active on the public site.",
-        content: <FeaturesForm value={features} canToggleChatbot={canToggleChatbot} />,
+        content: <FeaturesForm value={features} />,
       },
     canManageSettings &&
       maintenance && {
@@ -118,22 +113,27 @@ async function SettingsPageContent() {
         description: "Let accounts sign in with a passkey alone, without the password or a second step.",
         content: <PasskeySignInForm value={passkeySignIn} />,
       },
-    canConfigureChatbot &&
-      chatbotConfig && {
-        id: "chatbot",
-        title: "Chatbot",
-        nav: "Chatbot",
-        description: "Tone, greeting and the on/off switch the chatbot widget reads.",
-        content: <ChatbotConfigForm value={chatbotConfig} canToggle={canToggleChatbot} />,
-      },
-    canManageSettings &&
-      aiContext && {
-        id: "ai-context",
-        title: "AI context",
-        nav: "AI context",
-        description: "Standing guidance the AI features follow: everywhere, then the blog assistant, SEO suggestions and the chatbot.",
-        content: <AiContextForm value={aiContext} />,
-      },
+    // Moved (#146): these notes link to the new pages. The anchors stay, so an old link lands here and goes on.
+    canConfigureChatbot && {
+      id: "chatbot",
+      title: "Chatbot",
+      nav: "Chatbot",
+      description: "The chatbot's on/off switch, tone, greeting and guidance moved.",
+      content: <MovedNote href="/admin/chatbot/settings" text="Open Chatbot settings" />,
+    },
+    canManageSettings && {
+      id: "ai-context",
+      title: "AI context",
+      nav: "AI context",
+      description: "Guidance for the AI features moved.",
+      content: (
+        <MovedNote
+          href="/admin/ai/blog"
+          text="Open Blog writer for the blog, SEO and shared guidance"
+          second={{ href: "/admin/chatbot/settings", text: "Open Chatbot settings for the chatbot's guidance" }}
+        />
+      ),
+    },
     canManageSettings &&
       emailRouting && {
         id: "email-routing",
@@ -147,7 +147,7 @@ async function SettingsPageContent() {
       id: "integrations",
       title: "Integration health",
       nav: "Integrations",
-      description: "Configured status and a live check for each external service. No secret is ever shown.",
+      description: "Configured status and a live check for each external service. No secret is ever shown. AI provider health is on the AI overview.",
       content: (
         <Suspense fallback={<HealthSkeleton />}>
           <IntegrationHealth />
@@ -193,6 +193,24 @@ async function SettingsPageContent() {
         </div>
       </div>
     </div>
+  );
+}
+
+function MovedNote({ href, text, second }: { href: string; text: string; second?: { href: string; text: string } }) {
+  return (
+    <p className="space-y-2 text-sm">
+      <a href={href} className="inline-flex min-h-6 items-center font-medium underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {text}
+      </a>
+      {second ? (
+        <>
+          <br />
+          <a href={second.href} className="inline-flex min-h-6 items-center font-medium underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {second.text}
+          </a>
+        </>
+      ) : null}
+    </p>
   );
 }
 

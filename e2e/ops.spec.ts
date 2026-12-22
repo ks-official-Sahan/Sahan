@@ -270,7 +270,7 @@ test.describe("monitoring", () => {
 test.describe("settings", () => {
   test("the chatbot greeting saves and is restored", async ({ page }) => {
     const id = uniqueId();
-    await page.goto("/admin/settings");
+    await page.goto("/admin/chatbot/settings");
     const greeting = page.getByLabel("Greeting", { exact: true });
     const original = await greeting.inputValue();
     await waitForHydration(page, 'textarea[name="greeting"]');
@@ -280,7 +280,7 @@ test.describe("settings", () => {
       await form.getByRole("button", { name: "Save chatbot", exact: true }).click();
       await expect(page.getByText("Chatbot configuration updated.")).toBeVisible();
     } finally {
-      await page.goto("/admin/settings");
+      await page.goto("/admin/chatbot/settings");
       await waitForHydration(page, 'textarea[name="greeting"]');
       await page.getByLabel("Greeting", { exact: true }).fill(original);
       await page

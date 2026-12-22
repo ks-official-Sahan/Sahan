@@ -62,3 +62,21 @@ test("a row that does not match the schema is not used", () => {
   assert.equal(parseSaved(5, { providers: { gemini: { enabled: "yes" } } }), null);
   assert.ok(aiConfigSchema.safeParse({}).success);
 });
+
+test("the saved switches come with the runtime; nothing saved has none", () => {
+  const env = parseAiEnv(keys);
+  const saved = parseSaved(5, { switches: { chatbot: false, blog: true } })!;
+  const on = chooseRuntime({ purpose: "chat", env, read: { kind: "saved", saved }, lastKnown: null });
+  assert.deepEqual(on.switches, { chatbot: false, blog: true });
+  const none = chooseRuntime({ purpose: "chat", env, read: { kind: "empty" }, lastKnown: null });
+  assert.deepEqual(none.switches, {});
+});
+
+test("a switch saved in the last known configuration is kept when the read fails", () => {
+  const env = parseAiEnv(keys);
+  const lastKnown = parseSaved(6, { switches: { blog: true } })!;
+  const runtime = chooseRuntime({ purpose: "blog", env, read: { kind: "unreadable" }, lastKnown });
+  assert.equal(runtime.source, "last_known");
+  assert.deepEqual(runtime.switches, { blog: true });
+  assert.deepEqual(chooseRuntime({ purpose: "blog", env, read: { kind: "unreadable" }, lastKnown: null }).switches, {});
+});

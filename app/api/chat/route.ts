@@ -71,12 +71,6 @@ export async function POST(request: NextRequest) {
     return response;
   }
 
-  // Off (ENABLE_CHATBOT=false) answers before any body parsing or rate-limit
-  // round trip. The saved configuration is read only after the checks below.
-  if (!env.ENABLE_CHATBOT) {
-    return jsonResponse({ error: "Chatbot is not available" }, { status: 503 });
-  }
-
   // Content-Type check
   const contentType = h.get("content-type");
   if (!contentType?.includes("application/json")) {
@@ -170,15 +164,13 @@ export async function POST(request: NextRequest) {
   // The runtime is read once, here, after every cheap check: an anonymous caller
   // cannot cause a configuration read without passing them. No provider answers
   // the same way as switched off.
+  // The runtime and the stored chatbot settings are read here, once, after every cheap check.
   const runtime = await loadAiRuntime("chat");
-  if (!chatAvailable(runtime, env)) {
-    return jsonResponse({ error: "Chatbot is not available" }, { status: 503 });
-  }
 
   const t0 = Date.now();
   try {
-    // Check if chatbot is enabled with safe fallbacks
-    let chatbotEnabled = true;
+    // Stored settings with safe fallbacks (the chatbot switch replaces the two flags once it is saved).
+    let featureChatbotEnabled = true;
     let chatbotConfig: ChatbotConfig = {
       enabled: true,
       tone: "professional",
@@ -190,7 +182,7 @@ export async function POST(request: NextRequest) {
       const settings = await getPublicSettings();
       const features = settings?.features as { chatbotEnabled?: boolean } | undefined;
       if (features && typeof features.chatbotEnabled === "boolean") {
-        chatbotEnabled = features.chatbotEnabled;
+        featureChatbotEnabled = features.chatbotEnabled;
       }
       if (settings?.["chatbot.config"]) {
         chatbotConfig = { ...chatbotConfig, ...(settings["chatbot.config"] as Partial<ChatbotConfig>) };
@@ -199,11 +191,8 @@ export async function POST(request: NextRequest) {
       log.warn("Failed to load settings in chat route, proceeding with defaults", { error: String(err) });
     }
 
-    if (!chatbotEnabled) {
+    if (!chatAvailable(runtime, { featureChatbotEnabled, chatbotConfigEnabled: chatbotConfig.enabled }, env)) {
       return jsonResponse({ error: "Chatbot is not available" }, { status: 503 });
-    }
-    if (!chatbotConfig.enabled) {
-      return jsonResponse({ error: "Chatbot is disabled" }, { status: 503 });
     }
 
     // Reads run together; history is taken before this turn is stored.
