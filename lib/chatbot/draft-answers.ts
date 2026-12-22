@@ -4,6 +4,7 @@ import type { AuditEvent, AuditTarget } from "@/lib/admin/audit";
 import type { Repos } from "@/lib/data";
 import type { DraftAnswerText } from "@/lib/data/draft-answers";
 
+import type { loadExternal, syncKnowledge } from "./knowledge/sync";
 import { privateDetailIn } from "./private-details";
 
 // Draft answers (#177): start, edit, approve, dismiss. Each change and its audit
@@ -14,6 +15,12 @@ import { privateDetailIn } from "./private-details";
 export interface DraftDeps {
   withTx: <T>(fn: (tx: Repos) => Promise<T>) => Promise<T>;
   audit: (event: AuditEvent, target: AuditTarget) => Promise<void>;
+}
+
+/** Approving also puts the new Training entry in the Knowledge. */
+export interface ApproveDeps extends DraftDeps {
+  loadExternal: typeof loadExternal;
+  syncKnowledge: typeof syncKnowledge;
 }
 
 export interface DraftActor {
@@ -64,18 +71,20 @@ export async function editDraft(input: DraftAnswerText & { id: string; updatedAt
  * Makes the text on the approver's screen a Training entry. The check runs on
  * exactly that text, so a draft from any origin passes through it.
  */
-export async function approveDraft(input: DraftAnswerText & { id: string; updatedAt: Date; actor: DraftActor }, deps: DraftDeps): Promise<ApproveResult> {
+export async function approveDraft(input: DraftAnswerText & { id: string; updatedAt: Date; actor: DraftActor }, deps: ApproveDeps): Promise<ApproveResult> {
   const { id, question, answer, updatedAt, actor } = input;
   for (const field of ["question", "answer"] as const) {
     const found = privateDetailIn(input[field]);
     if (found) return { ok: false, error: "private_detail", field, found };
   }
+  const external = await deps.loadExternal("training");
   return deps.withTx(async (tx) => {
     // First, so the loser of two simultaneous approvals stops before it creates anything.
     const draft = await tx.draftAnswers.approve(id, { question, answer }, updatedAt, actor.id);
     if (!draft) return { ok: false, error: "changed" };
     const entry = await tx.chatTraining.create({ category: "FAQ", question, answer, priority: 0, isActive: true, createdById: actor.id });
     await tx.draftAnswers.linkTrainingEntry(id, entry.id);
+    await deps.syncKnowledge(tx, "training", [entry.id], external);
     await deps.audit(event("approved", actor, id, { origin: draft.origin, trainingEntryId: entry.id }), tx);
     return { ok: true, inquiryId: draft.inquiryId };
   });

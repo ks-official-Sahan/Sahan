@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { AuditEvent } from "@/lib/admin/audit";
 import type { DraftAnswerRow } from "@/lib/data/draft-answers";
 
-import { approveDraft, dismissDraft, editDraft, startDraft, type DraftDeps } from "./draft-answers";
+import { approveDraft, dismissDraft, editDraft, startDraft, type ApproveDeps } from "./draft-answers";
 
 const actor = { id: "u1", email: "dev@example.com", role: "DEVELOPER" };
 const opened = new Date("2026-12-23T10:00:00.000Z");
@@ -33,6 +33,7 @@ function fake(row: DraftAnswerRow | null) {
   const audits: AuditEvent[] = [];
   const entries: Array<Record<string, unknown>> = [];
   const created: Array<Record<string, unknown>> = [];
+  const synced: Array<{ kind: string; refIds?: readonly string[] }> = [];
   let transactions = 0;
   const waiting = (id: string, updatedAt?: Date) =>
     row?.id === id && row.state === "waiting" && (!updatedAt || +row.updatedAt === +updatedAt) ? row : null;
@@ -61,26 +62,34 @@ function fake(row: DraftAnswerRow | null) {
       return fn(tx);
     },
     audit: async (entry: AuditEvent) => void audits.push(entry),
-  } as unknown as DraftDeps;
-  return { deps, audits, entries, created, transactions: () => transactions };
+    loadExternal: async () => ({}),
+    syncKnowledge: async (...[client, kind, refIds]: Parameters<ApproveDeps["syncKnowledge"]>) => {
+      assert.equal(client, tx, "the Knowledge changes in the same transaction");
+      synced.push({ kind, refIds });
+      return 1;
+    },
+  } as unknown as ApproveDeps;
+  return { deps, audits, entries, created, synced, transactions: () => transactions };
 }
 
 test("approving creates one active Training entry, without a link to the lead", async () => {
   const row = draft();
-  const { deps, audits, entries } = fake(row);
+  const { deps, audits, entries, synced } = fake(row);
   const result = await approveDraft({ id: "d1", ...text, updatedAt: opened, actor }, deps);
   assert.deepEqual(result, { ok: true, inquiryId: "lead1" });
   assert.deepEqual(entries, [{ category: "FAQ", ...text, priority: 0, isActive: true, createdById: "u1" }]);
   assert.equal(row.trainingEntryId, "t1");
+  assert.deepEqual(synced, [{ kind: "training", refIds: ["t1"] }]);
   assert.deepEqual(audits.map((entry) => entry.action), ["chatbot.draft.approved"]);
 });
 
 test("two people approving together create one entry and one audit row", async () => {
-  const { deps, audits, entries } = fake(draft());
+  const { deps, audits, entries, synced } = fake(draft());
   const input = { id: "d1", ...text, updatedAt: opened, actor };
   const results = await Promise.all([approveDraft(input, deps), approveDraft({ ...input, actor: { ...actor, id: "u2" } }, deps)]);
   assert.deepEqual(results.map((result) => result.ok).sort(), [false, true]);
   assert.equal(entries.length, 1);
+  assert.equal(synced.length, 1);
   assert.equal(audits.length, 1);
 });
 
