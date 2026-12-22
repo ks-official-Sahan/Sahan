@@ -37,10 +37,34 @@ Changed:
 
 After deploy, in order:
 
-1. In Vercel, reorder `SITE_URLS` so `https://sahansachintha.vercel.app` is first, and redeploy. Then check `https://sahansachintha.vercel.app/robots.txt` ends with `Sitemap: https://sahansachintha.vercel.app/sitemap.xml` (the active host is cached up to 5 minutes).
-2. In Vercel, Settings, Domains: set sahansac.vercel.app to redirect (308) to sahansachintha.vercel.app. A redirect merges the two hosts' signals; a canonical alone is a hint Google may ignore, and two live copies split links and indexing. Keep both Search Console properties.
+1. Done 2026-12-22: `SITE_URLS` reordered in Vercel. All 34 sitemap URLs answer 200 on sahansachintha.vercel.app with a self canonical and no noindex, and were submitted through IndexNow (Bing and indexnow.org both answered 202).
+2. Done 2026-12-22: sahansac.vercel.app and sahans.vercel.app redirect (308) to sahansachintha.vercel.app.
 3. Search Console on sahansachintha.vercel.app: resubmit the sitemap, then URL Inspection, Request indexing for `/`, `/about`, `/works`, `/cv` and each works page. Bing: submit the sitemap, and send the same URLs through IndexNow.
 4. d.valoremrealestate.ae/developer still links sahansac.vercel.app in two places: change to sahansachintha.vercel.app.
+
+## Third pass (2026-12-22)
+
+State: sahansac.vercel.app and sahans.vercel.app answer 308 to sahansachintha.vercel.app. Preferred custom domain when it returns: sahansachintha.com, which matches the name and the Person `@id`.
+
+Changed on the site:
+
+- About has a "Who is Sahan Sachintha?" section (`components/about/AboutFacts.tsx`): full name, aliases, location, employer, education, handles. Title and description answer the same question.
+- Works titles drop "case study" whole when it does not fit (`projectPageTitle`), instead of ending in "developer case".
+- `sameAs` drops the site's own hosts, which now redirect. `developerPages` drops lakeviewtangalle.com/developer/cv, which redirects to this site's `/cv`.
+- The degree has one source, `Identity.education`, used by the CV, About and llms.txt.
+
+### Client developer pages: audit
+
+All 10 answer 200, are indexable, link to sahansachintha.vercel.app and `/cv`, and use the right photo and Person `@id`. What is left:
+
+| Page | Problem | Fix |
+|---|---|---|
+| d.valoremrealestate.ae, valorem-ae.vercel.app | canonical is valorem.ae/developer, which redirects (301) to the valoremrealestate.ae home page, not to a developer page | set the canonical host to a page that answers, or make valorem.ae/developer redirect to valoremrealestate.ae/developer |
+| distresspropertiesindubai.com | canonical is valoremrealestate.ae/developer, so this page will not rank by itself | set the canonical to its own URL |
+| ppa-rcc.vercel.app | canonical is ppa-web.vercel.app/developer (answers 200) | in Vercel set `NEXT_PUBLIC_SITE_URL=https://ppa-rcc.vercel.app` and redeploy (default in PPA-Web `frontend/lib/site.ts`) |
+| all 10 | no link to the matching `/works/<slug>` page here | add one visible link, "Read the <Project> case study" |
+| all 10 | every title is "Sahan Sachintha – Full-Stack Software Engineer", without the client name | "<Client> website developer: Sahan Sachintha" |
+| all 10 | `sameAs` lists sahansachintha.com, www.sahansachintha.com and sahansac.vercel.app | remove the three lines in each developer `page.tsx` |
 
 ## Off-site work (owner, in priority order)
 

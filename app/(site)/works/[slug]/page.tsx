@@ -11,7 +11,7 @@ import { Projects, previewLink, teamOf } from "@/contents/projects";
 import { Site, SiteMetadata } from "@/config/site";
 import { getProjects } from "@/lib/collections";
 import { pageMetadata } from "@/lib/metadata";
-import { isIndexableProject } from "@/lib/seo/copy";
+import { isIndexableProject, projectPageTitle } from "@/lib/seo/copy";
 import { jsonLdHtml } from "@/lib/seo/json-ld";
 import { siteUrl } from "@/lib/site-url";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,7 @@ export async function generateMetadata({
   if (!project) return {};
   const metadata = pageMetadata(`/works/${project.slug}`, {
     // "<Project> developer" is how clients and their visitors search for who built a site.
-    title: `${project.title} developer case study`,
+    title: projectPageTitle(project.title),
     description: project.description,
   });
   if (isIndexableProject(project.status)) return metadata;

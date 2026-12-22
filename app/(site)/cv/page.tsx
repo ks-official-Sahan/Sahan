@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import PrintButton from "@/components/cv/PrintButton";
 import { HomeContainer } from "@/components/home/HomeSection";
-import { PageMetadata, Site, SiteMetadata } from "@/config/site";
+import { Identity, PageMetadata, Site, SiteMetadata } from "@/config/site";
 import { Experience } from "@/contents/experience";
 import { Projects } from "@/contents/projects";
 import { MySkills } from "@/contents/skills";
@@ -21,7 +21,7 @@ import { siteUrl } from "@/lib/site-url";
 export const metadata: Metadata = pageMetadata("/cv", PageMetadata.cv);
 
 // The portfolio holds no education data yet; this line is carried over from the old CV.
-const EDUCATION = "BEng (Hons) Software Engineering — IIC University (via Java Institute), graduated April 2026";
+const EDUCATION = `${Identity.education.degree} — ${Identity.education.name} (via ${Identity.education.via}), graduated April 2026`;
 const LINKEDIN = "https://www.linkedin.com/in/sahan-sachintha";
 
 // Always underlined: a link inside running text must not rely on colour alone (WCAG 1.4.1).

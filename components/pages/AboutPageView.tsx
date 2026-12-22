@@ -1,4 +1,5 @@
 import AboutBento from "@/components/about/AboutBento";
+import AboutFacts from "@/components/about/AboutFacts";
 import AboutHero from "@/components/about/AboutHero";
 import ExperienceSection from "@/components/about/ExperienceSection";
 import GitHubSection from "@/components/about/GitHubSection";
@@ -36,7 +37,7 @@ interface AboutPageViewProps {
   feedback: PublicFeedback[];
 }
 
-// Story order: who -> proof -> the person behind it -> what I do -> what I
+// Story order: who -> proof -> the facts -> the person behind it -> what I do -> what I
 // use -> where I have done it -> what I am building now -> what others say ->
 // how to reach me.
 const AboutPageView = ({ content, home, githubStats, github, packages, projects, experience, serviceGroups, skillGroups, feedback }: AboutPageViewProps) => (
@@ -45,6 +46,7 @@ const AboutPageView = ({ content, home, githubStats, github, packages, projects,
     <HomeContainer className="mt-10">
       <ProofStrip content={home.proof} projects={projects} />
     </HomeContainer>
+    <AboutFacts />
     <AboutBento content={content} githubStats={githubStats} />
     <ServiceSection content={content} home={home} serviceGroups={serviceGroups} />
     <SkillSection content={content} categories={skillGroups} />

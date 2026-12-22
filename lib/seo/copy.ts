@@ -47,6 +47,12 @@ export function documentTitle(pageTitle: string, brand = BRAND): string {
   return `${trimWords(clean, TITLE_MAX - suffix.length)}${suffix}`;
 }
 
+/** "<Project> developer case study", or "<Project> developer" when the long form would be cut mid-phrase. */
+export function projectPageTitle(project: string): string {
+  const long = `${project} developer case study`;
+  return `${long} | ${BRAND}`.length <= TITLE_MAX ? long : `${project} developer`;
+}
+
 const AVAILABILITY = /not in the stores|not published|unpublished|upcoming|offline|no public|ask me for a preview/i;
 
 function sentences(text: string): string[] {

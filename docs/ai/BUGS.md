@@ -8,7 +8,6 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 - Chat conversation rows link to `/admin/chatbot/conversations/[sessionId]` (`components/admin/chatbot/ConversationsClient.tsx`). No page exists at that route: `app/admin/(panel)/chatbot/conversations/` has only `page.tsx` and `skeleton.tsx`. Result: 404.
 - At width 640px and up, the open cookie banner covers the footer Legal links.
-- Production (master 9e94e4c, 2026-12-21) still serves canonicals, `robots.txt` `Sitemap:` and the sitemap index on sahansac.vercel.app, although the code defaults to sahansachintha.vercel.app. Cause: the Vercel `SITE_URLS` variable lists sahansac first (it goes in front of the defaults). Fix: reorder it in Vercel and redeploy; see `docs/seo-visibility-plan.md`, "Second pass".
 
 ## Ledger
 

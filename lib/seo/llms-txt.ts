@@ -90,7 +90,7 @@ export async function generateLlmsTxt(): Promise<string> {
     "## Author",
     `${SiteMetadata.author} — ${Site.myRole} at ${Site.org}, from ${Identity.locationLine}. Available for remote work.`,
     `Full name: ${Identity.fullLegalName}. Also known as: ${Identity.aliases.join(", ")}.`,
-    `Education: BEng (Hons) Software Engineering, ${Identity.education.name} (via ${Identity.education.via}).`,
+    `Education: ${Identity.education.degree}, ${Identity.education.name} (via ${Identity.education.via}).`,
     about.bento.cardDescription,
     ...(keySkills.length > 0 ? [`Key skills: ${keySkills.join(", ")}.`] : []),
     externalLink(`mailto:${Site.email}`, "Email", Site.email),

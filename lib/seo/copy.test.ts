@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { documentTitle, isIndexableArticle, metaDescription, wordCount } from "./copy";
+import { documentTitle, isIndexableArticle, metaDescription, projectPageTitle, wordCount } from "./copy";
 
 test("document titles keep the name and stay within 60 characters", () => {
   assert.equal(documentTitle("Sahan Sachintha | Full-Stack Software Engineer"), "Sahan Sachintha | Full-Stack Software Engineer");
@@ -10,6 +10,11 @@ test("document titles keep the name and stay within 60 characters", () => {
   assert.ok(long.length <= 60, long);
   assert.ok(long.endsWith("| Sahan Sachintha"), long);
   assert.equal(long.includes("  "), false);
+});
+
+test("project titles drop \"case study\" whole instead of cutting it", () => {
+  assert.equal(documentTitle(projectPageTitle("Valorem")), "Valorem developer case study | Sahan Sachintha");
+  assert.equal(documentTitle(projectPageTitle("Valorem Property Finder")), "Valorem Property Finder developer | Sahan Sachintha");
 });
 
 test("descriptions finish a sentence instead of a hard cut, and short lines name the author", () => {

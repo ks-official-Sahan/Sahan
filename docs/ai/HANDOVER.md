@@ -19,10 +19,11 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 - Canonical host is `sahansachintha.vercel.app` until July 2027 (switched from sahansac.vercel.app on 2026-12-21, to match the client developer pages and npm homepages); the Person `@id` stays on sahansachintha.com.
 - `config/site.ts` `Identity` is the one source for aliases, location (Tangalle, near Matara), profiles and client developer pages. Person JSON-LD, llms.txt and `/humans.txt` read it.
-- Works page titles: "<Project> developer case study".
+- Works page titles: "<Project> developer case study", or "<Project> developer" when that is too long.
 - Off-site to-do list and Search Console findings: `docs/seo-visibility-plan.md`.
 - Second pass (2026-12-21): footer shows `Identity.knownAs` and the full legal name as visible text on every page; LinkedIn and npm in footer "Elsewhere"; home title "Sahan Sachintha (Sahan Sac) | ..."; description and `Site.location` name Tangalle; dead `.com` domains removed from `sameAs`; d.valoremrealestate.ae and valorem-ae.vercel.app added to `developerPages`.
-- SEO work reached master in `9e94e4c` (2026-12-21); live canonicals, sitemap and `/humans.txt` not re-checked after deploy.
+- Live on 2026-12-22: canonicals, robots.txt, sitemap and `/humans.txt` on sahansachintha.vercel.app; the other vercel.app hosts redirect to it (308).
+- Third pass (2026-12-22): "Who is Sahan Sachintha?" section on About (`AboutFacts.tsx`), whole works titles (`projectPageTitle`), own hosts out of `sameAs`, one source for the degree. Fixes still needed on the client sites are in the plan doc, "Third pass".
 
 ## Branch and production state (as of 2026-12-21)
 

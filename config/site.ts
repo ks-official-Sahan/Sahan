@@ -51,6 +51,8 @@ export const Identity = {
   additionalName: "Sachintha",
   familyName: "Subasinghe Arachchi",
   fullLegalName: "Subasinghe Arachchige Sahan Sachintha",
+  /** The same name in its other spelling; both are in use. */
+  fullNameVariant: "Subasin Arachchige Sahan Sachintha",
   aliases: [
     "Sahan Sac",
     "Sahan Subasinghe",
@@ -63,6 +65,7 @@ export const Identity = {
     "Sahan Sachintha Subasin Arachchi",
     "Sahan Sachintha Subasinghe Arachchi",
     "Subasinghe Arachchige Sahan Sachintha",
+    "Subasin Arachchige Sahan Sachintha",
     "ks-official-sahan",
     "sahan-sac",
   ],
@@ -74,8 +77,8 @@ export const Identity = {
   country: "LK",
   nearby: "Matara",
   locationLine: "Tangalle (near Matara), Southern Province, Sri Lanka; also works from Colombo",
-  /** Same degree as the CV page (app/(site)/cv/page.tsx). */
-  education: { name: "IIC University", via: "Java Institute" },
+  /** One source for the CV, About, llms.txt and the Person JSON-LD. */
+  education: { degree: "BEng (Hons) Software Engineering", name: "IIC University", via: "Java Institute" },
   /** Profiles that are the owner's own account: schema.org sameAs. */
   profiles: [
     "https://github.com/ks-official-sahan",
@@ -90,14 +93,11 @@ export const Identity = {
     "https://www.tiktok.com/@sahan.sn",
     "https://www.skool.com/@sahan-sachintha-3378",
     "https://www.skool.com/@sahan-sachintha-5401",
-    // sahansachintha.com and sahansac.com stay out until they resolve again: a sameAs that does not answer is a dead link to crawlers.
-    "https://sahansachintha.vercel.app",
-    "https://sahansac.vercel.app",
+    // The site's own hosts stay out: the .com names do not resolve, and the other vercel.app names redirect to the canonical one (already the Person url).
   ],
   /** Developer pages on client sites he built: pages about him, not his accounts (schema.org subjectOf). */
   developerPages: [
     "https://lakeviewtangalle.com/developer",
-    "https://lakeviewtangalle.com/developer/cv",
     "https://www.evision-it.com/en/developer",
     "https://valoremrealestate.ae/developer",
     "https://d.valoremrealestate.ae/developer",
@@ -112,9 +112,9 @@ export const Identity = {
 
 export const PageMetadata = {
   about: {
-    title: "Full-stack engineer in Sri Lanka",
+    title: "About Sahan Sachintha, software engineer in Sri Lanka",
     description:
-      "Sahan Sachintha is a full-stack software engineer at Datalake Creative. Read his background, skills, and the products he ships remotely from Sri Lanka.",
+      "Who is Sahan Sachintha (Sahan Sac)? A full-stack software engineer from Tangalle, Sri Lanka, at Datalake Creative. His background, skills and projects.",
   },
   works: {
     title: "Web and mobile projects",
