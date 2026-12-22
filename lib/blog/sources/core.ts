@@ -16,7 +16,7 @@ import type { z } from "zod";
 import type { sourcesConfirmationSchema } from "./schema";
 
 // Listing, previewing and sending Post sources, with the reads injected
-// (./readers.ts), so the rules are tested without a database.
+// (./kinds.ts), so the rules are tested without a database.
 
 /** The signed-in user. `role` is the real role from the session, never a masked one. */
 export interface SourceActor {
