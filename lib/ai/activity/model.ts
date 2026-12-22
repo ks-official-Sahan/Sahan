@@ -1,5 +1,7 @@
 import type { AiAttempt, AiRunReport } from "@sahan-sac/ai-core/providers";
 
+import type { ModelPrice } from "@sahan-sac/ai-core/catalog";
+
 import type { AiRequestRowInput, AiUsageTotalInput } from "@/lib/data/ai-activity";
 
 // The AI request log's rules, with no storage and no Next.js: how one run
@@ -17,6 +19,9 @@ export const ACTIVITY_PAGE_SIZE = 50;
 /** Rough, as ai-core's own estimate: four characters to a token. Used only for cancelled attempts. */
 const CHARS_PER_TOKEN = 4;
 
+/** The price in force for a provider's model, in USD per million tokens; null when unknown. */
+export type PriceFor = (providerId: string, model: string | null) => ModelPrice | null;
+
 export interface AiRunPlan {
   requests: AiRequestRowInput[];
   totals: AiUsageTotalInput[];
@@ -24,10 +29,12 @@ export interface AiRunPlan {
 
 /**
  * Rows for one run. Every attempt counts, cancelled ones too, with tokens
- * estimated from the prompt length. Costs are unknown for now, so each
- * attempt is unpriced and its cost stays null.
+ * estimated from the prompt length. A cost is fixed now, from the price in
+ * force: an attempt with tokens and no known price is unpriced and its cost
+ * stays null (never zero). `price` null means the configuration could not be
+ * read, so every attempt is unpriced.
  */
-export function planRun(report: AiRunReport, requestId: string, now: Date): AiRunPlan {
+export function planRun(report: AiRunReport, requestId: string, now: Date, price: PriceFor | null): AiRunPlan {
   const requests: AiRequestRowInput[] = [];
   const totals = new Map<string, AiUsageTotalInput>();
   const day = now.toISOString().slice(0, 10);
@@ -39,6 +46,10 @@ export function planRun(report: AiRunReport, requestId: string, now: Date): AiRu
     const providerId = attempt.group ?? attempt.provider;
     const model = attempt.model ?? null;
     const ms = Math.max(0, Math.round(attempt.ms));
+    const tokens = (inputTokens ?? 0) + (outputTokens ?? 0);
+    // USD per million tokens times tokens is micro-dollars, so no further scaling.
+    const rate = price && tokens > 0 ? price(attempt.group ?? attempt.provider, model) : null;
+    const costMicros = price === null ? null : tokens === 0 ? 0 : rate ? Math.round((inputTokens ?? 0) * rate.input + (outputTokens ?? 0) * rate.output) : null;
 
     requests.push({
       requestId,
@@ -52,6 +63,7 @@ export function planRun(report: AiRunReport, requestId: string, now: Date): AiRu
       inputTokens,
       outputTokens,
       estimated: cancelled,
+      costMicros,
     });
 
     const key = `${providerId}\u0000${model ?? ""}`;
@@ -65,6 +77,7 @@ export function planRun(report: AiRunReport, requestId: string, now: Date): AiRu
       inputTokens: 0,
       outputTokens: 0,
       ms: 0,
+      costMicros: 0,
       unpriced: 0,
     };
     total.requests += 1;
@@ -72,7 +85,8 @@ export function planRun(report: AiRunReport, requestId: string, now: Date): AiRu
     total.inputTokens += inputTokens ?? 0;
     total.outputTokens += outputTokens ?? 0;
     total.ms += ms;
-    total.unpriced += 1;
+    if (costMicros === null) total.unpriced += 1;
+    else total.costMicros += costMicros;
     totals.set(key, total);
   };
 

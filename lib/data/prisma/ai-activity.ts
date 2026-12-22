@@ -12,19 +12,20 @@ export function aiActivityRepo(client: DbClient): AiActivityRepo {
     async record(requests, totals) {
       if (requests.length > 0) {
         await client.aiRequest.createMany({
-          data: requests.map((row: AiRequestRowInput) => ({ ...row, costMicros: null })),
+          data: requests.map((row: AiRequestRowInput) => ({ ...row, costMicros: row.costMicros === null ? null : BigInt(row.costMicros) })),
         });
       }
       // One upsert per day, provider, model and purpose: the database adds the increments, so overlapping requests never lose a count.
       for (const t of totals as readonly AiUsageTotalInput[]) {
         await client.$executeRaw`
           INSERT INTO ${table("ai_usage_daily")} AS daily ("day", "providerId", "model", "purpose", "requests", "failures", "inputTokens", "outputTokens", "costMicros", "unpriced", "ms")
-          VALUES (${t.day}::date, ${t.providerId}, ${t.model}, ${t.purpose}, ${t.requests}, ${t.failures}, ${t.inputTokens}, ${t.outputTokens}, 0, ${t.unpriced}, ${t.ms})
+          VALUES (${t.day}::date, ${t.providerId}, ${t.model}, ${t.purpose}, ${t.requests}, ${t.failures}, ${t.inputTokens}, ${t.outputTokens}, ${t.costMicros}, ${t.unpriced}, ${t.ms})
           ON CONFLICT ("day", "providerId", "model", "purpose") DO UPDATE SET
             "requests" = daily."requests" + EXCLUDED."requests",
             "failures" = daily."failures" + EXCLUDED."failures",
             "inputTokens" = daily."inputTokens" + EXCLUDED."inputTokens",
             "outputTokens" = daily."outputTokens" + EXCLUDED."outputTokens",
+            "costMicros" = daily."costMicros" + EXCLUDED."costMicros",
             "unpriced" = daily."unpriced" + EXCLUDED."unpriced",
             "ms" = daily."ms" + EXCLUDED."ms"`;
       }
@@ -49,12 +50,14 @@ export function aiActivityRepo(client: DbClient): AiActivityRepo {
 
     async usageBetween(fromDay, toDay) {
       // The primary key starts with the day, so this is one range scan over the month's rows.
-      const rows = await client.$queryRaw<Array<{ day: string; providerId: string; model: string; requests: bigint; inputTokens: bigint; outputTokens: bigint }>>`
-        SELECT to_char("day", 'YYYY-MM-DD') AS day, "providerId", "model", SUM("requests")::bigint AS requests, SUM("inputTokens")::bigint AS "inputTokens", SUM("outputTokens")::bigint AS "outputTokens"
+      const rows = await client.$queryRaw<Array<{ day: string; providerId: string; model: string; requests: bigint; inputTokens: bigint; outputTokens: bigint; costMicros: bigint; unpriced: bigint }>>`
+        SELECT to_char("day", 'YYYY-MM-DD') AS day, "providerId", "model", SUM("requests")::bigint AS requests, SUM("inputTokens")::bigint AS "inputTokens", SUM("outputTokens")::bigint AS "outputTokens", SUM("costMicros")::bigint AS "costMicros", SUM("unpriced")::bigint AS unpriced
         FROM ${table("ai_usage_daily")}
         WHERE "day" >= ${fromDay}::date AND "day" <= ${toDay}::date
         GROUP BY "day", "providerId", "model"`;
-      return rows.map((row): AiUsageDayRow => ({ day: row.day, providerId: row.providerId, model: row.model, requests: Number(row.requests), inputTokens: Number(row.inputTokens), outputTokens: Number(row.outputTokens) }));
+      return rows.map((row): AiUsageDayRow => ({
+        day: row.day, providerId: row.providerId, model: row.model, requests: Number(row.requests), inputTokens: Number(row.inputTokens), outputTokens: Number(row.outputTokens), costMicros: Number(row.costMicros), unpriced: Number(row.unpriced),
+      }));
     },
 
     async pruneRequestsBefore(before, batch) {

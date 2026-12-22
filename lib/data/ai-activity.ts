@@ -14,6 +14,8 @@ export interface AiRequestRowInput {
   inputTokens: number | null;
   outputTokens: number | null;
   estimated: boolean;
+  /** Estimated cost fixed when the attempt ran, in whole millionths of a US dollar; null when unpriced. */
+  costMicros: number | null;
 }
 
 export interface AiUsageTotalInput {
@@ -27,6 +29,8 @@ export interface AiUsageTotalInput {
   failures: number;
   inputTokens: number;
   outputTokens: number;
+  /** Estimated cost of the priced attempts, in millionths of a US dollar. */
+  costMicros: number;
   ms: number;
   unpriced: number;
 }
@@ -40,6 +44,8 @@ export interface AiUsageDayRow {
   requests: number;
   inputTokens: number;
   outputTokens: number;
+  costMicros: number;
+  unpriced: number;
 }
 
 export interface AiRequestView {
