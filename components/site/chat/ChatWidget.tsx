@@ -14,6 +14,8 @@ import ChatMarkdown from "./ChatMarkdown";
 import ChatSources from "./ChatSources";
 
 interface ChatMessage {
+  /** Shows the contact options under the message. */
+  contact?: boolean;
   role: "user" | "assistant";
   content: string;
   cutShort?: boolean;
