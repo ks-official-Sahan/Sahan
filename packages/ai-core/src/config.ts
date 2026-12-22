@@ -1,8 +1,18 @@
 import { z } from "zod";
 
+import type { ModelPrice } from "./catalog";
+
 // The saved AI configuration and its resolution to an ordered chain. Pure: no
 // database, Redis or Next.js. This version holds only provider switches; later
 // tickets add chains, models and limits. Values are sparse: an absent switch is on.
+
+/** The largest price a developer may enter, USD per million tokens: above every published rate by a wide margin. */
+export const PRICE_MAX = 1000;
+
+export const modelPriceSchema = z.object({
+  input: z.number().finite().min(0).max(PRICE_MAX),
+  output: z.number().finite().min(0).max(PRICE_MAX),
+});
 
 /** `.loose()` keeps keys this version does not know, so a read and a later save never drop them. */
 export const aiConfigSchema = z
@@ -13,11 +23,18 @@ export const aiConfigSchema = z
       .object({ chatbot: z.boolean().optional(), blog: z.boolean().optional() })
       .loose()
       .optional(),
+    // A developer's price changes, USD per million tokens, by provider then model (#138).
+    prices: z.record(z.string(), z.record(z.string(), modelPriceSchema)).optional(),
   })
   .loose();
 
 export type AiConfig = z.infer<typeof aiConfigSchema>;
 export type SavedSwitches = NonNullable<AiConfig["switches"]>;
+
+/** A developer's price for one model, or undefined when it is not changed. */
+export function changedPrices(config: AiConfig, providerId: string): Record<string, ModelPrice> {
+  return config.prices?.[providerId] ?? {};
+}
 
 export type SkipReason = "off" | "not_configured" | "needs_paid_use";
 

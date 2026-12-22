@@ -80,6 +80,32 @@ test.describe("super admin", () => {
 });
 
 // The developer fixture gets a passkey for this test and loses it again at the end.
+// Model lists and prices (#138): read-only for a super admin, editable for a developer. Nothing is saved here.
+test.describe("super admin and provider models", () => {
+  test.use({ storageState: STORAGE_STATE.owner });
+
+  test("reads the Anthropic models with efforts and prices, and cannot edit a price", async ({ page }) => {
+    await page.goto("/admin/ai/providers/anthropic");
+    await expect(page.getByRole("heading", { name: "Anthropic models", level: 1 })).toBeVisible();
+    await expect(page.getByRole("row", { name: /Claude Opus 5\.6/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Edit price" })).toHaveCount(0);
+  });
+
+  test("an unknown provider id is not found", async ({ page }) => {
+    await expectAdminNotFound(page, "/admin/ai/providers/not-a-provider");
+  });
+});
+
+test.describe("developer and provider models", () => {
+  test.use({ storageState: STORAGE_STATE.developer });
+
+  test("sees the Edit price control on the models page", async ({ page }) => {
+    await page.goto("/admin/ai/providers/anthropic");
+    await expect(page.getByRole("row", { name: /Claude Opus 5\.6/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Edit price" }).first()).toBeVisible();
+  });
+});
+
 test.describe("developer with an authenticator app and a passkey", () => {
   test.use({ storageState: STORAGE_STATE.developer });
 
