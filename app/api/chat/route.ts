@@ -162,9 +162,8 @@ export async function POST(request: NextRequest) {
   }
 
   // The runtime is read once, here, after every cheap check: an anonymous caller
-  // cannot cause a configuration read without passing them. No provider answers
-  // the same way as switched off.
-  // The runtime and the stored chatbot settings are read here, once, after every cheap check.
+  // cannot cause a configuration read without passing them. The stored chatbot
+  // settings are read in the try block below, after the same checks.
   const runtime = await loadAiRuntime("chat");
 
   const t0 = Date.now();
