@@ -9,7 +9,7 @@ import type { Repos } from "@/lib/data/repos";
 import type { GitHubSnapshot } from "@/lib/github-feed/types";
 
 import type { SourceDeps, SourceItem } from "./core";
-import { isPublicPost } from "./readers";
+import { isPublicPost } from "./kinds";
 
 // Reads the private kinds of Post source, for a developer only (core.ts gates
 // every call). Each item takes only its approved fields, and carries the filter

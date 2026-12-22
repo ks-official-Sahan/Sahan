@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import type { SourceOption, SourcesPreview } from "@sahan-sac/blog-kit/sources";
+
+import { filterOptions, NO_SOURCES, previewPending, sourcesBody, withPreview } from "./selection";
+
+const a: SourceOption = { kind: "work", id: "a", label: "Harbour app", detail: "Bookings" };
+const b: SourceOption = { kind: "post", id: "b", label: "Caching notes" };
+const preview = (over: Partial<SourcesPreview>): SourcesPreview => ({ text: "A", digest: "d", items: [], dropped: [], ...over });
+
+test("nothing may be sent until the preview of the choice has arrived", () => {
+  const selection = { chosen: [a], preview: null, dropped: [] };
+  assert.equal(previewPending(NO_SOURCES), false);
+  assert.equal(previewPending(selection), true);
+  assert.equal(previewPending(withPreview(selection, preview({}))), false);
+});
+
+test("a dropped item leaves the choice and is named", () => {
+  const next = withPreview({ chosen: [a, b], preview: null, dropped: [] }, preview({ dropped: [{ kind: "post", id: "b" }] }));
+  assert.deepEqual(next.chosen, [a]);
+  assert.deepEqual(next.dropped, ["Caching notes"]);
+  assert.deepEqual(sourcesBody(next), { sources: [{ kind: "work", id: "a" }], sourcesDigest: "d" });
+});
+
+test("no choice adds nothing to the request", () => {
+  assert.deepEqual(sourcesBody(NO_SOURCES), {});
+});
+
+test("search matches every word in the name or the short line, within the kind", () => {
+  assert.deepEqual(filterOptions([a, b], " book HARB ", ""), [a]);
+  assert.deepEqual(filterOptions([a, b], "", "post"), [b]);
+  assert.deepEqual(filterOptions([a, b], "caching", "work"), []);
+});

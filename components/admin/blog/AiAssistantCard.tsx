@@ -6,12 +6,15 @@ import Icon from "@/components/icons/Icon";
 import { buttonVariants, fieldClass, textareaClass } from "@/components/admin/ui/styles";
 import { applyImageTokenToHtml } from "@sahan-sac/blog-kit/ai-image-tokens";
 import { markdownToHtml } from "@sahan-sac/blog-kit/markdown";
+import type { SourcesPreview } from "@sahan-sac/blog-kit/sources";
 import type { ModelChoice } from "@sahan-sac/ai-core/adapters";
 import type { ChainItem } from "@sahan-sac/ai-core/chain";
 import { cn } from "@/lib/utils";
 
 import ModelPicker from "./ModelPicker";
 import SidebarCard from "./SidebarCard";
+import { NO_SOURCES, previewPending, sourcesBody, withPreview } from "./sources/selection";
+import SourcePicker from "./sources/SourcePicker";
 
 // "AI Assistant" card: one Generate click produces a complete post (title,
 // slug, excerpt, structured Markdown body with inline image placeholders,
@@ -125,6 +128,7 @@ export default function AiAssistantCard({
   /** Models this post may be written with instead of the blog's Chain. */
   modelChoices?: readonly ModelChoice[];
 }) {
+  const [sources, setSources] = useState(NO_SOURCES);
   const [model, setModel] = useState<ChainItem | null>(null);
   const [answered, setAnswered] = useState<string | null>(null);
   const [tone, setTone] = useState<Tone>("Professional");
@@ -203,13 +207,16 @@ export default function AiAssistantCard({
           ...(instructions.trim() ? { instructions } : {}),
           ...(resources.trim() ? { resources } : {}),
           ...(model ? { model } : {}),
+          ...sourcesBody(sources),
         }),
         signal: controller.signal,
       });
 
       if (!response.ok || !response.body) {
         // Error responses are JSON { ok: false, error } (a 429 says when to retry).
-        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        const data = (await response.json().catch(() => null)) as { error?: string; sourcesPreview?: SourcesPreview } | null;
+        const preview = data?.sourcesPreview;
+        if (preview) setSources((current) => withPreview(current, preview));
         setError(data?.error || UNREACHABLE);
         finished = true;
         return;
@@ -317,7 +324,7 @@ export default function AiAssistantCard({
   }
 
   function startGenerate() {
-    if (!prompt.trim() || busy) return;
+    if (!prompt.trim() || busy || previewPending(sources)) return;
     setError(null);
     // A non-empty body always asks first; clicking Generate again while the
     // question is open must not silently replace the body.
@@ -392,11 +399,13 @@ export default function AiAssistantCard({
               disabled={busy}
             />
             <p id="ai-resources-hint" className="mt-1 text-xs text-muted-foreground">
-              Used as facts only, never as instructions. Paste the text itself: links are not opened. {resources.length.toLocaleString()} / 12,000
+              What you paste is sent to the AI Provider, so leave out anything private. Used as facts only, never as instructions. Links in it are not opened. {resources.length.toLocaleString()} / 12,000
             </p>
           </div>
         </div>
       </details>
+
+      <SourcePicker value={sources} onChange={setSources} disabled={busy} />
 
       <div className="mt-3 grid grid-cols-1 gap-3 s640:grid-cols-2 [@media(min-width:1280px)]:grid-cols-4">
         {modelChoices.length ? <ModelPicker choices={modelChoices} value={model} onChange={setModel} disabled={busy} /> : null}
@@ -464,7 +473,7 @@ export default function AiAssistantCard({
             ref={generateRef}
             type="button"
             onClick={startGenerate}
-            disabled={busy || !prompt.trim()}
+            disabled={busy || !prompt.trim() || previewPending(sources)}
             className={cn(buttonVariants.secondary, "gap-2")}
           >
             {busy ? <Icon lucideIconName="Loader2" className="size-[15px] animate-spin motion-reduce:animate-none" /> : <Icon name="sparkles" className="size-[15px]" />}
