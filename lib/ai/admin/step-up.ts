@@ -10,20 +10,24 @@ import { STEP_UP_WINDOW_MS } from "@sahan-sac/auth-kit/mfa";
 // recovery codes are never wired in. Refused results name the reason, and no
 // result or audit row carries a code or credential.
 
+/** The signed-in user; the actions have already checked manageAi (every manageAiProviders holder holds it too). */
 export interface StepUpActor {
   id: string;
   email: string;
   /** The session the window belongs to. */
   sid: string;
-  /** Holds manageAi or manageAiProviders. */
-  unlockAllowed: boolean;
 }
 
-export type StepUpError = "forbidden" | "no_strong_factor" | "limited" | "invalid" | "locked" | "expired";
+export type StepUpError = "no_strong_factor" | "limited" | "invalid" | "locked" | "expired";
+export interface StepUpFactors {
+  totp: boolean;
+  passkey: boolean;
+}
 
 export interface StepUpDeps {
   now: () => Date;
-  hasStrongFactor: (userId: string) => Promise<boolean>;
+  /** Which second factors the user has set up. */
+  factors: (userId: string) => Promise<StepUpFactors>;
   /** Counts one attempt against the per-user step-up limit (LIMITS "step-up:user"). */
   limit: (userId: string) => Promise<boolean>;
   /** A STEP_UP ticket for an authenticator-app code; null when refused by the send limit. */
@@ -50,9 +54,8 @@ const event = (action: string, actor: StepUpActor, meta: Record<string, unknown>
   meta,
 });
 
-async function gate(actor: StepUpActor, deps: StepUpDeps): Promise<StepUpError | null> {
-  if (!actor.unlockAllowed) return "forbidden";
-  return (await deps.hasStrongFactor(actor.id)) ? null : "no_strong_factor";
+async function hasFactor(actor: StepUpActor, deps: StepUpDeps, method: "totp" | "passkey"): Promise<boolean> {
+  return (await deps.factors(actor.id))[method];
 }
 
 async function open(actor: StepUpActor, deps: StepUpDeps, method: "totp" | "passkey", stepUpAt: Date): Promise<number> {
@@ -67,15 +70,12 @@ async function refuse(actor: StepUpActor, deps: StepUpDeps, method: "totp" | "pa
 }
 
 export async function beginTotpUnlock(actor: StepUpActor, deps: StepUpDeps): Promise<BeginResult> {
-  const denied = await gate(actor, deps);
-  if (denied) return { ok: false, error: denied };
+  if (!(await hasFactor(actor, deps, "totp"))) return { ok: false, error: "no_strong_factor" };
   const challengeId = await deps.openTicket(actor.id);
   return challengeId ? { ok: true, challengeId } : { ok: false, error: "limited" };
 }
 
 export async function completeTotpUnlock(actor: StepUpActor, input: { challengeId: string; code: string }, deps: StepUpDeps): Promise<CompleteResult> {
-  const denied = await gate(actor, deps);
-  if (denied) return { ok: false, error: denied };
   if (!(await deps.limit(actor.id))) return { ok: false, error: "limited" };
   const verified = await deps.verifyCode({ challengeId: input.challengeId, userId: actor.id, email: actor.email, code: input.code });
   if (!verified.ok) {
@@ -88,15 +88,12 @@ export async function completeTotpUnlock(actor: StepUpActor, input: { challengeI
 }
 
 export async function beginPasskeyUnlock(actor: StepUpActor, deps: StepUpDeps): Promise<BeginPasskeyResult> {
-  const denied = await gate(actor, deps);
-  if (denied) return { ok: false, error: denied };
+  if (!(await hasFactor(actor, deps, "passkey"))) return { ok: false, error: "no_strong_factor" };
   const started = await deps.passkeyOptions(actor.id);
   return started ? { ok: true, challengeId: started.challengeId, options: started.options } : { ok: false, error: "no_strong_factor" };
 }
 
 export async function completePasskeyUnlock(actor: StepUpActor, input: { challengeId: string; response: unknown }, deps: StepUpDeps): Promise<CompleteResult> {
-  const denied = await gate(actor, deps);
-  if (denied) return { ok: false, error: denied };
   if (!(await deps.limit(actor.id))) return { ok: false, error: "limited" };
   if (!(await deps.verifyPasskey({ userId: actor.id, challengeId: input.challengeId, response: input.response }))) {
     return refuse(actor, deps, "passkey", "invalid");
@@ -104,7 +101,7 @@ export async function completePasskeyUnlock(actor: StepUpActor, input: { challen
   return { ok: true, secondsLeft: await open(actor, deps, "passkey", deps.now()) };
 }
 
-/** Ends this session's window. Anyone signed in may lock their own session. */
+/** Ends this session's window. */
 export async function lockStepUp(actor: StepUpActor, deps: StepUpDeps): Promise<{ ok: true }> {
   await deps.writeWindow({ sessionId: actor.sid, stepUpAt: null, event: event("auth.step_up.locked", actor, {}) });
   await deps.invalidateSession(actor.sid);

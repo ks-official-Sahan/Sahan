@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { diffMatrix, validateMatrix, type Matrix } from "./rbac-rules";
-import { authKit } from "./kit-config";
+import { authKit, defaultPermissionsFor } from "./kit-config";
 
 // Regression: saving the matrix for a custom role (a row in the roles table,
 // not in authKit.roles) returned "No changes to save." because the diff only
@@ -24,4 +24,12 @@ test("a custom role's change is diffed when the live role list is passed", () =>
 
 test("a never-grantable permission on a custom role is refused", () => {
   assert.equal(validateMatrix(matrixWith(CUSTOM, "managePermissions"), roles).ok, false);
+});
+
+// Every holder of manageAiProviders also holds manageAi, so one check (manageAi) gates the AI actions.
+test("every built-in role that holds manageAiProviders also holds manageAi", () => {
+  for (const role of authKit.roles) {
+    const granted = defaultPermissionsFor(role);
+    if (granted.includes("manageAiProviders")) assert.ok(granted.includes("manageAi"), role);
+  }
 });

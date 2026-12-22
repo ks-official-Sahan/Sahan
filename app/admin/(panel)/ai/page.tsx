@@ -47,14 +47,15 @@ function Step({ label, step }: { label: string; step: ChainStep | null }) {
 async function AiOverviewContent() {
   const user = await requirePermission("viewAi");
   const chains = purposeChains();
-  const unlockable = hasPermission(user, "manageAi") || hasPermission(user, "manageAiProviders");
+  // manageAi gates the unlock; every manageAiProviders holder also holds it (rbac test).
+  const unlockable = hasPermission(user, "manageAi");
   const stepUp = unlockable ? await stepUpPanelState(user) : null;
 
   return (
     <div className="space-y-8">
       <PageHeader title="AI overview" description="Which provider answers each purpose now, and which one is tried next if it fails. Set by environment variables for now." />
 
-      {stepUp ? <StepUpPanel secondsLeft={stepUp.secondsLeft} unlockable={unlockable} hasStrongFactor={stepUp.hasStrongFactor} /> : null}
+      {stepUp ? <StepUpPanel secondsLeft={stepUp.secondsLeft} factors={stepUp.factors} /> : null}
 
       <div className="grid grid-cols-1 gap-6 s768:grid-cols-2">
         {chains.map((chain) => {

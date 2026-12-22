@@ -1,6 +1,6 @@
 import "server-only";
 
-import { hasStrongFactor, stepUpSecondsLeft } from "@sahan-sac/auth-kit/mfa";
+import { stepUpSecondsLeft } from "@sahan-sac/auth-kit/mfa";
 
 import { audit, auditSafe } from "@/lib/admin/audit";
 import { limit } from "@/lib/cache/ratelimit";
@@ -25,9 +25,9 @@ export type { StepUpCheck };
 /** The real dependencies of the unlock and lock core (lib/ai/admin/step-up.ts). */
 export const stepUpDeps: StepUpDeps = {
   now: () => new Date(),
-  hasStrongFactor: async (userId) => {
-    const factors = await factorsOf(userId);
-    return factors ? hasStrongFactor(factors) : false;
+  factors: async (userId) => {
+    const row = await factorsOf(userId);
+    return { totp: row?.totp ?? false, passkey: (row?.passkeys ?? 0) > 0 };
   },
   limit: async (userId) => (await limit("step-up:user", userId)).ok,
   openTicket: async (userId) => {
@@ -50,11 +50,11 @@ export const stepUpDeps: StepUpDeps = {
   audit: (event) => auditSafe(event),
 };
 
-/** What the AI overview needs to show: seconds left in this session's window, and whether a strong factor is set up. */
-export async function stepUpPanelState(user: { id: string; sid: string }): Promise<{ secondsLeft: number; hasStrongFactor: boolean }> {
-  const [check, factors] = await Promise.all([repos.sessions.findStepUpState(user.sid), factorsOf(user.id)]);
+/** What the AI overview needs: seconds left in this session's window, and which second factors the user has. */
+export async function stepUpPanelState(user: { id: string; sid: string }): Promise<{ secondsLeft: number; factors: { totp: boolean; passkey: boolean } }> {
+  const [check, row] = await Promise.all([repos.sessions.findStepUpState(user.sid), factorsOf(user.id)]);
   return {
     secondsLeft: check ? stepUpSecondsLeft(check.stepUpAt, new Date()) : 0,
-    hasStrongFactor: factors ? hasStrongFactor(factors) : false,
+    factors: { totp: row?.totp ?? false, passkey: (row?.passkeys ?? 0) > 0 },
   };
 }

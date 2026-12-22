@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { beginPasskeyUnlock, beginTotpUnlock, completePasskeyUnlock, completeTotpUnlock, lockStepUp, type StepUpDeps } from "./step-up";
 
 const NOW = new Date("2026-12-22T10:00:00.000Z");
-const actor = { id: "user-1", email: "dev@example.com", sid: "sid-a", unlockAllowed: true };
+const actor = { id: "user-1", email: "dev@example.com", sid: "sid-a" };
 
 function fakeDeps(over: Partial<StepUpDeps> = {}) {
   const calls: string[] = [];
@@ -12,7 +12,7 @@ function fakeDeps(over: Partial<StepUpDeps> = {}) {
   const windows: Array<{ sessionId: string; stepUpAt: Date | null }> = [];
   const deps: StepUpDeps = {
     now: () => NOW,
-    hasStrongFactor: async () => true,
+    factors: async () => ({ totp: true, passkey: true }),
     limit: async () => true,
     openTicket: async () => "ticket-1",
     // Only the authenticator app's current code passes; emailed and recovery codes do not.
@@ -65,21 +65,15 @@ test("a failed code is audited with no code in the row", async () => {
   assert.equal(JSON.stringify(seen).includes("000000"), false);
 });
 
-test("a user without manageAi or manageAiProviders is refused before anything is checked", async () => {
-  const f = fakeDeps();
-  const denied = { ...actor, unlockAllowed: false };
-  assert.deepEqual(await beginTotpUnlock(denied, f.deps), { ok: false, error: "forbidden" });
-  assert.deepEqual(await completeTotpUnlock(denied, { challengeId: "ticket-1", code: "123456" }, f.deps), { ok: false, error: "forbidden" });
-  assert.deepEqual(await beginPasskeyUnlock(denied, f.deps), { ok: false, error: "forbidden" });
-  assert.deepEqual(f.calls, []);
-  assert.deepEqual(f.windows, []);
-});
-
-test("someone with no authenticator app or passkey is sent to add one, and no ticket is opened", async () => {
+test("no authenticator app means no code ticket; no passkey means no passkey challenge", async () => {
   let opened = false;
-  const f = fakeDeps({ hasStrongFactor: async () => false, openTicket: async () => ((opened = true), "t") });
+  const f = fakeDeps({ factors: async () => ({ totp: false, passkey: true }), openTicket: async () => ((opened = true), "t") });
   assert.deepEqual(await beginTotpUnlock(actor, f.deps), { ok: false, error: "no_strong_factor" });
   assert.equal(opened, false);
+  let asked = false;
+  const g = fakeDeps({ factors: async () => ({ totp: true, passkey: false }), passkeyOptions: async () => ((asked = true), null) });
+  assert.deepEqual(await beginPasskeyUnlock(actor, g.deps), { ok: false, error: "no_strong_factor" });
+  assert.equal(asked, false);
 });
 
 test("the step-up attempt limit is checked before any code or passkey is tried", async () => {
