@@ -12,6 +12,7 @@ export default defineConfig({
     "src/prompts.ts",
     "src/helper-prompts.ts",
     "src/images.ts",
+    "src/tools.ts",
     "src/slug.ts",
     "src/markdown.ts",
     "src/chart.ts",

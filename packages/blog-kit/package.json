@@ -29,6 +29,7 @@
     "./prompts": "./src/prompts.ts",
     "./helper-prompts": "./src/helper-prompts.ts",
     "./images": "./src/images.ts",
+    "./tools": "./src/tools.ts",
     "./slug": "./src/slug.ts",
     "./markdown": "./src/markdown.ts",
     "./chart": "./src/chart.ts",
@@ -100,6 +101,10 @@
       "./images": {
         "types": "./dist/images.d.ts",
         "import": "./dist/images.js"
+      },
+      "./tools": {
+        "types": "./dist/tools.d.ts",
+        "import": "./dist/tools.js"
       },
       "./slug": {
         "types": "./dist/slug.d.ts",
