@@ -21,6 +21,7 @@ It is headless and framework-agnostic: no Prisma, no Next.js APIs, no React. The
 | --- | --- |
 | `@sahan-sac/chat-kit/types` | `ChatbotConfig`, `ChatSite` (the owner identity; optional `kind`, `scope` and `linkExample` set the wording, default "site"), `ChatTurn`, `CHAT_TONES` |
 | `@sahan-sac/chat-kit/handler` | `runChat(input, deps)`, `CHAT_BUDGETS` (12 s per attempt, 20 s chain, 5 s hedge, 500 tokens) |
+| `@sahan-sac/chat-kit/stream` | `streamChat(input, deps)`: `runChat` sentence by sentence. Each finished sentence is filtered together with everything before it, then handed to `onSentence`. `ending` is `complete`, `cut-short` or `refused` |
 | `@sahan-sac/chat-kit/knowledge` | `buildKnowledge(sources)`, `profileSection(site)`, `trainingSection(entries)`, `knowledgeHosts(text)` |
 | `@sahan-sac/chat-kit/prompts` | `buildChatPrompt` (fixed system prompt, knowledge as fenced reference data) |
 | `@sahan-sac/chat-kit/guard` | `guardUserMessage`, `filterModelOutput` (strips HTML, secrets, `/admin` paths and links to hosts not allowed) |
@@ -28,7 +29,7 @@ It is headless and framework-agnostic: no Prisma, no Next.js APIs, no React. The
 | `@sahan-sac/chat-kit/adapter` | `ChatStore`, `ChatSessionInput`, `ChatMessageInput` |
 | `@sahan-sac/chat-kit/session-summaries` | `ChatSessionSummary`, `parseChatSessionListParams`, page-size limits for the admin conversations list |
 
-Only `handler` imports `server-only`. The other subpaths are pure, and `session-summaries` and `types` are safe in client components.
+Only `handler` and `stream` import `server-only`. The other subpaths are pure, and `session-summaries` and `types` are safe in client components.
 
 ## Environment
 
