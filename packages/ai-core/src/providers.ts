@@ -162,8 +162,23 @@ export function cooldownFor(outcome: AiOutcome): number {
   return 0;
 }
 
+/** The strict-limit port (ticket #152): one call per real attempt. Throwing or `{ ok: false }` means the attempt is not sent. */
+export interface AiReserveCall {
+  provider: string;
+  group?: string;
+  model?: string;
+  prompt: ModelPrompt;
+  maxTokens?: number;
+  effort?: Effort;
+  jsonMode?: JsonMode;
+}
+export type AiReservation = { ok: true; settle: (usage: AiUsage) => Promise<void> } | { ok: false };
+export type AiReserve = (call: AiReserveCall) => Promise<AiReservation>;
+
 export interface AiServiceDeps {
   providers: readonly AiProvider[];
+  /** Strict limits: reserves before each attempt is sent (strict-limits.ts). Absent = no limit work at all. */
+  reserve?: AiReserve;
   /** Per-provider attempt budget. */
   timeoutMs?: number;
   /** Whole-chain budget; the remaining time caps each later attempt. */
@@ -284,6 +299,20 @@ export function createAiService(deps: AiServiceDeps) {
       return index;
     };
 
+    // Settles still running when the answer is returned: the correction is written before the caller continues.
+    const settles: Promise<void>[] = [];
+    type Admission = { kind: "go"; reservation?: { settle: (usage: AiUsage) => Promise<void> } } | { kind: "refused" } | { kind: "skip" };
+    const admit = async (provider: AiProvider): Promise<Admission> => {
+      if (!deps.reserve) return { kind: "go" };
+      if (cancelLosers.signal.aborted || result) return { kind: "skip" };
+      try {
+        const reservation = await deps.reserve({ provider: provider.name, group: provider.group, model: provider.model, prompt, maxTokens: options?.maxTokens, effort: options?.effort ?? provider.effort, jsonMode: options?.jsonMode });
+        return reservation.ok ? { kind: "go", reservation } : { kind: "refused" };
+      } catch {
+        return { kind: "refused" };
+      }
+    };
+
     const launch = (hedge = false): boolean => {
       if (result || stopped) return false;
       const index = eligible();
@@ -299,9 +328,25 @@ export function createAiService(deps: AiServiceDeps) {
       const started = now();
       flying.set(provider, started);
       const call = { maxTokens: options?.maxTokens, jsonMode: options?.jsonMode, effort: options?.effort };
-      const run = attempt(provider, prompt, call, Math.min(timeoutMs, remaining), cancelLosers.signal).then((raw) => {
+      const run = admit(provider).then((admission) => {
+        if (admission.kind === "skip") {
+          flying.delete(provider);
+          return;
+        }
+        if (admission.kind === "refused") {
+          // Not sent: no health, cooldown or latency change. The chain moves on at once.
+          flying.delete(provider);
+          const effort = options?.effort ?? provider.effort;
+          attempts.push({ provider: provider.name, ...(provider.group ? { group: provider.group } : {}), ok: false, errorClass: "limit_reached", ms: now() - started, ...(provider.model ? { model: provider.model } : {}), ...(effort ? { effort } : {}) });
+          if (!result && !stopped) launch();
+          return;
+        }
+        const reservation = admission.reservation;
+        return attempt(provider, prompt, call, Math.min(timeoutMs, remaining), cancelLosers.signal).then((raw) => {
         flying.delete(provider);
-        if (result || external?.aborted) return; // Lost the race or the caller left; recorded as cancelled, not the provider's fault.
+        if (result || external?.aborted) return; // Lost the race or the caller left; recorded as cancelled, not the provider's fault. Its reservation stays.
+        // A reported use is settled from the raw reply, before any output check (a turned-down reply still used tokens).
+        if (raw.ok && raw.usage && reservation) settles.push(reservation.settle(raw.usage).catch(() => logger.warn("ai strict limit correction failed", { provider: provider.name })));
         const ms = now() - started;
         let outcome = raw;
         if (outcome.ok && options?.accept) {

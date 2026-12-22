@@ -42,7 +42,8 @@
     "./policy": "./src/policy.ts",
     "./live-models": "./src/live-models.ts",
     "./catalog-merge": "./src/catalog-merge.ts",
-    "./limits": "./src/limits.ts"
+    "./limits": "./src/limits.ts",
+    "./strict-limits": "./src/strict-limits.ts"
   },
   "types": "./src/index.ts",
   "main": "./src/index.ts",
@@ -132,6 +133,10 @@
       "./limits": {
           "types": "./dist/limits.d.ts",
           "import": "./dist/limits.js"
+        },
+      "./strict-limits": {
+          "types": "./dist/strict-limits.d.ts",
+          "import": "./dist/strict-limits.js"
         },
         "./package.json": "./package.json",
       "./catalog": {
