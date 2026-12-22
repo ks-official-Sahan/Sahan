@@ -16,6 +16,7 @@ test("unsaved settings go with the question, and the answer shows its sources, m
   });
   await page.goto("/admin/chatbot/playground");
   const ask = page.getByRole("region", { name: "Ask a question" });
+  await expect(ask).toBeVisible();
   test.skip(await page.getByText("No AI Provider is ready for the chatbot").isVisible(), "needs a chat provider key");
 
   await page.getByLabel("Personality").fill("Unsaved e2e personality.");

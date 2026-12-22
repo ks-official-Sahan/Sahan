@@ -29,7 +29,7 @@ async function PlaygroundContent() {
     <div className="space-y-8">
       <PageHeader
         title="Chatbot playground"
-        description="Try the settings before visitors get them. Nothing you ask here is stored as a conversation or counts towards the visitors' daily limit."
+        description="Try the settings before visitors get them. Nothing you ask here is stored as a conversation or counts towards the visitors' daily limit. Costs are for the first model of the Chain; a fallback model can cost more."
       />
       <Playground
         config={config}

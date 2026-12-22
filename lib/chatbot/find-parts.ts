@@ -13,6 +13,7 @@ import { knowledgeReader } from "@/lib/data/knowledge-reader";
 /** Together at most the 32,000 characters (about 8,000 tokens) a small free model still accepts. */
 const CORE_LENGTH = 24_000;
 const MATCHES_LENGTH = 8_000;
+export const KNOWLEDGE_LENGTH = CORE_LENGTH + MATCHES_LENGTH;
 const MAX_MATCHES = 16;
 
 export interface SearchResult {
