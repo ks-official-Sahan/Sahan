@@ -105,3 +105,16 @@ test("startingPaid lists paid entries that are not running yet, once each, sorte
   assert.deepEqual(startingPaid(running, after), ["anthropic/claude-opus-5-6", "vertex/v"]);
   assert.deepEqual(startingPaid(after, after), []);
 });
+
+test("chainFor: custom when the purpose follows custom and has one, else Main, else Default", async () => {
+  const { chainFor } = await import("./chain");
+  const main = [{ provider: "gemini", model: "gemini-2.5-flash" }];
+  const custom = [{ provider: "anthropic", model: "claude-opus-5-6", effort: "low" as const }];
+  assert.deepEqual(chainFor({ main, purposes: { blog: { follow: "custom", custom } } }, "blog"), { source: "custom", items: custom });
+  assert.deepEqual(chainFor({ main, purposes: { blog: { follow: "main", custom } } }, "blog"), { source: "main", items: main }, "switching back keeps custom, uses Main");
+  assert.deepEqual(chainFor({ main, purposes: { blog: { follow: "default", custom } } }, "blog"), { source: "default", items: null });
+  assert.deepEqual(chainFor({ main }, "chat"), { source: "main", items: main }, "nothing chosen follows a saved Main");
+  assert.deepEqual(chainFor({}, "chat"), { source: "default", items: null }, "nothing saved is Default");
+  assert.deepEqual(chainFor(undefined, "blog"), { source: "default", items: null });
+  assert.deepEqual(chainFor({ purposes: { chat: { follow: "custom" } } }, "chat"), { source: "default", items: null }, "custom with no list falls back");
+});

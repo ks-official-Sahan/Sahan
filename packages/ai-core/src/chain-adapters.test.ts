@@ -121,3 +121,13 @@ test("a saved paid OpenRouter model is requested once paid use is allowed, and i
   await granted.providers[0]!.generate({ system: "s", user: "u" }, { maxTokens: 8 });
   assert.ok(calls[0]!.body.includes(id));
 });
+
+test("a purpose with its own custom list uses it; Default ignores the Main list", () => {
+  const live = new Map<string, { id: string; label: string }[]>([["gemini", [{ id: "gemini-live-1", label: "Live" }]]]);
+  const names = (config: AiConfig, purpose: "blog" | "chat") => resolvedProviders(env, purpose, config, undefined, undefined, undefined, undefined, live).entries.map((entry) => entry.name);
+  const custom = [{ provider: "gemini", model: "gemini-live-1" }];
+  const main = [{ provider: "anthropic", model: "claude-haiku-5-5", effort: "low" as const }, { provider: "gemini", model: "gemini-live-1" }];
+  assert.deepEqual(names({ providers: { anthropic: { paidUse: true } }, chains: { main, purposes: { blog: { follow: "custom", custom } } } }, "blog"), ["gemini/gemini-live-1"]);
+  assert.deepEqual(names({ providers: { anthropic: { paidUse: true } }, chains: { main, purposes: { blog: { follow: "main", custom } } } }, "blog"), ["anthropic/claude-haiku-5-5", "gemini/gemini-live-1"]);
+  assert.deepEqual(names({ providers: { anthropic: { paidUse: true } }, chains: { main, purposes: { blog: { follow: "default", custom } } } }, "blog"), names({ providers: { anthropic: { paidUse: true } } }, "blog"), "Default equals no chain");
+});

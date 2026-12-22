@@ -1,6 +1,6 @@
 import { builtInModels } from "./catalog";
 import { resolveChain, type AiConfig, type ChainCandidate, type ChainEntry, type ChainSkip } from "./config";
-import { candidatesFromChain, type ChainFacts, type ProviderFact } from "./chain";
+import { candidatesFromChain, chainFor, type ChainFacts, type ProviderFact } from "./chain";
 import { trainingTerms } from "./policy";
 import type { UsageInput } from "./limits";
 import type { AiEnv } from "./env";
@@ -543,9 +543,9 @@ export function resolvedProviders(
   usage?: UsageInput,
   live?: ReadonlyMap<string, readonly { id: string; label: string }[]>
 ): { providers: AiProvider[]; entries: ChainEntry[]; skipped: ChainSkip[] } {
-  const main = config.chains?.main;
-  const candidates = main
-    ? candidatesFromChain(chainFacts(env, purpose, live, adapters, savedCredentialIds), main)
+  const saved = chainFor(config.chains, purpose).items;
+  const candidates = saved
+    ? candidatesFromChain(chainFacts(env, purpose, live, adapters, savedCredentialIds), saved)
     : chainCandidates(env, purpose, adapters, savedCredentialIds);
   const { entries, skipped } = resolveChain({ candidates, config, paidAllowed: paidAllowed(env), purpose, usage });
   const byId = new Map(adapters.map((adapter) => [adapter.id, adapter]));
@@ -554,15 +554,15 @@ export function resolvedProviders(
     const provider = adapter.create({ env, purpose, fetch: fetchImpl, override: { model: entry.model ?? undefined, effort: entry.effort, paid: entry.paid } });
     return {
       // A saved entry is named provider/model; health and limits still key on the group.
-      name: main ? entry.name : provider.name,
+      name: saved ? entry.name : provider.name,
       generate: provider.generate,
       group: adapter.id,
       model: provider.model,
       effort: provider.effort,
       priority: index,
       // A saved chain's order is the order used, so nothing is a last resort. Otherwise a granted Claude placed first is not one; other paid entries are.
-      lastResort: !main && adapter.paid(env, purpose) && !entry.promoted,
-      paid: main ? entry.paid === true : adapter.paid(env, purpose),
+      lastResort: !saved && adapter.paid(env, purpose) && !entry.promoted,
+      paid: saved ? entry.paid === true : adapter.paid(env, purpose),
       savedChain: true,
     };
   });

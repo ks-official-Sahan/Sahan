@@ -5,6 +5,7 @@ import { cache } from "react";
 import type { AiConfig } from "@sahan-sac/ai-core/config";
 import type { AiReserve } from "@sahan-sac/ai-core/providers";
 import type { TextPurpose } from "@sahan-sac/ai-core/models";
+import { chainFor } from "@sahan-sac/ai-core/chain";
 
 import { repos } from "@/lib/data";
 import { log } from "@/lib/log";
@@ -63,7 +64,7 @@ export const readSavedConfig = cache(async (): Promise<SavedRead> => {
 /** The month's usage for the limits, read once per render (React cache), and only when a limit is set (limits-usage.ts). */
 export const limitUsage = cache((config: AiConfig) => usageForLimits(config, { read: (from, to) => repos.aiActivity.usageBetween(from, to), now: new Date() }));
 
-/** The cached live lists of these providers, in one read: a saved chain's models that no built-in list names are checked against them. */
+/** The cached live lists of these providers, in one read: the chain a purpose uses, where a model no built-in list names is checked against them. */
 async function liveModelsFor(providerIds: readonly string[]): Promise<Map<string, { id: string; label: string }[]>> {
   const rows = await repos.aiProviderState.modelsFor([...new Set(providerIds)]);
   return new Map([...rows].flatMap(([id, row]) => (row.models ? [[id, row.models] as const] : [])));
@@ -74,7 +75,8 @@ export async function loadAiRuntime(purpose: TextPurpose): Promise<AiRuntime & {
   const [credentialed, read] = await Promise.all([readCredentialedEnv(), readSavedConfig()]);
   const config = read.kind === "saved" ? read.saved.config : read.kind === "unreadable" ? (lastKnownConfig()?.config ?? null) : null;
   const usage = config ? await limitUsage(config) : null;
-  const live = config?.chains?.main ? await liveModelsFor(config.chains.main.map((item) => item.provider)) : undefined;
+  const chosen = config ? chainFor(config.chains, purpose).items : null;
+  const live = chosen ? await liveModelsFor(chosen.map((item) => item.provider)) : undefined;
   const runtime = chooseRuntime({ purpose, env: credentialed.env, read, lastKnown, fetch: guardedFetch(credentialed.savedOrigins), savedCredentialIds: credentialed.saved, usage, live });
   // Strict limits (ticket #152): the engine's reservation port, from the same configuration the chain was resolved with.
   const strict = configForStrict(config);

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { builtInModels, ownValue, resolvePrice, type ModelPrice } from "./catalog";
 import { checkLimits, describeLimit, limitsSchema, UNKNOWN_LIMIT_TEXT, type UsageInput } from "./limits";
 import { CLAUDE_DEFAULTS, paidFor, trainingGate, type Verdict } from "./policy";
-import { mainChainSchema } from "./chain";
+import { mainChainSchema, purposeChainSchema } from "./chain";
 import type { Effort, TextPurpose } from "./models";
 
 // The saved AI configuration and its resolution to an ordered chain. Pure: no
@@ -34,8 +34,8 @@ export const aiConfigSchema = z
     prices: z.record(z.string(), z.record(z.string(), modelPriceSchema)).optional(),
     // Usage limits per provider and per model (limits.ts, ticket #142).
     limits: limitsSchema.optional(),
-    // The saved Main chain, in order (chain.ts, ticket #140). Absent = the Default chain.
-    chains: z.object({ main: mainChainSchema.optional() }).loose().optional(),
+    // The saved Main chain, in order (chain.ts, ticket #140), and each purpose's choice: follow Main, Default or its own custom list (ticket #141). Absent = the Default chain.
+    chains: z.object({ main: mainChainSchema.optional(), purposes: z.object({ blog: purposeChainSchema.optional(), chat: purposeChainSchema.optional() }).loose().optional() }).loose().optional(),
   })
   .loose();
 
