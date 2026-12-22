@@ -2,12 +2,13 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import type { CheckFinding, CheckResult } from "@sahan-sac/blog-kit/checks";
+import type { CheckResult } from "@sahan-sac/blog-kit/checks";
 
-import { badgeClass, badgeWarningClass, buttonVariants, linkClass } from "@/components/admin/ui/styles";
+import { buttonVariants } from "@/components/admin/ui/styles";
 import type { PostFields } from "@/lib/blog/checks/extract";
 
-import { goToPlace } from "./go-to-place";
+import ClaimsCheck from "./ClaimsCheck";
+import FindingRow from "./FindingRow";
 
 /** A saved post is checked as saved, because that is what gets published. */
 export type CheckTarget = { postId: string } | { fields: PostFields };
@@ -24,37 +25,8 @@ async function fetchCheck(target: CheckTarget, signal: AbortSignal): Promise<Che
   return (await response.json()) as CheckResult;
 }
 
-function Finding({ finding, onGo }: { finding: CheckFinding; onGo?: () => void }) {
-  const unknown = finding.kind === "unchecked-link";
-  return (
-    <li className="space-y-1.5 py-3">
-      <span className={unknown ? badgeClass : badgeWarningClass}>{unknown ? "Could not check" : "Warning"}</span>
-      <p className="break-words text-sm">{finding.message}</p>
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          className={buttonVariants.small}
-          onClick={() => {
-            onGo?.();
-            // After the sheet has closed and given its focus back.
-            setTimeout(() => goToPlace(finding.place), 50);
-          }}
-        >
-          Show in editor
-        </button>
-        {finding.relatedUrl ? (
-          <a href={finding.relatedUrl} target="_blank" rel="noopener" className={`${linkClass} inline-flex min-h-6 items-center text-sm`}>
-            Open the earlier post
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
-        ) : null}
-      </div>
-    </li>
-  );
-}
-
 /** Runs the check when it appears and lists what it found. It only informs: Publish and Schedule never wait for it. */
-export default function PublishCheck({ target, onGo }: { target: CheckTarget; onGo?: () => void }) {
+export default function PublishCheck({ target, canUseAi, onGo }: { target: CheckTarget; canUseAi: boolean; onGo?: () => void }) {
   const { data, isError, isFetching, refetch } = useQuery({
     queryKey: ["admin", "blog", "check", target],
     queryFn: ({ signal }) => fetchCheck(target, signal),
@@ -85,7 +57,7 @@ export default function PublishCheck({ target, onGo }: { target: CheckTarget; on
       {!isFetching && findings.length > 0 ? (
         <ul className="divide-y divide-border">
           {findings.map((finding, index) => (
-            <Finding key={index} finding={finding} onGo={onGo} />
+            <FindingRow key={index} finding={finding} onGo={onGo} />
           ))}
         </ul>
       ) : null}
@@ -94,6 +66,7 @@ export default function PublishCheck({ target, onGo }: { target: CheckTarget; on
           Check again
         </button>
       )}
+      {canUseAi ? <ClaimsCheck target={target} onGo={onGo} /> : null}
     </section>
   );
 }
