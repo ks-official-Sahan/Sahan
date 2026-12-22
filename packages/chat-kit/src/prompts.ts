@@ -45,7 +45,8 @@ export function buildChatPrompt(options: {
   const linkExample = site.linkExample ?? "[Page Title](/page-path) when referencing site content";
   const toneDesc = toneDescription(options.config.tone, site);
   const business = site.entity === "business";
-  const knowledge = options.knowledge?.trim() || "";
+  // Knowledge can hold other people's words, which must not close the block early.
+  const knowledge = options.knowledge?.trim().replace(/(?:BEGIN|END)_REFERENCE_DATA/gi, "[data]") || "";
 
   const systemParts = [
     toneDesc,

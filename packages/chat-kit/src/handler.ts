@@ -80,6 +80,7 @@ export async function runChat(input: RunChatInput, deps: RunChatDeps): Promise<R
     siteHostname: input.siteHostname,
     allowedHosts,
     siteEmail: input.site.email,
+    publicText: [input.site.email, input.site.phoneDisplay, input.site.guidance, knowledge].join("\n"),
   });
 
   return {
