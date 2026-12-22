@@ -30,6 +30,7 @@
     "./knowledge": "./src/knowledge.ts",
     "./lead": "./src/lead.ts",
     "./handler": "./src/handler.ts",
+    "./stream": "./src/stream.ts",
     "./session-summaries": "./src/session-summaries.ts",
     "./package.json": "./package.json"
   },
@@ -98,6 +99,10 @@
       "./handler": {
         "types": "./dist/handler.d.ts",
         "import": "./dist/handler.js"
+      },
+      "./stream": {
+        "types": "./dist/stream.d.ts",
+        "import": "./dist/stream.js"
       },
       "./session-summaries": {
         "types": "./dist/session-summaries.d.ts",
