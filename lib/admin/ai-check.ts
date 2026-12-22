@@ -34,6 +34,7 @@ export function describeAiCheck(result: ProviderCheck, label: string): AiCheckVi
   const fellThrough = (result.attempts ?? []).filter((attempt) => !attempt.ok).map((attempt) => attempt.provider);
   const after = fellThrough.length ? ` after ${fellThrough.join(", ")} failed` : "";
   if (result.ok) return { reachable: true, message: `${label} answered${via} in ${seconds}${after}.` };
+  if (result.errorClass === "limit_reached") return { reachable: false, message: `${label} was not tested: a strict limit stopped it, so nothing was sent.` };
   if (result.errorClass && ANSWERED.has(result.errorClass)) {
     return { reachable: true, message: `${label} is reachable${via} (${seconds}), though the test reply came back ${reason(result.errorClass)}.` };
   }

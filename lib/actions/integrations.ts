@@ -5,6 +5,7 @@ import { paidAllowed } from "@sahan-sac/ai-core/models";
 import { paidFor } from "@sahan-sac/ai-core/policy";
 import type { ProviderCheck } from "@sahan-sac/ai-core/adapters";
 import { limitStop, providerOn, type AiConfig } from "@sahan-sac/ai-core/config";
+import { effectiveStrict } from "@sahan-sac/ai-core/strict-limits";
 
 import { authorizeAction } from "@/lib/actions/guard";
 import { hasPermission } from "@/lib/auth/dal";
@@ -61,7 +62,7 @@ export async function checkAiProviderAction(id: string, confirmed = false): Prom
     const gate = liveTestGate({ on: true, paid: paidNames.length > 0, paidAllowed: true, confirmed });
     if (!gate.ok && gate.error === "costs_money") return { ok: false, reachable: false, needsConfirmation: true, message: costsMoney(paidNames) };
     if (runtime.providers.length === 0) return { ok: false, reachable: false, message: "No provider is answering this chain." };
-    result = await checkChain(env, chain, { providers: runtime.providers, fetch: fetchImpl, record: recordAiRun });
+    result = await checkChain(env, chain, { providers: runtime.providers, fetch: fetchImpl, record: recordAiRun, reserve: runtime.reserve });
   } else {
     const adapterPaid = adapter!.paid(env, "chat");
     const usage = await limitUsage(config);
@@ -74,7 +75,10 @@ export async function checkAiProviderAction(id: string, confirmed = false): Prom
       const message = gate.error === "off" ? "It is switched off." : "Paid use is not allowed for it.";
       return { ok: false, reachable: false, message };
     }
-    result = await checkProvider(env, adapter!.id, { fetch: fetchImpl, record: recordAiRun });
+    // The test is one request through the strict-limit port (ticket #152); a flagged provider with no port is refused.
+    const runtime = await loadAiRuntime("chat");
+    const strictLimited = effectiveStrict(config.limits?.strict?.[adapter!.id], adapter!.id) !== null;
+    result = await checkProvider(env, adapter!.id, { fetch: fetchImpl, record: recordAiRun, reserve: runtime.reserve, strictLimited });
   }
   const view = describeAiCheck(result, chain ? `The ${chain} chain` : adapter!.label);
 

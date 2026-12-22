@@ -36,6 +36,8 @@ export const PRESERVED_TABLES = [
   "auth_tokens",
   // Migration history must match the live schema, or the next deploy re-runs migrations.
   "_prisma_migrations",
+  // Strict-limit counters: a restore must never lower a counter, so they are never restored (ticket #152).
+  "ai_strict_counters",
 ] as const;
 const PRESERVED = new Set<string>(PRESERVED_TABLES);
 

@@ -299,7 +299,7 @@ export async function aiConfigPruneJob(client: Pick<Repos, "aiConfig"> = repos):
 }
 
 export async function aiActivityPruneJob(
-  client: Pick<Repos, "aiActivity"> = repos,
+  client: Pick<Repos, "aiActivity" | "aiStrict"> = repos,
   now = Date.now()
 ): Promise<{ deleted: number; error?: string }> {
   const day = 24 * 60 * 60 * 1000;
@@ -314,6 +314,8 @@ export async function aiActivityPruneJob(
     }
     // Daily totals are UTC days, so the cutoff is a UTC midnight.
     deleted += await client.aiActivity.pruneUsageBefore(new Date(Math.floor((now - AI_USAGE_KEEP_DAYS * day) / day) * day));
+    // Finished strict-limit windows only; totals are never pruned (ticket #152).
+    deleted += await client.aiStrict.pruneFinished(new Date(now));
     return { deleted };
   } catch (error) {
     const name = error instanceof Error ? error.name : "unknown";
