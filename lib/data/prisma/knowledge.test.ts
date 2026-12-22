@@ -61,3 +61,11 @@ test("saveEmbeddings writes only while the text is still the one that was embedd
   assert.equal(await knowledgeRepo(client).saveEmbeddings("m", [{ id: "1", hash: "h", embedding: [0.1] }]), 1);
   assert.deepEqual(calls[0].args, { where: { id: "1", hash: "h", blockedReason: null }, data: { embedding: [0.1], embeddingModel: "m", embeddedHash: "h" } });
 });
+
+test("only usable parts with a vector of this model and this text count as ready", async () => {
+  const { sql, client } = recorder();
+  await knowledgeRepo(client).embeddedCount("m");
+  assert.ok(sql[0].text.includes(`"embeddedHash" = "hash" AND "embeddingModel" =`));
+  assert.ok(sql[0].text.includes(`"blockedReason" IS NULL`));
+  assert.ok(sql[0].values.includes("m"));
+});

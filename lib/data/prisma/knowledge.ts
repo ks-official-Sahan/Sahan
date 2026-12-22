@@ -104,6 +104,12 @@ export function knowledgeRepo(client: DbClient): KnowledgeRepo {
         ORDER BY "updatedAt", "id"
         LIMIT ${limit}`;
     },
+    async embeddedCount(model) {
+      const [row] = await client.$queryRaw<{ total: number; ready: number }[]>`
+        SELECT count(*)::int AS "total", (count(*) FILTER (WHERE "embeddedHash" = "hash" AND "embeddingModel" = ${model}))::int AS "ready"
+        FROM ${table("knowledge_parts")} WHERE "blockedReason" IS NULL`;
+      return row;
+    },
     async saveEmbeddings(model, rows) {
       const saved = await Promise.all(
         rows.map(({ id, hash, embedding }) =>
