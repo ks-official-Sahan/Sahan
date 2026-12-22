@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { ModelLimits, ProviderLimits, type ModelLimitRow } from "@/components/admin/ai/Limits";
+import { StrictLimitsForm, type StrictUsed } from "@/components/admin/ai/StrictLimits";
 import ModelPrices from "@/components/admin/ai/ModelPrices";
 import ProviderPolicy from "@/components/admin/ai/ProviderPolicy";
 import StepUpPanel from "@/components/admin/ai/StepUpPanel";
@@ -16,6 +17,8 @@ import { paidAllowed } from "@sahan-sac/ai-core/models";
 import { getEnv } from "@/lib/env";
 import { changedPrices } from "@sahan-sac/ai-core/config";
 import { costAvailable } from "@/lib/ai/admin/limits";
+import { effectiveStrict, strictWindows } from "@sahan-sac/ai-core/strict-limits";
+import { strictUsage } from "@/lib/ai/strict/usage";
 import { usageForLimits, usedBy } from "@/lib/ai/limits-usage";
 import { repos } from "@/lib/data";
 import { paidFor, trainingTerms } from "@sahan-sac/ai-core/policy";
@@ -161,6 +164,19 @@ async function ProviderModelsContent({ params }: PageProps) {
           <h3 className="text-sm font-semibold">Each model</h3>
           <p className="text-xs text-muted-foreground">A model&apos;s limit cannot be above the provider&apos;s. When the provider&apos;s limit is lowered later, the lower one applies.</p>
           <ModelLimits providerId={id} rows={modelRows} version={version} canEdit={canEditModels && readable} />
+        </div>
+        <div className="space-y-3">
+          <h3 className="text-sm font-semibold">Strict limits</h3>
+          <StrictLimitsForm
+            providerId={id}
+            label={label}
+            limits={config.limits?.strict?.[id] ?? null}
+            used={await strictUsage(id, config)}
+            version={version}
+            canEdit={canEdit && readable}
+            stepUp={stepUpProps}
+            voyage={false}
+          />
         </div>
       </section>
     </div>

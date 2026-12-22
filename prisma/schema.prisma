@@ -1082,3 +1082,18 @@ model AiUsageDaily {
   @@id([day, providerId, model, purpose])
   @@map("ai_usage_daily")
 }
+
+// Strict-limit counters (ticket #152, spec 9): one row per provider, window kind and window start.
+// Counters start when a strict limit is first set; they are never restored from a backup.
+model AiStrictCounter {
+  providerId  String
+  kind        String
+  windowStart DateTime @db.Timestamp(3)
+  requests    BigInt   @default(0)
+  tokens      BigInt   @default(0)
+  updatedAt   DateTime @updatedAt @db.Timestamp(3)
+
+  @@id([providerId, kind, windowStart])
+  @@index([kind, windowStart])
+  @@map("ai_strict_counters")
+}

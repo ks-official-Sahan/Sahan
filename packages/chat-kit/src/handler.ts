@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { AiLogger } from "@sahan-sac/ai-core/log";
-import { createAiService, runReport, type AiHealth, type AiProvider, type AiRecorder } from "@sahan-sac/ai-core/providers";
+import { createAiService, runReport, type AiHealth, type AiProvider, type AiRecorder, type AiReserve } from "@sahan-sac/ai-core/providers";
 
 import { filterModelOutput, guardUserMessage } from "./guard";
 import { knowledgeHosts } from "./knowledge";
@@ -37,6 +37,8 @@ export interface RunChatDeps {
   now?: () => number;
   /** The host's request log; called once with every attempt of this turn. */
   record?: AiRecorder;
+  /** Strict limits: reserves each attempt before it is sent (ticket #152). */
+  reserve?: AiReserve;
 }
 
 export type RunChatResult =
@@ -62,6 +64,7 @@ export async function runChat(input: RunChatInput, deps: RunChatDeps): Promise<R
     health: deps.health,
     logger: deps.logger,
     now,
+    reserve: deps.reserve,
   });
 
   const started = now();
