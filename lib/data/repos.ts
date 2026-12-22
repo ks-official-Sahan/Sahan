@@ -8,6 +8,7 @@ import type { AiStrictRepo } from "./ai-strict";
 import type { ApiClientRepo } from "./api-clients";
 import type { AuditRepo } from "./audit";
 import type { AuthTokenRepo } from "./auth-tokens";
+import type { BlogTopicRepo } from "./blog-topics";
 import type { ChatRepo, ChatTrainingRepo } from "./chat";
 import type { ExperienceRepo, ProjectRepo, ServiceGroupRepo, ServiceRepo, SkillGroupRepo, SkillRepo } from "./collections";
 import type { ContentBlockRepo } from "./content";
@@ -43,6 +44,7 @@ export interface Repos {
   apiClients: ApiClientRepo;
   audit: AuditRepo;
   authTokens: AuthTokenRepo;
+  blogTopics: BlogTopicRepo;
   chat: ChatRepo;
   chatTraining: ChatTrainingRepo;
   contentBlocks: ContentBlockRepo;
