@@ -297,3 +297,51 @@ test.describe("super admin and key rotation", () => {
     await expect(page.getByRole("heading", { name: "Saved credentials that cannot be opened", exact: true })).toHaveCount(0);
   });
 });
+
+// Prompt training per provider (ticket #139). The
+// test leaves Gemini's answer as it found it ("Not decided").
+test.describe("developer sets prompt training for one provider", () => {
+  test.use({ storageState: STORAGE_STATE.developer });
+
+  test("blocks prompt training, sees it after a reload, then returns it to Not decided", async ({ page }) => {
+    const secret = process.env.E2E_TOTP_SECRET;
+    test.skip(!secret, "needs the run's authenticator secret");
+    await page.goto("/admin/ai");
+    const unlock = page.getByRole("button", { name: "Unlock with a check" });
+    if (await unlock.isVisible()) {
+      await unlock.click();
+      await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
+    }
+    await expect(page.getByRole("timer")).toBeVisible();
+
+    await page.goto("/admin/ai/providers/gemini");
+    const training = page.getByLabel("Prompt training", { exact: true });
+    await expect(training).toHaveValue("environment");
+
+    page.once("dialog", (dialog) => void dialog.accept());
+    await training.selectOption("blocked");
+    await expect(page.getByText("Prompt training saved.")).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByLabel("Prompt training", { exact: true })).toHaveValue("blocked");
+    await expect(page.getByText("Blocked: chat does not send messages to it.", { exact: false })).toBeVisible();
+
+    // Back to Not decided: the saved answer is removed.
+    page.once("dialog", (dialog) => void dialog.accept());
+    await page.getByLabel("Prompt training", { exact: true }).selectOption("environment");
+    await expect(page.getByText("Prompt training saved.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel("Prompt training", { exact: true })).toHaveValue("environment");
+  });
+});
+
+test.describe("super admin sees prompt training but cannot change it", () => {
+  test.use({ storageState: STORAGE_STATE.owner });
+
+  test("both answers are visible and the controls are disabled", async ({ page }) => {
+    await page.goto("/admin/ai/providers/gemini");
+    await expect(page.getByLabel("Paid use", { exact: true })).toBeDisabled();
+    await expect(page.getByLabel("Prompt training", { exact: true })).toBeDisabled();
+    await expect(page.getByLabel("Prompt training", { exact: true })).toHaveValue("environment");
+  });
+});

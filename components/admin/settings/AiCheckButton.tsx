@@ -18,7 +18,10 @@ export default function AiCheckButton({ id, name }: { id: string; name: string }
   const run = () =>
     startTransition(async () => {
       try {
-        setResult(await checkAiProviderAction(id));
+        let next = await checkAiProviderAction(id);
+        // A paid check asks first; the server refuses it again unless the confirmation is sent.
+        if (next.needsConfirmation && window.confirm(next.message)) next = await checkAiProviderAction(id, true);
+        setResult(next.needsConfirmation ? null : next);
       } catch {
         setResult({ ok: false, reachable: false, message: "The check could not run. Try again." });
       }

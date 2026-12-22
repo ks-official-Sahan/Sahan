@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 import type { ModelPrice } from "./catalog";
+import { CLAUDE_DEFAULTS, paidFor, trainingGate, type Verdict } from "./policy";
+import type { Effort, TextPurpose } from "./models";
 
 // The saved AI configuration and its resolution to an ordered chain. Pure: no
 // database, Redis or Next.js. This version holds only provider switches; later
@@ -17,7 +19,10 @@ export const modelPriceSchema = z.object({
 /** `.loose()` keeps keys this version does not know, so a read and a later save never drop them. */
 export const aiConfigSchema = z
   .object({
-    providers: z.record(z.string(), z.object({ enabled: z.boolean().optional() }).loose()).optional(),
+    // paidUse: a developer's answer to "may this provider cost money?"; promptTraining: "may it receive chat messages?" (ticket #139).
+    providers: z
+      .record(z.string(), z.object({ enabled: z.boolean().optional(), paidUse: z.boolean().optional(), promptTraining: z.boolean().optional() }).loose())
+      .optional(),
     // The chatbot and blog AI switches an admin saves (availability.ts). Absent = never saved.
     switches: z
       .object({ chatbot: z.boolean().optional(), blog: z.boolean().optional() })
@@ -36,7 +41,7 @@ export function changedPrices(config: AiConfig, providerId: string): Record<stri
   return config.prices?.[providerId] ?? {};
 }
 
-export type SkipReason = "off" | "not_configured" | "needs_paid_use";
+export type SkipReason = "off" | "not_configured" | "needs_paid_use" | "trains_on_prompts";
 
 /** One provider as the resolver sees it. `name`/`model` are null when it is not configured. */
 export interface ChainCandidate {
@@ -45,12 +50,22 @@ export interface ChainCandidate {
   missing: readonly string[];
   name: string | null;
   model: string | null;
+  /** What the provider's terms say about training on prompts (policy.ts). Absent means unknown. */
+  training?: Verdict;
+  /** Already answering from the environment alone, free or allowed by the environment's paid setting (adapters.ts). */
+  answeringAtRelease?: boolean;
 }
 
 export interface ChainEntry {
   name: string;
   group: string;
   model: string | null;
+  /** Claude's effort for a granted provider (policy.ts CLAUDE_DEFAULTS). */
+  effort?: Effort;
+  /** Set on Claude when a saved grant moved it first for blog. */
+  promoted?: true;
+  /** Set when chat sends to a provider that already answered at release and has no developer decision yet. */
+  warning?: "training_unreviewed";
 }
 
 export interface ChainSkip {
@@ -70,14 +85,17 @@ export function providerOn(config: AiConfig, id: string): boolean {
 /**
  * Ordered entries (free first, then paid, each in candidate order) and the
  * candidates left out, each with one reason. Candidates are given in the order
- * the operator sees them; the resolver never reorders them by speed.
+ * the operator sees them; the resolver never reorders them by speed. Paid use and
+ * prompt training are per provider (policy.ts); `purpose` is needed for the training
+ * rule, which covers chat only. Once Claude is granted paid use, blog puts it first.
  */
-export function resolveChain(input: { candidates: readonly ChainCandidate[]; config: AiConfig; paidAllowed: boolean }): {
+export function resolveChain(input: { candidates: readonly ChainCandidate[]; config: AiConfig; paidAllowed: boolean; purpose?: TextPurpose }): {
   entries: ChainEntry[];
   skipped: ChainSkip[];
 } {
   const free: ChainEntry[] = [];
   const paid: ChainEntry[] = [];
+  const first: ChainEntry[] = [];
   const skipped: ChainSkip[] = [];
   for (const candidate of input.candidates) {
     const reason = skipReason(candidate, input);
@@ -86,14 +104,30 @@ export function resolveChain(input: { candidates: readonly ChainCandidate[]; con
       continue;
     }
     const entry: ChainEntry = { name: candidate.name!, group: candidate.id, model: candidate.model };
-    (candidate.paid ? paid : free).push(entry);
+    const granted = input.config.providers?.[candidate.id]?.paidUse === true && candidate.id === "anthropic";
+    if (granted && input.purpose) {
+      Object.assign(entry, { model: CLAUDE_DEFAULTS[input.purpose].model, effort: CLAUDE_DEFAULTS[input.purpose].effort });
+    }
+    if (input.purpose === "chat" && chatTrainingGate(candidate, input.config) === "warning") entry.warning = "training_unreviewed";
+    if (granted && input.purpose === "blog") first.push({ ...entry, promoted: true });
+    else (candidate.paid ? paid : free).push(entry);
   }
-  return { entries: [...free, ...paid], skipped };
+  return { entries: [...first, ...free, ...paid], skipped };
 }
 
-function skipReason(candidate: ChainCandidate, input: { config: AiConfig; paidAllowed: boolean }): SkipReason | null {
+/** The one training rule for chat (policy.ts trainingGate), used by the resolver and by the runtime's environment path. */
+export function chatTrainingGate(candidate: ChainCandidate, config: AiConfig): "ok" | "warning" | "blocked" {
+  return trainingGate({
+    verdict: candidate.training ?? "unknown",
+    decision: config.providers?.[candidate.id]?.promptTraining,
+    answeringAtRelease: candidate.answeringAtRelease === true,
+  });
+}
+
+function skipReason(candidate: ChainCandidate, input: { config: AiConfig; paidAllowed: boolean; purpose?: TextPurpose }): SkipReason | null {
   if (!providerOn(input.config, candidate.id)) return "off";
   if (candidate.missing.length > 0) return "not_configured";
-  if (candidate.paid && !input.paidAllowed) return "needs_paid_use";
+  if (candidate.paid && !paidFor(input.config, candidate.id, input.paidAllowed)) return "needs_paid_use";
+  if (input.purpose === "chat" && chatTrainingGate(candidate, input.config) === "blocked") return "trains_on_prompts";
   return null;
 }

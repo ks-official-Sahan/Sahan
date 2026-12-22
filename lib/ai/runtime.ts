@@ -58,5 +58,5 @@ export const readSavedConfig = cache(async (): Promise<SavedRead> => {
 /** The runtime for a purpose. Call once per request and keep the result; inside a render, repeated calls share one read. */
 export async function loadAiRuntime(purpose: TextPurpose): Promise<AiRuntime> {
   const [credentialed, read] = await Promise.all([readCredentialedEnv(), readSavedConfig()]);
-  return chooseRuntime({ purpose, env: credentialed.env, read, lastKnown, fetch: guardedFetch(credentialed.savedOrigins) });
+  return chooseRuntime({ purpose, env: credentialed.env, read, lastKnown, fetch: guardedFetch(credentialed.savedOrigins), savedCredentialIds: credentialed.saved });
 }
