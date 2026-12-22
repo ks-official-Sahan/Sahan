@@ -17,7 +17,7 @@ export const RESTORE_GROUPS = [
   { key: "apiClients", label: "API clients", tables: ["api_clients", "api_client_usage"] },
   { key: "webhooks", label: "Webhooks", tables: ["webhook_endpoints", "webhook_deliveries"] },
   { key: "monitoring", label: "Monitoring", tables: ["monitor_products", "monitors", "monitor_checks", "monitor_incidents"] },
-  { key: "aiSetup", label: "AI setup", tables: ["ai_config_versions", "ai_credentials", "ai_provider_state", "ai_provider_incidents", "ai_requests", "ai_usage_daily"] },
+  { key: "aiSetup", label: "AI setup", tables: ["ai_config_versions", "ai_credentials", "ai_provider_state", "ai_provider_incidents", "ai_requests", "ai_usage_daily", "health_state"] },
 ] as const;
 
 /** Tables no group names (a table added after this list) restore together under this key. */
