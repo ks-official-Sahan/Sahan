@@ -1,6 +1,7 @@
 import { nearLimit, usedSoFar, type LimitsConfig, type Metric, type Period, type UsageInput, type UsageRow } from "@sahan-sac/ai-core/limits";
 
 import type { AiUsageDayRow } from "@/lib/data/ai-activity";
+import { usageForLimits } from "@/lib/ai/limits-usage";
 
 import type { AnalyticsView } from "./model";
 
@@ -158,3 +159,23 @@ export function formatMicros(micros: number): string {
   return `$${(micros / 1_000_000).toFixed(4)}`;
 }
 
+
+export interface AnalyticsInput {
+  /** The saved configuration: its limits, or unreadable (no limits shown). */
+  config: { kind: "saved"; limits: LimitsConfig | undefined } | { kind: "unreadable" };
+}
+
+/** The period's rows and the limit meters: one grouped read for the period, and one more only when a limit is set. */
+export async function loadActivityAnalytics(
+  config: AnalyticsInput["config"],
+  period: number,
+  deps: { read: (fromDay: string, toDay: string) => Promise<AiUsageDayRow[]>; now: Date },
+): Promise<{ days: string[]; rows: AiUsageDayRow[]; meters: LimitMeter[] }> {
+  const days = analyticsDays(deps.now, period);
+  const limits = config.kind === "saved" ? config.limits : undefined;
+  const [rows, usage] = await Promise.all([
+    deps.read(days[0]!, days.at(-1)!),
+    config.kind === "saved" ? usageForLimits({ limits }, { read: deps.read, now: deps.now }) : Promise.resolve(null),
+  ]);
+  return { days, rows, meters: usage ? limitMeters(limits, usage) : [] };
+}

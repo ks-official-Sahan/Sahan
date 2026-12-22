@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 
 import type { AiUsageDayRow } from "@/lib/data/ai-activity";
 
-import { analyticsDays, averageOf, dailyTotals, limitMeters, summarize, meterText, formatMicros } from "./analytics";
+import { analyticsDays, averageOf, dailyTotals, limitMeters, loadActivityAnalytics, summarize, meterText, formatMicros } from "./analytics";
 
 const row = (over: Partial<AiUsageDayRow>): AiUsageDayRow => ({
   day: "2026-12-22", providerId: "anthropic", model: "claude-opus-5-6", purpose: "chat", requests: 0, failures: 0, inputTokens: 0, outputTokens: 0, costMicros: 0, unpriced: 0, ms: 0, ...over,
@@ -161,4 +161,35 @@ describe("limitMeters", () => {
 
 test("formatMicros shows dollars with four decimals, prefixed as estimated by the caller", () => {
   assert.equal(formatMicros(1_500_000), "$1.5000");
+});
+
+describe("loadActivityAnalytics", () => {
+  const now = new Date("2026-12-22T10:00:00Z");
+  const limited = { providers: { anthropic: { daily: { requests: 5 } } } };
+
+  test("one grouped read for the period, and no limits read when no limit is set", async () => {
+    let reads: Array<[string, string]> = [];
+    const read = async (from: string, to: string) => (reads.push([from, to]), [row({ requests: 1 })]);
+    const loaded = await loadActivityAnalytics({ kind: "saved", limits: undefined }, 7, { read, now });
+    assert.deepEqual(reads, [["2026-12-16", "2026-12-22"]]);
+    assert.equal(loaded.rows.length, 1);
+    assert.equal(loaded.meters.length, 0);
+  });
+
+  test("with a limit set, exactly two reads in all: the period and the month", async () => {
+    let calls = 0;
+    const read = async () => (calls += 1, [row({ requests: 4 })]);
+    const loaded = await loadActivityAnalytics({ kind: "saved", limits: limited }, 90, { read, now });
+    assert.equal(calls, 2);
+    assert.equal(loaded.meters[0]!.used, 4);
+    assert.equal(loaded.meters[0]!.state, "near");
+  });
+
+  test("an unreadable configuration reads the period only and shows no limits", async () => {
+    let calls = 0;
+    const read = async () => (calls += 1, []);
+    const loaded = await loadActivityAnalytics({ kind: "unreadable" }, 30, { read, now });
+    assert.equal(calls, 1);
+    assert.deepEqual(loaded.meters, []);
+  });
 });
