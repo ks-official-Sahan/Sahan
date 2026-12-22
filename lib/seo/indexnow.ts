@@ -15,7 +15,7 @@ import { siteUrl } from "@/lib/site-url";
 // must contain exactly the key. IndexNow verifies ownership by fetching
 // https://<site>/<key>.txt and comparing it to the key in the ping payload.
 
-const STATIC_ROUTES = ["", "/about", "/works", "/updates", "/contact"] as const;
+const STATIC_ROUTES = ["", "/about", "/works", "/updates", "/feedback", "/cv", "/contact"] as const;
 
 export function absoluteSiteUrl(path: string, origin: string): string {
   const base = origin.replace(/\/$/, "");
