@@ -50,12 +50,14 @@ export default function ChainEditor({ initial, source, facts, config, running, v
   const router = useRouter();
   const step = useStepUp(stepUp);
   const id = useId();
-  const nextKey = useRef(0);
+  // Keys are never reused, so a moved row keeps its identity; new rows take the next one.
+  const nextKey = useRef(initial.length);
   const makeRows = (items: ChainItem[]): Row[] => items.map((item) => ({ key: nextKey.current++, ...item }));
-  const [rows, setRows] = useState<Row[]>(() => makeRows(initial));
+  const [rows, setRows] = useState<Row[]>(() => initial.map((item, key) => ({ key, ...item })));
   const [saved, setSaved] = useState<ChainItem[]>(initial);
   const [announce, setAnnounce] = useState("");
-  const [focus, setFocus] = useState<{ key: number; action: string } | null>(null);
+  // Where focus goes after the next render: the moved row's control.
+  const focusAfter = useRef<{ key: number; action: string } | null>(null);
   const [dragKey, setDragKey] = useState<number | null>(null);
   const [adding, setAdding] = useState("");
   const [review, setReview] = useState<{ starting: string[] } | null>(null);
@@ -77,10 +79,11 @@ export default function ChainEditor({ initial, source, facts, config, running, v
 
   // Focus stays on the control of the row that moved.
   useEffect(() => {
-    if (!focus) return;
-    list.current?.querySelector<HTMLButtonElement>(`[data-row="${focus.key}"] [data-action="${focus.action}"]`)?.focus();
-    setFocus(null);
-  }, [focus]);
+    const target = focusAfter.current;
+    if (!target) return;
+    focusAfter.current = null;
+    list.current?.querySelector<HTMLButtonElement>(`[data-row="${target.key}"] [data-action="${target.action}"]`)?.focus();
+  }, [rows]);
 
   function move(from: number, to: number, action: string) {
     if (to < 0 || to >= rows.length || from === to) return;
@@ -90,7 +93,7 @@ export default function ChainEditor({ initial, source, facts, config, running, v
     setRows(next);
     setNotice(null);
     setReview(null);
-    setFocus({ key: moved!.key, action });
+    focusAfter.current = { key: moved!.key, action };
     setAnnounce(`${labelOf(moved!.provider, moved!.model)} moved to position ${to + 1} of ${next.length}.`);
   }
 
