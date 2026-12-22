@@ -158,3 +158,44 @@ test("a model can be chosen for one post, and a fallback is named", async ({ pag
   await page.goto("/admin/blog/new");
   await expect(page.getByLabel("Model", { exact: true })).toHaveValue("");
 });
+
+test("title and link suggestions are accepted one by one, and a link is one undo", async ({ page }) => {
+  // The routes are stubbed: no provider is ever called.
+  await page.route("**/api/admin/ai/suggestions/titles", (route) => route.fulfill({ json: { ok: true, titles: ["First idea", "Second idea"] } }));
+  await page.route("**/api/admin/ai/suggestions/links", (route) =>
+    route.fulfill({
+      json: {
+        ok: true,
+        links: [
+          { id: "post-1", kind: "post", title: "Edge cache notes", phrase: "edge cache", href: "/updates/edge-cache-notes" },
+          { id: "work-2", kind: "work", title: "Cache tool", phrase: "small tool", href: "/works/cache-tool" },
+        ],
+      },
+    })
+  );
+
+  await page.goto("/admin/blog/new");
+  await page.getByLabel("Post title").fill("Working title");
+  const body = page.getByLabel("Post body");
+  await body.fill("An edge cache and a small tool.");
+  await page.getByRole("button", { name: "Suggestions", exact: true }).click();
+
+  await page.getByRole("button", { name: "Suggest titles" }).click();
+  await page.getByRole("button", { name: "Use title: Second idea" }).click();
+  await expect(page.getByLabel("Post title")).toHaveValue("Second idea");
+  await expect(page.getByRole("button", { name: "Use title: First idea" })).toBeVisible();
+  await page.getByRole("button", { name: "Undo title change" }).click();
+  await expect(page.getByLabel("Post title")).toHaveValue("Working title");
+
+  await page.getByRole("button", { name: "Suggest links" }).click();
+  await page.getByRole("button", { name: "Add link to Edge cache notes" }).click();
+  await expect(body.locator('a[href="/updates/edge-cache-notes"]')).toHaveText("edge cache");
+  await expect(body.locator("a")).toHaveCount(1);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(body.locator("a")).toHaveCount(0);
+  await expect(body).toHaveText("An edge cache and a small tool.");
+
+  // The fixtures' only provider reads text, so image descriptions are not offered and the reason shows.
+  await expect(page.getByText("Not available: no AI provider that accepts images is switched on for the blog.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Suggest description/ })).toHaveCount(0);
+});
