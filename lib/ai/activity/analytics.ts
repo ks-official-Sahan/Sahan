@@ -154,7 +154,6 @@ export function meterText(meter: LimitMeter): string {
   return `${used} of ${show(meter.limit)} ${meter.metric}${percent}. ${STATE_TEXT[meter.state]}.`;
 }
 
-/** Whole micro-dollars as a dollar amount. Callers say "estimated" next to it. */
 export interface AnalyticsInput {
   /** The saved configuration: its limits, or unreadable (no limits shown). */
   config: { kind: "saved"; limits: LimitsConfig | undefined } | { kind: "unreadable" };

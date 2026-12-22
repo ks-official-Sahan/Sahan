@@ -459,12 +459,12 @@ characters of each secret field. **Reveal** shows one field for 30 seconds, and
 A saved set replaces the environment's set completely; the two are never mixed.
 A Claude subscription token (a value starting `sk-ant-oat`) is refused. Saved
 addresses must use https and a public host. Removing a saved set asks you to type
-the provider's name. After that the environment's key takes over, if there is
+the provider's name. After that the environment's credential takes over, if there is
 one, or the provider stops.
 
 Saving needs `AI_CREDENTIALS_KEY` (32 characters or more). Without it, saving is
-off and the page says why; environment keys still work. If a saved set cannot be
-opened, the environment's key is used, and Overview and Providers show an error.
+off and the page says why; credentials from the environment still work. If a saved set cannot be
+opened, the environment's credential is used, and Overview and Providers show an error.
 Every save, reveal and removal is audited with the provider and the field name,
 never the value.
 
@@ -560,7 +560,7 @@ every saved credential sealed with the old one needs it back. Environment keys
 (set in Vercel, not saved on the site) are never affected.
 
 What the page shows: a saved credential that cannot be opened falls back to the
-environment's key and shows an error on Providers and on Overview. A super admin
+environment's credential and shows an error on Providers and on Overview. A super admin
 sees the error and the provider's name only; no key ids, hints or lengths.
 
 The steps, in this order:
