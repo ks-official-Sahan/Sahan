@@ -1,4 +1,4 @@
-import { isPublicSourceKind, type PostSourceRef } from "@sahan-sac/blog-kit/sources";
+import { isPublicSourceKind, type PublicSourceKind } from "@sahan-sac/blog-kit/sources";
 
 import type { BlogTopicRepo, BlogTopicRow, TopicState } from "@/lib/data/blog-topics";
 import { UniqueViolation } from "@/lib/data/errors";
@@ -39,7 +39,7 @@ export interface TopicStepDeps {
 }
 
 /** The public Post sources among stored references, whatever the role: nobody previews what the queue sends. */
-export const publicRefs = (sources: readonly WritingSourceRef[]): PostSourceRef[] =>
+export const publicRefs = (sources: readonly WritingSourceRef[]): Array<{ kind: PublicSourceKind; id: string }> =>
   sources.flatMap(({ kind, id }) => (isPublicSourceKind(kind) ? [{ kind, id }] : []));
 
 const settingsOf = (topic: BlogTopicRow): WritingSettings => ({
