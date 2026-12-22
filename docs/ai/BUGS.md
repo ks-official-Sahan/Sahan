@@ -8,11 +8,17 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 - Chat conversation rows link to `/admin/chatbot/conversations/[sessionId]` (`components/admin/chatbot/ConversationsClient.tsx`). No page exists at that route: `app/admin/(panel)/chatbot/conversations/` has only `page.tsx` and `skeleton.tsx`. Result: 404.
 - At width 640px and up, the open cookie banner covers the footer Legal links.
+- AI release 1 (`feat/ai-core-1-next`, not pushed): a provider key added to the environment after the release looks like an existing provider to the prompt-training rule, so chat may use it. Overview warns about it; it is not blocked.
+- AI release 1: the Activity period and view links (`analyticsHref`, `app/admin/(panel)/ai/activity/analytics.tsx`) drop the log filters. The "Older attempts" link drops the period and view.
+- AI release 1: while a provider incident is open, requests still try that provider. This is by design: the incident is shown, and the next success closes it.
+- AI release 1: a partly failed alert email may be sent again. Its alert state is put back when the send fails, so the next pass tries again.
 
 ## Ledger
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | 2e20604 | admin AI chains | A chain save refused as out of date (another AI setting was saved meanwhile) refreshed the page and dropped the unsaved edits | The editor starts again only when the saved chains change; `e2e/ai-chains.spec.ts` covers it | not checked |
+| 2026-12-22 | e630dd7 | AI runtime | The free-only fallback, used when the saved AI setup cannot be read, could run a paid OpenRouter model | The fallback also turns `OPENROUTER_ALLOW_PAID_MODELS` off (`lib/ai/runtime-core.ts`) | not checked |
 | 2026-12-22 | `feat/ai-core-1` | admin sign-in, reset, unlock | Turnstile wider than the card on phones, empty gap above the button, side gutters lost to the safe-area rule, `ease-[var(--ease-out)]` dropped as ambiguous | Quiet Turnstile, compact size, `:where(.admin-root)`, `ease-out-strong` | `lib/admin/unlock-form.test.ts` (widget only) |
 | 2026-12-22 | `feat/ai-core-1` | mobile, site and admin | Hover styles stuck after a tap, gray tap flash, iOS zoom into fields under 16 px, no press feedback on link cards, status bar dark on the light site, pull-to-refresh could drop a half-filled admin form | See "Mobile feel" in `HANDOVER.md` | not checked |
 | 2026-12-22 | d3ae902 | phone menu, e2e | On phones up to about 430 px wide the menu's close button ran past the right edge (5 px at 390). The e2e job was red on `master` too: this, a footer test for the old markup, Turnstile's own console noise, and a contrast check taken mid-fade | `--drawer-w` minimum 216px; tests updated for the new footer, Turnstile's origin and scroll-driven reveals | not checked |

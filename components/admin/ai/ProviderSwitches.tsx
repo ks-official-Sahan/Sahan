@@ -1,11 +1,13 @@
 "use client";
 
 import { useId, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { setProviderEnabledAction } from "@/lib/actions/ai-providers";
 import { switchMessage } from "@/lib/ai/admin/providers-copy";
 import { toast } from "@/lib/admin/toast";
+import ProviderCredential, { type CredentialPanelProps } from "./ProviderCredential";
 import { useStepUp } from "./use-step-up";
 
 // One switch per provider. Turning one off or on asks first (window.confirm names
@@ -15,8 +17,12 @@ import { useStepUp } from "./use-step-up";
 export interface ProviderRow {
   id: string;
   label: string;
-  paid: boolean;
+  /** Null when the provider has no paid or free answer to show (Voyage). */
+  paid: boolean | null;
   on: boolean;
+  /** Starts blocked: only a developer may switch it on (spec 5.4). */
+  developerOnly: boolean;
+  credential: CredentialPanelProps;
   /** Has its key. One without can still be switched off, so a key added later is not used at once. */
   configured: boolean;
   purposes: Array<{ label: string; text: string }>;
@@ -72,17 +78,25 @@ export default function ProviderSwitches({
       <ul id={listId} className="divide-y divide-border">
         {rows.map((row) => {
           const id = `${listId}-${row.id}`;
-          const disabled = !canManage || busy !== null || step.busy;
+          const blocked = row.developerOnly && !row.credential.canReveal;
+          const disabled = !canManage || busy !== null || step.busy || blocked;
           return (
             <li key={row.id} className="flex flex-col gap-3 py-4 s640:flex-row s640:items-start s640:justify-between">
               <div className="min-w-0 space-y-1">
                 <p className="text-sm font-semibold">
-                  {row.label}{" "}
-                  <span className="font-normal text-muted-foreground">· {row.paid ? "Paid" : "Free"}</span>
+                  {row.id === "voyage" ? (
+                    <Link href="/admin/ai/providers/voyage" className="underline underline-offset-4">
+                      {row.label}
+                    </Link>
+                  ) : (
+                    row.label
+                  )}
+                  {row.paid === null ? null : <span className="font-normal text-muted-foreground"> · {row.paid ? "Paid" : "Free"}</span>}
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {row.on ? "On" : "Off"}
                   {row.configured ? "" : " · Not configured"}
+                  {blocked && !row.on ? " · Blocked until a developer allows it" : ""}
                 </p>
                 <ul className="space-y-0.5 text-xs text-muted-foreground">
                   {row.purposes.map((purpose) => (
@@ -102,11 +116,15 @@ export default function ProviderSwitches({
                     disabled={disabled}
                     onChange={() => void toggle(row)}
                     aria-label={row.label}
-                    className="size-5 cursor-pointer accent-primary disabled:cursor-default"
+                    className="size-6 cursor-pointer accent-primary disabled:cursor-default"
                   />
                   <span>{row.on ? "On" : "Off"}</span>
                 </label>
               ) : null}
+              <details className="w-full basis-full">
+                <summary className="cursor-pointer text-sm font-medium">Credential</summary>
+                <ProviderCredential {...row.credential} stepUp={stepUp} />
+              </details>
             </li>
           );
         })}

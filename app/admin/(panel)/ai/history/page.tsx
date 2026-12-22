@@ -1,0 +1,312 @@
+import { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+
+import HistoryRestore from "@/components/admin/ai/HistoryRestore";
+import StepUpPanel from "@/components/admin/ai/StepUpPanel";
+import EmptyState from "@/components/admin/ui/EmptyState";
+import FreshState from "@/components/admin/ui/FreshState";
+import PageHeader from "@/components/admin/ui/PageHeader";
+import { badgeClass, cardClass, fieldCompactClass, linkClass, buttonVariants, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { formatDateTime } from "@/lib/admin/format";
+import { aiConfigSchema, type AiConfig } from "@sahan-sac/ai-core/config";
+import { diffRows, historyItems, parseVersionParam, restorePreview, restoreTypedText, type DiffFacts, type RestoreTarget } from "@/lib/ai/admin/history";
+import { factsNow } from "@/lib/ai/admin/chains-deps";
+import { readSavedConfig } from "@/lib/ai/runtime";
+import { getDeveloperMask } from "@/lib/auth/mask";
+import { hasPermission, requirePermission } from "@/lib/auth/dal";
+import type { RoleName } from "@/lib/auth/permissions";
+import { stepUpPanelState } from "@/lib/auth/step-up";
+import { repos } from "@/lib/data";
+import HistorySkeleton from "./skeleton";
+
+export const metadata: Metadata = {
+  title: "AI history",
+  robots: "noindex, nofollow, nocache",
+};
+
+type Query = Record<string, string | string[] | undefined>;
+const REASON: Record<string, string> = { save: "Saved", restore: "Restored an earlier version", defaults: "Defaults restored" };
+
+/** A stored version read for comparing or restoring: the parsed configuration, or why it cannot be used. */
+async function loadVersion(version: number): Promise<{ ok: true; config: AiConfig } | { ok: false; reason: "missing" | "unreadable" }> {
+  const row = await repos.aiConfig.version(version);
+  if (!row) return { ok: false, reason: "missing" };
+  const parsed = aiConfigSchema.safeParse(row.config);
+  return parsed.success ? { ok: true, config: parsed.data } : { ok: false, reason: "unreadable" };
+}
+
+function Who({ who }: { who: { name: string | null; email: string | null; role: string | null } }) {
+  return (
+    <div className="space-y-0.5">
+      <p className="font-medium">{who.name ?? "Unknown"}</p>
+      {who.email ? <p className="break-all text-xs text-muted-foreground">{who.email}</p> : null}
+      {who.role ? <p className="text-xs text-muted-foreground">{who.role}</p> : null}
+    </div>
+  );
+}
+
+async function AiHistoryContent({ searchParams }: { searchParams: Promise<Query> }) {
+  const user = await requirePermission("viewAi");
+  const query = await searchParams;
+  const canRestore = hasPermission(user, "manageAi");
+  const compareA = parseVersionParam(query.a);
+  const compareB = parseVersionParam(query.b);
+  const restoreRaw = typeof query.restore === "string" ? query.restore : undefined;
+  const restoreTarget: RestoreTarget | null = restoreRaw === "defaults" ? { kind: "defaults" } : parseVersionParam(restoreRaw) !== null ? { kind: "version", version: parseVersionParam(restoreRaw)! } : null;
+
+  const [saved, stepUp, facts, rows, mask] = await Promise.all([
+    readSavedConfig(),
+    canRestore ? stepUpPanelState(user) : null,
+    factsNow(),
+    repos.aiConfig.history(100),
+    getDeveloperMask(),
+  ]);
+  const ids = [...new Set(rows.flatMap((row) => (row.authorId ? [row.authorId] : [])))];
+  const names = new Map((ids.length > 0 ? await repos.users.findRefs(ids) : []).map((found) => [found.id, { name: found.name, email: found.email }] as const));
+  // A masked developer comes back as a super admin here; the real identity never leaves the server (lib/auth/mask.ts).
+  const items = historyItems(rows, names, (person) => mask.present(user, { id: person.id, role: person.role as RoleName }));
+
+  const readable = saved.kind !== "unreadable";
+  const current = saved.kind === "saved" ? saved.saved : null;
+  const currentVersion = current?.version ?? 0;
+  const currentConfig: AiConfig = current ? current.config : {};
+  const diffFacts: DiffFacts = facts;
+
+  const compareLoaded = compareA && compareB && compareA !== compareB ? [await loadVersion(compareA), await loadVersion(compareB)] : null;
+  const compareRows = compareLoaded && compareLoaded[0]!.ok && compareLoaded[1]!.ok ? diffRows(compareLoaded[0]!.config, compareLoaded[1]!.config, diffFacts) : null;
+
+  const snapshot = restoreTarget?.kind === "version" ? await loadVersion(restoreTarget.version) : null;
+  const snapshotConfig = snapshot?.ok ? snapshot.config : null;
+  const preview =
+    restoreTarget && canRestore && readable && (restoreTarget.kind === "defaults" || snapshotConfig)
+      ? restorePreview(currentConfig, restoreTarget.kind === "defaults" ? null : snapshotConfig, (permission) => hasPermission(user, permission as never), diffFacts)
+      : null;
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        title="AI history"
+        description="The latest 100 changes to the AI setup, newest first. Compare two versions, or restore an earlier one: a restore is a new version, so it can be undone. Days and times are shown in UTC."
+      />
+      {stepUp ? <StepUpPanel secondsLeft={stepUp.secondsLeft} factors={stepUp.factors} /> : null}
+      {!readable ? (
+        <p role="alert" className="text-sm text-destructive">
+          The saved AI setup could not be read, so nothing can be restored now.
+        </p>
+      ) : null}
+
+      <section aria-labelledby="compare-heading" className={`${cardClass} space-y-4`}>
+        <h2 id="compare-heading" className="text-lg font-semibold">
+          Compare two versions
+        </h2>
+        <form method="get" action="/admin/ai/history" className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1.5">
+            <label htmlFor="compare-a" className="text-sm font-medium">
+              Version
+            </label>
+            <select id="compare-a" name="a" defaultValue={compareA ?? ""} className={fieldCompactClass}>
+              <option value="">Choose</option>
+              {items.map((item) => (
+                <option key={item.version} value={item.version}>
+                  Version {item.version}, {formatDateTime(item.at)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="compare-b" className="text-sm font-medium">
+              Compared with
+            </label>
+            <select id="compare-b" name="b" defaultValue={compareB ?? ""} className={fieldCompactClass}>
+              <option value="">Choose</option>
+              {items.map((item) => (
+                <option key={item.version} value={item.version}>
+                  Version {item.version}, {formatDateTime(item.at)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button type="submit" className={buttonVariants.secondary}>
+            Compare
+          </button>
+        </form>
+        {compareA && compareB && compareA === compareB ? <p className="text-sm text-muted-foreground">Choose two different versions.</p> : null}
+        {compareLoaded && (!compareLoaded[0]!.ok || !compareLoaded[1]!.ok) ? (
+          <p role="alert" className="text-sm text-destructive">
+            One of these versions is no longer kept or cannot be read by this release.
+          </p>
+        ) : null}
+        {compareRows ? (
+          compareRows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">These two versions have the same settings.</p>
+          ) : (
+            <div className={tableFrameClass}>
+              <table className={tableClass}>
+                <caption className="sr-only">Differences between version {compareA} and version {compareB}</caption>
+                <thead>
+                  <tr className="border-b border-border">
+                    <th scope="col" className={thClass}>Area</th>
+                    <th scope="col" className={thClass}>Setting</th>
+                    <th scope="col" className={thClass}>Version {compareA}</th>
+                    <th scope="col" className={thClass}>Version {compareB}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {compareRows.map((row, index) => (
+                    <tr key={`${row.path}-${index}`} className="border-b border-border last:border-0">
+                      <td className={tdClass}>{row.area}</td>
+                      <td className={tdClass}>{row.label}</td>
+                      <td className={tdClass}>{row.before}</td>
+                      <td className={tdClass}>{row.after}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : null}
+      </section>
+
+      {restoreTarget && canRestore && readable ? (
+        <section aria-labelledby="restore-heading" className={`${cardClass} space-y-4`}>
+          <h2 id="restore-heading" className="text-lg font-semibold">
+            {restoreTarget.kind === "defaults" ? "Restore defaults" : `Restore version ${restoreTarget.version}`}
+          </h2>
+          {restoreTarget.kind === "version" && !snapshot?.ok ? (
+            <p role="alert" className="text-sm text-destructive">
+              {snapshot?.reason === "missing" ? "That version is no longer kept." : "That version cannot be read by this release, so it cannot be restored."}
+            </p>
+          ) : preview ? (
+            <>
+              <p className="text-sm text-muted-foreground">
+                This is the difference between the current setup (version {currentVersion}) and the setup after the restore. Nothing changes until you confirm.
+              </p>
+              {preview.rows.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Restoring changes nothing.</p>
+              ) : (
+                <div className={tableFrameClass}>
+                  <table className={tableClass}>
+                    <caption className="sr-only">Changes the restore makes</caption>
+                    <thead>
+                      <tr className="border-b border-border">
+                        <th scope="col" className={thClass}>Area</th>
+                        <th scope="col" className={thClass}>Setting</th>
+                        <th scope="col" className={thClass}>Now</th>
+                        <th scope="col" className={thClass}>After restore</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {preview.rows.map((row, index) => (
+                        <tr key={`${row.path}-${index}`} className="border-b border-border last:border-0">
+                          <td className={tdClass}>{row.area}</td>
+                          <td className={tdClass}>{row.label}</td>
+                          <td className={tdClass}>{row.before}</td>
+                          <td className={tdClass}>{row.after}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {preview.kept.length > 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Only developers can restore {preview.kept.join(", ").toLowerCase()}. These keep their current values.
+                </p>
+              ) : null}
+              {preview.blocked ? (
+                <p role="alert" className="text-sm text-destructive">
+                  A model limit in that version would sit above its provider&apos;s limit now. Nothing can be restored until the limits agree.
+                </p>
+              ) : preview.rows.length > 0 ? (
+                <HistoryRestore
+                  target={restoreTarget}
+                  typedText={restoreTypedText(restoreTarget)}
+                  expectedVersion={currentVersion}
+                  explanation={
+                    restoreTarget.kind === "defaults"
+                      ? "Clears the Main chain and each purpose's choice. Providers and credentials stay as they are. This is saved as a new version."
+                      : `Saved as a new version after ${currentVersion}. Version ${restoreTarget.version} stays in the history.`
+                  }
+                  actionLabel={restoreTarget.kind === "defaults" ? "Restore defaults" : `Restore version ${restoreTarget.version}`}
+                  stepUp={stepUpPanelOf(stepUp)}
+                />
+              ) : null}
+            </>
+          ) : null}
+        </section>
+      ) : null}
+
+      <section aria-labelledby="versions-heading" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="versions-heading" className="text-lg font-semibold">
+            Versions
+          </h2>
+          {canRestore && readable ? (
+            <Link href="/admin/ai/history?restore=defaults" className={`${linkClass} inline-flex min-h-6 items-center`}>
+              Restore defaults
+            </Link>
+          ) : null}
+        </div>
+        {items.length === 0 ? (
+          <EmptyState title="No changes yet" description="Each save of the AI setup appears here." />
+        ) : (
+          <div className={tableFrameClass}>
+            <table className={tableClass}>
+              <caption className="sr-only">Saved versions of the AI setup, newest first</caption>
+              <thead>
+                <tr className="border-b border-border">
+                  <th scope="col" className={thClass}>Version</th>
+                  <th scope="col" className={thClass}>When</th>
+                  <th scope="col" className={thClass}>Who</th>
+                  <th scope="col" className={thClass}>What changed</th>
+                  <th scope="col" className={thClass}>Reason</th>
+                  <th scope="col" className={thClass}>
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item) => (
+                  <tr key={item.version} className="border-b border-border last:border-0">
+                    <td className={tdClass}>
+                      <span className="font-medium">{item.version}</span>{" "}
+                      {item.version === currentVersion ? <span className={badgeClass}>Current</span> : null}
+                    </td>
+                    <td className={`${tdClass} whitespace-nowrap`}>{formatDateTime(item.at)}</td>
+                    <td className={tdClass}>
+                      <Who who={item.who} />
+                    </td>
+                    <td className={tdClass}>{item.summary}</td>
+                    <td className={tdClass}>{REASON[item.reason] ?? item.reason}</td>
+                    <td className={tdClass}>
+                      {canRestore && readable && item.version !== currentVersion ? (
+                        <Link href={`/admin/ai/history?restore=${item.version}`} className={`${linkClass} inline-flex min-h-6 items-center`}>
+                          Restore<span className="sr-only"> version {item.version}</span>
+                        </Link>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function stepUpPanelOf(state: Awaited<ReturnType<typeof stepUpPanelState>> | null) {
+  return state ? { factors: state.factors, secondsLeft: state.secondsLeft } : { factors: { totp: false, passkey: false }, secondsLeft: 0 };
+}
+
+export default function AiHistoryPage({ searchParams }: { searchParams: Promise<Query> }) {
+  return (
+    <Suspense fallback={<HistorySkeleton />}>
+      <FreshState>
+        <AiHistoryContent searchParams={searchParams} />
+      </FreshState>
+    </Suspense>
+  );
+}

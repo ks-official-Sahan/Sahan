@@ -14,6 +14,7 @@ import PasskeySignInForm from "@/components/admin/settings/PasskeySignInForm";
 import SeoToolsPanel from "@/components/admin/settings/SeoToolsPanel";
 import SettingsNav from "@/components/admin/settings/SettingsNav";
 import { getCachedIntegrationHealth } from "@/lib/admin/integrations";
+import { repos } from "@/lib/data";
 import { bypassKeysFromEnv } from "@/lib/admin/maintenance-bypass";
 import { hasPermission, requireUser } from "@/lib/auth/dal";
 import { SUPER_ROLE } from "@/lib/auth/permissions";
@@ -215,7 +216,9 @@ function MovedNote({ href, text, second }: { href: string; text: string; second?
 }
 
 async function IntegrationHealth() {
-  return <IntegrationHealthPanel statuses={await getCachedIntegrationHealth()} />;
+  // One read of the scheduled results, beside the cached live statuses (#144).
+  const [statuses, scheduled] = await Promise.all([getCachedIntegrationHealth(), repos.healthState.integrationResults()]);
+  return <IntegrationHealthPanel statuses={statuses} scheduled={scheduled} />;
 }
 
 function HealthSkeleton() {

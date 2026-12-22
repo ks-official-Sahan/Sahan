@@ -1,6 +1,6 @@
 # Approved dependency list: root app and workspace packages.
 
-Last updated: 2026-12-20
+Last updated: 2026-12-22
 
 Source: `package.json` (root), `packages/*/package.json`. Versions as declared (semver range). Purpose is inferred from name or usage; "see usage" = not verified.
 
@@ -91,12 +91,12 @@ Note: `eslint-plugin-*` entries use `latest`, not a pinned range. Pin them if th
 
 | Package | Version | Key runtime deps (from package.json) |
 | --- | --- | --- |
-| @sahan-sac/ai-core | 0.6.2 | @ai-sdk/openai, @anthropic-ai/sdk, ai, zod, server-only |
+| @sahan-sac/ai-core | 0.6.3 | @ai-sdk/openai, @anthropic-ai/sdk (pinned 1.23.0), ai, zod, server-only |
 | @sahan-sac/analytics-kit | 0.2.1 | peer: @upstash/redis |
 | @sahan-sac/auth-kit | 0.15.1 | @upstash/ratelimit, @upstash/redis, bcryptjs, ua-parser-js; peers: better-auth, hono, next, pg, drizzle-orm, @simplewebauthn/server |
 | @sahan-sac/auth-kit-client | 0.1.1 | peers: better-auth, react |
-| @sahan-sac/blog-kit | 0.6.2 | marked, turndown, zod, server-only, @sahan-sac/ai-core |
-| @sahan-sac/chat-kit | 0.6.2 | server-only, @sahan-sac/ai-core |
+| @sahan-sac/blog-kit | 0.6.3 | marked, turndown, zod, server-only, @sahan-sac/ai-core |
+| @sahan-sac/chat-kit | 0.6.3 | server-only, @sahan-sac/ai-core |
 | @sahan-sac/email-kit | 0.8.1 | zod; peers: resend, nodemailer |
 | @sahan-sac/media-kit | 0.4.2 | zod, server-only |
 

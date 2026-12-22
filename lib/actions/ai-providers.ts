@@ -3,11 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { offUntilAllowed } from "@sahan-sac/ai-core/config";
+
 import { authorizeAction } from "@/lib/actions/guard";
 import { setProviderEnabled, type SwitchResult } from "@/lib/ai/admin/providers";
 import { providerSwitchDeps } from "@/lib/ai/admin/providers-deps";
 import { invalidate } from "@/lib/cache/invalidate";
 import { forAiAvailability } from "@/lib/cache/plan";
+import { hasPermission } from "@/lib/auth/dal";
 import { log } from "@/lib/log";
 
 // Switches one provider on or off. The core (lib/ai/admin/providers.ts) checks the
@@ -26,6 +29,8 @@ export async function setProviderEnabledAction(input: unknown): Promise<Provider
   if (!auth.ok) return { ok: false, error: "not_allowed" };
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
+  // Voyage starts blocked: only a developer may allow it (spec 5.4).
+  if (offUntilAllowed(parsed.data.providerId) && !hasPermission(auth.user, "manageAiProviders")) return { ok: false, error: "not_allowed" };
   try {
     const { user } = auth;
     const result = await setProviderEnabled(

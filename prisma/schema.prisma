@@ -1043,6 +1043,18 @@ model AiProviderIncident {
   @@map("ai_provider_incidents")
 }
 
+// Alert and check state no other row holds (#144): one row per integration, Purpose, limit alert, and the scheduled-check clock.
+model HealthState {
+  key                 String    @id
+  consecutiveFailures Int       @default(0)
+  alertState          String?
+  alertedAt           DateTime?
+  lastError           String?
+  checkedAt           DateTime?
+
+  @@map("health_state")
+}
+
 // One row per attempt. Money is whole millionths of a US dollar.
 model AiRequest {
   id           String   @id @default(cuid())
@@ -1081,4 +1093,19 @@ model AiUsageDaily {
 
   @@id([day, providerId, model, purpose])
   @@map("ai_usage_daily")
+}
+
+// Strict-limit counters (ticket #152, spec 9): one row per provider, window kind and window start.
+// Counters start when a strict limit is first set; they are never restored from a backup.
+model AiStrictCounter {
+  providerId  String
+  kind        String
+  windowStart DateTime @db.Timestamp(3)
+  requests    BigInt   @default(0)
+  tokens      BigInt   @default(0)
+  updatedAt   DateTime @updatedAt @db.Timestamp(3)
+
+  @@id([providerId, kind, windowStart])
+  @@index([kind, windowStart])
+  @@map("ai_strict_counters")
 }

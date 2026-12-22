@@ -98,6 +98,10 @@ const env = {
   MEDIA_SIGNING_SECRET: secret(),
   ADMIN_LOGIN_UNLOCK_SECRET: secret(),
   CRON_SECRET: secret(),
+  // Throwaway: seals the saved provider credentials of this run only (lib/ai/credentials).
+  AI_CREDENTIALS_KEY: secret(),
+  // Throwaway previous key: e2e/fixtures.ts seals one saved credential with it, so Re-encrypt has a row to reseal.
+  AI_CREDENTIALS_KEY_PREVIOUS: secret(),
   E2E_PASSWORD: `E2e-${secret()}`,
   E2E_TOTP_SECRET: totpSecret(),
 };

@@ -8,6 +8,8 @@ import { repos } from "@/lib/data";
 import { getEnv } from "@/lib/env";
 import { log } from "@/lib/log";
 
+import { guardedFetch } from "./credentials/address";
+import { readCredentialedEnv } from "./credentials/server";
 import { loadChatbotSettings } from "./chatbot-settings";
 import { lastKnownConfig } from "./runtime";
 import { chooseRuntime, parseSaved, type SavedRead } from "./runtime-core";
@@ -22,9 +24,9 @@ import { chooseRuntime, parseSaved, type SavedRead } from "./runtime-core";
 
 const storedWidgetAnswer = cached(
   async (): Promise<boolean> => {
-    const [row, settings] = await Promise.all([repos.aiConfig.latest(), loadChatbotSettings()]);
+    const [row, settings, credentialed] = await Promise.all([repos.aiConfig.latest(), loadChatbotSettings(), readCredentialedEnv()]);
     const read: SavedRead = row ? readOf(row.version, row.config) : { kind: "empty" };
-    const runtime = chooseRuntime({ purpose: "chat", env: getEnv(), read, lastKnown: null });
+    const runtime = chooseRuntime({ purpose: "chat", env: credentialed.env, read, lastKnown: null, fetch: guardedFetch(credentialed.savedOrigins) });
     return chatbotSwitchOn(getEnv(), runtime.switches.chatbot, settings) && runtime.providers.length > 0;
   },
   ["ai", "chat-widget"],

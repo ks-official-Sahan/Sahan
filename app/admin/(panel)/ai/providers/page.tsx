@@ -1,13 +1,22 @@
 import { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
+import KeyRotation from "@/components/admin/ai/KeyRotation";
 import ProviderSwitches, { type ProviderRow } from "@/components/admin/ai/ProviderSwitches";
 import StepUpPanel from "@/components/admin/ai/StepUpPanel";
 import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { BUILTIN_ADAPTERS } from "@sahan-sac/ai-core/adapters";
 import { providerOn, type AiConfig } from "@sahan-sac/ai-core/config";
+import { paidAllowed } from "@sahan-sac/ai-core/models";
+import { credentialFieldsOf } from "@sahan-sac/ai-core/credentials";
+import type { AiEnv } from "@sahan-sac/ai-core/env";
 import { SKIP_REASON_TEXT, overviewChains, type OverviewChain } from "@/lib/ai/chain-overview";
+import { keyStatusOf } from "@/lib/ai/admin/reencrypt";
+import { credentialView, storedFieldNames } from "@/lib/ai/credentials/core";
+import { providerLabel } from "@/lib/ai/credentials/deps";
+import { readCredentialRows, readCredentialedEnv } from "@/lib/ai/credentials/server";
 import { lastKnownConfig, readSavedConfig } from "@/lib/ai/runtime";
 import { getEnv } from "@/lib/env";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
@@ -22,32 +31,109 @@ export const metadata: Metadata = {
 
 const PURPOSE_LABEL = { blog: "Blog", chat: "Chat" } as const;
 
+const requiredPresent = (env: AiEnv, id: string) => credentialFieldsOf(id).filter((field) => field.required).every((field) => Boolean((env as Record<string, unknown>)[field.name]));
+
 /** One row per provider ai-core knows: its state, paid or free, and what each purpose does with it. Never a key. */
-function rowsFor(chains: OverviewChain[], env: ReturnType<typeof getEnv>, config: AiConfig): ProviderRow[] {
+type BaseRow = Omit<ProviderRow, "credential">;
+
+function rowsFor(chains: OverviewChain[], env: AiEnv, config: AiConfig): BaseRow[] {
   return BUILTIN_ADAPTERS.map((adapter) => {
-    const purposes = chains.map((chain) => {
+    const purposes: Array<{ label: string; text: string }> = chains.map((chain) => {
       const entry = chain.entries.find((each) => each.group === adapter.id);
       const skip = chain.skipped.find((each) => each.provider === adapter.id);
-      const text = entry ? "Answers requests" : skip ? SKIP_REASON_TEXT[skip.reason] : "Not in this chain";
+      const text = entry?.warning
+        ? "Answers with a warning until a developer decides on prompt training"
+        : entry
+          ? "Answers requests"
+          : skip
+            ? SKIP_REASON_TEXT[skip.reason]
+            : "Not in this chain";
       return { label: PURPOSE_LABEL[chain.purpose], text };
     });
+    // Paid use per provider: a developer's answer, or the environment's when none is saved.
+    const savedPaid = config.providers?.[adapter.id]?.paidUse;
+    if (adapter.paid(env)) {
+      purposes.push({
+        label: "Paid use",
+        text: savedPaid === undefined ? `${paidAllowed(env) ? "Allowed" : "Not allowed"} by the environment` : `${savedPaid ? "Allowed" : "Not allowed"} by a developer`,
+      });
+    }
     // Switching this off would leave a purpose with no provider.
     const lastFor = chains
       .filter((chain) => chain.entries.some((each) => each.group === adapter.id) && chain.entries.every((each) => each.group === adapter.id))
       .map((chain) => PURPOSE_LABEL[chain.purpose]);
-    return { id: adapter.id, label: adapter.label, paid: adapter.paid(env), on: providerOn(config, adapter.id), configured: adapter.missing(env).length === 0, purposes, lastFor };
+    return {
+      id: adapter.id,
+      label: adapter.label,
+      paid: adapter.paid(env),
+      on: providerOn(config, adapter.id),
+      configured: adapter.missing(env).length === 0,
+      developerOnly: false,
+      purposes,
+      lastFor,
+    };
   });
+}
+
+/** Voyage: a search provider. Never in a chain; its switch starts blocked. */
+function searchRows(env: AiEnv, config: AiConfig): BaseRow[] {
+  return [
+    {
+      id: "voyage",
+      label: "Voyage",
+      paid: null,
+      on: providerOn(config, "voyage"),
+      configured: requiredPresent(env, "voyage"),
+      developerOnly: true,
+      purposes: [{ label: "Search", text: "Not used yet: Knowledge search arrives in release 3" }],
+      lastFor: [],
+    },
+  ];
 }
 
 async function AiProvidersContent() {
   const user = await requirePermission("viewAi");
   const canManage = hasPermission(user, "manageAi");
+  const canReveal = hasPermission(user, "manageAiProviders");
   const env = getEnv();
-  const [chains, saved, stepUp] = await Promise.all([overviewChains(), readSavedConfig(), canManage ? stepUpPanelState(user) : null]);
+  const [chains, saved, stepUp, credentialed, rows] = await Promise.all([
+    overviewChains(),
+    readSavedConfig(),
+    canManage ? stepUpPanelState(user) : null,
+    readCredentialedEnv(),
+    readCredentialRows(),
+  ]);
   const readable = saved.kind !== "unreadable";
   const version = saved.kind === "saved" ? saved.saved.version : 0;
   const shown = saved.kind === "saved" ? saved.saved.config : ((!readable && lastKnownConfig()?.config) || {});
-  const rows = rowsFor(chains, env, shown);
+  const runtimeEnv = credentialed.env;
+  const keyStatus = keyStatusOf(rows, env.AI_CREDENTIALS_KEY, env.AI_CREDENTIALS_KEY_PREVIOUS);
+  const keyProblem = keyStatus.keyProblem;
+  const storedById = new Map((rows ?? []).map((row) => [row.providerId, { fields: storedFieldNames(row), hints: row.hints, updatedAt: row.updatedAt }]));
+  const stepUpProps = stepUp ? { factors: stepUp.factors, secondsLeft: stepUp.secondsLeft } : { factors: { totp: false, passkey: false }, secondsLeft: 0 };
+
+  const withCredential = (row: BaseRow): ProviderRow => {
+    const environmentConfigured = requiredPresent(env, row.id);
+    return {
+      ...row,
+      credential: {
+        providerId: row.id,
+        label: row.label,
+        view: credentialView({ providerId: row.id, stored: storedById.get(row.id) ?? null, environmentConfigured, canReveal }),
+        canManage,
+        canReveal,
+        environmentConfigured,
+        keyProblem,
+        unreadable: credentialed.unreadable.includes(row.id) || credentialed.refused.includes(row.id) || keyStatus.unopenable.includes(row.id),
+        stepUp: stepUpProps,
+      },
+    };
+  };
+  const chatRows = rowsFor(chains, runtimeEnv, shown).map(withCredential);
+  const searchList = searchRows(runtimeEnv, shown).map(withCredential);
+  const configured = chatRows.filter((row) => row.configured);
+  const notConfigured = chatRows.filter((row) => !row.configured);
+  const listProps = { version, canManage: canManage && readable, stepUp: stepUpProps };
 
   return (
     <div className="space-y-8">
@@ -56,7 +142,39 @@ async function AiProvidersContent() {
         description="Each provider's state, whether it uses paid use, and what each purpose does with it. A provider that is off is skipped by every chain from the next request."
       />
 
+      <nav aria-label="Provider models" className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        {BUILTIN_ADAPTERS.filter((adapter) => adapter.id !== "custom").map((adapter) => (
+          <Link key={adapter.id} href={`/admin/ai/providers/${adapter.id}`} className="underline underline-offset-4">
+            {adapter.label} models
+          </Link>
+        ))}
+      </nav>
+
       {stepUp ? <StepUpPanel secondsLeft={stepUp.secondsLeft} factors={stepUp.factors} /> : null}
+
+      {keyProblem ? (
+        <p role="alert" className="text-sm text-destructive">
+          {keyProblem === "missing" ? "Saving credentials is off: AI_CREDENTIALS_KEY is not set." : "Saving credentials is off: AI_CREDENTIALS_KEY is shorter than 32 characters."} Credentials from the environment still work.
+        </p>
+      ) : null}
+
+      {!keyProblem && (keyStatus.previousSet || keyStatus.unopenable.length > 0 || keyStatus.readFailed) ? (
+        <section aria-labelledby="key-rotation" className={`${cardClass} space-y-4`}>
+          <h2 id="key-rotation" className="text-base font-semibold">
+            Encryption key
+          </h2>
+          <KeyRotation
+            previousSet={keyStatus.previousSet}
+            previousProblem={keyStatus.previousProblem}
+            readFailed={keyStatus.readFailed}
+            removable={keyStatus.removable}
+            needsPrevious={keyStatus.needsPrevious.length}
+            unopenable={keyStatus.unopenable.map((id) => providerLabel(id) ?? id)}
+            canReencrypt={canReveal}
+            stepUp={stepUpProps}
+          />
+        </section>
+      ) : null}
 
       <section aria-labelledby="providers-list" className={`${cardClass} space-y-4`}>
         <h2 id="providers-list" className="text-base font-semibold">
@@ -67,12 +185,23 @@ async function AiProvidersContent() {
             The saved configuration could not be read, so switches are unavailable. Requests use the last known setup or free providers only.
           </p>
         ) : null}
-        <ProviderSwitches
-          rows={rows}
-          version={version}
-          canManage={canManage && readable}
-          stepUp={stepUp ? { factors: stepUp.factors, secondsLeft: stepUp.secondsLeft } : { factors: { totp: false, passkey: false }, secondsLeft: 0 }}
-        />
+        <ProviderSwitches rows={configured} {...listProps} />
+        {notConfigured.length > 0 ? (
+          <details className="rounded-lg border border-border p-4">
+            <summary className="cursor-pointer text-sm font-semibold">Not configured ({notConfigured.length})</summary>
+            <div className="pt-4">
+              <ProviderSwitches rows={notConfigured} {...listProps} />
+            </div>
+          </details>
+        ) : null}
+      </section>
+
+      <section aria-labelledby="search-list" className={`${cardClass} space-y-4`}>
+        <h2 id="search-list" className="text-base font-semibold">
+          Search
+        </h2>
+        <p className="text-sm text-muted-foreground">Optional. Search providers never answer a prompt and are never part of a chain.</p>
+        <ProviderSwitches rows={searchList} {...listProps} />
       </section>
     </div>
   );

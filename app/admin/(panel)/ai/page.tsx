@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import EmptyState from "@/components/admin/ui/EmptyState";
@@ -7,12 +8,18 @@ import PageHeader from "@/components/admin/ui/PageHeader";
 import { cardClass } from "@/components/admin/ui/styles";
 import IntegrationHealthPanel from "@/components/admin/settings/IntegrationHealthPanel";
 import { getAiHealth } from "@/lib/admin/integrations";
+import { incidentSummary, liveIncidents } from "@/lib/health/view";
+import { repos } from "@/lib/data";
 import { overviewChains, SKIP_REASON_TEXT, type ChainStep, type OverviewChain, type PurposeChain } from "@/lib/ai/chain-overview";
-import { loadAiRuntime } from "@/lib/ai/runtime";
+import { providerLabel } from "@/lib/ai/credentials/deps";
+import { readCredentialedEnv } from "@/lib/ai/credentials/server";
+import { limitMeters, meterText } from "@/lib/ai/activity/analytics";
+import { limitUsage, loadAiRuntime, readSavedConfig } from "@/lib/ai/runtime";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { stepUpPanelState } from "@/lib/auth/step-up";
 import StepUpPanel from "@/components/admin/ai/StepUpPanel";
 import { retiredSwitchVariables } from "@sahan-sac/ai-core/availability";
+import { BUILTIN_ADAPTERS } from "@sahan-sac/ai-core/adapters";
 import AiSkeleton from "./skeleton";
 
 export const metadata: Metadata = {
@@ -61,17 +68,113 @@ async function AiOverviewContent() {
   // manageAi gates the unlock; every manageAiProviders holder also holds it (rbac test).
   const unlockable = hasPermission(user, "manageAi");
   const stepUp = unlockable ? await stepUpPanelState(user) : null;
-  // The AI health rows left Settings (#146). The live check keeps its own permissions.
-  const canCheck = hasPermission(user, "manageSettings") && hasPermission(user, "viewSecurityStatus");
-  const health = getAiHealth().map((status) => ({ ...status, check: canCheck ? status.check : undefined }));
+  // The live check needs manageAi (design section 6); holders are developers and super admins.
+  const canCheck = hasPermission(user, "manageAi");
+  // The rows see saved credentials as configured too (ticket #139), so the Check button shows for them.
+  const credentialed = await readCredentialedEnv();
+  const health = getAiHealth(credentialed.env).map((status) => {
+    // A chain row describes the chain requests really use, not the one the environment alone would give.
+    const chain = chains.find((each) => status.check === `chain:${each.purpose}`);
+    const live = chain
+      ? {
+          configured: chain.entries.length > 0,
+          hint: `${chain.entries.length > 0 ? `Tries ${chain.entries.map((entry) => entry.name).join(", then ")}.` : "No provider can answer."} Check runs the whole chain once, as a real request would.`,
+        }
+      : {};
+    return { ...status, ...live, check: canCheck ? status.check : undefined };
+  });
   // Names only: switch variables that a saved switch has replaced.
   const retired = retiredSwitchVariables(process.env, (await loadAiRuntime("chat")).switches);
+  // Saved credentials that cannot be opened (ticket #137): names and the reason only, never key ids, hints or lengths.
+  const unreadable = credentialed.unreadable.map((id) => providerLabel(id) ?? id);
+  // Providers already answering chat that wait for a developer's decision on prompt training (ticket #139).
+  const waiting = [...new Set(chains.flatMap((chain) => chain.entries.filter((entry) => entry.warning).map((entry) => entry.group)))].map(
+    (id) => ({ id, label: BUILTIN_ADAPTERS.find((adapter) => adapter.id === id)?.label ?? id }),
+  );
+  // Limits at 80% or more, from the saved limits and this month's usage (one read, shared with the runtime's per-render cache).
+  const saved = await readSavedConfig();
+  const nearLimits = saved.kind === "saved" ? limitMeters(saved.saved.config.limits, (await limitUsage(saved.saved.config)) ?? { kind: "unreadable" }).filter((m) => m.state === "near" || m.state === "reached") : [];
+  // Open Provider incidents (#144): each names its Provider, with the time and the error class, and links to that Provider.
+  const incidents = liveIncidents(await repos.aiIncidents.open(), credentialed.env, saved.kind === "saved" ? saved.saved.config : {});
+  const keyReason = credentialed.keyProblem === "missing" ? "AI_CREDENTIALS_KEY is not set" : credentialed.keyProblem === "short" ? "AI_CREDENTIALS_KEY is shorter than 32 characters" : null;
 
   return (
     <div className="space-y-8">
       <PageHeader title="AI overview" description="Which provider answers each purpose now, and which one is tried next if it fails. Set by environment variables for now." />
 
       {stepUp ? <StepUpPanel secondsLeft={stepUp.secondsLeft} factors={stepUp.factors} /> : null}
+
+      {unreadable.length > 0 ? (
+        <section aria-labelledby="ai-unreadable-title" className={`${cardClass} space-y-3`}>
+          <h2 id="ai-unreadable-title" className="text-base font-semibold">
+            Saved credentials that cannot be opened
+          </h2>
+          <p role="alert" className="text-sm text-destructive">
+            {unreadable.join(", ")}: the saved credential cannot be opened{keyReason ? ` because ${keyReason}` : " with the current key"}. The environment&apos;s key is used if there is one. Review them on Providers.
+          </p>
+        </section>
+      ) : null}
+
+      <section aria-labelledby="ai-incidents-title" className={`${cardClass} space-y-3`}>
+        <h2 id="ai-incidents-title" className="text-base font-semibold">
+          Provider incidents
+        </h2>
+        {incidents.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No provider is failing now.</p>
+        ) : (
+          <ul className="space-y-2 text-sm">
+            {incidents.map((incident) => (
+              <li key={incident.providerId}>
+                <Link href={`/admin/ai/providers/${incident.providerId}`} className="font-semibold underline">
+                  {providerLabel(incident.providerId) ?? incident.providerId}
+                </Link>
+                : {incidentSummary(incident.startedAt, incident.lastError)}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {nearLimits.length > 0 ? (
+        <section aria-labelledby="ai-limits-title" className={`${cardClass} space-y-3`}>
+          <h2 id="ai-limits-title" className="text-base font-semibold">
+            Limits at 80% or more
+          </h2>
+          <ul className="space-y-2 text-sm">
+            {nearLimits.map((meter) => (
+              <li key={`${meter.scope}-${meter.providerId}-${meter.model ?? ""}-${meter.period}-${meter.metric}`}>
+                <Link href={`/admin/ai/providers/${meter.providerId}`} className="font-semibold underline underline-offset-4">
+                  {meter.providerId}
+                  {meter.model ? ` / ${meter.model}` : ""}
+                </Link>{" "}
+                <span className="text-muted-foreground">
+                  {meter.period === "daily" ? "Today" : "This month"}: {meterText(meter)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {waiting.length > 0 ? (
+        <section aria-labelledby="ai-training-title" className={`${cardClass} space-y-3`}>
+          <h2 id="ai-training-title" className="text-base font-semibold">
+            Providers waiting for a decision on prompt training
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            These already answer chat and keep running, with a warning, until a developer allows or blocks them. A provider added later starts blocked.
+          </p>
+          <ul className="space-y-1 text-sm">
+            {waiting.map((provider) => (
+              <li key={provider.id}>
+                <Link href={`/admin/ai/providers/${provider.id}`} className="underline underline-offset-4">
+                  {provider.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-6 s768:grid-cols-2">
         {chains.map((chain) => {
@@ -97,7 +200,7 @@ async function AiOverviewContent() {
                 />
               )}
               {chain.now && !chain.next ? (
-                <p className="text-sm text-muted-foreground">Only one provider is configured. If it fails, requests have no fallback.</p>
+                <p className="text-sm text-muted-foreground">Only one provider is configured. If it fails, nothing else is tried.</p>
               ) : null}
               <SourceNote chain={chain} />
               {chain.skipped.length > 0 ? (
@@ -114,6 +217,7 @@ async function AiOverviewContent() {
                           </>
                         ) : null}
                         <span className="text-muted-foreground"> · {SKIP_REASON_TEXT[skip.reason]}</span>
+                        {skip.detail ? <span className="block text-xs text-muted-foreground">{skip.detail}</span> : null}
                       </li>
                     ))}
                   </ul>
@@ -129,7 +233,7 @@ async function AiOverviewContent() {
           <h2 id="ai-health-title" className="text-base font-semibold">
             Provider health
           </h2>
-          <p className="text-sm text-muted-foreground">Configured status for each AI provider and chain, from the environment. A live check sends a short prompt and spends a few tokens.</p>
+          <p className="text-sm text-muted-foreground">Configured status for each AI provider and chain, from saved credentials and the environment. A live check sends a short prompt and spends a few tokens.</p>
         </div>
         <IntegrationHealthPanel statuses={health} />
       </section>

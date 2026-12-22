@@ -1,6 +1,7 @@
 import "server-only";
 
 import { BUILTIN_ADAPTERS } from "@sahan-sac/ai-core/adapters";
+import { SEARCH_PROVIDER_IDS } from "@sahan-sac/ai-core/credentials";
 import { aiConfigSchema, providerOn, type AiConfig } from "@sahan-sac/ai-core/config";
 
 // Switching one provider on or off (spec section 6, #135). The core takes its
@@ -51,7 +52,8 @@ export type SwitchResult =
 export async function setProviderEnabled(input: SwitchInput, deps: ProviderSwitchDeps): Promise<SwitchResult> {
   const check = await deps.requireStepUp(input.actor);
   if (!check.ok) return { ok: false, error: check.error };
-  if (!BUILTIN_ADAPTERS.some((adapter) => adapter.id === input.providerId)) return { ok: false, error: "unknown_provider" };
+  const known = BUILTIN_ADAPTERS.some((adapter) => adapter.id === input.providerId) || (SEARCH_PROVIDER_IDS as readonly string[]).includes(input.providerId);
+  if (!known) return { ok: false, error: "unknown_provider" };
 
   const stored = await deps.read();
   const currentVersion = stored?.version ?? 0;
@@ -83,14 +85,16 @@ export async function setProviderEnabled(input: SwitchInput, deps: ProviderSwitc
   return { ok: true, changed: true, version };
 }
 
-/** Sparse: switching on removes the switch (absent means on); unknown keys stay as they were. */
+/** Sparse: a switch at its default is removed; unknown keys stay as they were. */
 function withSwitch(config: AiConfig, id: string, enabled: boolean): AiConfig {
   const providers = { ...(config.providers ?? {}) };
   const { enabled: _previous, ...rest } = providers[id] ?? {};
-  if (enabled && Object.keys(rest).length === 0) {
+  // Stored only when it differs from the default (on, or off for Voyage).
+  const defaultOn = providerOn({}, id);
+  if (enabled === defaultOn && Object.keys(rest).length === 0) {
     delete providers[id];
   } else {
-    providers[id] = enabled ? rest : { ...rest, enabled: false };
+    providers[id] = enabled === defaultOn ? rest : { ...rest, enabled };
   }
   if (Object.keys(providers).length === 0) {
     const { providers: _empty, ...rest } = config;

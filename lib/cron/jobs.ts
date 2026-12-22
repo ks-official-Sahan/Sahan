@@ -285,8 +285,11 @@ export async function housekeepingPruneJob(
 /** AI request rows kept, and daily AI totals kept, in days. */
 export const AI_REQUEST_KEEP_DAYS = 90;
 export const AI_USAGE_KEEP_DAYS = 730;
+/** Closed Provider incidents are kept this long (ticket #144, design section 8). */
+export const AI_INCIDENT_KEEP_DAYS = 90;
+/** Limit-alert claims are kept this long (ticket #144). */
+export const LIMIT_ALERT_KEEP_DAYS = 62;
 
-/** Deletes AI request rows older than AI_REQUEST_KEEP_DAYS in batches, and daily totals older than AI_USAGE_KEEP_DAYS. */
 /** Saved AI configuration versions kept, newest first. */
 export const AI_CONFIG_KEEP_VERSIONS = 100;
 
@@ -298,8 +301,12 @@ export async function aiConfigPruneJob(client: Pick<Repos, "aiConfig"> = repos):
   }
 }
 
+/**
+ * Deletes AI request rows older than AI_REQUEST_KEEP_DAYS (in batches), daily totals older than AI_USAGE_KEEP_DAYS,
+ * finished strict-limit windows, closed incidents older than AI_INCIDENT_KEEP_DAYS, and limit-alert claims older than LIMIT_ALERT_KEEP_DAYS.
+ */
 export async function aiActivityPruneJob(
-  client: Pick<Repos, "aiActivity"> = repos,
+  client: Pick<Repos, "aiActivity" | "aiStrict" | "aiIncidents" | "healthState"> = repos,
   now = Date.now()
 ): Promise<{ deleted: number; error?: string }> {
   const day = 24 * 60 * 60 * 1000;
@@ -314,6 +321,12 @@ export async function aiActivityPruneJob(
     }
     // Daily totals are UTC days, so the cutoff is a UTC midnight.
     deleted += await client.aiActivity.pruneUsageBefore(new Date(Math.floor((now - AI_USAGE_KEEP_DAYS * day) / day) * day));
+    // Finished strict-limit windows only; totals are never pruned (ticket #152).
+    deleted += await client.aiStrict.pruneFinished(new Date(now));
+    // Closed Provider incidents past their keep period (#144). Only limit-alert claims of the health state:
+    // the scheduled-check clock and the Purpose and integration rows are never pruned.
+    deleted += await client.aiIncidents.pruneClosedBefore(new Date(now - AI_INCIDENT_KEEP_DAYS * day));
+    deleted += await client.healthState.pruneLimitAlertsBefore(new Date(now - LIMIT_ALERT_KEEP_DAYS * day));
     return { deleted };
   } catch (error) {
     const name = error instanceof Error ? error.name : "unknown";

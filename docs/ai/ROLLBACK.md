@@ -1,6 +1,6 @@
 # Rollback recipes: git, Vercel, database. Read before any revert.
 
-Last updated: 2026-12-20
+Last updated: 2026-12-22
 
 Facts: repo merges PRs with merge commits into `master` (`git log --merges --first-parent master` shows `Merge pull request #NNN`). Production deploys from `master` on Vercel (per project notes). Database restores: `docs/backups.md`.
 
@@ -90,3 +90,21 @@ Note: an instant rollback restores code only. It does not undo database changes 
 - [ ] Database state checked against the migration history (`pnpm db:migrate:status`).
 - [ ] `docs/ai/DIFFS.md` gets a row for the revert.
 - [ ] `docs/ai/BUGS.md` gets a row (cause, fix).
+
+## 8. AI upgrade, release 1: what a rollback does
+
+Migrations added since `60251c6` (checked by reading `prisma/migrations`):
+
+- `20261222130000_ai_strict_limits`: creates `ai_strict_counters`. Only `CREATE TABLE` and `CREATE INDEX`.
+- `20261222140000_health_state`: creates `health_state`. Only `CREATE TABLE`.
+
+Both are additive. Code on `master` (before the AI branch) never reads or writes these tables, so rolling back the code is safe for the database. Do not drop the tables on a rollback. The `ai_*` tables, `ai_setup` and the `user_sessions.stepUpAt` column came in `20261222120000_ai_setup`, which was already in the base commit and applied on 2026-12-22 (HANDOVER.md). Code on `master` ignores them too.
+
+What changes for the site after a code rollback:
+
+- Code on `master` reads the environment only. The saved chains, paid-use grants, provider limits, switches and prices stop applying, and the environment values apply again.
+- Code on `master` does not open saved credentials. Provider keys must stay in Vercel until the owner is satisfied (design section 16). Keep `AI_CREDENTIALS_KEY` and `AI_CREDENTIALS_KEY_PREVIOUS` set; `master` ignores them.
+- Rolling forward again resumes the saved setup, because the configuration rows (`ai_config_versions`) are kept.
+- The strict-limit counters keep counting only while the new code runs. A rollback can therefore let a provider go past a strict limit that the new code would have stopped. Check the provider's own usage before enabling a strict limit again.
+
+If a rollback is needed on a database that has already been used by the new code, write a new forward migration for any schema change. Do not edit `20261222130000_ai_strict_limits` or `20261222140000_health_state`.

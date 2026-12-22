@@ -14,6 +14,8 @@ export interface AiRequestRowInput {
   inputTokens: number | null;
   outputTokens: number | null;
   estimated: boolean;
+  /** Estimated cost fixed when the attempt ran, in whole millionths of a US dollar; null when unpriced. */
+  costMicros: number | null;
 }
 
 export interface AiUsageTotalInput {
@@ -27,8 +29,26 @@ export interface AiUsageTotalInput {
   failures: number;
   inputTokens: number;
   outputTokens: number;
+  /** Estimated cost of the priced attempts, in millionths of a US dollar. */
+  costMicros: number;
   ms: number;
   unpriced: number;
+}
+
+export interface AiUsageDayRow {
+  /** UTC day, YYYY-MM-DD. */
+  day: string;
+  providerId: string;
+  /** "" when no model was known. */
+  model: string;
+  purpose: string;
+  requests: number;
+  failures: number;
+  inputTokens: number;
+  outputTokens: number;
+  costMicros: number;
+  unpriced: number;
+  ms: number;
 }
 
 export interface AiRequestView {
@@ -62,6 +82,8 @@ export interface AiActivityRepo {
   /** Inserts the attempts and upserts each day's totals. */
   record(requests: readonly AiRequestRowInput[], totals: readonly AiUsageTotalInput[]): Promise<void>;
   list(filter: AiRequestFilter, take: number): Promise<AiRequestView[]>;
+  /** Daily totals for UTC days from `fromDay` to `toDay` (both inclusive), grouped by day, provider, model and purpose. One query. */
+  usageBetween(fromDay: string, toDay: string): Promise<AiUsageDayRow[]>;
   /** Deletes up to `batch` request rows older than `before`; returns how many. */
   pruneRequestsBefore(before: Date, batch: number): Promise<number>;
   /** Deletes daily totals for days before `day` (UTC midnight); returns how many. */

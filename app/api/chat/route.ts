@@ -227,7 +227,7 @@ export async function POST(request: NextRequest) {
         siteHostname: new URL(await siteUrl()).hostname,
         extraHosts: ["wa.me", "t.me"],
       },
-      { providers: runtime.providers, health: sharedAiHealth, logger: log, record: recordAiRun }
+      { providers: runtime.providers, health: sharedAiHealth, logger: log, record: recordAiRun, reserve: runtime.reserve }
     );
 
     if (!result.ok) {

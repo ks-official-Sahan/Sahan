@@ -1,6 +1,6 @@
 # Audit trail: merged PRs and recent commits on master.
 
-Last updated: 2026-12-21
+Last updated: 2026-12-22
 
 Source of truth: git. This table is a snapshot generated from `git log`. Regenerate with:
 
@@ -10,6 +10,8 @@ git log --no-merges -n 60 --format='%h|%ad|%s' --date=short
 ```
 
 Summary = PR branch name (text after the last `/`), not a reviewed description. Read the PR for detail.
+
+Not on master yet: AI release 1 (issue #147, portfolio 2.1.0) is on `feat/ai-core-1-next`, not pushed and without a PR. Its commits are listed here only after the owner merges it.
 
 ## Merged PRs (first-parent master, last 40 merges)
 

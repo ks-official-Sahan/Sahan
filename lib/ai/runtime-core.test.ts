@@ -58,6 +58,13 @@ test("unreadable with no last configuration: free environment providers only, ne
   assert.deepEqual(groups(runtime.providers), ["gemini", "groq", "nvidia"]);
 });
 
+test("unreadable with no last configuration: OpenRouter refuses a paid model, even with OPENROUTER_ALLOW_PAID_MODELS", async () => {
+  const env = parseAiEnv({ OPENROUTER_API_KEY: "k-openrouter", OPENROUTER_MODEL: "vendor/paid-model", OPENROUTER_ALLOW_PAID_MODELS: "true" });
+  const runtime = chooseRuntime({ purpose: "blog", env, read: { kind: "unreadable" }, lastKnown: null, fetch: async () => new Response("{}", { status: 500 }) });
+  const answer = await runtime.providers.find((p) => p.name === "openrouter")!.generate({ system: "s", user: "u" });
+  assert.deepEqual(answer, { ok: false, errorClass: "paid_model_blocked", retryable: true });
+});
+
 test("a row that does not match the schema is not used", () => {
   assert.equal(parseSaved(5, { providers: { gemini: { enabled: "yes" } } }), null);
   assert.ok(aiConfigSchema.safeParse({}).success);

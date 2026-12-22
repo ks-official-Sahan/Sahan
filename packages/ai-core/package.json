@@ -35,7 +35,17 @@
     "./availability": "./src/availability.ts",
     "./config": "./src/config.ts",
     "./log": "./src/log.ts",
-    "./package.json": "./package.json"
+    "./seal": "./src/seal.ts",
+    "./credentials": "./src/credentials.ts",
+    "./package.json": "./package.json",
+    "./catalog": "./src/catalog.ts",
+    "./policy": "./src/policy.ts",
+    "./live-models": "./src/live-models.ts",
+    "./catalog-merge": "./src/catalog-merge.ts",
+    "./limits": "./src/limits.ts",
+    "./strict-limits": "./src/strict-limits.ts",
+    "./chain": "./src/chain.ts",
+    "./incidents": "./src/incidents.ts"
   },
   "types": "./src/index.ts",
   "main": "./src/index.ts",
@@ -82,13 +92,13 @@
         "types": "./dist/models.d.ts",
         "import": "./dist/models.js"
       },
-      "./adapters": {
-        "types": "./dist/adapters.d.ts",
-        "import": "./dist/adapters.js"
-      },
       "./providers": {
         "types": "./dist/providers.d.ts",
         "import": "./dist/providers.js"
+      },
+      "./adapters": {
+        "types": "./dist/adapters.d.ts",
+        "import": "./dist/adapters.js"
       },
       "./vertex": {
         "types": "./dist/vertex.d.ts",
@@ -106,11 +116,55 @@
         "types": "./dist/availability.d.ts",
         "import": "./dist/availability.js"
       },
+      "./config": {
+        "types": "./dist/config.d.ts",
+        "import": "./dist/config.js"
+      },
       "./log": {
         "types": "./dist/log.d.ts",
         "import": "./dist/log.js"
       },
-      "./package.json": "./package.json"
+      "./seal": {
+        "types": "./dist/seal.d.ts",
+        "import": "./dist/seal.js"
+      },
+      "./credentials": {
+        "types": "./dist/credentials.d.ts",
+        "import": "./dist/credentials.js"
+      },
+      "./limits": {
+          "types": "./dist/limits.d.ts",
+          "import": "./dist/limits.js"
+        },
+      "./strict-limits": {
+          "types": "./dist/strict-limits.d.ts",
+          "import": "./dist/strict-limits.js"
+        },
+        "./chain": {
+          "types": "./dist/chain.d.ts",
+          "import": "./dist/chain.js"
+        },
+        "./incidents": {
+          "types": "./dist/incidents.d.ts",
+          "import": "./dist/incidents.js"
+        },
+        "./package.json": "./package.json",
+      "./catalog": {
+        "types": "./dist/catalog.d.ts",
+        "import": "./dist/catalog.js"
+      },
+      "./policy": {
+        "types": "./dist/policy.d.ts",
+        "import": "./dist/policy.js"
+      },
+      "./live-models": {
+        "types": "./dist/live-models.d.ts",
+        "import": "./dist/live-models.js"
+      },
+      "./catalog-merge": {
+        "types": "./dist/catalog-merge.d.ts",
+        "import": "./dist/catalog-merge.js"
+      }
     }
   },
   "homepage": "https://sahansachintha.vercel.app"
