@@ -184,7 +184,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
                 {msg.role === "assistant" ? (
                   <>
                     <ChatMarkdown text={msg.content} />
-                    {msg.contact ? <ChatContactOptions /> : null}
+                    {msg.contact ? <ChatContactOptions withForm={messages.findIndex((m) => m.contact) === idx} /> : null}
                   </>
                 ) : (
                   <p className="break-words leading-relaxed">{msg.content}</p>

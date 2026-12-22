@@ -180,8 +180,8 @@ test("at the chatbot's daily limit a visitor sees contact options, and Overview 
       await chat.getByLabel("Message", { exact: true }).fill("Hello");
       await chat.getByRole("button", { name: "Send message" }).click();
       const options = chat.getByRole("list", { name: "Contact options" });
-      await expect(options.getByRole("link")).toHaveCount(4);
-      await expect(options.getByRole("link", { name: "Contact form" })).toHaveAttribute("href", "/contact");
+      await expect(options.getByRole("link")).toHaveCount(3);
+      await expect(chat.getByRole("form", { name: "Contact Sahan" })).toBeVisible();
     } finally {
       await anon.close();
     }
