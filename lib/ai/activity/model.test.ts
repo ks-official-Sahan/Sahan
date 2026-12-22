@@ -145,7 +145,7 @@ describe("parseActivityQuery", () => {
       result: "exploded",
       before: "not-a-cursor",
     });
-    assert.deepEqual(query, { filter: {}, period: 30, by: "provider" });
+    assert.deepEqual(query, { filter: {}, period: 30, view: "provider" });
   });
 
   test("a repeated parameter uses its first value", () => {

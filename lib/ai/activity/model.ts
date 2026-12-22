@@ -15,6 +15,10 @@ export const AI_RESULTS = ["ok", "failed", "cancelled"] as const;
 export type AiLogResult = (typeof AI_RESULTS)[number];
 
 export const ACTIVITY_PAGE_SIZE = 50;
+export const ANALYTICS_PERIODS = [7, 30, 90] as const;
+export type AnalyticsPeriod = (typeof ANALYTICS_PERIODS)[number];
+export const ANALYTICS_VIEWS = ["provider", "model", "purpose"] as const;
+export type AnalyticsView = (typeof ANALYTICS_VIEWS)[number];
 
 /** Rough, as ai-core's own estimate: four characters to a token. Used only for cancelled attempts. */
 const CHARS_PER_TOKEN = 4;
@@ -105,6 +109,8 @@ export interface ActivityFilter {
 export interface ActivityQuery {
   filter: ActivityFilter;
   before?: { createdAt: Date; id: string };
+  period: AnalyticsPeriod;
+  view: AnalyticsView;
 }
 
 const PROVIDER_ID = /^[a-z0-9-]{1,40}$/;
@@ -115,7 +121,11 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
 
 /** Reads the Activity URL strictly: a value that does not match is dropped, never passed to the database. */
 export function parseActivityQuery(params: Record<string, string | string[] | undefined>): ActivityQuery {
-  const query: ActivityQuery = { filter: {} };
+  const query: ActivityQuery = { filter: {}, period: 30, view: "provider" };
+  const period = Number(one(params.period));
+  const view = one(params.view);
+  if ((ANALYTICS_PERIODS as readonly number[]).includes(period)) query.period = period as AnalyticsPeriod;
+  if (view && (ANALYTICS_VIEWS as readonly string[]).includes(view)) query.view = view as AnalyticsView;
   const providerId = one(params.provider);
   const model = one(params.model);
   const purpose = one(params.purpose);

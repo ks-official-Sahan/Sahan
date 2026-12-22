@@ -50,13 +50,13 @@ export function aiActivityRepo(client: DbClient): AiActivityRepo {
 
     async usageBetween(fromDay, toDay) {
       // The primary key starts with the day, so this is one range scan over the month's rows.
-      const rows = await client.$queryRaw<Array<{ day: string; providerId: string; model: string; requests: bigint; inputTokens: bigint; outputTokens: bigint; costMicros: bigint; unpriced: bigint }>>`
-        SELECT to_char("day", 'YYYY-MM-DD') AS day, "providerId", "model", SUM("requests")::bigint AS requests, SUM("inputTokens")::bigint AS "inputTokens", SUM("outputTokens")::bigint AS "outputTokens", SUM("costMicros")::bigint AS "costMicros", SUM("unpriced")::bigint AS unpriced
+      const rows = await client.$queryRaw<Array<{ day: string; providerId: string; model: string; purpose: string; requests: bigint; failures: bigint; inputTokens: bigint; outputTokens: bigint; costMicros: bigint; unpriced: bigint; ms: bigint }>>`
+        SELECT to_char("day", 'YYYY-MM-DD') AS day, "providerId", "model", "purpose", SUM("requests")::bigint AS requests, SUM("failures")::bigint AS failures, SUM("inputTokens")::bigint AS "inputTokens", SUM("outputTokens")::bigint AS "outputTokens", SUM("costMicros")::bigint AS "costMicros", SUM("unpriced")::bigint AS unpriced, SUM("ms")::bigint AS ms
         FROM ${table("ai_usage_daily")}
         WHERE "day" >= ${fromDay}::date AND "day" <= ${toDay}::date
-        GROUP BY "day", "providerId", "model"`;
+        GROUP BY "day", "providerId", "model", "purpose"`;
       return rows.map((row): AiUsageDayRow => ({
-        day: row.day, providerId: row.providerId, model: row.model, requests: Number(row.requests), inputTokens: Number(row.inputTokens), outputTokens: Number(row.outputTokens), costMicros: Number(row.costMicros), unpriced: Number(row.unpriced),
+        day: row.day, providerId: row.providerId, model: row.model, purpose: row.purpose, requests: Number(row.requests), failures: Number(row.failures), inputTokens: Number(row.inputTokens), outputTokens: Number(row.outputTokens), costMicros: Number(row.costMicros), unpriced: Number(row.unpriced), ms: Number(row.ms),
       }));
     },
 
