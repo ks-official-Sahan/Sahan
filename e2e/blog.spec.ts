@@ -236,3 +236,52 @@ test("title and link suggestions are accepted one by one, and a link is one undo
   await expect(page.getByText("Not available: no AI provider that accepts images is switched on for the blog.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Suggest description/ })).toHaveCount(0);
 });
+
+test("Post sources: the preview is what is sent, a changed source is previewed again, and an item can be removed", async ({ page }) => {
+  const digest = "a".repeat(64);
+  const changedDigest = "b".repeat(64);
+  const bodies: Array<{ sources?: unknown[]; sourcesDigest?: string }> = [];
+  const ref = { kind: "work", id: "w1" };
+  await page.route("**/api/admin/ai/sources", (route) =>
+    route.fulfill({ json: { options: [{ ...ref, label: "Harbour app", detail: "Bookings" }, { kind: "skill", id: "s1", label: "TypeScript" }], unavailable: [] } }),
+  );
+  await page.route("**/api/admin/ai/sources/preview", (route) =>
+    route.fulfill({ json: { text: "Work: Harbour app", digest, items: [{ ...ref, label: "Harbour app", text: "Work: Harbour app" }], dropped: [] } }),
+  );
+  await page.route("**/api/admin/ai/generate-post", (route) => {
+    bodies.push(route.request().postDataJSON());
+    const sourcesPreview = { text: "Work: Harbour", digest: changedDigest, items: [{ ...ref, label: "Harbour app", text: "Work: Harbour, renamed" }], dropped: [] };
+    return route.fulfill({ status: 409, json: { ok: false, error: "The Post sources changed since you previewed them.", sourcesPreview } });
+  });
+
+  await page.goto("/admin/blog/new");
+  await page.getByLabel("What should this post be about?").fill("A post with sources");
+  await page.getByText("Post sources", { exact: false }).first().click();
+  await page.getByLabel("Search sources").fill("harbour");
+  await expect(page.getByRole("checkbox", { name: /TypeScript/ })).toHaveCount(0);
+  await page.getByRole("checkbox", { name: /Harbour app/ }).check();
+
+  const preview = page.getByRole("group", { name: "Post sources preview" });
+  await expect(preview.getByText("Work: Harbour app", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Generate post" }).click();
+
+  await expect(page.getByText("The Post sources changed since you previewed them.")).toBeVisible();
+  await expect(preview.getByText("Work: Harbour, renamed")).toBeVisible();
+  expect(bodies[0]).toMatchObject({ sources: [ref], sourcesDigest: digest });
+
+  await preview.getByRole("button", { name: "Remove Harbour app" }).click();
+  await expect(preview.getByText("Work: Harbour, renamed")).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: /Harbour app/ })).not.toBeChecked();
+});
+
+test("a private kind is refused by one-click writing and dropped from a preview", async ({ page }, testInfo) => {
+  const headers = { origin: new URL(testInfo.project.use.baseURL ?? "http://localhost:3100").origin };
+  const preview = await page.request.post("/api/admin/ai/sources/preview", { headers, data: { sources: [{ kind: "lead", id: "unknown" }] } });
+  expect(preview.status()).toBe(200);
+  expect(await preview.json()).toMatchObject({ text: "", items: [], dropped: [{ kind: "lead", id: "unknown" }] });
+  const generate = await page.request.post("/api/admin/ai/generate-post", {
+    headers,
+    data: { prompt: "p", tone: "Technical", length: "Short", sources: [{ kind: "lead", id: "unknown" }] },
+  });
+  expect(generate.status()).toBe(400);
+});

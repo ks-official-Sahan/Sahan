@@ -24,6 +24,7 @@ export default defineConfig({
     "src/draft.ts",
     "src/concurrency.ts",
     "src/checks.ts",
+    "src/sources.ts",
   ],
   format: ["esm"],
   dts: { resolve: false },
