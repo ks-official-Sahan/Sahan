@@ -49,7 +49,8 @@ test.describe("super admin", () => {
     const unlock = page.getByRole("button", { name: "Unlock with a check" });
     if (await unlock.isVisible()) {
       await unlock.click();
-      await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
+      // The page has two unlock dialogs (the panel's and the editor's); only the open one has a dialog role.
+      await page.getByRole("dialog").getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
     }
     await expect(page.getByRole("timer")).toBeVisible();
     await page.getByRole("button", { name: "Review and save", exact: true }).click();

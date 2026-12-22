@@ -213,16 +213,12 @@ export default function ActivityAnalytics({
       <div className="grid gap-6 lg:grid-cols-2">
         <section aria-labelledby="ai-trend-requests" className={`${cardClass} space-y-3`}>
           <h3 id="ai-trend-requests" className="text-base font-semibold">Attempts per day</h3>
-          <div aria-hidden="true">
-            <TrendChartLazy days={chart} series={[{ key: "requests", label: "Attempts", color: "hsl(var(--chart-1))" }]} />
-          </div>
+          <TrendChartLazy days={chart} series={[{ key: "requests", label: "Attempts", color: "hsl(var(--chart-1))" }]} />
           <TrendTable caption={`Attempts per day, last ${period} days`} rows={totals} />
         </section>
         <section aria-labelledby="ai-trend-cost" className={`${cardClass} space-y-3`}>
           <h3 id="ai-trend-cost" className="text-base font-semibold">Estimated cost per day</h3>
-          <div aria-hidden="true">
-            <TrendChartLazy days={chart} series={[{ key: "cost", label: "Estimated cost, $", color: "hsl(var(--chart-2))" }]} />
-          </div>
+          <TrendChartLazy days={chart} series={[{ key: "cost", label: "Estimated cost, $", color: "hsl(var(--chart-2))" }]} />
           <TrendTable caption={`Estimated cost per day, last ${period} days`} rows={totals} />
         </section>
       </div>

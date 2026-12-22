@@ -272,10 +272,6 @@ export function imageErrorClass(error: string): string {
 }
 
 /**
- * Tries NVIDIA, then Gemini, then Vertex (whichever are configured) until one returns an image.
- * `onAttempt` hears each provider tried, in order; its errors are classes (imageErrorClass), never the provider's text.
- */
-/**
  * Whether a strict limit stops this image before it is sent (ticket #152): one request is reserved
  * through the port for each provider tried. A flagged provider with no port is refused, never sent.
  */
@@ -289,6 +285,10 @@ async function strictRefusal(target: { provider: string; model?: string; strictL
   }
 }
 
+/**
+ * Tries NVIDIA, then Gemini, then Vertex (whichever are configured) until one returns an image.
+ * `onAttempt` hears each provider tried, in order; its errors are classes (imageErrorClass), never the provider's text.
+ */
 export async function generateImage(
   prompt: string,
   config: ImageConfig,
