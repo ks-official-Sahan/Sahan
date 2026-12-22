@@ -112,7 +112,11 @@ export function healthDeps(now: () => Date = () => new Date()): HealthDeps {
       return limitMeters(read.saved.config.limits, usage ?? { kind: "unreadable" }).map(({ providerId, model, period, metric, percent, state }) => ({ providerId, model, period, metric, percent, state }));
     },
     transact: (fn) => withTx((tx) => fn(tx)),
-    healthState: { claim: (key, at) => repos.healthState.claim(key, at), release: (key) => repos.healthState.release(key) },
+    healthState: {
+      claim: (key, at) => repos.healthState.claim(key, at),
+      release: (key) => repos.healthState.release(key),
+      restore: (key, from, to) => repos.healthState.restore(key, from, to),
+    },
     providerName: (id) => providerLabel(id) ?? id,
     mail: mailDevelopers,
   };

@@ -34,6 +34,11 @@ export function fakeIncidents() {
     async open() {
       return incidents.filter((i) => i.endedAt === null).map(({ providerId, startedAt, lastError }) => ({ providerId, startedAt, lastError }));
     },
+    async pruneClosedBefore(before: Date) {
+      const due = incidents.filter((i) => i.endedAt !== null && i.endedAt < before);
+      for (const i of due) incidents.splice(incidents.indexOf(i), 1);
+      return due.length;
+    },
   };
   return { repo, states, incidents };
 }
@@ -61,6 +66,12 @@ export function fakeHealthState() {
     async restore(key, from, to) {
       const row = rows.get(key);
       if (row && row.alertState === from) rows.set(key, { ...row, alertState: to });
+    },
+    async pruneLimitAlertsBefore() {
+      return 0;
+    },
+    async integrationResults() {
+      return [...rows].filter(([key]) => key.startsWith("integration:")).map(([key, row]) => ({ name: key.slice(12), failures: row.consecutiveFailures, checkedAt: row.checkedAt }));
     },
     async claimClock(key, at, everyMs) {
       const last = clock.get(key);

@@ -27,6 +27,7 @@ function world(probes: Probe[] = [], providers: string[] = []) {
         return id === "openai" ? { ok: false, errorClass: "http_503" } : { ok: true };
       },
       probes: [{ name: "Probes", run: async () => probes }],
+      capMs: undefined as number | undefined,
     },
   };
 }
