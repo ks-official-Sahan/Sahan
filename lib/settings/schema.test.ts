@@ -156,3 +156,10 @@ describe("security.passkeySignIn", () => {
     assert.equal(isPublicSetting("security.passkeySignIn"), false);
   });
 });
+
+describe("chatbot.privacy", () => {
+  test("is not approved by default and never public", () => {
+    assert.deepEqual(getSettingDefault("chatbot.privacy"), { wordingLiveAt: null, deletionStartedAt: null });
+    assert.equal(isPublicSetting("chatbot.privacy"), false);
+  });
+});
