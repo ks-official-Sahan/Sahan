@@ -15,8 +15,8 @@ export function moved(ids: readonly string[], from: number, to: number): { ids: 
 export type StepAnswer = TopicStepResult | { status: "error"; error: string };
 export type WriteEnd = Exclude<StepAnswer, { status: "continue" }>;
 
-/** How often a section another request holds is asked for before giving up. */
-export const BUSY_TRIES = 12;
+/** How often a section another request holds is asked for before giving up: longer than its claim lasts. */
+export const BUSY_TRIES = 18;
 /** More steps than an Outline can have: stops a page that would ask for ever. */
 export const MAX_STEPS = 60;
 

@@ -23,11 +23,8 @@ export interface DraftDeps {
 /** Another request finished the topic first: rolls this draft back. */
 class AlreadyFinished extends Error {}
 
-const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-/** The post body: every section under its heading, in order. */
-export const draftContent = (session: Pick<WritingSessionRow, "sections">): string =>
-  session.sections.map(({ heading, html }) => `<h2>${escapeHtml(heading)}</h2>\n${html}`).join("\n");
+/** The post body: the sections in order. Each one's HTML begins with its own heading. */
+export const draftContent = (session: Pick<WritingSessionRow, "sections">): string => session.sections.map(({ html }) => html).join("");
 
 async function freeSlug(topic: BlogTopicRow, posts: DraftTx["posts"]): Promise<string> {
   const base = slugify(topic.title) || "post";

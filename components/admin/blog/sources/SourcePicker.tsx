@@ -102,6 +102,12 @@ export default function SourcePicker({
     }
   }
 
+  // Saved sources arrive without a preview: ask for it once.
+  useEffect(() => {
+    if (value.chosen.length && !value.preview) void choose(value.chosen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on mount only; later changes go through choose()
+  }, []);
+
   const toggle = (option: SourceOption) =>
     void choose(chosenKeys.has(sourceKey(option)) ? value.chosen.filter((item) => sourceKey(item) !== sourceKey(option)) : [...value.chosen, option]);
 
