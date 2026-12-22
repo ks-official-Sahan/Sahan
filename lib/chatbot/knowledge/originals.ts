@@ -4,7 +4,7 @@ import { earlierPostText } from "@sahan-sac/blog-kit/sources";
 import { profileSection } from "@sahan-sac/chat-kit/knowledge";
 import type { PartSection } from "@sahan-sac/chat-kit/parts";
 
-import { isPublicPost, publicReaders } from "@/lib/blog/sources/readers";
+import { isPublicPost, publicReaders } from "@/lib/blog/sources/kinds";
 import { resolveSection } from "@/lib/cms/merge";
 import { CMS_PAGES, isCmsPage, sectionsOf, type CmsPage, type PageContent } from "@/lib/cms/registry";
 import type { KnowledgeKind } from "@/lib/data/knowledge";
@@ -17,7 +17,7 @@ import { chatSite } from "../site";
 import { pageSections } from "./pages";
 
 // Reads what is public now, as approved text. Kinds shared with Post sources use
-// their queries and approved fields (lib/blog/sources/readers.ts); this file adds
+// their queries and approved fields (lib/blog/sources/kinds.ts); this file adds
 // only the owner, page text and Training entries, and shortens posts.
 
 /** GitHub and npm answers with the site's choices, fetched before the transaction so no request waits inside it. */
