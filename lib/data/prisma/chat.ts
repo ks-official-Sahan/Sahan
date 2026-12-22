@@ -37,6 +37,14 @@ export function chatRepo(client: DbClient): ChatRepo {
         skip: offset,
       });
     },
+    async searchCounts(since) {
+      const groups = await client.chatMessage.groupBy({
+        by: ["search", "searchNote"],
+        where: { role: "assistant", search: { not: null }, createdAt: { gte: since } },
+        _count: { _all: true },
+      });
+      return groups.map(({ search, searchNote, _count }) => ({ search: search!, searchNote, replies: _count._all })).sort((a, b) => b.replies - a.replies);
+    },
     async deleteSession(sessionId) {
       const { count } = await client.chatSession.deleteMany({ where: { sessionId } });
       return count > 0;

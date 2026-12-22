@@ -86,10 +86,10 @@ test("the conversation store uses the chat repository only", () => {
   for (const use of uses) assert.match(use, /^repos\.chat\./);
 });
 
-test("the Knowledge reader hands out its three read methods and nothing else", () => {
+test("the Knowledge reader hands out its read methods and nothing else", () => {
   const source = read("lib/data/knowledge-reader.ts");
   const uses = source.replace(/^import .*$/gm, "").match(/\brepos\b[^\s(]*/g) ?? [];
-  assert.deepEqual(uses.sort(), ["repos.knowledge.all", "repos.knowledge.core", "repos.knowledge.search"]);
+  assert.deepEqual(uses.sort(), ["repos.knowledge.all", "repos.knowledge.core", "repos.knowledge.embeddedCount", "repos.knowledge.nearest", "repos.knowledge.search"]);
   assert.doesNotMatch(source, /export \{|export \*/);
 });
 

@@ -75,3 +75,22 @@ test("one query, and it can use the index", { skip }, async () => {
   await pool.query("RESET enable_seqscan");
   assert.match(plan, /knowledge_parts_search_idx/);
 });
+
+test("closest first, and never a blocked part, an older text or another model", { skip }, async () => {
+  const add = (id: string, vector: string, { embeddedHash = "h", model = "m", blocked = null as string | null } = {}) =>
+    pool.query(
+      `INSERT INTO knowledge_parts ("id", "kind", "refId", "title", "text", "hash", "blockedReason", "embedding", "embeddingModel", "embeddedHash", "updatedAt") VALUES ($1, 'post', $1, $1, 'zebra', 'h', $2, $3::real[], $4, $5, now())`,
+      [id, blocked, vector, model, embeddedHash],
+    );
+  await add("near", "{0.6,0.8}");
+  await add("far", "{1,0}");
+  await add("stale", "{0,1}", { embeddedHash: "old" });
+  await add("other", "{0,1}", { model: "old" });
+  await add("blocked", "{0,1}", { blocked: "blocked" });
+  const found = await knowledgeRepo(client).nearest("m", [0, 1], 10);
+  assert.deepEqual(found.map((part) => part.id), ["near", "far"]);
+  assert.ok(Math.abs(found[0].rank - 0.8) < 1e-6);
+  assert.deepEqual((await knowledgeRepo(client).nearest("m", [0, 1], 1)).map((part) => part.id), ["near"]);
+  const models = new Map((await knowledgeRepo(client).search("zebra", 10)).map((part) => [part.id, part.vectorModel]));
+  assert.deepEqual([models.get("near"), models.get("stale"), models.get("other")], ["m", null, "old"]);
+});

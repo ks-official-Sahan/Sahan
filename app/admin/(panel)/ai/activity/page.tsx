@@ -6,7 +6,7 @@ import EmptyState from "@/components/admin/ui/EmptyState";
 import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { badgeClass, badgeDangerClass, badgeSuccessClass, badgeWarningClass, buttonVariants, fieldClass, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
-import { loadActivityAnalytics } from "@/lib/ai/activity/analytics";
+import { analyticsDays, loadActivityAnalytics } from "@/lib/ai/activity/analytics";
 import { activityCursor, activityHref, ACTIVITY_PAGE_SIZE, AI_PURPOSES, AI_RESULTS, costLabel, parseActivityQuery } from "@/lib/ai/activity/model";
 import { readSavedConfig } from "@/lib/ai/runtime";
 import { requirePermission } from "@/lib/auth/dal";
@@ -15,6 +15,7 @@ import { formatDateTime } from "@/lib/admin/format";
 import type { AiRequestView } from "@/lib/data/ai-activity";
 
 import ActivityAnalytics from "./analytics";
+import ChatSearches from "./searches";
 import ActivitySkeleton from "./skeleton";
 
 export const metadata: Metadata = {
@@ -50,9 +51,10 @@ async function AiActivityContent({ searchParams }: { searchParams: Promise<Recor
   const { filter, before, period, view } = parseActivityQuery(await searchParams);
   const saved = await readSavedConfig();
   const config = saved.kind === "unreadable" ? { kind: "unreadable" as const } : { kind: "saved" as const, limits: saved.kind === "saved" ? saved.saved.config.limits : undefined };
-  const [analytics, rows] = await Promise.all([
+  const [analytics, rows, searches] = await Promise.all([
     loadActivityAnalytics(config, period, { read: (from, to) => repos.aiActivity.usageBetween(from, to), now: new Date() }),
     repos.aiActivity.list({ ...filter, before }, ACTIVITY_PAGE_SIZE + 1),
+    repos.chat.searchCounts(new Date(`${analyticsDays(new Date(), period)[0]}T00:00:00Z`)),
   ]);
   const hasMore = rows.length > ACTIVITY_PAGE_SIZE;
   const page = rows.slice(0, ACTIVITY_PAGE_SIZE);
@@ -75,6 +77,8 @@ async function AiActivityContent({ searchParams }: { searchParams: Promise<Recor
         view={view}
         configUnreadable={config.kind === "unreadable"}
       />
+
+      <ChatSearches counts={searches} period={period} />
 
       <h2 className="text-lg font-semibold">Request log</h2>
 

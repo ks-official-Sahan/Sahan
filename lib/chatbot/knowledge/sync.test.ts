@@ -240,7 +240,7 @@ test("the saved questions still get their facts", async () => {
     search: async (words: string, limit: number) => usable.filter((row) => matchesQuestion(words, row)).slice(0, limit).map((row) => ({ ...row, rank: 1 })),
   };
 
-  const facts = async (question: string) => knowledgeText(await findParts(question, [], reader)).text;
+  const facts = async (question: string) => knowledgeText(await findParts(question, [], reader, async () => ({ ok: false, note: "" }))).text;
   const has = (text: string, wanted: string[]) => wanted.every((fact) => text.includes(fact));
 
   for (const question of ["Who is Sahan and how can I reach him?", "What have you built?", "Tell me something unrelated"]) {
