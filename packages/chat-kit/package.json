@@ -29,8 +29,10 @@
     "./visitor-cookie": "./src/visitor-cookie.ts",
     "./knowledge": "./src/knowledge.ts",
     "./parts": "./src/parts.ts",
+    "./retrieve": "./src/retrieve.ts",
     "./lead": "./src/lead.ts",
     "./handler": "./src/handler.ts",
+    "./stream": "./src/stream.ts",
     "./session-summaries": "./src/session-summaries.ts",
     "./package.json": "./package.json"
   },
@@ -96,6 +98,10 @@
         "types": "./dist/parts.d.ts",
         "import": "./dist/parts.js"
       },
+      "./retrieve": {
+        "types": "./dist/retrieve.d.ts",
+        "import": "./dist/retrieve.js"
+      },
       "./lead": {
         "types": "./dist/lead.d.ts",
         "import": "./dist/lead.js"
@@ -103,6 +109,10 @@
       "./handler": {
         "types": "./dist/handler.d.ts",
         "import": "./dist/handler.js"
+      },
+      "./stream": {
+        "types": "./dist/stream.d.ts",
+        "import": "./dist/stream.js"
       },
       "./session-summaries": {
         "types": "./dist/session-summaries.d.ts",

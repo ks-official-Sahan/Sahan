@@ -567,6 +567,7 @@ export function resolvedProviders(
       // A saved entry is named provider/model; health and limits still key on the group.
       name: saved ? entry.name : provider.name,
       generate: provider.generate,
+      stream: provider.stream,
       group: adapter.id,
       model: provider.model,
       effort: provider.effort,
@@ -646,6 +647,7 @@ export function withFirst<T extends { providers: AiProvider[]; entries: ChainEnt
   const chosen: AiProvider = {
     name: entry.name,
     generate: built.generate,
+    stream: built.stream,
     group: adapter.id,
     model: built.model,
     effort: built.effort,
