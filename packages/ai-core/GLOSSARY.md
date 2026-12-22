@@ -36,6 +36,10 @@ _Avoid_: Premium, billing
 The most a Provider, or one of its models, may be used in a period, counted in requests, tokens or estimated cost. Once it is reached, Chains skip that Provider or model until the period ends.
 _Avoid_: Monthly limit, budget, quota, rate limit
 
+**Strict limit**:
+A limit on a Provider's requests or tokens per minute, day, month or in total, that a request can never pass. The largest possible use of a request is reserved before it is sent, and a request that cannot be reserved is not sent.
+_Avoid_: Hard limit, cap
+
 **Provider incident**:
 A period during which a Provider keeps failing, from its third failure in a row until its next success.
 _Avoid_: Outage, downtime, Incident (on its own, that belongs to a Monitor)

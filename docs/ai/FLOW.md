@@ -161,3 +161,65 @@ sequenceDiagram
   ST->>DB: ChatSession / ChatMessage
   R-->>W: reply (Set-Cookie sahan_chat_vid if new visitor)
 ```
+
+## 6. AI request (text, through a chain)
+
+```mermaid
+sequenceDiagram
+  participant R as Route (blog, chat, SEO helpers)
+  participant RT as loadAiRuntime(purpose) (lib/ai/runtime.ts)
+  participant CR as readCredentialedEnv (lib/ai/credentials/server.ts)
+  participant RC as resolveChain (ai-core chain.ts, config.ts)
+  participant SR as reserve (strict limits, lib/ai/strict/reserve.ts)
+  participant E as createAiService (ai-core providers.ts)
+  participant AF as after(): recordAiRun, health outcome (lib/health/record.ts)
+  participant DB as Postgres (ai_*, health_state)
+
+  R->>RT: purpose
+  RT->>CR: sealed sets, opened in memory for this request
+  RT->>DB: saved configuration (newest version), usage, open incidents
+  RT->>RC: config, environment, usage, incident state
+  Note over RC: nothing saved: realProviders(env, purpose), unchanged
+  RC-->>RT: ordered entries, plus skipped entries with reasons
+  RT-->>R: providers, reserve
+  loop each entry, in order
+    E->>SR: reserve the largest possible use (strict limits only)
+    alt reservation refused
+      SR-->>E: not sent, next entry
+    else reserved
+      E->>E: attempt (401, 402, 403 skip the group's other entries in this request; the failing entry cools)
+    end
+  end
+  E-->>R: first valid answer, or the reason none answered
+  R->>AF: after the response: request row, daily totals, incident transition
+  AF->>DB: writes; a failed write is logged, never fails the visitor
+```
+
+## 7. Admin AI action that needs the unlock
+
+```mermaid
+sequenceDiagram
+  participant U as AI page (client)
+  participant A as Server Action
+  participant G as authorizeAction(permission) (lib/actions/guard.ts)
+  participant C as Core function (lib/ai/admin/*.ts)
+  participant S as requireStepUp(actor) (lib/auth/step-up.ts)
+  participant DB as Postgres (user_sessions.stepUpAt, AuditLog)
+
+  U->>A: save (input)
+  A->>G: permission check first
+  alt not allowed
+    G-->>A: { ok: false, error: "You do not have permission to do that." }
+    A-->>U: refused with that message
+  else allowed
+    A->>C: input, deps
+    C->>S: check the window
+    alt window closed
+      S-->>C: step_up_needed
+      C-->>U: step_up_needed; the page opens the unlock dialog, then sends the same save again
+    else window open
+      C->>DB: one transaction: write the change and its audit row
+      C-->>U: saved, with the new version
+    end
+  end
+```

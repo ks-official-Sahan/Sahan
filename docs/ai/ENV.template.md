@@ -2,7 +2,7 @@
 
 Purpose: explain every env variable the app reads, what it does, where to get it, and how to rotate it. Names only. Never paste real values into this repo.
 
-Last updated: 2026-12-20
+Last updated: 2026-12-22
 
 Sources: `lib/env.ts` (Zod schema), `lib/env-rules.ts` (production rules), `.env.example` (names and comments), `docs/admin.md` (rotation), `docs/backups.md`, `docs/deploy-docker.md`, and `grep -rhoE "process\.env\.[A-Z0-9_]+"` over app, lib, proxy.ts, scripts, packages. Package schemas (`packages/*/src/env.ts`) were not read line by line. Their defaults below come from `.env.example` comments.
 
@@ -98,14 +98,17 @@ Sources: `lib/env.ts` (Zod schema), `lib/env-rules.ts` (production rules), `.env
 
 ## AI providers
 
-Free by default. Text runs as a chain; the first provider that answers wins. Paid providers run only if `AI_ALLOW_PAID` is true and their key is set. Rotate every key at its provider, then update env.
+Free by default. Text runs as a chain; the first provider that answers wins. Paid providers run only if `AI_ALLOW_PAID` is true and their key is set, until a developer grants paid use in the admin panel (then the saved setting wins). Rotate every key at its provider, then update env.
 
 | NAME | Required in prod? | What it does | Where to get |
 |---|---|---|---|
-| AI_ALLOW_PAID | No, default off | Lets paid providers run | n/a |
-| ENABLE_BLOG_AI | No, default off | Blog AI assistant on/off | n/a |
-| ENABLE_CHATBOT | No, default on | false = widget hidden, /api/chat returns 503 | n/a |
-| AI_PROVIDER_ORDER, _BLOG, _CHAT | No | Override provider chain | n/a |
+| AI_CREDENTIALS_KEY | Yes before saving provider keys on the site | Seals keys saved on Providers (AES-256-GCM). At least 32 characters. Unset or short: saving is off, environment keys still work. Shared by every environment that uses the production database. Lose it and saved keys must be entered again | Generate random (see .env.example); keep a copy in a password manager |
+| AI_CREDENTIALS_KEY_PREVIOUS | No, only while rotating | The key before the last change, tried second so rows not yet re-encrypted still open. Same length rule. Remove after Re-encrypt (docs/admin.md) | Previous value of AI_CREDENTIALS_KEY |
+| AI_ALLOW_PAID | No, default off | Lets paid providers run until a developer grants paid use for a provider in the admin panel | n/a |
+| ENABLE_BLOG_AI | No, default off | Deprecated. Read only until the Blog writer switch is saved; then the saved switch decides | n/a |
+| ENABLE_CHATBOT | No, default on | Deprecated. Read only until the Chatbot settings switch is saved; then the saved switch decides. false = widget hidden, /api/chat returns 503 | n/a |
+| AI_PROVIDER_ORDER, _BLOG, _CHAT | No | Override provider chain until a chain is saved in the admin panel for that purpose | n/a |
+| VOYAGE_API_KEY | Optional | Voyage search embeddings. Stored and checked in release 1 only; never a chat or blog provider. Starts blocked until a developer allows it on Providers. Without it nothing changes | Voyage AI dashboard |
 | GEMINI_API_KEY | Optional, free | Gemini text and image | Google AI key page (not named in repo) |
 | OPENROUTER_API_KEY, OPENROUTER_API_KEY_2, OPENROUTER_ALLOW_PAID_MODELS | Optional, free | OpenRouter text, two keys | openrouter.ai dashboard |
 | NVIDIA_API_KEY | Optional, free | NVIDIA text and FLUX images | NVIDIA API catalog |
@@ -114,7 +117,8 @@ Free by default. Text runs as a chain; the first provider that answers wins. Pai
 | CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_API_TOKEN | Optional, free tier | Workers AI text. Token scope: Workers AI read | Cloudflare dashboard |
 | OMNIROUTE_BASE_URL, OMNIROUTE_API_KEY, OMNIROUTE_ALLOW_PAID | Optional | OmniRoute gateway. Free routes only unless paid allowed | Your OmniRoute instance |
 | OPENAI_API_KEY, OPENAI_BASE_URL | Paid, optional | OpenAI text | OpenAI API keys page |
-| ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL | Paid, optional | Anthropic text | Anthropic console |
+| ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL | Paid, optional | Anthropic text (provider `anthropic`). ANTHROPIC_BASE_URL applies to this key only | Anthropic console |
+| ANTHROPIC_API_KEY_2 | Paid, optional | Second Claude key (provider `anthropic-2`), always https://api.anthropic.com. Keys of one organization share rate limits. Subscription tokens (sk-ant-oat...) are refused for both keys | Anthropic console |
 | DEEPSEEK_API_KEY, XAI_API_KEY, PERPLEXITY_API_KEY | Paid, optional | Other paid text providers | Each provider console |
 | AI_CUSTOM_BASE_URL, _API_KEY, _MODEL, _NAME, _FREE | Optional | Any OpenAI-style endpoint | Your endpoint |
 | GOOGLE_CLIENT_EMAIL, GOOGLE_PRIVATE_KEY, GOOGLE_CLOUD_PROJECT, GOOGLE_TOKEN_URI | Paid, optional | Vertex service account (text and images) | Google Cloud service account JSON |
