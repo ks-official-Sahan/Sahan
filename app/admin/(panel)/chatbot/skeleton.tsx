@@ -1,4 +1,4 @@
-// Mirrors chatbot/page.tsx: title only, then two link cards (Conversations, Training Data) stacked on mobile.
+// Mirrors chatbot/page.tsx: title only, then three link cards (Conversations, Training Data, Improvements) stacked on mobile.
 import { bar, box, SkeletonPage } from "@/components/admin/ui/Skeleton";
 
 export default function ChatbotSkeleton() {
@@ -7,7 +7,7 @@ export default function ChatbotSkeleton() {
       <div className={`${bar} h-8 w-40`} />
 
       <div className="grid gap-4 s640:grid-cols-2">
-        {[0, 1].map((index) => (
+        {[0, 1, 2].map((index) => (
           <div key={index} className={`${box} space-y-3 p-6`}>
             <div className={`${bar} h-5 w-36`} />
             <div className={`${bar} h-4 w-72 max-w-full`} />

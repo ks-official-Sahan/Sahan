@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState } from "react";
+import { startTransition, useActionState, type ReactNode } from "react";
 import type { InquiryEmailEventRow as InquiryEmailEvent, InquiryRow as Inquiry } from "@/lib/data/inquiries";
 
 import { changeInquiryStatus, addInquiryNote, deleteInquiry } from "@/lib/actions/leads";
@@ -18,12 +18,14 @@ interface LeadDetailProps {
     chatSessions?: { sessionId: string }[];
   };
   canViewChats?: boolean;
+  /** Shown between the message and the notes. */
+  children?: ReactNode;
 }
 
 // A neutral badge matches every other admin list; SPAM alone gets a
 // destructive tint so it still stands out at a glance.
 
-export function LeadDetail({ inquiry, canViewChats = false }: LeadDetailProps) {
+export function LeadDetail({ inquiry, canViewChats = false, children }: LeadDetailProps) {
   const router = useRouter();
   // The lead is gone once this succeeds, so leave its page for the list.
   const deleteAndLeave = async (previous: ActionState, formData: FormData) => {
@@ -175,6 +177,8 @@ export function LeadDetail({ inquiry, canViewChats = false }: LeadDetailProps) {
         <h2 className="mb-2 text-base font-medium">Message</h2>
         <p className="whitespace-pre-wrap text-sm text-muted-foreground">{inquiry.message}</p>
       </div>
+
+      {children}
 
       {/* Notes */}
       <div className={cardClass}>
