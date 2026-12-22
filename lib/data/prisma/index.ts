@@ -13,6 +13,7 @@ import { auditRepo } from "./audit";
 import { authTokenRepo } from "./auth-tokens";
 import { chatRepo, chatTrainingRepo } from "./chat";
 import { chatTestQuestionRepo } from "./chat-test-questions";
+import { chatDailyRepo } from "./chat-daily";
 import type { DbClient } from "./client";
 import { experienceRepo, projectRepo, serviceGroupRepo, serviceRepo, skillGroupRepo, skillRepo } from "./collections";
 import { contentBlockRepo } from "./content";
@@ -49,6 +50,7 @@ export function createRepos(client: DbClient): Repos {
     authTokens: authTokenRepo(client),
     chat: chatRepo(client),
     chatTestQuestions: chatTestQuestionRepo(client),
+    chatDaily: chatDailyRepo(client),
     chatTraining: chatTrainingRepo(client),
     contentBlocks: contentBlockRepo(client),
     dashboard: dashboardRepo(client),

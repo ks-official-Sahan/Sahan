@@ -15,7 +15,7 @@ import {
 } from "@sahan-sac/chat-kit/visitor-cookie";
 
 import { recordAiRun } from "@/lib/ai/activity/record";
-import { chatAvailable } from "@/lib/ai/availability";
+import { chatSwitchedOn } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
 import { limit } from "@/lib/cache/ratelimit";
 import { getKnowledge } from "@/lib/chatbot/knowledge";
@@ -28,6 +28,7 @@ import { log } from "@/lib/log";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import { isAllowedOrigin } from "@/lib/security/origin";
 import { readBodyText } from "@/lib/security/read-body";
+import { CONTACT_FALLBACK, claimDailyReply } from "@/lib/chatbot/daily-limit";
 import { getSettingDefault, type ChatbotConfig } from "@/lib/settings/schema";
 import { getPublicSettings } from "@/lib/settings/service";
 
@@ -188,8 +189,12 @@ export async function POST(request: NextRequest) {
       log.warn("Failed to load settings in chat route, proceeding with defaults", { error: String(err) });
     }
 
-    if (!chatAvailable(runtime, { featureChatbotEnabled, chatbotConfigEnabled: chatbotConfig.enabled }, env)) {
+    if (!chatSwitchedOn(runtime, { featureChatbotEnabled, chatbotConfigEnabled: chatbotConfig.enabled }, env)) {
       return jsonResponse({ error: "Chatbot is not available" }, { status: 503 });
+    }
+    // The daily count is raised only when a provider could answer, and before anything is stored or asked.
+    if (runtime.providers.length === 0 || !(await claimDailyReply(chatbotConfig.dailyReplyLimit))) {
+      return jsonResponse(CONTACT_FALLBACK, { status: 503 });
     }
 
     // Reads run together; history is taken before this turn is stored.
@@ -258,7 +263,7 @@ export async function POST(request: NextRequest) {
 
     if (!result.ok) {
       log.warn("AI service failed for chat", { error: result.errorClass });
-      return jsonResponse({ error: "Failed to generate response" }, { status: 503 });
+      return jsonResponse(CONTACT_FALLBACK, { status: 503 });
     }
     const { text: filteredResponse, latencyMs } = result;
 

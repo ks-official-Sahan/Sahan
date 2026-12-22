@@ -22,6 +22,8 @@ export function parseChatbotConfigForm(current: ChatbotConfig, formData: FormDat
     ...current,
     tone: formData.get("tone"),
     greeting: text(formData, "greeting") || undefined,
+    // Number("") is 0, which would stop every reply: an empty field is an error instead.
+    dailyReplyLimit: Number(text(formData, "dailyReplyLimit") || NaN),
     personality: text(formData, "personality"),
     replyLength: formData.get("replyLength"),
     suggestedQuestions: lines(formData, "suggestedQuestions"),
