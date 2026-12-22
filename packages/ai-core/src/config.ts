@@ -76,7 +76,7 @@ export interface ChainEntry {
   promoted?: true;
   /** Set when chat sends to a provider that already answered at release and has no developer decision yet. */
   warning?: "training_unreviewed";
-  /** Costs money for this purpose; a saved chain uses it to decide what a save would start (chain.ts startingPaid). */
+  /** Costs money for this model. Set on a saved Main chain only (chain.ts startingPaid reads it). */
   paid?: boolean;
 }
 

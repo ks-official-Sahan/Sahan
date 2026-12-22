@@ -21,7 +21,7 @@ async function liveLists(): Promise<Map<string, { id: string; label: string }[]>
 }
 
 /** Facts for both purposes, merged per provider (a model's id is the same across purposes). */
-async function factsNow(): Promise<ChainFacts> {
+export async function factsNow(): Promise<ChainFacts> {
   const { env, saved } = await readCredentialedEnv();
   const live = await liveLists();
   const [blog, chat] = [chainFacts(env, "blog", live, BUILTIN_ADAPTERS, saved), chainFacts(env, "chat", live, BUILTIN_ADAPTERS, saved)];
