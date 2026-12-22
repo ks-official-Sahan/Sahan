@@ -42,7 +42,7 @@ const PATH = /(?:[a-z]:\\[^\s\]]+|(?<![\w\]])~?\.{0,2}\/[\w.@-]+(?:\/[\w.@-]*)*|
 const HOST = /(?:\blocalhost\b|\b\d{1,3}(?:\.\d{1,3}){3}\b|(?<![0-9a-f:])(?:[0-9a-f]{0,4}:){3,7}[0-9a-f]{1,4}\b)(?::\d+)?(?:\/[^\s\]]*)?/gi;
 /** A bare domain or a file name: both have to go, and they look the same. */
 const DOTTED = /(?<![\p{L}\p{N}_-])(?:[\p{L}\p{N}_-]+\.)+\p{L}[\p{L}\p{N}]{1,23}(?:[/:?#][^\s\]]*)?/giu;
-const DOTFILE = /(?<![\p{L}\p{N}_.)\]])\.(?!net\b)[a-z][\w-]{2,}(?:\.\w+)*/gi;
+const DOTFILE = /(?<![\p{L}\p{N}_.)\]])\.(?!net\b)[a-z][\w-]{2,}(?:\.\w+)*/giu;
 /** Technologies written like a file name. */
 const TECHNOLOGIES = new Set(["next.js", "node.js", "vue.js", "nuxt.js", "react.js", "three.js", "express.js", "nest.js", "d3.js", "chart.js", "asp.net", "socket.io"]);
 const COMMIT = /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,64}\b/gi;
@@ -50,7 +50,7 @@ const PHONE = /(?<![\p{L}\p{N}])[+(]*\p{Nd}(?:[\s().\-–/]{0,3}\p{Nd}){6,}(?![\
 const DATES = /^(?:(?:19|20)\d\d\s?[-–/]\s?(?:19|20)\d\d|(?:19|20)\d\d[-/.]\d\d?[-/.]\d\d?)$/;
 const STREET = /(?:\b[Nn]o\.?\s*)?\b\d{1,5}[\w/-]*,?\s+(?:[A-Z][\w'.]*\s+){1,4}(?:Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr|Mawatha|Place|Boulevard|Blvd|Court|Square|Way|Gardens|Terrace)\b\.?/g;
 
-const NAME = "\\p{Lu}[\\p{L}\\p{M}'.-]*(?:[ \\t]+\\p{Lu}[\\p{L}\\p{M}'.-]*){0,3}";
+const NAME = "(?!I\\b)\\p{Lu}[\\p{L}\\p{M}'.-]*(?:[ \\t]+\\p{Lu}[\\p{L}\\p{M}'.-]*){0,3}";
 const INTRODUCED = new RegExp(`((?:\\b(?:[Mm]y name is|[Nn]ame:|I am|I[’']m|[Tt]his is|[Dd]ear|[Hh]i|[Hh]ello|[Cc]lient:|[Cc]ontact:)[ \\t]+)|(?:\\b(?:[Rr]egards|[Tt]hanks|[Tt]hank you|[Ss]incerely|[Cc]heers|[Bb]est|[Yy]ours)[,.!]?\\s*\\n\\s*))${NAME}`, "gu");
 const TITLED = new RegExp(`\\b(?:Mr|Mrs|Ms|Miss|Dr|Prof|Rev)\\.?[ \\t]+${NAME}`, "gu");
 const COMPANY = /(?:\p{Lu}[\p{L}\p{N}&'.-]*[ \t]+){1,5}(?:\((?:Pvt|Private)\)[ \t]*)?(?:Ltd|Limited|Inc|LLC|LLP|PLC|GmbH|Corp|Corporation|Pty|Pvt|Holdings|Company)\b\.?/gu;
@@ -185,7 +185,8 @@ export function mentionIn(text: string, watch: SourceWatch): "name" | "link" | n
     }
   });
   const raw = plain(decoded).toLowerCase().replaceAll("&amp;", "&");
-  const linked = watch.links.map(linkForm).some((link) => link.length > 1 && new RegExp(`(?<![\\p{L}\\p{N}_])${escape(link)}(?![\\p{L}\\p{N}_-])`, "u").test(raw));
+  // A site path also counts after the site's own address.
+  const linked = watch.links.map(linkForm).some((link) => link.length > 1 && new RegExp(`${link.startsWith("/") ? "" : "(?<![\\p{L}\\p{N}_])"}${escape(link)}(?![\\p{L}\\p{N}_-])`, "u").test(raw));
   if (linked) return "link";
 
   const variants = [words(decoded), words(decoded.replace(/<[^>]*>/g, ""))];
