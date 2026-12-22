@@ -163,3 +163,17 @@ export function thinkingConfigFor(model: string, maxOutputTokens: number): Recor
   }
   return { thinkingBudget: long ? Math.min(800, Math.floor(maxOutputTokens / 5)) : 0 };
 }
+
+/** Models known to read a picture, per provider. Anything not listed counts as text only, so it never describes an image it was not shown. */
+const IMAGE_INPUT: Readonly<Record<string, RegExp>> = {
+  gemini: /^gemini-/,
+  vertex: /^gemini-/,
+  anthropic: /^claude-/,
+  "anthropic-2": /^claude-/,
+  openai: /^gpt-(?:4o|4\.1|5)/,
+};
+
+/** Whether this chain entry can be sent an image. `group` is the provider id the resolved chain carries. */
+export function acceptsImages(provider: { group?: string; model?: string }): boolean {
+  return Boolean(provider.group && provider.model && IMAGE_INPUT[provider.group]?.test(provider.model));
+}

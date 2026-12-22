@@ -137,12 +137,17 @@ test("two first steps at once share one session", async () => {
   assert.deepEqual(calls, ["write a"]);
 });
 
-test("a private source never reaches the session, even for a developer", async () => {
+test("a stored private source is refused before anything is written, even for a developer", async () => {
   const sources = [{ kind: "work", id: "w1" }, { kind: "privateRepository", id: "r1" }, { kind: "lead", id: "l1" }];
   assert.deepEqual(publicRefs(sources), [{ kind: "work", id: "w1" }]);
-  const { step, state } = world({ topic: topicRow({ sources }) });
-  await step();
-  assert.deepEqual(state.session?.sources, [{ kind: "work", id: "w1" }]);
+  const refused = world({ topic: topicRow({ sources }) });
+  assert.equal((await refused.step()).status, "failed");
+  assert.equal(refused.state.session, null);
+  assert.deepEqual(refused.calls, []);
+
+  const allowed = world({ topic: topicRow({ sources: [{ kind: "work", id: "w1" }] }) });
+  await allowed.step();
+  assert.deepEqual(allowed.state.session?.sources, [{ kind: "work", id: "w1" }]);
 });
 
 test("starting is refused in another state, and a retry takes the edited settings", async () => {

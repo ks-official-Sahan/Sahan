@@ -16,6 +16,12 @@ export interface SourceSelection {
 
 export const NO_SOURCES: SourceSelection = { chosen: [], preview: null, dropped: [] };
 
+/** The saved sources this user may see. */
+export const seenRefs = (sources: ReadonlyArray<PostSourceRef | { kind: "private" }>): PostSourceRef[] => sources.filter((ref): ref is PostSourceRef => "id" in ref);
+
+/** Sources saved with a post. Their names come with their preview. */
+export const savedSelection = (refs: readonly PostSourceRef[]): SourceSelection => ({ ...NO_SOURCES, chosen: refs.map((ref) => ({ ...ref, label: "A saved source" })) });
+
 export const hasPrivate = (selection: SourceSelection): boolean => selection.chosen.some((option) => isPrivateSourceKind(option.kind));
 
 /** True while the writer has not seen the text of what they chose, or not confirmed private text, so nothing may be sent. */
@@ -37,8 +43,9 @@ export const confirmationOf = (selection: SourceSelection) =>
 /** Takes a preview from the server: dropped items leave the selection and are named. */
 export function withPreview(selection: SourceSelection, preview: SourcesPreview): SourceSelection {
   const gone = new Set(preview.dropped.map(sourceKey));
+  const labels = new Map(preview.items.map((item) => [sourceKey(item), item.label]));
   return {
-    chosen: selection.chosen.filter((item) => !gone.has(sourceKey(item))),
+    chosen: selection.chosen.filter((item) => !gone.has(sourceKey(item))).map((item) => ({ ...item, label: labels.get(sourceKey(item)) ?? item.label })),
     preview,
     dropped: selection.chosen.filter((item) => gone.has(sourceKey(item))).map((item) => item.label),
     edits: selection.edits,

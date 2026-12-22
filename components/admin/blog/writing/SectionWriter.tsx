@@ -5,11 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import { badgeDangerClass, badgeSuccessClass, buttonVariants } from "@/components/admin/ui/styles";
 import Icon from "@/components/icons/Icon";
 import { applyLateSectionAction } from "@/lib/actions/blog-sections";
+import type { SourcesConfirmation } from "@/lib/blog/sources/core";
+import type { SourceMention } from "@/lib/blog/sources/private";
 import type { LateSection, Placement, SavedPost } from "@/lib/blog/writing/sections";
 import type { WritingView } from "@/lib/blog/writing/view";
 import { cn } from "@/lib/utils";
 import { firstUnfinished, sectionPrint } from "@sahan-sac/blog-kit/sections";
-import type { SourcesPreview } from "@sahan-sac/blog-kit/sources";
+import type { PostSourceRef, SourcesPreview } from "@sahan-sac/blog-kit/sources";
 
 /** What the editor did with a section the server saved in the post. */
 export type PostUpdate =
@@ -19,11 +21,25 @@ export type PostUpdate =
   /** The saved post has other changes this page does not show. */
   | "elsewhere";
 
+/** The Post sources as the assistant's picker holds them. */
+export interface SourcesGate {
+  refs: PostSourceRef[];
+  /** What the writer read and confirmed; null without sources. */
+  confirmation: SourcesConfirmation | null;
+  /** The writer has not read, or not confirmed, the text yet: send nothing. */
+  pending: boolean;
+  /** The server answered with a newer preview: the picker shows it. */
+  onPreview: (preview: SourcesPreview) => void;
+  /** The server saved other sources than `refs`: the picker takes those. */
+  onSaved: (refs: PostSourceRef[]) => void;
+}
+
 export interface SectionWriterProps {
   /** The saved session; `writing.settings.model` is the model chosen for this post, or null. */
   writing: WritingView;
   /** True while the Outline has unsaved changes or is being saved or planned: do not start a section then. */
   disabled: boolean;
+  sources: SourcesGate;
   /** Hand back the session after a section was saved, so the Outline above shows its new state. */
   onWriting: (writing: WritingView) => void;
   /** Brings the editor in line with the post the server saved. */
@@ -35,8 +51,7 @@ export interface SectionWriterProps {
 type Question =
   | { kind: "late"; error: string; late: LateSection }
   | { kind: "edited"; placement: Placement }
-  | { kind: "rewrite"; sectionId: string }
-  | { kind: "sources"; preview: SourcesPreview; target: Target | undefined };
+  | { kind: "rewrite"; sectionId: string };
 
 interface Target {
   sectionId: string;
@@ -48,7 +63,7 @@ interface Reply {
   error?: string;
   writing?: WritingView;
   post?: SavedPost | null;
-  mentions?: number;
+  mentions?: SourceMention[];
   latest?: WritingView;
   late?: LateSection | null;
   preview?: SourcesPreview;
@@ -59,7 +74,8 @@ const ELSEWHERE = "The post was also changed somewhere else. Reload the page bef
 
 /** The place under the Outline where its sections are written, one request each. Shown once the Outline has a section. */
 export default function SectionWriter(props: SectionWriterProps) {
-  const { writing, disabled } = props;
+  const { writing, sources } = props;
+  const disabled = props.disabled || sources.pending;
   // A section takes many seconds: when it is ready, use what the page shows then.
   const live = useRef(props);
   useEffect(() => {
@@ -77,7 +93,6 @@ export default function SectionWriter(props: SectionWriterProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [stopping, setStopping] = useState(false);
   const [question, setQuestion] = useState<Question | null>(null);
-  const [digest, setDigest] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [warning, setWarning] = useState<string | null>(null);
@@ -101,13 +116,13 @@ export default function SectionWriter(props: SectionWriterProps) {
   }
 
   /** Writes one section; null when writing has to stop. */
-  async function writeOne(current: WritingView, target: Target | undefined, confirmed: string | undefined): Promise<WritingView | null> {
+  async function writeOne(current: WritingView, target: Target | undefined): Promise<WritingView | null> {
     let reply: Reply;
     try {
       const response = await fetch("/api/admin/ai/writing/section", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId: current.id, version: current.version, ...target, sourcesDigest: confirmed }),
+        body: JSON.stringify({ sessionId: current.id, version: current.version, ...target, sources: live.current.sources.confirmation }),
       });
       reply = (await response.json().catch(() => null)) ?? { ok: false, error: response.status === 404 ? "This Outline no longer exists." : UNREACHABLE };
     } catch {
@@ -118,14 +133,14 @@ export default function SectionWriter(props: SectionWriterProps) {
     if (latest) live.current.onWriting(latest);
     if (reply.mentions) setWarning("The new text may name a private source. Read it before you publish.");
     if (reply.ok && reply.writing) return showSaved(reply.post) ? reply.writing : null;
-    if (reply.preview) setQuestion({ kind: "sources", preview: reply.preview, target });
-    else if (reply.late) setQuestion({ kind: "late", error: reply.error ?? "", late: reply.late });
+    if (reply.preview) live.current.sources.onPreview(reply.preview);
+    if (reply.late) setQuestion({ kind: "late", error: reply.error ?? "", late: reply.late });
     else setError(reply.error ?? UNREACHABLE);
     return null;
   }
 
   /** Writes `target`, or every unfinished section in order. */
-  async function write(target?: Target, confirmed = digest) {
+  async function write(target?: Target) {
     stop.current = false;
     setStopping(false);
     setQuestion(null);
@@ -137,11 +152,11 @@ export default function SectionWriter(props: SectionWriterProps) {
       if (!section) break;
       setBusyId(section.id);
       setNotice(`Writing "${section.heading}"…`);
-      current = await writeOne(current, target, confirmed);
+      current = await writeOne(current, target);
       setNotice(current ? `"${section.heading}" is saved.` : "");
       if (target || stop.current) break;
-      if (current && firstUnfinished(current.sections) && live.current.disabled) {
-        setNotice("Writing stopped because the Outline has unsaved changes. Save it, then continue.");
+      if (current && firstUnfinished(current.sections) && (live.current.disabled || live.current.sources.pending)) {
+        setNotice("Writing stopped because something above changed. Save the Outline or check the Post sources, then continue.");
         break;
       }
       if (current && !firstUnfinished(current.sections)) setNotice("Every section is written. The post is a draft: read it before you publish.");
@@ -150,7 +165,7 @@ export default function SectionWriter(props: SectionWriterProps) {
     setStopping(false);
   }
 
-  async function useLate(late: LateSection) {
+  async function saveLate(late: LateSection) {
     setQuestion(null);
     setBusyId(late.sectionId);
     try {
@@ -247,7 +262,7 @@ export default function SectionWriter(props: SectionWriterProps) {
                 {sectionPrint(question.late.html)}
               </p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => void useLate(question.late)} className={secondary}>
+                <button type="button" onClick={() => void saveLate(question.late)} className={secondary}>
                   Use the new text
                 </button>
                 <button type="button" onClick={() => setQuestion(null)} className={secondary}>
@@ -274,7 +289,7 @@ export default function SectionWriter(props: SectionWriterProps) {
                 </button>
               </div>
             </>
-          ) : question.kind === "rewrite" ? (
+          ) : (
             <>
               <p>{`Write "${headingOf(question.sectionId)}" again? Its text in the post is replaced, up to the next level-2 heading. The old version stays in the post's history.`}</p>
               <div className="flex flex-wrap gap-2">
@@ -286,33 +301,11 @@ export default function SectionWriter(props: SectionWriterProps) {
                 </button>
               </div>
             </>
-          ) : (
-            <>
-              <p>The AI Provider gets this text from the Post sources with each section. Check it first.</p>
-              <pre tabIndex={0} role="region" aria-label="Text from the Post sources" className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-card p-3 text-xs">
-                {question.preview.text}
-              </pre>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => {
-                    setDigest(question.preview.digest);
-                    void write(question.target, question.preview.digest);
-                  }}
-                  className={secondary}
-                >
-                  Send this and write
-                </button>
-                <button type="button" onClick={() => setQuestion(null)} className={secondary}>
-                  Cancel
-                </button>
-              </div>
-            </>
           )}
         </div>
       ) : null}
 
+      {sources.pending ? <p className="text-xs text-muted-foreground">Check the text of the Post sources above before you write.</p> : null}
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}

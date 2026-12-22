@@ -1,3 +1,4 @@
+import { acceptsImages } from "@sahan-sac/ai-core/models";
 import { blogAvailable, blogImagesAvailable } from "@/lib/ai/availability";
 import { loadAiRuntime, loadModelChoices } from "@/lib/ai/runtime";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
@@ -35,6 +36,7 @@ async function NewBlogPostPageContent() {
         canUseAi={canUseAi}
         modelChoices={modelChoices}
         canGenerateImages={canUseAi && blogImagesAvailable(runtime)}
+        canDescribeImages={canUseAi && runtime.providers.some(acceptsImages)}
         canPublish={hasPermission(user, "publishBlog")}
         existingTopics={topics}
         existingTags={tags}

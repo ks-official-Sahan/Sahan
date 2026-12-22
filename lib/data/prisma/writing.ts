@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { chainItemSchema } from "@sahan-sac/ai-core/chain";
 import { WRITING_LENGTHS, WRITING_TONES } from "@sahan-sac/blog-kit/outline";
+import { POST_SOURCE_KINDS } from "@sahan-sac/blog-kit/sources";
 
 import type { SectionClaim, WritingRepo, WritingSectionRow, WritingSessionRow, WritingSettings } from "../writing";
 import type { DbClient } from "./client";
@@ -11,7 +12,7 @@ import { translateUnique } from "./errors";
 const WITH_SECTIONS = { sections: { orderBy: [{ position: "asc" }, { id: "asc" }] } } satisfies Prisma.BlogWritingSessionInclude;
 const NO_CLAIM = { claimToken: null, claimedSectionId: null, claimUntil: null };
 
-const sourcesSchema = z.array(z.object({ kind: z.string(), id: z.string() }));
+const sourcesSchema = z.array(z.object({ kind: z.enum(POST_SOURCE_KINDS), id: z.string() }));
 const toneSchema = z.enum(WRITING_TONES).catch("Professional");
 const lengthSchema = z.enum(WRITING_LENGTHS).catch("Medium");
 const stateSchema = z.enum(["waiting", "done", "failed"]).catch("waiting");

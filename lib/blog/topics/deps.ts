@@ -4,7 +4,7 @@ import { audit } from "@/lib/admin/audit";
 import { previewSources } from "@/lib/blog/sources/core";
 import { realSourceDeps } from "@/lib/blog/sources/readers";
 import { planOutline } from "@/lib/blog/writing/core";
-import { planDeps } from "@/lib/blog/writing/deps";
+import { queuePlanDeps } from "@/lib/blog/writing/deps";
 import { queueSectionDeps } from "@/lib/blog/writing/section-deps";
 import { writeSection } from "@/lib/blog/writing/sections";
 import { repos, withTx } from "@/lib/data";
@@ -29,10 +29,10 @@ export function topicStepDeps(): TopicStepDeps {
     topics: repos.blogTopics,
     writing: repos.writing,
     async plan(session, actor) {
-      const sources = await sourcesFor(session, actor);
-      const result = await planOutline(session.id, { ...planDeps(actor), sourcesText: async () => sources.text }, { purpose: QUEUE_PURPOSE });
+      const { refs, text, dropped } = await sourcesFor(session, actor);
+      const result = await planOutline(session.id, queuePlanDeps(actor, { refs, text }), { purpose: QUEUE_PURPOSE });
       // "changed" and "gone" saved nothing: the next step reads what is there now.
-      return result.status === "failed" ? { ok: false, error: result.error } : { ok: true, droppedSources: sources.dropped };
+      return result.status === "failed" ? { ok: false, error: result.error } : { ok: true, droppedSources: dropped };
     },
     async writeSection(session, section, actor) {
       const { refs, text } = await sourcesFor(session, actor);

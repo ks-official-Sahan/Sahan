@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
 
   const parsed = writeSectionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return refuse(400, "Invalid request.");
-  const { sessionId, version, sectionId, rewrite, sourcesDigest } = parsed.data;
+  const { sessionId, version, sectionId, rewrite, sources } = parsed.data;
 
   try {
     // A Topic's session has no post yet; the queue writes it, not this page.
@@ -43,33 +43,33 @@ export async function POST(request: NextRequest) {
 
     const result = await writeSection(
       { sessionId, sectionId, rewrite, expectedVersion: version },
-      { actor: user, purpose: "blog-steps", deps: adminSectionDeps(sourcesDigest ? { digest: sourcesDigest } : null) }
+      { actor: user, purpose: "blog-steps", deps: adminSectionDeps(sources ?? null) }
     );
     switch (result.status) {
       case "saved":
         revalidatePath("/admin/blog");
         return NextResponse.json(
-          { ok: true, writing: writingView(result.session), sectionId: result.sectionId, post: result.post, mentions: result.mentions.length },
+          { ok: true, writing: writingView(result.session, user), sectionId: result.sectionId, post: result.post, mentions: result.mentions },
           { headers: NO_STORE }
         );
       case "done":
       case "complete":
         // Written by another request, so this page does not have the text yet.
-        return NextResponse.json({ ok: true, writing: writingView(result.session), sectionId: null, post: null, mentions: 0 }, { headers: NO_STORE });
+        return NextResponse.json({ ok: true, writing: writingView(result.session, user), sectionId: null, post: null, mentions: [] }, { headers: NO_STORE });
       case "busy":
         return refuse(409, "A section of this post is already being written. Try again in about a minute.");
       case "stale":
-        return refuse(409, "Someone else changed this Outline after you opened it. Nothing was written.", { latest: writingView(result.session) });
+        return refuse(409, "Someone else changed this Outline after you opened it. Nothing was written.", { latest: writingView(result.session, user) });
       case "changed":
         return refuse(409, "The Outline or this section changed while it was being written.", {
-          latest: writingView(result.session),
+          latest: writingView(result.session, user),
           late: result.late,
-          mentions: result.mentions.length,
+          mentions: result.mentions,
         });
       case "sources":
-        return refuse(409, "Check what the Post sources will send before this section is written.", { preview: result.preview });
+        return refuse(409, "Check the Post sources again: they are not confirmed as they are now.", { sources: result.reason, preview: result.preview });
       case "failed":
-        return refuse(502, result.error, result.session ? { latest: writingView(result.session) } : {});
+        return refuse(502, result.error, result.session ? { latest: writingView(result.session, user) } : {});
       case "gone":
         return notFound();
     }

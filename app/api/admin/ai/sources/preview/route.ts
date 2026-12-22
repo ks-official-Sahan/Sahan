@@ -28,5 +28,5 @@ export async function POST(request: NextRequest) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ ok: false, error: "Those sources cannot be used." }, { status: 400, headers: { "Cache-Control": "no-store" } });
 
-  return NextResponse.json(await previewSources(parsed.data.sources, user, realSourceDeps(), parsed.data.edits), { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(await previewSources(parsed.data.sources, user, realSourceDeps(), { includePrivate: true, edits: parsed.data.edits }), { headers: { "Cache-Control": "no-store" } });
 }

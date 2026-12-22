@@ -14,6 +14,7 @@ import { placeSection, sectionIn, sectionPrint } from "@sahan-sac/blog-kit/secti
 import { slugify } from "@sahan-sac/blog-kit/slug";
 import { cn } from "@/lib/utils";
 
+import PublishSheet from "./checks/PublishSheet";
 import AiAssistantCard, { type AiPatch } from "./AiAssistantCard";
 import type { ModelChoice } from "@sahan-sac/ai-core/adapters";
 import type { Placement, SavedPost } from "@/lib/blog/writing/sections";
@@ -25,6 +26,7 @@ import PostPreviewPane from "./PostPreviewPane";
 import PublishingCard, { PublishButton } from "./PublishingCard";
 import SeoCard from "./SeoCard";
 import SidebarCard from "./SidebarCard";
+import SuggestionsCard from "./suggestions/SuggestionsCard";
 
 /** Kept from before the package default ("admin"), so saved drafts still load. */
 const DRAFT_KEY_PREFIX = "sahan-admin";
@@ -175,6 +177,7 @@ export default function BlogEditorForm({
   post,
   canUseAi,
   canGenerateImages = false,
+  canDescribeImages = false,
   modelChoices,
   writing = null,
   canPublish = false,
@@ -190,6 +193,8 @@ export default function BlogEditorForm({
   canUseAi: boolean;
   /** An image provider is configured too: the image options and the featured-image generator show. */
   canGenerateImages?: boolean;
+  /** A provider in the blog's chain accepts images, so image descriptions can be suggested. */
+  canDescribeImages?: boolean;
   /** Models the assistant may be asked to use for this post. */
   modelChoices?: ModelChoice[];
   /** The post's writing session, when it is written in steps. */
@@ -233,6 +238,7 @@ export default function BlogEditorForm({
   // Optimistic concurrency: re-armed with the fresh value updatePostAction
   // returns after each successful save, so a second save right after the
   // first is never falsely flagged as a conflict.
+  const [publishOpen, setPublishOpen] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(initial.updatedAt ?? "");
   const [savedAt, setSavedAt] = useState<Date | null>(initial.updatedAt ? new Date(initial.updatedAt) : null);
   // The Outline is saved on its own, so leaving the page has to ask about it too.
@@ -301,7 +307,7 @@ export default function BlogEditorForm({
       if (!dirty && !outlineDirty) return;
       const anchor = (event.target as HTMLElement | null)?.closest("a[href]");
       const href = anchor?.getAttribute("href");
-      if (!href || href.startsWith("#")) return;
+      if (!href || href.startsWith("#") || anchor?.getAttribute("target") === "_blank") return;
       if (!window.confirm("You have unsaved changes. Leave this page?")) event.preventDefault();
     };
     document.addEventListener("click", guard, true);
@@ -330,6 +336,8 @@ export default function BlogEditorForm({
   }, []);
 
   function handleResult(state: ActionState) {
+    // A refused publish shows its messages on the form, under the sheet.
+    setPublishOpen(false);
     if (!state.ok) return;
     if (state.updatedAt) setUpdatedAt(state.updatedAt);
     clearDraft(storageKey);
@@ -514,7 +522,20 @@ export default function BlogEditorForm({
           ) : (
             <>
               <PublishButton intent="draft" canPublish={canPublish} label="Save draft" pendingLabel="Saving…" />
-              <PublishButton intent="publish" canPublish={canPublish} label="Publish now" pendingLabel="Publishing…" />
+              {canPublish ? (
+                <>
+                  <button type="button" onClick={() => setPublishOpen(true)} className={buttonVariants.primary}>
+                    Publish now
+                  </button>
+                  <PublishSheet
+                    open={publishOpen}
+                    onClose={() => setPublishOpen(false)}
+                    target={{ fields: { title, excerpt, content, coverMediaId, coverAlt, seoTitle, seoDescription } }}
+                  >
+                    <PublishButton intent="publish" canPublish={canPublish} label="Publish" pendingLabel="Publishing…" />
+                  </PublishSheet>
+                </>
+              ) : null}
             </>
           )}
         </div>
@@ -596,6 +617,19 @@ export default function BlogEditorForm({
             ) : null}
 
             <BodyEditorCard content={content} onChange={setContent} />
+
+            {canUseAi ? (
+              <SuggestionsCard
+                postId={post?.id}
+                title={title}
+                onTitleChange={handleTitleChange}
+                content={content}
+                onContentChange={setContent}
+                cover={coverSrc ? { mediaId: coverMediaId || null, src: coverSrc, alt: coverAlt } : null}
+                onCoverAltChange={setCoverAlt}
+                canDescribeImages={canDescribeImages}
+              />
+            ) : null}
           </div>
 
           {/* Sidebar: two columns of cards on tablets, one sticky column from xl. */}

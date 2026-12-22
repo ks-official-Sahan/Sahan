@@ -6,7 +6,7 @@ import { generateText } from "ai";
 
 import type { ModelPrompt } from "./guard";
 import { consoleAiLogger, type AiLogger } from "./log";
-import { CLAUDE_HEADROOM, DEFAULT_TEXT_MODELS, claudeEffortFor, claudeRefusalFallback, thinkingConfigFor, type Effort } from "./models";
+import { CLAUDE_HEADROOM, DEFAULT_TEXT_MODELS, acceptsImages, claudeEffortFor, claudeRefusalFallback, thinkingConfigFor, type Effort } from "./models";
 import { getVertexAccessToken } from "./vertex";
 
 // Two patterns, kept apart on purpose:
@@ -175,7 +175,7 @@ export interface AiReserveCall {
   maxTokens?: number;
   effort?: Effort;
   jsonMode?: JsonMode;
-  /** An image: one request, and no token count (its size in tokens is not known). */
+  /** An image, made or sent: one request, and no token count (its size in tokens is not known). */
   image?: boolean;
 }
 export type AiReservation = { ok: true; settle: (usage: AiUsage) => Promise<void> } | { ok: false };
@@ -228,14 +228,14 @@ export function createAiService(deps: AiServiceDeps) {
   const coolingUntil = (p: AiProvider) =>
     Math.max(health.cooldownUntil.get(p.name) ?? 0, p.group === undefined ? 0 : health.cooldownUntil.get(groupKey(p.group)) ?? 0);
 
-  function rank(at: number): AiProvider[] {
+  function rank(at: number, candidates: readonly AiProvider[]): AiProvider[] {
     const cooling = (p: AiProvider) => Number(coolingUntil(p) > at);
     const speed = (p: AiProvider) => health.latencyMs.get(p.name) ?? Number.POSITIVE_INFINITY;
     const costly = (p: AiProvider) => Number(Boolean(p.lastResort));
     const chosen = (a: AiProvider, b: AiProvider) =>
       a.priority !== undefined && b.priority !== undefined ? a.priority - b.priority : speed(a) - speed(b);
     // Array.prototype.sort is stable, so unmeasured providers keep the configured order.
-    return [...deps.providers].sort((a, b) => costly(a) - costly(b) || cooling(a) - cooling(b) || chosen(a, b));
+    return [...candidates].sort((a, b) => costly(a) - costly(b) || cooling(a) - cooling(b) || chosen(a, b));
   }
 
   async function generate(
@@ -261,14 +261,16 @@ export function createAiService(deps: AiServiceDeps) {
       signal?: AbortSignal;
     }
   ): Promise<AiResult> {
-    if (deps.providers.length === 0) {
+    // A text-only provider would ignore the picture and describe it blind.
+    const candidates = prompt.image ? deps.providers.filter(acceptsImages) : deps.providers;
+    if (candidates.length === 0) {
       return { ok: false, provider: null, errorClass: "no_provider", attempts: [] };
     }
     const external = options?.signal;
     if (external?.aborted) return { ok: false, provider: null, errorClass: "aborted", attempts: [] };
 
     const startedAll = now();
-    const ordered = rank(startedAll);
+    const ordered = rank(startedAll, candidates);
     const attempts: AiAttempt[] = [];
     const cancelled: AiAttempt[] = [];
     /** Start time of each attempt still running, so a cancelled one can be recorded when another wins. */
@@ -312,7 +314,7 @@ export function createAiService(deps: AiServiceDeps) {
       if (!deps.reserve) return { kind: provider.strictLimit ? "refused" : "go" };
       if (cancelLosers.signal.aborted || result) return { kind: "skip" };
       try {
-        const reservation = await deps.reserve({ provider: provider.name, group: provider.group, model: provider.model, prompt, maxTokens: options?.maxTokens, effort: options?.effort ?? provider.effort, jsonMode: options?.jsonMode });
+        const reservation = await deps.reserve({ provider: provider.name, group: provider.group, model: provider.model, prompt, maxTokens: options?.maxTokens, effort: options?.effort ?? provider.effort, jsonMode: options?.jsonMode, ...(prompt.image ? { image: true } : {}) });
         return reservation.ok ? { kind: "go", reservation } : { kind: "refused" };
       } catch {
         return { kind: "refused" };
@@ -520,7 +522,9 @@ async function sdkGenerate(model: Parameters<typeof generateText>[0]["model"], p
     const result = await generateText({
       model,
       system: prompt.system,
-      prompt: prompt.user,
+      ...(prompt.image
+        ? { messages: [{ role: "user" as const, content: [{ type: "text" as const, text: prompt.user }, { type: "file" as const, data: prompt.image.base64, mediaType: prompt.image.mimeType }] }] }
+        : { prompt: prompt.user }),
       maxOutputTokens: options?.maxTokens ?? 1200,
       maxRetries: 0,
       abortSignal: options?.signal,
@@ -655,7 +659,17 @@ export function anthropicProvider(config: {
         model: config.model,
         max_tokens: (options?.maxTokens ?? 1800) + (effort ? CLAUDE_HEADROOM[effort] : 0),
         system: `${prompt.system}${instruction}`,
-        messages: [{ role: "user" as const, content: prompt.user }],
+        messages: [
+          {
+            role: "user" as const,
+            content: prompt.image
+              ? [
+                  { type: "image" as const, source: { type: "base64" as const, media_type: prompt.image.mimeType, data: prompt.image.base64 } },
+                  { type: "text" as const, text: prompt.user },
+                ]
+              : prompt.user,
+          },
+        ],
         ...(effort ? { output_config: { effort, ...(native ? { format: { type: "json_schema" as const, schema: toJsonSchema(schema!) } } : {}) } } : {}),
       };
       // The version this adapter always sent; an effort request takes the SDK's current one.
@@ -692,6 +706,11 @@ export function geminiOutcome(data: unknown): AiOutcome {
   return { ok: true, text, ...reported(usage, (data as GeminiResponse).modelVersion) };
 }
 
+const geminiParts = (prompt: ModelPrompt) => [
+  ...(prompt.image ? [{ inlineData: { mimeType: prompt.image.mimeType, data: prompt.image.base64 } }] : []),
+  { text: prompt.user },
+];
+
 /** Gemini's own REST API (not OpenAI-compatible), called directly so no extra SDK is added for one provider. */
 export function geminiProvider(config: { apiKey: string; model?: string; fetchImpl?: typeof fetch }): AiProvider {
   const model = config.model || DEFAULT_TEXT_MODELS.blog.gemini;
@@ -717,7 +736,7 @@ export function geminiProvider(config: { apiKey: string; model?: string; fetchIm
             signal: options?.signal,
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: prompt.system }] },
-              contents: [{ role: "user", parts: [{ text: prompt.user }] }],
+              contents: [{ role: "user", parts: geminiParts(prompt) }],
               generationConfig,
             }),
           }
@@ -734,7 +753,7 @@ export function geminiProvider(config: { apiKey: string; model?: string; fetchIm
                 signal: options?.signal,
                 body: JSON.stringify({
                   systemInstruction: { parts: [{ text: prompt.system }] },
-                  contents: [{ role: "user", parts: [{ text: prompt.user }] }],
+                  contents: [{ role: "user", parts: geminiParts(prompt) }],
                   generationConfig,
                 }),
               }
@@ -787,7 +806,7 @@ export function vertexProvider(config: {
             signal: options?.signal,
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: prompt.system }] },
-              contents: [{ role: "user", parts: [{ text: prompt.user }] }],
+              contents: [{ role: "user", parts: geminiParts(prompt) }],
               generationConfig: {
                 maxOutputTokens: options?.maxTokens ?? 1800,
                 thinkingConfig: thinkingConfigFor(model, options?.maxTokens ?? 1800),

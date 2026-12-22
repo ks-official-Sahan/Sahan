@@ -10,9 +10,11 @@ import { toast } from "@/lib/admin/toast";
 import type { WritingView } from "@/lib/blog/writing/view";
 import { cn } from "@/lib/utils";
 import type { OutlineEntry } from "@sahan-sac/blog-kit/outline";
+import { sourceKey, type PostSourceRef, type SourcesPreview } from "@sahan-sac/blog-kit/sources";
 
 import OutlineEditor, { type OutlineRow } from "./OutlineEditor";
-import SectionWriter, { type SectionWriterProps } from "./SectionWriter";
+import { seenRefs } from "../sources/selection";
+import SectionWriter, { type SectionWriterProps, type SourcesGate } from "./SectionWriter";
 
 type Settings = WritingView["settings"];
 
@@ -30,6 +32,7 @@ const UNREACHABLE = "The server could not be reached. Your text is still here: t
 const rowsOf = (entries: readonly OutlineEntry[]): OutlineRow[] => entries.map(({ id, heading, notes }, key) => ({ key, id, heading, notes }));
 const entriesOf = (rows: readonly OutlineEntry[]): OutlineEntry[] => rows.map(({ id, heading, notes }) => ({ ...(id ? { id } : {}), heading, notes }));
 const keyOf = (rows: readonly OutlineEntry[]) => JSON.stringify(rows.map(({ id, heading, notes }) => [id, heading.trim(), notes.trim()]));
+const sameSources = (refs: readonly PostSourceRef[], { sources }: WritingView) => JSON.stringify(refs.map(sourceKey)) === JSON.stringify(seenRefs(sources).map(sourceKey));
 const settingsKey = ({ brief, instructions, reference, tone, length, model }: Settings) =>
   JSON.stringify([brief.trim(), instructions.trim(), reference.trim(), tone, length, model && [model.provider, model.model, model.effort]]);
 
@@ -39,6 +42,7 @@ export default function WritingSteps({
   postId,
   initial,
   settings,
+  sources,
   active,
   onSettings,
   onDraftSaved,
@@ -50,6 +54,7 @@ export default function WritingSteps({
   postId: string | null;
   initial: WritingView | null;
   settings: Settings;
+  sources: SourcesGate;
   /** False while Short is chosen: hidden, but unsaved sections stay. */
   active: boolean;
   /** Puts another person's saved fields into the assistant. */
@@ -71,7 +76,8 @@ export default function WritingSteps({
   const [conflict, setConflict] = useState<Conflict | null>(null);
 
   const outlineDirty = writing !== null && keyOf(rows) !== keyOf(writing.sections);
-  const dirty = outlineDirty || (active && writing !== null && settingsKey(settings) !== settingsKey(writing.settings));
+  const dirty = outlineDirty || (active && writing !== null && (settingsKey(settings) !== settingsKey(writing.settings) || !sameSources(sources.refs, writing)));
+  const hiddenSources = writing ? writing.sources.length - seenRefs(writing.sources).length : 0;
   const canStart = Boolean(settings.brief.trim());
 
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
@@ -108,7 +114,7 @@ export default function WritingSteps({
 
   async function start(): Promise<Extract<WritingResult, { ok: true }> | null> {
     const form = postId ? null : (root.current?.closest("form") ?? null);
-    const result = await startWritingAction({ postId, settings }, form && new FormData(form));
+    const result = await startWritingAction({ postId, settings: { ...settings, sources: sources.refs } }, form && new FormData(form));
     if (!result.ok) {
       refused(result, []);
       return null;
@@ -118,8 +124,12 @@ export default function WritingSteps({
   }
 
   async function save(sections: OutlineEntry[], base: WritingView): Promise<WritingView | null> {
-    const result = await saveWritingAction({ sessionId: base.id, version: base.version, settings, sections });
-    if (result.ok) return result.writing;
+    const result = await saveWritingAction({ sessionId: base.id, version: base.version, settings: { ...settings, sources: sources.refs }, sections });
+    if (result.ok) {
+      // A private source that was already used stays with the post.
+      if (!sameSources(sources.refs, result.writing)) sources.onSaved(seenRefs(result.writing.sources));
+      return result.writing;
+    }
     refused(result, sections);
     return null;
   }
@@ -192,23 +202,25 @@ export default function WritingSteps({
       const response = await fetch("/api/admin/ai/writing/outline", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId: base.id, version: base.version }),
+        body: JSON.stringify({ sessionId: base.id, version: base.version, sources: sources.confirmation }),
         signal,
       });
       const body = (await response.json().catch(() => null)) as
-        | { ok: true; writing: WritingView }
-        | { ok: false; error?: string; latest?: WritingView; proposal?: OutlineEntry[] }
+        | { ok: true; writing: WritingView; mentions: unknown[] }
+        | { ok: false; error?: string; latest?: WritingView; proposal?: OutlineEntry[]; mentions?: unknown[]; preview?: SourcesPreview }
         | null;
+      const named = body?.mentions?.length ? " It names a private Post source: check it before you publish." : "";
       if (body?.ok) {
         adopt(body.writing);
-        setNotice(`Outline ready: ${body.writing.sections.length} sections.`);
+        setNotice(`Outline ready: ${body.writing.sections.length} sections.${named}`);
         return null;
       }
+      if (body && !body.ok && body.preview) sources.onPreview(body.preview);
       const message = body?.error ?? "The Outline could not be planned. Try again.";
       if (!body?.latest) return message;
       setConflict(
         body.proposal
-          ? { message, mine: body.proposal, mineLabel: "Use the new Outline", latest: body.latest, latestLabel: "Keep the changed Outline" }
+          ? { message: message + named, mine: body.proposal, mineLabel: "Use the new Outline", latest: body.latest, latestLabel: "Keep the changed Outline" }
           : { message, mine: entriesOf(rows), mineLabel: "Keep my version", latest: body.latest, latestLabel: "Load their version" }
       );
       return null;
@@ -236,7 +248,7 @@ export default function WritingSteps({
               {busy === "start" ? "Opening…" : "Write the Outline yourself"}
             </button>
           )}
-          <button type="button" onClick={plan} disabled={busy !== null || !canStart || conflict !== null} className={cn(buttonVariants.secondary, "gap-2")}>
+          <button type="button" onClick={plan} disabled={busy !== null || !canStart || sources.pending || conflict !== null} className={cn(buttonVariants.secondary, "gap-2")}>
             {busy === "plan" ? (
               <Icon lucideIconName="Loader2" className="size-[15px] animate-spin motion-reduce:animate-none" />
             ) : (
@@ -271,6 +283,7 @@ export default function WritingSteps({
               onClick={() => {
                 adopt(conflict.latest);
                 onSettings(conflict.latest.settings);
+                sources.onSaved(seenRefs(conflict.latest.sources));
               }}
             >
               {conflict.latestLabel}
@@ -279,6 +292,9 @@ export default function WritingSteps({
         </div>
       ) : null}
 
+      {hiddenSources ? (
+        <p className="text-xs text-muted-foreground">This post also uses a private source, so only a developer can continue writing it with AI.</p>
+      ) : null}
       {writing ? (
         <section aria-label="Outline" className="space-y-3 border-t border-border pt-4">
           <h3 className="text-sm font-semibold">Outline</h3>
@@ -295,7 +311,7 @@ export default function WritingSteps({
             {dirty ? <span className="text-xs text-muted-foreground">Unsaved changes in the Outline or the fields above.</span> : null}
           </div>
           {writing.sections.length > 0 ? (
-            <SectionWriter writing={writing} disabled={busy !== null || dirty || conflict !== null} onWriting={sectionWritten} onPost={onPost} onPlace={onPlace} />
+            <SectionWriter writing={writing} disabled={busy !== null || dirty || conflict !== null} sources={sources} onWriting={sectionWritten} onPost={onPost} onPlace={onPlace} />
           ) : null}
         </section>
       ) : null}

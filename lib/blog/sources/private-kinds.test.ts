@@ -7,7 +7,7 @@ import { previewSources, type SourceDeps } from "./core";
 import { withPrivateReaders, type PrivateReaderDeps } from "./private-kinds";
 
 const NOW = Date.parse("2026-12-23T00:00:00Z");
-const developer = { id: "dev", role: "DEVELOPER" };
+const developer = { id: "dev", email: "dev@example.com", role: "DEVELOPER" };
 
 const repo = { id: 1, name: "till", url: "https://github.com/sahan/till", description: "Mail plantedmail@x.com", language: "Go", topics: ["sales"], isPrivate: true, plantedField: "plantedreadme" };
 const work = {
@@ -46,7 +46,7 @@ const CASES: Array<[PrivateSourceKind, string, string]> = [
 
 for (const [kind, id, kept] of CASES) {
   test(`${kind}: no planted private field comes out`, async () => {
-    const preview = await previewSources([{ kind, id }], developer, reader());
+    const preview = await previewSources([{ kind, id }], developer, reader(), { includePrivate: true });
     assert.equal(preview.items.length, 1);
     assert.ok(preview.text.includes(kept), preview.text);
     assert.doesNotMatch(preview.text, /planted|https?:|github\.com|@|0771234567|kamal/i);

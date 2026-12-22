@@ -4,12 +4,12 @@ import { test } from "node:test";
 import type { AiProvider } from "@sahan-sac/ai-core/providers";
 import { PRIVATE_SOURCE_KINDS, type PostSourceRef } from "@sahan-sac/blog-kit/sources";
 
-import { listSources, previewSources, type SourceActor } from "./core";
+import { listSources, loadSourcesText, previewSources, type SourceActor } from "./core";
 import { findSourceMentions, NO_PRIVATE_PROVIDER, PRIVATE_NEEDS_DEVELOPER, privateProviders, runStepWithSources, visibleSourceRefs, type PrivateSourceDeps } from "./private-steps";
 import { sourcesConfirmationSchema } from "./schema";
 
-const developer: SourceActor = { id: "dev", role: "DEVELOPER" };
-const superAdmin: SourceActor = { id: "boss", role: "SUPER_ADMIN" };
+const developer: SourceActor = { id: "dev", email: "dev@example.com", role: "DEVELOPER" };
+const superAdmin: SourceActor = { id: "boss", email: "boss@example.com", role: "SUPER_ADMIN" };
 const repo: PostSourceRef = { kind: "privateRepository", id: "1" };
 const provider = (name: string, group?: string) => ({ name, ...(group ? { group } : {}) }) as unknown as AiProvider;
 
@@ -41,7 +41,7 @@ function fakes(over: Partial<PrivateSourceDeps> = {}) {
 async function step(deps: PrivateSourceDeps, over: Partial<Parameters<typeof runStepWithSources<string>>[0]> = {}) {
   const ran: Array<{ sourcesText: string; providers: string[] }> = [];
   const refs = over.refs ?? [repo];
-  const { digest } = await previewSources(refs, developer, deps, over.confirmation?.edits);
+  const { digest } = await previewSources(refs, developer, deps, { includePrivate: true, edits: over.confirmation?.edits });
   const result = await runStepWithSources(
     {
       refs,
@@ -61,11 +61,11 @@ async function step(deps: PrivateSourceDeps, over: Partial<Parameters<typeof run
 }
 
 test("no private kind is listed or read for anyone but a developer", async () => {
-  for (const actor of [superAdmin, { id: "boss", role: "DEVELOPER" }]) {
+  for (const actor of [superAdmin, { id: "boss", email: "boss@example.com", role: "DEVELOPER" }]) {
     const { deps, calls } = fakes();
     await listSources(actor, deps, { includePrivate: true });
     const refs = PRIVATE_SOURCE_KINDS.map((kind) => ({ kind, id: "1" }));
-    const preview = await previewSources(refs, actor, deps);
+    const preview = await previewSources(refs, actor, deps, { includePrivate: true });
     assert.deepEqual(preview.dropped, refs);
     assert.equal(preview.text, "");
     assert.deepEqual(calls.read, []);
@@ -83,12 +83,19 @@ test("a developer sees private kinds only where writing in steps asks for them",
 
 test("a private item without a filter is not a source", async () => {
   const { deps } = fakes({ read: async (_kind, ids) => ids.map((id) => ({ id, label: "x", text: "raw" })) });
-  assert.deepEqual((await previewSources([repo], developer, deps)).items, []);
+  assert.deepEqual((await previewSources([repo], developer, deps, { includePrivate: true })).items, []);
+});
+
+test("a caller that does not ask for private kinds never gets their text, even for a developer", async () => {
+  const { deps, calls } = fakes();
+  assert.deepEqual((await previewSources([repo], developer, deps)).dropped, [repo]);
+  assert.equal((await loadSourcesText([repo], developer, null, deps)).preview?.text, "");
+  assert.deepEqual(calls.read, []);
 });
 
 test("an edited text is filtered again, and only a private kind can be edited", async () => {
   const { deps } = fakes();
-  const preview = await previewSources([repo], developer, deps, [{ kind: "privateRepository", id: "1", text: "Mine PLANTED" }]);
+  const preview = await previewSources([repo], developer, deps, { includePrivate: true, edits: [{ kind: "privateRepository", id: "1", text: "Mine PLANTED" }] });
   assert.equal(preview.text, "Mine [removed]");
   const digest = "a".repeat(64);
   assert.equal(sourcesConfirmationSchema.safeParse({ digest, edits: [{ kind: "work", id: "1", text: "x" }] }).success, false);

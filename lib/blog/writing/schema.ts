@@ -6,11 +6,11 @@ import { MAX_INSTRUCTIONS_LENGTH, MAX_RESOURCES_LENGTH } from "@sahan-sac/blog-k
 import { slugify } from "@sahan-sac/blog-kit/slug";
 
 import { postInputSchema } from "@/lib/blog/schema";
-import { sourcesConfirmationSchema } from "@/lib/blog/sources/schema";
+import { sourceRefsSchema, sourcesConfirmationSchema } from "@/lib/blog/sources/schema";
 
 const idSchema = z.string().min(1).max(60);
 
-/** The assistant's fields. Post sources are not here: they are not accepted from the browser yet. */
+/** The assistant's fields, without the Post sources: a page and the queue accept different kinds. */
 export const writingSettingsSchema = z.object({
   brief: z.string().trim().min(1, "Say what the post should be about.").max(2000),
   instructions: z.string().trim().max(MAX_INSTRUCTIONS_LENGTH).default(""),
@@ -21,20 +21,23 @@ export const writingSettingsSchema = z.object({
   model: chainItemSchema.nullable().default(null),
 });
 
+/** `sources` is required: a page that forgot them would remove them. The action drops kinds the user may not use. */
+const pageSettingsSchema = writingSettingsSchema.extend({ sources: sourceRefsSchema });
+
 export const startWritingSchema = z.object({
   /** Null on the new-post page: the draft is saved first. */
   postId: idSchema.nullable(),
-  settings: writingSettingsSchema,
+  settings: pageSettingsSchema,
 });
 
 export const saveWritingSchema = z.object({
   sessionId: idSchema,
   version: z.number().int().positive(),
-  settings: writingSettingsSchema,
+  settings: pageSettingsSchema,
   sections: outlineEntriesSchema,
 });
 
-export const planOutlineSchema = z.object({ sessionId: idSchema, version: z.number().int().positive() });
+export const planOutlineSchema = z.object({ sessionId: idSchema, version: z.number().int().positive(), sources: sourcesConfirmationSchema.nullish() });
 
 const TITLE_FROM_BRIEF_MAX = 80;
 
@@ -50,19 +53,16 @@ export function firstDraft(raw: Record<string, unknown>, brief: string) {
     .safeParse({ ...raw, title, slug: slugify(text("slug") || title) || "post" });
 }
 
-/** No `sectionId`: the first unfinished section. `sourcesDigest`: the preview of the Post sources the writer confirmed. */
-export const writeSectionSchema = z.object({
-  sessionId: z.string().min(1).max(64),
-  version: z.number().int().positive(),
-  sectionId: z.string().min(1).max(64).optional(),
+/** No `sectionId`: the first unfinished section. */
+export const writeSectionSchema = planOutlineSchema.extend({
+  sectionId: idSchema.optional(),
   rewrite: z.boolean().default(false),
-  sourcesDigest: sourcesConfirmationSchema.shape.digest.optional(),
 });
 
 /** A finished text that came back to the writer with a question, and that the writer chose. */
 export const lateSectionSchema = z.object({
-  sessionId: z.string().min(1).max(64),
-  sectionId: z.string().min(1).max(64),
+  sessionId: idSchema,
+  sectionId: idSchema,
   sectionVersion: z.number().int().positive(),
   html: z.string().min(1).max(100_000),
   summary: z.string().max(1000),
