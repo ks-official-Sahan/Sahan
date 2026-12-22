@@ -153,6 +153,8 @@ export async function updateChatbotConfigAction(_previous: ActionState, formData
     tone: formData.get("tone"),
     greeting: textOrUndefined(formData, "greeting") ?? chatbotConfigSchema.parse({}).greeting,
     trainingDataVersion: current.trainingDataVersion,
+    // Number("") is 0, which would stop every reply: an empty field is an error instead.
+    dailyReplyLimit: Number(textOrUndefined(formData, "dailyReplyLimit") ?? NaN),
   });
   if (!parsed.success) return fail("Could not save the chatbot configuration.", fieldErrorsFrom(parsed.error.issues));
 
@@ -165,6 +167,7 @@ export async function updateChatbotConfigAction(_previous: ActionState, formData
     after: parsed.data,
   });
   revalidatePath(CHATBOT_SETTINGS_PATH);
+  revalidatePath("/admin/ai");
   return done("Chatbot configuration updated.");
 }
 

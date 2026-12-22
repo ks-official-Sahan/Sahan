@@ -56,7 +56,7 @@ async function ChatbotSettingsContent() {
           confirmMessage="Save this chatbot switch? Visitors see the change straight away."
           hint={
             canSwitch
-              ? "Needs at least one chat provider that is on. Visitors see the change at once."
+              ? "Without a chat provider that is on, visitors see the contact options instead of answers. Visitors see the change at once."
               : "Changing this switch needs the training permission and chatbot or settings access. The box shows the current state."
           }
         />
@@ -65,8 +65,8 @@ async function ChatbotSettingsContent() {
     canConfigure &&
       config && {
         id: "tone",
-        title: "Tone and greeting",
-        description: "How the chatbot sounds and what it says first.",
+        title: "Tone, greeting and daily limit",
+        description: "How the chatbot sounds, what it says first, and how many replies the AI may give in a day.",
         content: <ChatbotConfigForm value={config} />,
       },
     canGuide &&
@@ -81,7 +81,7 @@ async function ChatbotSettingsContent() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Chatbot settings" description="Switch the chatbot on or off, its tone and greeting, and its guidance. Every change is audited." />
+      <PageHeader title="Chatbot settings" description="Switch the chatbot on or off, its tone, greeting and daily limit, and its guidance. Every change is audited." />
       {!chatAvailable(runtime, settings) ? (
         <p role="status" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
           The chatbot will not answer until a chat provider is set up, even when it is switched on.

@@ -7,16 +7,19 @@ import Icon from "@/components/icons/Icon";
 import type { ChatbotConfig } from "@/lib/settings/schema";
 import { useChat } from "@/lib/chatbot/use-chat";
 
+import ChatContactOptions from "./ChatContactOptions";
 import ChatMarkdown from "./ChatMarkdown";
 
 interface ChatMessage {
+  /** Shows the contact options under the message. */
+  contact?: boolean;
   role: "user" | "assistant";
   content: string;
 }
 
 interface ChatWidgetProps {
   enabled: boolean;
-  config: ChatbotConfig;
+  config: Pick<ChatbotConfig, "greeting">;
   siteUrl?: string;
 }
 
@@ -97,7 +100,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isOpen]);
 
-  if (!enabled || !config.enabled) {
+  if (!enabled) {
     return null;
   }
 
@@ -110,7 +113,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
 
     const result = await send(userMessage.content);
     const content = result.ok ? result.reply : result.error;
-    setMessages((prev) => [...prev, { role: "assistant" as const, content }]);
+    setMessages((prev) => [...prev, { role: "assistant" as const, content, contact: !result.ok && result.contact }]);
   };
 
   // The wrapper ignores taps: it keeps the hidden panel's size and would
@@ -179,7 +182,10 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
                 }`}
               >
                 {msg.role === "assistant" ? (
-                  <ChatMarkdown text={msg.content} />
+                  <>
+                    <ChatMarkdown text={msg.content} />
+                    {msg.contact ? <ChatContactOptions /> : null}
+                  </>
                 ) : (
                   <p className="break-words leading-relaxed">{msg.content}</p>
                 )}

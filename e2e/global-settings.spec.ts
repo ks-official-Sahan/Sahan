@@ -141,6 +141,59 @@ test.describe("features as the developer", () => {
   });
 });
 
+// A limit of 0 means the AI is never asked, so this calls no provider.
+test("at the chatbot's daily limit a visitor sees contact options, and Overview shows the count against the limit", async ({ page, browser }) => {
+  const LIMIT = "AI replies a day";
+  const saveLimit = async (value: string) => {
+    await page.getByLabel(LIMIT, { exact: true }).fill(value);
+    await formWith(page, LIMIT).getByRole("button", { name: "Save chatbot", exact: true }).click();
+  };
+  const saveSwitch = async (on: boolean) => {
+    await page.getByLabel(CHATBOT_SWITCH, { exact: true }).setChecked(on);
+    page.once("dialog", (dialog) => void dialog.accept());
+    await formWith(page, CHATBOT_SWITCH).getByRole("button", { name: "Save switch", exact: true }).click();
+    await toast(page, `Chatbot switched ${on ? "on" : "off"}.`);
+  };
+
+  await openChatbotSettings(page);
+  const originalLimit = await page.getByLabel(LIMIT, { exact: true }).inputValue();
+  const originalSwitch = await page.getByLabel(CHATBOT_SWITCH, { exact: true }).isChecked();
+
+  try {
+    await saveLimit("");
+    await expect(formWith(page, LIMIT).getByText("Enter a whole number.")).toBeVisible();
+    await saveLimit("0");
+    await toast(page, "Chatbot configuration updated.");
+    await openChatbotSettings(page);
+    await expect(page.getByLabel(LIMIT, { exact: true })).toHaveValue("0");
+    await saveSwitch(true);
+
+    await page.goto("/admin/ai");
+    await expect(page.getByRole("region", { name: "Chatbot replies today" })).toContainText(/\d+ of 0/);
+
+    const anon = await browser.newContext(visitor);
+    try {
+      const visitorPage = await anon.newPage();
+      await visitorPage.goto("/");
+      await visitorPage.getByRole("button", { name: "Open chat" }).click();
+      const chat = visitorPage.getByRole("dialog", { name: "Chat" });
+      await chat.getByLabel("Message", { exact: true }).fill("Hello");
+      await chat.getByRole("button", { name: "Send message" }).click();
+      const options = chat.getByRole("list", { name: "Contact options" });
+      await expect(options.getByRole("link")).toHaveCount(4);
+      await expect(options.getByRole("link", { name: "Contact form" })).toHaveAttribute("href", "/contact");
+    } finally {
+      await anon.close();
+    }
+  } finally {
+    await openChatbotSettings(page);
+    await saveLimit(originalLimit);
+    await toast(page, "Chatbot configuration updated.");
+    await openChatbotSettings(page);
+    await saveSwitch(originalSwitch);
+  }
+});
+
 test("email routing saves the provider order and validates override emails", async ({ page }) => {
   await openSettings(page);
   const primary = page.getByLabel("Primary provider", { exact: true });
