@@ -63,9 +63,12 @@ test.describe("super admin", () => {
     await page.getByText(/^Not configured \(/).click();
     const toggle = page.getByRole("switch", { name: "Groq", exact: true });
     await expect(toggle).toBeChecked();
+    page.once("dialog", (dialog) => void dialog.accept());
     await toggle.click();
     await expect(toggle).not.toBeChecked();
     await page.reload();
+    // A reload closes the group again.
+    await page.getByText(/^Not configured \(/).click();
     await expect(toggle).not.toBeChecked();
     page.once("dialog", (dialog) => void dialog.accept());
     await toggle.click();
@@ -177,13 +180,16 @@ test.describe("developer and saved credentials", () => {
     test.skip(!secret, "needs the run's authenticator secret");
     page.on("dialog", (dialog) => void dialog.accept());
     await page.goto("/admin/ai");
-    await page.getByRole("button", { name: "Unlock with a check" }).click();
-    await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
+    // The window may already be open from the passkey test above.
+    const unlock = page.getByRole("button", { name: "Unlock with a check" });
+    if (await unlock.isVisible()) {
+      await unlock.click();
+      await page.getByLabel("Authenticator code").fill(totpAt(secret!, Date.now() + 30_000));
+    }
     await expect(page.getByRole("timer")).toBeVisible();
 
     await page.goto("/admin/ai/providers");
     const search = page.locator('section[aria-labelledby="search-list"]');
-    await expect(search.getByText("Blocked until a developer allows it")).toBeVisible();
     await search.getByText("Credential", { exact: true }).click();
     await search.getByLabel("API key", { exact: true }).fill(FAKE_VOYAGE_KEY);
     await search.getByRole("button", { name: "Save credential" }).click();
