@@ -82,8 +82,10 @@ export interface AiAttempt {
   ok: boolean;
   errorClass?: string;
   ms: number;
-  /** The model that answered (or was asked, on a failure). */
+  /** The model that was asked. */
   model?: string;
+  /** The model that answered, as the provider names it; may differ (a dated name, a refusal fallback). */
+  servedModel?: string;
   effort?: Effort;
   usage?: AiUsage;
 }
@@ -275,12 +277,12 @@ export function createAiService(deps: AiServiceDeps) {
           const previous = health.latencyMs.get(provider.name);
           health.latencyMs.set(provider.name, previous === undefined ? ms : Math.round(previous * 0.7 + ms * 0.3));
           const effort = options?.effort ?? provider.effort;
-          const model = outcome.servedModel ?? provider.model;
           attempts.push({
             provider: provider.name,
             ok: true,
             ms,
-            ...(model ? { model } : {}),
+            ...(provider.model ? { model: provider.model } : {}),
+            ...(outcome.servedModel ? { servedModel: outcome.servedModel } : {}),
             ...(effort ? { effort } : {}),
             ...(outcome.usage ? { usage: outcome.usage } : {}),
           });
@@ -506,8 +508,9 @@ export function anthropicProvider(config: {
     baseURL: (config.baseUrl || "https://api.anthropic.com").replace(/\/+$/, ""),
     fetch: config.fetchImpl,
     maxRetries: 0,
-    // A set timeout also skips the SDK's guard against long non-streaming requests.
-    timeout: AI_TIMEOUT_MS,
+    // The chain's abort signal sets the real limit. This one is out of its way,
+    // and setting it skips the SDK's guard against long non-streaming requests.
+    timeout: 600_000,
   });
 
   return {

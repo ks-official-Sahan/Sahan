@@ -104,7 +104,7 @@ Package devDependencies (tsup, tsx, typescript, drizzle-kit, hono, pg, prisma, e
 
 ### Approved: `@anthropic-ai/sdk` (ai-core, ticket #131)
 
-- Version: `1.24.0`, pinned exactly in `packages/ai-core/package.json`. Released 2026-12-21, so `pnpm-workspace.yaml` lists it under `minimumReleaseAgeExclude`; remove that entry once the release is a day old or more.
+- Version: `1.23.0`, pinned exactly in `packages/ai-core/package.json`. Chosen because pnpm's release-age guard still held back 1.24.0 on the day of the change; the guard is not bypassed.
 - Approved by the owner (ticket #131, parent #130).
 - Purpose: Claude calls in `@sahan-sac/ai-core` through the official SDK, replacing the plain REST adapter. It adds effort, native JSON output and refusal fallback. SDK retries are off (`maxRetries: 0`), because the chain retries.
 - Size: one package, with a few transitive packages (`json-schema-to-ts`, `ts-algebra`, `@opentelemetry/api`).

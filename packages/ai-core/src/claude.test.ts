@@ -209,7 +209,7 @@ test("usage and the served model come back on success for Claude, Gemini and Ope
 });
 
 test("a chain attempt records the model, effort and usage; group, model and effort pass through", async () => {
-  const { fetchImpl } = recorder({ body: { ...claudeText("c"), usage: { input_tokens: 3, output_tokens: 4 } } });
+  const { fetchImpl } = recorder({ body: { ...claudeText("c"), model: "claude-opus-4-8", usage: { input_tokens: 3, output_tokens: 4 } } });
   const provider = anthropicProvider({ apiKey: FAKE, model: "claude-opus-5-6", fetchImpl });
   const tagged = { ...provider, group: "anthropic", model: "claude-opus-5-6", effort: "medium" as const };
   const result = await createAiService({ providers: [tagged], logger: { warn: () => undefined } }).generate(PROMPT, { effort: "medium" });
@@ -220,6 +220,7 @@ test("a chain attempt records the model, effort and usage; group, model and effo
     ok: true,
     ms: result.attempts[0].ms,
     model: "claude-opus-5-6",
+    servedModel: "claude-opus-4-8",
     effort: "medium",
     usage: { inputTokens: 3, outputTokens: 4 },
   });
