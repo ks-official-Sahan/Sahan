@@ -13,6 +13,7 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | this commit | ai-core guard | `looksLikeLeak` missed current key formats (Anthropic, OpenAI project, GitHub fine-grained, npm, Groq, Resend), so a chat reply or generated post holding one would not be refused. No real leak found | Prefix list per provider in `packages/ai-core/src/guard.ts`, with `guard.test.ts`; placeholders in posts still pass | not checked |
 | 2026-12-22 | uncommitted | about, works | axe color-contrast: small labels at `opacity-60` were 4.41:1 (needs 4.5:1) | `opacity-70` on the GitHub, npm and contributions sections of About and on the works page facts | no |
 | 2026-12-22 | this commit | admin sheets | Users, Manage, "View sessions" opened a sessions page that ignored every click until a refresh: `cacheComponents` keeps the users page mounted but hidden, and its `<dialog>` stayed modal, so the browser kept the visible page inert | `Sheet` closes its dialog in the effect cleanup, which runs when the page is hidden; covers every `Sheet` | no |
 | 2026-12-21 | this commit | feedback | With 1 or 2 entries the grids left a lone card in a 3-column row; home hid the section below 3 Featured | `FeedbackGrid` fills the row with a write invite below 3; no minimum | no |

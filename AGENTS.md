@@ -88,6 +88,11 @@ pass: `docs/plan/admin-cms-security-review.md`.
 - **Vocabulary:** use the terms in `GLOSSARY.md` (see `GLOSSARY-MAP.md`).
 - **Verification:** run only the affected checks and e2e specs, never the
   whole suite locally. Steps: `docs/ai/CHECKLIST.md`.
+- **Portfolio version:** the root `package.json` `version` is the site's own
+  version, separate from the packages (Changesets versions those). Bump it in
+  the same change as the work: patch for fixes, minor for a new feature or
+  admin page, major for a redesign or a change operators must act on. One bump
+  per branch, at its highest level. Docs, tests and tooling alone need none.
 - **AI context docs** (read `docs/ai/HANDOVER.md` first in a new session):
   `CONSTRAINTS.md` (never touch), `ARCHITECTURE.md`, `DECISIONS.md` (why),
   `FLOW.md` (data flow diagrams), `MENTAL-MODEL.md` (plain English),

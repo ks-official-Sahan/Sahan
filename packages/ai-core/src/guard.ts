@@ -54,6 +54,31 @@ export interface ModelPrompt {
 }
 
 /**
+ * Keys recognizable by their prefix. Lengths are long enough that placeholders
+ * such as "sk-ant-your-api-key-here" in a blog post pass.
+ * shortcut: keys with no prefix (Mistral, Cloudflare) cannot be told from other
+ * text, so keep secrets out of prompts rather than relying on this list.
+ */
+const SECRET_SHAPES: readonly RegExp[] = [
+  // OpenAI, Anthropic, OpenRouter
+  /\bsk-[a-z0-9]{10,}\b/i,
+  /\bsk-(?:proj|svcacct|admin|or-v1|ant-[a-z0-9]+)-[a-z0-9_-]{20,}/i,
+  // Google
+  /\bAIza[a-z0-9_-]{10,}/i,
+  // Groq, NVIDIA, xAI, Perplexity, Brevo
+  /\b(?:gsk_|nvapi-|xai-|pplx-|xkeysib-)[a-z0-9_-]{20,}/i,
+  // GitHub, npm, Resend
+  /\bgh[pousr]_[a-z0-9]{10,}/i,
+  /\bgithub_pat_[a-z0-9_]{20,}/i,
+  /\bnpm_[a-z0-9]{30,}/i,
+  /\bre_[a-z0-9]{6,}_[a-z0-9]{16,}/i,
+  // Stripe, AWS, PEM private keys (with key material, not the header alone)
+  /\b[rs]k_live_[a-z0-9]{10,}/i,
+  /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----\s*[a-z0-9+/=]{40,}/i,
+];
+
+/**
  * A conservative output check: refuses a model reply that looks like it is
  * echoing back these very instructions or a secret-shaped token, rather than
  * writing about the topic. Defense in depth only — the system prompt above
@@ -62,7 +87,6 @@ export interface ModelPrompt {
 export function looksLikeLeak(text: string): boolean {
   const lowered = text.toLowerCase();
   if (lowered.includes(DATA_START.toLowerCase()) || lowered.includes(DATA_END.toLowerCase())) return true;
-  // Common secret-shaped prefixes: sk-, ghp_, AIza, long base64/hex runs after "key"/"secret"/"token".
-  if (/\b(sk-[a-z0-9]{10,}|ghp_[a-z0-9]{10,}|AIza[a-z0-9_-]{10,})\b/i.test(text)) return true;
+  if (SECRET_SHAPES.some((shape) => shape.test(text))) return true;
   return false;
 }
