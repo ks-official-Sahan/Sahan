@@ -29,6 +29,7 @@
     "./visitor-cookie": "./src/visitor-cookie.ts",
     "./knowledge": "./src/knowledge.ts",
     "./parts": "./src/parts.ts",
+    "./retrieve": "./src/retrieve.ts",
     "./lead": "./src/lead.ts",
     "./handler": "./src/handler.ts",
     "./stream": "./src/stream.ts",
@@ -96,6 +97,10 @@
       "./parts": {
         "types": "./dist/parts.d.ts",
         "import": "./dist/parts.js"
+      },
+      "./retrieve": {
+        "types": "./dist/retrieve.d.ts",
+        "import": "./dist/retrieve.js"
       },
       "./lead": {
         "types": "./dist/lead.d.ts",

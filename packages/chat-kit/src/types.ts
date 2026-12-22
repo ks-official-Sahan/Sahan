@@ -50,6 +50,13 @@ export interface ChatTurn {
   content: string;
 }
 
+/** A page a reply was based on: title and address as the Knowledge has them. */
+export interface ChatSource {
+  title: string;
+  /** A site path or an https link. */
+  url: string;
+}
+
 /**
  * One line of a streamed chat reply (newline-delimited JSON). `sentence` texts join, unchanged, into the
  * reply. `replace` takes back everything shown. The last line is always `done` or `error`; a connection that
@@ -58,7 +65,7 @@ export interface ChatTurn {
 export type ChatStreamEvent =
   | { type: "sentence"; text: string }
   | { type: "replace"; text: string }
-  | { type: "done"; cutShort: boolean }
+  | { type: "done"; cutShort: boolean; sources?: ChatSource[] }
   | { type: "error"; error: string };
 
 /** The Accept header value that asks the chat address for ChatStreamEvent lines. */

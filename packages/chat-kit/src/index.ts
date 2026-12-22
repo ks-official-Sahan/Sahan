@@ -1,7 +1,7 @@
 // Thin root entry. Import the feature subpaths directly
 // (@sahan-sac/chat-kit/handler, /knowledge, /guard, ...) so a consumer only
 // bundles what it uses.
-export { CHAT_STREAM_TYPE, CHAT_TONES, type ChatStreamEvent, type ChatbotConfig, type ChatSite, type ChatTone, type ChatTurn } from "./types";
+export { CHAT_STREAM_TYPE, CHAT_TONES, type ChatStreamEvent, type ChatbotConfig, type ChatSite, type ChatSource, type ChatTone, type ChatTurn } from "./types";
 export type { ChatMessageInput, ChatSessionInput, ChatStore } from "./adapter";
 export type { KnowledgeQuery, KnowledgeSource } from "./knowledge";
 export type { ChatContact } from "./lead";
