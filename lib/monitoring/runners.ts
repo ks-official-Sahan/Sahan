@@ -117,10 +117,10 @@ export function pinnedGet(url: URL, addresses: string[], signal: AbortSignal): P
 
 export async function runHttpCheck(
   config: HttpConfig,
-  deps: { fetch?: typeof fetch; resolve?: (host: string) => Promise<string[]> } = {},
+  deps: { fetch?: typeof fetch; resolve?: (host: string) => Promise<string[]>; timeoutMs?: number } = {},
 ): Promise<CheckResult> {
   const started = performance.now();
-  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  const signal = AbortSignal.timeout(deps.timeoutMs ?? TIMEOUT_MS);
   // An injected fetch (tests) does its own connecting; the real path is pinned.
   const injected = deps.fetch;
   const get = injected

@@ -168,9 +168,10 @@ export function checkPost(post: CheckablePost, rules: CheckRules): CheckFinding[
       const problem = url && urlProblem(url, rules);
       if (problem) add(url.host + url.pathname + url.search, { ...problem, place: place(raw) });
     }
-    scanEmails(text, place);
-    // Digits inside a web address are not a phone number.
-    scanPhones(text.replace(URL_TEXT, " "), place);
+    // Digits or an @ inside a web address are not a phone number or an email.
+    const prose = text.replace(URL_TEXT, " ");
+    scanEmails(prose, place);
+    scanPhones(prose, place);
   };
 
   for (const [field, text] of Object.entries(post.texts) as [CheckField, string][]) {

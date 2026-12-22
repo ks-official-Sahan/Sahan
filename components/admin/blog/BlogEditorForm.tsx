@@ -13,6 +13,7 @@ import { draftStorageKey, isDraftNewer } from "@sahan-sac/blog-kit/draft";
 import { slugify } from "@sahan-sac/blog-kit/slug";
 import { cn } from "@/lib/utils";
 
+import PublishSheet from "./checks/PublishSheet";
 import AiAssistantCard, { type AiPatch } from "./AiAssistantCard";
 import type { ModelChoice } from "@sahan-sac/ai-core/adapters";
 import BodyEditorCard from "./BodyEditorCard";
@@ -226,6 +227,7 @@ export default function BlogEditorForm({
   // Optimistic concurrency: re-armed with the fresh value updatePostAction
   // returns after each successful save, so a second save right after the
   // first is never falsely flagged as a conflict.
+  const [publishOpen, setPublishOpen] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(initial.updatedAt ?? "");
   const [savedAt, setSavedAt] = useState<Date | null>(initial.updatedAt ? new Date(initial.updatedAt) : null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -292,7 +294,7 @@ export default function BlogEditorForm({
       if (!dirty) return;
       const anchor = (event.target as HTMLElement | null)?.closest("a[href]");
       const href = anchor?.getAttribute("href");
-      if (!href || href.startsWith("#")) return;
+      if (!href || href.startsWith("#") || anchor?.getAttribute("target") === "_blank") return;
       if (!window.confirm("You have unsaved changes. Leave this page?")) event.preventDefault();
     };
     document.addEventListener("click", guard, true);
@@ -321,6 +323,8 @@ export default function BlogEditorForm({
   }, []);
 
   function handleResult(state: ActionState) {
+    // A refused publish shows its messages on the form, under the sheet.
+    setPublishOpen(false);
     if (!state.ok) return;
     if (state.updatedAt) setUpdatedAt(state.updatedAt);
     clearDraft(storageKey);
@@ -476,7 +480,20 @@ export default function BlogEditorForm({
           ) : (
             <>
               <PublishButton intent="draft" canPublish={canPublish} label="Save draft" pendingLabel="Saving…" />
-              <PublishButton intent="publish" canPublish={canPublish} label="Publish now" pendingLabel="Publishing…" />
+              {canPublish ? (
+                <>
+                  <button type="button" onClick={() => setPublishOpen(true)} className={buttonVariants.primary}>
+                    Publish now
+                  </button>
+                  <PublishSheet
+                    open={publishOpen}
+                    onClose={() => setPublishOpen(false)}
+                    target={{ fields: { title, excerpt, content, coverMediaId, coverAlt, seoTitle, seoDescription } }}
+                  >
+                    <PublishButton intent="publish" canPublish={canPublish} label="Publish" pendingLabel="Publishing…" />
+                  </PublishSheet>
+                </>
+              ) : null}
             </>
           )}
         </div>
