@@ -138,7 +138,7 @@ test("a hanging check is cut off at the cap, and the rest of the pass still runs
   const w = world({ checkProvider: () => new Promise(() => {}) });
   w.deps.schedule.capMs = 20;
   const summary = await runHealthPass(w.deps);
-  assert.deepEqual(summary.checks.late, ["provider:openai", "provider:groq"]);
+  assert.deepEqual(summary.checks?.late, ["provider:openai", "provider:groq"]);
   assert.equal(summary.limitAlerts, 1, "limits are still checked");
 });
 
@@ -207,4 +207,14 @@ test("limitAlertsFrom keys each limit by its period, so a new day or month is a 
   assert.equal(first[0].key, "limit:groq:m:monthly:tokens:2026-12-01");
   assert.equal(limitAlertsFrom(meters, new Date("2027-01-02T00:00:00Z"))[0].key, "limit:groq:m:monthly:tokens:2027-01-01");
   assert.equal(CHECK_EVERY_MS, 30 * 60_000);
+});
+
+test("scheduled checks that fail as a whole do not stop the purpose and limit alerts", async () => {
+  const w = world();
+  w.deps.schedule.claimClock = async () => {
+    throw new Error("database");
+  };
+  const summary = await runHealthPass(w.deps);
+  assert.equal(summary.checks, null);
+  assert.equal(summary.limitAlerts, 1);
 });

@@ -107,3 +107,21 @@ test("a late provider check and a late probe group give no outcome, are named, a
   assert.equal(w.incidents.states.get("groq"), undefined, "the late provider gives no outcome");
   assert.equal(w.health.rows.get("integration:Redis")?.consecutiveFailures, 1, "the on-time probe is written");
 });
+
+test("a provider with no free check is not reported as late", async () => {
+  const w = world([], ["nvidia"]);
+  w.deps.checkProvider = async (): Promise<Outcome | null> => null;
+  assert.deepEqual((await runScheduledChecks(w.deps)).late, []);
+  assert.equal(w.incidents.states.get("nvidia"), undefined);
+});
+
+test("one probe that cannot be recorded does not lose the others", async () => {
+  const w = world([{ name: "Broken", reachable: false }, { name: "Redis", reachable: false }]);
+  const step = w.health.repo.step;
+  w.health.repo.step = async (key, when, decide) => {
+    if (key === "integration:Broken") throw new Error("database");
+    return step(key, when, decide);
+  };
+  await runScheduledChecks(w.deps);
+  assert.equal(w.health.rows.get("integration:Redis")?.consecutiveFailures, 1);
+});

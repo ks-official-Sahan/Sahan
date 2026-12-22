@@ -32,7 +32,7 @@ export interface HealthDeps {
 }
 
 export interface HealthSummary {
-  checks: ScheduleResult;
+  checks: ScheduleResult | null;
   purposeAlerts: number;
   limitAlerts: number;
 }
@@ -50,7 +50,11 @@ export async function runMonitorsAndHealth<T>(monitors: () => Promise<T>, health
 }
 
 export async function runHealthPass(deps: HealthDeps): Promise<HealthSummary> {
-  const checks = await runScheduledChecks(deps.schedule);
+  // Failed checks (for example the clock's write) do not stop the purpose and limit alerts below.
+  const checks = await runScheduledChecks(deps.schedule).catch((error: unknown) => {
+    log.warn("scheduled checks failed", { error: error instanceof Error ? error.name : "unknown" });
+    return null;
+  });
   const at = deps.now();
 
   // A send that does not go out gives its state back (the same write, only if still unchanged), so the next pass decides again.
@@ -78,7 +82,7 @@ export async function runHealthPass(deps: HealthDeps): Promise<HealthSummary> {
     );
   }
 
-  for (const integration of checks.integrations) {
+  for (const integration of checks?.integrations ?? []) {
     const state = integration.transition === "opened" ? "down" : "recovered";
     await send(
       integrationAlert({ state, name: mediaMasked(integration.name), failures: integration.failures }),

@@ -90,9 +90,10 @@ export async function runScheduledChecks(deps: ScheduleDeps): Promise<ScheduleRe
   const late: string[] = [];
   const network = async <T>(name: string, work: Promise<T>): Promise<T | null> => {
     // A check that throws says nothing about its Provider or probe: no outcome, the same as a late one.
-    const value = await withinCap(work.catch(() => null), cap);
-    if (value === null) late.push(name);
-    return value;
+    // Wrapped, so a check with nothing to say (null) is not mistaken for a late one.
+    const done = await withinCap(work.then((value) => ({ value }), () => ({ value: null })), cap);
+    if (done === null) late.push(name);
+    return done?.value ?? null;
   };
 
   const providerIds = await deps.providerIds();
@@ -111,8 +112,13 @@ export async function runScheduledChecks(deps: ScheduleDeps): Promise<ScheduleRe
   const integrations: IntegrationTransition[] = [];
   for (const probe of groups.flatMap((rows) => rows ?? [])) {
     if (probe.reachable === null) continue;
-    const transition = await deps.transact((tx) => integrationStep(tx, probe.name, probe.reachable as boolean, at));
-    if (transition) integrations.push(transition);
+    try {
+      const transition = await deps.transact((tx) => integrationStep(tx, probe.name, probe.reachable as boolean, at));
+      if (transition) integrations.push(transition);
+    } catch (error) {
+      // The other probes' states and emails still go out. No name here: a media account's name stays out of the log.
+      log.warn("integration result not recorded", { error: error instanceof Error ? error.name : "unknown" });
+    }
   }
   if (late.length > 0) log.warn("scheduled checks late", { checks: late });
   return { ran: true, providersChecked: providerIds.length, late, integrations };
