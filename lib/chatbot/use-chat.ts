@@ -13,6 +13,9 @@ import { useCallback, useRef, useState } from "react";
 const GENERIC_ERROR = "Sorry, I encountered an error. Please try again.";
 const RATE_LIMITED = "Too many requests. Please wait a moment before trying again.";
 
+/** The assistant cannot answer now: show the contact options with the message (lib/chatbot/daily-limit.ts). */
+class ContactError extends Error {}
+
 async function postChat(sessionId: string, message: string): Promise<string> {
   const response = await fetch("/api/chat", {
     method: "POST",
@@ -22,10 +25,11 @@ async function postChat(sessionId: string, message: string): Promise<string> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ sessionId, message }),
   });
-  const body = (await response.json().catch(() => null)) as { response?: string; error?: string } | null;
+  const body = (await response.json().catch(() => null)) as { response?: string; error?: string; contact?: boolean } | null;
   if (response.ok && typeof body?.response === "string") return body.response;
   // 429 and 503 carry a message the visitor can act on; anything else stays generic.
   if (response.status === 429) throw new Error(body?.error || RATE_LIMITED);
+  if (response.status === 503 && body?.error && body.contact) throw new ContactError(body.error);
   if (response.status === 503 && body?.error) throw new Error(body.error);
   throw new Error(GENERIC_ERROR);
 }
@@ -36,14 +40,14 @@ export function useChat(sessionId: string) {
   const inFlight = useRef(false);
 
   const send = useCallback(
-    async (message: string): Promise<{ ok: true; reply: string } | { ok: false; error: string }> => {
+    async (message: string): Promise<{ ok: true; reply: string } | { ok: false; error: string; contact?: boolean }> => {
       if (inFlight.current) return { ok: false, error: "Please wait for the current reply." };
       inFlight.current = true;
       setIsPending(true);
       try {
         return { ok: true, reply: await postChat(sessionId, message) };
       } catch (error) {
-        return { ok: false, error: error instanceof Error && error.message ? error.message : GENERIC_ERROR };
+        return { ok: false, error: error instanceof Error && error.message ? error.message : GENERIC_ERROR, contact: error instanceof ContactError };
       } finally {
         inFlight.current = false;
         setIsPending(false);

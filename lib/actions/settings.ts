@@ -160,6 +160,7 @@ export async function updateChatbotConfigAction(_previous: ActionState, formData
     after: parsed.value,
   });
   revalidatePath(CHATBOT_SETTINGS_PATH);
+  revalidatePath("/admin/ai");
   return done("Chatbot configuration updated.");
 }
 

@@ -6,9 +6,12 @@ import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/icons/Icon";
 import { useChat } from "@/lib/chatbot/use-chat";
 
+import ChatContactOptions from "./ChatContactOptions";
 import ChatMarkdown from "./ChatMarkdown";
 
 interface ChatMessage {
+  /** Shows the contact options under the message. */
+  contact?: boolean;
   role: "user" | "assistant";
   content: string;
 }
@@ -106,7 +109,7 @@ export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: Ch
 
     const result = await send(userMessage.content);
     const content = result.ok ? result.reply : result.error;
-    setMessages((prev) => [...prev, { role: "assistant" as const, content }]);
+    setMessages((prev) => [...prev, { role: "assistant" as const, content, contact: !result.ok && result.contact }]);
   };
 
   // The wrapper ignores taps: it keeps the hidden panel's size and would
@@ -195,7 +198,10 @@ export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: Ch
                 }`}
               >
                 {msg.role === "assistant" ? (
-                  <ChatMarkdown text={msg.content} />
+                  <>
+                    <ChatMarkdown text={msg.content} />
+                    {msg.contact ? <ChatContactOptions withForm={messages.findIndex((m) => m.contact) === idx} /> : null}
+                  </>
                 ) : (
                   <p className="break-words leading-relaxed">{msg.content}</p>
                 )}

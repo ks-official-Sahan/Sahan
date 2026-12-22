@@ -167,7 +167,7 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   manageLeads: { group: "Leads", label: "Manage leads", description: "Change status, add notes and assign leads." },
   exportData: { group: "Leads", label: "Export data", description: "Download CSV exports of leads, audit log and sessions." },
   viewChatHistory: { group: "Chatbot", label: "View chat history", description: "Read chatbot conversations." },
-  manageChatbot: { group: "Chatbot", label: "Configure chatbot", description: "Set the chatbot tone and greeting." },
+  manageChatbot: { group: "Chatbot", label: "Configure chatbot", description: "Set the chatbot tone, greeting and daily limit." },
   manageChatbotTraining: { group: "Chatbot", label: "Train and switch chatbot", description: "Edit training entries and switch the bot on or off." },
   viewAi: { group: "AI", label: "View AI", description: "See the AI overview: which provider answers each purpose now and next." },
   manageAi: { group: "AI", label: "Manage AI", description: "Change chains, models, provider switches and limits, and restore earlier AI setups. Developers and super admins only." },

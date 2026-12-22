@@ -16,6 +16,8 @@ import { readCredentialedEnv } from "@/lib/ai/credentials/server";
 import { limitMeters, meterText } from "@/lib/ai/activity/analytics";
 import { limitUsage, loadAiRuntime, readSavedConfig } from "@/lib/ai/runtime";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
+import { log } from "@/lib/log";
+import { getSetting } from "@/lib/settings/service";
 import { stepUpPanelState } from "@/lib/auth/step-up";
 import StepUpPanel from "@/components/admin/ai/StepUpPanel";
 import { retiredSwitchVariables } from "@sahan-sac/ai-core/availability";
@@ -96,6 +98,14 @@ async function AiOverviewContent() {
   const nearLimits = saved.kind === "saved" ? limitMeters(saved.saved.config.limits, (await limitUsage(saved.saved.config)) ?? { kind: "unreadable" }).filter((m) => m.state === "near" || m.state === "reached") : [];
   // Open Provider incidents (#144): each names its Provider, with the time and the error class, and links to that Provider.
   const incidents = liveIncidents(await repos.aiIncidents.open(), credentialed.env, saved.kind === "saved" ? saved.saved.config : {});
+  // AI replies to visitors today against the site's daily limit (#169).
+  const [{ dailyReplyLimit }, repliesToday] = await Promise.all([
+    getSetting("chatbot.config"),
+    repos.chatDaily.today(new Date()).catch((error: unknown) => {
+      log.error("chat daily count could not be read", { error: error instanceof Error ? error.name : "unknown" });
+      return null;
+    }),
+  ]);
   const keyReason = credentialed.keyProblem === "missing" ? "AI_CREDENTIALS_KEY is not set" : credentialed.keyProblem === "short" ? "AI_CREDENTIALS_KEY is shorter than 32 characters" : null;
 
   return (
@@ -132,6 +142,24 @@ async function AiOverviewContent() {
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="ai-replies-title" className={`${cardClass} space-y-3`}>
+        <h2 id="ai-replies-title" className="text-base font-semibold">
+          Chatbot replies today
+        </h2>
+        {repliesToday === null ? (
+          <p role="alert" className="text-sm text-destructive">Today&apos;s count could not be read. Until it can be, visitors see the contact options.</p>
+        ) : (
+          <p className="text-sm">
+            <span className="font-semibold tabular-nums">
+              {repliesToday.toLocaleString("en")} of {dailyReplyLimit.toLocaleString("en")}
+            </span>
+            <span className="text-muted-foreground">
+              {repliesToday >= dailyReplyLimit ? " · Limit reached: visitors see the contact options until midnight UTC." : " · Starts again at midnight UTC."}
+            </span>
+          </p>
         )}
       </section>
 

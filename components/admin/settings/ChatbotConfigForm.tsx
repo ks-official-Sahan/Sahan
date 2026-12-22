@@ -32,7 +32,7 @@ function PageQuestions({ value }: { value: ChatbotConfig["pageQuestions"] }) {
   );
 }
 
-// How the chatbot sounds, what it suggests and where it shows (manageChatbot). The on/off switch is on the same page, in its own form.
+// How the chatbot sounds, what it suggests, where it shows and its daily limit (manageChatbot). The on/off switch is on the same page, in its own form.
 export default function ChatbotConfigForm({ value }: { value: ChatbotConfig }) {
   return (
     <ActionForm action={updateChatbotConfigAction} className="space-y-4">
@@ -95,6 +95,16 @@ export default function ChatbotConfigForm({ value }: { value: ChatbotConfig }) {
           ))}
         </div>
       </fieldset>
+
+      <Field
+        label="AI replies a day"
+        name="dailyReplyLimit"
+        type="number"
+        inputMode="numeric"
+        required
+        defaultValue={String(value.dailyReplyLimit)}
+        hint="For the whole site, counted from midnight UTC. After this many, visitors see the contact options. 0 means no AI replies."
+      />
 
       <p className="text-xs text-muted-foreground">
         Training data version: {value.trainingDataVersion} (managed on the chatbot training screen).

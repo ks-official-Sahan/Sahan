@@ -9,6 +9,7 @@ import type { ApiClientRepo } from "./api-clients";
 import type { AuditRepo } from "./audit";
 import type { AuthTokenRepo } from "./auth-tokens";
 import type { ChatRepo, ChatTrainingRepo } from "./chat";
+import type { ChatDailyRepo } from "./chat-daily";
 import type { ExperienceRepo, ProjectRepo, ServiceGroupRepo, ServiceRepo, SkillGroupRepo, SkillRepo } from "./collections";
 import type { ContentBlockRepo } from "./content";
 import type { EmailDeliveryRepo } from "./email-deliveries";
@@ -43,6 +44,7 @@ export interface Repos {
   audit: AuditRepo;
   authTokens: AuthTokenRepo;
   chat: ChatRepo;
+  chatDaily: ChatDailyRepo;
   chatTraining: ChatTrainingRepo;
   contentBlocks: ContentBlockRepo;
   dashboard: DashboardRepo;

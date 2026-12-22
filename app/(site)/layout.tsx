@@ -43,7 +43,8 @@ export default async function SiteLayout({
     <SiteShell origin={origin}>
       {children}
       <PageViewBeacon />
-      {/* The chatbot switch decides (chatWidgetAvailable); the stored enabled flag it replaces is not read here. */}
+      {/* The chatbot switch decides (chatWidgetAvailable); the stored enabled flag it replaces is not read here.
+          Only what the widget needs goes to the browser: never the personality text or the daily limit. */}
       {(await chatWidgetAvailable()) && (
         <ChatWidgetLoader
           greeting={chatbotConfig.greeting}
