@@ -96,6 +96,7 @@ export interface AdminPostListRow {
   title: string;
   topic: string;
   status: PostStatus;
+  fromQueue: boolean;
   publishAt: Date | null;
   publishedAt: Date | null;
   updatedAt: Date;

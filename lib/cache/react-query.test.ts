@@ -29,19 +29,20 @@ test("queries retry server and network failures, never 4xx; mutations never retr
 });
 
 test("admin post list params fall back to defaults instead of failing", () => {
-  assert.deepEqual(parseAdminPostListParams(params({})), { page: 1, q: "", status: "all" });
+  assert.deepEqual(parseAdminPostListParams(params({})), { page: 1, q: "", status: "all", from: "all" });
   assert.deepEqual(parseAdminPostListParams(params({ page: "-4", status: "BOGUS", q: "  hi  " })), {
     page: 1,
     q: "hi",
     status: "all",
+    from: "all",
   });
   assert.equal(parseAdminPostListParams(params({ page: "2.5" })).page, 1);
   assert.equal(parseAdminPostListParams(params({ q: "x".repeat(101) })).q, "");
 });
 
 test("the list URL leaves defaults out and round-trips through the parser", () => {
-  assert.equal(adminPostListSearch({ page: 1, q: "", status: "all" }), "");
-  const value = { page: 4, q: "rsc cache", status: "PUBLISHED" as const };
+  assert.equal(adminPostListSearch({ page: 1, q: "", status: "all", from: "all" }), "");
+  const value = { page: 4, q: "rsc cache", status: "PUBLISHED" as const, from: "queue" as const };
   assert.deepEqual(parseAdminPostListParams(new URLSearchParams(adminPostListSearch(value))), value);
 });
 

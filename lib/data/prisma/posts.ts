@@ -192,7 +192,7 @@ export function postRepo(client: DbClient): PostRepo {
         client.post.findMany({
           where,
           orderBy: { updatedAt: "desc" },
-          select: { id: true, slug: true, title: true, topic: true, status: true, publishAt: true, publishedAt: true, updatedAt: true },
+          select: { id: true, slug: true, title: true, topic: true, status: true, fromQueue: true, publishAt: true, publishedAt: true, updatedAt: true },
           skip,
           take,
         }),
