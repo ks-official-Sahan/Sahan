@@ -1,26 +1,19 @@
 import { randomUUID } from "node:crypto";
 
-import type { BlogAiDeps } from "@sahan-sac/blog-kit/deps";
 import { firstUnfinished, headingOf, sectionIn, sectionPrint, type PlacedSection } from "@sahan-sac/blog-kit/sections";
 import { generateSection, SUMMARY_MAX, TEXT_BEFORE_MAX } from "@sahan-sac/blog-kit/sections-ai";
 import type { SourcesPreview } from "@sahan-sac/blog-kit/sources";
 
-import type { SourceMention } from "@/lib/blog/sources/private";
+import type { SourceMention } from "@/lib/blog/sources/private-steps";
 import { extractText, sanitizeRich } from "@/lib/cms/rich-text";
 import type { SectionClaim, SectionText, WritingSessionRow } from "@/lib/data/writing";
 
+import type { RunStep } from "./core";
 import type { WritingActor } from "./store";
 
 // Writing one section of a session. The admin route and the Topic queue both
 // run writeSection(); they differ in the actor, the Purpose and the deps
 // (adminSectionDeps and queueSectionDeps in ./section-deps).
-
-export type StepResult<T> =
-  | { status: "ok"; value: T; mentions(text: string): SourceMention[] }
-  /** The writer has not confirmed this text, or it changed since: show it and ask. */
-  | { status: "sources"; preview: SourcesPreview }
-  /** `error` is safe to show and store. */
-  | { status: "refused"; error: string };
 
 /** Where a section's text goes in a post body: the arguments of placeSection(). */
 export interface Placement {
@@ -55,7 +48,7 @@ export interface SectionDeps {
   /** The session's post, or null when it has none (a Topic before its draft exists). */
   post(session: WritingSessionRow): Promise<{ content: string; draft: boolean } | null>;
   /** The one place where a step gets its sources text and its Providers. `run` uses only what it is given. */
-  step<T>(session: WritingSessionRow, actor: WritingActor, run: (given: { sourcesText: string; ai: BlogAiDeps }) => Promise<T>): Promise<StepResult<T>>;
+  step: RunStep;
   claim(claim: SectionClaim, now: Date, until: Date): Promise<WritingSessionRow | null>;
   release(claim: SectionClaim): Promise<unknown>;
   fail(claim: SectionClaim, error: string): Promise<unknown>;

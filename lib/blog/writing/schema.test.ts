@@ -22,7 +22,7 @@ test("a brief without Latin letters still gives a valid slug", () => {
 });
 
 test("an Outline save refuses a section without a heading", () => {
-  const settings = { brief: "b", tone: "Casual", length: "Medium" };
+  const settings = { brief: "b", tone: "Casual", length: "Medium", sources: [] };
   const save = (heading: string) => saveWritingSchema.safeParse({ sessionId: "s", version: 1, settings, sections: [{ heading, notes: "" }] }).success;
   assert.equal(save("Intro"), true);
   assert.equal(save("   "), false);

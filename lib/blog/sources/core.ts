@@ -44,6 +44,12 @@ export interface SourceItem {
 
 export type SourceEdit = NonNullable<SourcesConfirmation["edits"]>[number];
 
+/** Off unless asked for: a caller that sends text itself would skip the Provider rule and the audit row (./private-steps.ts). */
+export interface PrivateOptions {
+  includePrivate?: boolean;
+  edits?: readonly SourceEdit[];
+}
+
 export interface SourceDeps {
   /** What the picker may offer of a kind, read from live data. */
   list(kind: PostSourceKind): Promise<SourceOption[]>;
@@ -95,10 +101,10 @@ export async function listSources(
 }
 
 /** Reads every source again and builds the text. Needs no confirmation: the Topic queue, which has no writer to ask, uses this. */
-export async function previewSources(refs: readonly PostSourceRef[], actor: SourceActor, deps: SourceDeps, edits: readonly SourceEdit[] = []): Promise<SourcesPreview> {
+export async function previewSources(refs: readonly PostSourceRef[], actor: SourceActor, deps: SourceDeps, { includePrivate = false, edits = [] }: PrivateOptions = {}): Promise<SourcesPreview> {
   const chosen = [...new Map(refs.map((ref) => [sourceKey(ref), { kind: ref.kind, id: ref.id }])).values()].slice(0, MAX_SOURCES);
 
-  const allowed = await allowedKinds(chosen.map((ref) => ref.kind), actor, deps);
+  const allowed = await allowedKinds(chosen.map((ref) => ref.kind).filter((kind) => includePrivate || isPublicSourceKind(kind)), actor, deps);
   const editOf = new Map(edits.map((edit) => [sourceKey(edit), edit.text]));
 
   const idsByKind = new Map<PostSourceKind, string[]>();
@@ -136,8 +142,9 @@ export async function loadSourcesText(
   actor: SourceActor,
   confirmation: SourcesConfirmation | null | undefined,
   deps: SourceDeps,
+  options: Pick<PrivateOptions, "includePrivate"> = {},
 ): Promise<SourcesResult> {
-  const preview = await previewSources(refs, actor, deps, confirmation?.edits);
+  const preview = await previewSources(refs, actor, deps, { ...options, edits: confirmation?.edits });
   if (!confirmation) return { status: "unconfirmed", preview };
   return { status: confirmation.digest === preview.digest ? "ok" : "changed", preview };
 }

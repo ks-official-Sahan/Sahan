@@ -11,7 +11,7 @@ import { repos } from "@/lib/data";
 import { log } from "@/lib/log";
 import { checkOrigin } from "@/lib/security/check-origin";
 
-// POST /api/admin/ai/writing/outline. Body: { sessionId, version }. Asks a
+// POST /api/admin/ai/writing/outline. Body: planOutlineSchema. Asks a
 // model for the Outline of a saved writing session and replaces the present
 // one. Requires generateAI and editBlog; limited per user (ai:text:user).
 // 409 carries the newest Outline, with the plan when one was made.
@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
 
   const parsed = planOutlineSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return refuse(400, "Invalid request.");
-  const { sessionId, version } = parsed.data;
+  const { sessionId, version, confirmation } = parsed.data;
 
   try {
     const session = await repos.writing.find(sessionId);
@@ -43,14 +43,16 @@ export async function POST(request: NextRequest) {
     if (!post) return notFound();
     if (post.status !== "DRAFT") return refuse(409, "Only a draft can be written in steps.");
 
-    const result = await planOutline(sessionId, planDeps(user), { expectedVersion: version, signal: request.signal });
+    const result = await planOutline(sessionId, planDeps(user, confirmation), { expectedVersion: version, signal: request.signal });
     switch (result.status) {
       case "planned":
-        return NextResponse.json({ ok: true, writing: writingView(result.session) }, { headers: NO_STORE });
+        return NextResponse.json({ ok: true, writing: writingView(result.session, user), mentions: result.mentions.length }, { headers: NO_STORE });
       case "changed":
-        return refuse(409, "The Outline changed while the new one was being planned.", { latest: writingView(result.session), proposal: result.proposal });
+        return refuse(409, "The Outline changed while the new one was being planned.", { latest: writingView(result.session, user), proposal: result.proposal });
       case "stale":
-        return refuse(409, "Someone else changed this Outline after you opened it.", { latest: writingView(result.session) });
+        return refuse(409, "Someone else changed this Outline after you opened it.", { latest: writingView(result.session, user) });
+      case "sources":
+        return refuse(409, "The Post sources changed since you previewed them. Check the new preview, then plan again.", { sourcesPreview: result.preview });
       case "gone":
         return notFound();
       case "failed":

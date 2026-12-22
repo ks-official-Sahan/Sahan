@@ -58,8 +58,11 @@ function world({ stored = session(), whilePlanning }: { stored?: WritingSessionR
       current = { ...current, version: current.version + 1, sections: entries.map((entry, i) => ({ ...section(`n${i}`, entry.heading, i), notes: entry.notes })) };
       return current;
     },
-    ai: async () => ({ providers: [provider], record: (run) => void purposes.push(run.purpose) }),
-    sourcesText: async () => "Work: Ceylon Moss",
+    step: async (_session, run) => ({
+      status: "ok",
+      value: await run({ sourcesText: "Work: Ceylon Moss", ai: { providers: [provider], record: (report) => void purposes.push(report.purpose) } }),
+      mentions: () => [],
+    }),
   };
   return { deps, prompts, purposes, stored: () => current };
 }
@@ -100,9 +103,18 @@ test("a deleted session, before or during planning, reports gone", async () => {
   assert.equal((await planOutline("s1", world({ whilePlanning: () => null }).deps)).status, "gone");
 });
 
+test("sources that changed since the preview stop the plan and come back to be read", async () => {
+  const w = world();
+  const preview = { text: "New", digest: "d", items: [], dropped: [] };
+  const result = await planOutline("s1", { ...w.deps, step: async () => ({ status: "sources", preview }) });
+  assert.deepEqual(result, { status: "sources", preview });
+  assert.equal(w.prompts.length, 0);
+  assert.equal(w.stored()?.version, 3);
+});
+
 test("without a usable model nothing is asked or saved", async () => {
   const w = world();
-  const result = await planOutline("s1", { ...w.deps, ai: async () => null });
+  const result = await planOutline("s1", { ...w.deps, step: async () => ({ status: "refused", error: "No AI provider." }) });
   assert.equal(result.status, "failed");
   assert.equal(w.stored()?.version, 3);
 });

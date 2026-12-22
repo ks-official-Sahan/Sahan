@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 import ModelPicker from "./ModelPicker";
 import SidebarCard from "./SidebarCard";
-import { NO_SOURCES, previewPending, sourcesBody, withPreview } from "./sources/selection";
+import { confirmationOf, previewPending, refsOf, savedSelection, sourcesBody, withPreview } from "./sources/selection";
 import SourcePicker from "./sources/SourcePicker";
 import type { SectionWriterProps } from "./writing/SectionWriter";
 import WritingSteps from "./writing/WritingSteps";
@@ -141,8 +141,8 @@ export default function AiAssistantCard({
     onPlace: SectionWriterProps["onPlace"];
   };
 }) {
-  const [sources, setSources] = useState(NO_SOURCES);
   const saved = steps?.writing?.settings;
+  const [sources, setSources] = useState(() => savedSelection(saved?.sources ?? []));
   const [model, setModel] = useState<ChainItem | null>(saved?.model ?? null);
   const [answered, setAnswered] = useState<string | null>(null);
   const [tone, setTone] = useState<Tone>(saved?.tone ?? "Professional");
@@ -169,6 +169,31 @@ export default function AiAssistantCard({
   const [providerStatus, setProviderStatus] = useState<string | null>(null);
 
   const controllerRef = useRef<AbortController | null>(null);
+
+  // Sources saved with the post come without their text, and the writer has to
+  // see it before it is sent. `restoring` changes when another version is loaded.
+  const [restoring, setRestoring] = useState(() => saved?.sources ?? []);
+  useEffect(() => {
+    if (!restoring.length) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch("/api/admin/ai/sources/preview", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ sources: restoring }),
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("no preview");
+        const preview = (await response.json()) as SourcesPreview;
+        // The writer may have chosen others meanwhile; the picker previews those itself.
+        setSources((current) => (JSON.stringify(refsOf(current)) === JSON.stringify(restoring) && !current.preview ? withPreview(current, preview) : current));
+      } catch {
+        if (!controller.signal.aborted) setError("The preview of this post's saved sources could not be loaded. Reload the page, or choose the sources again.");
+      }
+    })();
+    return () => controller.abort();
+  }, [restoring]);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const generateRef = useRef<HTMLButtonElement>(null);
   const ranRef = useRef(false);
@@ -423,7 +448,7 @@ export default function AiAssistantCard({
         </div>
       </details>
 
-      <SourcePicker value={sources} onChange={setSources} disabled={busy} />
+      <SourcePicker value={sources} onChange={setSources} disabled={busy} includePrivate={inSteps} />
 
       <div className="mt-3 grid grid-cols-1 gap-3 s640:grid-cols-2 [@media(min-width:1280px)]:grid-cols-4">
         {modelChoices.length ? <ModelPicker choices={modelChoices} value={model} onChange={setModel} disabled={busy} /> : null}
@@ -482,7 +507,12 @@ export default function AiAssistantCard({
         <WritingSteps
           postId={steps.postId}
           initial={steps.writing}
-          settings={{ brief: prompt, instructions, reference: resources, tone, length, model }}
+          settings={{ brief: prompt, instructions, reference: resources, tone, length, model, sources: refsOf(sources) }}
+          sources={{
+            confirmation: confirmationOf(sources),
+            pending: previewPending(sources),
+            onPreview: (preview) => setSources((current) => withPreview(current, preview)),
+          }}
           active={inSteps}
           onSettings={(next) => {
             setPrompt(next.brief);
@@ -491,6 +521,8 @@ export default function AiAssistantCard({
             setTone(next.tone);
             setLength(next.length);
             setModel(next.model);
+            setSources(savedSelection(next.sources));
+            setRestoring(next.sources);
           }}
           onDraftSaved={steps.onDraftSaved}
           onDirtyChange={steps.onDirtyChange}
