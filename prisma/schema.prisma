@@ -819,21 +819,40 @@ model ChatSession {
   messages ChatMessage[]
 
   @@index([createdAt])
+  // Deletion 180 days after the last message (each message touches updatedAt).
+  @@index([updatedAt])
   @@index([inquiryId])
   @@map("chat_sessions")
 }
 
 model ChatMessage {
-  id        String      @id @default(cuid())
-  sessionId String
-  session   ChatSession @relation(fields: [sessionId], references: [sessionId], onDelete: Cascade)
-  role      String
-  content   String      @db.Text
-  tokens    Int?
-  latencyMs Int?
-  createdAt DateTime    @default(now())
+  id         String      @id @default(cuid())
+  sessionId  String
+  session    ChatSession @relation(fields: [sessionId], references: [sessionId], onDelete: Cascade)
+  role       String
+  content    String      @db.Text
+  tokens     Int?
+  latencyMs  Int?
+  // The rest is set on assistant replies only (release 3).
+  provider   String?
+  model      String?
+  // [{ title, url }] copied from the Knowledge, never from the AI's text.
+  sources    Json?
+  // false when nothing in the Knowledge matched the question.
+  answered   Boolean?
+  // "voyage" or "text", and why Voyage was skipped.
+  search     String?
+  searchNote String?
+  // 1 helpful, -1 not helpful. Only the visitor of this conversation sets it.
+  rating     Int?
+  ratedAt    DateTime?
+  // Set when the weekly job has used this reply's question.
+  reviewedAt DateTime?
+  createdAt  DateTime    @default(now())
 
   @@index([sessionId, createdAt])
+  @@index([role, answered, createdAt])
+  @@index([role, rating, createdAt])
   @@map("chat_messages")
 }
 
@@ -850,6 +869,100 @@ model ChatTrainingEntry {
 
   @@index([isActive, priority])
   @@map("chat_training_entries")
+}
+
+// The only thing the chatbot may read besides its settings: small public text
+// parts, built from approved fields. refId has no foreign key on purpose: a key
+// to another table would stop older backups of that table from being restored.
+model KnowledgePart {
+  id             String   @id @default(cuid())
+  kind           String
+  refId          String
+  part           Int      @default(0)
+  title          String   @db.Text
+  // Empty when blockedReason is set: a part that failed the filter is not kept.
+  text           String   @db.Text
+  url            String?  @db.Text
+  // Sent with every question: owner, services, contact options.
+  core           Boolean  @default(false)
+  hash           String
+  blockedReason  String?
+  // Voyage vector of the text whose hash is embeddedHash; empty until prepared.
+  embedding      Float[]  @default([]) @db.Real
+  embeddingModel String?
+  embeddedHash   String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // The migration also adds a GIN text search index on title and text, which Prisma cannot describe.
+  @@unique([kind, refId, part])
+  @@index([core])
+  @@map("knowledge_parts")
+}
+
+// A person's decision about one original: included true adds an item that is
+// off by default, false removes one that is on. No row means the kind's default.
+model TrainingSource {
+  id          String   @id @default(cuid())
+  kind        String
+  refId       String
+  included    Boolean
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([kind, refId])
+  @@map("training_sources")
+}
+
+model DraftAnswer {
+  id              String    @id @default(cuid())
+  question        String    @db.Text
+  answer          String    @default("") @db.Text
+  // "person", "lead" or "questions".
+  origin          String
+  // waiting, approved or dismissed.
+  state           String    @default("waiting")
+  // The lead it was started from. The Knowledge never links to it.
+  inquiryId       String?
+  // Identifies a group of similar questions, so a repeated run adds no copy.
+  groupKey        String?   @unique
+  askCount        Int       @default(0)
+  // askCount when it was dismissed; the group returns only well above it.
+  dismissedCount  Int?
+  trainingEntryId String?
+  createdById     String?
+  decidedById     String?
+  decidedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([state, createdAt])
+  @@index([inquiryId])
+  @@map("draft_answers")
+}
+
+model ChatTestQuestion {
+  id          String    @id @default(cuid())
+  question    String    @db.Text
+  position    Int       @default(0)
+  // { answer, sources, model, ms } of the last run.
+  lastResult  Json?
+  lastRunAt   DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([position])
+  @@map("chat_test_questions")
+}
+
+// AI replies to visitors per UTC day, raised in one atomic step before the AI is asked.
+model ChatDailyCount {
+  day     DateTime @id @db.Date
+  replies Int      @default(0)
+
+  @@map("chat_daily_counts")
 }
 
 // ─── Trash ────────────────────────────────────────────────────────────────────
