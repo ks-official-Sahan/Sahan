@@ -20,7 +20,7 @@ async function unlockIfNeeded(page: Page, secret: string) {
 // Adds built-in models to a list until it has at least `count` rows. The e2e server has no provider keys.
 async function fillList(page: Page, list: Locator, name: string, count: number) {
   const rows = list.locator("[data-row]");
-  const picker = page.getByLabel(`Model to add to ${name}`, { exact: true });
+  const picker = page.getByRole("combobox", { name: `Model to add to ${name}`, exact: true });
   while ((await rows.count()) < count) {
     const before = await rows.count();
     await picker.selectOption({ index: 1 });
