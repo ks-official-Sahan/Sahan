@@ -28,7 +28,7 @@ export default function StatTile({ href, label, value, icon, caption, trend, del
     <Link
       href={href}
       prefetch={false}
-      className="group relative flex h-full flex-col justify-between gap-6 rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-[var(--admin-lift)] transition-[border-color,background-color,transform] duration-200 ease-[var(--ease-out)] hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.985]"
+      className="group relative flex h-full flex-col justify-between gap-6 rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-[var(--admin-lift)] transition-[border-color,background-color,transform] duration-200 ease-out-strong hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.985]"
     >
       <div className="flex items-start justify-between gap-3">
         <span className="text-sm font-semibold text-muted-foreground">{label}</span>

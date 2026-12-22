@@ -145,6 +145,41 @@
   body {
     @apply bg-background text-foreground;
   }
+
+  /* Touch: no gray flash on tap, no double-tap wait, no text selection on a held control. */
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  a,
+  button,
+  summary,
+  label,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+  button,
+  summary,
+  [role="button"] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  /* Replaces the tap flash where a control has no press style of its own. */
+  @media (hover: none) {
+    :where(a, button, summary, [role="button"]):where(:active:not(.press, .btn, .surface, :disabled)) {
+      opacity: 0.6;
+    }
+  }
+}
+
+/* iOS zooms the page into any field under 16px and stays zoomed. !important: the
+   small sizes are utilities and Mantine rules on each field. .text-lg is already larger. */
+@media (pointer: coarse) {
+  input:not(.text-lg),
+  textarea,
+  select,
+  .ProseMirror {
+    font-size: 16px !important;
+  }
 }
 
 @layer utilities {
@@ -373,8 +408,7 @@ body:has(dialog[open]) {
 }
 .site-header {
   animation: site-header-in 400ms var(--ease-out) backwards;
-  padding-top: 30px;
-  padding-bottom: 10px;
+  padding: 30px env(safe-area-inset-right) 10px env(safe-area-inset-left);
 }
 .site-header {
   transition:
@@ -676,8 +710,10 @@ body:has(dialog[open]) {
     text-decoration-thickness: 1px;
     text-underline-offset: 3px;
   }
-  .post-content a:hover {
-    text-decoration-thickness: 2px;
+  @media (hover: hover) and (pointer: fine) {
+    .post-content a:hover {
+      text-decoration-thickness: 2px;
+    }
   }
   .post-content :where(strong, b) {
     font-weight: 650;
@@ -846,8 +882,10 @@ body:has(dialog[open]) {
     font-size: 0.85em;
     opacity: 0.75;
   }
-  .post-content summary:hover {
-    opacity: 1;
+  @media (hover: hover) and (pointer: fine) {
+    .post-content summary:hover {
+      opacity: 1;
+    }
   }
   .post-content details[open] > .post-table {
     margin-top: 0.6em;
@@ -985,7 +1023,6 @@ select:not([multiple]):not([size]) {
 @layer components {
   .btn {
     @apply inline-flex min-h-12 select-none items-center justify-center gap-2.5 whitespace-nowrap rounded-full px-6 text-[17px] font-semibold leading-none outline-offset-4;
-    -webkit-tap-highlight-color: transparent;
     transition:
       transform 320ms var(--ease-spring),
       box-shadow 200ms var(--ease-out),
@@ -1166,6 +1203,9 @@ select:not([multiple]):not([size]) {
   transition-delay: calc(80ms + var(--i, 0) * 35ms);
 }
 .site-page {
+  /* viewport-fit=cover paints under the notch; on its side, content stays clear of it. */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   transform-origin: 100% var(--nav-origin-y, 50vh);
   transition:
     transform 480ms var(--ease-drawer),
@@ -1650,10 +1690,10 @@ html:has([data-hero-portrait]) .nav-avatar:not([data-docked]) {
       0 0 0 1px rgb(255 255 255 / 0.2),
       0 0 36px -12px rgb(255 255 255 / 0.12);
   }
-  /* After :hover: on a pointer, a press always happens while hovering. */
-  a.surface:active {
-    transform: scale(0.98);
-  }
+}
+/* After :hover: on a pointer, a press always happens while hovering. */
+a.surface:active {
+  transform: scale(0.98);
 }
 @media (prefers-reduced-motion: reduce) {
   .surface,

@@ -27,7 +27,7 @@ import {
   unlockFormPath,
   type UnlockFailure,
 } from "@/lib/admin/unlock-form";
-import { TURNSTILE_FIELD, TURNSTILE_UNLOCK_ACTION, turnstileHostnames, turnstileOutage, verifyTurnstile } from "@/lib/security/turnstile";
+import { TURNSTILE_FIELD, TURNSTILE_UNLOCK_ACTION, turnstileHostnames, turnstileOutage, turnstileSecretFor, verifyTurnstile } from "@/lib/security/turnstile";
 import {
   bypassKeysFromEnv,
   BYPASS_COOKIE,
@@ -174,7 +174,7 @@ async function unlockForm(request: NextRequest, path: string): Promise<NextRespo
   if (!loginUnlockEnabled() || !keys) return locked(request);
   // On whenever the site has a Turnstile secret (read here from process.env:
   // lib/env.ts is server-only and cannot load in the proxy).
-  const turnstileSecret = process.env.TURNSTILE_SECRET?.trim();
+  const turnstileSecret = turnstileSecretFor(process.env.TURNSTILE_SECRET?.trim());
   const turnstile = Boolean(turnstileSecret);
   const failedCookie = { httpOnly: true, sameSite: "strict", secure: PRODUCTION, path } as const;
   if (request.method === "GET" || request.method === "HEAD") {

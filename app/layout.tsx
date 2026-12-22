@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "@/style/globals.css";
 
 import { inter } from "@/lib/fonts";
@@ -56,6 +56,14 @@ export async function generateMetadata(): Promise<Metadata> {
   },
   };
 }
+
+// cover: paint under the notch, CSS pads content with env(safe-area-inset-*).
+// resizes-content: Android's keyboard shrinks the page, so pinned bars and the chat stay above it.
+// theme-color is not here: it follows the site's own theme switch (components/theme/ThemeProvider.tsx).
+export const viewport: Viewport = {
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+};
 
 export default function RootLayout({
   children,

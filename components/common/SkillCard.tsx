@@ -82,7 +82,7 @@ const Card = ({
         <div className="text-center group-hover/canvas-card:-translate-y-1 group-hover/canvas-card:opacity-100 transition duration-200 w-full  mx-auto flex items-center justify-center">
           {icon}
         </div>
-        <h2 className="dark:text-white text-[18px] text-center group-hover/canvas-card:pt-1 group-hover/canvas-card:h-auto h-0 opacity-0 group-hover/canvas-card:opacity-100 relative z-10 text-black   font-medium group-hover/canvas-card:text-white group-hover/canvas-card:translate-y-1 transition duration-200">
+        <h2 className="dark:text-white text-[18px] text-center group-hover/canvas-card:pt-1 group-hover/canvas-card:h-auto h-0 opacity-0 group-hover/canvas-card:opacity-100 relative z-10 text-black   font-medium group-hover/canvas-card:text-white group-hover/canvas-card:translate-y-1 [@media(hover:none)]:h-auto [@media(hover:none)]:pt-1 [@media(hover:none)]:opacity-100 transition duration-200">
           {title}
         </h2>
       </div>

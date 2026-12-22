@@ -54,7 +54,7 @@ export default function MobileNav({ sections, footer }: { sections: NavSectionVi
           const box = event.currentTarget.getBoundingClientRect();
           if (event.target === event.currentTarget && (event.clientX > box.right || event.clientX < box.left)) event.currentTarget.close();
         }}
-        className="admin-drawer m-0 h-dvh max-h-none w-72 max-w-[85vw] rounded-r-2xl border-r border-border bg-card p-0 text-foreground"
+        className="admin-drawer m-0 h-dvh max-h-none w-72 max-w-[85vw] rounded-r-2xl border-r border-border bg-card p-0 pl-[env(safe-area-inset-left)] text-foreground"
       >
         <div className="flex h-full flex-col">
           <div className="flex h-14 shrink-0 items-center justify-between border-b border-border pl-4 pr-2">
@@ -77,7 +77,7 @@ export default function MobileNav({ sections, footer }: { sections: NavSectionVi
               <Icon name="x" className="size-5" />
             </button>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
             <Nav sections={sections} onNavigate={close} />
           </div>
           {footer ? (

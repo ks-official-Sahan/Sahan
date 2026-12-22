@@ -25,6 +25,18 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 - `/privacy` needs owner-approved wording before the improvement loop or AI-written lead drafts are switched on.
 - Private repositories, source code, leads, admin notes and unpublished work can be chosen as blog sources by a developer only, and must never leak. Release 2's design covers how.
 
+## Mobile feel (2026-12-22)
+
+- `hoverOnlyWhenSupported` is on in `tailwind.config.ts`: every `hover:` class needs a real pointer. Anything shown only on hover needs its own touch rule (see `SkillCard.tsx`).
+- The viewport is `viewport-fit=cover`, `interactive-widget=resizes-content` (`app/layout.tsx`). New elements pinned to the bottom or side pad with `env(safe-area-inset-*)`.
+- `theme-color` follows the theme on screen: `barColors` on `ThemeProvider`. Change it with the page background. The manifest colours match the light theme.
+- Form fields are at least 16 px on touch screens (`style/globals.css`), so iOS does not zoom.
+- Top safe-area insets are not handled: they are 0 unless the iOS status bar style becomes `black-translucent`.
+- Turnstile is quiet everywhere (`interaction-only`): it takes no room unless Cloudflare needs a tap, and an early submit waits for the token (at most 10 s when there is nothing to tap). Under 300 px of width it uses the compact size. `next dev` uses Cloudflare's always-pass test keys (`DEV_TEST_KEYS` in `lib/security/turnstile.ts`); set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` to try the real check locally.
+- Chrome's device toolbar clips every cross-origin iframe when the emulated pixel ratio differs from the screen's. A clipped Turnstile there is not a page bug: check on a phone.
+- `.admin-root` safe-area padding is in `:where()`, so a frame's own `px-*` wins. Use `ease-out-strong`, not `ease-[var(--ease-out)]` (ambiguous, dropped by Tailwind).
+- Not checked on a real phone.
+
 ## SEO and identity (2026-12-21)
 
 - Canonical host is `sahansachintha.vercel.app` until July 2027 (switched from sahansac.vercel.app on 2026-12-21, to match the client developer pages and npm homepages); the Person `@id` stays on sahansachintha.com.
@@ -60,6 +72,7 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 - Owner-reported test results (not re-run in this session): consent and chatbot-admin e2e 22 passed; a11y subset 66 passed.
 - Other working-tree changes: `AGENTS.md` shows modified (cause not recorded here; check `git diff AGENTS.md` before commit).
 - 2026-12-20: `Project.livePreview` (default true) added by migration `20261220120000_project_live_preview`, applied to the database in `DATABASE_URL`. Off hides the live preview on the public work page (`previewLink`) and in monitoring (list card and Product page). Switch: work edit page, `livePreviewProjectAction`. The switch and the admin brand mark were not rendered in a browser (behind the unlock key). Pushed to `master` without a PR or e2e run, on the owner's word.
+- 2026-12-22: `20261222120000_ai_setup` (`user_sessions.stepUpAt` and the `ai_*` tables) applied to the database in `DATABASE_URL`, with the owner's approval. Until then sign-in failed on the missing column. If the Prisma CLI reports `P1001` while the app connects, the 5 s connect limit was too short: add `connect_timeout=60` to the direct URL for that command.
 - Last merged PRs: #124 (monitoring), #125 (workflows fix), #126 (feedback, backups, API clients), #128 (legal and consent).
 - Known open items: see `docs/ai/ROADMAP.md`. Open CodeRabbit items for `app/api/consent/route.ts` are still in code as of this check: no route-local origin check (relies on `proxy.ts`), no request allowance or 429 path.
 
