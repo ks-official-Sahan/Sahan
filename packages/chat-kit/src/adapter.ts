@@ -1,5 +1,5 @@
 import type { ChatSessionSummary } from "./session-summaries";
-import type { ChatTurn } from "./types";
+import type { ChatSource, ChatTurn } from "./types";
 
 // The storage contract behind the chatbot. The package never touches a
 // database: the host app implements ChatStore once (Prisma, Drizzle, a KV
@@ -19,6 +19,12 @@ export interface ChatMessageInput {
   content: string;
   tokens?: number;
   latencyMs?: number;
+  // Assistant replies only: what they were based on (see ./retrieve).
+  sources?: readonly ChatSource[];
+  answered?: boolean | null;
+  /** Which search chose the Knowledge parts, and why a better one was skipped. */
+  search?: string;
+  searchNote?: string | null;
 }
 
 export interface ChatStore {

@@ -13,6 +13,7 @@ export default defineConfig({
     "src/visitor-cookie.ts",
     "src/knowledge.ts",
     "src/parts.ts",
+    "src/retrieve.ts",
     "src/lead.ts",
     "src/handler.ts",
     "src/stream.ts",

@@ -29,6 +29,10 @@ export async function addMessage(input: AddMessageInput): Promise<ChatMessageRow
     content: input.content,
     tokens: input.tokens || null,
     latencyMs: input.latencyMs || null,
+    sources: input.sources,
+    answered: input.answered,
+    search: input.search,
+    searchNote: input.searchNote,
   });
 }
 
