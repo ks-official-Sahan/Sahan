@@ -21,6 +21,7 @@ It is headless and framework-agnostic: no Prisma, no Next.js APIs, no React, and
 | --- | --- |
 | `@sahan-sac/blog-kit/deps` | `realBlogDeps(env, site?)` (blog provider chain + shared health + site profile), `BlogAiDeps`, `AiHelperFailure` |
 | `@sahan-sac/blog-kit/generate` | `generateBlogPost`, `generateSeoSuggestion`, `blogGenerationSchema`, `BLOG_RESPONSE_SCHEMA`, `TEXT_BUDGET_MS`, JSON repair helpers |
+| `@sahan-sac/blog-kit/sources` | Post sources: `POST_SOURCE_KINDS`, one approved-field text function per kind, `buildSourcesText`, `sourcesDigest` |
 | `@sahan-sac/blog-kit/helpers` | `draftPost`, `suggestCover`, `generateFullPost` |
 | `@sahan-sac/blog-kit/prompts` | Full-post, repair and SEO prompt builders (caller input fenced as data) |
 | `@sahan-sac/blog-kit/helper-prompts` | Draft, cover and full-post helper prompts |
