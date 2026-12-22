@@ -14,9 +14,9 @@ test("record runs the row insert and the daily upserts on the one client it was 
   } as unknown as DbClient;
   const row = {
     requestId: "r", purpose: "chat", providerId: "anthropic", model: null, effort: null, result: "ok" as const,
-    errorClass: null, ms: 1, inputTokens: 1, outputTokens: 1, estimated: false,
+    errorClass: null, ms: 1, inputTokens: 1, outputTokens: 1, estimated: false, costMicros: null,
   };
-  const total = { day: "2026-12-22", providerId: "anthropic", model: "", purpose: "chat", requests: 1, failures: 0, inputTokens: 1, outputTokens: 1, ms: 1, unpriced: 1 };
+  const total = { day: "2026-12-22", providerId: "anthropic", model: "", purpose: "chat", requests: 1, failures: 0, inputTokens: 1, outputTokens: 1, costMicros: 0, ms: 1, unpriced: 1 };
   await aiActivityRepo(client).record([row], [total]);
   assert.deepEqual(calls, ["createMany", "executeRaw"]);
 });

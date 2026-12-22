@@ -238,7 +238,7 @@ export function imageConfigFromEnv(env: AiEnv, saved?: AiConfig, usage?: UsageIn
   // Paid use is per provider once saved (policy.ts); Gemini and Vertex images cost money.
   const paid = (id: string) => paidFor(saved, id, paidAllowed(env));
   const underLimit = (id: "nvidia" | "gemini" | "vertex") =>
-    !saved || !usage || limitStop({ providerId: id, model: models[id], paid: id !== "nvidia", config: saved, usage, paidAllowed: paidAllowed(env) }) === null;
+    !saved || !usage || limitStop({ providerId: id, model: models[id], paid: id !== "nvidia", config: saved, usage }) === null;
   const config: ImageConfig = {};
   if (env.NVIDIA_API_KEY && on("nvidia") && underLimit("nvidia")) config.nvidia = { apiKey: env.NVIDIA_API_KEY, model: models.nvidia };
   if (paid("gemini") && env.GEMINI_API_KEY && on("gemini") && underLimit("gemini")) config.gemini = { apiKey: env.GEMINI_API_KEY, model: models.gemini };
