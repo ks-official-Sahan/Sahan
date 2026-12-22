@@ -6,6 +6,7 @@ import { MAX_INSTRUCTIONS_LENGTH, MAX_RESOURCES_LENGTH } from "@sahan-sac/blog-k
 import { slugify } from "@sahan-sac/blog-kit/slug";
 
 import { postInputSchema } from "@/lib/blog/schema";
+import { sourcesConfirmationSchema } from "@/lib/blog/sources/schema";
 
 const idSchema = z.string().min(1).max(60);
 
@@ -33,7 +34,7 @@ export const saveWritingSchema = z.object({
   sections: outlineEntriesSchema,
 });
 
-export const planOutlineSchema = z.object({ sessionId: idSchema, version: z.number().int().positive() });
+export const planOutlineSchema = z.object({ sessionId: idSchema, version: z.number().int().positive(), sources: sourcesConfirmationSchema.nullish() });
 
 const TITLE_FROM_BRIEF_MAX = 80;
 

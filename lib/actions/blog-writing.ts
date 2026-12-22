@@ -102,12 +102,12 @@ export async function startWritingAction(input: unknown, form: FormData | null):
       return created;
     });
     if (draft) revalidatePath("/admin/blog");
-    return { ok: true, postId: session.postId!, writing: writingView(session) };
+    return { ok: true, postId: session.postId!, writing: writingView(session, auth.user) };
   } catch (error) {
     if (error instanceof UniqueViolation) {
       const latest = postId ? await repos.writing.findByPost(postId) : null;
       return latest
-        ? refuse("Someone else already started an Outline for this post.", writingView(latest))
+        ? refuse("Someone else already started an Outline for this post.", writingView(latest, auth.user))
         : refuse("Another post took this slug at the same moment. Try again.");
     }
     return failed("start writing in steps", error);
@@ -128,14 +128,14 @@ export async function saveWritingAction(input: unknown): Promise<WritingResult> 
   try {
     const before = await repos.writing.find(sessionId);
     if (!before?.postId) return refuse("This Outline no longer exists.");
-    if (before.version !== version) return changed(writingView(before));
+    if (before.version !== version) return changed(writingView(before, auth.user));
     const post = await repos.posts.find(before.postId);
     if (post?.status !== "DRAFT") return refuse(NOT_A_DRAFT);
 
     const saved = await saveOutlineAs(auth.user, before, { settings, sections }, "post.outline.saved");
-    if (saved) return { ok: true, postId: before.postId, writing: writingView(saved) };
+    if (saved) return { ok: true, postId: before.postId, writing: writingView(saved, auth.user) };
     const latest = await repos.writing.find(sessionId);
-    return latest ? changed(writingView(latest)) : refuse("This Outline no longer exists.");
+    return latest ? changed(writingView(latest, auth.user)) : refuse("This Outline no longer exists.");
   } catch (error) {
     return failed("save Outline", error);
   }

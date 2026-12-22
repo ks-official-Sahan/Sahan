@@ -183,19 +183,20 @@ export default function WritingSteps({
         signal,
       });
       const body = (await response.json().catch(() => null)) as
-        | { ok: true; writing: WritingView }
-        | { ok: false; error?: string; latest?: WritingView; proposal?: OutlineEntry[] }
+        | { ok: true; writing: WritingView; mentions: unknown[] }
+        | { ok: false; error?: string; latest?: WritingView; proposal?: OutlineEntry[]; mentions?: unknown[] }
         | null;
+      const named = body?.mentions?.length ? " It names a private Post source: check it before you publish." : "";
       if (body?.ok) {
         adopt(body.writing);
-        setNotice(`Outline ready: ${body.writing.sections.length} sections.`);
+        setNotice(`Outline ready: ${body.writing.sections.length} sections.${named}`);
         return null;
       }
       const message = body?.error ?? "The Outline could not be planned. Try again.";
       if (!body?.latest) return message;
       setConflict(
         body.proposal
-          ? { message, mine: body.proposal, mineLabel: "Use the new Outline", latest: body.latest, latestLabel: "Keep the changed Outline" }
+          ? { message: message + named, mine: body.proposal, mineLabel: "Use the new Outline", latest: body.latest, latestLabel: "Keep the changed Outline" }
           : { message, mine: entriesOf(rows), mineLabel: "Keep my version", latest: body.latest, latestLabel: "Load their version" }
       );
       return null;
