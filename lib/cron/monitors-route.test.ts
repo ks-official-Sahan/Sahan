@@ -1,10 +1,12 @@
 import { test, describe } from "node:test";
 import { strict as assert } from "node:assert";
 
-import { GET, POST } from "../../app/api/cron/monitors/route";
+// The route loads the auth kit, which refuses to load without a secret. CI sets none.
+process.env.AUTH_SECRET ??= "test-only-secret-test-only-secret-1234";
 
 describe("cron monitors route", () => {
   test("answers 401 without the cron secret, for GET and POST", async () => {
+    const { GET, POST } = await import("../../app/api/cron/monitors/route");
     const previous = process.env.CRON_SECRET;
     process.env.CRON_SECRET = "test-secret-value-that-is-long-enough";
     try {
