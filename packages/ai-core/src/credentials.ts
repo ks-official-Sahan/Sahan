@@ -78,7 +78,7 @@ interface CheckEndpoint {
 
 const bearer = (key: string) => ({ authorization: `Bearer ${key}` });
 
-/** Documented, free listing endpoints only. A provider not listed here is "not checked"; no endpoint is invented. */
+/** Free endpoints that reject a wrong key. NVIDIA is left out: its list is public. A provider not listed here is "not checked"; no endpoint is invented. */
 const CHECK_ENDPOINTS: Readonly<Record<string, CheckEndpoint>> = {
   anthropic: { url: "https://api.anthropic.com/v1/models", headers: (key) => ({ "x-api-key": key, "anthropic-version": "2023-06-01" }) },
   openai: { url: "https://api.openai.com/v1/models", headers: bearer },
@@ -87,7 +87,6 @@ const CHECK_ENDPOINTS: Readonly<Record<string, CheckEndpoint>> = {
   mistral: { url: "https://api.mistral.ai/v1/models", headers: bearer },
   xai: { url: "https://api.x.ai/v1/models", headers: bearer },
   deepseek: { url: "https://api.deepseek.com/v1/models", headers: bearer },
-  nvidia: { url: "https://integrate.api.nvidia.com/v1/models", headers: bearer },
   openrouter: { url: "https://openrouter.ai/api/v1/auth/key", headers: bearer },
   "openrouter-2": { url: "https://openrouter.ai/api/v1/auth/key", headers: bearer },
 };
