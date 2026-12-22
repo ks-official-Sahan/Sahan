@@ -3,7 +3,8 @@ import { describe, test } from "node:test";
 
 import type { AiUsageDayRow } from "@/lib/data/ai-activity";
 
-import { analyticsDays, averageOf, dailyTotals, limitMeters, loadActivityAnalytics, summarize, meterText, formatMicros } from "./analytics";
+import { analyticsDays, averageOf, dailyTotals, limitMeters, loadActivityAnalytics, summarize, meterText } from "./analytics";
+import { formatMicros } from "./model";
 
 const row = (over: Partial<AiUsageDayRow>): AiUsageDayRow => ({
   day: "2026-12-22", providerId: "anthropic", model: "claude-opus-5-6", purpose: "chat", requests: 0, failures: 0, inputTokens: 0, outputTokens: 0, costMicros: 0, unpriced: 0, ms: 0, ...over,

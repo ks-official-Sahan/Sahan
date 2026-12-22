@@ -13,8 +13,8 @@ export function isRevealShowing(until: number, now: number): boolean {
 
 export function keyProblemText(problem: CredentialKeyProblem): string {
   return problem === "missing"
-    ? "Saving is off: AI_CREDENTIALS_KEY is not set. Environment keys still work."
-    : "Saving is off: AI_CREDENTIALS_KEY is shorter than 32 characters. Environment keys still work.";
+    ? "Saving is off: AI_CREDENTIALS_KEY is not set. Credentials from the environment still work."
+    : "Saving is off: AI_CREDENTIALS_KEY is shorter than 32 characters. Credentials from the environment still work.";
 }
 
 export function credentialErrorText(error: string, reason?: string): string {

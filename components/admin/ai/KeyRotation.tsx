@@ -81,7 +81,7 @@ export default function KeyRotation(props: KeyRotationProps) {
       ) : null}
       {unopenable.length > 0 ? (
         <p role="alert" className="text-destructive">
-          Cannot be opened with either key: {unopenable.join(", ")}. Their environment keys are used if set; otherwise enter them again.
+          Cannot be opened with either key: {unopenable.join(", ")}. Their environment credentials are used if set; otherwise enter them again.
         </p>
       ) : null}
       {canReencrypt && previousSet && !previousProblem && !readFailed && needsPrevious > 0 ? (

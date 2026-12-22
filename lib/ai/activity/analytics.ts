@@ -3,7 +3,7 @@ import { nearLimit, usedSoFar, type LimitsConfig, type Metric, type Period, type
 import type { AiUsageDayRow } from "@/lib/data/ai-activity";
 import { usageForLimits } from "@/lib/ai/limits-usage";
 
-import type { AnalyticsView } from "./model";
+import { formatMicros, type AnalyticsView } from "./model";
 
 // The Activity analytics, pure: no database and no Next.js. Every figure comes
 // from the daily totals (ai_usage_daily), never from the request log. Days and
@@ -155,10 +155,6 @@ export function meterText(meter: LimitMeter): string {
 }
 
 /** Whole micro-dollars as a dollar amount. Callers say "estimated" next to it. */
-export function formatMicros(micros: number): string {
-  return `$${(micros / 1_000_000).toFixed(4)}`;
-}
-
 export interface AnalyticsInput {
   /** The saved configuration: its limits, or unreadable (no limits shown). */
   config: { kind: "saved"; limits: LimitsConfig | undefined } | { kind: "unreadable" };

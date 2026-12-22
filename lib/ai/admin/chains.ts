@@ -57,7 +57,7 @@ function checkList(raw: unknown, stored: ChainItem[] | undefined, facts: ChainFa
 }
 
 /** Checks every changed list of the draft against the facts (the same rules for the Main list and the custom ones). */
-export function validateChains(input: unknown, facts: ChainFacts, saved?: ChainsConfig): { ok: true; chains: ChainsConfig } | { ok: false; error: ChainCheckError | "invalid" } {
+function validateChains(input: unknown, facts: ChainFacts, saved?: ChainsConfig): { ok: true; chains: ChainsConfig } | { ok: false; error: ChainCheckError | "invalid" } {
   const parsed = draftSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const chains: ChainsConfig = {};

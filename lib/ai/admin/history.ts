@@ -3,6 +3,7 @@ import { aiConfigSchema, offUntilAllowed, providerOn, type AiConfig } from "@sah
 
 import { paidStarting } from "./chains";
 import { exceedsProvider } from "./limits";
+import type { SwitchActor } from "./providers";
 
 // History, compare and restore (ticket #145). Pure: no database, no Next.js. Restoring a version
 // rewrites the configuration only as far as the actor may save it. The split is computed here from
@@ -149,7 +150,7 @@ function formatMetric(metric: string, value: unknown): string {
 }
 
 /** The chain list in words; with facts, each entry that will be skipped says why (a plain sentence, not a path). */
-export function chainText(items: readonly { provider: string; model: string; effort?: string }[] | null | undefined, facts?: DiffFacts): string {
+function chainText(items: readonly { provider: string; model: string; effort?: string }[] | null | undefined, facts?: DiffFacts): string {
   if (!items) return "Default chain";
   return items
     .map((item) => {
@@ -251,16 +252,8 @@ export type RestoreTarget = { kind: "version"; version: number } | { kind: "defa
 /** What the person must type, the same text on the page and on the server. */
 export const restoreTypedText = (target: RestoreTarget): string => (target.kind === "defaults" ? "restore defaults" : `restore version ${target.version}`);
 
-export interface RestoreActor {
-  id: string;
-  email: string;
-  /** Goes on the audit row, so audit() does not look it up on a second connection inside the transaction. */
-  role: string;
-  sid: string;
-}
-
 export interface RestoreInput {
-  actor: RestoreActor;
+  actor: SwitchActor;
   target: RestoreTarget;
   /** The version the page was showing (0 when nothing is saved). */
   expectedVersion: number;
@@ -276,7 +269,7 @@ export interface RestoreRow {
   config: AiConfig;
   reason: "restore" | "defaults";
   summary: string;
-  actor: RestoreActor;
+  actor: SwitchActor;
   event: { action: string; actor: { id: string; email: string; role: string }; entityType: string; entityId: string; meta: { version: number; paths: string[]; from?: number } };
 }
 

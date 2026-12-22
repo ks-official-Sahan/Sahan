@@ -290,7 +290,6 @@ export const AI_INCIDENT_KEEP_DAYS = 90;
 /** Limit-alert claims are kept this long (ticket #144). */
 export const LIMIT_ALERT_KEEP_DAYS = 62;
 
-/** Deletes AI request rows older than AI_REQUEST_KEEP_DAYS in batches, and daily totals older than AI_USAGE_KEEP_DAYS. */
 /** Saved AI configuration versions kept, newest first. */
 export const AI_CONFIG_KEEP_VERSIONS = 100;
 
@@ -302,6 +301,10 @@ export async function aiConfigPruneJob(client: Pick<Repos, "aiConfig"> = repos):
   }
 }
 
+/**
+ * Deletes AI request rows older than AI_REQUEST_KEEP_DAYS (in batches), daily totals older than AI_USAGE_KEEP_DAYS,
+ * finished strict-limit windows, closed incidents older than AI_INCIDENT_KEEP_DAYS, and limit-alert claims older than LIMIT_ALERT_KEEP_DAYS.
+ */
 export async function aiActivityPruneJob(
   client: Pick<Repos, "aiActivity" | "aiStrict" | "aiIncidents" | "healthState"> = repos,
   now = Date.now()

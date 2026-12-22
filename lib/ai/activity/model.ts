@@ -14,6 +14,11 @@ export type AiPurpose = (typeof AI_PURPOSES)[number];
 export const AI_RESULTS = ["ok", "failed", "cancelled"] as const;
 export type AiLogResult = (typeof AI_RESULTS)[number];
 
+/** Micro-dollars as dollars with four decimals (no currency conversion; the caller says "estimated"). */
+export function formatMicros(micros: number): string {
+  return `$${(micros / 1_000_000).toFixed(4)}`;
+}
+
 export const ACTIVITY_PAGE_SIZE = 50;
 export const ANALYTICS_PERIODS = [7, 30, 90] as const;
 export type AnalyticsPeriod = (typeof ANALYTICS_PERIODS)[number];

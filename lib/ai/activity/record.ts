@@ -35,7 +35,7 @@ export interface RecordDeps {
 }
 
 /** The price in force now: the saved configuration with the environment's paid setting (ai-core priceOf). */
-export function pricesFrom(config: AiConfig, paid: boolean): PriceFor {
+function pricesFrom(config: AiConfig, paid: boolean): PriceFor {
   return (providerId, model) => (model === null ? null : priceOf(config, providerId, paid)(model));
 }
 

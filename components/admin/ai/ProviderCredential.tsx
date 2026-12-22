@@ -81,7 +81,7 @@ export default function ProviderCredential(props: CredentialPanelProps) {
 
   async function save(acceptFailedCheck: boolean) {
     const filled = Object.fromEntries(Object.entries(values).filter(([, value]) => value.trim() !== ""));
-    if (!acceptFailedCheck && !window.confirm(`Save the ${label} credential? It replaces the environment's key for this provider from the next request.`)) return;
+    if (!acceptFailedCheck && !window.confirm(`Save the ${label} credential? It replaces the environment's credential for this provider from the next request.`)) return;
     setBusy(true);
     setNotice(null);
     try {
@@ -109,7 +109,7 @@ export default function ProviderCredential(props: CredentialPanelProps) {
     try {
       const result = (await step.run(() => removeAiCredentialAction({ providerId, typedName }))) as Result;
       if (result.ok) {
-        toast.info(result.takesOver === "environment" ? `${label}: the saved credential is removed. The environment's key is used now.` : `${label}: the saved credential is removed. The provider is not configured and stops.`);
+        toast.info(result.takesOver === "environment" ? `${label}: the saved credential is removed. The environment's credential is used now.` : `${label}: the saved credential is removed. The provider is not configured and stops.`);
         router.refresh();
       } else if (result.error !== "step_up_cancelled") {
         setNotice(credentialErrorText(result.error ?? "unexpected", result.reason));
@@ -231,8 +231,8 @@ export default function ProviderCredential(props: CredentialPanelProps) {
             actionLabel="Remove saved credential"
             explanation={
               environmentConfigured
-                ? "Removes only the saved credential. The environment's key takes over."
-                : "Removes only the saved credential. With no environment key, this provider stops."
+                ? "Removes only the saved credential. The environment's credential takes over."
+                : "Removes only the saved credential. With no environment credential, this provider stops."
             }
             pending={busy}
             onConfirm={(typed) => void remove(typed)}

@@ -18,7 +18,7 @@ import type { ReencryptDeps } from "../admin/reencrypt";
 // from server.ts, which the AI runtime imports, so the runtime never pulls in auth.
 // The key is read from the environment here and passed down; nothing below reads env.
 
-export const SEARCH_LABELS: Readonly<Record<string, string>> = { voyage: "Voyage" };
+const SEARCH_LABELS: Readonly<Record<string, string>> = { voyage: "Voyage" };
 
 export function providerLabel(providerId: string): string | null {
   return BUILTIN_ADAPTERS.find((adapter) => adapter.id === providerId)?.label ?? SEARCH_LABELS[providerId] ?? null;
