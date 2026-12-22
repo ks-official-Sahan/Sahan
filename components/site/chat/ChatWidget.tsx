@@ -116,7 +116,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
   // The wrapper ignores taps: it keeps the hidden panel's size and would
   // otherwise block the page under it. Panel and launcher opt back in.
   return (
-    <div className="pointer-events-none fixed bottom-5 right-4 z-50 flex flex-col items-end lg:bottom-24 lg:right-10">
+    <div className="pointer-events-none fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-50 flex flex-col items-end lg:bottom-24 lg:right-10">
       {/* Panel: scales in from the trigger, never from scale(0) (see
           style/globals.css's .press/.lift for the same easing convention).
           Kept mounted so the exit transition can play instead of unmounting
@@ -131,7 +131,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
         aria-label="Chat"
         inert={!isOpen}
         style={{ transitionTimingFunction: "var(--ease-out)" }}
-        className={`mb-3 flex h-[28rem] w-[min(22rem,calc(100vw-2.5rem))] origin-bottom-right flex-col overflow-hidden rounded-[20px] border border-bBORDERFADE bg-bCARD shadow-2xl shadow-black/20 transition-[opacity,transform] duration-200 ${
+        className={`mb-3 flex h-[min(28rem,calc(100dvh-11rem))] w-[min(22rem,calc(100vw-2.5rem))] origin-bottom-right flex-col overflow-hidden rounded-[20px] border border-bBORDERFADE bg-bCARD shadow-2xl shadow-black/20 transition-[opacity,transform] duration-200 ${
           isOpen ? "pointer-events-auto scale-100 opacity-100" : "pointer-events-none scale-95 opacity-0"
         }`}
       >
@@ -157,7 +157,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
         {/* Messages: role="log" + aria-live="polite" announces each new
             message (and the typing indicator below) to screen readers as it
             arrives, without re-reading the whole history every time. */}
-        <div role="log" aria-live="polite" aria-label="Conversation" className="flex-1 space-y-1 overflow-y-auto p-4">
+        <div role="log" aria-live="polite" aria-label="Conversation" className="flex-1 space-y-1 overflow-y-auto overscroll-contain p-4">
           {messages.length === 0 && !isLoading && (
             <div className="flex h-full flex-col items-center justify-center gap-1.5 text-center opacity-70">
               <p className="text-sm font-semibold">{config.greeting}</p>
@@ -223,6 +223,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
                 }
               }}
               placeholder="Type a message..."
+              enterKeyHint="send"
               disabled={isLoading}
               aria-label="Message"
               className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm outline-none placeholder:opacity-50 disabled:opacity-50"

@@ -14,13 +14,20 @@ export const TURNSTILE_RESET_ACTION = "admin-reset";
 export const TURNSTILE_UNLOCK_ACTION = "admin-unlock";
 export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 /**
- * Public sitekey of the site's widget (safe to ship; the secret stays
- * server-side). NEXT_PUBLIC_TURNSTILE_SITE_KEY replaces it, so a test or
- * preview deploy can use Cloudflare's dummy keys (1x00000000000000000000AA
- * always passes, 2x00000000000000000000AB always blocks) with the matching
- * dummy TURNSTILE_SECRET.
+ * `next dev` uses Cloudflare's published always-pass pair: the live key
+ * challenges localhost and phone emulation on every load. Never in a build:
+ * NODE_ENV is "production" there. Setting NEXT_PUBLIC_TURNSTILE_SITE_KEY turns
+ * this off, to try the real check locally.
  */
-export const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "0x4AAAAAAGtb_ah8rV9vxqc2";
+const DEV_TEST_KEYS = process.env.NODE_ENV === "development" && !process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+const TEST_SECRET = "1x0000000000000000000000000000000AA";
+/** Public sitekey of the site's widget (safe to ship; the secret stays server-side). */
+export const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || (DEV_TEST_KEYS ? "1x00000000000000000000AA" : "0x4AAAAAAGtb_ah8rV9vxqc2");
+/** The secret that matches TURNSTILE_SITE_KEY. Unset stays unset: the check is off. */
+export const turnstileSecretFor = (configured: string | undefined, testKeys = DEV_TEST_KEYS): string | undefined => (configured && testKeys ? TEST_SECRET : configured);
+
+/** The narrowest box the "flexible" widget fits. In less it overflows, so use "compact" (150 x 140 px). */
+export const TURNSTILE_FLEXIBLE_MIN_PX = 300;
 /** Field name of the hidden input the widget adds to its form. */
 export const TURNSTILE_FIELD = "cf-turnstile-response";
 export const TURNSTILE_TOKEN_MAX = 2048;
@@ -33,6 +40,8 @@ export interface TurnstileCheck {
   remoteip?: string;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
+  /** Accept the test pair's answer, which names no action and the host example.com. */
+  testKeys?: boolean;
 }
 
 export type TurnstileResult = { ok: true } | { ok: false; reason: string };
@@ -49,6 +58,7 @@ export async function verifyTurnstile({
   remoteip,
   fetchImpl = fetch,
   timeoutMs = 5_000,
+  testKeys = DEV_TEST_KEYS,
 }: TurnstileCheck): Promise<TurnstileResult> {
   if (typeof token !== "string" || token === "" || token.length > TURNSTILE_TOKEN_MAX) {
     return { ok: false, reason: "bad-token" };
@@ -83,6 +93,7 @@ export async function verifyTurnstile({
       const codes = Array.isArray(data["error-codes"]) ? data["error-codes"].join(",") : "";
       return { ok: false, reason: `failed${codes ? `:${codes}` : ""}` };
     }
+    if (testKeys && secret === TEST_SECRET) return { ok: true };
     if (data.action !== action) return { ok: false, reason: "action-mismatch" };
     if (typeof data.hostname !== "string" || !hostnames.includes(data.hostname.toLowerCase())) {
       return { ok: false, reason: "hostname-mismatch" };

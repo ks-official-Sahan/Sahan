@@ -44,6 +44,11 @@ test("turnstile adds the widget and opens the policy to Cloudflare only", () => 
   const on = unlockFormHtml({ action: "/k/3f9a7c2e", failed: "check", turnstile: true });
   assert.match(on, /class="cf-turnstile" data-sitekey="[^"]+" data-action="admin-unlock"/);
   assert.match(on, /<script src="https:\/\/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js" async defer><\/script>/);
+  // The flexible widget needs 300px; a phone's card is narrower, so the page script picks compact.
+  assert.match(on, /clientWidth<300\)w\.dataset\.size="compact"/);
+  // Shown only when Cloudflare needs a tap, so no empty gap sits above the button.
+  assert.match(on, /data-appearance="interaction-only"/);
+  for (const name of ["tsShow", "tsDone", "tsWait"]) assert.ok(on.includes(`window.${name}=`) && on.includes(`="${name}"`));
   // A failed person check must not read as a wrong secret.
   assert.doesNotMatch(on, /Check the secret/);
   const csp = unlockFormHeaders(true)["Content-Security-Policy"];

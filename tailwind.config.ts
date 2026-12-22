@@ -9,6 +9,8 @@ import { default as flattenColorPalette } from "tailwindcss/lib/util/flattenColo
 
 const config = {
   darkMode: ["class"],
+  // hover: only where a pointer can hover, so a tap never leaves a hover style stuck.
+  future: { hoverOnlyWhenSupported: true },
   content: [
     "./pages/**/*.{ts,tsx}",
     "./components/**/*.{ts,tsx}",
@@ -63,6 +65,8 @@ const config = {
       },
     },
     extend: {
+      // Named, because ease-[var(--ease-out)] also matches tailwindcss-animate's ease-* and is dropped as ambiguous.
+      transitionTimingFunction: { "out-strong": "var(--ease-out)" },
       screens: {
         portrait: { raw: "(orientation: portrait)" },
         landscape: { raw: "(orientation: landscape)" },
