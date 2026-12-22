@@ -573,7 +573,7 @@ export default function BlogEditorForm({
               />
             ) : null}
 
-            <BodyEditorCard content={content} onChange={setContent} />
+            <BodyEditorCard content={content} onChange={setContent} canUseAi={canUseAi} />
 
             {canUseAi ? (
               <SuggestionsCard

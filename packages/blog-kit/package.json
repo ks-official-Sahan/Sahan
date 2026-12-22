@@ -31,6 +31,7 @@
     "./images": "./src/images.ts",
     "./suggestions": "./src/suggestions.ts",
     "./suggestion-html": "./src/suggestion-html.ts",
+    "./tools": "./src/tools.ts",
     "./slug": "./src/slug.ts",
     "./markdown": "./src/markdown.ts",
     "./chart": "./src/chart.ts",
@@ -111,6 +112,10 @@
       "./suggestion-html": {
         "types": "./dist/suggestion-html.d.ts",
         "import": "./dist/suggestion-html.js"
+      },
+      "./tools": {
+        "types": "./dist/tools.d.ts",
+        "import": "./dist/tools.js"
       },
       "./slug": {
         "types": "./dist/slug.d.ts",

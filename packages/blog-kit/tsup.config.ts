@@ -14,6 +14,7 @@ export default defineConfig({
     "src/images.ts",
     "src/suggestions.ts",
     "src/suggestion-html.ts",
+    "src/tools.ts",
     "src/slug.ts",
     "src/markdown.ts",
     "src/chart.ts",
