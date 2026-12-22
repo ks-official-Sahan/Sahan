@@ -11,7 +11,8 @@ import { getAiHealth } from "@/lib/admin/integrations";
 import { overviewChains, SKIP_REASON_TEXT, type ChainStep, type OverviewChain, type PurposeChain } from "@/lib/ai/chain-overview";
 import { providerLabel } from "@/lib/ai/credentials/deps";
 import { readCredentialedEnv } from "@/lib/ai/credentials/server";
-import { loadAiRuntime } from "@/lib/ai/runtime";
+import { limitMeters, meterText } from "@/lib/ai/activity/analytics";
+import { limitUsage, loadAiRuntime, readSavedConfig } from "@/lib/ai/runtime";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { stepUpPanelState } from "@/lib/auth/step-up";
 import StepUpPanel from "@/components/admin/ai/StepUpPanel";
@@ -88,6 +89,9 @@ async function AiOverviewContent() {
   const waiting = [...new Set(chains.flatMap((chain) => chain.entries.filter((entry) => entry.warning).map((entry) => entry.group)))].map(
     (id) => ({ id, label: BUILTIN_ADAPTERS.find((adapter) => adapter.id === id)?.label ?? id }),
   );
+  // Limits at 80% or more, from the saved limits and this month's usage (one read, shared with the runtime's per-render cache).
+  const saved = await readSavedConfig();
+  const nearLimits = saved.kind === "saved" ? limitMeters(saved.saved.config.limits, (await limitUsage(saved.saved.config)) ?? { kind: "unreadable" }).filter((m) => m.state === "near" || m.state === "reached") : [];
   const keyReason = credentialed.keyProblem === "missing" ? "AI_CREDENTIALS_KEY is not set" : credentialed.keyProblem === "short" ? "AI_CREDENTIALS_KEY is shorter than 32 characters" : null;
 
   return (
@@ -104,6 +108,27 @@ async function AiOverviewContent() {
           <p role="alert" className="text-sm text-destructive">
             {unreadable.join(", ")}: the saved credential cannot be opened{keyReason ? ` because ${keyReason}` : " with the current key"}. The environment&apos;s key is used if there is one. Review them on Providers.
           </p>
+        </section>
+      ) : null}
+
+      {nearLimits.length > 0 ? (
+        <section aria-labelledby="ai-limits-title" className={`${cardClass} space-y-3`}>
+          <h2 id="ai-limits-title" className="text-base font-semibold">
+            Limits at 80% or more
+          </h2>
+          <ul className="space-y-2 text-sm">
+            {nearLimits.map((meter) => (
+              <li key={`${meter.providerId}-${meter.model ?? ""}-${meter.period}-${meter.metric}`}>
+                <Link href={`/admin/ai/providers/${meter.providerId}`} className="font-semibold underline underline-offset-4">
+                  {meter.providerId}
+                  {meter.model ? ` / ${meter.model}` : ""}
+                </Link>{" "}
+                <span className="text-muted-foreground">
+                  {meter.period === "daily" ? "Today" : "This month"}: {meterText(meter)}
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
       ) : null}
 

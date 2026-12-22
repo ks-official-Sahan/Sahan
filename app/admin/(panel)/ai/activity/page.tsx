@@ -6,12 +6,15 @@ import EmptyState from "@/components/admin/ui/EmptyState";
 import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { badgeClass, badgeDangerClass, badgeSuccessClass, badgeWarningClass, buttonVariants, fieldClass, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { loadActivityAnalytics } from "@/lib/ai/activity/analytics";
 import { activityCursor, activityHref, ACTIVITY_PAGE_SIZE, AI_PURPOSES, AI_RESULTS, costLabel, parseActivityQuery } from "@/lib/ai/activity/model";
+import { readSavedConfig } from "@/lib/ai/runtime";
 import { requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import { formatDateTime } from "@/lib/admin/format";
 import type { AiRequestView } from "@/lib/data/ai-activity";
 
+import ActivityAnalytics from "./analytics";
 import ActivitySkeleton from "./skeleton";
 
 export const metadata: Metadata = {
@@ -44,8 +47,13 @@ function Tokens({ row }: { row: AiRequestView }) {
 
 async function AiActivityContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requirePermission("viewAi");
-  const { filter, before } = parseActivityQuery(await searchParams);
-  const rows = await repos.aiActivity.list({ ...filter, before }, ACTIVITY_PAGE_SIZE + 1);
+  const { filter, before, period, view } = parseActivityQuery(await searchParams);
+  const saved = await readSavedConfig();
+  const config = saved.kind === "unreadable" ? { kind: "unreadable" as const } : { kind: "saved" as const, limits: saved.kind === "saved" ? saved.saved.config.limits : undefined };
+  const [analytics, rows] = await Promise.all([
+    loadActivityAnalytics(config, period, { read: (from, to) => repos.aiActivity.usageBetween(from, to), now: new Date() }),
+    repos.aiActivity.list({ ...filter, before }, ACTIVITY_PAGE_SIZE + 1),
+  ]);
   const hasMore = rows.length > ACTIVITY_PAGE_SIZE;
   const page = rows.slice(0, ACTIVITY_PAGE_SIZE);
   const last = page[page.length - 1];
@@ -56,8 +64,19 @@ async function AiActivityContent({ searchParams }: { searchParams: Promise<Recor
     <div className="space-y-8">
       <PageHeader
         title="AI activity"
-        description="Every AI attempt, newest first. Days are UTC. Tokens for a cancelled attempt are estimates, and costs stay unknown until prices are set. Errors show as classes, never a provider's message."
+        description="Usage, limits and every AI attempt, newest first. Days are UTC. Costs are estimates, and stay unknown when a price was unknown. Errors show as classes, never a provider's message."
       />
+
+      <ActivityAnalytics
+        rows={analytics.rows}
+        days={analytics.days}
+        meters={analytics.meters}
+        period={period}
+        view={view}
+        configUnreadable={config.kind === "unreadable"}
+      />
+
+      <h2 className="text-lg font-semibold">Request log</h2>
 
       <form method="get" className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-4">
         <div className="min-w-40 flex-1">

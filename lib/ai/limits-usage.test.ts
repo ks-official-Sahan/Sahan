@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { usageForLimits } from "./limits-usage";
 
 const NOW = new Date("2026-12-22T10:00:00Z");
-const row = { day: "2026-12-22", providerId: "gemini", model: "g", requests: 1, inputTokens: 2, outputTokens: 3 };
+const row = { day: "2026-12-22", providerId: "gemini", model: "g", requests: 1, inputTokens: 2, outputTokens: 3, costMicros: 0, unpriced: 0 };
 const limited = { limits: { providers: { gemini: { daily: { requests: 5 } } } } };
 
 test("no limit set: nothing is read at all", async () => {
