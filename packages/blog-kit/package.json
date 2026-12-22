@@ -37,6 +37,7 @@
     "./ai-image-tokens": "./src/ai-image-tokens.ts",
     "./draft": "./src/draft.ts",
     "./concurrency": "./src/concurrency.ts",
+    "./checks": "./src/checks.ts",
     "./package.json": "./package.json"
   },
   "types": "./src/index.ts",
@@ -132,6 +133,10 @@
       "./concurrency": {
         "types": "./dist/concurrency.d.ts",
         "import": "./dist/concurrency.js"
+      },
+      "./checks": {
+        "types": "./dist/checks.d.ts",
+        "import": "./dist/checks.js"
       },
       "./package.json": "./package.json"
     }
