@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { isSafeModelId } from "./catalog";
 import type { ChainCandidate, ChainEntry } from "./config";
-import type { Effort } from "./models";
+import type { Effort, TextPurpose } from "./models";
 import type { Verdict } from "./policy";
 
 // The saved Main chain (ticket #140, spec 4.1): an ordered list of provider, model and
@@ -115,4 +115,25 @@ export const chainKey = (entry: { group: string; model: string | null }): string
 export function startingPaid(running: ReadonlyArray<{ group: string; model: string | null }>, after: readonly ChainEntry[]): string[] {
   const now = new Set(running.map(chainKey));
   return [...new Set(after.filter((entry) => entry.paid && !now.has(chainKey(entry))).map((entry) => entry.name))].sort();
+}
+
+// Which chain a purpose uses (spec 4.1, ticket #141). Pure: the resolver, the save preview and
+// Overview all call it. `follow` is the purpose's choice; its `custom` list survives a switch back.
+export const purposeChainSchema = z.object({ follow: z.enum(["main", "default", "custom"]), custom: mainChainSchema.optional() });
+export type PurposeChain = z.infer<typeof purposeChainSchema>;
+export type ChainPurposes = Partial<Record<"blog" | "chat", PurposeChain>>;
+
+/** A purpose's chain: its custom list when it follows custom, else the saved Main when it follows Main (default: Main), else Default (items null). */
+export function chainFor(chains: { main?: readonly ChainItem[]; purposes?: ChainPurposes } | undefined, purpose: TextPurpose): { source: "custom" | "main" | "default"; items: ChainItem[] | null } {
+  const choice = chains?.purposes?.[purpose as "blog" | "chat"];
+  const follow = choice?.follow ?? "main";
+  if (follow === "custom" && choice?.custom) return { source: "custom", items: [...choice.custom] };
+  if (follow !== "default" && chains?.main) return { source: "main", items: [...chains.main] };
+  return { source: "default", items: null };
+}
+
+/** Two purpose choices are the same when they pick the same chain and keep the same custom list. */
+export function samePurposeChain(a: PurposeChain | undefined, b: PurposeChain | undefined): boolean {
+  if (!a || !b) return a === b;
+  return a.follow === b.follow && sameChain(a.custom ?? null, b.custom ?? null);
 }
