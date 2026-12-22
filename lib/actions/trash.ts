@@ -10,6 +10,8 @@ import { hasPermission, type AuthUser } from "@/lib/auth/dal";
 import { syncPostMediaUsage } from "@/lib/blog/media-ids";
 import { invalidate } from "@/lib/cache/invalidate";
 import { forCollection, forFeedback, forPost } from "@/lib/cache/plan";
+import { syncKnowledge } from "@/lib/chatbot/knowledge/sync";
+import type { KnowledgeKind } from "@/lib/data/knowledge";
 import { repos, withTx } from "@/lib/data";
 import type { Repos } from "@/lib/data/repos";
 import { UniqueViolation } from "@/lib/data/errors";
@@ -37,6 +39,9 @@ const ADMIN_PATH: Record<TrashEntity, string> = {
   Skill: "/admin/works/skills",
   Feedback: "/admin/feedback",
 };
+
+/** What a restored item is in the chatbot's Knowledge. */
+const KNOWLEDGE_KIND: Partial<Record<TrashItem["entityType"], KnowledgeKind>> = { Post: "post", Project: "work", Experience: "experience", Service: "service", Skill: "skill", Feedback: "feedback" };
 
 async function invalidatePublic(item: TrashItem): Promise<void> {
   switch (item.entityType) {
@@ -102,6 +107,8 @@ export async function restoreTrashAction(_previous: ActionState, formData: FormD
       if ((await tx.trash.remove([item.id])) === 0) return false;
       await tx.trash.restore(item.entityType, item.data);
       await resyncUsage(tx, item);
+      const kind = KNOWLEDGE_KIND[item.entityType];
+      if (kind) await syncKnowledge(tx, kind, [item.entityId]);
       await audit(
         {
           action: "trash.restored",

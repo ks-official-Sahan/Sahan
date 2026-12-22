@@ -7,7 +7,9 @@ import { done, fail, type ActionState } from "@/lib/actions/state";
 import { audit } from "@/lib/admin/audit";
 import { DEFAULT_API_CLIENT_CONFIG, orderFeatured, parseApiClientConfig, type ApiClientConfig } from "@/lib/api-clients/config";
 import { invalidate } from "@/lib/cache/invalidate";
+import { forTraining } from "@/lib/cache/plan";
 import { TAGS } from "@/lib/cache/tags";
+import { loadExternal, syncKnowledge } from "@/lib/chatbot/knowledge/sync";
 import { withTx } from "@/lib/data";
 import { newApiCredentials, ROTATION_OVERLAP_MS } from "@/lib/github-feed/signing";
 import { log } from "@/lib/log";
@@ -195,6 +197,17 @@ function readPackageForm(formData: FormData, current: PackageChoice): PackageCho
   return parsed.success ? parsed.data : "Could not save the package settings.";
 }
 
+/** A repository or Package that is no longer shown leaves the chatbot's Knowledge now. When GitHub or npm is down, the daily check does it. */
+async function syncShown(kind: "repository" | "package"): Promise<void> {
+  try {
+    const external = await loadExternal(kind);
+    await withTx((tx) => syncKnowledge(tx, kind, undefined, external));
+    await invalidate(forTraining());
+  } catch (error) {
+    log.warn("knowledge sync after a settings change failed", { kind, error: error instanceof Error ? error.name : "unknown" });
+  }
+}
+
 /** The site's repo choices: what /about shows, and the feed of every client without its own. */
 export async function updateGitHubFeedAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
   const auth = await authorizeAction("manageApiClients");
@@ -205,6 +218,7 @@ export async function updateGitHubFeedAction(_previous: ActionState, formData: F
   if (typeof next === "string") return fail(next);
 
   await updateSetting("github.feed", next, auth.user);
+  await syncShown("repository");
   // /about's GitHub section reads these settings (lib/github-feed/public.ts).
   await invalidate({ tags: [TAGS.githubFeed], paths: [PUBLIC_GITHUB_PATH] });
   // Clients that follow the site show these choices on their own page.
@@ -222,6 +236,7 @@ export async function updateSitePackagesAction(_previous: ActionState, formData:
   if (typeof next === "string") return fail(next);
 
   await updateSetting("npm.packages", next, auth.user);
+  await syncShown("package");
   await invalidate({ tags: [TAGS.npmPackages], paths: [PUBLIC_GITHUB_PATH] });
   // Clients that follow the site show these choices on their own page.
   revalidatePath("/admin/(panel)/api-clients/[id]", "page");

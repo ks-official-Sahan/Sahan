@@ -1,3 +1,4 @@
+import { fillKnowledgeOnce } from "@/lib/chatbot/knowledge/job";
 import { isValidCronSecret } from "@/lib/cron/auth";
 import { runMonitorsLocked } from "@/lib/monitoring/deps";
 import { healthDeps } from "@/lib/health/deps";
@@ -18,7 +19,12 @@ async function run(request: Request): Promise<Response> {
   }
   try {
     // The monitors and the free provider and integration checks run side by side: neither waits for the other (#144).
-    return Response.json(await runMonitorsAndHealth(() => runMonitorsLocked({}), () => runHealthPass(healthDeps())));
+    const [result] = await Promise.all([
+      runMonitorsAndHealth(() => runMonitorsLocked({}), () => runHealthPass(healthDeps())),
+      // Until the chatbot's Knowledge was filled once, which is the first pass after its first deploy.
+      fillKnowledgeOnce(),
+    ]);
+    return Response.json(result);
   } catch (err) {
     log.error("cron monitors: unexpected error", { error: String(err) });
     return Response.json({ error: "monitor run failed" }, { status: 500 });
