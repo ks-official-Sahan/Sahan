@@ -130,3 +130,48 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 **Backups: one `REPEATABLE READ` snapshot per run; manifest written last.**
 - Why: a change spanning two tables is in both or neither; an unfinished backup has no manifest and is ignored.
 - Where: `docs/backups.md` "What a backup is".
+
+## AI setup (release 1)
+
+**Saved provider keys are sealed with their own key, `AI_CREDENTIALS_KEY`.**
+- Why: `INTERNAL_SIGNING_SECRET` may be rotated at any time (ENV.template.md), and a rotation would destroy every saved key.
+- Alternatives rejected: reuse `INTERNAL_SIGNING_SECRET` (named in the ADR).
+- Where: `docs/plan/ai-credentials-adr.md`; `packages/ai-core/src/seal.ts` (AES-256-GCM, HKDF, provider id as additional data); `lib/env.ts`.
+
+**Super admins may save a credential but never read one.**
+- Why: a super admin who could read keys could copy them out. Only developers see hints, reveal or copy. A super admin's save always sends the whole set, so a changed address can never receive a stored key.
+- Where: `lib/ai/credentials/core.ts` (`saveCredential`, `revealCredential`); `lib/actions/ai-credentials.ts` (`manageAi` for save and remove, `manageAiProviders` for reveal); design section 5.3.
+
+**The unlock is a 30-minute window on the session row, with an authenticator app or a passkey.**
+- Why: the window is stored on the session row, so signing out or revoking the session ends it. Emailed codes and recovery codes are refused because a mailbox alone should not read or change keys. Passkeys require user verification.
+- Alternatives rejected: emailed codes (design section 6).
+- Where: `packages/auth-kit/src/mfa/step-up.ts` (`STEP_UP_WINDOW_MS`); `lib/auth/step-up.ts`; `packages/auth-kit/src/webauthn/index.ts` (`stepUpOptions`, `userVerification: "required"`).
+
+**The saved configuration is one versioned row set; the newest version is current.**
+- Why: no second copy can drift from the first. Two saves at once conflict on the unique version, and the second is refused.
+- Where: `prisma/migrations/20261222120000_ai_setup/migration.sql` (`ai_config_versions`, unique `version`); `lib/ai/admin/providers.ts`; `lib/ai/admin/chains.ts`.
+
+**A restore is a new version and only restores what the actor may save.**
+- Why: a super admin restoring an old version must not change paid use, provider limits, prices, prompt-training permissions or Voyage's switch. Unlisted keys count as developer-only.
+- Where: `lib/ai/admin/history.ts` (`mergeRestore`, `superProviderField`); `offUntilAllowed` in `packages/ai-core/src/config.ts`.
+
+**Strict limits reserve the largest possible use before a request, and fail closed.**
+- Why: a request that cannot be counted must not be sent. Voyage's allowance is one-time, so it stops at 90% by default and has no monthly reset.
+- Where: `lib/ai/strict/reserve.ts`; `packages/ai-core/src/strict-limits.ts` (`VOYAGE_FREE_TOKENS`, `VOYAGE_DEFAULT_TOTAL_TOKENS`).
+
+**A provider incident opens at the third failure in a row, and a rate limit never counts.**
+- Why: a used-up free quota (429) is normal. Timeouts, network errors, 5xx and 401, 402, 403, 404 mean the provider or its key is not working.
+- Where: `packages/ai-core/src/incidents.ts` (`INCIDENT_AFTER`, `countsAsFailure`, `applyOutcome`); `lib/health/record.ts` (one transaction per provider); `lib/data/prisma/ai-incidents.ts` (row lock, `FOR UPDATE`).
+
+**Scheduled checks call free endpoints only, every 30 minutes.**
+- Why: a check that sends a prompt spends tokens. A list or key endpoint answers whether the key works.
+- Alternatives rejected: a prompt per check (spends tokens; only the Check button sends one).
+- Where: `lib/health/checks.ts` (`CHECK_EVERY_MS`, `CHECK_CAP_MS`); `scripts/qstash-schedules.mjs` (`/api/cron/monitors`, every 5 minutes).
+
+**Claude's second key always uses `https://api.anthropic.com`; subscription tokens are refused.**
+- Why: `ANTHROPIC_BASE_URL` must never send the second key to another address. Anthropic's terms ask developers to use API keys, not subscription tokens.
+- Where: `packages/ai-core/src/claude-keys.ts` (`CLAUDE_API_URL`, `refusedClaudeKey`); design section 4.3.
+
+**Strict-limit counters are never restored from a backup.**
+- Why: a restore must never lower a counter, or a limit could be passed again.
+- Where: `lib/backup/admin-restore.ts` (`PRESERVED_TABLES`, with `ai_strict_counters`); `lib/backup/groups.ts` (AI setup group).

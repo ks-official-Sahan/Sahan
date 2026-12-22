@@ -2,13 +2,13 @@
 
 Purpose: record which Claude model built which part of the repo, from git Co-Authored-By trailers, plus the owner's stated workflow for Dec 2026.
 
-Last updated: 2026-12-20
+Last updated: 2026-12-22
 
 ## Method
 
 - Command: `git log --format='%h %ad %s%n%b' --date=short`, and `git log --all -i --grep='Co-Authored-By: Claude'`.
 - Repo history: 664 commits (`git log --all`). 18 carry a Claude trailer.
-- Trailer values seen: "Claude" (11 commits), "Claude Sonnet 4.6" (5), "Claude Sonnet 5" (2).
+- Trailer values seen: "Claude" (11 commits), "Claude Sonnet 4.6" (5), "Claude Sonnet 5" (2), "Claude Opus 5.6" (8, AI release 1 commits from 2026-12-22).
 - Commits without a trailer: model UNKNOWN. Git does not record it. Do not infer it from dates or subjects.
 - No git evidence for Claude 3.7, GPT-4o or o3-mini. Not listed as builders.
 
@@ -34,6 +34,14 @@ Last updated: 2026-12-20
 | 2026-12-18 | 5d33c7f | Claude | fix(admin): design review fixes; unlock fails open on Cloudflare outage |
 | 2026-12-18 | 1415407 | Claude | fix(admin): four stat tiles from 1280px |
 | 2026-12-18 | 33e1c69 | Claude | docs(admin): DESIGN.md and token sidecar |
+| 2026-12-22 | 9fd5b05 | Claude Opus 5.6 | test(ai): the Anthropic models page is titled with the provider's full label (#138) |
+| 2026-12-22 | ca6cf12 | Claude Opus 5.6 | fix(ai): Overview chain rows follow the saved chain; providers not set up say so (#139) |
+| 2026-12-22 | 3348197 | Claude Opus 5.6 | Merge ticket/139 into ticket/142 |
+| 2026-12-22 | 4b66618 | Claude Opus 5.6 | feat(ai): usage limits per provider and model (#142) |
+| 2026-12-22 | b1482d9 | Claude Opus 5.6 | fix(ai): images and the single-provider live test obey usage limits (#142) |
+| 2026-12-22 | ab213cc | Claude Opus 5.6 | wip(ai): partial work on #140, saved after a restart |
+| 2026-12-22 | 8f095d9 | Claude Opus 5.6 | wip(ai): partial work on #152, saved after a restart |
+| 2026-12-22 | 03929da | Claude Opus 5.6 | wip(ai): partial work on #143, saved after a restart |
 
 ## Dec 2026 PR sessions (no trailer in git)
 
