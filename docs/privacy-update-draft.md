@@ -1,4 +1,4 @@
-# DRAFT for the owner: update to /privacy
+# DRAFT for the owner: update to /privacy and /cookies
 
 **Not published. This is a proposal, not legal advice.** The live page
 (`app/(site)/privacy/page.tsx`) is unchanged. Edit this text, publish it on
@@ -23,9 +23,9 @@ conversation deletion, weekly drafting and AI-written lead drafts stay off.
 > **Chat assistant:** the messages you send and its replies, linked to a random
 > conversation id that lives only in the open page, so the conversation can
 > continue. If you leave your contact details in the chat, they are saved as an
-> enquiry together with the conversation. If your network address cannot be read, a
-> cookie with a random visitor id is used only to limit how often the chat can be
-> used.
+> enquiry together with the conversation. Two necessary cookies support the chat:
+> one with a random visitor id, and one that links a contact form sent from the
+> chat to its conversation. See the cookie policy.
 
 ## What is collected and why: add two items
 
@@ -74,3 +74,18 @@ conversation deletion, weekly drafting and AI-written lead drafts stay off.
 
 The existing backup item still applies: deleted conversations leave the backups as
 those age out.
+
+## /cookies page: replace the sahan_chat_vid item, add sahan_chat_conv
+
+The live page (`app/(site)/cookies/page.tsx`) is unchanged and says
+`sahan_chat_vid` is set only when the network address cannot be read. That stops
+being true when #174 goes live, and `sahan_chat_conv` is new with #168. Publish
+this wording with that release. Both stay under the necessary cookies.
+
+> **sahan_chat_vid**: a random, signed visitor id, set when you use the chat
+> assistant. It lets the site recognise the same browser in the chat, and limit use
+> fairly when your network address cannot be read. 180 days.
+
+> **sahan_chat_conv**: a signed copy of your random conversation id, set when you
+> use the chat assistant, so that a contact form you send from the chat is linked
+> to that conversation. It ends with your browser session.
