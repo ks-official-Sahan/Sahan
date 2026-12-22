@@ -18,4 +18,6 @@ export interface AiIncidentRepo {
   recordOutcome(providerId: string, outcome: Outcome, at: Date, source: OutcomeSource): Promise<"opened" | "closed" | null>;
   /** Every open incident, oldest first. */
   open(): Promise<OpenIncident[]>;
+  /** Deletes closed incidents that ended before `before`. Returns the count. */
+  pruneClosedBefore(before: Date): Promise<number>;
 }

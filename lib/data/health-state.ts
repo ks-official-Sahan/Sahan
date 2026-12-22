@@ -16,6 +16,12 @@ export interface HealthStateRepo {
   claim(key: string, at: Date): Promise<boolean>;
   /** Gives a claim back, so a failed send is tried again on the next run. */
   release(key: string): Promise<void>;
+  /** Puts `alertState` back to `to`, only while it still holds `from`: a failed send is then announced again by the next pass. */
+  restore(key: string, from: string, to: string | null): Promise<void>;
+  /** Deletes limit-alert claims alerted before `before`. Never the clock, Purpose or integration rows. */
+  pruneLimitAlertsBefore(before: Date): Promise<number>;
+  /** The last scheduled result of each integration: failing or not, how many in a row, and when it was checked. */
+  integrationResults(): Promise<Array<{ name: string; failures: number; checkedAt: Date | null }>>;
   /** True when no claim on this key happened within `everyMs`. One statement, so two overlapping runs cannot both get true. */
   claimClock(key: string, at: Date, everyMs: number): Promise<boolean>;
 }
