@@ -28,11 +28,11 @@ export async function applyLateSectionAction(input: unknown): Promise<LateSectio
     const result = await applyLateSection(auth.user, parsed.data);
     if (result.status === "saved") {
       revalidatePath("/admin/blog");
-      return { ok: true, writing: writingView(result.session), post: result.post };
+      return { ok: true, writing: writingView(result.session, auth.user), post: result.post };
     }
     if (result.status === "closed") return { ok: false, error: "Only a draft can be written in steps." };
     const latest = await repos.writing.find(sessionId);
-    return { ok: false, error: "This section changed again. Nothing was saved.", ...(latest ? { latest: writingView(latest) } : {}) };
+    return { ok: false, error: "This section changed again. Nothing was saved.", ...(latest ? { latest: writingView(latest, auth.user) } : {}) };
   } catch (error) {
     log.error("apply late section failed", { error: error instanceof Error ? error.message : String(error) });
     return { ok: false, error: isDbUnavailable(error) ? "The database is not answering. Please try again." : "Something went wrong. Please try again." };

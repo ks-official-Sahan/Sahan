@@ -86,7 +86,7 @@ async function EditBlogPostPageContent({ params }: { params: Promise<{ id: strin
         action={updatePostAction}
         canUseAi={canUseAi}
         modelChoices={modelChoices}
-        writing={canUseAi && writing ? writingView(writing) : null}
+        writing={canUseAi && writing ? writingView(writing, user) : null}
         canGenerateImages={canUseAi && blogImagesAvailable(runtime)}
         canPublish={canPublish}
         existingTopics={topics}

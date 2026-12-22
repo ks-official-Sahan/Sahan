@@ -10,9 +10,10 @@ import { toast } from "@/lib/admin/toast";
 import type { WritingView } from "@/lib/blog/writing/view";
 import { cn } from "@/lib/utils";
 import type { OutlineEntry } from "@sahan-sac/blog-kit/outline";
+import { sourceKey, type SourcesPreview } from "@sahan-sac/blog-kit/sources";
 
 import OutlineEditor, { type OutlineRow } from "./OutlineEditor";
-import SectionWriter, { type SectionWriterProps } from "./SectionWriter";
+import SectionWriter, { type SectionWriterProps, type SourcesGate } from "./SectionWriter";
 
 type Settings = WritingView["settings"];
 
@@ -30,8 +31,8 @@ const UNREACHABLE = "The server could not be reached. Your text is still here: t
 const rowsOf = (entries: readonly OutlineEntry[]): OutlineRow[] => entries.map(({ id, heading, notes }, key) => ({ key, id, heading, notes }));
 const entriesOf = (rows: readonly OutlineEntry[]): OutlineEntry[] => rows.map(({ id, heading, notes }) => ({ ...(id ? { id } : {}), heading, notes }));
 const keyOf = (rows: readonly OutlineEntry[]) => JSON.stringify(rows.map(({ id, heading, notes }) => [id, heading.trim(), notes.trim()]));
-const settingsKey = ({ brief, instructions, reference, tone, length, model }: Settings) =>
-  JSON.stringify([brief.trim(), instructions.trim(), reference.trim(), tone, length, model && [model.provider, model.model, model.effort]]);
+const settingsKey = ({ brief, instructions, reference, tone, length, model, sources }: Settings) =>
+  JSON.stringify([brief.trim(), instructions.trim(), reference.trim(), tone, length, model && [model.provider, model.model, model.effort], sources.map(sourceKey)]);
 
 // Writing a Medium or Long post in steps, below the assistant's fields: plan
 // or type the Outline, save it, then write its sections (SectionWriter).
@@ -39,6 +40,7 @@ export default function WritingSteps({
   postId,
   initial,
   settings,
+  sources,
   active,
   onSettings,
   onDraftSaved,
@@ -50,6 +52,7 @@ export default function WritingSteps({
   postId: string | null;
   initial: WritingView | null;
   settings: Settings;
+  sources: SourcesGate;
   /** False while Short is chosen: hidden, but unsaved sections stay. */
   active: boolean;
   /** Puts another person's saved fields into the assistant. */
@@ -192,18 +195,19 @@ export default function WritingSteps({
       const response = await fetch("/api/admin/ai/writing/outline", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId: base.id, version: base.version }),
+        body: JSON.stringify({ sessionId: base.id, version: base.version, confirmation: sources.confirmation }),
         signal,
       });
       const body = (await response.json().catch(() => null)) as
-        | { ok: true; writing: WritingView }
-        | { ok: false; error?: string; latest?: WritingView; proposal?: OutlineEntry[] }
+        | { ok: true; writing: WritingView; mentions: number }
+        | { ok: false; error?: string; latest?: WritingView; proposal?: OutlineEntry[]; sourcesPreview?: SourcesPreview }
         | null;
       if (body?.ok) {
         adopt(body.writing);
-        setNotice(`Outline ready: ${body.writing.sections.length} sections.`);
+        setNotice(`Outline ready: ${body.writing.sections.length} sections.${body.mentions ? " It may name a private source: check it." : ""}`);
         return null;
       }
+      if (body?.sourcesPreview) sources.onPreview(body.sourcesPreview);
       const message = body?.error ?? "The Outline could not be planned. Try again.";
       if (!body?.latest) return message;
       setConflict(
@@ -236,7 +240,7 @@ export default function WritingSteps({
               {busy === "start" ? "Opening…" : "Write the Outline yourself"}
             </button>
           )}
-          <button type="button" onClick={plan} disabled={busy !== null || !canStart || conflict !== null} className={cn(buttonVariants.secondary, "gap-2")}>
+          <button type="button" onClick={plan} disabled={busy !== null || !canStart || sources.pending || conflict !== null} className={cn(buttonVariants.secondary, "gap-2")}>
             {busy === "plan" ? (
               <Icon lucideIconName="Loader2" className="size-[15px] animate-spin motion-reduce:animate-none" />
             ) : (
@@ -279,6 +283,9 @@ export default function WritingSteps({
         </div>
       ) : null}
 
+      {writing?.hiddenSources ? (
+        <p className="text-xs text-muted-foreground">This post also uses a private source, so only a developer can continue writing it with AI.</p>
+      ) : null}
       {writing ? (
         <section aria-label="Outline" className="space-y-3 border-t border-border pt-4">
           <h3 className="text-sm font-semibold">Outline</h3>
@@ -295,7 +302,7 @@ export default function WritingSteps({
             {dirty ? <span className="text-xs text-muted-foreground">Unsaved changes in the Outline or the fields above.</span> : null}
           </div>
           {writing.sections.length > 0 ? (
-            <SectionWriter writing={writing} disabled={busy !== null || dirty || conflict !== null} onWriting={sectionWritten} onPost={onPost} onPlace={onPlace} />
+            <SectionWriter writing={writing} disabled={busy !== null || dirty || conflict !== null} sources={sources} onWriting={sectionWritten} onPost={onPost} onPlace={onPlace} />
           ) : null}
         </section>
       ) : null}
