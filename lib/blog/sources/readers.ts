@@ -62,12 +62,19 @@ interface Item {
   id: string;
   label: string;
   detail?: string;
+  /** Its public page or address, when it has one. */
+  url?: string;
   text: string;
 }
 
 interface Reader {
   list(): Promise<Array<Omit<Item, "text">>>;
   read(ids: readonly string[]): Promise<Item[]>;
+}
+
+/** A small collection: its list already carries the texts. */
+interface WholeReader extends Reader {
+  list(): Promise<Item[]>;
 }
 
 // shortcut: the picker offers the newest 200 posts, page it when the blog nears that.
@@ -86,7 +93,7 @@ export function isPublicPost(post: Pick<PostRow, "status" | "publishAt" | "noind
 }
 
 /** The reader of a small collection: the same query lists and reads. */
-function whole(load: () => Promise<Item[]>): Reader {
+function whole(load: () => Promise<Item[]>): WholeReader {
   return {
     list: load,
     async read(ids) {
@@ -103,14 +110,16 @@ const valid = <T>(schema: { safeParse(row: unknown): { success: true; data: T } 
     return parsed.success ? [parsed.data] : [];
   });
 
-export function sourceReaders(deps: ReaderDeps): SourceDeps {
-  const readers: Record<PublicSourceKind, Reader> = {
+/** The one public query per kind. The chatbot's Knowledge reads the same ones (lib/chatbot/knowledge/originals.ts). */
+export function publicReaders(deps: ReaderDeps): Record<Exclude<PublicSourceKind, "post">, WholeReader> & { post: Reader } {
+  return {
     work: whole(async () => {
       const rows = await deps.repos.projects.listPublished();
       return valid(projectSchema, rows.map((row) => ({ ...row, links: row.links || [], image: row.image || null }))).map((row) => ({
         id: row.id,
         label: row.title,
         detail: row.tagline,
+        url: `/works/${row.slug}`,
         // The public page never links to an address its health check found down.
         text: workText({ ...row, path: `/works/${row.slug}`, links: resolveLinks(row).filter((link) => !link.down) }),
       }));
@@ -151,6 +160,7 @@ export function sourceReaders(deps: ReaderDeps): SourceDeps {
           id: String(repo.id),
           label: repo.name,
           detail: repo.description ?? undefined,
+          url: repo.url,
           text: repositoryText({ name: repo.name, description: repo.description, languages: repo.language ? [repo.language] : [], topics: repo.topics, url: repo.url }),
         }));
     }),
@@ -161,6 +171,7 @@ export function sourceReaders(deps: ReaderDeps): SourceDeps {
         id: pkg.name,
         label: pkg.name,
         detail: pkg.description ?? undefined,
+        url: npmUrl(pkg.name),
         text: packageText({ name: pkg.name, version: pkg.version, description: pkg.description, url: npmUrl(pkg.name) }),
       }));
     }),
@@ -198,7 +209,10 @@ export function sourceReaders(deps: ReaderDeps): SourceDeps {
       })),
     ),
   };
+}
 
+export function sourceReaders(deps: ReaderDeps): SourceDeps {
+  const readers: Record<PublicSourceKind, Reader> = publicReaders(deps);
   const readerOf = (kind: PostSourceKind): Reader | undefined => (Object.hasOwn(readers, kind) ? readers[kind as PublicSourceKind] : undefined);
 
   return {

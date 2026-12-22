@@ -10,6 +10,7 @@ import { audit } from "@/lib/admin/audit";
 import { repos, withTx, type Repos } from "@/lib/data";
 import { invalidate } from "@/lib/cache/invalidate";
 import { forCollection } from "@/lib/cache/plan";
+import { syncKnowledge } from "@/lib/chatbot/knowledge/sync";
 import { projectImageSchema, projectLinkSchema } from "@/lib/collections/projects";
 import { MAX_PROJECT_GALLERY, projectMediaRefs } from "@/lib/collections/project-media";
 import { decodeJsonFields } from "@/lib/forms/array-fields";
@@ -157,6 +158,7 @@ export async function createProjectAction(
       });
       await syncProjectImageUsage(tx, created.id, created.image, created.gallery);
 
+      await syncKnowledge(tx, "work", [created.id]);
       await audit({
         action: "collection.projects.created",
         actor: auth.user,
@@ -229,6 +231,7 @@ export async function updateProjectAction(
       if (!updated) throw new CollectionConflictError();
       await syncProjectImageUsage(tx, id, updated.image, updated.gallery);
 
+      await syncKnowledge(tx, "work", [id]);
       await audit({
         action: "collection.projects.updated",
         actor: auth.user,
@@ -269,6 +272,7 @@ export async function deleteProjectAction(
       await tx.media.clearUsage("Project", id);
       await tx.trash.put([{ entityType: "Project", entityId: id, label: before.title, data: { row: before }, deletedById: auth.user.id }]);
       await tx.projects.delete(id);
+      await syncKnowledge(tx, "work", [id]);
       await audit({
         action: "collection.projects.deleted",
         actor: auth.user,
@@ -348,6 +352,7 @@ export async function publishProjectAction(
     const after = await withTx(async (tx) => {
       const updated = await tx.projects.update(id, { published: publish });
 
+      await syncKnowledge(tx, "work", [id]);
       await audit({
         action: publish ? "collection.projects.published" : "collection.projects.unpublished",
         actor: auth.user,
@@ -431,6 +436,7 @@ export async function livePreviewProjectAction(
     await withTx(async (tx) => {
       const updated = await tx.projects.update(id, { livePreview });
 
+      await syncKnowledge(tx, "work", [id]);
       await audit({
         action: "collection.projects.live-preview",
         actor: auth.user,
@@ -502,6 +508,7 @@ export async function createExperienceAction(
         sortOrder: nextSort,
       });
 
+      await syncKnowledge(tx, "experience", [created.id]);
       await audit({
         action: "collection.experience.created",
         actor: auth.user,
@@ -561,6 +568,7 @@ export async function updateExperienceAction(
       });
       if (!updated) throw new CollectionConflictError();
 
+      await syncKnowledge(tx, "experience", [id]);
       await audit({
         action: "collection.experience.updated",
         actor: auth.user,
@@ -600,6 +608,7 @@ export async function deleteExperienceAction(
     await withTx(async (tx) => {
       await tx.trash.put([{ entityType: "Experience", entityId: id, label: `${before.role} at ${before.company}`, data: { row: before }, deletedById: auth.user.id }]);
       await tx.experiences.delete(id);
+      await syncKnowledge(tx, "experience", [id]);
       await audit({
         action: "collection.experience.deleted",
         actor: auth.user,
@@ -679,6 +688,7 @@ export async function publishExperienceAction(
     const after = await withTx(async (tx) => {
       const updated = await tx.experiences.update(id, { published: publish });
 
+      await syncKnowledge(tx, "experience", [id]);
       await audit({
         action: publish ? "collection.experience.published" : "collection.experience.unpublished",
         actor: auth.user,
@@ -763,6 +773,7 @@ export async function updateServiceGroupAction(_previous: ActionState, formData:
     await withTx(async (tx) => {
       const updated = await tx.serviceGroups.updateIfUnchanged(id, expected, { name: parsed.data.name });
       if (!updated) throw new CollectionConflictError();
+      await syncKnowledge(tx, "service");
       await audit({
         action: "collection.services.group.updated",
         actor: auth.user,
@@ -800,6 +811,7 @@ export async function deleteServiceGroupAction(_previous: ActionState, formData:
     await withTx(async (tx) => {
       // Deleting a group also removes every service in it.
       await tx.serviceGroups.delete(id);
+      await syncKnowledge(tx, "service");
       await audit({
         action: "collection.services.group.deleted",
         actor: auth.user,
@@ -856,6 +868,7 @@ export async function createServiceAction(_previous: ActionState, formData: Form
         published: false,
       });
 
+      await syncKnowledge(tx, "service");
       await audit({
         action: "collection.services.created",
         actor: auth.user,
@@ -902,6 +915,7 @@ export async function updateServiceAction(_previous: ActionState, formData: Form
       });
       if (!updated) throw new CollectionConflictError();
 
+      await syncKnowledge(tx, "service");
       await audit({
         action: "collection.services.updated",
         actor: auth.user,
@@ -939,6 +953,7 @@ export async function deleteServiceAction(_previous: ActionState, formData: Form
     await withTx(async (tx) => {
       await tx.trash.put([{ entityType: "Service", entityId: id, label: before.name, data: { row: before }, deletedById: auth.user.id }]);
       await tx.services.delete(id);
+      await syncKnowledge(tx, "service");
       await audit({
         action: "collection.services.deleted",
         actor: auth.user,
@@ -1012,6 +1027,7 @@ export async function publishServiceAction(_previous: ActionState, formData: For
 
     await withTx(async (tx) => {
       await tx.services.update(id, { published: publish });
+      await syncKnowledge(tx, "service");
       await audit({
         action: publish ? "collection.services.published" : "collection.services.unpublished",
         actor: auth.user,
@@ -1098,6 +1114,7 @@ export async function updateSkillGroupAction(_previous: ActionState, formData: F
     await withTx(async (tx) => {
       const updated = await tx.skillGroups.updateIfUnchanged(id, expected, { label: parsed.data.label });
       if (!updated) throw new CollectionConflictError();
+      await syncKnowledge(tx, "skill");
       await audit({
         action: "collection.skills.group.updated",
         actor: auth.user,
@@ -1135,6 +1152,7 @@ export async function deleteSkillGroupAction(_previous: ActionState, formData: F
     await withTx(async (tx) => {
       // Deleting a group also removes every skill in it.
       await tx.skillGroups.delete(id);
+      await syncKnowledge(tx, "skill");
       await audit({
         action: "collection.skills.group.deleted",
         actor: auth.user,
@@ -1196,6 +1214,7 @@ export async function createSkillAction(_previous: ActionState, formData: FormDa
         published: false,
       });
 
+      await syncKnowledge(tx, "skill", [created.id]);
       await audit({
         action: "collection.skills.created",
         actor: auth.user,
@@ -1246,6 +1265,7 @@ export async function updateSkillAction(_previous: ActionState, formData: FormDa
       });
       if (!updated) throw new CollectionConflictError();
 
+      await syncKnowledge(tx, "skill", [id]);
       await audit({
         action: "collection.skills.updated",
         actor: auth.user,
@@ -1283,6 +1303,7 @@ export async function deleteSkillAction(_previous: ActionState, formData: FormDa
     await withTx(async (tx) => {
       await tx.trash.put([{ entityType: "Skill", entityId: id, label: before.name, data: { row: before }, deletedById: auth.user.id }]);
       await tx.skills.delete(id);
+      await syncKnowledge(tx, "skill", [id]);
       await audit({
         action: "collection.skills.deleted",
         actor: auth.user,
@@ -1356,6 +1377,7 @@ export async function publishSkillAction(_previous: ActionState, formData: FormD
 
     await withTx(async (tx) => {
       await tx.skills.update(id, { published: publish });
+      await syncKnowledge(tx, "skill", [id]);
       await audit({
         action: publish ? "collection.skills.published" : "collection.skills.unpublished",
         actor: auth.user,

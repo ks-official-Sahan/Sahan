@@ -67,7 +67,7 @@ export function knowledgeRepo(client: DbClient): KnowledgeRepo {
         // Parts past the new end go; the others are overwritten in place, which keeps their vectors.
         await client.knowledgePart.deleteMany({ where: { kind, OR: batch.map(({ refId, parts }) => ({ refId, part: { gte: parts.length } })) } });
         const rows = batch.flatMap(({ refId, parts }) =>
-          parts.map((part) => Prisma.sql`(gen_random_uuid()::text, ${kind}, ${refId}, ${part.part}, ${part.title}, ${part.text}, ${part.url}, ${part.core}, ${part.hash}, ${part.blockedReason}, ${at}, ${at})`),
+          parts.map((part) => Prisma.sql`(gen_random_uuid()::text, ${kind}::text, ${refId}::text, ${part.part}::integer, ${part.title}::text, ${part.text}::text, ${part.url}::text, ${part.core}::boolean, ${part.hash}::text, ${part.blockedReason}::text, ${at}::timestamp, ${at}::timestamp)`),
         );
         if (rows.length === 0) continue;
         await client.$executeRaw`

@@ -61,8 +61,6 @@ export interface ChatRepo {
 export interface ChatTrainingRepo {
   /** Highest priority first, then newest. */
   list(options: { active?: boolean; category?: string; limit: number; offset: number }): Promise<ChatTrainingRow[]>;
-  /** Active entries for the chatbot's knowledge, highest priority first. */
-  listActive(limit: number): Promise<Pick<ChatTrainingRow, "question" | "answer">[]>;
   find(id: string): Promise<ChatTrainingRow | null>;
   create(input: ChatTrainingInput & { createdById: string }): Promise<ChatTrainingRow>;
   update(id: string, input: ChatTrainingInput): Promise<ChatTrainingRow>;
