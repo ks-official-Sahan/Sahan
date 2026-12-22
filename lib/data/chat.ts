@@ -21,6 +21,30 @@ export interface ChatMessageRow {
   createdAt: Date;
 }
 
+/** One message as the conversation page shows it. The reply columns are null on visitor messages and on older replies. */
+export interface ChatConversationMessageRow extends ChatMessageRow {
+  provider: string | null;
+  model: string | null;
+  /** Untrusted JSON; read it with lib/chatbot/conversation.ts. */
+  sources: unknown;
+  answered: boolean | null;
+  search: string | null;
+  searchNote: string | null;
+  rating: number | null;
+}
+
+export interface ChatConversationRow {
+  sessionId: string;
+  pagePath: string | null;
+  capturedLead: boolean;
+  leadName: string | null;
+  leadContact: string | null;
+  createdAt: Date;
+  inquiry: { id: string; name: string; email: string; status: string } | null;
+  /** Oldest first. */
+  messages: ChatConversationMessageRow[];
+}
+
 export interface ChatSessionListRow {
   id: string;
   sessionId: string;
@@ -48,12 +72,16 @@ export interface ChatRepo {
   /** Creates the session on first use; returns the existing one otherwise. */
   upsertSession(input: { sessionId: string; ipHash: string | null; userAgent: string | null; pagePath: string | null }): Promise<ChatSessionRow>;
   /** Stores one message and bumps the session's message count. */
-  addMessage(input: Pick<ChatMessageRow, "sessionId" | "role" | "content" | "tokens" | "latencyMs">): Promise<ChatMessageRow>;
+  addMessage(input: Pick<ChatMessageRow, "sessionId" | "role" | "content" | "tokens" | "latencyMs"> & { id?: string; provider?: string | null; model?: string | null }): Promise<ChatMessageRow>;
   /** The last `limit` messages, oldest first. */
   recentMessages(sessionId: string, limit: number): Promise<ChatMessageRow[]>;
   linkInquiry(sessionId: string, inquiryId: string): Promise<void>;
   /** Newest first, no message bodies. */
-  listSessions(options: { limit: number; offset: number }): Promise<ChatSessionListRow[]>;
+  listSessions(options: { limit: number; offset: number; filter?: "unanswered" | "badly-rated" }): Promise<ChatSessionListRow[]>;
+  /** One conversation with its last `messageLimit` messages. */
+  findConversation(sessionId: string, messageLimit: number): Promise<ChatConversationRow | null>;
+  /** Sets or changes the rating of one assistant reply. False when there is no such reply. */
+  rateReply(id: string, rating: 1 | -1): Promise<boolean>;
   /** Deletes the session; its messages cascade. False when it did not exist. */
   deleteSession(sessionId: string): Promise<boolean>;
 }

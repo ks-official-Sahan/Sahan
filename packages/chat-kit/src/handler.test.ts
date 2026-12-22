@@ -75,6 +75,11 @@ test("runChat falls through to the next provider and reports when every provider
   });
   assert.ok(fallback.ok);
   assert.equal(fallback.provider, "up");
+  assert.equal("model" in fallback, false);
+
+  const named = await runChat(input, { providers: [provider("up", { ok: true, text: "Hi", servedModel: "model-x" })], logger: silent });
+  assert.ok(named.ok);
+  assert.equal(named.model, "model-x");
 
   const failed = await runChat(input, { providers: [provider("down", { ok: false, errorClass: "http_500", retryable: false })], logger: silent });
   assert.equal(failed.ok, false);

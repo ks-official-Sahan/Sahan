@@ -1,4 +1,4 @@
-import type { ChatSessionSummary } from "./session-summaries";
+import type { ChatSessionFilter, ChatSessionSummary } from "./session-summaries";
 import type { ChatTurn } from "./types";
 
 // The storage contract behind the chatbot. The package never touches a
@@ -19,6 +19,11 @@ export interface ChatMessageInput {
   content: string;
   tokens?: number;
   latencyMs?: number;
+  /** The message's own id, when the host needs it before the write. The store makes one otherwise. */
+  id?: string;
+  /** What answered; assistant replies only. */
+  provider?: string;
+  model?: string;
 }
 
 export interface ChatStore {
@@ -31,5 +36,5 @@ export interface ChatStore {
   /** Marks the session as having produced a contact inquiry. */
   linkInquiry(sessionId: string, inquiryId: string): Promise<unknown>;
   /** One page of the admin conversations list, newest first, no message bodies. */
-  listSessionSummaries(options: { limit: number; offset: number }): Promise<ChatSessionSummary[]>;
+  listSessionSummaries(options: { limit: number; offset: number; filter?: ChatSessionFilter }): Promise<ChatSessionSummary[]>;
 }

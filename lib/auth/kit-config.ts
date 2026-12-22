@@ -315,6 +315,8 @@ export const LIMITS = {
   "privacy:global": { windowSeconds: 3600, max: 60, failMode: "open" },
   "chat:ip": { windowSeconds: 600, max: 20, failMode: "closed" },
   "chat:session": { windowSeconds: 60, max: 6, failMode: "closed" },
+  // Ratings on chat replies, per signed visitor id.
+  "chat:rating": { windowSeconds: 600, max: 30, failMode: "closed" },
   // Uncached deep-archive pages of the public content API (cursor requests).
   "content:ip": { windowSeconds: 60, max: 60, failMode: "open" },
   // Signed GitHub feed (/api/github/v1): per IP before the key is looked up,

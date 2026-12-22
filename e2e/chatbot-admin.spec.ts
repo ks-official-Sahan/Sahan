@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { expect, test, type Page } from "./test";
 
+import { E2E_ROWS } from "./data";
 import { expectAdminNotFound, STORAGE_STATE } from "./helpers";
 
 test.use({ storageState: STORAGE_STATE.owner });
@@ -100,6 +101,103 @@ test("the owner deletes a conversation, for a data deletion request", async ({ p
   await expect(page.getByRole("row").filter({ hasText: `${sessionId.slice(0, 8)}...` })).toHaveCount(0);
 });
 
+test("a conversation opens from the list and shows its reply's rating, sources, model and lead", async ({ page }) => {
+  const { sessionId } = E2E_ROWS.conversation;
+  await page.goto("/admin/chatbot/conversations");
+  await page.getByRole("button", { name: "Badly rated", exact: true }).click();
+  await page.locator(`a[href="/admin/chatbot/conversations/${sessionId}"]`).first().click();
+  await expect(page.getByRole("heading", { name: "Conversation", exact: true, level: 1 })).toBeVisible();
+  await expect(page.getByText("E2E fixture chat question?")).toBeVisible();
+  await expect(page.getByText("Not helpful", { exact: true })).toBeVisible();
+  await expect(page.getByText("Unanswered", { exact: true })).toBeVisible();
+  await expect(page.getByText("e2e-model · e2e-provider · Text search")).toBeVisible();
+  await expect(page.getByRole("link", { name: /E2E safe source/ })).toHaveAttribute("href", "/works");
+  await expect(page.getByText("E2E unsafe source")).toBeVisible();
+  await expect(page.getByRole("link", { name: /E2E unsafe source/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Open lead" })).toHaveAttribute("href", `/admin/leads/${E2E_ROWS.lead.id}`);
+});
+
+test("the list filters keep only matching conversations", async ({ request }) => {
+  // Seeded with one visitor message and no reply, so no filter may return it.
+  const plain = `${uniqueId()}-plain-chat`;
+  seedChatSession(plain);
+  const ids = async (query: string) =>
+    ((await (await request.get(`/api/admin/chatbot/sessions?limit=100${query}`)).json()) as { sessionId: string }[]).map((row) => row.sessionId);
+  expect(await ids("")).toContain(plain);
+  for (const filter of ["unanswered", "badly-rated"]) {
+    const found = await ids(`&filter=${filter}`);
+    expect(found).toContain(E2E_ROWS.conversation.sessionId);
+    expect(found).not.toContain(plain);
+  }
+});
+
+test("an unknown conversation is not found", async ({ page }) => {
+  await expectAdminNotFound(page, "/admin/chatbot/conversations/no-such-conversation");
+});
+
+// Stores a question and a reply, and signs what two different visitors would hold for them.
+function seedRatedReply(sessionId: string) {
+  const dataPath = path.join(process.cwd(), "lib/data/index.ts");
+  const cookiePath = path.join(process.cwd(), "packages/chat-kit/src/visitor-cookie.ts");
+  const script = `
+    const { repos } = await import(${JSON.stringify(dataPath)});
+    const { signChatReplyId, signChatVisitorId } = await import(${JSON.stringify(cookiePath)});
+    const secret = process.env.INTERNAL_SIGNING_SECRET;
+    const sessionId = ${JSON.stringify(sessionId)};
+    await repos.chat.upsertSession({ sessionId, ipHash: null, userAgent: null, pagePath: "/" });
+    const add = (role) => repos.chat.addMessage({ sessionId, role, content: "e2e " + role, tokens: null, latencyMs: null });
+    const question = await add("user");
+    const reply = await add("assistant");
+    const owner = sessionId + "-a", other = sessionId + "-b";
+    console.log("SEED" + JSON.stringify(secret ? {
+      ownerCookie: signChatVisitorId(owner, secret),
+      otherCookie: signChatVisitorId(other, secret),
+      replyId: signChatReplyId(reply.id, owner, secret),
+      questionId: signChatReplyId(question.id, owner, secret),
+      bareId: reply.id,
+    } : null));
+  `;
+  const output = execFileSync(
+    process.execPath,
+    ["--env-file-if-exists=.env.local", "--conditions=react-server", "--import", "tsx", "--input-type=module", "-e", script],
+    { cwd: process.cwd(), env: process.env, encoding: "utf8" },
+  );
+  return JSON.parse(output.slice(output.indexOf("SEED") + 4)) as Record<"ownerCookie" | "otherCookie" | "replyId" | "questionId" | "bareId", string> | null;
+}
+
+test("a visitor rates only their own replies, and can change the rating", async ({ playwright, page, baseURL }) => {
+  const sessionId = `${uniqueId()}-rating`;
+  const seed = seedRatedReply(sessionId);
+  test.skip(!seed, "needs INTERNAL_SIGNING_SECRET");
+  const visitor = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const rate = async (cookie: string | null, data: unknown, origin = new URL(baseURL!).origin) =>
+    visitor.post("/api/chat/rating", {
+      headers: { origin, "content-type": "application/json", ...(cookie ? { cookie: `sahan_chat_vid=${cookie}` } : {}) },
+      data: data as object,
+    });
+
+  const refused = [
+    await rate(null, { replyId: seed!.replyId, rating: 1 }),
+    await rate(seed!.otherCookie, { replyId: seed!.replyId, rating: 1 }),
+    await rate(seed!.ownerCookie, { replyId: seed!.bareId, rating: 1 }),
+    await rate(seed!.ownerCookie, { replyId: seed!.questionId, rating: 1 }),
+  ];
+  for (const response of refused) {
+    expect(response.status()).toBe(404);
+    expect(await response.json()).toEqual({ error: "Not found" });
+  }
+  expect((await rate(seed!.ownerCookie, { replyId: seed!.replyId, rating: 5 })).status()).toBe(400);
+  expect((await rate(seed!.ownerCookie, { replyId: seed!.replyId, rating: 1 }, "https://evil.example")).status()).toBe(403);
+
+  expect((await rate(seed!.ownerCookie, { replyId: seed!.replyId, rating: 1 })).status()).toBe(200);
+  expect((await rate(seed!.ownerCookie, { replyId: seed!.replyId, rating: -1 })).status()).toBe(200);
+  await visitor.dispose();
+
+  await page.goto(`/admin/chatbot/conversations/${sessionId}`);
+  await expect(page.getByText("Not helpful", { exact: true })).toBeVisible();
+  await expect(page.getByText("Helpful", { exact: true })).toHaveCount(0);
+});
+
 test("the owner gets the chatbot sessions JSON", async ({ request }) => {
   const res = await request.get("/api/admin/chatbot/sessions");
   expect(res.status()).toBe(200);
@@ -122,6 +220,10 @@ test.describe("editor role", () => {
   // EDITOR has no viewChatHistory (lib/auth/kit-config.ts DEFAULT_GRANTS).
   test("the conversations page is not found for an editor", async ({ page }) => {
     await expectAdminNotFound(page, "/admin/chatbot/conversations");
+  });
+
+  test("a conversation is not found for an editor", async ({ page }) => {
+    await expectAdminNotFound(page, `/admin/chatbot/conversations/${E2E_ROWS.conversation.sessionId}`);
   });
 
   test("the sessions API answers 404 for an editor", async ({ request }) => {

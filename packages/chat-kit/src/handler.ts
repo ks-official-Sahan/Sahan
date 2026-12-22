@@ -42,7 +42,7 @@ export interface RunChatDeps {
 }
 
 export type RunChatResult =
-  | { ok: true; text: string; provider: string; latencyMs: number; tokens: number }
+  | { ok: true; text: string; provider: string; model?: string; latencyMs: number; tokens: number }
   | { ok: false; errorClass: string };
 
 export async function runChat(input: RunChatInput, deps: RunChatDeps): Promise<RunChatResult> {
@@ -82,9 +82,12 @@ export async function runChat(input: RunChatInput, deps: RunChatDeps): Promise<R
     siteEmail: input.site.email,
   });
 
+  const won = result.attempts.find((attempt) => attempt.ok);
+  const model = won?.servedModel ?? won?.model;
   return {
     ok: true,
     text,
+    ...(model ? { model } : {}),
     provider: result.provider ?? "unknown",
     latencyMs,
     tokens: Math.ceil((result.text || "").length / 4), // Rough estimate

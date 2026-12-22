@@ -22,8 +22,30 @@ export function chatRepo(client: DbClient): ChatRepo {
     async linkInquiry(sessionId, inquiryId) {
       await client.chatSession.update({ where: { sessionId }, data: { inquiryId, capturedLead: true } });
     },
-    listSessions({ limit, offset }) {
+    async findConversation(sessionId, messageLimit) {
+      const row = await client.chatSession.findUnique({
+        where: { sessionId },
+        select: {
+          sessionId: true,
+          pagePath: true,
+          capturedLead: true,
+          leadName: true,
+          leadContact: true,
+          createdAt: true,
+          inquiry: { select: { id: true, name: true, email: true, status: true } },
+          messages: { orderBy: { createdAt: "desc" }, take: messageLimit },
+        },
+      });
+      return row && { ...row, messages: row.messages.reverse() };
+    },
+    async rateReply(id, rating) {
+      const { count } = await client.chatMessage.updateMany({ where: { id, role: "assistant" }, data: { rating, ratedAt: new Date() } });
+      return count > 0;
+    },
+    listSessions({ limit, offset, filter }) {
+      const reply = filter && { role: "assistant", ...(filter === "unanswered" ? { answered: false } : { rating: -1 }) };
       return client.chatSession.findMany({
+        ...(reply ? { where: { messages: { some: reply } } } : {}),
         select: {
           id: true,
           sessionId: true,

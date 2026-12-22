@@ -3,6 +3,8 @@ import { strict as assert } from "node:assert";
 
 import {
   newChatVisitorId,
+  signChatReplyId,
+  verifyChatReplyId,
   signChatVisitorId,
   verifyChatVisitorCookie,
   chatVisitorCookieOptions,
@@ -43,6 +45,19 @@ describe("chat visitor cookie", () => {
     assert.notEqual(a, b);
     assert.equal(verifyChatVisitorCookie(signChatVisitorId(a, SECRET), SECRET), a);
     assert.equal(verifyChatVisitorCookie(signChatVisitorId(b, SECRET), SECRET), b);
+  });
+
+  test("a reply id verifies only for the visitor who received it, and only unchanged", () => {
+    const replyId = signChatReplyId("message-1", "visitor-a", SECRET);
+    assert.equal(verifyChatReplyId(replyId, "visitor-a", SECRET), "message-1");
+    assert.equal(verifyChatReplyId(replyId, "visitor-b", SECRET), null);
+    assert.equal(verifyChatReplyId(replyId, "visitor-a", "other-secret"), null);
+    assert.equal(verifyChatReplyId(replyId.replace("message-1", "message-2"), "visitor-a", SECRET), null);
+    for (const bad of ["", "message-1", "message-1.", ".sig", "a".repeat(300)]) assert.equal(verifyChatReplyId(bad, "visitor-a", SECRET), null);
+  });
+
+  test("a visitor cookie's signature is not a reply signature", () => {
+    assert.equal(verifyChatReplyId(signChatVisitorId("message-1", SECRET), "visitor-a", SECRET), null);
   });
 
   test("cookie options are HttpOnly, SameSite=Lax, and Secure only in production", () => {

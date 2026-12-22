@@ -72,7 +72,7 @@ async function main() {
     await db.post.upsert({ where: { slug: post.slug }, update: fields, create: { slug: post.slug, ...fields } });
   }
 
-  const { email, media, lead, training, product } = E2E_ROWS;
+  const { email, media, lead, training, conversation, product } = E2E_ROWS;
   const emailFields = { category: "test", recipient: email.recipient, subject: email.subject, status: "FAILED", errorClass: "not_configured", attempts: [] };
   await db.emailDelivery.upsert({ where: { id: email.id }, update: emailFields, create: { id: email.id, ...emailFields } });
   const mediaFields = { provider: "LOCAL" as const, accountId: "local", url: media.url, publicId: media.id, format: "webp", width: 1200, height: 800, sizeBytes: 1024, title: media.title, alt: media.title, folder: "e2e" };
@@ -81,6 +81,18 @@ async function main() {
   await db.inquiry.upsert({ where: { id: lead.id }, update: leadFields, create: { id: lead.id, ...leadFields } });
   const trainingFields = { question: training.question, answer: "A fixture answer.", isActive: false };
   await db.chatTrainingEntry.upsert({ where: { id: training.id }, update: trainingFields, create: { id: training.id, ...trainingFields } });
+  await db.chatSession.upsert({ where: { sessionId: conversation.sessionId }, update: {}, create: { sessionId: conversation.sessionId, messagesCount: 2, inquiryId: lead.id, capturedLead: true } });
+  const messages = [
+    { id: "e2echatquestion", role: "user", content: "E2E fixture chat question?", createdAt: new Date(Date.now() - hour) },
+    {
+      id: "e2echatreply", role: "assistant", content: "E2E fixture chat reply.", createdAt: new Date(Date.now() - hour + 1000),
+      provider: "e2e-provider", model: "e2e-model", search: "text", answered: false, rating: -1, ratedAt: new Date(),
+      sources: [{ title: "E2E safe source", url: "/works" }, { title: "E2E unsafe source", url: "javascript:alert(1)" }],
+    },
+  ];
+  for (const { id, ...fields } of messages) {
+    await db.chatMessage.upsert({ where: { id }, update: fields, create: { id, sessionId: conversation.sessionId, ...fields } });
+  }
   await db.product.upsert({ where: { id: product.id }, update: { name: product.name, slug: product.slug }, create: { id: product.id, name: product.name, slug: product.slug } });
   const monitorFields = { productId: product.id, kind: "HTTP" as const, name: product.monitorName, enabled: false, status: "DOWN" as const, config: { url: "http://127.0.0.1:9/" } };
   await db.monitor.upsert({ where: { id: product.monitorId }, update: monitorFields, create: { id: product.monitorId, ...monitorFields } });

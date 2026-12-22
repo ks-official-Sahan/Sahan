@@ -35,6 +35,7 @@ export const E2E_ROWS = {
   media: { id: "e2emediaasset", title: "E2E media asset", url: "/works/ceylonmoss.webp" },
   lead: { id: "e2elead", name: "E2E Fixture Lead", email: "lead@e2e.test" },
   training: { id: "e2etrainingentry", question: "E2E fixture question?" },
+  conversation: { sessionId: "e2econversation" },
   // Disabled, with a plain-http target: the cron never checks it and it has no live preview.
   product: { id: "e2eproduct", name: "E2E Fixture Product", slug: "e2e-fixture-product", monitorId: "e2emonitor", monitorName: "E2E fixture monitor" },
 } as const;

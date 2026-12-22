@@ -10,7 +10,8 @@ import { Fragment, type ReactNode } from "react";
 const INLINE = /(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/g;
 
 function safeHref(url: string): string | null {
-  if (url.startsWith("/") && !url.startsWith("//")) return url;
+  // A browser reads "/\host" like "//host": another site, not a path here.
+  if (url.startsWith("/")) return /^\/[/\\]/.test(url) ? null : url;
   try {
     return new URL(url).protocol === "https:" ? url : null;
   } catch {
