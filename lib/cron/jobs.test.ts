@@ -392,6 +392,51 @@ describe("aiActivityPruneJob", () => {
     return { client: client as unknown as Parameters<typeof aiActivityPruneJob>[0], pruneCalls };
   }
 
+  test("closed provider incidents past 90 days and limit-alert claims past 62 days go; open ones and every clock, purpose and integration row stay", async () => {
+    const incidents = [
+      { id: "old-closed", endedAt: new Date(now - 91 * DAY) },
+      { id: "recent-closed", endedAt: new Date(now - 10 * DAY) },
+      { id: "open", endedAt: null as Date | null },
+    ];
+    const rows = new Map<string, Date>([
+      ["limit:groq::daily:requests:2026-01-01", new Date(now - 63 * DAY)],
+      ["limit:groq::monthly:tokens:2026-12-01", new Date(now - 2 * DAY)],
+      ["scheduled-checks", new Date(now - 400 * DAY)],
+      ["purpose:blog", new Date(now - 400 * DAY)],
+      ["integration:Redis", new Date(now - 400 * DAY)],
+    ]);
+    const client = {
+      aiActivity: { pruneRequestsBefore: async () => 0, pruneUsageBefore: async () => 0 },
+      aiStrict: { pruneFinished: async () => 0 },
+      aiIncidents: {
+        pruneClosedBefore: async (before: Date) => {
+          const due = incidents.filter((i) => i.endedAt !== null && i.endedAt < before);
+          for (const i of due) incidents.splice(incidents.indexOf(i), 1);
+          return due.length;
+        },
+      },
+      healthState: {
+        pruneLimitAlertsBefore: async (before: Date) => {
+          let count = 0;
+          for (const [key, alertedAt] of [...rows]) {
+            if (key.startsWith("limit:") && alertedAt < before) {
+              rows.delete(key);
+              count++;
+            }
+          }
+          return count;
+        },
+      },
+    } as unknown as Parameters<typeof aiActivityPruneJob>[0];
+
+    const result = await aiActivityPruneJob(client, now);
+
+    assert.equal(result.error, undefined);
+    assert.equal(result.deleted, 2);
+    assert.deepEqual(incidents.map((i) => i.id), ["recent-closed", "open"]);
+    assert.deepEqual([...rows.keys()].sort(), ["limit:groq::monthly:tokens:2026-12-01", "purpose:blog", "integration:Redis", "scheduled-checks"].sort());
+  });
+
   test("drops request rows older than 90 days in batches, and totals older than two years", async () => {
     const old = Array.from({ length: AUDIT_PRUNE_BATCH + 3 }, (_, i) => new Date(now - (AI_REQUEST_KEEP_DAYS + 1 + i) * DAY));
     const fresh = [new Date(now - 10 * DAY)];

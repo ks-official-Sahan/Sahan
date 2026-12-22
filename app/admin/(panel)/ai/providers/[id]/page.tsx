@@ -27,7 +27,7 @@ import { chatTrainingGate } from "@sahan-sac/ai-core/config";
 import { readCredentialedEnv } from "@/lib/ai/credentials/server";
 import { LIVE_LIST_ENDPOINTS } from "@sahan-sac/ai-core/live-models";
 import { loadLiveModels } from "@/lib/ai/models/load";
-import { incidentSummary } from "@/lib/health/view";
+import { incidentSummary, liveIncidents } from "@/lib/health/view";
 import { readSavedConfig } from "@/lib/ai/runtime";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { stepUpPanelState } from "@/lib/auth/step-up";
@@ -66,7 +66,7 @@ async function ProviderModelsContent({ params }: PageProps) {
   const canEdit = hasPermission(user, "manageAiProviders");
   const canEditModels = hasPermission(user, "manageAi");
   const [saved, live, stepUp, credentialed, openIncidents] = await Promise.all([readSavedConfig(), loadLiveModels(id), canEdit ? stepUpPanelState(user) : null, readCredentialedEnv(), repos.aiIncidents.open()]);
-  const incident = openIncidents.find((each) => each.providerId === id) ?? null;
+  const incident = liveIncidents(openIncidents, credentialed.env, saved.kind === "saved" ? saved.saved.config : {}).find((each) => each.providerId === id) ?? null;
   const readable = saved.kind !== "unreadable";
   const config = saved.kind === "saved" ? saved.saved.config : {};
   const version = saved.kind === "saved" ? saved.saved.version : 0;
