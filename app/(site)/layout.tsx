@@ -44,7 +44,15 @@ export default async function SiteLayout({
       {children}
       <PageViewBeacon />
       {/* The chatbot switch decides (chatWidgetAvailable); the stored enabled flag it replaces is not read here. */}
-      {(await chatWidgetAvailable()) && <ChatWidgetLoader enabled config={{ ...chatbotConfig, enabled: true }} siteUrl={origin} />}
+      {(await chatWidgetAvailable()) && (
+        <ChatWidgetLoader
+          greeting={chatbotConfig.greeting}
+          suggestedQuestions={chatbotConfig.suggestedQuestions}
+          pageQuestions={chatbotConfig.pageQuestions}
+          hiddenPages={chatbotConfig.hiddenPages}
+          siteUrl={origin}
+        />
+      )}
     </SiteShell>
   );
 }

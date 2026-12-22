@@ -1,6 +1,8 @@
-import { CHAT_TONES } from "@sahan-sac/chat-kit/types";
+import { CHAT_REPLY_LENGTHS, CHAT_TONES, MAX_PERSONALITY_LENGTH } from "@sahan-sac/chat-kit/types";
 import { ORDERABLE_PROVIDERS } from "@sahan-sac/email-kit/env";
 import { z } from "zod";
+
+import { CHAT_PAGE_KEYS, MAX_QUESTION_LENGTH, MAX_SUGGESTED_QUESTIONS } from "@/lib/chatbot/pages";
 
 // Settings schema with zod validation and defaults. Each key can be stored or
 // retrieved independently. All schemas must declare their types so getSettings
@@ -44,11 +46,23 @@ export function enforcedIpAllowlist(setting: IpAllowlist | null | undefined): st
   return setting?.enabled ? setting.ips : [];
 }
 
-// Chatbot: configuration for the chatbot widget
+const suggestedQuestionsSchema = z
+  .array(z.string().trim().min(1).max(MAX_QUESTION_LENGTH, `Keep each question under ${MAX_QUESTION_LENGTH + 1} characters.`))
+  .max(MAX_SUGGESTED_QUESTIONS, `Use at most ${MAX_SUGGESTED_QUESTIONS} questions.`);
+
+// Chatbot: configuration for the chatbot widget. Every field needs a default and
+// no field may become stricter: a stored row that fails here reads as all defaults.
 export const chatbotConfigSchema = z.object({
   enabled: z.boolean().default(true),
   tone: z.enum(CHAT_TONES).default("professional"),
   greeting: z.string().default("Hi! How can I help you today?"),
+  personality: z.string().trim().max(MAX_PERSONALITY_LENGTH, `Keep the personality under ${MAX_PERSONALITY_LENGTH + 1} characters.`).default(""),
+  replyLength: z.enum(CHAT_REPLY_LENGTHS).default("medium"),
+  // Shown on every page without its own list in pageQuestions.
+  suggestedQuestions: suggestedQuestionsSchema.default([]),
+  pageQuestions: z.partialRecord(z.enum(CHAT_PAGE_KEYS), suggestedQuestionsSchema).default({}),
+  // Pages that do not load the chatbot. Off is stored, so a new page shows it.
+  hiddenPages: z.array(z.enum(CHAT_PAGE_KEYS)).default([]),
   trainingDataVersion: z.number().default(0),
 });
 export type ChatbotConfig = z.infer<typeof chatbotConfigSchema>;

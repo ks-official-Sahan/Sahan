@@ -387,3 +387,52 @@ test("hiding a repo in the GitHub feed settings removes it from the public /abou
     await anon.close();
   }
 });
+
+test("the chatbot's code is not loaded on a page where it is off", async ({ page, browser }) => {
+  const saveChatbot = async (shown: boolean, questions: string) => {
+    await openChatbotSettings(page);
+    await waitForHydration(page, 'textarea[name="greeting"]');
+    await page.getByRole("checkbox", { name: "Contact", exact: true }).setChecked(shown);
+    await page.getByLabel("Suggested questions", { exact: true }).fill(questions);
+    await page.getByRole("button", { name: "Save chatbot", exact: true }).click();
+    await toast(page, "Chatbot configuration updated.");
+  };
+
+  await openChatbotSettings(page);
+  const originalShown = await page.getByRole("checkbox", { name: "Contact", exact: true }).isChecked();
+  const originalQuestions = await page.getByLabel("Suggested questions", { exact: true }).inputValue();
+
+  /** Opens a page as a visitor; says whether any script it loaded holds the widget. */
+  const visit = async (path: string, check?: (visitorPage: Page) => Promise<void>) => {
+    const context = await browser.newContext(visitor);
+    try {
+      const visitorPage = await context.newPage();
+      const scripts: Promise<string>[] = [];
+      visitorPage.on("response", (response) => {
+        if (response.request().resourceType() === "script") scripts.push(response.text().catch(() => ""));
+      });
+      await visitorPage.goto(path, { waitUntil: "networkidle" });
+      await check?.(visitorPage);
+      return (await Promise.all(scripts)).some((source) => source.includes("chat-widget-panel"));
+    } finally {
+      await context.close();
+    }
+  };
+
+  try {
+    await saveChatbot(false, "What do you build?");
+    let available = false;
+    const loadedOnAbout = await visit("/about", async (visitorPage) => {
+      const launcher = visitorPage.getByRole("button", { name: "Open chat" });
+      available = (await launcher.count()) > 0;
+      if (!available) return;
+      await launcher.click();
+      await expect(visitorPage.getByRole("button", { name: "What do you build?" })).toBeVisible();
+    });
+    test.skip(!available, "The chatbot is not available here (switched off or no AI provider).");
+    expect(loadedOnAbout).toBe(true);
+    expect(await visit("/contact")).toBe(false);
+  } finally {
+    await saveChatbot(originalShown, originalQuestions);
+  }
+});

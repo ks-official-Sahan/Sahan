@@ -65,8 +65,8 @@ async function ChatbotSettingsContent() {
     canConfigure &&
       config && {
         id: "tone",
-        title: "Tone and greeting",
-        description: "How the chatbot sounds and what it says first.",
+        title: "Personality, questions and pages",
+        description: "How the chatbot sounds, what it suggests asking and which pages show it.",
         content: <ChatbotConfigForm value={config} />,
       },
     canGuide &&
