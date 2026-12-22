@@ -42,7 +42,7 @@ function sealValue(secret: string, providerId: string, field: string, value: str
 function openValue(secret: string, providerId: string, field: string, sealed: string): string {
   const [version, keyId, iv, tag, body] = sealed.split(".");
   if (version !== "v1" || keyId !== credentialKeyId(secret) || !iv || !tag || !body) throw new Error("credential not readable with this key");
-  const decipher = createDecipheriv("aes-256-gcm", keyFor(secret), Buffer.from(iv, "base64url"));
+  const decipher = createDecipheriv("aes-256-gcm", keyFor(secret), Buffer.from(iv, "base64url"), { authTagLength: 16 });
   decipher.setAAD(aad(providerId, field));
   decipher.setAuthTag(Buffer.from(tag, "base64url"));
   return Buffer.concat([decipher.update(Buffer.from(body, "base64url")), decipher.final()]).toString("utf8");

@@ -80,3 +80,10 @@ test("a previous key that is too short is reported", () => {
   assert.equal(previousKeyProblem("x".repeat(31)), "short");
   assert.equal(previousKeyProblem(OTHER), null);
 });
+
+test("a shortened tag is refused, so a seal is never checked with less than 16 bytes", () => {
+  const stored = JSON.parse(sealSecretSet(KEY, "groq", { GROQ_API_KEY: "gsk-fake-1234" })) as Record<string, string>;
+  const parts = stored.GROQ_API_KEY!.split(".");
+  parts[3] = Buffer.from(parts[3]!, "base64url").subarray(0, 4).toString("base64url");
+  assert.throws(() => openSecretSet(KEY, "groq", JSON.stringify({ GROQ_API_KEY: parts.join(".") })));
+});
