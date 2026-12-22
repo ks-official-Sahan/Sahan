@@ -9,7 +9,8 @@ import { audit } from "@/lib/admin/audit";
 import { hasPermission } from "@/lib/auth/dal";
 import { invalidate } from "@/lib/cache/invalidate";
 import { forTraining } from "@/lib/cache/plan";
-import { approveDraft, dismissDraft, editDraft, startDraft, type DraftDeps, type DraftError } from "@/lib/chatbot/draft-answers";
+import { approveDraft, dismissDraft, editDraft, startDraft, type ApproveDeps, type DraftError } from "@/lib/chatbot/draft-answers";
+import { loadExternal, syncKnowledge } from "@/lib/chatbot/knowledge/sync";
 import { withTx } from "@/lib/data";
 import { log } from "@/lib/log";
 
@@ -23,7 +24,7 @@ const ERRORS: Record<DraftError, string> = {
   changed: "This draft was changed or decided since you opened it. Open it again from Improvements.",
 };
 
-const deps: DraftDeps = { withTx, audit };
+const deps: ApproveDeps = { withTx, audit, loadExternal, syncKnowledge };
 
 const id = z.string().min(1).max(64);
 const question = z.string().trim().min(5, "Use at least 5 characters.").max(2000);
