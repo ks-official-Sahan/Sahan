@@ -18,6 +18,9 @@ export const CHAT_PAGE_LABELS: Record<ChatPageKey, string> = {
   other: "All other pages",
 };
 
+export const MAX_SUGGESTED_QUESTIONS = 4;
+export const MAX_QUESTION_LENGTH = 120;
+
 const EXACT: Record<string, ChatPageKey> = {
   "/": "home",
   "/about": "about",
