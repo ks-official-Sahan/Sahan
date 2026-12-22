@@ -28,6 +28,7 @@
     "./guard": "./src/guard.ts",
     "./visitor-cookie": "./src/visitor-cookie.ts",
     "./knowledge": "./src/knowledge.ts",
+    "./parts": "./src/parts.ts",
     "./lead": "./src/lead.ts",
     "./handler": "./src/handler.ts",
     "./stream": "./src/stream.ts",
@@ -91,6 +92,10 @@
       "./knowledge": {
         "types": "./dist/knowledge.d.ts",
         "import": "./dist/knowledge.js"
+      },
+      "./parts": {
+        "types": "./dist/parts.d.ts",
+        "import": "./dist/parts.js"
       },
       "./lead": {
         "types": "./dist/lead.d.ts",

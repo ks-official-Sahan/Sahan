@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import type { PostRepo, PostRevisionRepo, PublishedPostRefRow, PublishedPostSummaryRow } from "../posts";
 import type { DbClient } from "./client";
 import { isNotFound, translateUnique } from "./errors";
+import { table } from "./raw";
 
 const SUMMARY_SELECT = {
   id: true,
@@ -135,6 +136,28 @@ export function postRepo(client: DbClient): PostRepo {
         where: { slug, ...publicNow(visibleAt) },
         select: { ...SUMMARY_SELECT, contentHtml: true },
       });
+    },
+    async searchPublished(words, take, excludeId) {
+      if (words.length === 0) return [];
+      // websearch_to_tsquery takes any text without a syntax error; "or" joins the words.
+      const query = words.join(" or ");
+      const ranked = await client.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM (
+          SELECT "id", to_tsvector('english', "title" || ' ' || "title" || ' ' || "topic" || ' ' || array_to_string("tags", ' ') || ' ' || "contentText") AS doc
+          FROM ${table("posts")}
+          WHERE "noindex" = false AND "id" <> ${excludeId ?? ""}
+            AND (("status"::text = 'PUBLISHED' AND "publishAt" IS NULL) OR ("status"::text IN ('PUBLISHED', 'SCHEDULED') AND "publishAt" <= (now() AT TIME ZONE 'UTC')))
+        ) AS searched
+        WHERE doc @@ websearch_to_tsquery('english', ${query})
+        ORDER BY ts_rank(doc, websearch_to_tsquery('english', ${query})) DESC, "id" DESC
+        LIMIT ${take}`;
+      const order = ranked.map((row) => row.id);
+      const rows = await client.post.findMany({
+        // publicNow() has the last word on what is public.
+        where: { id: { in: order }, noindex: false, ...publicNow() },
+        select: { id: true, slug: true, title: true, excerpt: true, autoExcerpt: true },
+      });
+      return rows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
     },
     find(id) {
       return client.post.findUnique({ where: { id } });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { DATA_START, looksLikeLeak } from "./guard";
+import { DATA_START, findSecrets, looksLikeLeak } from "./guard";
 
 // Made-up values in each provider's shape. Joined at runtime so secret scanners stay quiet.
 const run = (length: number) => "a1B2c3D4e5".repeat(Math.ceil(length / 10)).slice(0, length);
@@ -69,4 +69,9 @@ test("looksLikeLeak stays fast on text that imitates private-key header lines", 
   assert.equal(looksLikeLeak(`-----BEGIN PRIVATE KEY-----\n${"a:x ".repeat(5000)}${"!".repeat(80)}`), false);
   assert.equal(looksLikeLeak(`-----BEGIN PRIVATE KEY-----\n${"a\n \n".repeat(39)}${"\n \t".repeat(20000)}!`), false);
   assert.ok(performance.now() - start < 1000);
+});
+
+test("findSecrets returns each real key and skips placeholders", () => {
+  assert.deepEqual(findSecrets(`Replace gsk_your_groq_api_key_here with ${FAKE_SECRETS.Groq}`), [FAKE_SECRETS.Groq]);
+  assert.deepEqual(findSecrets("Nothing here."), []);
 });

@@ -8,6 +8,7 @@ import { done, fail, fieldErrorsFrom, formValues, type ActionState } from "@/lib
 import { audit } from "@/lib/admin/audit";
 import { invalidate } from "@/lib/cache/invalidate";
 import { forTraining } from "@/lib/cache/plan";
+import { syncKnowledge } from "@/lib/chatbot/knowledge/sync";
 import { repos, withTx } from "@/lib/data";
 import { log } from "@/lib/log";
 
@@ -50,6 +51,7 @@ export async function createTrainingEntry(_previous: ActionState, formData: Form
         isActive: parsed.data.isActive,
         createdById: auth.user.id,
       });
+      await syncKnowledge(tx, "training", [entry.id]);
 
       await audit(
         {
@@ -95,6 +97,7 @@ export async function updateTrainingEntry(_previous: ActionState, formData: Form
         priority: parsed.data.priority,
         isActive: parsed.data.isActive,
       });
+      await syncKnowledge(tx, "training", [id]);
 
       await audit(
         {
@@ -134,6 +137,7 @@ export async function deleteTrainingEntry(_previous: ActionState, formData: Form
 
     await withTx(async (tx) => {
       await tx.chatTraining.delete(id);
+      await syncKnowledge(tx, "training", [id]);
 
       await audit(
         {

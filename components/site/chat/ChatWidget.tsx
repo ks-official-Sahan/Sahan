@@ -2,9 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-
 import Icon from "@/components/icons/Icon";
-import type { ChatbotConfig } from "@/lib/settings/schema";
 import ChatContactForm from "@/components/chatbot/ChatContactForm";
 import { asksForContact } from "@/lib/chatbot/contact-intent";
 import { useChat } from "@/lib/chatbot/use-chat";
@@ -23,8 +21,9 @@ interface ChatMessage {
 }
 
 interface ChatWidgetProps {
-  enabled: boolean;
-  config: Pick<ChatbotConfig, "greeting">;
+  greeting: string;
+  /** Shown until the visitor sends a first message. */
+  suggestedQuestions: readonly string[];
   siteUrl?: string;
 }
 
@@ -33,7 +32,7 @@ interface ChatWidgetProps {
 // ContactChannels.tsx and the status-dot components for the same
 // convention), instead of hardcoded Tailwind blue/green/gray, so the widget
 // reads as part of the portfolio and not a bolted-on default component.
-export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps) {
+export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: ChatWidgetProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   /** The reply being written: its sentences so far. */
@@ -98,7 +97,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
 
-      if (event.shiftKey && document.activeElement === first) {
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === panelRef.current)) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -111,14 +110,10 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isOpen]);
 
-  if (!enabled) {
-    return null;
-  }
+  const handleSend = async (text: string) => {
+    if (!text.trim() || isLoading) return;
 
-  const handleSend = async () => {
-    if (!input.trim() || isLoading) return;
-
-    const userMessage = { role: "user" as const, content: input };
+    const userMessage = { role: "user" as const, content: text };
     setMessages((prev) => [...prev, userMessage]);
     setInput("");
     if (asksForContact(userMessage.content)) setContactForm((form) => form ?? "asked");
@@ -146,12 +141,13 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
       <div
         ref={panelRef}
         id="chat-widget-panel"
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Chat"
         inert={!isOpen}
         style={{ transitionTimingFunction: "var(--ease-out)" }}
-        className={`mb-3 flex h-[min(28rem,calc(100dvh-11rem))] w-[min(22rem,calc(100vw-2.5rem))] origin-bottom-right flex-col overflow-hidden rounded-[20px] border border-bBORDERFADE bg-bCARD shadow-2xl shadow-black/20 transition-[opacity,transform] duration-200 ${
+        className={`mb-3 flex outline-none h-[min(28rem,calc(100dvh-11rem))] w-[min(22rem,calc(100vw-2.5rem))] origin-bottom-right flex-col overflow-hidden rounded-[20px] border border-bBORDERFADE bg-bCARD shadow-2xl shadow-black/20 transition-[opacity,transform] duration-200 ${
           isOpen ? "pointer-events-auto scale-100 opacity-100" : "pointer-events-none scale-95 opacity-0"
         }`}
       >
@@ -182,9 +178,28 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
         <div className="flex-1 overflow-y-auto overscroll-contain p-4">
         <div role="log" aria-live="polite" aria-label="Conversation" className={`space-y-1 ${messages.length === 0 && !contactForm ? "h-full" : ""}`}>
           {messages.length === 0 && !isLoading && (
-            <div className="flex h-full flex-col items-center justify-center gap-1.5 text-center opacity-70">
-              <p className="text-sm font-semibold">{config.greeting}</p>
-              <p className="text-xs">How can I help?</p>
+            <div className="flex min-h-full flex-col items-center justify-center gap-1.5 text-center">
+              <p className="text-sm font-semibold opacity-70">{greeting}</p>
+              <p className="text-xs opacity-70">How can I help?</p>
+              {suggestedQuestions.length > 0 && (
+                <ul aria-label="Suggested questions" className="mt-3 flex w-full flex-col gap-2">
+                  {suggestedQuestions.map((question, index) => (
+                    <li key={index}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          // The button goes away with the first message; keep focus inside the dialog.
+                          panelRef.current?.focus();
+                          handleSend(question);
+                        }}
+                        className="press w-full break-words rounded-[16px] border border-bBORDERFADE bg-bFCARD px-3.5 py-2 text-left text-sm transition-colors hover:border-bICON"
+                      >
+                        {question}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
           {messages.map((msg, idx) => (
@@ -267,7 +282,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
-                  handleSend();
+                  handleSend(input);
                 }
               }}
               placeholder="Type a message..."
@@ -278,7 +293,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
             />
             <button
               type="button"
-              onClick={handleSend}
+              onClick={() => handleSend(input)}
               disabled={isLoading || !input.trim()}
               className="press flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-bICON text-white transition-opacity disabled:opacity-30 dark:text-black"
               aria-label="Send message"
