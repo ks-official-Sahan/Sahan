@@ -47,8 +47,8 @@ export interface ChainsPanelProps {
   stepUp: { factors: { totp: boolean; passkey: boolean }; secondsLeft: number };
 }
 
-/** The follow choice before any edit: a saved one, else Main when a Main list is saved, else Default. */
-const initialFollow = (saved: ChainsConfig, purpose: TextPurpose): Follow => saved.purposes?.[purpose]?.follow ?? (saved.main ? "main" : "default");
+/** The follow choice before any edit: a saved one, else Main (chainFor: an unsaved Main means the Default chain). */
+const initialFollow = (saved: ChainsConfig, purpose: TextPurpose): Follow => saved.purposes?.[purpose]?.follow ?? "main";
 
 export default function ChainsPanel({ facts, config, version, saved, starts, defaults, running, canManage, stepUp }: ChainsPanelProps) {
   const router = useRouter();
@@ -206,7 +206,7 @@ export default function ChainsPanel({ facts, config, version, saved, starts, def
               }}
             />
           ) : (
-            <p className="text-sm text-muted-foreground">{follow[purpose] === "main" ? "Uses the Main chain above." : "Uses the Default chain, in the built-in order."}</p>
+            <p className="text-sm text-muted-foreground">{follow[purpose] === "main" ? "Uses the Main chain above, or the Default chain while no Main chain is saved." : "Uses the Default chain, in the built-in order."}</p>
           )}
         </section>
       ))}

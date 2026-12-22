@@ -29,6 +29,13 @@ async function fillList(page: Page, list: Locator, name: string, count: number) 
   }
 }
 
+// The review closes only when its own save succeeded; an earlier save's toast can still be on screen.
+async function saveReviewed(page: Page) {
+  await page.getByRole("button", { name: "Save chain", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Review", exact: true })).toBeHidden();
+  await expect(page.getByText("Chains saved.").first()).toBeVisible();
+}
+
 test.describe("super admin", () => {
   test.use({ storageState: STORAGE_STATE.owner });
   // The tests share one session's unlock window and one saved configuration: run them in order.
@@ -68,8 +75,7 @@ test.describe("super admin", () => {
     await unlockIfNeeded(page, secret!);
     await page.getByRole("button", { name: "Review and save", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Review", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Save chain", exact: true }).click();
-    await expect(page.getByText("Chains saved.").first()).toBeVisible();
+    await saveReviewed(page);
 
     await page.reload();
     await expect(list.locator("[data-row]").nth(1)).toContainText(thirdName);
@@ -88,8 +94,10 @@ test.describe("super admin", () => {
     await fillList(page, blogList, "Blog chain", 1);
     await page.getByRole("button", { name: "Review and save", exact: true }).click();
     await expect(page.getByText("This needs no verification window.")).toBeVisible();
-    await page.getByRole("button", { name: "Save chain", exact: true }).click();
-    await expect(page.getByText("Chains saved.").first()).toBeVisible();
+    await saveReviewed(page);
+
+    // A fresh page, so the next edit is not reset by the refresh after the save.
+    await page.reload();
 
     // Chat: Custom needs the window; the unlock is reused when it is still open.
     const chatUses = page.getByRole("group", { name: "Chat uses" });
@@ -99,8 +107,7 @@ test.describe("super admin", () => {
     await unlockIfNeeded(page, secret!);
     await page.getByRole("button", { name: "Review and save", exact: true }).click();
     await expect(page.getByText("This needs the verification window.")).toBeVisible();
-    await page.getByRole("button", { name: "Save chain", exact: true }).click();
-    await expect(page.getByText("Chains saved.").first()).toBeVisible();
+    await saveReviewed(page);
 
     // After a reload both purposes keep Custom and their lists.
     await page.reload();
@@ -113,8 +120,7 @@ test.describe("super admin", () => {
     await chatUses.getByRole("radio", { name: "Follow Main", exact: true }).check();
     await unlockIfNeeded(page, secret!);
     await page.getByRole("button", { name: "Review and save", exact: true }).click();
-    await page.getByRole("button", { name: "Save chain", exact: true }).click();
-    await expect(page.getByText("Chains saved.").first()).toBeVisible();
+    await saveReviewed(page);
     await page.reload();
     await expect(blogUses.getByRole("radio", { name: "Follow Main", exact: true })).toBeChecked();
     await expect(chatUses.getByRole("radio", { name: "Follow Main", exact: true })).toBeChecked();

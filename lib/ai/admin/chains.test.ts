@@ -183,3 +183,14 @@ test("preview: paid use missing shows needs_paid_use through the same resolver",
   const order = await purposeOrder({ ...facts, paidAllowed: false }, { chains: { main: list } }, { blog: [], chat: [] });
   assert.deepEqual(order.blog.map((e) => e.name), ["gemini/flash"], "the paid model is not in the order");
 });
+
+test("a saved list whose model is no longer offered does not block saving another part", async () => {
+  const retired = [{ provider: "gemini", model: "retired" }];
+  const { deps, saved } = fakeDeps({ version: 3, config: { chains: { purposes: { chat: { follow: "main", custom: retired } } } } } as StoredConfig);
+  const chains = { purposes: { chat: { follow: "main", custom: retired }, blog: { follow: "default" } } };
+  assert.deepEqual(await saveChains(chainsOf({ scopes: ["blog"], chains, expectedVersion: 3, confirmed: [] }), deps), { ok: true, changed: true, version: 4 });
+  assert.deepEqual(saved[0]!.config.chains?.purposes?.chat, { follow: "main", custom: retired });
+  // A changed list still has to name offered models.
+  const edited = { purposes: { chat: { follow: "custom", custom: [...retired, { provider: "gemini", model: "flash" }] } } };
+  assert.deepEqual(await saveChains(chainsOf({ scopes: ["chat"], chains: edited, expectedVersion: 3, confirmed: [] }), deps), { ok: false, error: "unknown_model" });
+});

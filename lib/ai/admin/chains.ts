@@ -1,5 +1,5 @@
 import { aiConfigSchema, type AiConfig, type ChainEntry } from "@sahan-sac/ai-core/config";
-import { checkChainItems, purposeChainSchema, startingPaid, type ChainCheckError, type ChainFacts, type ChainPurposes } from "@sahan-sac/ai-core/chain";
+import { checkChainItems, mainChainSchema, purposeChainSchema, sameChain, startingPaid, type ChainCheck, type ChainCheckError, type ChainFacts, type ChainItem, type ChainPurposes } from "@sahan-sac/ai-core/chain";
 import type { TextPurpose } from "@sahan-sac/ai-core/models";
 import { z } from "zod";
 
@@ -49,13 +49,20 @@ export type ChainSaveResult =
 
 const draftSchema = z.object({ main: z.unknown().optional(), purposes: z.record(z.string(), z.unknown()).optional() });
 
-/** Checks every list of the draft against the facts (the same rules for the Main list and the custom ones). */
-export function validateChains(input: unknown, facts: ChainFacts): { ok: true; chains: ChainsConfig } | { ok: false; error: ChainCheckError | "invalid" } {
+/** A list equal to the saved one passes as it is: a model retired since then is skipped at run time and must not block other saves. */
+function checkList(raw: unknown, stored: ChainItem[] | undefined, facts: ChainFacts): ChainCheck {
+  const shape = mainChainSchema.safeParse(raw);
+  if (stored && shape.success && sameChain(shape.data, stored)) return { ok: true, items: stored };
+  return checkChainItems(raw, facts);
+}
+
+/** Checks every changed list of the draft against the facts (the same rules for the Main list and the custom ones). */
+export function validateChains(input: unknown, facts: ChainFacts, saved?: ChainsConfig): { ok: true; chains: ChainsConfig } | { ok: false; error: ChainCheckError | "invalid" } {
   const parsed = draftSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const chains: ChainsConfig = {};
   if (parsed.data.main !== undefined) {
-    const main = checkChainItems(parsed.data.main, facts);
+    const main = checkList(parsed.data.main, saved?.main, facts);
     if (!main.ok) return { ok: false, error: main.error };
     chains.main = main.items;
   }
@@ -68,7 +75,7 @@ export function validateChains(input: unknown, facts: ChainFacts): { ok: true; c
       if (!choice.success) return { ok: false, error: "invalid" };
       if (choice.data.follow === "custom" && !choice.data.custom) return { ok: false, error: "invalid" };
       if (choice.data.custom) {
-        const custom = checkChainItems(choice.data.custom, facts);
+        const custom = checkList(choice.data.custom, saved?.purposes?.[purpose]?.custom, facts);
         if (!custom.ok) return { ok: false, error: custom.error };
         purposes[purpose] = { follow: choice.data.follow, custom: custom.items };
       } else {
@@ -109,7 +116,7 @@ export async function saveChains(input: ChainSaveInput, deps: ChainSaveDeps): Pr
   const current = parsed.data;
 
   const facts = await deps.facts();
-  const valid = validateChains(input.chains, facts);
+  const valid = validateChains(input.chains, facts, current.chains);
   if (!valid.ok) return { ok: false, error: valid.error };
   const next = withChains(current, valid.chains);
 
