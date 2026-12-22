@@ -14,7 +14,9 @@ export type CheckKind =
   | "broken-link"
   /** A site that refuses automatic checks, a timeout, or a link over the limit: unknown, not broken. */
   | "unchecked-link"
-  | "overlap";
+  | "overlap"
+  /** From the claims check, which uses AI: a hint, never proof. */
+  | "unsupported-claim";
 
 export type CheckField = "title" | "excerpt" | "content" | "coverAlt" | "seoTitle" | "seoDescription";
 
