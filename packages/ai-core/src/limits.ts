@@ -58,7 +58,7 @@ export interface LimitHit {
 
 export type LimitCheck = { status: "ok" } | { status: "reached"; hit: LimitHit } | { status: "unknown" };
 
-export const UNKNOWN_LIMIT_TEXT = "Usage could not be read, so this paid provider's limit cannot be checked.";
+export const UNKNOWN_LIMIT_TEXT = "This paid provider has a limit that cannot be checked now: its usage or a price is not available.";
 
 export function hasLimits(limits: LimitsConfig | undefined): boolean {
   const sets = [...Object.values(limits?.providers ?? {}), ...Object.values(limits?.models ?? {}).flatMap((byModel) => Object.values(byModel))];

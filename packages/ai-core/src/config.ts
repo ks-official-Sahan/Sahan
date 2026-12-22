@@ -115,8 +115,7 @@ export function resolveChain(input: { candidates: readonly ChainCandidate[]; con
     }
     if (input.purpose === "chat" && chatTrainingGate(candidate, input.config) === "warning") entry.warning = "training_unreviewed";
     if (input.usage) {
-      const check = checkLimits({ providerId: candidate.id, model: entry.model, limits: input.config.limits, usage: input.usage, priceOf: priceOf(input.config, candidate.id, input.paidAllowed) });
-      const detail = check.status === "reached" ? describeLimit(check.hit) : check.status === "unknown" && candidate.paid ? UNKNOWN_LIMIT_TEXT : null;
+      const detail = limitStop({ providerId: candidate.id, model: entry.model, paid: candidate.paid, config: input.config, usage: input.usage, paidAllowed: input.paidAllowed });
       if (detail) {
         skipped.push({ provider: candidate.id, model: entry.model, reason: "limit_reached", detail });
         continue;
@@ -126,6 +125,16 @@ export function resolveChain(input: { candidates: readonly ChainCandidate[]; con
     else (candidate.paid ? paid : free).push(entry);
   }
   return { entries: [...first, ...free, ...paid], skipped };
+}
+
+/**
+ * Why a usage limit stops this call, as a sentence, or null when it may go ahead. The one rule for the
+ * chain, images and the live test. A limit that cannot be checked stops paid providers only.
+ */
+export function limitStop(input: { providerId: string; model: string | null; paid: boolean; config: AiConfig; usage: UsageInput; paidAllowed: boolean }): string | null {
+  const check = checkLimits({ providerId: input.providerId, model: input.model, limits: input.config.limits, usage: input.usage, priceOf: priceOf(input.config, input.providerId, input.paidAllowed) });
+  if (check.status === "reached") return describeLimit(check.hit);
+  return check.status === "unknown" && input.paid ? UNKNOWN_LIMIT_TEXT : null;
 }
 
 /** A provider model's price for cost limits: a developer's change, else the built-in price (catalog.ts). */

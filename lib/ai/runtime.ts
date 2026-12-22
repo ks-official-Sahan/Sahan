@@ -58,7 +58,7 @@ export const readSavedConfig = cache(async (): Promise<SavedRead> => {
 });
 
 /** The month's usage for the limits, read once per render (React cache), and only when a limit is set (limits-usage.ts). */
-const limitUsage = cache((config: AiConfig) => usageForLimits(config, { read: (from, to) => repos.aiActivity.usageBetween(from, to), now: new Date() }));
+export const limitUsage = cache((config: AiConfig) => usageForLimits(config, { read: (from, to) => repos.aiActivity.usageBetween(from, to), now: new Date() }));
 
 /** The runtime for a purpose. Call once per request and keep the result; inside a render, repeated calls share one read. */
 export async function loadAiRuntime(purpose: TextPurpose): Promise<AiRuntime> {

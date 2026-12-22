@@ -19,3 +19,7 @@ test("a free call needs no confirmation; a confirmed paid call runs", () => {
   assert.deepEqual(liveTestGate({ on: true, paid: false, paidAllowed: false, confirmed: false }), { ok: true });
   assert.deepEqual(liveTestGate({ on: true, paid: true, paidAllowed: true, confirmed: true }), { ok: true });
 });
+
+test("a reached limit refuses the test before the cost question", () => {
+  assert.deepEqual(liveTestGate({ on: true, paid: true, paidAllowed: true, confirmed: false, limited: true }), { ok: false, error: "limit_reached" });
+});

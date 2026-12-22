@@ -124,5 +124,5 @@ test("formats each metric for people", () => {
   assert.equal(formatMetric("requests", 3), "3 requests");
   assert.equal(formatMetric("tokens", 1200), "1200 tokens");
   assert.equal(formatMetric("cost", 2_500_000), "$2.5000");
-  assert.match(UNKNOWN_LIMIT_TEXT, /could not be read/);
+  assert.match(UNKNOWN_LIMIT_TEXT, /cannot be checked/);
 });

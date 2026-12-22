@@ -1,6 +1,7 @@
 import "server-only";
 
-import { providerOn, type AiConfig } from "./config";
+import { limitStop, providerOn, type AiConfig } from "./config";
+import type { UsageInput } from "./limits";
 import type { AiEnv } from "./env";
 import type { AiAttempt } from "./providers";
 
@@ -230,16 +231,18 @@ export interface ImageConfig {
   vertex?: VertexImageConfig;
 }
 
-/** The configured image providers, free first; null when there is none. Paid ones only with AI_ALLOW_PAID. */
-export function imageConfigFromEnv(env: AiEnv, saved?: AiConfig): ImageConfig | null {
+/** The configured image providers, free first; null when there is none. Paid ones only with AI_ALLOW_PAID. One at its usage limit is left out. */
+export function imageConfigFromEnv(env: AiEnv, saved?: AiConfig, usage?: UsageInput): ImageConfig | null {
   const models = imageModels(env);
   const on = (id: string) => !saved || providerOn(saved, id);
   // Paid use is per provider once saved (policy.ts); Gemini and Vertex images cost money.
   const paid = (id: string) => paidFor(saved, id, paidAllowed(env));
+  const underLimit = (id: "nvidia" | "gemini" | "vertex") =>
+    !saved || !usage || limitStop({ providerId: id, model: models[id], paid: id !== "nvidia", config: saved, usage, paidAllowed: paidAllowed(env) }) === null;
   const config: ImageConfig = {};
-  if (env.NVIDIA_API_KEY && on("nvidia")) config.nvidia = { apiKey: env.NVIDIA_API_KEY, model: models.nvidia };
-  if (paid("gemini") && env.GEMINI_API_KEY && on("gemini")) config.gemini = { apiKey: env.GEMINI_API_KEY, model: models.gemini };
-  if (paid("vertex") && vertexImageAvailable(env) && on("vertex")) {
+  if (env.NVIDIA_API_KEY && on("nvidia") && underLimit("nvidia")) config.nvidia = { apiKey: env.NVIDIA_API_KEY, model: models.nvidia };
+  if (paid("gemini") && env.GEMINI_API_KEY && on("gemini") && underLimit("gemini")) config.gemini = { apiKey: env.GEMINI_API_KEY, model: models.gemini };
+  if (paid("vertex") && vertexImageAvailable(env) && on("vertex") && underLimit("vertex")) {
     config.vertex = {
       clientEmail: env.GOOGLE_CLIENT_EMAIL!,
       privateKey: env.GOOGLE_PRIVATE_KEY!,

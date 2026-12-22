@@ -44,7 +44,7 @@ test("usage unreadable: a paid provider with a limit is skipped; a free one with
     provider: "anthropic",
     model: "claude-opus-5-6",
     reason: "limit_reached",
-    detail: "Usage could not be read, so this paid provider's limit cannot be checked.",
+    detail: "This paid provider has a limit that cannot be checked now: its usage or a price is not available.",
   });
 });
 

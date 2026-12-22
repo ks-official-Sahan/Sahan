@@ -55,7 +55,7 @@ export function chooseRuntime(input: { purpose: TextPurpose; env: AiEnv; read: S
       providers,
       entries,
       skipped,
-      image: imageConfigFromEnv(env, saved.config),
+      image: imageConfigFromEnv(env, saved.config, usage ?? undefined),
       switches: saved.config.switches ?? {},
     };
   }
