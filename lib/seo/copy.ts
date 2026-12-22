@@ -34,7 +34,19 @@ function trimWords(text: string, max: number): string {
   return base.length > 0 ? base : cut.trim();
 }
 
-/** Full document title, with the name when it fits, never past 60 characters. */
+/** Words that leave a cut title hanging: "In-Memory Data Store for". */
+const DANGLING = /\s+(?:a|an|the|and|or|&|of|for|in|on|to|with|by|its|your|how)$/i;
+
+/** The part before a colon or dash when it says enough alone, else whole words that do not end on a joining word. */
+function shortTitle(text: string, max: number): string {
+  const clause = text.split(/:\s|\s[–—-]\s/u)[0]!.trim();
+  if (clause.length >= 12 && clause.length <= max) return clause;
+  let cut = trimWords(text, max);
+  while (DANGLING.test(cut)) cut = cut.replace(DANGLING, "");
+  return cut;
+}
+
+/** Full document title, never past 60 characters: with the name when both fit, the page title alone when only it fits. */
 export function documentTitle(pageTitle: string, brand = BRAND): string {
   const clean = pageTitle.replace(/\s+/g, " ").trim().replace(/[|\s]+$/u, "");
   if (!clean) return brand;
@@ -44,7 +56,8 @@ export function documentTitle(pageTitle: string, brand = BRAND): string {
   const suffix = ` | ${brand}`;
   const branded = `${clean}${suffix}`;
   if (branded.length <= TITLE_MAX) return branded;
-  return `${trimWords(clean, TITLE_MAX - suffix.length)}${suffix}`;
+  if (clean.length <= TITLE_MAX) return clean;
+  return `${shortTitle(clean, TITLE_MAX - suffix.length)}${suffix}`;
 }
 
 /** The first of these that fits whole: "<Project> website developer" (what people search for a client site), "<Project> developer case study", "<Project> developer". */
@@ -79,6 +92,15 @@ function sentences(text: string): string[] {
   return parts.filter(Boolean);
 }
 
+/** Up to the last comma when that leaves enough to read, else whole words that do not end on a joining word. */
+function shortPhrase(text: string, max: number): string {
+  let cut = trimWords(text, max);
+  const comma = cut.lastIndexOf(",");
+  if (comma >= DESCRIPTION_MIN) return cut.slice(0, comma);
+  while (DANGLING.test(cut)) cut = cut.replace(DANGLING, "").replace(/[,;:]$/, "");
+  return cut;
+}
+
 /** Whole sentences that fit, then a word boundary. Never a slice that ends inside a word. */
 function fitSentences(text: string, max: number): string {
   const parts = sentences(text);
@@ -98,7 +120,8 @@ function fitSentences(text: string, max: number): string {
     }
   }
   if (chosen.length >= DESCRIPTION_MIN || (chosen && parts.length === 1 && chosen.length <= max)) return chosen;
-  if (!chosen) return trimWords(text, max);
+  // One sentence longer than the limit: stop on a whole phrase and show that it goes on.
+  if (!chosen) return `${shortPhrase(text, max - 1)}…`;
   return chosen;
 }
 

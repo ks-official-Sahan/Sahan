@@ -1,3 +1,4 @@
+import { Identity } from "@/config/site";
 import type { Project, ProjectLink } from "@/types/project";
 
 // Every project below is real work, grouped by where it was built. Links only
@@ -386,6 +387,7 @@ const freelanceProjects: Project[] = [
     category: "freelance",
     status: "live",
     platforms: ["web"],
+    tech: ["Next.js", "React", "TypeScript", "Tailwind CSS", "Prisma", "GSAP"],
     links: [
       { kind: "website", url: "https://d.valoremrealestate.ae" },
       { kind: "mirror", url: "https://valorem-ae.vercel.app" },
@@ -428,6 +430,7 @@ const freelanceProjects: Project[] = [
     category: "freelance",
     status: "live",
     platforms: ["web"],
+    tech: ["Next.js", "React", "TypeScript", "Tailwind CSS", "Prisma", "GSAP"],
     links: [
       { kind: "website", url: "https://questside.ae" },
       { kind: "mirror", url: "https://questside-ae.vercel.app" },
@@ -470,6 +473,7 @@ const freelanceProjects: Project[] = [
     category: "freelance",
     status: "live",
     platforms: ["web"],
+    tech: ["Next.js", "React", "TypeScript", "Tailwind CSS", "WebGL"],
     links: [
       { kind: "website", url: "https://lakeviewtangalle.com" },
       { kind: "mirror", url: "https://lakeviewtangalle.vercel.app" },
@@ -540,6 +544,7 @@ const newProjects: Project[] = [
     category: "freelance",
     status: "live",
     platforms: ["web"],
+    tech: ["Next.js", "React", "TypeScript", "Tailwind CSS", "GSAP"],
     links: [{ kind: "website", url: "https://valorempropertyfinder.com" }],
     image: { src: "/works/valorem-property-finder.webp", alt: "Valorem Property Finder home page: property search with buy, rent and commercial filters" },
     gallery: [
@@ -558,6 +563,7 @@ const newProjects: Project[] = [
     category: "freelance",
     status: "live",
     platforms: ["web"],
+    tech: ["Next.js", "React", "TypeScript", "Tailwind CSS"],
     links: [
       { kind: "website", url: "https://greenroamer.vercel.app" },
       { kind: "youtube", url: "https://www.youtube.com/@GreenRoamer" },
@@ -581,6 +587,7 @@ const newProjects: Project[] = [
     category: "contract",
     status: "live",
     platforms: ["web"],
+    tech: ["Next.js", "React", "TypeScript", "Tailwind CSS", "GSAP", "Three.js"],
     links: [
       { kind: "website", url: "https://www.evision-it.com/en" },
       { kind: "mirror", url: "https://evision-it.vercel.app" },
@@ -669,6 +676,16 @@ export const isWebsiteOnly = (project: Pick<Project, "category" | "platforms" | 
   project.platforms?.length === 1 &&
   project.platforms[0] === "web" &&
   (project.links ?? []).some((link) => link.kind === "website");
+
+const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
+
+/** The page about the developer on this Work's own site, unless the Work already links to one. */
+export function developerPageOf(project: Pick<Project, "links">): string | undefined {
+  const links = project.links ?? [];
+  if (links.some((link) => link.url.includes("/developer"))) return undefined;
+  const hosts = new Set(links.map((link) => hostOf(link.url)));
+  return Identity.developerPages.find((url) => hosts.has(hostOf(url)));
+}
 
 // The first working site link whose headers allow an iframe here, for the live preview.
 // None when the Work has its live preview switched off.

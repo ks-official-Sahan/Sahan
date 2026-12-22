@@ -3,6 +3,7 @@ import "server-only";
 import { revalidatePath, revalidateTag } from "next/cache";
 
 import { log } from "@/lib/log";
+import { notifyIndexNow } from "@/lib/seo/indexnow";
 import { notifyContentChanged } from "@/lib/webhooks/dispatch";
 
 import { purgeRedisTag } from "./cached";
@@ -44,4 +45,5 @@ export async function invalidate(plan: InvalidationPlan): Promise<void> {
   // Headless consumers get the same refresh as a signed "content.changed"
   // webhook, sent after the response (lib/webhooks/dispatch.ts).
   notifyContentChanged(plan);
+  notifyIndexNow(plan);
 }

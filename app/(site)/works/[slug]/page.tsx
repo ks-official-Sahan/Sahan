@@ -7,7 +7,7 @@ import CoastScene from "@/components/works/CoastScene";
 import LivePreview from "@/components/works/LivePreview";
 import ProjectLinks from "@/components/works/ProjectLinks";
 import ProjectPreview, { platformLabels, StatusBadge } from "@/components/works/ProjectPreview";
-import { Projects, isWebsiteOnly, previewLink, resolveLinks, teamOf } from "@/contents/projects";
+import { Projects, developerPageOf, isWebsiteOnly, previewLink, resolveLinks, teamOf } from "@/contents/projects";
 import { Site, SiteMetadata } from "@/config/site";
 import { getProjects } from "@/lib/collections";
 import { pageMetadata } from "@/lib/metadata";
@@ -103,6 +103,10 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
     ["Team", project.organizationUrl ? <a href={project.organizationUrl} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">{teamOf(project)}<span className="sr-only"> (opens in a new tab)</span></a> : teamOf(project)],
     ["Year", project.year],
   ];
+  const developerPage = developerPageOf(project);
+  if (developerPage) {
+    facts.push(["Developer page", <a key="developer" href={developerPage} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 items-center break-all underline underline-offset-4">{new URL(developerPage).hostname.replace(/^www\./, "")}<span className="sr-only"> (opens in a new tab)</span></a>]);
+  }
   if (project.platforms?.length) facts.push(["Platforms", project.platforms.map((platform) => platformLabels[platform]).join(", ")]);
 
   return (

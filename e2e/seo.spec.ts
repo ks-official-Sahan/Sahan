@@ -56,6 +56,13 @@ test("llms.txt is served as plain text markdown", async ({ request }) => {
   expect((await response.text()).trim().length).toBeGreaterThan(0);
 });
 
+test("humans.txt names the developer as plain text", async ({ request }) => {
+  const response = await request.get("/humans.txt");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("text/plain");
+  expect(await response.text()).toContain("Developer: Sahan Sachintha");
+});
+
 test("Accept: text/markdown on / returns the Markdown twin; normal Accept returns HTML", async ({ request }) => {
   const markdown = await request.get("/", { headers: { accept: "text/markdown" } });
   expect(markdown.status()).toBe(200);

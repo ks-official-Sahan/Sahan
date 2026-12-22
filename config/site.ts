@@ -70,9 +70,7 @@ export const Identity = {
     "sahan-sac",
   ],
   /** The names shown in visible page text (footer), so name searches match words on the page, not only JSON-LD. */
-  knownAs: ["Sahan Sac", "Sahan Subasinghe", "Sahan Sub",],
-  gamingName: "King Sahan",
-  githubName: "ks-official-Sahan",
+  knownAs: ["Sahan Sac", "Sahan Subasinghe", "Sahan Sub"],
   /** One home town everywhere. Matara is the nearest city, so profiles listing Matara are the same person. */
   locality: "Tangalle",
   region: "Southern Province",

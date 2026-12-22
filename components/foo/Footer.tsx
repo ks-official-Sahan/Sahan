@@ -14,6 +14,7 @@ const SITE_LINKS = [
   { href: "/about", label: "About" },
   { href: "/works", label: "Works" },
   { href: "/updates", label: "Updates" },
+  { href: "/cv", label: "CV" },
   { href: "/feedback", label: "Feedback" },
   { href: "/contact", label: "Contact" },
 ] as const;
@@ -59,7 +60,7 @@ const Footer = () => (
               <span className="text-sm text-secondaryT">{Site.myRole}</span>
               {/* Visible on every page so name searches ("Sahan Sac", "Sahan Subasinghe") match page text, not only JSON-LD. */}
               <span className="text-xs text-secondaryT">
-                Also known as {Identity.knownAs.join(", ")}  <span className="sr-only">{Identity.gamingName} & {Identity.githubName}</span> · {Identity.fullNameVariant}
+                Also known as {Identity.knownAs.join(", ")} · {Identity.fullNameVariant}
               </span>
             </p>
           </div>

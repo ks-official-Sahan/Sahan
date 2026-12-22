@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { chartFigureHtml } from "@sahan-sac/blog-kit/chart";
-import { extractToc, renderPostContent } from "./render";
+import { applyImageTokenToHtml } from "@sahan-sac/blog-kit/ai-image-tokens";
+import { dropImagePrompts, extractToc, renderPostContent } from "./render";
+
+test("dropImagePrompts removes the prompt a failed AI image leaves, and nothing else", () => {
+  const html = applyImageTokenToHtml('<p>a</p><figure><img src="t1" alt="A chart (2026)"></figure><p><em>b</em></p>', "t1", null);
+  assert.match(html, /Add an image here/);
+  assert.equal(dropImagePrompts(html), "<p>a</p><p><em>b</em></p>");
+  assert.equal(dropImagePrompts("<p>c <em>(Add an image here — x.)</em> d</p>"), "<p>c  d</p>");
+});
 
 // ─── renderPostContent ──────────────────────────────────────────────────
 

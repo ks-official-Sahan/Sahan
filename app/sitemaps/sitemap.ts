@@ -28,6 +28,13 @@ const STATIC_ROUTES: Array<{ path: string; page: CmsPage | null }> = [
   { path: "/cv", page: "about" },
 ];
 
+/**
+ * When the page templates last changed what these pages say, which a CMS edit date cannot know.
+ * Search engines recrawl on lastmod, so move it when titles, headings or page text change in code.
+ */
+const TEMPLATES_REVISED = "2026-12-22T00:00:00.000Z";
+const lastChanged = (edited: string) => new Date(Math.max(Date.parse(edited), Date.parse(TEMPLATES_REVISED)));
+
 /** Cursor-backed sitemap ids avoid large offset scans and keep sitemap reads bounded. */
 export async function generateSitemaps(): Promise<Array<{ id: string }>> {
   return (await sitemapIds()).map((id) => ({ id }));
@@ -59,7 +66,7 @@ export default async function sitemap({ id: idPromise }: { id: Promise<string> }
         const lastModified = route.path === "/updates" ? newestPostAt : lastModifiedByRoute[index];
         return {
           url: `${origin}${route.path}`,
-          ...(lastModified ? { lastModified: new Date(lastModified) } : {}),
+          ...(lastModified ? { lastModified: route.path === "/updates" ? new Date(lastModified) : lastChanged(lastModified) } : {}),
           changeFrequency: route.path === "" ? "weekly" : "monthly",
           priority: route.path === "" ? 1 : 0.7,
         };
@@ -68,7 +75,7 @@ export default async function sitemap({ id: idPromise }: { id: Promise<string> }
 
   const projectEntries: MetadataRoute.Sitemap = projects.filter((project) => isIndexableProject(project.status)).map((project) => ({
     url: `${origin}/works/${project.slug}`,
-    ...(project.updatedAt ? { lastModified: new Date(project.updatedAt) } : {}),
+    ...(project.updatedAt ? { lastModified: lastChanged(project.updatedAt) } : {}),
     changeFrequency: "monthly",
     priority: project.featured ? 0.8 : 0.6,
   }));

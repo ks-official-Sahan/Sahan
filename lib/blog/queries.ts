@@ -1,5 +1,6 @@
 import "server-only";
 
+import { Site, SiteMetadata } from "@/config/site";
 import { cached } from "@/lib/cache/cached";
 import { loadOrNull } from "@/lib/cache/fallback";
 import { isValidPostSlug, TAGS } from "@/lib/cache/tags";
@@ -7,6 +8,7 @@ import { repos } from "@/lib/data";
 import { extractText, sanitizeRich } from "@/lib/cms/rich-text";
 import { log } from "@/lib/log";
 import { autoExcerptOf } from "@/lib/blog/excerpt";
+import { dropImagePrompts } from "@/lib/blog/render";
 import { isIndexableArticle } from "@/lib/seo/copy";
 import { isDue, visibleAhead } from "@/lib/blog/visibility";
 import { UpdatesContent } from "@/contents/updates";
@@ -148,18 +150,16 @@ function toSummary(row: PostRow): BlogPostSummary {
     seoTitle: row.seoTitle || undefined,
     seoDescription: row.seoDescription || undefined,
     canonicalUrl: row.canonicalUrl || undefined,
-    authorName: row.author?.name || undefined,
+    // The owner's account is named "Sahan": give it his full name, so the byline and JSON-LD point at the one Person.
+    authorName: (row.author?.name === Site.author ? SiteMetadata.author : row.author?.name) || undefined,
     noindex: row.noindex || undefined,
   };
 }
 
 function toView(row: FullPostRow): BlogPostView {
-  return {
-    ...toSummary(row),
-    // Re-sanitized: never trust a stored value, even one this loader wrote itself.
-    contentHtml: sanitizeRich(row.contentHtml),
-    contentText: extractText(row.contentHtml),
-  };
+  // Re-sanitized: never trust a stored value, even one this loader wrote itself.
+  const contentHtml = dropImagePrompts(sanitizeRich(row.contentHtml));
+  return { ...toSummary(row), contentHtml, contentText: extractText(contentHtml) };
 }
 
 // The cached reads below look VISIBLE_AHEAD_MS ahead, and their `select`

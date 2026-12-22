@@ -87,6 +87,79 @@ Client developer pages, re-measured 2026-12-22. All answer 200, are indexable, l
 
 QuestSide, valoremrealestate.ae and Valorem Property Finder publish the same 64 listing URLs, so they compete with each other in search.
 
+## Live check (2026-12-22, after the fourth pass)
+
+Read-only check of production. All 34 sitemap URLs answer 200 with a self canonical, `index, follow`, one H1, a unique title and description, valid JSON-LD and alt attributes. The fourth pass is live. `/` and articles answer Markdown to `Accept: text/markdown`; other pages answer HTML by design. Rankings and Core Web Vitals were not measured.
+
+| Finding | Where | Fix |
+|---|---|---|
+| Article author is "Sahan" with no Person `@id`, so articles are not tied to the main identity | all 5 indexable articles: JSON-LD and `meta author`. `postJsonLd` adds the `@id` only when the name equals `SiteMetadata.author` | owner: set the admin account name to "Sahan Sachintha". Articles pick it up within about 10 minutes (300 s cache) |
+| Titles cut mid-phrase: "Redis: In-Memory Data Store for", "Security Risks of Vibe Coding & Smart", "Unpacking Claude Opus 5.5: A Leap in AI" | `documentTitle` in `lib/seo/copy.ts` cuts the title to keep the name | fixed in code, not deployed: `documentTitle` drops the name or cuts at the colon |
+| `/cv` and `/privacy/request` are linked from one page each | internal links | fixed in code, not deployed: `/cv` is in the footer. `/privacy/request` needs no more links |
+| Still open from the fourth pass | the four client developer page rows, the "PPA RCC" rename, the Property Finder webhook post | see above |
+
+## Fifth pass (2026-12-22)
+
+The Search Console exports end on 2026-12-18, before the host switch and the redirects, so they describe the old setup. Export them again in January.
+
+Changed on the site (not committed yet):
+
+- Blog titles are never cut mid-phrase. When the name does not fit, the title stands alone, or shortens at its colon (`documentTitle`).
+- Articles by the account named "Sahan" are credited to "Sahan Sachintha" with the Person `@id`. No admin change is needed.
+- Client website pages link to the developer page on that client's site (`developerPageOf`). Until now most of those pages had no visible link from this site.
+- The footer links `/cv`. The footer no longer carries hidden (`sr-only`) names: text that only search engines see breaks Google's spam policy on hidden text. Those names stay in the JSON-LD and llms.txt.
+- Sitemap `lastmod` for pages and works is at least the date the templates changed (`TEMPLATES_REVISED`). It said September, which gave Google no reason to recrawl.
+- `contents/projects.ts` lists the stack of six client sites, read from each repo's `package.json`. The live pages read the database, so this shows after `pnpm db:sync-projects`, which also applies the "PPA RCC" name and overwrites admin edits to those works.
+- E2E on `master` stopped before its first test because no spec requested `/humans.txt`. It has one now.
+
+### Search Console: do this first
+
+sahansac.vercel.app now redirects every path, including its verification file. Google does not follow a redirect to another domain for a verification file, so that property will lose its verification. Google recommends the HTML tag method for a site that redirects everything.
+
+1. Open the sahansac.vercel.app property, Settings, Ownership verification, HTML tag. Copy the tag. It has to be added to this site's `<head>` (it is not there today).
+2. After the deploy, verify sahansac.vercel.app with the tag.
+3. In that property: Settings, Change of address, and choose sahansachintha.vercel.app. This tells Google to prefer the new host. Keep the redirects for at least 180 days.
+4. Do not start a second move to sahansachintha.com until this one has settled: Google advises against chained moves.
+
+### Blog topics from the two 2026-12-21 lists
+
+Use the "web app development" list. Its readers hire developers. The "sahan sachintha" list is career advice for job seekers: it brings the wrong readers and does nothing for name searches, so skip it.
+
+| Order | Post | Ideas covered | State |
+|---|---|---|---|
+| 1 | How to hire a web developer when you are not technical | 2, 3, 5, 7, 11, 14, 18, 26, 32, 34 | drafted: `docs/drafts/hire-web-developer-non-technical.md` |
+| 2 | Real estate website cost in Dubai | 1, 27, 28 | drafted, needs prices |
+| 3 | Website or web app: which one you need | 4, 21, 33 | not written |
+| 4 | How long a web app takes to build | 8, 12, 24, 30 | needs real timelines |
+| 5 | Can AI tools build my web app? | 9, 13 | not written; link to the vibe coding post |
+
+## Content and indexing pass (2026-12-22)
+
+Changed in code (not deployed yet):
+
+- Unfilled "(Add an image here ...)" editor prompts are removed from public posts (`dropImagePrompts`). Two are live in the Claude Opus 5.5 post. The admin editor still shows them.
+- Descriptions that must be shortened end on a whole phrase with "…" instead of "along with its".
+- Publishing or editing a post or a Work pings IndexNow for the changed pages (`notifyIndexNow`, called by `invalidate`). It needs `INDEXNOW_KEY` in Vercel, equal to the name of the key file in `public/`.
+
+Search Console, sahansac.vercel.app:
+
+- The verification file on that host now redirects (308) to sahansachintha.vercel.app. Google does not follow redirects to another domain for that file, so ownership of the old property will lapse after a grace period.
+- While it is still verified, try Settings, Change of address, from sahansac.vercel.app to sahansachintha.vercel.app. Google asks for a 301 from the old home page and does not mention 308. If the check refuses it, set that domain's redirect to 301 in Vercel. Google's page does not say whether vercel.app hosts are accepted.
+
+Posts to act on in the admin panel:
+
+| Post | Problem | Action |
+|---|---|---|
+| Valorem Property Finder Webhook Setup | a client's internal runbook: their live webhook address, CRM vendor and account steps | unpublish |
+| Unpacking Claude Opus 5.5 | no measured facts ("is expected to show"), compares against GPT-4o and Gemini 1.5 Pro | unpublish, or rewrite from real use |
+| Redis, React Query | generic; the official documentation answers the same searches | keep, add an example from a real project |
+
+The two Reddit topic lists (80 titles):
+
+- "sahan sachintha" list: skip all 40. They are job-seeker topics. Those readers do not hire, and the site shows no hiring or recruiting experience to back the advice.
+- "web app development" list: the audience is right, but the plain titles are held by HubSpot, BDC and Business.com. Write only where a real project gives the answer: cost (1, 6, 27, 28) as the Dubai real estate post; hiring for non-technical owners (2, 3, 5, 7, 11, 14, 29, 32) as one post, not eight; web app or website (4, 9, 33); timelines (8, 24, 30) once there are real ones.
+- New draft, outside both lists: `docs/drafts/villa-website-direct-bookings.md`.
+
 ## Tracking: recheck monthly
 
 Signed out, English, one check each. "Not in top 10" means not on the first page. Copy the table under a new date each month; do not overwrite it.

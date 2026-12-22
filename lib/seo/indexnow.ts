@@ -1,9 +1,13 @@
 import "server-only";
 
+import { after } from "next/server";
+
 import { Projects } from "@/contents/projects";
 import { getAllIndexablePosts } from "@/lib/blog/queries";
+import type { InvalidationPlan } from "@/lib/cache/plan";
 import { getProjects } from "@/lib/collections";
 import { isIndexableProject } from "@/lib/seo/copy";
+import { log } from "@/lib/log";
 import { siteUrl } from "@/lib/site-url";
 
 // IndexNow: tells Bing and every other participating search engine about a
@@ -95,6 +99,31 @@ export async function pingIndexNowWithStatus(urls: string[]): Promise<IndexNowPi
   });
 
   return { configured: true, submitted: unique.length, endpoints };
+}
+
+/** The public pages among an invalidation's paths: no API, Markdown copies, feeds or route patterns. */
+export function changedPages(plan: InvalidationPlan): string[] {
+  return plan.paths.filter((entry): entry is string => typeof entry === "string" && !/^\/(?:api|md)(?:\/|$)|[.[]/.test(entry));
+}
+
+/** Tells IndexNow about the pages a content change refreshed, after the response. Never throws. */
+export function notifyIndexNow(plan: InvalidationPlan): void {
+  const pages = changedPages(plan);
+  if (pages.length === 0 || process.env.NODE_ENV !== "production" || !isIndexNowConfigured()) return;
+  try {
+    after(async () => {
+      try {
+        const origin = await siteUrl();
+        const { endpoints } = await pingIndexNowWithStatus(pages.map((path) => absoluteSiteUrl(path, origin)));
+        const failed = endpoints.filter((endpoint) => !endpoint.ok);
+        if (failed.length > 0) log.warn("indexnow ping refused", { failed });
+      } catch (error) {
+        log.warn("indexnow ping failed", { error: String(error) });
+      }
+    });
+  } catch {
+    // Outside a request (a script): there is no response to send after.
+  }
 }
 
 /**

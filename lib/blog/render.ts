@@ -12,6 +12,12 @@ import { cloudinaryImageUrl, cloudinarySrcSet } from "@sahan-sac/media-kit/deliv
 // lib/blog/markdown.ts already baked in. Pure and isomorphic (no
 // "server-only"): the admin preview calls it in the browser.
 
+// The prompt blog-kit's ai-image-tokens.ts leaves where an AI image failed. It is for the editor, not for readers.
+const IMAGE_PROMPT_RE = /<p[^>]*>\s*<em>\(Add an image here (?:(?!<\/em>)[\s\S])*<\/em>\s*<\/p>|<em>\(Add an image here (?:(?!<\/em>)[\s\S])*<\/em>/g;
+
+/** Removes unfilled "Add an image here" prompts from a post's HTML before it is public. */
+export const dropImagePrompts = (html: string): string => html.replace(IMAGE_PROMPT_RE, "");
+
 const CHART_FIGURE_RE = /<figure data-chart="(?:bar|line|pie)">[\s\S]*?<\/figure>/g;
 
 // A wide table scrolls inside its own focusable region instead of widening

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 
-import { isWebsiteOnly, primaryLink, Projects, resolveLinks } from "@/contents/projects";
+import { developerPageOf, isWebsiteOnly, primaryLink, Projects, resolveLinks } from "@/contents/projects";
 
 const links = [
   { kind: "website" as const, url: "https://main.test" },
@@ -65,4 +65,12 @@ test("isWebsiteOnly: client sites yes; apps, products and demos no", () => {
   const slugs = new Set(Projects.filter(isWebsiteOnly).map((project) => project.slug));
   for (const slug of ["valorem", "lakeview-villa-tangalle", "green-roamer", "ppa-rcc", "evision-it", "questside"]) assert.ok(slugs.has(slug), slug);
   for (const slug of ["wizzie-words", "encyclos", "d-bone", "weeraman-finance"]) assert.ok(!slugs.has(slug), slug);
+});
+
+test("developerPageOf: a Work finds the developer page on its own site, once", () => {
+  const page = (slug: string) => developerPageOf(Projects.find((project) => project.slug === slug)!);
+  assert.equal(page("evision-it"), "https://www.evision-it.com/en/developer");
+  assert.equal(page("questside"), "https://questside.ae/developer");
+  assert.equal(page("lakeview-villa-tangalle"), undefined); // already in its links
+  assert.equal(page("wizzie-words"), undefined);
 });
