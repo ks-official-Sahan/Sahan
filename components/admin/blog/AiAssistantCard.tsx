@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 
 import ModelPicker from "./ModelPicker";
 import SidebarCard from "./SidebarCard";
+import type { SectionWriterProps } from "./writing/SectionWriter";
 import WritingSteps from "./writing/WritingSteps";
 
 // "AI Assistant" card: one Generate click produces a complete post (title,
@@ -133,6 +134,8 @@ export default function AiAssistantCard({
     writing: WritingView | null;
     onDraftSaved: () => void;
     onDirtyChange: (dirty: boolean) => void;
+    onPost: SectionWriterProps["onPost"];
+    onPlace: SectionWriterProps["onPlace"];
   };
 }) {
   const saved = steps?.writing?.settings;
@@ -482,6 +485,8 @@ export default function AiAssistantCard({
           }}
           onDraftSaved={steps.onDraftSaved}
           onDirtyChange={steps.onDirtyChange}
+          onPost={steps.onPost}
+          onPlace={steps.onPlace}
         />
       ) : null}
 

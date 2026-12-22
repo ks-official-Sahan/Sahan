@@ -7,12 +7,10 @@ import { answeringModel, type AiHelperFailure, type BlogAiDeps } from "./deps";
 import { clampText, extractJsonObject } from "./generate";
 import { OUTLINE_HEADING_MAX, OUTLINE_MAX_SECTIONS, OUTLINE_NOTES_MAX, type OutlineEntry, type WritingBrief } from "./outline";
 import { MAX_INSTRUCTIONS_LENGTH, MAX_RESOURCES_LENGTH, type BlogSiteProfile } from "./prompts";
+import { MAX_SOURCES_LENGTH } from "./sources";
 
 // Asks a model for the Outline of a post that is written in steps. The admin
 // page and the Topic queue share it, so the Purpose in the log is a parameter.
-
-/** Sources can be longer than pasted text, but not without end. */
-export const MAX_SOURCES_LENGTH = 24_000;
 
 const SECTION_COUNT: Record<WritingBrief["length"], string> = {
   Short: "3 to 4",

@@ -6,6 +6,7 @@ import { MAX_INSTRUCTIONS_LENGTH, MAX_RESOURCES_LENGTH } from "@sahan-sac/blog-k
 import { slugify } from "@sahan-sac/blog-kit/slug";
 
 import { postInputSchema } from "@/lib/blog/schema";
+import { sourcesConfirmationSchema } from "@/lib/blog/sources/schema";
 
 const idSchema = z.string().min(1).max(60);
 
@@ -48,3 +49,22 @@ export function firstDraft(raw: Record<string, unknown>, brief: string) {
     .extend({ content: z.string().trim().max(200_000).default(""), topic: z.string().trim().max(50).default("") })
     .safeParse({ ...raw, title, slug: slugify(text("slug") || title) || "post" });
 }
+
+/** No `sectionId`: the first unfinished section. `sourcesDigest`: the preview of the Post sources the writer confirmed. */
+export const writeSectionSchema = z.object({
+  sessionId: z.string().min(1).max(64),
+  version: z.number().int().positive(),
+  sectionId: z.string().min(1).max(64).optional(),
+  rewrite: z.boolean().default(false),
+  sourcesDigest: sourcesConfirmationSchema.shape.digest.optional(),
+});
+
+/** A finished text that came back to the writer with a question, and that the writer chose. */
+export const lateSectionSchema = z.object({
+  sessionId: z.string().min(1).max(64),
+  sectionId: z.string().min(1).max(64),
+  sectionVersion: z.number().int().positive(),
+  html: z.string().min(1).max(100_000),
+  summary: z.string().max(1000),
+  writtenBy: z.string().min(1).max(200),
+});
