@@ -133,12 +133,11 @@ test.describe("super admin", () => {
 
     // The save is refused and the page refreshes with the new version.
     await page.getByRole("button", { name: "Review and save", exact: true }).click();
-    const refreshed = page.waitForResponse((response) => response.request().method() === "GET" && new URL(response.url()).pathname === "/admin/ai/chains");
     await page.getByRole("button", { name: "Save chain", exact: true }).click();
     await expect(page.getByText("Someone else changed this. Review their change first.")).toBeVisible();
-    await (await refreshed).finished();
 
-    // The edit is still there, and saving it again works.
+    // The edit is still there, and saving it again works. Until the refresh lands a save is refused
+    // again, so the loop waits for it; a dropped edit never comes back and fails the count.
     await expect(async () => {
       await expect(list.locator("[data-row]")).toHaveCount(edited);
       const review = page.getByRole("button", { name: "Review and save", exact: true });
