@@ -85,7 +85,7 @@ function searchRows(env: AiEnv, config: AiConfig): BaseRow[] {
       on: providerOn(config, "voyage"),
       configured: requiredPresent(env, "voyage"),
       developerOnly: true,
-      purposes: [{ label: "Search", text: "Not used yet: Knowledge search arrives in release 3" }],
+      purposes: [{ label: "Search", text: "The chatbot's Knowledge" }],
       lastFor: [],
     },
   ];

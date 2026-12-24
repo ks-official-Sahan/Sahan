@@ -54,7 +54,7 @@ async function BlogListPageContent({ searchParams }: PageProps) {
       />
 
       <HydrationBoundary state={dehydrate(queryClient)}>
-        <BlogListClient canPublish={hasPermission(user, "publishBlog")} canDelete={hasPermission(user, "deleteBlog")} />
+        <BlogListClient canPublish={hasPermission(user, "publishBlog")} canDelete={hasPermission(user, "deleteBlog")} canTrain={hasPermission(user, "manageChatbotTraining")} />
       </HydrationBoundary>
     </div>
   );

@@ -73,6 +73,9 @@ export function fakeHealthState() {
     async integrationResults() {
       return [...rows].filter(([key]) => key.startsWith("integration:")).map(([key, row]) => ({ name: key.slice(12), failures: row.consecutiveFailures, checkedAt: row.checkedAt }));
     },
+    async lastError(key) {
+      return rows.get(key)?.lastError ?? null;
+    },
     async claimClock(key, at, everyMs) {
       const last = clock.get(key);
       if (last && at.getTime() - last.getTime() < everyMs) return false;

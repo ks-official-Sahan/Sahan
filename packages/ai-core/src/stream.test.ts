@@ -173,6 +173,20 @@ test("strict limits: a refused model is not asked, and a success settles once", 
   assert.equal(noPort.result.errorClass, "limit_reached");
 });
 
+test("a picture goes only to a model that accepts it, and its reservation says so", async () => {
+  const reserved: unknown[] = [];
+  const result = await createAiService({
+    logger: silent,
+    providers: [streaming("text-only", ["no"]), streaming("sees", ["yes"], undefined, { group: "gemini", model: "gemini-3.5-flash" })],
+    reserve: async (call) => {
+      reserved.push([call.provider, call.image]);
+      return { ok: true, settle: async () => {} };
+    },
+  }).stream({ ...PROMPT, image: { mimeType: "image/png", base64: "AA==" } }, { maxTokens: 100, open: (attempt) => () => attempt.commit() });
+  assert.equal(result.provider, "sees");
+  assert.deepEqual(reserved, [["sees", true]]);
+});
+
 test("timeoutMs is the wait for commit; deadlineMs ends a committed reply", async () => {
   const quiet = await run({ providers: [hanging("a"), streaming("b", ["yes"])], timeoutMs: 20, deadlineMs: 2_000 }, (attempt) => attempt.provider === "b" && attempt.commit());
   assert.equal(quiet.result.provider, "b");

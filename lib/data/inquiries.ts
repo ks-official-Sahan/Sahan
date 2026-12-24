@@ -1,3 +1,5 @@
+import type { IdFilter } from "@/lib/chatbot/knowledge/tags";
+
 export type InquiryStatus = "NEW" | "CONTACTED" | "CLOSED" | "SPAM";
 
 export interface InquiryRow {
@@ -67,6 +69,7 @@ export interface InquiryListFilters {
   source?: string;
   /** Case-insensitive match on name, email, topic or message. */
   search?: string;
+  ids?: IdFilter;
   limit: number;
   offset: number;
 }

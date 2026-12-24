@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { TrainingBadge, TrainingFilterSelect } from "@/components/admin/chatbot/TrainingControl";
+import type { TrainingFilter, TrainingStatuses } from "@/lib/chatbot/knowledge/tags";
 import type { InquiryRow as Inquiry } from "@/lib/data/inquiries";
 
 import { cn } from "@/lib/utils";
@@ -20,6 +22,9 @@ interface LeadsListProps {
   status?: string;
   source?: string;
   search?: string;
+  /** By lead id: a Draft answer written from it is in the Knowledge. */
+  training: TrainingStatuses;
+  trainingFilter: TrainingFilter | undefined;
 }
 
 const STATUS_FILTERS = [
@@ -30,7 +35,7 @@ const STATUS_FILTERS = [
   { value: "SPAM", label: "Spam" },
 ] as const;
 
-export function LeadsList({ inquiries, total, page, totalPages, status, source, search }: LeadsListProps) {
+export function LeadsList({ inquiries, total, page, totalPages, status, source, search, training, trainingFilter }: LeadsListProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const searchTimer = useRef<number | undefined>(undefined);
@@ -110,6 +115,8 @@ export function LeadsList({ inquiries, total, page, totalPages, status, source, 
           className={cn(fieldClass, "min-w-[12rem] flex-1")}
         />
 
+        <TrainingFilterSelect value={trainingFilter} filters={["used", "unused"]} />
+
         <a href="/api/admin/export/leads" className={buttonVariants.secondary}>
           Export CSV
         </a>
@@ -130,6 +137,7 @@ export function LeadsList({ inquiries, total, page, totalPages, status, source, 
                   <span className="block truncate text-xs text-muted-foreground">
                     {inquiry.topic || "General"} · {formatDateTime(inquiry.createdAt)}
                   </span>
+                  <TrainingBadge status={training[inquiry.id]} />
                 </span>
                 <span className={inquiry.status === "SPAM" ? badgeDangerClass : inquiry.status === "NEW" ? badgeWarningClass : badgeClass}>
                   {STATUS_FILTERS.find((filter) => filter.value === inquiry.status)?.label ?? inquiry.status}
@@ -178,6 +186,9 @@ export function LeadsList({ inquiries, total, page, totalPages, status, source, 
                     <Link href={`/admin/leads/${inquiry.id}`} className={linkClass}>
                       {inquiry.name}
                     </Link>
+                    <span className="mt-1 block empty:hidden">
+                      <TrainingBadge status={training[inquiry.id]} />
+                    </span>
                   </td>
                   <td className={`${tdClass} break-all text-muted-foreground`}>{inquiry.email}</td>
                   <td className={tdClass}>{inquiry.topic || "-"}</td>

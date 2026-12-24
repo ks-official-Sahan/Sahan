@@ -92,7 +92,9 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     children: [
       { href: "/admin/chatbot", label: "Overview", permission: "viewChatHistory" },
       { href: "/admin/chatbot/conversations", label: "Conversations", permission: "viewChatHistory" },
+      { href: "/admin/chatbot/knowledge", label: "Knowledge", permission: "manageChatbotTraining" },
       { href: "/admin/chatbot/training", label: "Training", permission: "manageChatbotTraining" },
+      { href: "/admin/chatbot/improvements", label: "Improvements", permission: "manageChatbotTraining" },
       { href: "/admin/chatbot/settings", label: "Settings", permission: "manageChatbot" },
     ],
   },
@@ -157,7 +159,9 @@ export const ADMIN_COMMANDS: readonly AdminCommand[] = [
   { kind: "page", href: "/admin/works/services", label: "Services", keywords: "works offer", permission: "editCollections" },
   { kind: "page", href: "/admin/works/skills", label: "Skills", keywords: "works stack", permission: "editCollections" },
   { kind: "page", href: "/admin/chatbot/conversations", label: "Chat conversations", keywords: "chatbot history transcripts", permission: "viewChatHistory" },
+  { kind: "page", href: "/admin/chatbot/knowledge", label: "Chatbot Knowledge", keywords: "training sources what the chatbot knows blocked", permission: "manageChatbotTraining" },
   { kind: "page", href: "/admin/chatbot/training", label: "Chatbot training", keywords: "answers faq", permission: "manageChatbotTraining" },
+  { kind: "page", href: "/admin/chatbot/improvements", label: "Chatbot improvements", keywords: "draft answers approve", permission: "manageChatbotTraining" },
 ];
 
 /** The palette commands a user holding these permissions may run. */

@@ -22,9 +22,10 @@ export function inquiryRepo(client: DbClient): InquiryRepo {
         include: { assignee, events: { orderBy: { createdAt: "desc" } }, chatSessions: { select: { sessionId: true }, orderBy: { createdAt: "desc" } } },
       });
     },
-    async list({ status, source, search, limit, offset }) {
+    async list({ status, source, search, ids, limit, offset }) {
       const where: Prisma.InquiryWhereInput = {
         ...(status ? { status } : {}),
+        ...(ids ? { id: ids } : {}),
         ...(source ? { source } : {}),
         ...(search
           ? {

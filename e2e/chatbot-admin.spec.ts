@@ -66,6 +66,93 @@ test.describe("as the developer", () => {
   });
 });
 
+test("a draft answer from a lead starts empty, is checked, and becomes a training entry when approved", async ({ page }) => {
+  const question = `How long does an e2e project take ${uniqueId()}?`;
+  const fields = { question: page.getByLabel("Question").filter({ visible: true }), answer: answerField(page) };
+
+  await page.goto(`/admin/leads/${E2E_ROWS.lead.id}`);
+  await page.getByRole("link", { name: "Write a draft answer" }).click();
+  await expect(page.getByRole("heading", { name: "New draft answer" })).toBeVisible();
+  await expect(fields.question).toHaveValue("");
+  await expect(fields.answer).toHaveValue("");
+  await fields.question.fill(question);
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page).toHaveURL(/\/admin\/chatbot\/improvements$/, { timeout: 15_000 });
+
+  // Waiting only: the chatbot has no such entry yet.
+  await page.goto("/admin/chatbot/training");
+  await expect(page.getByRole("row").filter({ hasText: question })).toHaveCount(0);
+
+  await page.goto("/admin/chatbot/improvements");
+  await page.getByRole("link", { name: `Review: ${question}` }).click();
+  await fields.answer.fill("Write to someone@e2e.test and ask.");
+  await page.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByText("This looks like it holds an email address.")).toBeVisible();
+  await fields.answer.fill("Two to three weeks.");
+  await page.getByRole("button", { name: "Approve" }).click();
+  await expect(page).toHaveURL(/\/admin\/chatbot\/improvements$/, { timeout: 15_000 });
+  await expect(page.getByRole("link", { name: `Review: ${question}` })).toHaveCount(0);
+
+  await page.goto("/admin/chatbot/training");
+  await expect(page.getByRole("row").filter({ hasText: question })).toBeVisible();
+  await page.goto(`/admin/leads/${E2E_ROWS.lead.id}`);
+  await expect(page.getByText("Used for a draft answer").first()).toBeVisible();
+});
+
+test("a draft answer can be dismissed", async ({ page }) => {
+  const question = `Is this e2e draft dismissed ${uniqueId()}?`;
+  await page.goto("/admin/chatbot/improvements/new");
+  await page.getByLabel("Question").filter({ visible: true }).fill(question);
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page).toHaveURL(/\/admin\/chatbot\/improvements$/, { timeout: 15_000 });
+  await page.getByRole("link", { name: `Review: ${question}` }).click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await expect(page).toHaveURL(/\/admin\/chatbot\/improvements$/, { timeout: 15_000 });
+  await expect(page.getByRole("link", { name: `Review: ${question}` })).toHaveCount(0);
+});
+
+function seedApprovedFeedback(name: string): string {
+  const dataPath = path.join(process.cwd(), "lib/data/index.ts");
+  const script = `
+    const { repos } = await import(${JSON.stringify(dataPath)});
+    const row = await repos.feedback.create({ name: ${JSON.stringify(name)}, email: "training-private@e2e.test", message: "They were a pleasure to work with, start to finish.", status: "APPROVED", rating: 5, roleLine: null, serviceGroupId: null, spamScore: 0, ipHash: null, userAgent: null, notifyStatus: null, thanksStatus: null, rejectedAt: null, avatar: null });
+    process.stdout.write("ID:" + row.id);
+  `;
+  const out = execFileSync(
+    process.execPath,
+    ["--env-file-if-exists=.env.local", "--conditions=react-server", "--import", "tsx", "--input-type=module", "-e", script],
+    { encoding: "utf8" }
+  );
+  return out.slice(out.lastIndexOf("ID:") + 3).trim();
+}
+
+test("approved feedback is added to the Knowledge from its list and removed from the Knowledge page", async ({ page }) => {
+  const name = `Training ${uniqueId()}`;
+  seedApprovedFeedback(name);
+  const list = `/admin/feedback?tab=APPROVED&q=${encodeURIComponent(name)}`;
+  await page.goto(list);
+  await page.getByRole("button", { name: `Add to training: ${name}` }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: name }).getByText("Used for training")).toBeVisible();
+
+  await page.goto(`${list}&training=unused`);
+  await expect(page.getByRole("link", { name: new RegExp(`Open feedback from ${name}`) })).toHaveCount(0);
+
+  await page.goto(`/admin/chatbot/knowledge?kind=feedback&q=${encodeURIComponent(name)}`);
+  await expect(page.getByText(/\d+ of \d+ Knowledge parts are ready\./)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Refresh now" })).toBeVisible();
+  const part = page.getByRole("listitem").filter({ hasText: name });
+  await expect(part).toContainText("a pleasure to work with");
+  await expect(part).not.toContainText("training-private@e2e.test");
+  await expect(part.getByRole("link", { name: /^Open original/ })).toHaveAttribute("href", /\/admin\/feedback\//);
+  await part.getByRole("button", { name: /^Remove from training/ }).click();
+  await expect(page.getByText("Nothing matches these filters.")).toBeVisible();
+
+  // The original stays where it was.
+  await page.goto(list);
+  await expect(page.getByRole("button", { name: `Add to training: ${name}` })).toBeVisible();
+});
+
 test("the conversations page renders", async ({ page }) => {
   await page.goto("/admin/chatbot/conversations");
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
@@ -224,6 +311,11 @@ test.describe("editor role", () => {
 
   test("a conversation is not found for an editor", async ({ page }) => {
     await expectAdminNotFound(page, `/admin/chatbot/conversations/${E2E_ROWS.conversation.sessionId}`);
+  });
+
+  // Nor manageChatbotTraining, which approving a draft answer needs.
+  test("the improvements pages are not found for an editor", async ({ page }) => {
+    for (const path of ["", "/new", `/${E2E_ROWS.draft.id}`]) await expectAdminNotFound(page, `/admin/chatbot/improvements${path}`);
   });
 
   test("the sessions API answers 404 for an editor", async ({ request }) => {

@@ -5,11 +5,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import ActionForm, { ConfirmSubmitButton, SubmitButton } from "@/components/admin/ui/ActionForm";
+import { TrainingBulkActions, TrainingControl, TrainingFilterSelect } from "@/components/admin/chatbot/TrainingControl";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import { badgeClass, badgeSuccessClass, badgeWarningClass, buttonVariants, fieldClass, linkClass, tableCheckClass } from "@/components/admin/ui/styles";
 import { deleteFeedbackAction, setFeedbackStatusAction } from "@/lib/actions/feedback";
 import type { ActionState } from "@/lib/actions/state";
 import { formatDateTime } from "@/lib/admin/format";
+import type { TrainingFilter, TrainingStatuses } from "@/lib/chatbot/knowledge/tags";
 import type { FeedbackRow, FeedbackSort, FeedbackStatus } from "@/lib/data/feedback";
 import { cn } from "@/lib/utils";
 import { FEEDBACK_SORT_LABEL, FEEDBACK_TAB_LABEL, FEEDBACK_TABS, type FeedbackTab } from "./params";
@@ -40,11 +42,15 @@ interface FeedbackListProps {
   counts: Record<FeedbackTab, number>;
   services: Array<{ id: string; name: string }>;
   canModerate: boolean;
+  training: TrainingStatuses;
+  trainingFilter: TrainingFilter | undefined;
+  canTrain: boolean;
 }
 
 const excerpt = (text: string) => (text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH).trimEnd()}…` : text);
 
-export default function FeedbackList({ rows, total, page, pageSize, tab, q, sort, service, featured, counts, services, canModerate }: FeedbackListProps) {
+export default function FeedbackList({ rows, total, page, pageSize, tab, q, sort, service, featured, counts, services, canModerate, training, trainingFilter, canTrain }: FeedbackListProps) {
+  const canSelect = canModerate || canTrain;
   const router = useRouter();
   const searchParams = useSearchParams();
   const searchTimer = useRef<number | undefined>(undefined);
@@ -165,13 +171,17 @@ export default function FeedbackList({ rows, total, page, pageSize, tab, q, sort
           />
           Featured only
         </label>
+        <TrainingFilterSelect value={trainingFilter} />
       </div>
 
-      {canModerate && count > 0 ? (
+      {canSelect && count > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-muted/40 p-3" role="group" aria-label="Bulk actions">
           <span className="text-sm text-muted-foreground" aria-live="polite">
             {count} selected
           </span>
+          {canTrain ? <TrainingBulkActions kind="feedback" idsJson={idsJson} onResult={afterBulk} /> : null}
+          {canModerate ? (
+          <>
           <ActionForm action={setFeedbackStatusAction} onResult={afterBulk} className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="ids" value={idsJson} />
             <SubmitButton name="status" value="APPROVED" variant="small" pendingLabel="Working…">
@@ -191,15 +201,17 @@ export default function FeedbackList({ rows, total, page, pageSize, tab, q, sort
               Delete
             </ConfirmSubmitButton>
           </ActionForm>
+          </>
+          ) : null}
         </div>
       ) : null}
 
       <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
         {rows.length === 0 ? (
-          <EmptyState title={EMPTY_TEXT[tab]} description={q || service || featured ? "Try clearing a filter." : undefined} />
+          <EmptyState title={EMPTY_TEXT[tab]} description={q || service || featured || trainingFilter ? "Try clearing a filter." : undefined} />
         ) : (
           <>
-            {canModerate ? (
+            {canSelect ? (
               <div className="flex items-center gap-3 border-b border-border bg-muted/40 px-4 py-2.5">
                 <input
                   type="checkbox"
@@ -216,7 +228,7 @@ export default function FeedbackList({ rows, total, page, pageSize, tab, q, sort
                 const label = `${row.name}${row.serviceName ? `, ${row.serviceName}` : ""}`;
                 return (
                   <li key={row.id} className="flex gap-3 px-4 py-4 transition-colors duration-100 hover:bg-muted/60">
-                    {canModerate ? (
+                    {canSelect ? (
                       <input
                         type="checkbox"
                         aria-label={`Select feedback from ${row.name}`}
@@ -245,6 +257,7 @@ export default function FeedbackList({ rows, total, page, pageSize, tab, q, sort
                         {row.serviceName ? <span>{row.serviceName}</span> : null}
                         <time dateTime={row.createdAt.toISOString()}>{formatDateTime(row.createdAt)}</time>
                       </div>
+                      <TrainingControl kind="feedback" refId={row.id} name={row.name} status={training[row.id]} canManage={canTrain} canAdd={row.status === "APPROVED"} />
                     </div>
                   </li>
                 );

@@ -45,6 +45,7 @@ const ADMIN_ROUTES = [
   "/admin/chatbot",
   "/admin/feedback",
   "/admin/chatbot/conversations",
+  "/admin/chatbot/knowledge",
   "/admin/chatbot/settings",
   "/admin/content",
   "/admin/emails",
@@ -81,6 +82,9 @@ const DEVELOPER_ROUTES = [
   "/admin/chatbot/training",
   "/admin/chatbot/training/new",
   `/admin/chatbot/training/${E2E_ROWS.training.id}`,
+  "/admin/chatbot/improvements",
+  "/admin/chatbot/improvements/new",
+  `/admin/chatbot/improvements/${E2E_ROWS.draft.id}`,
   "/admin/settings",
 ] as const;
 

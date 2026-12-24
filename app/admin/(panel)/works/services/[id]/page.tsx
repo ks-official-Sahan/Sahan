@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import { TrainingControl, TrainingFilterSelect } from "@/components/admin/chatbot/TrainingControl";
 import ActionForm, { ConfirmSubmitButton, Field, SubmitButton } from "@/components/admin/ui/ActionForm";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import VersionField from "@/components/admin/ui/VersionField";
@@ -16,6 +17,8 @@ import {
 } from "@/lib/actions/works";
 import type { ActionState } from "@/lib/actions/state";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
+import { matchesTraining, parseTrainingFilter } from "@/lib/chatbot/knowledge/tags";
+import { trainingFor } from "@/lib/chatbot/knowledge/training";
 import { repos } from "@/lib/data";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
@@ -23,13 +26,17 @@ import ServiceGroupSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "Edit Service Group", robots: "noindex, nofollow, nocache" };
 
-async function EditServiceGroupPageContent({ params }: { params: Promise<{ id: string }> }) {
+async function EditServiceGroupPageContent({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ training?: string | string[] }> }) {
   const { id } = await params;
   const user = await requirePermission("editCollections");
   const canPublish = hasPermission(user, "publishCollections");
 
-  const group = await repos.serviceGroups.findWithServices(id);
+  const canTrain = hasPermission(user, "manageChatbotTraining");
+  const filter = parseTrainingFilter((await searchParams).training);
+  const [group, training] = await Promise.all([repos.serviceGroups.findWithServices(id), trainingFor("service")]);
   if (!group) notFound();
+  // The index is the place in the whole group, which the order buttons need.
+  const shown = group.services.map((service, index) => ({ service, index })).filter((item) => matchesTraining(training, item.service.id, filter));
 
   async function saveGroup(previous: ActionState, formData: FormData): Promise<ActionState> {
     "use server";
@@ -79,10 +86,14 @@ async function EditServiceGroupPageContent({ params }: { params: Promise<{ id: s
       <div className="space-y-4">
         <h2 className="text-lg font-semibold tracking-tight">Services</h2>
 
+        {group.services.length > 0 ? <TrainingFilterSelect value={filter} /> : null}
+
         {group.services.length === 0 ? (
           <p className="text-sm text-muted-foreground">No services in this group yet.</p>
+        ) : shown.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No service matches this training filter.</p>
         ) : (
-          group.services.map((service, index) => (
+          shown.map(({ service, index }) => (
             <div key={service.id} className={cardClass}>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-xs text-muted-foreground">{service.key}</span>
@@ -122,6 +133,8 @@ async function EditServiceGroupPageContent({ params }: { params: Promise<{ id: s
                   ) : null}
                 </div>
               </div>
+
+              <TrainingControl kind="service" refId={service.id} name={service.name} status={training[service.id]} canManage={canTrain} canAdd={service.published} className="mt-2" />
 
               <ActionForm action={updateServiceAction} className="mt-3 grid grid-cols-1 gap-3 s768:grid-cols-2">
                 <input type="hidden" name="id" value={service.id} />
