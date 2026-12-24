@@ -19,8 +19,8 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 - Three releases, each on its own branch with its own pull request, opened only when the owner says so. The owner merges. The design of all three is `docs/superpowers/specs/2026-12-22-ai-core-release-1-design.md`.
 - Release 1 (issue #147, portfolio 2.1.0): merged as PR 183. The packages are on npm as 0.7.0.
-- Release 2 (issue #149, portfolio 2.2.0): built on `feat/blog-kit-2`, not pushed. Writing in steps, Post sources, text tools, suggestions, checks, the Topic queue. One additive migration, `20261223090000_blog_writing`, applied to throwaway local databases only.
-- Release 3 (issue #150, portfolio 2.3.0): built on `feat/chat-kit-2`, which contains release 2, not pushed. Merge release 2 first. Knowledge, streamed replies, optional Voyage search, Draft answers, conversation pages, Playground and attack set. One additive migration, `20261223150000_chatbot_knowledge`, applied to throwaway local databases only.
+- Release 2 (issue #149, portfolio 2.2.0): merged as PR 184. The packages are on npm as 0.8.0. Writing in steps, Post sources, text tools, suggestions, checks, the Topic queue. One additive migration, `20261223090000_blog_writing`, applied to throwaway local databases only.
+- Release 3 (issue #150, portfolio 2.3.0): built on `feat/chat-kit-2`, which contains `master` with release 2, not pushed. Knowledge, streamed replies, optional Voyage search, Draft answers, conversation pages, Playground and attack set. One additive migration, `20261223150000_chatbot_knowledge`, applied to throwaway local databases only.
 - Waiting for the owner in release 3: the wording for `/privacy` and `/cookies` (`docs/privacy-update-draft.md`), and approval for the paid attack run against real models. Until the wording is recorded as live, weekly drafts, AI-written lead drafts and conversation deletion stay off.
 - npm 1.0.0 follows release 3, on the owner's word.
 - Settled terms are in `packages/{ai-core,blog-kit,chat-kit}/GLOSSARY.md`.
