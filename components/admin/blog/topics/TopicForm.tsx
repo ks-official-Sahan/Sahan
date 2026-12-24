@@ -7,13 +7,17 @@ import ActionForm, { Field, SubmitButton } from "@/components/admin/ui/ActionFor
 import { fieldClass } from "@/components/admin/ui/styles";
 import { createTopicAction, updateTopicAction } from "@/lib/actions/blog-topics";
 import type { TopicView } from "@/lib/blog/topics/view";
+import type { BlogQueue } from "@/lib/settings/schema";
 import { cn } from "@/lib/utils";
 
 import { NO_SOURCES, refsOf, type SourceSelection } from "../sources/selection";
 import SourcePicker from "../sources/SourcePicker";
 
+/** What a new topic starts with (Blog writer settings). */
+export type TopicDefaults = Pick<BlogQueue, "length" | "tone">;
+
 /** Adds a topic, or edits the one given. Inside a `<details>`, which a save closes. */
-export default function TopicForm({ topic }: { topic?: TopicView }) {
+export default function TopicForm({ topic, defaults }: { topic?: TopicView; defaults?: TopicDefaults }) {
   const [saves, setSaves] = useState(0);
   return (
     <ActionForm
@@ -23,12 +27,12 @@ export default function TopicForm({ topic }: { topic?: TopicView }) {
       onResult={(state) => state.ok && !topic && setSaves((count) => count + 1)}
       className="space-y-4 pt-4"
     >
-      <TopicFields key={saves} topic={topic} />
+      <TopicFields key={saves} topic={topic} defaults={defaults} />
     </ActionForm>
   );
 }
 
-function TopicFields({ topic }: { topic?: TopicView }) {
+function TopicFields({ topic, defaults }: { topic?: TopicView; defaults?: TopicDefaults }) {
   const id = useId();
   const [sources, setSources] = useState<SourceSelection>(topic ? { ...NO_SOURCES, chosen: topic.sources } : NO_SOURCES);
   return (
@@ -42,7 +46,7 @@ function TopicFields({ topic }: { topic?: TopicView }) {
           <label htmlFor={`${id}-length`} className="text-sm font-medium">
             Length
           </label>
-          <select id={`${id}-length`} name="length" defaultValue={topic?.length ?? "Medium"} className={cn(fieldClass, "mt-1.5")}>
+          <select id={`${id}-length`} name="length" defaultValue={topic?.length ?? defaults?.length ?? "Medium"} className={cn(fieldClass, "mt-1.5")}>
             {WRITING_LENGTHS.map((length) => (
               <option key={length}>{length}</option>
             ))}
@@ -52,7 +56,7 @@ function TopicFields({ topic }: { topic?: TopicView }) {
           <label htmlFor={`${id}-tone`} className="text-sm font-medium">
             Tone
           </label>
-          <select id={`${id}-tone`} name="tone" defaultValue={topic?.tone ?? "Professional"} className={cn(fieldClass, "mt-1.5")}>
+          <select id={`${id}-tone`} name="tone" defaultValue={topic?.tone ?? defaults?.tone ?? "Professional"} className={cn(fieldClass, "mt-1.5")}>
             {WRITING_TONES.map((tone) => (
               <option key={tone}>{tone}</option>
             ))}

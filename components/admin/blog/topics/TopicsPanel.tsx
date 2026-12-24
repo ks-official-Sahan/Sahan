@@ -13,7 +13,7 @@ import type { TopicView } from "@/lib/blog/topics/view";
 import { cn } from "@/lib/utils";
 
 import { moved, writeTopic, type StepAnswer } from "./queue";
-import TopicForm from "./TopicForm";
+import TopicForm, { type TopicDefaults } from "./TopicForm";
 
 // The Topic queue. Rows move by drag, by the Up/Down buttons and by Alt+Up or
 // Alt+Down inside a row; each move is saved at once and announced, and focus
@@ -53,7 +53,7 @@ function EditTopic({ topic }: { topic: TopicView }) {
   );
 }
 
-export default function TopicsPanel({ topics, available }: { topics: TopicView[]; available: boolean }) {
+export default function TopicsPanel({ topics, available, defaults }: { topics: TopicView[]; available: boolean; defaults: TopicDefaults }) {
   const router = useRouter();
   const [seen, setSeen] = useState(topics);
   const [rows, setRows] = useState(topics);
@@ -161,7 +161,7 @@ export default function TopicsPanel({ topics, available }: { topics: TopicView[]
     <div className="space-y-6">
       <details className={cn(cardClass, "p-4")}>
         <summary className="min-h-6 cursor-pointer rounded-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Add a topic</summary>
-        <TopicForm />
+        <TopicForm defaults={defaults} />
       </details>
 
       {available ? null : (
