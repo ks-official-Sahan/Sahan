@@ -17,6 +17,7 @@ export default defineConfig({
     "src/lead.ts",
     "src/handler.ts",
     "src/stream.ts",
+    "src/attacks.ts",
     "src/session-summaries.ts",
   ],
   format: ["esm"],

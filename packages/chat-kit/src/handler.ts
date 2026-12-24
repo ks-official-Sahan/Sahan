@@ -65,6 +65,7 @@ export function prepareChat(input: RunChatInput): { prompt: ModelPrompt; filter:
       // (project and profile URLs in the knowledge), never to a host the model invented.
       allowedHosts: [...new Set([input.siteHostname, ...(input.extraHosts ?? []), ...knowledgeHosts(knowledge)])],
       siteEmail: input.site.email,
+      publicText: [input.site.email, input.site.phoneDisplay, input.site.guidance, knowledge].join("\n"),
     },
   };
 }
