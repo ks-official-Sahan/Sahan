@@ -95,8 +95,10 @@ test("a writer builds, reorders and saves an Outline, and it is there after a re
   await expect(page.getByText("Two moved to position 2 of 3.", { exact: true })).toBeAttached();
   expect(await headings(page)).toEqual(["One", "Two", "Three"]);
 
-  // Drag by the handle.
+  // Drag by the handle. Both rows must be on screen first: scrolling to the target while the button is down ends the drag.
   const items = page.getByRole("list", { name: "Outline sections" }).getByRole("listitem");
+  await page.setViewportSize({ width: 1280, height: 1100 });
+  await items.nth(1).evaluate((item) => item.scrollIntoView({ block: "center", behavior: "instant" }));
   await items.nth(2).getByTitle("Drag to reorder").dragTo(items.nth(0));
   await expect(page.getByText("Three moved to position 1 of 3.", { exact: true })).toBeAttached();
   await saveOutline(page);
@@ -187,10 +189,11 @@ test("sections are asked for one at a time, in order, and a failed one can be re
     };
     open -= 1;
     if (fails) return route.fulfill({ status: 502, json: { ok: false, error: next.error, latest: writing } });
-    const now = new Date().toISOString();
+    // The post's version on the page, or the page would rightly say it changed somewhere else.
+    const before = await page.locator('input[name="updatedAt"]').inputValue();
     const html = `<h2>${next.heading}</h2><p>Text of ${next.heading}.</p>`;
     const sections = states.map(({ id, heading: name, state }) => ({ id, writtenAs: state === "done" && id !== next.id ? name : null }));
-    return route.fulfill({ json: { ok: true, writing, sectionId: next.id, mentions: next.heading === "Two" ? [{ kind: "lead", id: "x", found: "name" }] : [], post: { placement: { sectionId: next.id, html, sections }, before: now, after: now } } });
+    return route.fulfill({ json: { ok: true, writing, sectionId: next.id, mentions: next.heading === "Two" ? [{ kind: "lead", id: "x", found: "name" }] : [], post: { placement: { sectionId: next.id, html, sections }, before, after: new Date().toISOString() } } });
   });
 
   const area = page.getByRole("region", { name: "Sections", exact: true });

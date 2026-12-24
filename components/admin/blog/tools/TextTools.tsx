@@ -45,6 +45,7 @@ export default function TextTools({ editor, postId }: { editor: Editor; postId?:
   const suggestRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const focusNext = useRef<RefObject<HTMLElement | null> | null>(null);
 
   // Keep the target on its text while the writer edits elsewhere in the post.
   useEffect(() => {
@@ -60,12 +61,18 @@ export default function TextTools({ editor, postId }: { editor: Editor; postId?:
   // Leaving the Visual editor or the page stops the request, on the server too.
   useEffect(() => () => requestRef.current?.abort(), []);
 
+  // After React has drawn the control: a frame can come before that, and the focus would be lost.
   // Only when focus is here, or was on a control that is gone: never away from a writer who moved on.
+  useEffect(() => {
+    const to = focusNext.current?.current;
+    if (!to) return;
+    focusNext.current = null;
+    const active = document.activeElement;
+    if (!active || active === document.body || rootRef.current?.contains(active)) to.focus();
+  });
+
   const moveFocus = (to: RefObject<HTMLElement | null>) => {
-    requestAnimationFrame(() => {
-      const active = document.activeElement;
-      if (!active || active === document.body || rootRef.current?.contains(active)) to.current?.focus();
-    });
+    focusNext.current = to;
   };
 
   async function request(target: Target) {
