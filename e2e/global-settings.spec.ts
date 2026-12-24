@@ -459,6 +459,8 @@ test("the chatbot's code is not loaded on a page where it is off", async ({ page
   const visit = async (path: string, check?: (visitorPage: Page) => Promise<void>) => {
     const context = await browser.newContext(visitor);
     try {
+      // The form's Turnstile check keeps the network busy, so "networkidle" never comes on /contact.
+      await context.route("https://challenges.cloudflare.com/**", (route) => route.abort());
       const visitorPage = await context.newPage();
       const scripts: Promise<string>[] = [];
       visitorPage.on("response", (response) => {

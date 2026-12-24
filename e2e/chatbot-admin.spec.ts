@@ -132,7 +132,7 @@ test("approved feedback is added to the Knowledge from its list and removed from
   seedApprovedFeedback(name);
   const list = `/admin/feedback?tab=APPROVED&q=${encodeURIComponent(name)}`;
   await page.goto(list);
-  await page.getByRole("button", { name: `Add to training: ${name}` }).click();
+  await page.getByRole("button", { name: `Add to training ${name}` }).click();
   await expect(page.getByRole("listitem").filter({ hasText: name }).getByText("Used for training")).toBeVisible();
 
   await page.goto(`${list}&training=unused`);
@@ -150,7 +150,7 @@ test("approved feedback is added to the Knowledge from its list and removed from
 
   // The original stays where it was.
   await page.goto(list);
-  await expect(page.getByRole("button", { name: `Add to training: ${name}` })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Add to training ${name}` })).toBeVisible();
 });
 
 test("the conversations page renders", async ({ page }) => {
@@ -196,7 +196,7 @@ test("a conversation opens from the list and shows its reply's rating, sources, 
   await expect(page.getByRole("heading", { name: "Conversation", exact: true, level: 1 })).toBeVisible();
   await expect(page.getByText("E2E fixture chat question?")).toBeVisible();
   await expect(page.getByText("Not helpful", { exact: true })).toBeVisible();
-  await expect(page.getByText("Unanswered", { exact: true })).toBeVisible();
+  await expect(page.locator("ol").getByText("Unanswered", { exact: true })).toBeVisible();
   await expect(page.getByText("e2e-model · e2e-provider · Text search")).toBeVisible();
   await expect(page.getByRole("link", { name: /E2E safe source/ })).toHaveAttribute("href", "/works");
   await expect(page.getByText("E2E unsafe source")).toBeVisible();
@@ -326,7 +326,7 @@ test.describe("editor role", () => {
 
 test("the privacy record is not shown to the owner, who is not a developer", async ({ page }) => {
   await page.goto("/admin/chatbot/settings");
-  await expect(page.getByRole("heading", { name: "Tone and greeting" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Personality, questions, pages and daily limit" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Conversation deletion and privacy" })).toHaveCount(0);
 });
 

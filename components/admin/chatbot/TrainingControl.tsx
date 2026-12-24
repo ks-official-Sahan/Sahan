@@ -75,7 +75,7 @@ export function TrainingControl({
       {showButton ? (
         <button type="button" onClick={change} aria-disabled={pending} aria-busy={pending} className={cn(buttonVariants.small, pending && "opacity-60")}>
           {status ? "Remove from training" : "Add to training"}
-          <span className="sr-only">: {name}</span>
+          <span className="sr-only">{name}</span>
         </button>
       ) : null}
     </div>

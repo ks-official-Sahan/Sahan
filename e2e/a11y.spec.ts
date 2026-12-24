@@ -542,6 +542,8 @@ test.describe("mobile", () => {
             if (el.closest("[inert]")) continue;
             const style = getComputedStyle(el);
             if (style.display === "none" || style.visibility === "hidden") continue;
+            // The content of a closed <details> still has a size, but cannot be touched.
+            if (!el.checkVisibility()) continue;
             const rect = el.getBoundingClientRect();
             if (rect.width === 0 && rect.height === 0) continue;
             // A 1px sr-only skip link is not a visible touch target until it receives focus.
