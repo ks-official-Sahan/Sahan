@@ -35,6 +35,7 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-24 | 1a8b7cc | blog editor | The "Saved" label could differ between the server and the browser, which logged a hydration error (React #418) | The label's text may differ on hydration, as in the revision list | yes |
 | 2026-12-24 | 3bf57cd | chat conversations | Anyone who knew a conversation id could read its history through the chatbot or add to it; callers with no cookie were new each time and could use up the daily limit | A signed cookie names the conversations a browser started; a daily cap for each visitor or address, one shared cap for unknown callers | yes |
 | 2026-12-24 | 915f510 | chat-kit, ai-core | Owner guidance could be repeated to visitors, and a streamed request could be sent again without a reservation | Copied runs of private text are refused; one reservation covers one streamed request | yes |
 | 2026-12-24 | f1484d6 | draft answers | A stand-in refusal could be stored as a draft; names stayed in questions; the oldest replies were read first | Refused text is not stored; capitalised words that are not public are removed; the newest 2,000 come first | yes |
