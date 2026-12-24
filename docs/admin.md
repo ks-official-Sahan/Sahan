@@ -408,7 +408,7 @@ The sidebar group **AI** holds:
 | Activity | `/admin/ai/activity` | The request log, and usage analytics: usage against limits, cost, time per request and trends. |
 | History | `/admin/ai/history` | The latest 100 saved versions, who saved them, compare, and restore. |
 | Blog writer | `/admin/ai/blog` | Blog AI on or off, and its guidance. |
-| Chatbot | `/admin/chatbot` | Overview, Conversations, Training, and Settings (the chatbot switch, tone, personality, reply length, greeting, suggested questions, the pages that show it, daily limit and guidance). |
+| Chatbot | `/admin/chatbot` | Overview, Conversations, Training, Settings (the chatbot switch, tone, personality, reply length, greeting, suggested questions, the pages that show it, daily limit and guidance), and Playground (try unsaved settings, saved test questions, the attack set). |
 
 Permissions for each action:
 
@@ -877,6 +877,13 @@ cannot switch off a safety rule. Never paste secrets into it. In the blog
 assistant, "Instructions and references" adds per-post instructions and pasted
 reference text; links in it are not opened. With the chatbot off, the site widget
 is not rendered, `/api/chat` answers 503, and `/admin/chatbot` says why.
+
+**Chatbot → Playground** (`manageChatbot`) answers a question with the settings
+as typed, before they are saved. It uses the live prompt, search and filter, and
+works with the chatbot off. Nothing is stored as a conversation or counts towards
+the visitors' daily limit; every question is a paid AI request that counts towards
+Provider limits and shows in Activity as `chat-playground`. Saved test questions
+keep their last answer. Run the attack set there before a release.
 
 **Daily limit.** The AI gives visitors at most 500 replies a day (UTC) across the
 whole site. Change it on **Chatbot settings**; **AI → Overview** shows today's

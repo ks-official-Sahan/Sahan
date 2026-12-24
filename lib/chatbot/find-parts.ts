@@ -16,6 +16,7 @@ import { voyageSearch, type VoyageAnswer } from "./voyage/search";
 /** Together at most the 32,000 characters (about 8,000 tokens) a small free model still accepts. */
 const CORE_LENGTH = 20_000;
 const MATCHES_LENGTH = 12_000;
+export const KNOWLEDGE_LENGTH = CORE_LENGTH + MATCHES_LENGTH;
 /** Read from the table; MATCHES_LENGTH decides how many are sent. */
 const MAX_MATCHES = 50;
 

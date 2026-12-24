@@ -18,16 +18,16 @@ import {
 import { recordAiRun } from "@/lib/ai/activity/record";
 import { chatSwitchedOn } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
-import { chatSiteWithGuidance } from "@/lib/ai/context";
 import { limit } from "@/lib/cache/ratelimit";
 import { CHAT_VISITOR_COOKIE } from "@/lib/chatbot/conversation";
 import { signConversationCookie } from "@/lib/chatbot/conversation-cookie";
 import { getKnowledge, type ChatKnowledge } from "@/lib/chatbot/knowledge";
 import { prismaChatStore as store, upsertSession } from "@/lib/chatbot/session";
 import { withChatHeaders } from "@/lib/chatbot/response";
+import { chatSiteAndLinks } from "@/lib/chatbot/site-links";
 import { streamReply } from "@/lib/chatbot/stream-response";
 import { getEnv } from "@/lib/env";
-import { siteOrigins, siteUrl } from "@/lib/site-url";
+import { siteOrigins } from "@/lib/site-url";
 import { log } from "@/lib/log";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import { isAllowedOrigin } from "@/lib/security/origin";
@@ -240,9 +240,7 @@ export async function POST(request: NextRequest) {
       history,
       knowledge: knowledge?.text,
       config: chatbotConfig,
-      site: await chatSiteWithGuidance(),
-      siteHostname: new URL(await siteUrl()).hostname,
-      extraHosts: ["wa.me", "t.me"],
+      ...(await chatSiteAndLinks()),
     };
     const deps = { providers: runtime.providers, health: sharedAiHealth, logger: log, record: recordAiRun, reserve: runtime.reserve };
     const factsOf = (reply: string) => replyFacts(knowledge ?? { parts: [], matched: null }, reply, chatReq.message);

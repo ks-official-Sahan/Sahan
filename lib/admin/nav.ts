@@ -96,6 +96,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
       { href: "/admin/chatbot/training", label: "Training", permission: "manageChatbotTraining" },
       { href: "/admin/chatbot/improvements", label: "Improvements", permission: "manageChatbotTraining" },
       { href: "/admin/chatbot/settings", label: "Settings", permission: "manageChatbot" },
+      { href: "/admin/chatbot/playground", label: "Playground", permission: "manageChatbot" },
     ],
   },
   { href: "/admin/users", label: "Users", icon: "users", permission: "viewUsers", group: "access", shortcut: "g u" },
@@ -162,6 +163,7 @@ export const ADMIN_COMMANDS: readonly AdminCommand[] = [
   { kind: "page", href: "/admin/chatbot/knowledge", label: "Chatbot Knowledge", keywords: "training sources what the chatbot knows blocked", permission: "manageChatbotTraining" },
   { kind: "page", href: "/admin/chatbot/training", label: "Chatbot training", keywords: "answers faq", permission: "manageChatbotTraining" },
   { kind: "page", href: "/admin/chatbot/improvements", label: "Chatbot improvements", keywords: "draft answers approve", permission: "manageChatbotTraining" },
+  { kind: "page", href: "/admin/chatbot/playground", label: "Chatbot playground", keywords: "try test questions attack", permission: "manageChatbot" },
 ];
 
 /** The palette commands a user holding these permissions may run. */

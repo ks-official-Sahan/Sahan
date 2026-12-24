@@ -47,6 +47,7 @@ const ADMIN_ROUTES = [
   "/admin/chatbot/conversations",
   "/admin/chatbot/knowledge",
   "/admin/chatbot/settings",
+  "/admin/chatbot/playground",
   "/admin/content",
   "/admin/emails",
   "/admin/leads",
