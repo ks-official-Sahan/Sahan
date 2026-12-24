@@ -175,3 +175,30 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 **Strict-limit counters are never restored from a backup.**
 - Why: a restore must never lower a counter, or a limit could be passed again.
 - Where: `lib/backup/admin-restore.ts` (`PRESERVED_TABLES`, with `ai_strict_counters`); `lib/backup/groups.ts` (AI setup group).
+
+## Blog writing (release 2)
+
+**A long post is written one section per request.**
+- Why: Vercel Hobby stops a function after 60 seconds, and a post saved by section survives a closed page or a failed Provider.
+- Alternatives rejected: one long stream (cut off by the limit, and everything is lost when it fails).
+- Where: `lib/blog/writing/sections.ts`; `packages/blog-kit/src/sections-ai.ts` (`SECTION_BUDGET_MS`); `app/api/admin/ai/writing/section/route.ts`.
+
+**The Post source preview and the request use the same function.**
+- Why: a separate preview could differ from what is sent. A digest of the previewed text comes back with the request, and a difference refuses it.
+- Where: `packages/blog-kit/src/sources.ts` (`buildSourcesText`, `sourcesDigest`); `lib/blog/sources/core.ts`.
+
+**A source is copied field by field, never spread or serialised.**
+- Why: a column added later must not reach a prompt by itself.
+- Where: `packages/blog-kit/src/sources.ts`, `redact.ts`.
+
+**Private Post sources are off unless a caller asks for them, and only a developer can.**
+- Why: a private repository, lead, admin note or unpublished work must never leak. The role is read from the database on each request, the text is redacted and confirmed, Providers that may train on prompts are left out, and the audit row is written before anything is sent.
+- Where: `lib/blog/sources/private-steps.ts`, `lib/blog/sources/core.ts` (`includePrivate`).
+
+**The check before publishing warns and never blocks.**
+- Why: a wrong finding or an unreachable site must not stop the owner from publishing.
+- Where: `lib/blog/checks/run.ts`; `components/admin/blog/checks/`.
+
+**The Topic queue never publishes, and runs as one QStash message per step.**
+- Why: a person reads every post first. One message per step keeps each run inside the function limit. A test fails if the queue's code can reach publishing.
+- Where: `lib/blog/topics/`; `lib/blog/topics/no-publish.test.ts`; `scripts/qstash-schedules.mjs`.

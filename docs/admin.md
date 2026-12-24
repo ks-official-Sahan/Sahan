@@ -393,8 +393,8 @@ environment variables. Each setting follows the environment until someone saves
 it in the panel; from then on the saved value wins. Keys still come from the
 environment unless one is saved on Providers.
 
-Super admins and developers can both open the AI pages. Managers and editors
-see none of them, except Chatbot for managers.
+Super admins and developers can both open the AI pages. Managers see only Topics,
+Blog writer and Chatbot; editors see only Topics.
 
 ### The AI pages
 
@@ -407,6 +407,7 @@ The sidebar group **AI** holds:
 | Chains | `/admin/ai/chains` | The order of providers and models for Blog and Chat. |
 | Activity | `/admin/ai/activity` | The request log, and usage analytics: usage against limits, cost, time per request and trends. |
 | History | `/admin/ai/history` | The latest 100 saved versions, who saved them, compare, and restore. |
+| Topics | `/admin/ai/topics` | The Topic queue. See "Writing posts with AI" below. |
 | Blog writer | `/admin/ai/blog` | Blog AI on or off, the Topic queue's daily schedule, and the guidance. |
 | Chatbot | `/admin/chatbot` | Overview, Conversations, Training, and Settings (the chatbot switch, tone, greeting and guidance). |
 
@@ -552,6 +553,83 @@ purpose chains only. Credentials and everything else stay.
 The housekeeping job, which also prunes the audit log, keeps request rows for 90
 days, daily totals for 2 years, closed incidents for 90 days, and limit-alert
 records for 62 days. It keeps the latest 100 saved versions.
+
+## Writing posts with AI
+
+The AI Assistant is in the post editor. It needs `generateAI`; the steps, the
+suggestions and Topics also need `editBlog`. Nothing here publishes a post: the
+result is always text in the editor or a draft.
+
+**Model.** Pick a model for one post, or leave the choice on the Blog chain. Only
+models the Blog chain could use now are offered, and the server checks the choice
+again. If the chosen model fails, the chain takes over, and the editor names the
+model that wrote the text.
+
+**Short, Medium and Long.** Short writes the whole post in one request. Medium and
+Long open the Outline first: add, remove, rename and reorder up to 20 sections, by
+dragging, with the buttons or from the keyboard, and give each its own notes. The
+Outline is saved with the draft. If somebody else saved it first, both versions are
+shown and you choose.
+
+**Sections.** Each section is written in its own request and saved when it is done.
+You can stop, close the page and come back: writing continues from the first
+section that is not written. A section that failed can be tried again without
+losing the others. A result that arrives after you changed the Outline or the
+section waits for your answer before it is used. Deleting a post deletes its
+Outline and sections too; restoring it from the trash brings them back.
+
+**Post sources.** Select Works, experience, skills, services, repositories,
+packages, earlier posts or approved feedback, at most 10. The preview is the exact
+text that is sent. If an item changed since the preview, nothing is sent and the
+new preview is shown. An item that is no longer public is left out, and you are
+told. Text you paste yourself goes to the AI Provider as it is; links in it are
+never opened.
+
+**Private Post sources** (developers only): a private repository, a lead, an admin
+note, or an unpublished Work or post. Other roles see only "Private source" and
+cannot continue that post with AI.
+
+- Only approved fields are used. Source code, file names, commit messages and
+  credentials are never read.
+- Secrets, emails, phone numbers, links and addresses are removed first. Removal
+  works by pattern, so read the preview, edit it if needed, and confirm it.
+- The text goes only to Providers known not to train on prompts. If none is
+  available, nothing is sent.
+- The same limit applies to every AI tool used on that post later: text tools,
+  suggestions, SEO and the claims check. A post that is not saved yet has no
+  stored sources, so the limit starts with the first save.
+- Each use is audited with its kind and id, never its content, and the content is
+  not stored. The audit log also leaves out the headings of such a post.
+- Before publishing, the check warns where the post may name or link to the
+  private source. Text that names it is still saved in the draft, with a warning;
+  the check never blocks. Read the post yourself as well.
+
+**Tools for selected text.** Select text in the editor to rewrite, expand, shorten,
+correct or change its tone. The suggestion appears beside the original; accepting
+it is one undo step. It is not applied when the text changed in the meantime.
+
+**Suggestions.** Titles, links to our own published posts and Works, and
+descriptions for images that have none. Each is accepted one by one. Image
+descriptions need a Provider that accepts images.
+
+**Check before publishing.** Opening Publish or Schedule looks for possible
+secrets, private and admin links, emails and phone numbers other than the site's
+own, broken links (20 at most, 5 seconds each), missing image descriptions and
+overlap with earlier posts. "Could not check" means the other site refuses
+automatic checks. The check only warns. Publishing stays possible, also when the
+check itself fails. It uses no AI.
+
+**Claims check.** On request, the AI lists statements that no Post source, pasted
+text or link supports. It is a hint, not proof. A private source's content is
+never sent again for it. One-click posts do not keep their Post sources, so there
+it sees only links.
+
+**Topics** (`/admin/ai/topics`). The Topic queue is the ordered list of subjects
+waiting to become drafts, at most 200. "Write now" writes one while the page is
+open. The daily schedule is described under
+[Schedule the run](#schedule-the-run-upstash-qstash). A topic accepts public Post
+sources only. A draft from the queue is marked in the post list and is never
+published without a person.
 
 ## Rotate the AI credentials key
 

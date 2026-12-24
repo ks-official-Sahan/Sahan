@@ -2,7 +2,7 @@
 
 Purpose: give a new chat session the state it needs in one read. Update at the end of each session.
 
-Last updated: 2026-12-22
+Last updated: 2026-12-24
 
 ## What this repo is
 
@@ -15,15 +15,17 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 - `docs/ai/*`: CONSTRAINTS, ARCHITECTURE, DECISIONS, FLOW, MENTAL-MODEL, CHECKLIST, BUGS, ROADMAP, ROLLBACK, DEPENDENCIES, DIFFS, ENV.template, MODELS, HANDOVER. Index in AGENTS.md.
 - `docs/admin.md` (operator guide, rotation), `docs/backups.md`, `docs/legal.md`, `docs/plan/admin-cms-adr.md`, `docs/plan/admin-cms-security-review.md`.
 
-## AI upgrade: ai-core, blog-kit, chat-kit (2026-12-22, release 1 design approved)
+## AI upgrade: ai-core, blog-kit, chat-kit
 
-- Release 1 design: `docs/superpowers/specs/2026-12-22-ai-core-release-1-design.md`, approved 2026-12-22 with its migrations. Release 1 (issue #147, portfolio 2.1.0) is built and on `feat/ai-core-1`: the AI admin section, the ai-core changes, the `@anthropic-ai/sdk` dependency, the migrations `20261222130000_ai_strict_limits` and `20261222140000_health_state`, the operator guide, and the changeset. Pushed on 2026-12-22 with a pull request to `master`; the owner merges it.
-- Three releases: ai-core with the AI admin section (2.1.0, issue #147), then blog-kit (2.2.0), then chat-kit (2.3.0). Releases 2 and 3 are specified in issues #149 and #150. The packages publish to npm once, as 1.0.0, after the third.
-- Open a pull request only when the owner says so, and never merge.
+- Three releases, each on its own branch with its own pull request, opened only when the owner says so. The owner merges. The design of all three is `docs/superpowers/specs/2026-12-22-ai-core-release-1-design.md`.
+- Release 1 (issue #147, portfolio 2.1.0): merged as PR 183. The packages are on npm as 0.7.0.
+- Release 2 (issue #149, portfolio 2.2.0): built on `feat/blog-kit-2`, not pushed. Writing in steps, Post sources, text tools, suggestions, checks, the Topic queue. One additive migration, `20261223090000_blog_writing`, applied to throwaway local databases only.
+- Release 3 (issue #150, portfolio 2.3.0): built on `feat/chat-kit-2`, which contains release 2. Merge release 2 first.
+- npm 1.0.0 follows release 3, on the owner's word.
 - Settled terms are in `packages/{ai-core,blog-kit,chat-kit}/GLOSSARY.md`.
-- The `looksLikeLeak` key formats fix and portfolio version 2.0.0 are in PR 129, not merged.
-- `/privacy` needs owner-approved wording before the improvement loop or AI-written lead drafts are switched on.
-- Private repositories, source code, leads, admin notes and unpublished work can be chosen as blog sources by a developer only, and must never leak. Release 2's design covers how.
+- Private repositories, source code, leads, admin notes and unpublished work can be chosen as Post sources by a developer only, and must never leak. The rules are in `docs/ai/DECISIONS.md`, "Blog writing (release 2)".
+- The Topic queue's daily schedule is off until someone with `publishBlog` turns it on. It needs `QSTASH_TOKEN` and `CRON_SECRET`.
+- Known limits of release 2 are in `docs/ai/BUGS.md`.
 
 ## Mobile feel (2026-12-22)
 
