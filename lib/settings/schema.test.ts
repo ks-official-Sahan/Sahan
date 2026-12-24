@@ -28,6 +28,7 @@ describe("setting keys", () => {
       [...ALL_KEYS].sort(),
       [
         "ai.context",
+        "blog.queue",
         "chatbot.aiUses",
         "chatbot.config",
         "chatbot.privacy",

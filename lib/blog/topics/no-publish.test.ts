@@ -104,9 +104,10 @@ test("a taken slug gets the topic's own ending, and a deleted author is left out
 
 test("no file of the queue names a way to publish or schedule a post", () => {
   // Every file under these folders, so what the daily schedule adds is checked too.
-  const folders = ["lib/blog/topics", "app/api/admin/ai/topics", "app/admin/(panel)/ai/topics", "components/admin/blog/topics"];
+  const folders = ["lib/blog/topics", "app/api/admin/ai/topics", "app/admin/(panel)/ai/topics", "components/admin/blog/topics", "app/api/cron/blog-topics"];
   const files = [
     "lib/actions/blog-topics.ts",
+    "lib/actions/blog-schedule.ts",
     "lib/data/prisma/blog-topics.ts",
     ...folders.flatMap((folder) =>
       readdirSync(folder, { recursive: true, encoding: "utf8" })
@@ -114,7 +115,7 @@ test("no file of the queue names a way to publish or schedule a post", () => {
         .map((name) => `${folder}/${name}`),
     ),
   ];
-  assert.ok(files.includes("lib/blog/topics/draft.ts"));
+  for (const file of ["lib/blog/topics/draft.ts", "lib/blog/topics/schedule.ts", "app/api/cron/blog-topics/step/route.ts"]) assert.ok(files.includes(file), file);
   const forbidden = [
     /["'`](?:PUBLISHED|SCHEDULED)["'`]/,
     /\bpublish(?:ed)?At\b(?!: null)/,

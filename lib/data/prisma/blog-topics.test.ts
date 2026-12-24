@@ -72,3 +72,24 @@ test("removing a topic keeps the writing session of a draft it became", async ()
   assert.deepEqual(calls.map(({ on }) => on), ["session.updateMany", "topic.deleteMany"]);
   assert.deepEqual(calls[0]!.args, { where: { topicId: "t", postId: { not: null } }, data: { topicId: null } });
 });
+
+test("a UTC day takes one scheduled start", async () => {
+  const days = new Set<string>();
+  const calls: unknown[] = [];
+  const client = {
+    blogTopicStart: {
+      createMany: async (args: { data: Array<{ day: Date }>; skipDuplicates?: boolean }) => {
+        calls.push(args);
+        const day = args.data[0]!.day.toISOString();
+        const count = days.has(day) ? 0 : 1;
+        days.add(day);
+        return { count };
+      },
+    },
+  } as unknown as DbClient;
+  const repo = blogTopicRepo(client);
+  const day = new Date("2026-12-23T00:00:00Z");
+  assert.equal(await repo.claimDay(day, "a"), true);
+  assert.equal(await repo.claimDay(day, "b"), false);
+  assert.deepEqual(calls[0], { data: [{ day, topicId: "a" }], skipDuplicates: true });
+});

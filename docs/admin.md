@@ -407,7 +407,7 @@ The sidebar group **AI** holds:
 | Chains | `/admin/ai/chains` | The order of providers and models for Blog and Chat. |
 | Activity | `/admin/ai/activity` | The request log, and usage analytics: usage against limits, cost, time per request and trends. |
 | History | `/admin/ai/history` | The latest 100 saved versions, who saved them, compare, and restore. |
-| Blog writer | `/admin/ai/blog` | Blog AI on or off, and its guidance. |
+| Blog writer | `/admin/ai/blog` | Blog AI on or off, the Topic queue's daily schedule, and the guidance. |
 | Chatbot | `/admin/chatbot` | Overview, Conversations, Training, Settings (the chatbot switch, tone, personality, reply length, greeting, suggested questions, the pages that show it, daily limit and guidance), and Playground (try unsaved settings, saved test questions, the attack set). |
 
 Permissions for each action:
@@ -421,6 +421,7 @@ Permissions for each action:
 | Model limits | `manageAi`: developers, super admins | No |
 | Chains (Blog excepted), provider on or off, restore | `manageAi`: developers, super admins | Yes |
 | Blog chain, Blog writer on or off | `manageAi`: developers, super admins | No |
+| Topic queue's daily schedule | `publishBlog`: managers and up | No |
 | Live test | `manageAi`: developers, super admins | No; a paid provider asks first |
 | Chatbot on or off | `manageChatbotTraining`, and `manageSettings` or `manageChatbot` | No |
 
@@ -698,7 +699,7 @@ time is logged and does not hold up the others.
 ### Schedule the run (Upstash QStash)
 
 Every `/api/cron/*` route (monitors every 5 minutes; blog-publish,
-session-cleanup, audit-prune, sign-in-links, backup, link-health and token-expiry daily from
+session-cleanup, audit-prune, sign-in-links, backup, link-health, token-expiry and blog-topics daily from
 02:00 UTC; draft-answers on Mondays at 02:40 UTC)
 is triggered by an Upstash QStash schedule, by `GET` or `POST`, with
 `Authorization: Bearer <CRON_SECRET>` forwarded. Schedules sync themselves: with
@@ -714,10 +715,22 @@ Destination is the first host, among `SITE_URLS`, Vercel's
 `VERCEL_PROJECT_PRODUCTION_URL` and the default domains, whose
 `/api/cron/monitors` answers 401 itself (live, https, no redirect). It is
 chosen once per deploy, so redeploy after a domain change. `QSTASH_URL` picks a regional
-endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 9 of 10
-schedules, at most 296 of 1,000 messages a day (311 when every retry is used). The sync
+endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 10 of 10
+schedules, at most 297 of 1,000 messages a day (314 when every retry is used), plus the
+Topic queue's step messages below. The sync
 refuses a schedule list that could cost more than 950 messages a day, and a
 unit test fails on such a list first.
+
+**Topic queue schedule.** Off by default; someone with `publishBlog` turns it on
+under AI > Blog writer. At 02:35 UTC `/api/cron/blog-topics` starts the first
+waiting topic, at most one for each UTC day ("Write now" does not count). Each
+later step is its own QStash message to `/api/cron/blog-topics/step`, so the
+running site needs `QSTASH_TOKEN` and `CRON_SECRET`: usually 6 to 12 messages for
+a topic, never more than 31 (124 with every retry). Switching it off stops new
+topics; one already being written is finished. When a message is lost, the next
+daily run continues that topic instead of starting another, and after 3 days it
+is marked failed. A failed topic waits for a person. The result is always a
+draft, and people who can publish and manage the queue get one email.
 
 `draft-answers` does nothing until "Draft answers once a week" is switched on in
 Chatbot settings, which needs the recorded privacy wording. It then drafts

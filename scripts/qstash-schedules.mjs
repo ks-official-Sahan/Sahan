@@ -23,8 +23,10 @@
 // the next deploy. Prefer a *.vercel.app host first in SITE_URLS to rule it out.
 // A failure warns and never fails the build: the old schedules keep running.
 //
-// Free plan budget: 288 monitor runs + 7 daily jobs + 1 weekly job = 296 messages on
-// its day, 311 when every retry is used. DAILY_MESSAGE_CAP keeps the list under the plan's limit:
+// Free plan budget: 288 monitor runs + 8 daily jobs + 1 weekly job = 297 messages on
+// its day, 314 when every retry is used. blog-topics is 3 of those (1 run, 2 retries). A topic it
+// starts sends its own step messages on top: at most 31 a day, 124 with every
+// retry (lib/blog/topics/schedule.ts). DAILY_MESSAGE_CAP keeps the list under the plan's limit:
 // a list that could pass it is refused, here and in the unit test.
 
 import { pathToFileURL } from "node:url";
@@ -38,6 +40,7 @@ export const SCHEDULES = [
   { id: "sahan-backup", path: "/api/cron/backup", cron: "20 2 * * *", retries: 2 },
   { id: "sahan-link-health", path: "/api/cron/link-health", cron: "25 2 * * *", retries: 1 },
   { id: "sahan-token-expiry", path: "/api/cron/token-expiry", cron: "30 2 * * *", retries: 2 },
+  { id: "sahan-blog-topics", path: "/api/cron/blog-topics", cron: "35 2 * * *", retries: 2 },
   { id: "sahan-draft-answers", path: "/api/cron/draft-answers", cron: "40 2 * * 1", retries: 2 },
 ];
 
