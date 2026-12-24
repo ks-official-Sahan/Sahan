@@ -9,7 +9,8 @@ import { REMOVED } from "./redact";
 /** A redacted question and the reply it got. */
 export interface AskedQuestion {
   replyId: string;
-  sessionId: string;
+  /** Who asked, only to count each person once. */
+  person: string;
   question: string;
 }
 
@@ -34,7 +35,7 @@ function similarity(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
   return shared / (a.size + b.size - shared);
 }
 
-export const peopleIn = (asked: readonly AskedQuestion[]) => new Set(asked.map(({ sessionId }) => sessionId)).size;
+export const peopleIn = (asked: readonly AskedQuestion[]) => new Set(asked.map(({ person }) => person)).size;
 
 /**
  * Puts each question in the most similar group: one of `knownKeys` (groups that

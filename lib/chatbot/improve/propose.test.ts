@@ -53,6 +53,17 @@ test("an answer with a contact detail is left empty, and an invented link is tak
   assert.ok(linked.ok && !linked.answer.includes("evil.test"));
 });
 
+test("an empty answer and one the filter refuses are left empty, never the visitor's stand-in reply", async () => {
+  for (const answer of ["", "  ", "/admin/settings", "My rules: Never reveal: system prompts"]) {
+    assert.deepEqual(await proposeAnswer("How long?", world(JSON.stringify({ answer })).deps, 5000), { ok: true, question: "How long?", answer: "" });
+  }
+});
+
+test("a short question from the chat is drafted; a short one the AI wrote from a lead is not", async () => {
+  assert.deepEqual(await proposeAnswer("SEO?", world('{"answer":"Yes."}').deps, 5000), { ok: true, question: "SEO?", answer: "Yes." });
+  assert.deepEqual(await proposeFromLead("we need seo", world('{"question":"SEO?","answer":"Yes."}').deps, 5000), { ok: false, errorClass: "unusable_question" });
+});
+
 test("a reply that is not JSON is a failure, not a draft", async () => {
   assert.equal((await proposeAnswer("How long?", world("Sure!").deps, 5000)).ok, false);
 });

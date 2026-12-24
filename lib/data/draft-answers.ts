@@ -35,8 +35,6 @@ export interface DraftAnswerRepo {
   find(id: string): Promise<DraftAnswerRow | null>;
   /** Drafts started from one lead, newest first. State only: the lead page never needs the text. */
   forLead(inquiryId: string): Promise<Pick<DraftAnswerRow, "id" | "state" | "createdAt">[]>;
-  /** Existing drafts, in any state, of these question groups. */
-  findByGroupKeys(groupKeys: string[]): Promise<DraftAnswerRow[]>;
   /** The question groups that already have a draft, in any state, newest first. */
   listGroups(limit: number): Promise<DraftAnswerGroup[]>;
   /** Adds people to a group's count and returns the new state, or null when there is no such group. An open edit form stays valid. */

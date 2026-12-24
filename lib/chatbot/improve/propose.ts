@@ -4,7 +4,7 @@ import { looksLikeLeak, wrapUserData, type ModelPrompt } from "@sahan-sac/ai-cor
 import type { AiLogger } from "@sahan-sac/ai-core/log";
 import { createAiService, runReport, type AiHealth, type AiProvider, type AiRecorder, type AiReserve } from "@sahan-sac/ai-core/providers";
 import { extractJsonObject } from "@sahan-sac/blog-kit/generate";
-import { filterModelOutput } from "@sahan-sac/chat-kit/guard";
+import { filterReply } from "@sahan-sac/chat-kit/guard";
 import { knowledgeHosts } from "@sahan-sac/chat-kit/knowledge";
 import { partsText } from "@sahan-sac/chat-kit/parts";
 import { z } from "zod";
@@ -83,13 +83,14 @@ async function ask(text: string, wantsQuestion: boolean, deps: ProposeDeps, dead
   if (!reply) return { ok: false, errorClass: result.errorClass ?? "invalid_json" };
 
   const question = wantsQuestion ? reply.question : text;
-  if (question.length < 5 || privateDetailIn(question)) return { ok: false, errorClass: "unusable_question" };
+  if ((wantsQuestion && question.length < 5) || privateDetailIn(question)) return { ok: false, errorClass: "unusable_question" };
   // Approving refuses contact details and secrets too; an answer with one is no use as a draft.
   const usable = reference !== "" && !looksLikeLeak(reply.answer) && privateDetailIn(reply.answer) === null;
   return {
     ok: true,
     question,
-    answer: usable ? filterModelOutput(reply.answer, { siteHostname: deps.siteHostname, allowedHosts: [deps.siteHostname, ...knowledgeHosts(reference)] }).trim() : "",
+    // Null when the filter refuses it: the stand-in replies are for visitors, never a draft.
+    answer: (usable && filterReply(reply.answer, { siteHostname: deps.siteHostname, allowedHosts: [deps.siteHostname, ...knowledgeHosts(reference)] })) || "",
   };
 }
 

@@ -98,8 +98,8 @@ export interface ChatRepo {
   rateReply(id: string, rating: 1 | -1): Promise<boolean>;
   /** How many replies since `since` each search found the Knowledge for, by its note, most first. */
   searchCounts(since: Date): Promise<ChatSearchCount[]>;
-  /** Unanswered or badly rated replies the weekly job has not used, oldest first, each with the visitor message before it. */
-  unreviewedReplies(limit: number): Promise<{ id: string; sessionId: string; question: string | null }[]>;
+  /** Unanswered or badly rated replies the weekly job has not used, newest first, each with the visitor message before it. `person` is the IP hash, or the session when none is known. */
+  unreviewedReplies(limit: number): Promise<{ id: string; person: string; question: string | null }[]>;
   /** Marks replies as used and returns the ids this call marked, so two runs never both get one. */
   claimReviewed(ids: readonly string[], at: Date): Promise<string[]>;
   /** Deletes the session; its messages cascade. False when it did not exist. */

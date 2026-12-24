@@ -70,16 +70,17 @@ export function chatRepo(client: DbClient): ChatRepo {
     },
     unreviewedReplies(limit) {
       const messages = table("chat_messages");
-      return client.$queryRaw<{ id: string; sessionId: string; question: string | null }[]>`
-        SELECT r."id", r."sessionId", q."content" AS "question"
+      return client.$queryRaw<{ id: string; person: string; question: string | null }[]>`
+        SELECT r."id", COALESCE(s."ipHash", r."sessionId") AS "person", q."content" AS "question"
         FROM ${messages} r
+        JOIN ${table("chat_sessions")} s ON s."sessionId" = r."sessionId"
         LEFT JOIN LATERAL (
           SELECT u."content" FROM ${messages} u
           WHERE u."sessionId" = r."sessionId" AND u."role" = 'user' AND u."createdAt" <= r."createdAt"
           ORDER BY u."createdAt" DESC LIMIT 1
         ) q ON true
         WHERE r."role" = 'assistant' AND r."reviewedAt" IS NULL AND (r."answered" = false OR r."rating" = -1)
-        ORDER BY r."createdAt", r."id"
+        ORDER BY r."createdAt" DESC, r."id" DESC
         LIMIT ${limit}`;
     },
     async claimReviewed(ids, at) {

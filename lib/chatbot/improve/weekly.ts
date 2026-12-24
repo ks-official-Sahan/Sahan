@@ -5,14 +5,15 @@ import type { Repos } from "@/lib/data";
 
 import { groupKeyOf, groupQuestions, mayReturn, peopleIn, type AskedQuestion, type QuestionGroup } from "./groups";
 import type { Proposal } from "./propose";
-import { redactQuestion } from "./redact";
+import { publicWords, redactQuestion } from "./redact";
 
 // The weekly run (#180): unanswered and badly rated questions become Draft
 // answers that wait for a person. A reply is claimed (reviewedAt) in the same
 // transaction as the draft it leads to, so a repeated or doubled run finds
 // nothing to add. A group the AI failed on, or past the limit, stays for the next run.
 
-export const READ_LIMIT = 200;
+/** Newest first, and grouped in memory. Past this many waiting replies the oldest are left out. */
+export const READ_LIMIT = 2000;
 export const GROUPS_PER_RUN = 6;
 /** Groups with a draft that are compared with. An older one is still found by its exact key. */
 const KNOWN_LIMIT = 1000;
@@ -22,7 +23,7 @@ const CALL_MS = 10_000;
 export interface WeeklyDeps {
   /** The switch and the privacy approval, read now. */
   enabled: () => Promise<boolean>;
-  repos: Pick<Repos, "chat" | "draftAnswers">;
+  repos: Pick<Repos, "chat" | "draftAnswers"> & { knowledge: Pick<Repos["knowledge"], "all"> };
   withTx: <T>(fn: (tx: Repos) => Promise<T>) => Promise<T>;
   audit: (event: AuditEvent, target: AuditTarget) => Promise<void>;
   propose: (question: string, deadlineMs: number) => Promise<Proposal>;
@@ -74,12 +75,17 @@ export async function weeklyDrafts(deps: WeeklyDeps): Promise<WeeklyResult> {
   const result: WeeklyResult = { enabled: true, created: 0, returned: 0, failed: 0 };
   if (!(await deps.enabled())) return { ...result, enabled: false };
 
-  const [replies, existing] = await Promise.all([deps.repos.chat.unreviewedReplies(READ_LIMIT), deps.repos.draftAnswers.listGroups(KNOWN_LIMIT)]);
+  const [replies, existing, parts] = await Promise.all([
+    deps.repos.chat.unreviewedReplies(READ_LIMIT),
+    deps.repos.draftAnswers.listGroups(KNOWN_LIMIT),
+    deps.repos.knowledge.all(500),
+  ]);
+  const known = publicWords(parts);
   const asked: AskedQuestion[] = [];
   const unusable: string[] = [];
-  for (const { id, sessionId, question } of replies) {
-    const clean = question === null ? null : redactQuestion(question);
-    if (clean && groupKeyOf(clean)) asked.push({ replyId: id, sessionId, question: clean });
+  for (const { id, person, question } of replies) {
+    const clean = question === null ? null : redactQuestion(question, known);
+    if (clean && groupKeyOf(clean)) asked.push({ replyId: id, person, question: clean });
     else unusable.push(id);
   }
   // Otherwise they would fill every later read.

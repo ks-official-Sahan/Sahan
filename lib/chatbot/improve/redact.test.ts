@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { redactLead, redactQuestion } from "./redact";
+import { publicWords, redactLead, redactQuestion } from "./redact";
 
 test("contact details, links and names given by the visitor are removed from a question", () => {
   const clean = redactQuestion("Hi, my name is nimal Perera, mail nimal@acme.lk or +94 77 123 4567, see https://acme.lk/x and acme.com. How long does a site take?")!;
@@ -16,6 +16,41 @@ test("every email and number goes, not only the first", () => {
 
 test("an ordinary question is unchanged", () => {
   for (const question of ["Do you know Next.js and ASP.NET?", "Did you work with Salesforce in 2024?", "ඔබ ජංගම යෙදුම් සාදනවාද?"]) assert.equal(redactQuestion(question), question);
+});
+
+test("a name in lower case goes after a phrase that introduces it", () => {
+  for (const question of [
+    "i'm john perera from acme, can you fix my shop's payroll?",
+    "hi i am john perera and i need help with my shop",
+    "this is john from acme corp, can you help my shop?",
+    "I’m john. Can you fix my shop?",
+    "i work at acme, can you fix my shop?",
+    "can you fix my shop? thanks, john perera",
+  ]) {
+    const clean = redactQuestion(question)!;
+    assert.doesNotMatch(clean, /john|perera|acme|corp/i, clean);
+    assert.match(clean, /my shop/);
+  }
+});
+
+test("ordinary words after the same phrases stay", () => {
+  for (const question of [
+    "i'm looking at your site, can you build one like it?",
+    "i'm interested, how do we start?",
+    "i'm not sure, do you use react?",
+    "i am a student from colombo, do you teach?",
+    "this is great, how did you build it?",
+    "how do i start? thanks in advance",
+    "we are looking for a developer",
+    "do i work with you directly?",
+  ]) assert.equal(redactQuestion(question), question);
+});
+
+test("with the public words, other capitalised words go from a question and those stay", () => {
+  const known = publicWords([{ kind: "skill", title: "Next.js", text: "ASP.NET" }, { kind: "work", title: "Globex portal", text: "" }]);
+  assert.equal(redactQuestion("Is Kamal Silva's site delayed?", known), "Is [removed] site delayed?");
+  assert.equal(redactQuestion("Did you build the Globex site?", known), "Did you build the [removed] site?");
+  for (const question of ["Do you know Next.js and ASP.NET?", "What is Sahan's experience?", "Who is Sahan Sachintha?", "Can I see your CV?"]) assert.equal(redactQuestion(question, known), question);
 });
 
 test("a question with a secret is dropped", () => {

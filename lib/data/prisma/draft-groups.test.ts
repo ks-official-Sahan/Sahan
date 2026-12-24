@@ -30,6 +30,8 @@ test("the weekly read is one bounded query over this app's table", async () => {
   assert.equal(sql.length, 1);
   assert.match(sql[0].sql, /"reviewedAt" IS NULL AND \(r\."answered" = false OR r\."rating" = -1\)/);
   assert.match(sql[0].sql, /"\w+"\."chat_messages"/);
+  assert.match(sql[0].sql, /ORDER BY r\."createdAt" DESC/);
+  assert.match(sql[0].sql, /COALESCE\(s\."ipHash", r\."sessionId"\) AS "person"/);
   assert.deepEqual(sql[0].values, [200]);
 });
 

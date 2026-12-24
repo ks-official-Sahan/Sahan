@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { groupKeyOf, groupQuestions, mayReturn, peopleIn } from "./groups";
 
-const ask = (replyId: string, question: string, sessionId = replyId) => ({ replyId, sessionId, question });
+const ask = (replyId: string, question: string, person = replyId) => ({ replyId, person, question });
 
 test("the key ignores order, case, plurals and common words", () => {
   assert.equal(groupKeyOf("What are your hourly rates?"), groupKeyOf("hourly RATE for you?"));

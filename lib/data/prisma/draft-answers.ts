@@ -22,9 +22,6 @@ export function draftAnswerRepo(client: DbClient): DraftAnswerRepo {
         select: { id: true, state: true, createdAt: true },
       });
     },
-    findByGroupKeys(groupKeys) {
-      return client.draftAnswer.findMany({ where: { groupKey: { in: groupKeys } } });
-    },
     async listGroups(limit) {
       const rows = await client.draftAnswer.findMany({
         where: { groupKey: { not: null } },

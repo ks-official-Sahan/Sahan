@@ -5,7 +5,7 @@ import type { AuditEvent } from "@/lib/admin/audit";
 import type { Repos } from "@/lib/data";
 
 import type { Proposal } from "./propose";
-import { GROUPS_PER_RUN, weeklyDrafts, type WeeklyDeps } from "./weekly";
+import { GROUPS_PER_RUN, READ_LIMIT, weeklyDrafts, type WeeklyDeps } from "./weekly";
 
 interface Draft {
   id: string;
@@ -19,12 +19,12 @@ interface Draft {
 
 /** Replies and drafts in memory, with the same claim and unique-key rules as the database. */
 function world(questions: (string | null)[], options: { enabled?: boolean; propose?: (question: string) => Promise<Proposal>; now?: () => number } = {}) {
-  const replies = questions.map((question, index) => ({ id: `r${index}`, sessionId: `s${index}`, question, used: false }));
+  const replies = questions.map((question, index) => ({ id: `r${index}`, person: `s${index}`, question, used: false }));
   const drafts: Draft[] = [];
   const audits: AuditEvent[] = [];
   const proposed: string[] = [];
   const chat = {
-    unreviewedReplies: async (limit: number) => replies.filter((row) => !row.used).slice(0, limit).map(({ id, sessionId, question }) => ({ id, sessionId, question })),
+    unreviewedReplies: async (limit: number) => replies.filter((row) => !row.used).reverse().slice(0, limit).map(({ id, person, question }) => ({ id, person, question })),
     claimReviewed: async (ids: readonly string[]) =>
       replies.filter((row) => ids.includes(row.id) && !row.used).map((row) => {
         row.used = true;
@@ -45,7 +45,8 @@ function world(questions: (string | null)[], options: { enabled?: boolean; propo
     },
     reopen: async (id: string, input: Partial<Draft>) => Boolean(Object.assign(drafts.find((row) => row.id === id)!, input, { state: "waiting" })),
   };
-  const repos = { chat, draftAnswers } as unknown as Repos;
+  const knowledge = { all: async () => [{ kind: "skill", title: "React", text: "Next.js, SEO" }, { kind: "work", title: "Acme portal", text: "For Globex" }] };
+  const repos = { chat, draftAnswers, knowledge } as unknown as Repos;
   const deps: WeeklyDeps = {
     enabled: async () => options.enabled ?? true,
     repos,
@@ -57,7 +58,7 @@ function world(questions: (string | null)[], options: { enabled?: boolean; propo
     },
     now: options.now,
   };
-  const more = (...added: string[]) => added.forEach((question) => replies.push({ id: `r${replies.length}`, sessionId: `s${replies.length}`, question, used: false }));
+  const more = (...added: string[]) => added.forEach((question) => replies.push({ id: `r${replies.length}`, person: `s${replies.length}`, question, used: false }));
   return { replies, drafts, audits, proposed, deps, more };
 }
 
@@ -96,6 +97,21 @@ test("the number of groups is limited, and the rest wait for the next run", asyn
   const w = world(["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel"].map((word) => `Tell me about ${word}`));
   assert.equal((await weeklyDrafts(w.deps)).created, GROUPS_PER_RUN);
   assert.equal((await weeklyDrafts(w.deps)).created, 8 - GROUPS_PER_RUN);
+});
+
+test("a backlog does not hide newer questions that more people asked", async () => {
+  const old = Array.from({ length: 500 }, (_, index) => `Tell me about topic${index}`);
+  const w = world([...old, ...Array<string>(12).fill("Do you build mobile apps?")]);
+  await weeklyDrafts(w.deps);
+  assert.equal(w.proposed[0], "Do you build mobile apps?");
+  assert.ok(READ_LIMIT > 500);
+});
+
+test("names of people and clients leave a question, and public skills stay", async () => {
+  const w = world(["Is Kamal Silva's Acme site delayed?", "Do you know React?", "SEO?"]);
+  await weeklyDrafts(w.deps);
+  assert.doesNotMatch(w.proposed.join(), /kamal|silva|acme/i);
+  assert.ok(w.proposed.includes("Do you know React?") && w.proposed.includes("SEO?"));
 });
 
 test("a group the AI failed on is kept for the next run", async () => {
