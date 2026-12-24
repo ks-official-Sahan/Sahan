@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 
+import type { SourceMention } from "@sahan-sac/blog-kit/redact";
 import { firstUnfinished, headingOf, sectionIn, sectionPrint, type PlacedSection } from "@sahan-sac/blog-kit/sections";
 import { generateSection, SUMMARY_MAX, TEXT_BEFORE_MAX } from "@sahan-sac/blog-kit/sections-ai";
 import type { SourcesPreview } from "@sahan-sac/blog-kit/sources";
 
-import type { SourceMention, SourcesStepResult } from "@/lib/blog/sources/private";
+import type { SourcesStepResult } from "@/lib/blog/sources/private";
 import { extractText, sanitizeRich } from "@/lib/cms/rich-text";
 import type { SectionClaim, SectionText, WritingSessionRow } from "@/lib/data/writing";
 

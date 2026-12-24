@@ -19,7 +19,8 @@ export const postSnapshotSchema = z.object({
   title: z.string().min(1),
   excerpt: nullableText,
   content: z.string(),
-  topic: z.string().min(1),
+  /** Empty for a draft that is still being written in steps. */
+  topic: z.string(),
   tags: z.array(z.string()).default([]),
   coverMediaId: nullableText,
   coverAlt: nullableText,

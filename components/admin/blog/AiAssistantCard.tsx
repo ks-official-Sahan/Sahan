@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 import ModelPicker from "./ModelPicker";
 import SidebarCard from "./SidebarCard";
-import { confirmationOf, previewPending, refsOf, savedSelection, seenRefs, sentSelection, sourcesBody, withPreview } from "./sources/selection";
+import { confirmationOf, hasPrivate, previewPending, refsOf, savedSelection, seenRefs, sentSelection, sourcesBody, withPreview } from "./sources/selection";
 import SourcePicker from "./sources/SourcePicker";
 import type { SectionWriterProps } from "./writing/SectionWriter";
 import WritingSteps from "./writing/WritingSteps";
@@ -147,7 +147,8 @@ export default function AiAssistantCard({
   const [answered, setAnswered] = useState<string | null>(null);
   const [tone, setTone] = useState<Tone>(saved?.tone ?? "Professional");
   const [length, setLength] = useState<Length>(saved?.length ?? "Medium");
-  const inSteps = Boolean(steps) && length !== "Short";
+  // One-click takes no private source, so choosing one also opens the steps.
+  const inSteps = Boolean(steps) && (length !== "Short" || hasPrivate(sources));
   // null = follow the default (on only while there is no featured image), so
   // choosing an image from the library flips it off without an effect.
   const [featuredChoice, setFeaturedChoice] = useState<boolean | null>(null);
@@ -388,7 +389,7 @@ export default function AiAssistantCard({
       </label>
       <p className="mt-0.5 text-xs text-muted-foreground">
         {inSteps
-          ? "A Medium or Long post is written in steps: first an Outline you can change, then its sections one at a time."
+          ? "This post is written in steps: first an Outline you can change, then its sections one at a time."
           : "The assistant writes the whole post (title, structured body, SEO fields, tags) and fills every field."}
       </p>
       <textarea
@@ -448,7 +449,7 @@ export default function AiAssistantCard({
         </div>
       </details>
 
-      <SourcePicker value={sources} onChange={setSources} disabled={busy} includePrivate={inSteps} />
+      <SourcePicker value={sources} onChange={setSources} disabled={busy} includePrivate={Boolean(steps)} />
 
       <div className="mt-3 grid grid-cols-1 gap-3 s640:grid-cols-2 [@media(min-width:1280px)]:grid-cols-4">
         {modelChoices.length ? <ModelPicker choices={modelChoices} value={model} onChange={setModel} disabled={busy} /> : null}

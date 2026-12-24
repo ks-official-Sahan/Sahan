@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { AiOutcome } from "@sahan-sac/ai-core/providers";
-import { PRIVATE_SOURCE_KINDS, type PostSourceKind } from "@sahan-sac/blog-kit/sources";
+import { PRIVATE_SOURCE_KINDS, type PostSourceKind, type PostSourceRef } from "@sahan-sac/blog-kit/sources";
 
 import type { SourceDeps } from "@/lib/blog/sources/core";
 
@@ -30,7 +30,7 @@ function setup(claims: string[], outcome: AiOutcome = { ok: true, text: JSON.str
 
 test("a private source is neither read nor sent, even for a developer, and the writer is told", async () => {
   const { deps, read, prompts } = setup([]);
-  const refs = [{ kind: "work", id: "a" }, ...PRIVATE_SOURCE_KINDS.map((kind) => ({ kind, id: "secret" }))];
+  const refs: PostSourceRef[] = [{ kind: "work", id: "a" }, ...PRIVATE_SOURCE_KINDS.map((kind) => ({ kind, id: "secret" }))];
   const result = await runClaimsCheck(fields("<p>Text.</p>"), { sources: refs, reference: "PASTED" }, deps);
   assert.ok(result.ok);
   assert.deepEqual(read, ["work"]);

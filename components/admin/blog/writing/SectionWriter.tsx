@@ -6,10 +6,10 @@ import { badgeDangerClass, badgeSuccessClass, buttonVariants } from "@/component
 import Icon from "@/components/icons/Icon";
 import { applyLateSectionAction } from "@/lib/actions/blog-sections";
 import type { SourcesConfirmation } from "@/lib/blog/sources/core";
-import type { SourceMention } from "@/lib/blog/sources/private";
 import type { LateSection, Placement, SavedPost } from "@/lib/blog/writing/sections";
 import type { WritingView } from "@/lib/blog/writing/view";
 import { cn } from "@/lib/utils";
+import type { SourceMention } from "@sahan-sac/blog-kit/redact";
 import { firstUnfinished, sectionPrint } from "@sahan-sac/blog-kit/sections";
 import type { PostSourceRef, SourcesPreview } from "@sahan-sac/blog-kit/sources";
 

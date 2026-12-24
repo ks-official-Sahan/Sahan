@@ -1,11 +1,12 @@
 import type { BlogAiDeps } from "@sahan-sac/blog-kit/deps";
 import type { OutlineEntry } from "@sahan-sac/blog-kit/outline";
 import { generateOutline } from "@sahan-sac/blog-kit/outline-ai";
+import type { SourceMention } from "@sahan-sac/blog-kit/redact";
 import { isPrivateSourceKind, sourceKey, type PostSourceRef, type SourcesPreview } from "@sahan-sac/blog-kit/sources";
 
 import type { SourceActor } from "@/lib/blog/sources/core";
 import { visibleSourceRefs } from "@/lib/blog/sources/private-steps";
-import type { SourceMention, SourcesStepResult } from "@/lib/blog/sources/private";
+import type { SourcesStepResult } from "@/lib/blog/sources/private";
 import type { WritingSessionRow } from "@/lib/data/writing";
 
 // Planning the Outline of a writing session. It knows no request and no

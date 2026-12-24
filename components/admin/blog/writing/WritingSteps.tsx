@@ -61,7 +61,7 @@ export default function WritingSteps({
   initial: WritingView | null;
   settings: Settings;
   sources: SourcesGate;
-  /** False while Short is chosen: hidden, but unsaved sections stay. */
+  /** False while the post is written in one go: hidden, but unsaved sections stay. */
   active: boolean;
   /** Puts another person's saved fields into the assistant. */
   onSettings: (settings: Settings) => void;
@@ -184,8 +184,8 @@ export default function WritingSteps({
         base = started.writing;
         if (postId) adopt(base);
         else openPost = started.postId;
-      } else if (settingsKey(settings) !== settingsKey(base.settings)) {
-        // The plan is made from the saved fields. Unsaved rows stay on the page until the new Outline is here.
+      } else if (settingsKey(settings) !== settingsKey(base.settings) || !sameSources(sources.refs, base)) {
+        // The plan is made from the saved fields and sources. Unsaved rows stay on the page until the new Outline is here.
         base = await save(entriesOf(base.sections), base);
         if (!base) return;
         setWriting(base);
