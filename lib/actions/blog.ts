@@ -13,13 +13,12 @@ import { forPost, forPostList, mergePlans } from "@/lib/cache/plan";
 import { isDbUnavailable, repos, withTx } from "@/lib/data";
 import type { Repos } from "@/lib/data/repos";
 import { UniqueViolation } from "@/lib/data/errors";
-import { extractText, sanitizeRich } from "@/lib/cms/rich-text";
-import { autoExcerptOf } from "@/lib/blog/excerpt";
+import { sanitizeRich } from "@/lib/cms/rich-text";
 import { syncPostMediaUsage } from "@/lib/blog/media-ids";
+import { auditView, bodyColumns } from "@/lib/blog/post-columns";
 import { isPublicPost } from "@/lib/blog/publication";
 import { postInputSchema, publishActionSchema } from "@/lib/blog/schema";
 import { parseSubmittedUpdatedAt, UPDATE_CONFLICT_MESSAGE } from "@sahan-sac/blog-kit/concurrency";
-import { computeReadMinutes } from "@sahan-sac/blog-kit/readtime";
 import { parseSnapshot, sameSnapshot, snapshotOf, type PostSnapshot } from "@sahan-sac/blog-kit/revisions";
 import { log } from "@/lib/log";
 
@@ -40,22 +39,6 @@ const ADMIN_LIST_PATH = "/admin/blog";
  * transaction with a typed reason" idiom as lib/cms/service.ts's `Abort`. */
 class UpdateConflictError extends Error {}
 
-/**
- * A post row for the audit log, without its body fields (content,
- * contentHtml, contentText: up to hundreds of KB each). Revisions keep the
- * text of every edit, so the audit row only needs what changed around it.
- * Deletes are the exception and keep the full row: until posts have a trash,
- * that audit row is the only copy left.
- */
-function auditView<T extends object>(post: T): Omit<T, "content" | "contentHtml" | "contentText"> {
-  const { content: _content, contentHtml: _html, contentText: _text, ...rest } = post as T & {
-    content?: unknown;
-    contentHtml?: unknown;
-    contentText?: unknown;
-  };
-  return rest;
-}
-
 // A UniqueViolation maps a slug collision to a field error instead of a 500,
 // whether it came from the slugTaken() pre-check missing a race or a row
 // edited directly elsewhere. isDbUnavailable means the change was rolled back
@@ -63,12 +46,6 @@ function auditView<T extends object>(post: T): Omit<T, "content" | "contentHtml"
 
 const DB_SLOW_MESSAGE = "The database did not respond in time, so nothing was saved. Your changes are still in the editor: try again.";
 const UNEXPECTED_MESSAGE = "Something went wrong. Please try again.";
-
-function computed(content: string) {
-  const contentHtml = sanitizeRich(content);
-  const contentText = extractText(contentHtml);
-  return { contentHtml, contentText, autoExcerpt: autoExcerptOf(contentText), readMinutes: computeReadMinutes(contentText) };
-}
 
 async function slugTaken(slug: string, excludeId?: string): Promise<boolean> {
   const ownerId = await repos.posts.idBySlug(slug);
@@ -124,7 +101,7 @@ export async function createPostAction(_previous: ActionState, formData: FormDat
 
   let createdId: string;
   try {
-    const extra = computed(parsed.data.content);
+    const extra = bodyColumns(parsed.data.content);
     const created = await withTx(async (tx) => {
       const row = await tx.posts.create({
         slug: parsed.data.slug,
@@ -243,7 +220,7 @@ export async function updatePostAction(_previous: ActionState, formData: FormDat
       noindex: parsed.data.noindex,
     };
     const previous = snapshotOf(before);
-    const extra = computed(parsed.data.content);
+    const extra = bodyColumns(parsed.data.content);
     const updated = await withTx(async (tx) => {
       // The updatedAt check is the concurrency check: no match means someone
       // else saved since this editor loaded, so nothing is written.
@@ -310,6 +287,9 @@ export async function restorePostRevisionAction(_previous: ActionState, formData
 
     const snapshot = parseSnapshot(revision.data);
     if (!snapshot) return fail("This revision can no longer be restored.");
+    if (before.status !== "DRAFT" && !hasTopicAndBody(snapshot)) {
+      return fail("This revision has no topic or no content, so only a draft can be restored to it.");
+    }
     if (snapshot.slug !== before.slug && (await slugTaken(snapshot.slug, postId))) {
       return fail("Another post now uses this revision's slug. Change that post's slug first.");
     }
@@ -319,7 +299,7 @@ export async function restorePostRevisionAction(_previous: ActionState, formData
       if (!cover) snapshot.coverMediaId = null;
     }
 
-    const extra = computed(snapshot.content);
+    const extra = bodyColumns(snapshot.content);
     const restored = await withTx(async (tx) => {
       const row = await tx.posts.updateIfUnchanged(postId, before.updatedAt, { ...snapshot, ...extra });
       if (!row) throw new UpdateConflictError();
@@ -366,6 +346,7 @@ async function deleteOne(id: string, actor: { id: string; email: string }): Prom
   await withTx(async (tx) => {
     await tx.trash.put((await tx.trash.snapshotPosts([id])).map((item) => ({ entityType: "Post", entityId: item.id, label: item.label, data: item.data, deletedById: actor.id })));
     await tx.media.clearUsage("Post", id);
+    await tx.writing.deleteForPosts([id]);
     await tx.posts.delete(id);
     await audit({ action: "post.deleted", actor, entityType: "Post", entityId: id, before, after: null }, tx);
   });
@@ -413,6 +394,15 @@ function statusData(action: StatusAction, publishAt: Date | null) {
         : { status: "ARCHIVED" as const, publishAt: null };
 }
 
+/**
+ * A draft opened for writing in steps is saved before it has a topic or a body,
+ * which the editor's own save never allows, so publishing checks for them.
+ */
+const UNFINISHED = "Add a topic and some content, and save, before you publish.";
+const hasTopicAndBody = (post: { topic: string; content: string }) => Boolean(post.topic.trim() && post.content.trim());
+const unfinished = (action: StatusAction, post: { topic: string; content: string }) =>
+  (action === "publish" || action === "schedule") && !hasTopicAndBody(post);
+
 async function applyStatus(
   id: string,
   action: StatusAction,
@@ -422,6 +412,7 @@ async function applyStatus(
   try {
     const before = await repos.posts.find(id);
     if (!before) return fail("Post not found.");
+    if (unfinished(action, before)) return fail(UNFINISHED);
 
     const data = statusData(action, publishAt);
 
@@ -536,6 +527,7 @@ export async function bulkPostStatusAction(_previous: ActionState, formData: For
   try {
     const befores = await repos.posts.findMany(parsedIds.ids);
     if (befores.length === 0) return fail("None of the selected posts exist any more.");
+    if (befores.some((post) => unfinished(action, post))) return fail(`${UNFINISHED} Nothing was changed.`);
     const data = statusData(action, null);
     const ids = befores.map((post) => post.id);
 
@@ -630,6 +622,7 @@ export async function bulkDeletePostsAction(_previous: ActionState, formData: Fo
       const snapshots = await tx.trash.snapshotPosts(befores.map((post) => post.id));
       await tx.trash.put(snapshots.map((item) => ({ entityType: "Post", entityId: item.id, label: item.label, data: item.data, deletedById: auth.user.id })));
       await tx.media.clearUsage("Post", befores.map((post) => post.id));
+      await tx.writing.deleteForPosts(befores.map((post) => post.id));
       await tx.posts.deleteMany(befores.map((post) => post.id));
       await auditMany(
         befores.map((before) => ({

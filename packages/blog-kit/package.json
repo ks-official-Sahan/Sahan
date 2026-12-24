@@ -27,6 +27,8 @@
     "./generate": "./src/generate.ts",
     "./outline": "./src/outline.ts",
     "./outline-ai": "./src/outline-ai.ts",
+    "./sections": "./src/sections.ts",
+    "./sections-ai": "./src/sections-ai.ts",
     "./helpers": "./src/helpers.ts",
     "./prompts": "./src/prompts.ts",
     "./helper-prompts": "./src/helper-prompts.ts",
@@ -101,6 +103,14 @@
       "./outline-ai": {
         "types": "./dist/outline-ai.d.ts",
         "import": "./dist/outline-ai.js"
+      },
+      "./sections": {
+        "types": "./dist/sections.d.ts",
+        "import": "./dist/sections.js"
+      },
+      "./sections-ai": {
+        "types": "./dist/sections-ai.d.ts",
+        "import": "./dist/sections-ai.js"
       },
       "./helpers": {
         "types": "./dist/helpers.d.ts",
