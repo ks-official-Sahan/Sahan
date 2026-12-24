@@ -190,7 +190,7 @@ test("sections are asked for one at a time, in order, and a failed one can be re
     const now = new Date().toISOString();
     const html = `<h2>${next.heading}</h2><p>Text of ${next.heading}.</p>`;
     const sections = states.map(({ id, heading: name, state }) => ({ id, writtenAs: state === "done" && id !== next.id ? name : null }));
-    return route.fulfill({ json: { ok: true, writing, sectionId: next.id, mentions: [], post: { placement: { sectionId: next.id, html, sections }, before: now, after: now } } });
+    return route.fulfill({ json: { ok: true, writing, sectionId: next.id, mentions: next.heading === "Two" ? [{ kind: "lead", id: "x", found: "name" }] : [], post: { placement: { sectionId: next.id, html, sections }, before: now, after: now } } });
   });
 
   const area = page.getByRole("region", { name: "Sections", exact: true });
@@ -204,6 +204,8 @@ test("sections are asked for one at a time, in order, and a failed one can be re
   await area.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(area.getByText("2 of 2 written", { exact: true })).toBeVisible();
   await expect(page.locator(".ProseMirror")).toContainText("Text of Two.");
+  // Only the text that names a private source is warned about.
+  await expect(area.getByRole("alert")).toHaveText('The new text of "Two" may name or link a private source. Read it before you publish.');
   expect(asked).toEqual(["One", "Two", "Two"]);
 });
 
