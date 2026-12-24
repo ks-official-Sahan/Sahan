@@ -47,7 +47,7 @@ export interface FoundParts extends Omit<SearchResult, "matches"> {
 }
 
 /** Postgres text search, in one indexed query. */
-export async function textSearch(question: string, turns: readonly ChatTurn[], reader: Pick<KnowledgeReader, "search">): Promise<SearchResult & { matches: KnowledgeMatch[] }> {
+export async function textSearch(question: string, turns: readonly ChatTurn[], reader: Pick<KnowledgeReader, "search">): Promise<Omit<SearchResult, "matches"> & { matches: KnowledgeMatch[] }> {
   const about = KIND_WORDS.filter(({ asked }) => asked.test(question));
   const asked = [question, ...about.map(({ label }) => label)].join(" ");
   const found = await reader.search(searchText(asked, turns), MAX_MATCHES);

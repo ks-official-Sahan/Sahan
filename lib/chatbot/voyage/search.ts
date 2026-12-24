@@ -14,8 +14,10 @@ import { embed, VOYAGE_MODEL, voyageUnavailable, type EmbedResult, type VoyageFa
 // Finds the Knowledge parts whose meaning is close to a visitor's question (#172). Never throws:
 // when it cannot answer, it says why, and findParts uses the text search that ran beside it.
 
-/** A visitor waits on this. Voyage normally answers in a fraction of it. */
+/** For Voyage's reply alone. It normally takes a fraction of this. */
 const QUESTION_TIMEOUT_MS = 1_500;
+/** For everything, with the limit's reservation and correction and the comparison in the database. A visitor waits on this. */
+const SEARCH_TIMEOUT_MS = 2_500;
 /** shortcut: parts below this cosine count as another subject. An estimate, not measured on real questions; tune it if Voyage sends unrelated parts or misses good ones. */
 const MIN_CLOSENESS = 0.4;
 /** Voyage's place in the shared health record. It is not a Provider of any Chain. */
@@ -31,7 +33,7 @@ const NOTES: Record<Skipped, string> = {
   limit_reached: "Voyage's strict limit has no room",
   rate_limited: "Voyage asked for fewer requests",
   rejected: "Voyage did not accept the request",
-  timed_out: "Voyage took too long",
+  timed_out: "Search with Voyage took too long",
   failed: "The request to Voyage failed",
   bad_reply: "Voyage's reply was not usable",
   resting: "Voyage is resting after a failed request",
@@ -65,6 +67,7 @@ export interface VoyageSearchDeps {
   vectors: KnowledgeVectors;
   health: Pick<AiHealth, "cooldownUntil">;
   now: () => number;
+  timeoutMs: number;
 }
 
 const realDeps: VoyageSearchDeps = {
@@ -73,6 +76,7 @@ const realDeps: VoyageSearchDeps = {
   vectors: knowledgeVectors,
   health: sharedAiHealth,
   now: Date.now,
+  timeoutMs: SEARCH_TIMEOUT_MS,
 };
 
 /** The text as it may leave the site, or null when it holds a secret or a personal detail. */
@@ -82,9 +86,19 @@ function sendable(text: string): string | null {
   return clean && !clean.includes(REMOVED) ? clean : null;
 }
 
+const skip = (reason: Skipped): VoyageAnswer => ({ ok: false, note: NOTES[reason] });
+
 /** `turns`: the conversation before the question, oldest first. */
 export async function voyageSearch(question: string, turns: readonly ChatTurn[], limit: number, deps: VoyageSearchDeps = realDeps): Promise<VoyageAnswer> {
-  const skip = (reason: Skipped): VoyageAnswer => ({ ok: false, note: NOTES[reason] });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<VoyageAnswer>((resolve) => {
+    timer = setTimeout(() => resolve(skip("timed_out")), deps.timeoutMs);
+  });
+  // A search given up here still runs on, so the strict limit is corrected and Voyage's health is kept.
+  return Promise.race([search(question, turns, limit, deps), late]).finally(() => clearTimeout(timer));
+}
+
+async function search(question: string, turns: readonly ChatTurn[], limit: number, deps: VoyageSearchDeps): Promise<VoyageAnswer> {
   try {
     const asked = sendable(question);
     if (!asked) return skip("private");

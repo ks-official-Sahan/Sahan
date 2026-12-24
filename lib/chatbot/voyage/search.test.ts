@@ -23,6 +23,7 @@ function fake({ answer, ready = 3, unavailable = null }: { answer?: EmbedResult;
     },
     health: { cooldownUntil },
     now: () => state.time,
+    timeoutMs: 5_000,
   };
   return { state, deps };
 }
@@ -88,4 +89,11 @@ test("a reply without the question's vector, and a database error, give a note a
   assert.match((await noteOf("Which clinics?", fake({ answer: { ok: true, vectors: [null, [1]] } }).deps))!, /not usable/);
   const { deps } = fake();
   assert.ok(await noteOf("Which clinics?", { ...deps, vectors: { ...deps.vectors, nearest: async () => { throw new Error("db"); } } }));
+});
+
+test("the whole search is given up at its time limit, whatever part of it is slow", async () => {
+  const { deps } = fake();
+  const slow = () => new Promise<never>(() => {});
+  assert.match((await noteOf("Which clinics?", { ...deps, timeoutMs: 5, embed: slow }))!, /too long/);
+  assert.match((await noteOf("Which clinics?", { ...deps, timeoutMs: 5, vectors: { ...deps.vectors, nearest: slow } }))!, /too long/);
 });
