@@ -104,6 +104,7 @@ export default function SectionWriter(props: SectionWriterProps) {
   }, [question]);
 
   const { sections } = writing;
+  const { model } = writing.settings;
   const next = firstUnfinished(sections);
   const done = sections.filter(({ state }) => state === "done").length;
   const headingOf = (id: string) => sections.find((section) => section.id === id)?.heading ?? "this section";
@@ -220,7 +221,7 @@ export default function SectionWriter(props: SectionWriterProps) {
           <li key={section.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
             <span className="min-w-0 flex-1 break-words">
               {section.heading}
-              {section.writtenBy ? <span className="block break-all text-xs text-muted-foreground">{`Written by ${section.writtenBy}`}</span> : null}
+              {section.writtenBy ? <span className="block break-all text-xs text-muted-foreground">{`Written by ${section.writtenBy}${model && !section.writtenBy.includes(model.model) ? `, not by the chosen ${model.model}` : ""}`}</span> : null}
               {section.error && busyId !== section.id ? <span className="block text-xs text-destructive">{section.error}</span> : null}
             </span>
             {busyId === section.id ? (
