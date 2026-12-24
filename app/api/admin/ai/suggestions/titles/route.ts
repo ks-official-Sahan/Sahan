@@ -11,7 +11,7 @@ import { openSuggestion, suggestionResponse } from "../gate";
 
 export const maxDuration = 60;
 
-const bodySchema = z.object({ title: z.string().trim().max(200), html: z.string().trim().min(1).max(200_000) });
+const bodySchema = z.object({ postId: z.string().max(64).optional(), title: z.string().trim().max(200), html: z.string().trim().min(1).max(200_000) });
 
 export async function POST(request: NextRequest) {
   const opened = await openSuggestion(request, bodySchema, "Write some of the post first.");

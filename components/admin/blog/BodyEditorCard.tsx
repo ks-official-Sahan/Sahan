@@ -34,10 +34,12 @@ export default function BodyEditorCard({
   content,
   onChange,
   canUseAi = false,
+  postId,
 }: {
   content: string;
   onChange: (html: string) => void;
   canUseAi?: boolean;
+  postId?: string;
 }) {
   const [editor, setEditor] = useState<Editor>("visual");
   const [split, setSplit] = useState(false);
@@ -120,7 +122,7 @@ export default function BodyEditorCard({
               className={split ? cn(PANE_HEIGHT, "resize-none") : "min-h-[clamp(28rem,calc(100dvh-15rem),80rem)]"}
             />
           ) : (
-            <RichEditor value={content} onChange={onChange} textTools={canUseAi} className={split ? PANE_HEIGHT : "min-h-[clamp(28rem,calc(100dvh-18rem),80rem)]"} />
+            <RichEditor value={content} onChange={onChange} textTools={canUseAi} postId={postId} className={split ? PANE_HEIGHT : "min-h-[clamp(28rem,calc(100dvh-18rem),80rem)]"} />
           )}
         </div>
         {split ? (

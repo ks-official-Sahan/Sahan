@@ -9,6 +9,7 @@ import type { Transaction } from "@tiptap/pm/state";
 
 import { buttonVariants, fieldCompactClass } from "@/components/admin/ui/styles";
 import { cn } from "@/lib/utils";
+import { WRITING_TONES } from "@sahan-sac/blog-kit/outline";
 
 import { around, isCurrent, mapTarget, replaceTarget, selectionTarget, targetParent, type Target } from "./selection";
 
@@ -23,7 +24,6 @@ const CHOICES = [
   { value: "shorten", label: "Shorten" },
   { value: "grammar", label: "Correct grammar" },
 ] as const;
-const TONES = ["Professional", "Friendly", "Technical", "Casual"] as const;
 
 const CHANGED = "The selected text has changed since this suggestion was made, so it was not applied. Select the text again.";
 
@@ -32,7 +32,7 @@ interface Suggestion {
   html: string;
 }
 
-export default function TextTools({ editor }: { editor: Editor }) {
+export default function TextTools({ editor, postId }: { editor: Editor; postId?: string }) {
   const id = useId();
   const [choice, setChoice] = useState("rewrite");
   const [loading, setLoading] = useState(false);
@@ -74,7 +74,7 @@ export default function TextTools({ editor }: { editor: Editor }) {
     requestRef.current = controller;
     targetRef.current = target;
     const original = getHTMLFromFragment(target.slice.content, editor.schema);
-    const tone = TONES.find((option) => option === choice);
+    const tone = WRITING_TONES.find((option) => option === choice);
 
     setSuggestion(null);
     setLoading(true);
@@ -89,7 +89,7 @@ export default function TextTools({ editor }: { editor: Editor }) {
       const response = await fetch("/api/admin/ai/tools/text", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tool: tone ? "tone" : choice, ...(tone ? { tone } : {}), html: original, ...around(editor.state.doc, target) }),
+        body: JSON.stringify({ tool: tone ? "tone" : choice, ...(tone ? { tone } : {}), html: original, postId, ...around(editor.state.doc, target) }),
         signal: controller.signal,
       });
       const data = await response.json().catch(() => null);
@@ -186,7 +186,7 @@ export default function TextTools({ editor }: { editor: Editor }) {
             </option>
           ))}
           <optgroup label="Change tone">
-            {TONES.map((tone) => (
+            {WRITING_TONES.map((tone) => (
               <option key={tone} value={tone}>
                 {tone} tone
               </option>

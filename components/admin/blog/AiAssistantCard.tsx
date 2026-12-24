@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import Icon from "@/components/icons/Icon";
 import { buttonVariants, fieldClass, textareaClass } from "@/components/admin/ui/styles";
+import { WRITING_TONES } from "@sahan-sac/blog-kit/outline";
 import { applyImageTokenToHtml } from "@sahan-sac/blog-kit/ai-image-tokens";
 import { markdownToHtml } from "@sahan-sac/blog-kit/markdown";
 import type { SourcesPreview } from "@sahan-sac/blog-kit/sources";
@@ -458,7 +459,7 @@ export default function AiAssistantCard({
             Tone
           </label>
           <select id="ai-tone" className={cn(fieldClass, "mt-1")} value={tone} onChange={(event) => setTone(event.target.value as Tone)} disabled={busy}>
-            {(["Professional", "Friendly", "Technical", "Casual"] as const).map((option) => (
+            {WRITING_TONES.map((option) => (
               <option key={option} value={option}>
                 {option}
               </option>

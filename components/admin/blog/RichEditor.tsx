@@ -41,9 +41,11 @@ interface RichEditorProps {
   className?: string;
   /** Offer the AI tools for selected text. */
   textTools?: boolean;
+  /** The saved post, for the AI tools. */
+  postId?: string;
 }
 
-export default function RichEditor({ value, onChange, className, textTools }: RichEditorProps) {
+export default function RichEditor({ value, onChange, className, textTools, postId }: RichEditorProps) {
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -181,7 +183,7 @@ export default function RichEditor({ value, onChange, className, textTools }: Ri
         </button>
       </div>
       <EditorContent editor={editor} />
-      {textTools ? <TextTools editor={editor} /> : null}
+      {textTools ? <TextTools editor={editor} postId={postId} /> : null}
     </div>
   );
 }

@@ -5,7 +5,7 @@ import type { AiProvider } from "@sahan-sac/ai-core/providers";
 import { PRIVATE_SOURCE_KINDS, type PostSourceRef } from "@sahan-sac/blog-kit/sources";
 
 import { listSources, loadSourcesText, previewSources, type SourceActor } from "./core";
-import { findSourceMentions, NO_PRIVATE_PROVIDER, PRIVATE_NEEDS_DEVELOPER, privateProviders, runStepWithSources, visibleSourceRefs, type PrivateSourceDeps } from "./private-steps";
+import { aiForSources, findSourceMentions, NO_PRIVATE_PROVIDER, PRIVATE_NEEDS_DEVELOPER, privateProviders, runStepWithSources, visibleSourceRefs, type PrivateSourceDeps } from "./private-steps";
 import { sourcesConfirmationSchema } from "./schema";
 
 const developer: SourceActor = { id: "dev", email: "dev@example.com", role: "DEVELOPER" };
@@ -131,6 +131,14 @@ test("nothing is sent without a Provider, a confirmation or an audit row", async
   const failing = fakes({ auditUse: async () => Promise.reject(new Error("down")) }).deps;
   await assert.rejects(step(failing, { run: async () => ((ran = true), "written") }));
   assert.equal(ran, false);
+});
+
+test("a tool on a post with a private source gets only the Providers that do not train", async () => {
+  const { deps } = fakes();
+  const ai = { providers: [provider("gemini"), provider("anthropic")] };
+  assert.equal(await aiForSources([{ kind: "work", id: "1" }], ai, deps), ai);
+  assert.deepEqual((await aiForSources([{ kind: "work", id: "1" }, repo], ai, deps))?.providers.map(({ name }) => name), ["anthropic"]);
+  assert.equal(await aiForSources([repo], { providers: [provider("gemini")] }, deps), null);
 });
 
 test("public sources keep every Provider and write no audit row", async () => {
