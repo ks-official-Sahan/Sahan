@@ -725,7 +725,7 @@ under AI > Blog writer. At 02:35 UTC `/api/cron/blog-topics` starts the first
 waiting topic, at most one for each UTC day ("Write now" does not count). Each
 later step is its own QStash message to `/api/cron/blog-topics/step`, so the
 running site needs `QSTASH_TOKEN` and `CRON_SECRET`: usually 6 to 12 messages for
-a topic, never more than 30 (120 with every retry). Switching it off stops new
+a topic, never more than 31 (124 with every retry). Switching it off stops new
 topics; one already being written is finished. When a message is lost, the next
 daily run continues that topic instead of starting another, and after 3 days it
 is marked failed. A failed topic waits for a person. The result is always a

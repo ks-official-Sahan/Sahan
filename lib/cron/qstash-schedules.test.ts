@@ -59,6 +59,11 @@ test("the schedules stay under the daily message cap, retries included", () => {
   assert.throws(() => dailyMessages([{ cron: "0 2 * * 1", retries: 0 }]));
   assert.equal(SCHEDULES.length, 9);
   assert.equal(dailyMessages(SCHEDULES), 311);
+  // blog-topics adds 3 of those: one run and two retries.
+  assert.equal(dailyMessages(SCHEDULES.filter((s) => s.id === "sahan-blog-topics")), 3);
   // A scheduled topic sends its own step messages on top (lib/blog/topics/schedule.ts).
-  assert.ok(dailyMessages(SCHEDULES) + MAX_STEPS * (1 + STEP_RETRIES) <= DAILY_MESSAGE_CAP);
+  // The last one, MAX_STEPS + 1, only marks the topic failed.
+  const stepMessages = (MAX_STEPS + 1) * (1 + STEP_RETRIES);
+  assert.equal(stepMessages, 124);
+  assert.ok(dailyMessages(SCHEDULES) + stepMessages <= DAILY_MESSAGE_CAP);
 });
