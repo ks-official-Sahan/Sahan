@@ -5,7 +5,7 @@ import { aiConfigSchema } from "@sahan-sac/ai-core/config";
 import { parseAiEnv } from "@sahan-sac/ai-core/env";
 import { realProviders } from "@sahan-sac/ai-core/adapters";
 
-import { chooseRuntime, parseSaved } from "./runtime-core";
+import { answeredBy, chooseModels, chooseRuntime, parseSaved } from "./runtime-core";
 
 const keys = {
   GEMINI_API_KEY: "k-gemini",
@@ -86,4 +86,50 @@ test("a switch saved in the last known configuration is kept when the read fails
   assert.equal(runtime.source, "last_known");
   assert.deepEqual(runtime.switches, { blog: true });
   assert.deepEqual(chooseRuntime({ purpose: "blog", env, read: { kind: "unreadable" }, lastKnown: null }).switches, {});
+});
+
+const blogEnv = parseAiEnv(keys);
+const geminiChoice = { provider: "groq", model: "openai/gpt-oss-120b" };
+const emptyRead = { kind: "empty" } as const;
+
+test("a chosen model goes first when nothing is saved and the environment decides", () => {
+  const plain = chooseRuntime({ purpose: "blog", env: blogEnv, read: emptyRead, lastKnown: null });
+  assert.equal("choice" in plain, false);
+  const runtime = chooseRuntime({ purpose: "blog", env: blogEnv, read: emptyRead, lastKnown: null, first: geminiChoice });
+  assert.deepEqual(runtime.choice, { ok: true, name: "groq/openai/gpt-oss-120b" });
+  assert.equal(runtime.providers[0]!.name, "groq/openai/gpt-oss-120b");
+  assert.equal(runtime.providers.filter((p) => p.group === "groq").length, 1);
+  assert.equal(runtime.providers.length, plain.providers.length);
+});
+
+test("first: null is the same as no choice", () => {
+  const plain = chooseRuntime({ purpose: "blog", env: blogEnv, read: emptyRead, lastKnown: null });
+  const none = chooseRuntime({ purpose: "blog", env: blogEnv, read: emptyRead, lastKnown: null, first: null });
+  assert.deepEqual(none.entries, plain.entries);
+  assert.equal("choice" in none, false);
+});
+
+test("with the database unreadable a paid choice is refused, however the environment is set", () => {
+  const env = parseAiEnv({ ...keys, AI_ALLOW_PAID: "true" });
+  const first = { provider: "anthropic", model: "claude-sonnet-5-5" };
+  const runtime = chooseRuntime({ purpose: "blog", env, read: { kind: "unreadable" }, lastKnown: null, first });
+  assert.equal(runtime.choice?.ok, false);
+  assert.equal(runtime.providers.some((p) => p.group === "anthropic"), false);
+  assert.equal(chooseModels({ purpose: "blog", env, read: { kind: "unreadable" }, lastKnown: null }).some((m) => m.provider === "anthropic"), false);
+  assert.equal(chooseModels({ purpose: "blog", env, read: emptyRead, lastKnown: null }).some((m) => m.provider === "anthropic"), true);
+});
+
+test("the list follows the saved switches", () => {
+  const saved = parseSaved(7, { providers: { groq: { enabled: false } } })!;
+  const list = chooseModels({ purpose: "blog", env: blogEnv, read: { kind: "saved", saved }, lastKnown: null });
+  assert.equal(list.some((m) => m.provider === "groq"), false);
+});
+
+test("answeredBy names the model and says when the choice did not answer", () => {
+  const result = { provider: "gemini/gemini-2.5-flash", model: "gemini-2.5-flash" };
+  assert.deepEqual(answeredBy(undefined, result), { model: "gemini-2.5-flash", fallback: null });
+  assert.deepEqual(answeredBy({ ok: true, name: result.provider }, result), { model: "gemini-2.5-flash", fallback: null });
+  assert.deepEqual(answeredBy({ ok: true, name: "groq/x" }, result), { model: "gemini-2.5-flash", fallback: "failed" });
+  const skip = { provider: "groq", model: "x", reason: "off" } as const;
+  assert.deepEqual(answeredBy({ ok: false, skip }, { provider: "gemini" }), { model: "gemini", fallback: "unavailable" });
 });

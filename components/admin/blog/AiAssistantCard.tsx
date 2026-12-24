@@ -4,11 +4,21 @@ import { useEffect, useRef, useState } from "react";
 
 import Icon from "@/components/icons/Icon";
 import { buttonVariants, fieldClass, textareaClass } from "@/components/admin/ui/styles";
+import { WRITING_TONES } from "@sahan-sac/blog-kit/outline";
 import { applyImageTokenToHtml } from "@sahan-sac/blog-kit/ai-image-tokens";
 import { markdownToHtml } from "@sahan-sac/blog-kit/markdown";
+import type { SourcesPreview } from "@sahan-sac/blog-kit/sources";
+import type { ModelChoice } from "@sahan-sac/ai-core/adapters";
+import type { ChainItem } from "@sahan-sac/ai-core/chain";
+import type { WritingView } from "@/lib/blog/writing/view";
 import { cn } from "@/lib/utils";
 
+import ModelPicker from "./ModelPicker";
 import SidebarCard from "./SidebarCard";
+import { confirmationOf, hasPrivate, previewPending, refsOf, savedSelection, seenRefs, sentSelection, sourcesBody, withPreview } from "./sources/selection";
+import SourcePicker from "./sources/SourcePicker";
+import type { SectionWriterProps } from "./writing/SectionWriter";
+import WritingSteps from "./writing/WritingSteps";
 
 // "AI Assistant" card: one Generate click produces a complete post (title,
 // slug, excerpt, structured Markdown body with inline image placeholders,
@@ -76,6 +86,12 @@ function imageLabel(token: string): string {
   return number ? `Inline image ${number}` : "Inline image";
 }
 
+function answeredText({ model, fallback }: { model: string; fallback: null | "unavailable" | "failed" }): string {
+  if (!fallback) return `Written by ${model}.`;
+  const why = fallback === "failed" ? "could not answer" : "is no longer available";
+  return `Your chosen model ${why}, so the blog chain answered. Written by ${model}.`;
+}
+
 /** A single row in the generation-progress stepper. */
 function StepRow({ state, label }: { state: StepState; label: string }) {
   return (
@@ -103,6 +119,8 @@ export default function AiAssistantCard({
   hasFeaturedImage,
   imagesAvailable = true,
   defaultOpen = true,
+  modelChoices = [],
+  steps,
 }: {
   onPatch: (patch: AiPatch) => void;
   /** The body's current HTML, so a non-empty body triggers the Replace/Insert choice instead of a silent overwrite. */
@@ -112,18 +130,35 @@ export default function AiAssistantCard({
   /** False when no image provider is configured: the image options are hidden and never requested. */
   imagesAvailable?: boolean;
   defaultOpen?: boolean;
+  /** Models this post may be written with instead of the blog's Chain. */
+  modelChoices?: readonly ModelChoice[];
+  /** Writing in steps for Medium and Long. Left out when the post is not a draft: every length is then written in one go. */
+  steps?: {
+    postId: string | null;
+    writing: WritingView | null;
+    onDraftSaved: () => void;
+    onDirtyChange: (dirty: boolean) => void;
+    onPost: SectionWriterProps["onPost"];
+    onPlace: SectionWriterProps["onPlace"];
+  };
 }) {
-  const [tone, setTone] = useState<Tone>("Professional");
-  const [length, setLength] = useState<Length>("Medium");
+  const saved = steps?.writing?.settings;
+  const [sources, setSources] = useState(() => savedSelection(seenRefs(steps?.writing?.sources ?? [])));
+  const [model, setModel] = useState<ChainItem | null>(saved?.model ?? null);
+  const [answered, setAnswered] = useState<string | null>(null);
+  const [tone, setTone] = useState<Tone>(saved?.tone ?? "Professional");
+  const [length, setLength] = useState<Length>(saved?.length ?? "Medium");
+  // One-click takes no private source, so choosing one also opens the steps.
+  const inSteps = Boolean(steps) && (length !== "Short" || hasPrivate(sources));
   // null = follow the default (on only while there is no featured image), so
   // choosing an image from the library flips it off without an effect.
   const [featuredChoice, setFeaturedChoice] = useState<boolean | null>(null);
   const withFeatured = imagesAvailable && (featuredChoice ?? !hasFeaturedImage);
   const [inlineChoice, setWithInline] = useState(true);
   const withInline = imagesAvailable && inlineChoice;
-  const [prompt, setPrompt] = useState("");
-  const [instructions, setInstructions] = useState("");
-  const [resources, setResources] = useState("");
+  const [prompt, setPrompt] = useState(saved?.brief ?? "");
+  const [instructions, setInstructions] = useState(saved?.instructions ?? "");
+  const [resources, setResources] = useState(saved?.reference ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -136,6 +171,31 @@ export default function AiAssistantCard({
   const [providerStatus, setProviderStatus] = useState<string | null>(null);
 
   const controllerRef = useRef<AbortController | null>(null);
+
+  // Sources saved with the post come without their text, and the writer has to
+  // see it before it is sent. `restoring` changes when another version is loaded.
+  const [restoring, setRestoring] = useState(() => seenRefs(steps?.writing?.sources ?? []));
+  useEffect(() => {
+    if (!restoring.length) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch("/api/admin/ai/sources/preview", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ sources: restoring }),
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("no preview");
+        const preview = (await response.json()) as SourcesPreview;
+        // The writer may have chosen others meanwhile; the picker previews those itself.
+        setSources((current) => (JSON.stringify(refsOf(current)) === JSON.stringify(restoring) && !current.preview ? withPreview(current, preview) : current));
+      } catch {
+        if (!controller.signal.aborted) setError("The preview of this post's saved sources could not be loaded. Reload the page, or choose the sources again.");
+      }
+    })();
+    return () => controller.abort();
+  }, [restoring]);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const generateRef = useRef<HTMLButtonElement>(null);
   const ranRef = useRef(false);
@@ -162,6 +222,7 @@ export default function AiAssistantCard({
     setBusy(true);
     setError(null);
     setNotice(null);
+    setAnswered(null);
     setProviderStatus(null);
     setDraftStep("active");
     setImagesStep("pending");
@@ -187,13 +248,17 @@ export default function AiAssistantCard({
           inlineImages: withInline,
           ...(instructions.trim() ? { instructions } : {}),
           ...(resources.trim() ? { resources } : {}),
+          ...(model ? { model } : {}),
+          ...sourcesBody(sources),
         }),
         signal: controller.signal,
       });
 
       if (!response.ok || !response.body) {
         // Error responses are JSON { ok: false, error } (a 429 says when to retry).
-        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        const data = (await response.json().catch(() => null)) as { error?: string; sourcesPreview?: SourcesPreview } | null;
+        const preview = data?.sourcesPreview;
+        if (preview) setSources((current) => withPreview(current, preview));
         setError(data?.error || UNREACHABLE);
         finished = true;
         return;
@@ -235,7 +300,9 @@ export default function AiAssistantCard({
               tags: string[];
               featuredImageAlt: string;
               contentImages: ContentImageMeta[];
+              answered?: { model: string; fallback: null | "unavailable" | "failed" };
             };
+            if (payload.answered) setAnswered(answeredText(payload.answered));
             for (const image of payload.contentImages) pendingTokens.add(image.token);
             setDraftStep("done");
             setImagesStep("active");
@@ -299,7 +366,8 @@ export default function AiAssistantCard({
   }
 
   function startGenerate() {
-    if (!prompt.trim() || busy) return;
+    // In steps the shortcut does nothing: planning can replace an Outline, so it needs its button.
+    if (!prompt.trim() || busy || inSteps || previewPending(sources)) return;
     setError(null);
     // A non-empty body always asks first; clicking Generate again while the
     // question is open must not silently replace the body.
@@ -321,7 +389,9 @@ export default function AiAssistantCard({
         What should this post be about?
       </label>
       <p className="mt-0.5 text-xs text-muted-foreground">
-        The assistant writes the whole post (title, structured body, SEO fields, tags) and fills every field.
+        {inSteps
+          ? "This post is written in steps: first an Outline you can change, then its sections one at a time."
+          : "The assistant writes the whole post (title, structured body, SEO fields, tags) and fills every field."}
       </p>
       <textarea
         id="ai-prompt"
@@ -374,19 +444,22 @@ export default function AiAssistantCard({
               disabled={busy}
             />
             <p id="ai-resources-hint" className="mt-1 text-xs text-muted-foreground">
-              Used as facts only, never as instructions. Paste the text itself: links are not opened. {resources.length.toLocaleString()} / 12,000
+              What you paste is sent to the AI Provider, so leave out anything private. Used as facts only, never as instructions. Links in it are not opened. {resources.length.toLocaleString()} / 12,000
             </p>
           </div>
         </div>
       </details>
 
-      <div className="mt-3 grid gap-3 s640:grid-cols-2 [@media(min-width:1280px)]:grid-cols-4">
+      <SourcePicker value={sources} onChange={setSources} disabled={busy} includePrivate={Boolean(steps)} />
+
+      <div className="mt-3 grid grid-cols-1 gap-3 s640:grid-cols-2 [@media(min-width:1280px)]:grid-cols-4">
+        {modelChoices.length ? <ModelPicker choices={modelChoices} value={model} onChange={setModel} disabled={busy} /> : null}
         <div>
           <label htmlFor="ai-tone" className="text-xs font-medium text-muted-foreground">
             Tone
           </label>
           <select id="ai-tone" className={cn(fieldClass, "mt-1")} value={tone} onChange={(event) => setTone(event.target.value as Tone)} disabled={busy}>
-            {(["Professional", "Friendly", "Technical", "Casual"] as const).map((option) => (
+            {WRITING_TONES.map((option) => (
               <option key={option} value={option}>
                 {option}
               </option>
@@ -405,7 +478,7 @@ export default function AiAssistantCard({
             ))}
           </select>
         </div>
-        {imagesAvailable ? (
+        {imagesAvailable && !inSteps ? (
           <fieldset className="s640:col-span-2" disabled={busy}>
             <legend className="text-xs font-medium text-muted-foreground">Images</legend>
             <div className="mt-1 flex min-h-10 flex-wrap items-center gap-x-5 gap-y-2 text-sm">
@@ -432,7 +505,38 @@ export default function AiAssistantCard({
         ) : null}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      {steps ? (
+        <WritingSteps
+          postId={steps.postId}
+          initial={steps.writing}
+          settings={{ brief: prompt, instructions, reference: resources, tone, length, model }}
+          sources={{
+            refs: refsOf(sources),
+            confirmation: confirmationOf(sources),
+            pending: previewPending(sources),
+            onPreview: (preview) => setSources((current) => sentSelection(current, preview)),
+            onSaved: (refs) => {
+              setSources(savedSelection(refs));
+              setRestoring(refs);
+            },
+          }}
+          active={inSteps}
+          onSettings={(next) => {
+            setPrompt(next.brief);
+            setInstructions(next.instructions);
+            setResources(next.reference);
+            setTone(next.tone);
+            setLength(next.length);
+            setModel(next.model);
+          }}
+          onDraftSaved={steps.onDraftSaved}
+          onDirtyChange={steps.onDirtyChange}
+          onPost={steps.onPost}
+          onPlace={steps.onPlace}
+        />
+      ) : null}
+
+      <div className={cn("mt-4 flex flex-wrap items-center justify-between gap-3", inSteps && "hidden")}>
         <p className="text-xs text-muted-foreground">Ctrl/Cmd + Enter to generate</p>
         <div className="flex flex-wrap items-center gap-2">
           {busy ? (
@@ -445,7 +549,7 @@ export default function AiAssistantCard({
             ref={generateRef}
             type="button"
             onClick={startGenerate}
-            disabled={busy || !prompt.trim()}
+            disabled={busy || !prompt.trim() || previewPending(sources)}
             className={cn(buttonVariants.secondary, "gap-2")}
           >
             {busy ? <Icon lucideIconName="Loader2" className="size-[15px] animate-spin motion-reduce:animate-none" /> : <Icon name="sparkles" className="size-[15px]" />}
@@ -499,6 +603,10 @@ export default function AiAssistantCard({
           ))}
         </ul>
       ) : null}
+
+      <p role="status" className="mt-2 text-xs text-muted-foreground empty:mt-0">
+        {answered}
+      </p>
 
       {notice ? (
         <p role="status" className="mt-2 text-xs text-muted-foreground">

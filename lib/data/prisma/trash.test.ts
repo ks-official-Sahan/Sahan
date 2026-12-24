@@ -57,3 +57,44 @@ test("list: omitted kinds means all kinds, newest first, limited", async () => {
   assert.equal(items[0].id, "p249");
   assert.equal(calls[0].where, undefined);
 });
+
+/** A database of plain rows for one post, enough to move it to the trash and back. */
+function fakePosts(session: Record<string, unknown> | null, topics: string[] = []) {
+  const created: Record<string, unknown[]> = { post: [], session: [], sections: [] };
+  const client = {
+    post: {
+      findMany: async () => [{ id: "p1", title: "Post", authorId: null, coverMediaId: null, revisions: [], slugRedirects: [] }],
+      create: async ({ data }: { data: unknown }) => void created.post.push(data),
+    },
+    blogWritingSession: {
+      findMany: async () => (session ? [session] : []),
+      create: async ({ data }: { data: unknown }) => void created.session.push(data),
+    },
+    blogWritingSection: { createMany: async ({ data }: { data: unknown[] }) => void created.sections.push(...data) },
+    blogTopic: { findFirst: async ({ where }: { where: { id: string } }) => (topics.includes(where.id) ? { id: where.id } : null) },
+  };
+  return { created, repo: trashRepo(client as unknown as DbClient) };
+}
+
+test("a restored post gets its writing session back, without a claim or a topic that is gone", async () => {
+  const section = { id: "a", sessionId: "s", position: 0, heading: "H", html: "<p>x</p>", state: "done", updatedAt: new Date("2026-12-24T00:00:00Z") };
+  const sources = [{ kind: "privateRepository", id: "1" }];
+  const { created, repo } = fakePosts({ id: "s", postId: "p1", topicId: "gone", model: null, sources, claimToken: "t", claimedSectionId: "a", claimUntil: new Date(), sections: [section] });
+  const [snapshot] = await repo.snapshotPosts(["p1"]);
+  await repo.restore("Post", JSON.parse(JSON.stringify(snapshot!.data)));
+
+  assert.equal(created.post.length, 1);
+  const [session] = created.session as Array<Record<string, unknown>>;
+  assert.deepEqual([session!.postId, session!.topicId, session!.claimToken, session!.claimedSectionId, session!.claimUntil], ["p1", null, null, null, null]);
+  assert.deepEqual(session!.sources, sources);
+  assert.deepEqual(created.sections, [section]);
+});
+
+test("a post without a writing session, or trashed before sessions were kept, still restores", async () => {
+  const { created, repo } = fakePosts(null);
+  const [snapshot] = await repo.snapshotPosts(["p1"]);
+  await repo.restore("Post", snapshot!.data);
+  await repo.restore("Post", { post: (snapshot!.data as { post: unknown }).post });
+  assert.equal(created.post.length, 2);
+  assert.equal(created.session.length, 0);
+});

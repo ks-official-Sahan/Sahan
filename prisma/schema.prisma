@@ -534,6 +534,8 @@ model Post {
   canonicalUrl   String?
   readMinutes    Int         @default(1)
   generatedByAI  Boolean     @default(false)
+  // Written from the Topic queue; the post list can filter on it.
+  fromQueue      Boolean     @default(false)
   // Published but kept out of search engines: robots noindex, and left out of
   // the sitemap, RSS and llms.txt.
   noindex        Boolean     @default(false)
@@ -579,6 +581,103 @@ model PostRevision {
   @@index([postId, createdAt])
   @@index([createdById])
   @@map("post_revisions")
+}
+
+// Writing a post in steps: the Outline, what it is based on and who may write
+// next. It belongs to a draft post, or to a Topic until that topic's draft
+// exists. "Writing" is never stored as a state: a section is being written
+// while the claim on its session has not expired, so a crashed request
+// cannot leave one stuck.
+// postId is not a foreign key, here and on BlogTopic: a restore refuses a
+// backup older than a table that references posts (lib/backup/groups.ts), so a
+// key would block restoring the blog from every earlier backup. Deleting a
+// post removes its session in the same transaction instead.
+model BlogWritingSession {
+  id               String     @id @default(cuid())
+  postId           String?    @unique
+  topicId          String?    @unique
+  topic            BlogTopic? @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  brief            String     @db.Text
+  instructions     String     @default("") @db.Text
+  // Reference text pasted by the writer.
+  reference        String     @default("") @db.Text
+  tone             String
+  length           String
+  // The model chosen for this post ({ provider, model, effort? }), or null for the blog's Chain.
+  model            Json?
+  // Post sources as [{ kind, id }] only: never a name or any content.
+  sources          Json       @default("[]")
+  // Goes up on every change to the Outline or the settings above.
+  version          Int        @default(1)
+  claimToken       String?
+  claimedSectionId String?
+  claimUntil       DateTime?
+  createdById      String?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  sections BlogWritingSection[]
+
+  @@map("blog_writing_sessions")
+}
+
+model BlogWritingSection {
+  id        String             @id @default(cuid())
+  sessionId String
+  session   BlogWritingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  position  Int
+  heading   String
+  notes     String             @default("") @db.Text
+  // "waiting", "done" or "failed".
+  state     String             @default("waiting")
+  // Sanitized HTML; sanitized again when read.
+  html      String             @default("") @db.Text
+  // What later sections are told this one said.
+  summary   String             @default("") @db.Text
+  // "provider/model" that wrote the text.
+  writtenBy String?
+  error     String?
+  // Goes up when the heading, notes or text change.
+  version   Int                @default(1)
+  updatedAt DateTime           @updatedAt
+
+  @@index([sessionId, position])
+  @@map("blog_writing_sections")
+}
+
+// The Topic queue: subjects waiting to be written as drafts.
+model BlogTopic {
+  id          String    @id @default(cuid())
+  title       String
+  notes       String    @default("") @db.Text
+  // Public Post sources as [{ kind, id }].
+  sources     Json      @default("[]")
+  length      String
+  tone        String
+  position    Int
+  // "waiting", "writing", "ready" (draft ready) or "failed".
+  state       String    @default("waiting")
+  error       String?
+  postId      String?   @unique
+  startedAt   DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  writingSession BlogWritingSession?
+
+  @@index([state, position])
+  @@map("blog_topics")
+}
+
+// One row per UTC day the schedule started a topic. The primary key is the
+// limit of one a day; it outlives the topic, so deleting one frees no day.
+model BlogTopicStart {
+  day       DateTime @id @db.Date
+  topicId   String
+  createdAt DateTime @default(now())
+
+  @@map("blog_topic_starts")
 }
 
 // An old slug of a post, kept after a rename so /updates/<old> answers with a

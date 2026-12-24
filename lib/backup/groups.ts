@@ -7,7 +7,7 @@ export const RESTORE_GROUPS = [
   { key: "settings", label: "Site settings", tables: ["settings"] },
   { key: "content", label: "Page content", tables: ["content_blocks"] },
   { key: "work", label: "Work", tables: ["projects", "experiences", "service_groups", "services", "skill_groups", "skills"] },
-  { key: "blog", label: "Blog", tables: ["posts", "post_revisions", "post_slug_redirects"] },
+  { key: "blog", label: "Blog", tables: ["posts", "post_revisions", "post_slug_redirects", "blog_topics", "blog_topic_starts", "blog_writing_sessions", "blog_writing_sections"] },
   { key: "media", label: "Media", tables: ["media_assets", "media_usages"] },
   { key: "leads", label: "Leads", tables: ["inquiries", "inquiry_email_events"] },
   { key: "emails", label: "Email log", tables: ["email_deliveries", "email_delivery_events"] },

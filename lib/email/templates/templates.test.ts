@@ -13,6 +13,7 @@ import {
   newLogin,
   passwordChanged,
   passwordReset,
+  topicReady,
   type Rendered,
 } from "./index";
 import { oneLine } from "@sahan-sac/email-kit/layout";
@@ -48,6 +49,7 @@ test("every template survives hostile names, and subjects stay on one line", () 
     passwordReset({ name: NAME, url: URL_OK, expiresMinutes: 30 }),
     contactNotify({ name: NAME, email: `a@b.cd${XSS}`, subject: XSS, message: XSS, receivedAt: XSS, adminUrl: URL_OK }),
     contactAutoReply({ name: NAME }),
+    topicReady({ title: NAME, url: URL_OK }),
   ]) {
     assertSafe(rendered);
   }

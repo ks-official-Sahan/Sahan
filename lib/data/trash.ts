@@ -27,7 +27,7 @@ export class TrashRestoreError extends Error {}
 export interface TrashRepo {
   /** Stores snapshots, replacing an older one of the same item. */
   put(items: NewTrashItem[]): Promise<void>;
-  /** Posts with their revisions and slug redirects, as trash snapshots. */
+  /** Posts with their revisions, slug redirects and writing session, as trash snapshots. Call it before deleting those. */
   snapshotPosts(ids: string[]): Promise<Array<{ id: string; label: string; data: unknown }>>;
   /** Newest first. `entityTypes` limits the kinds before `take` applies; omitted means all kinds. */
   list(take: number, entityTypes?: readonly TrashEntity[]): Promise<TrashRow[]>;

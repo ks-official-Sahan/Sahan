@@ -10,16 +10,23 @@ import type { ActionState } from "@/lib/actions/state";
 import { buttonVariants, cardClass } from "@/components/admin/ui/styles";
 import { formatDateTime } from "@/lib/admin/format";
 import { draftStorageKey, isDraftNewer } from "@sahan-sac/blog-kit/draft";
+import { placeSection, sectionIn, sectionPrint } from "@sahan-sac/blog-kit/sections";
 import { slugify } from "@sahan-sac/blog-kit/slug";
 import { cn } from "@/lib/utils";
 
+import PublishSheet from "./checks/PublishSheet";
 import AiAssistantCard, { type AiPatch } from "./AiAssistantCard";
+import type { ModelChoice } from "@sahan-sac/ai-core/adapters";
+import type { Placement, SavedPost } from "@/lib/blog/writing/sections";
+import type { WritingView } from "@/lib/blog/writing/view";
+import type { PostUpdate } from "./writing/SectionWriter";
 import BodyEditorCard from "./BodyEditorCard";
 import FeaturedImageCard from "./FeaturedImageCard";
 import PostPreviewPane from "./PostPreviewPane";
 import PublishingCard, { PublishButton } from "./PublishingCard";
 import SeoCard from "./SeoCard";
 import SidebarCard from "./SidebarCard";
+import SuggestionsCard from "./suggestions/SuggestionsCard";
 
 /** Kept from before the package default ("admin"), so saved drafts still load. */
 const DRAFT_KEY_PREFIX = "sahan-admin";
@@ -159,7 +166,8 @@ function SaveState({ dirty, savedAt }: { dirty: boolean; savedAt: Date | null })
 
   const text = pending ? "Saving…" : dirty ? "Unsaved changes" : savedAt ? `Saved • ${relativeTime(savedAt, new Date())}` : "Not saved yet";
   return (
-    <span role="status" aria-live="polite" className={cn("text-xs", dirty && !pending ? "text-warning" : "text-muted-foreground")}>
+    // The server and the browser may render on either side of a minute.
+    <span suppressHydrationWarning role="status" aria-live="polite" className={cn("text-xs", dirty && !pending ? "text-warning" : "text-muted-foreground")}>
       {text}
     </span>
   );
@@ -170,6 +178,9 @@ export default function BlogEditorForm({
   post,
   canUseAi,
   canGenerateImages = false,
+  canDescribeImages = false,
+  modelChoices,
+  writing = null,
   canPublish = false,
   existingTopics = [],
   existingTags = [],
@@ -183,6 +194,12 @@ export default function BlogEditorForm({
   canUseAi: boolean;
   /** An image provider is configured too: the image options and the featured-image generator show. */
   canGenerateImages?: boolean;
+  /** A provider in the blog's chain accepts images, so image descriptions can be suggested. */
+  canDescribeImages?: boolean;
+  /** Models the assistant may be asked to use for this post. */
+  modelChoices?: ModelChoice[];
+  /** The post's writing session, when it is written in steps. */
+  writing?: WritingView | null;
   /** Whether this actor can publish/schedule (hasPermission(user, "publishBlog")). */
   canPublish?: boolean;
   /** Distinct topics already in use, offered as chips. */
@@ -222,8 +239,11 @@ export default function BlogEditorForm({
   // Optimistic concurrency: re-armed with the fresh value updatePostAction
   // returns after each successful save, so a second save right after the
   // first is never falsely flagged as a conflict.
+  const [publishOpen, setPublishOpen] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(initial.updatedAt ?? "");
   const [savedAt, setSavedAt] = useState<Date | null>(initial.updatedAt ? new Date(initial.updatedAt) : null);
+  // The Outline is saved on its own, so leaving the page has to ask about it too.
+  const [outlineDirty, setOutlineDirty] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   // Unsaved-changes tracking, derived rather than stored: the form is dirty
@@ -271,11 +291,11 @@ export default function BlogEditorForm({
   // Warn on a hard navigation (refresh/close-tab) while there is something
   // unsaved to lose.
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !outlineDirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [dirty, outlineDirty]);
 
   // Warn on an in-app navigation too (clicking a sidebar link, "Back to
   // posts", etc.): Next's App Router has no imperative "confirm before
@@ -285,15 +305,15 @@ export default function BlogEditorForm({
   // contents) just scroll, so they're excluded rather than falsely confirmed.
   useEffect(() => {
     const guard = (event: MouseEvent) => {
-      if (!dirty) return;
+      if (!dirty && !outlineDirty) return;
       const anchor = (event.target as HTMLElement | null)?.closest("a[href]");
       const href = anchor?.getAttribute("href");
-      if (!href || href.startsWith("#")) return;
+      if (!href || href.startsWith("#") || anchor?.getAttribute("target") === "_blank") return;
       if (!window.confirm("You have unsaved changes. Leave this page?")) event.preventDefault();
     };
     document.addEventListener("click", guard, true);
     return () => document.removeEventListener("click", guard, true);
-  }, [dirty]);
+  }, [dirty, outlineDirty]);
 
   // Keyboard shortcuts: Ctrl/Cmd+S saves, Ctrl/Cmd+Shift+P toggles Preview.
   // ActionForm (components/admin/ui/ActionForm.tsx) owns the <form> element
@@ -317,6 +337,8 @@ export default function BlogEditorForm({
   }, []);
 
   function handleResult(state: ActionState) {
+    // A refused publish shows its messages on the form, under the sheet.
+    setPublishOpen(false);
     if (!state.ok) return;
     if (state.updatedAt) setUpdatedAt(state.updatedAt);
     clearDraft(storageKey);
@@ -345,6 +367,35 @@ export default function BlogEditorForm({
   function discardDraft() {
     clearDraft(storageKey);
     setDraftDismissed(true);
+  }
+
+  /** Writing in steps saved the new-post form as a draft: what is on the page now is stored. */
+  function forgetLocalDraft() {
+    setSavedKey(snapshotKey);
+    clearDraft(storageKey);
+  }
+
+  const placeInBody = (placement: Placement) => setContent((body) => placeSection(body, placement));
+
+  /**
+   * The server put a section into the saved post. The editor gets the same
+   * section and the post's new version, so the next Save does not conflict;
+   * unsaved edits elsewhere in the form stay unsaved edits.
+   */
+  function handleSectionSaved({ placement, before, after }: SavedPost): PostUpdate {
+    const { content: savedContent } = JSON.parse(savedKey) as { content: string };
+    const printOf = (body: string) => sectionPrint(sectionIn(body, placement.sectionId, placement.sections));
+    const edited = printOf(content) !== printOf(savedContent);
+    // Kept in step with the saved post, key order included, because dirty compares the two strings.
+    setSavedKey((key) => {
+      const saved = JSON.parse(key) as { content: string };
+      return JSON.stringify({ ...saved, content: placeSection(saved.content, placement) });
+    });
+    if (!edited) placeInBody(placement);
+    if (before !== updatedAt) return "elsewhere";
+    setUpdatedAt(after);
+    setSavedAt(new Date(after));
+    return edited ? "edited" : "applied";
   }
 
   function handleTitleChange(value: string) {
@@ -403,7 +454,7 @@ export default function BlogEditorForm({
       const response = await fetch("/api/admin/ai/seo", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title, contentText: excerpt || content.replace(/<[^>]+>/g, " ").slice(0, 4000) }),
+        body: JSON.stringify({ title, contentText: excerpt || content.replace(/<[^>]+>/g, " ").slice(0, 4000), postId: post?.id }),
         signal: controller.signal,
       });
       // A 404 (AI switched off) has no JSON body; a 429 says when to retry.
@@ -472,7 +523,21 @@ export default function BlogEditorForm({
           ) : (
             <>
               <PublishButton intent="draft" canPublish={canPublish} label="Save draft" pendingLabel="Saving…" />
-              <PublishButton intent="publish" canPublish={canPublish} label="Publish now" pendingLabel="Publishing…" />
+              {canPublish ? (
+                <>
+                  <button type="button" onClick={() => setPublishOpen(true)} className={buttonVariants.primary}>
+                    Publish now
+                  </button>
+                  <PublishSheet
+                    open={publishOpen}
+                    onClose={() => setPublishOpen(false)}
+                    target={{ fields: { title, excerpt, content, coverMediaId, coverAlt, seoTitle, seoDescription } }}
+                    canUseAi={canUseAi}
+                  >
+                    <PublishButton intent="publish" canPublish={canPublish} label="Publish" pendingLabel="Publishing…" />
+                  </PublishSheet>
+                </>
+              ) : null}
             </>
           )}
         </div>
@@ -522,6 +587,7 @@ export default function BlogEditorForm({
               <div className="mt-2 flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
                 <span>{siteUrl}/updates/</span>
                 <input
+                  id="post-slug"
                   name="slug"
                   value={slug}
                   onChange={(event) => {
@@ -542,12 +608,31 @@ export default function BlogEditorForm({
                 existingContent={content}
                 hasFeaturedImage={Boolean(coverMediaId)}
                 imagesAvailable={canGenerateImages}
+                modelChoices={modelChoices}
+                steps={
+                  !post?.id || post.status === "DRAFT"
+                    ? { postId: post?.id ?? null, writing, onDraftSaved: forgetLocalDraft, onDirtyChange: setOutlineDirty, onPost: handleSectionSaved, onPlace: placeInBody }
+                    : undefined
+                }
                 // Open for a new, empty post; a slim collapsed bar once there is a body.
-                defaultOpen={!initial.content.trim()}
+                defaultOpen={!initial.content.trim() || writing !== null}
               />
             ) : null}
 
-            <BodyEditorCard content={content} onChange={setContent} />
+            <BodyEditorCard content={content} onChange={setContent} canUseAi={canUseAi} postId={post?.id} />
+
+            {canUseAi ? (
+              <SuggestionsCard
+                postId={post?.id}
+                title={title}
+                onTitleChange={handleTitleChange}
+                content={content}
+                onContentChange={setContent}
+                cover={coverSrc ? { mediaId: coverMediaId || null, src: coverSrc, alt: coverAlt } : null}
+                onCoverAltChange={setCoverAlt}
+                canDescribeImages={canDescribeImages}
+              />
+            ) : null}
           </div>
 
           {/* Sidebar: two columns of cards on tablets, one sticky column from xl. */}

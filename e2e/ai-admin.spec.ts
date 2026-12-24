@@ -159,15 +159,17 @@ test.describe("developer with an authenticator app and a passkey", () => {
 test.describe("manager", () => {
   test.use({ storageState: STORAGE_STATE.manager });
 
-  test("sees only Chatbot in the AI group; the overview and Blog writer are not found", async ({ page }) => {
+  test("sees Blog writer with its switch locked; the overview is not found", async ({ page }) => {
     await expectAdminNotFound(page, "/admin/ai");
     await page.goto("/admin/chatbot");
     await expect(page.locator('a[href="/admin/chatbot"]').first()).toBeVisible();
     await expect(page.locator('a[href="/admin/ai"]')).toHaveCount(0);
-    await expect(page.locator('a[href="/admin/ai/blog"]')).toHaveCount(0);
     await expectAdminNotFound(page, "/admin/ai/activity");
     await expectAdminNotFound(page, "/admin/ai/providers");
-    await expectAdminNotFound(page, "/admin/ai/blog");
+    // publishBlog opens the page for the Topic queue's schedule only.
+    await page.goto("/admin/ai/blog");
+    await expect(page.getByRole("button", { name: "Save schedule" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Blog AI assistant is on" })).toBeDisabled();
   });
 });
 

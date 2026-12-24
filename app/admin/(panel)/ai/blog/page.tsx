@@ -6,6 +6,7 @@ import { Suspense, type ReactNode } from "react";
 import { blogSwitchOn } from "@sahan-sac/ai-core/availability";
 
 import AiSwitchForm from "@/components/admin/ai/AiSwitchForm";
+import ScheduleForm from "@/components/admin/blog/topics/ScheduleForm";
 import AiContextForm from "@/components/admin/settings/AiContextForm";
 import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
@@ -13,6 +14,7 @@ import { setBlogSwitchAction } from "@/lib/actions/ai-switches";
 import { blogAvailable } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
 import { hasPermission, requireUser } from "@/lib/auth/dal";
+import { qstashConfig } from "@/lib/blog/topics/qstash";
 import { getEnv } from "@/lib/env";
 import { getSetting } from "@/lib/settings/service";
 import BlogWriterSkeleton from "./skeleton";
@@ -24,14 +26,19 @@ export const metadata: Metadata = {
 
 // The blog AI assistant's switch and its guidance (#146). The switch needs manageAi;
 // the guidance (blog, SEO and shared text) keeps manageSettings. The page opens for
-// anyone holding either.
+// anyone holding either, or publishBlog, which the Topic queue's schedule needs.
 async function BlogWriterContent() {
   const user = await requireUser();
   const canSwitch = hasPermission(user, "manageAi");
   const canGuide = hasPermission(user, "manageSettings");
-  if (!canSwitch && !canGuide) notFound();
+  const canSchedule = hasPermission(user, "publishBlog");
+  if (!canSwitch && !canGuide && !canSchedule) notFound();
 
-  const [runtime, aiContext] = await Promise.all([loadAiRuntime("blog"), canGuide ? getSetting("ai.context") : null]);
+  const [runtime, aiContext, queue] = await Promise.all([
+    loadAiRuntime("blog"),
+    canGuide ? getSetting("ai.context") : null,
+    canSchedule ? getSetting("blog.queue") : null,
+  ]);
   const on = blogSwitchOn(getEnv(), runtime.switches.blog);
 
   const sections: (SectionSpec | false | null)[] = [
@@ -55,11 +62,23 @@ async function BlogWriterContent() {
           />
           {!blogAvailable(runtime) ? (
             <p className="mt-3 text-sm text-muted-foreground">
-              The assistant is not answering right now: it is switched off or no blog provider is set. <Link href="/admin/ai" className="underline underline-offset-4">Open the AI overview</Link>.
+              The assistant is not answering right now: it is switched off or no blog provider is set.
+              {hasPermission(user, "viewAi") ? (
+                <>
+                  {" "}
+                  <Link href="/admin/ai" className="underline underline-offset-4">Open the AI overview</Link>.
+                </>
+              ) : null}
             </p>
           ) : null}
         </>
       ),
+    },
+    queue && {
+      id: "schedule",
+      title: "Topic queue schedule",
+      description: "Turns the first waiting topic into a draft each day, and sets what a new topic starts with.",
+      content: <ScheduleForm value={queue} configured={qstashConfig(process.env) !== null} />,
     },
     canGuide &&
       aiContext && {
@@ -73,7 +92,7 @@ async function BlogWriterContent() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Blog writer" description="The blog AI assistant: on or off, and the guidance it follows. Every change is audited." />
+      <PageHeader title="Blog writer" description="The blog AI assistant: on or off, its daily schedule and the guidance it follows. Every change is audited." />
       <div className="max-w-4xl space-y-8">
         {visible.map((section) => (
           <Section key={section.id} id={section.id} title={section.title} description={section.description}>

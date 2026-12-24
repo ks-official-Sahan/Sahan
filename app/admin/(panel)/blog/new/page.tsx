@@ -1,5 +1,6 @@
+import { acceptsImages } from "@sahan-sac/ai-core/models";
 import { blogAvailable, blogImagesAvailable } from "@/lib/ai/availability";
-import { loadAiRuntime } from "@/lib/ai/runtime";
+import { loadAiRuntime, loadModelChoices } from "@/lib/ai/runtime";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { createPostAction } from "@/lib/actions/blog";
 import { repos } from "@/lib/data";
@@ -26,13 +27,16 @@ async function NewBlogPostPageContent() {
   const siteUrl = new URL(SiteMetadata.siteUrl).host;
   const runtime = await loadAiRuntime("blog");
   const canUseAi = hasPermission(user, "generateAI") && blogAvailable(runtime);
+  const modelChoices = canUseAi ? await loadModelChoices("blog") : [];
 
   return (
     <div>
       <BlogEditorForm
         action={createPostAction}
         canUseAi={canUseAi}
+        modelChoices={modelChoices}
         canGenerateImages={canUseAi && blogImagesAvailable(runtime)}
+        canDescribeImages={canUseAi && runtime.providers.some(acceptsImages)}
         canPublish={hasPermission(user, "publishBlog")}
         existingTopics={topics}
         existingTags={tags}

@@ -22,6 +22,8 @@ test.describe("super admin", () => {
   test.describe.configure({ mode: "serial" });
 
   test("saves twice, compares, then restores an earlier version with an unlock and the typed text, and sees a new version", async ({ page }) => {
+    // Two saves, an unlock that may wait for a new code, and a restore.
+    test.slow();
     const secret = process.env.E2E_TOTP_SECRET;
     test.skip(!secret, "needs the run's authenticator secret");
 

@@ -1,6 +1,7 @@
 import { aiConfigSchema, chatTrainingGate, type AiConfig, type ChainEntry, type ChainSkip, type SavedSwitches } from "@sahan-sac/ai-core/config";
 import { imageConfigFromEnv, type ImageConfig } from "@sahan-sac/ai-core/image";
-import { BUILTIN_ADAPTERS, chainCandidates, realProviders, resolvedProviders } from "@sahan-sac/ai-core/adapters";
+import { BUILTIN_ADAPTERS, chainCandidates, choosableModels, realProviders, resolvedProviders, withFirst, type ChoiceInput, type ChoiceResult, type ModelChoice } from "@sahan-sac/ai-core/adapters";
+import type { ChainItem } from "@sahan-sac/ai-core/chain";
 import type { AiProvider } from "@sahan-sac/ai-core/providers";
 import type { AiEnv } from "@sahan-sac/ai-core/env";
 import type { TextPurpose } from "@sahan-sac/ai-core/models";
@@ -32,6 +33,8 @@ export interface AiRuntime {
   image: ImageConfig | null;
   /** The saved chatbot and blog switches (lib/ai/availability.ts decides with them). Empty when nothing is saved. */
   switches: SavedSwitches;
+  /** Set only when a model was chosen for this request: in front, or refused and why. */
+  choice?: ChoiceResult;
 }
 
 /** Parses a stored row; null when it does not match the schema. */
@@ -40,7 +43,7 @@ export function parseSaved(version: number, value: unknown): SavedConfig | null 
   return parsed.success ? { version, config: parsed.data } : null;
 }
 
-export function chooseRuntime(input: {
+interface RuntimeInput {
   purpose: TextPurpose;
   env: AiEnv;
   read: SavedRead;
@@ -48,15 +51,45 @@ export function chooseRuntime(input: {
   fetch?: typeof fetch;
   savedCredentialIds?: ReadonlySet<string>;
   usage?: UsageInput | null;
-  /** Cached live model lists of the providers in a saved Main chain (ticket #140). */
+  /** Cached live model lists of the providers in a saved Main chain (ticket #140) or of a chosen model (#153). */
   live?: ReadonlyMap<string, readonly { id: string; label: string }[]>;
-}): AiRuntime {
-  const { purpose, env, read, fetch, savedCredentialIds, usage, live } = input;
+}
+
+/** The configuration and environment a request runs under. With no read and no memory of one, paid use is forced off. */
+function basisFor(input: RuntimeInput): { saved: SavedConfig | null; env: AiEnv } {
+  const saved = input.read.kind === "empty" ? null : input.read.kind === "saved" ? input.read.saved : input.lastKnown;
+  const freeOnly = input.read.kind === "unreadable" && !saved;
+  return { saved, env: freeOnly ? { ...input.env, AI_ALLOW_PAID: false, OPENROUTER_ALLOW_PAID_MODELS: false } : input.env };
+}
+
+function choiceInput(input: RuntimeInput): ChoiceInput {
+  const { saved, env } = basisFor(input);
+  return { env, purpose: input.purpose, config: saved?.config ?? {}, savedCredentialIds: input.savedCredentialIds, usage: input.usage ?? undefined, live: input.live };
+}
+
+/** The models a writer may pick for one post: the same resolver and basis the runtime rechecks a choice with. */
+export function chooseModels(input: RuntimeInput): ModelChoice[] {
+  return choosableModels(choiceInput(input));
+}
+
+/** Which model answered, and whether that is a fallback from the chosen one. */
+export function answeredBy(choice: ChoiceResult | undefined, result: { provider: string; model?: string }): { model: string; fallback: null | "unavailable" | "failed" } {
+  const fallback = !choice ? null : !choice.ok ? "unavailable" : choice.name === result.provider ? null : "failed";
+  return { model: result.model ?? result.provider, fallback };
+}
+
+export function chooseRuntime(input: RuntimeInput & { first?: ChainItem | null }): AiRuntime {
+  const runtime = chainRuntime(input);
+  return input.first ? withFirst(choiceInput(input), runtime, input.first, input.fetch) : runtime;
+}
+
+function chainRuntime(input: RuntimeInput): AiRuntime {
+  const { purpose, read, fetch, savedCredentialIds, usage, live } = input;
+  const { saved, env } = basisFor(input);
   if (read.kind === "empty") {
     const gated = gateChat(purpose, env, realProviders(env, purpose, fetch), input.savedCredentialIds);
     return { source: "environment", version: null, providers: gated.providers, entries: describe(gated.providers, gated.warned), skipped: gated.skipped, image: imageConfigFromEnv(env), switches: {} };
   }
-  const saved = read.kind === "saved" ? read.saved : input.lastKnown;
   if (saved) {
     const { providers, entries, skipped } = resolvedProviders(env, purpose, saved.config, fetch, undefined, savedCredentialIds, usage ?? undefined, live);
     return {
@@ -69,9 +102,8 @@ export function chooseRuntime(input: {
       switches: saved.config.switches ?? {},
     };
   }
-  const free: AiEnv = { ...env, AI_ALLOW_PAID: false, OPENROUTER_ALLOW_PAID_MODELS: false };
-  const gated = gateChat(purpose, free, realProviders(free, purpose, fetch), input.savedCredentialIds);
-  return { source: "free_only", version: null, providers: gated.providers, entries: describe(gated.providers, gated.warned), skipped: gated.skipped, image: imageConfigFromEnv(free), switches: {} };
+  const gated = gateChat(purpose, env, realProviders(env, purpose, fetch), input.savedCredentialIds);
+  return { source: "free_only", version: null, providers: gated.providers, entries: describe(gated.providers, gated.warned), skipped: gated.skipped, image: imageConfigFromEnv(env), switches: {} };
 }
 
 // Without a saved configuration, chat still applies the training rule (privacy, ticket #139): the same gate

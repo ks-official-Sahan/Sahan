@@ -25,10 +25,17 @@
     ".": "./src/index.ts",
     "./deps": "./src/deps.ts",
     "./generate": "./src/generate.ts",
+    "./outline": "./src/outline.ts",
+    "./outline-ai": "./src/outline-ai.ts",
+    "./sections": "./src/sections.ts",
+    "./sections-ai": "./src/sections-ai.ts",
     "./helpers": "./src/helpers.ts",
     "./prompts": "./src/prompts.ts",
     "./helper-prompts": "./src/helper-prompts.ts",
     "./images": "./src/images.ts",
+    "./suggestions": "./src/suggestions.ts",
+    "./suggestion-html": "./src/suggestion-html.ts",
+    "./tools": "./src/tools.ts",
     "./slug": "./src/slug.ts",
     "./markdown": "./src/markdown.ts",
     "./chart": "./src/chart.ts",
@@ -37,6 +44,10 @@
     "./ai-image-tokens": "./src/ai-image-tokens.ts",
     "./draft": "./src/draft.ts",
     "./concurrency": "./src/concurrency.ts",
+    "./checks": "./src/checks.ts",
+    "./claims": "./src/claims.ts",
+    "./sources": "./src/sources.ts",
+    "./redact": "./src/redact.ts",
     "./package.json": "./package.json"
   },
   "types": "./src/index.ts",
@@ -85,6 +96,22 @@
         "types": "./dist/generate.d.ts",
         "import": "./dist/generate.js"
       },
+      "./outline": {
+        "types": "./dist/outline.d.ts",
+        "import": "./dist/outline.js"
+      },
+      "./outline-ai": {
+        "types": "./dist/outline-ai.d.ts",
+        "import": "./dist/outline-ai.js"
+      },
+      "./sections": {
+        "types": "./dist/sections.d.ts",
+        "import": "./dist/sections.js"
+      },
+      "./sections-ai": {
+        "types": "./dist/sections-ai.d.ts",
+        "import": "./dist/sections-ai.js"
+      },
       "./helpers": {
         "types": "./dist/helpers.d.ts",
         "import": "./dist/helpers.js"
@@ -100,6 +127,18 @@
       "./images": {
         "types": "./dist/images.d.ts",
         "import": "./dist/images.js"
+      },
+      "./suggestions": {
+        "types": "./dist/suggestions.d.ts",
+        "import": "./dist/suggestions.js"
+      },
+      "./suggestion-html": {
+        "types": "./dist/suggestion-html.d.ts",
+        "import": "./dist/suggestion-html.js"
+      },
+      "./tools": {
+        "types": "./dist/tools.d.ts",
+        "import": "./dist/tools.js"
       },
       "./slug": {
         "types": "./dist/slug.d.ts",
@@ -132,6 +171,22 @@
       "./concurrency": {
         "types": "./dist/concurrency.d.ts",
         "import": "./dist/concurrency.js"
+      },
+      "./checks": {
+        "types": "./dist/checks.d.ts",
+        "import": "./dist/checks.js"
+      },
+      "./claims": {
+        "types": "./dist/claims.d.ts",
+        "import": "./dist/claims.js"
+      },
+      "./sources": {
+        "types": "./dist/sources.d.ts",
+        "import": "./dist/sources.js"
+      },
+      "./redact": {
+        "types": "./dist/redact.d.ts",
+        "import": "./dist/redact.js"
       },
       "./package.json": "./package.json"
     }

@@ -30,7 +30,17 @@ function wordCount(html: string): number {
   return text.split(/\s+/).filter(Boolean).length;
 }
 
-export default function BodyEditorCard({ content, onChange }: { content: string; onChange: (html: string) => void }) {
+export default function BodyEditorCard({
+  content,
+  onChange,
+  canUseAi = false,
+  postId,
+}: {
+  content: string;
+  onChange: (html: string) => void;
+  canUseAi?: boolean;
+  postId?: string;
+}) {
   const [editor, setEditor] = useState<Editor>("visual");
   const [split, setSplit] = useState(false);
 
@@ -94,6 +104,10 @@ export default function BodyEditorCard({ content, onChange }: { content: string;
         </p>
       ) : null}
 
+      {canUseAi && editor === "markdown" ? (
+        <p className="mb-2 text-xs text-muted-foreground">The AI tools for selected text work in the Visual editor.</p>
+      ) : null}
+
       <div className={cn(split && "grid gap-4 lg:grid-cols-2")}>
         <div className="min-w-0">
           {editor === "markdown" ? (
@@ -108,7 +122,7 @@ export default function BodyEditorCard({ content, onChange }: { content: string;
               className={split ? cn(PANE_HEIGHT, "resize-none") : "min-h-[clamp(28rem,calc(100dvh-15rem),80rem)]"}
             />
           ) : (
-            <RichEditor value={content} onChange={onChange} className={split ? PANE_HEIGHT : "min-h-[clamp(28rem,calc(100dvh-18rem),80rem)]"} />
+            <RichEditor value={content} onChange={onChange} textTools={canUseAi} postId={postId} className={split ? PANE_HEIGHT : "min-h-[clamp(28rem,calc(100dvh-18rem),80rem)]"} />
           )}
         </div>
         {split ? (

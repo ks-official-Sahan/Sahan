@@ -393,8 +393,8 @@ environment variables. Each setting follows the environment until someone saves
 it in the panel; from then on the saved value wins. Keys still come from the
 environment unless one is saved on Providers.
 
-Super admins and developers can both open the AI pages. Managers and editors
-see none of them, except Chatbot for managers.
+Super admins and developers can both open the AI pages. Managers see only Topics,
+Blog writer and Chatbot; editors see only Topics.
 
 ### The AI pages
 
@@ -407,7 +407,8 @@ The sidebar group **AI** holds:
 | Chains | `/admin/ai/chains` | The order of providers and models for Blog and Chat. |
 | Activity | `/admin/ai/activity` | The request log, and usage analytics: usage against limits, cost, time per request and trends. |
 | History | `/admin/ai/history` | The latest 100 saved versions, who saved them, compare, and restore. |
-| Blog writer | `/admin/ai/blog` | Blog AI on or off, and its guidance. |
+| Topics | `/admin/ai/topics` | The Topic queue. See "Writing posts with AI" below. |
+| Blog writer | `/admin/ai/blog` | Blog AI on or off, the Topic queue's daily schedule, and the guidance. |
 | Chatbot | `/admin/chatbot` | Overview, Conversations, Training, and Settings (the chatbot switch, tone, greeting and guidance). |
 
 Permissions for each action:
@@ -421,6 +422,7 @@ Permissions for each action:
 | Model limits | `manageAi`: developers, super admins | No |
 | Chains (Blog excepted), provider on or off, restore | `manageAi`: developers, super admins | Yes |
 | Blog chain, Blog writer on or off | `manageAi`: developers, super admins | No |
+| Topic queue's daily schedule | `publishBlog`: managers and up | No |
 | Live test | `manageAi`: developers, super admins | No; a paid provider asks first |
 | Chatbot on or off | `manageChatbotTraining`, and `manageSettings` or `manageChatbot` | No |
 
@@ -551,6 +553,83 @@ purpose chains only. Credentials and everything else stay.
 The housekeeping job, which also prunes the audit log, keeps request rows for 90
 days, daily totals for 2 years, closed incidents for 90 days, and limit-alert
 records for 62 days. It keeps the latest 100 saved versions.
+
+## Writing posts with AI
+
+The AI Assistant is in the post editor. It needs `generateAI`; the steps, the
+suggestions and Topics also need `editBlog`. Nothing here publishes a post: the
+result is always text in the editor or a draft.
+
+**Model.** Pick a model for one post, or leave the choice on the Blog chain. Only
+models the Blog chain could use now are offered, and the server checks the choice
+again. If the chosen model fails, the chain takes over, and the editor names the
+model that wrote the text.
+
+**Short, Medium and Long.** Short writes the whole post in one request. Medium and
+Long open the Outline first: add, remove, rename and reorder up to 20 sections, by
+dragging, with the buttons or from the keyboard, and give each its own notes. The
+Outline is saved with the draft. If somebody else saved it first, both versions are
+shown and you choose.
+
+**Sections.** Each section is written in its own request and saved when it is done.
+You can stop, close the page and come back: writing continues from the first
+section that is not written. A section that failed can be tried again without
+losing the others. A result that arrives after you changed the Outline or the
+section waits for your answer before it is used. Deleting a post deletes its
+Outline and sections too; restoring it from the trash brings them back.
+
+**Post sources.** Select Works, experience, skills, services, repositories,
+packages, earlier posts or approved feedback, at most 10. The preview is the exact
+text that is sent. If an item changed since the preview, nothing is sent and the
+new preview is shown. An item that is no longer public is left out, and you are
+told. Text you paste yourself goes to the AI Provider as it is; links in it are
+never opened.
+
+**Private Post sources** (developers only): a private repository, a lead, an admin
+note, or an unpublished Work or post. Other roles see only "Private source" and
+cannot continue that post with AI.
+
+- Only approved fields are used. Source code, file names, commit messages and
+  credentials are never read.
+- Secrets, emails, phone numbers, links and addresses are removed first. Removal
+  works by pattern, so read the preview, edit it if needed, and confirm it.
+- The text goes only to Providers known not to train on prompts. If none is
+  available, nothing is sent.
+- The same limit applies to every AI tool used on that post later: text tools,
+  suggestions, SEO and the claims check. A post that is not saved yet has no
+  stored sources, so the limit starts with the first save.
+- Each use is audited with its kind and id, never its content, and the content is
+  not stored. The audit log also leaves out the headings of such a post.
+- Before publishing, the check warns where the post may name or link to the
+  private source. Text that names it is still saved in the draft, with a warning;
+  the check never blocks. Read the post yourself as well.
+
+**Tools for selected text.** Select text in the editor to rewrite, expand, shorten,
+correct or change its tone. The suggestion appears beside the original; accepting
+it is one undo step. It is not applied when the text changed in the meantime.
+
+**Suggestions.** Titles, links to our own published posts and Works, and
+descriptions for images that have none. Each is accepted one by one. Image
+descriptions need a Provider that accepts images.
+
+**Check before publishing.** Opening Publish or Schedule looks for possible
+secrets, private and admin links, emails and phone numbers other than the site's
+own, broken links (20 at most, 5 seconds each), missing image descriptions and
+overlap with earlier posts. "Could not check" means the other site refuses
+automatic checks. The check only warns. Publishing stays possible, also when the
+check itself fails. It uses no AI.
+
+**Claims check.** On request, the AI lists statements that no Post source, pasted
+text or link supports. It is a hint, not proof. A private source's content is
+never sent again for it. One-click posts do not keep their Post sources, so there
+it sees only links.
+
+**Topics** (`/admin/ai/topics`). The Topic queue is the ordered list of subjects
+waiting to become drafts, at most 200. "Write now" writes one while the page is
+open. The daily schedule is described under
+[Schedule the run](#schedule-the-run-upstash-qstash). A topic accepts public Post
+sources only. A draft from the queue is marked in the post list and is never
+published without a person.
 
 ## Rotate the AI credentials key
 
@@ -698,12 +777,12 @@ time is logged and does not hold up the others.
 ### Schedule the run (Upstash QStash)
 
 Every `/api/cron/*` route (monitors every 5 minutes; blog-publish,
-session-cleanup, audit-prune, sign-in-links, backup, link-health and token-expiry daily from
+session-cleanup, audit-prune, sign-in-links, backup, link-health, token-expiry and blog-topics daily from
 02:00 UTC)
 is triggered by an Upstash QStash schedule, by `GET` or `POST`, with
 `Authorization: Bearer <CRON_SECRET>` forwarded. Schedules sync themselves: with
 `QSTASH_TOKEN` set on Vercel (Production), every production build ends by
-running `scripts/qstash-schedules.mjs`, which upserts the eight schedules under
+running `scripts/qstash-schedules.mjs`, which upserts the nine schedules under
 fixed ids (`sahan-*`) and deletes any other schedule aimed at this site's
 `/api/cron/*` (a hand-made one, or a job dropped from the list). A rotated
 `CRON_SECRET` reaches QStash on the next deploy. A sync failure only warns;
@@ -714,10 +793,22 @@ Destination is the first host, among `SITE_URLS`, Vercel's
 `VERCEL_PROJECT_PRODUCTION_URL` and the default domains, whose
 `/api/cron/monitors` answers 401 itself (live, https, no redirect). It is
 chosen once per deploy, so redeploy after a domain change. `QSTASH_URL` picks a regional
-endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 8 of 10
-schedules, 295 of 1,000 messages a day (308 when every retry is used). The sync
+endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 9 of 10
+schedules, 296 of 1,000 messages a day (311 when every retry is used), plus the
+Topic queue's step messages below. The sync
 refuses a schedule list that could cost more than 950 messages a day, and a
 unit test fails on such a list first.
+
+**Topic queue schedule.** Off by default; someone with `publishBlog` turns it on
+under AI > Blog writer. At 02:35 UTC `/api/cron/blog-topics` starts the first
+waiting topic, at most one for each UTC day ("Write now" does not count). Each
+later step is its own QStash message to `/api/cron/blog-topics/step`, so the
+running site needs `QSTASH_TOKEN` and `CRON_SECRET`: usually 6 to 12 messages for
+a topic, never more than 31 (124 with every retry). Switching it off stops new
+topics; one already being written is finished. When a message is lost, the next
+daily run continues that topic instead of starting another, and after 3 days it
+is marked failed. A failed topic waits for a person. The result is always a
+draft, and people who can publish and manage the queue get one email.
 
 A run that finds another run in progress answers `200 {"skipped": true}`, so
 QStash does not retry it. Old data is pruned by the daily housekeeping cron:

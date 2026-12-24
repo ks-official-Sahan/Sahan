@@ -384,3 +384,11 @@ test("generateBlogPost reports a timeout-style failure when an unparseable reply
   assert.equal(result.ok, false);
   if (!result.ok) assert.match(result.error, /in time/);
 });
+
+test("generateBlogPost names the model that wrote the post, after a fallback too", async () => {
+  const failing: AiProvider = { name: "chosen", model: "model-a", generate: async () => ({ ok: false, errorClass: "quota", retryable: true }) };
+  const answering: AiProvider = { ...fakeProvider("next", { ok: true, text: JSON.stringify(VALID_POST), servedModel: "model-b-0901" }), model: "model-b" };
+  const result = await generateBlogPost({ prompt: "p", tone: "Professional", length: "Short" }, { providers: [failing, answering] }, { budgetMs: 1_000 });
+  assert.equal(result.ok && result.model, "model-b-0901");
+  assert.equal(result.ok && result.provider, "next");
+});

@@ -34,13 +34,14 @@ test("a user with every permission sees every link, in declared order", () => {
   );
 });
 
-test("EDITOR defaults see the content links and the account page only", () => {
+test("EDITOR defaults see the content links, the Topic queue and the account page only", () => {
   assert.deepEqual(linksFor(DEFAULT_GRANTS.EDITOR), [
     "/admin",
     "/admin/content",
     "/admin/works",
     "/admin/blog",
     "/admin/media",
+    "/admin/ai/topics",
     "/admin/account",
   ]);
 });
@@ -80,26 +81,34 @@ test("the AI overview is marked only on its own page, not on the AI sub-pages", 
   assert.equal(isActive("/admin/chatbot", AI_HOME), false);
 });
 
-test("AI group: after Audience; a manager sees only Chatbot in it; an editor sees no AI group", () => {
+test("AI group: after Audience; a manager sees Blog writer, Topics and Chatbot in it; an editor sees only Topics", () => {
   const ids = navFor(PERMISSIONS).map((section) => section.id);
   assert.equal(ids[ids.indexOf("audience") + 1], "ai");
   const manager = navFor(DEFAULT_GRANTS.MANAGER).find((section) => section.id === "ai");
-  assert.deepEqual(manager?.items.map((item) => item.href), ["/admin/chatbot"]);
-  assert.equal(navFor(DEFAULT_GRANTS.EDITOR).some((section) => section.id === "ai"), false);
+  assert.deepEqual(manager?.items.map((item) => item.href), ["/admin/ai/blog", "/admin/ai/topics", "/admin/chatbot"]);
+  assert.deepEqual(navFor(DEFAULT_GRANTS.EDITOR).find((section) => section.id === "ai")?.items.map((item) => item.href), ["/admin/ai/topics"]);
 });
 
 test("AI group: Providers, Chains, Activity and History follow Overview, need viewAi, and a manager does not see it", () => {
   const ai = navFor(PERMISSIONS).find((section) => section.id === "ai");
-  assert.deepEqual(ai?.items.map((item) => item.href), ["/admin/ai", "/admin/ai/providers", "/admin/ai/chains", "/admin/ai/activity", "/admin/ai/history", "/admin/ai/blog", "/admin/chatbot"]);
+  assert.deepEqual(ai?.items.map((item) => item.href), ["/admin/ai", "/admin/ai/providers", "/admin/ai/chains", "/admin/ai/activity", "/admin/ai/history", "/admin/ai/blog", "/admin/ai/topics", "/admin/chatbot"]);
   assert.equal(navFor(DEFAULT_GRANTS.MANAGER).find((section) => section.id === "ai")?.items.some((item) => item.href === AI_ACTIVITY), false);
 });
 
-test("Blog writer shows to the AI managers and to settings holders, not to anyone else", () => {
+test("Blog writer shows to the AI managers, settings holders and blog publishers, not to anyone else", () => {
   const blogWriter = (granted: readonly Permission[]) => linksFor(granted).includes("/admin/ai/blog");
   assert.equal(blogWriter(["manageAi"]), true);
   assert.equal(blogWriter(["manageSettings"]), true);
   assert.equal(blogWriter(["viewAi"]), false);
-  assert.equal(blogWriter(DEFAULT_GRANTS.MANAGER), false);
+  assert.equal(blogWriter(["publishBlog"]), true);
+  assert.equal(blogWriter(DEFAULT_GRANTS.EDITOR), false);
+});
+
+test("Topics needs the AI helper and blog editing permissions, both", () => {
+  const topics = (granted: readonly Permission[]) => linksFor(granted).includes("/admin/ai/topics");
+  assert.equal(topics(["generateAI", "editBlog"]), true);
+  assert.equal(topics(["generateAI"]), false);
+  assert.equal(topics(["editBlog"]), false);
 });
 
 test("each palette command asks for the same permission its page enforces", () => {

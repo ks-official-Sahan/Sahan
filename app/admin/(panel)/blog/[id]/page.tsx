@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 
+import { acceptsImages } from "@sahan-sac/ai-core/models";
 import { blogAvailable, blogImagesAvailable } from "@/lib/ai/availability";
-import { loadAiRuntime } from "@/lib/ai/runtime";
+import { loadAiRuntime, loadModelChoices } from "@/lib/ai/runtime";
 import { auditQueryString } from "@/lib/admin/audit-filters";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
@@ -11,6 +12,7 @@ import PageHeader from "@/components/admin/ui/PageHeader";
 import { badgeClass, cardClass } from "@/components/admin/ui/styles";
 import { deletePostAction, updatePostAction } from "@/lib/actions/blog";
 import { listPostRevisions } from "@/lib/blog/revision-queries";
+import { writingView } from "@/lib/blog/writing/view";
 
 import BlogEditorForm from "@/components/admin/blog/BlogEditorForm";
 import PostStatusControls from "@/components/admin/blog/PostStatusControls";
@@ -36,10 +38,11 @@ async function EditBlogPostPageContent({ params }: { params: Promise<{ id: strin
   const user = await requirePermission("editBlog");
 
   // One round trip of independent reads: none of them needs the post first.
-  const [post, { topics, tags }, revisions] = await Promise.all([
+  const [post, { topics, tags }, revisions, writing] = await Promise.all([
     repos.posts.findWithCoverUrl(id),
     loadTaxonomy(id),
     listPostRevisions(id),
+    repos.writing.findByPost(id),
   ]);
   if (!post) notFound();
 
@@ -48,6 +51,7 @@ async function EditBlogPostPageContent({ params }: { params: Promise<{ id: strin
   const siteUrl = new URL(SiteMetadata.siteUrl).host;
   const runtime = await loadAiRuntime("blog");
   const canUseAi = hasPermission(user, "generateAI") && blogAvailable(runtime);
+  const modelChoices = canUseAi ? await loadModelChoices("blog") : [];
   // Status changes live in the audit log, not in revisions (RevisionHistoryCard).
   const activityHref = hasPermission(user, "viewAuditLogs")
     ? `/admin/audit${auditQueryString({ entityType: "Post", entityId: post.id })}`
@@ -82,16 +86,21 @@ async function EditBlogPostPageContent({ params }: { params: Promise<{ id: strin
         key={editorKey}
         action={updatePostAction}
         canUseAi={canUseAi}
+        modelChoices={modelChoices}
+        writing={canUseAi && writing ? writingView(writing, user) : null}
         canGenerateImages={canUseAi && blogImagesAvailable(runtime)}
+        canDescribeImages={canUseAi && runtime.providers.some(acceptsImages)}
         canPublish={canPublish}
         existingTopics={topics}
         existingTags={tags}
         siteUrl={siteUrl}
         statusPanel={canPublish || canDelete ? (
           <PostStatusControls
+            postId={post.id}
             status={post.status}
             publishAt={post.publishAt?.toISOString() ?? null}
             canPublish={canPublish}
+            canUseAi={canUseAi}
             canDelete={canDelete}
           />
         ) : <span className={badgeClass}>{post.status.charAt(0) + post.status.slice(1).toLowerCase()}</span>}

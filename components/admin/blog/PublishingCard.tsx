@@ -104,6 +104,7 @@ export default function PublishingCard({
           ))}
         </div>
         <input
+          id="post-category"
           className={cn(fieldClass, "mt-2")}
           value={topic}
           onChange={(event) => onTopicChange(event.target.value)}
@@ -130,6 +131,7 @@ export default function PublishingCard({
             in use, without a bespoke combobox widget (existing tags also come pre-
             suggested as chips above). */}
         <input
+          id="post-tags"
           className={cn(fieldClass, "mt-2")}
           placeholder="Type a tag and press Enter"
           aria-label="Add a tag"
@@ -160,7 +162,7 @@ export default function PublishingCard({
           </label>
           <LocalDateTimeField id="scheduleAt" name="scheduleAt" className={fieldClass} />
           <p className="text-xs text-muted-foreground">
-            Set a time, then use &ldquo;Publish now&rdquo; in the top bar. It publishes immediately, or at this time if it&apos;s in the future.
+            Set a time, then use &ldquo;Publish now&rdquo; in the top bar and confirm. It publishes immediately, or at this time if it&apos;s in the future.
           </p>
         </div>
       ) : null}

@@ -6,6 +6,7 @@ export const ADMIN_HOME = "/admin";
 export const AI_HOME = "/admin/ai";
 export const AI_ACTIVITY = "/admin/ai/activity";
 export const AI_BLOG = "/admin/ai/blog";
+export const AI_TOPICS = "/admin/ai/topics";
 export const AI_PROVIDERS = "/admin/ai/providers";
 export const AI_CHAINS = "/admin/ai/chains";
 export const AI_HISTORY = "/admin/ai/history";

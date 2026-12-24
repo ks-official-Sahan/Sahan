@@ -8,6 +8,7 @@ import type { AiStrictRepo } from "./ai-strict";
 import type { ApiClientRepo } from "./api-clients";
 import type { AuditRepo } from "./audit";
 import type { AuthTokenRepo } from "./auth-tokens";
+import type { BlogTopicRepo } from "./blog-topics";
 import type { ChatRepo, ChatTrainingRepo } from "./chat";
 import type { ExperienceRepo, ProjectRepo, ServiceGroupRepo, ServiceRepo, SkillGroupRepo, SkillRepo } from "./collections";
 import type { ContentBlockRepo } from "./content";
@@ -23,6 +24,7 @@ import type { RoleRepo } from "./roles";
 import type { SettingRepo } from "./settings";
 import type { TrashRepo } from "./trash";
 import type { WebhookRepo } from "./webhooks";
+import type { WritingRepo } from "./writing";
 import type { UserSessionRepo } from "./user-sessions";
 import type { UserRepo } from "./users";
 
@@ -42,6 +44,7 @@ export interface Repos {
   apiClients: ApiClientRepo;
   audit: AuditRepo;
   authTokens: AuthTokenRepo;
+  blogTopics: BlogTopicRepo;
   chat: ChatRepo;
   chatTraining: ChatTrainingRepo;
   contentBlocks: ContentBlockRepo;
@@ -67,6 +70,7 @@ export interface Repos {
   trash: TrashRepo;
   users: UserRepo;
   webhooks: WebhookRepo;
+  writing: WritingRepo;
 }
 
 export interface TxOptions {

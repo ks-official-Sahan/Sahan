@@ -25,6 +25,8 @@ export interface PostRow {
   canonicalUrl: string | null;
   readMinutes: number;
   generatedByAI: boolean;
+  /** Written from the Topic queue. */
+  fromQueue: boolean;
   noindex: boolean;
   authorId: string | null;
   createdAt: Date;
@@ -40,13 +42,14 @@ type OptionalColumn =
   | "seoDescription"
   | "canonicalUrl"
   | "noindex"
+  | "fromQueue"
   | "publishAt"
   | "authorId";
 
 export type NewPost = Omit<PostRow, "id" | "createdAt" | "updatedAt" | OptionalColumn> & Partial<Pick<PostRow, OptionalColumn>>;
 
 /** Columns a later write may change. */
-export type PostChanges = Partial<Omit<PostRow, "id" | "createdAt" | "updatedAt" | "authorId" | "generatedByAI">>;
+export type PostChanges = Partial<Omit<PostRow, "id" | "createdAt" | "updatedAt" | "authorId" | "generatedByAI" | "fromQueue">>;
 
 /** A public list entry: no body, with the cover and author joined. */
 export interface PublishedPostSummaryRow {
@@ -93,6 +96,7 @@ export interface AdminPostListRow {
   title: string;
   topic: string;
   status: PostStatus;
+  fromQueue: boolean;
   publishAt: Date | null;
   publishedAt: Date | null;
   updatedAt: Date;
@@ -134,6 +138,11 @@ export interface PostRepo {
   recordRename(postId: string, oldSlug: string, newSlug: string): Promise<void>;
   /** Drops a redirect that used `slug`, for a new post that takes it. */
   releaseSlug(slug: string): Promise<void>;
+  /**
+   * Text search over posts anyone can open now and search engines may list,
+   * best match first. A post matching any of `words` counts.
+   */
+  searchPublished(words: readonly string[], take: number, excludeId?: string): Promise<Array<{ id: string; slug: string; title: string; excerpt: string | null; autoExcerpt: string }>>;
   find(id: string): Promise<PostRow | null>;
   findWithCoverUrl(id: string): Promise<(PostRow & { coverMedia: { url: string } | null }) | null>;
   /** Any post by id, whatever its status, shaped like findPublished: for a signed preview. */
@@ -147,7 +156,7 @@ export interface PostRepo {
   /** Tag lists of up to `limit` posts, optionally leaving one out. */
   tagLists(limit: number, excludeId?: string): Promise<string[][]>;
   /** One admin list page, most recently edited first. `q` matches the title, ignoring case. */
-  adminPage(input: { q?: string; status?: PostStatus; skip: number; take: number }): Promise<{ rows: AdminPostListRow[]; total: number }>;
+  adminPage(input: { q?: string; status?: PostStatus; fromQueue?: boolean; skip: number; take: number }): Promise<{ rows: AdminPostListRow[]; total: number }>;
   /** Rows of any status. */
   count(): Promise<number>;
   /** Throws UniqueViolation when the slug is taken. */

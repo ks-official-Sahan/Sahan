@@ -1,7 +1,7 @@
 import { builtInModels } from "./catalog";
 import { CLAUDE_API_URL, claudeKeyMissing } from "./claude-keys";
 import { resolveChain, type AiConfig, type ChainCandidate, type ChainEntry, type ChainSkip } from "./config";
-import { candidatesFromChain, chainFor, type ChainFacts, type ProviderFact } from "./chain";
+import { candidatesFromChain, chainFor, chainKey, type ChainFacts, type ChainItem, type ProviderFact } from "./chain";
 import { trainingTerms } from "./policy";
 import type { UsageInput } from "./limits";
 import type { AiEnv } from "./env";
@@ -578,4 +578,88 @@ export function resolvedProviders(
     };
   });
   return { providers, entries, skipped };
+}
+
+/** What one writer's model choice is checked against: the same facts and configuration the chain is resolved from. */
+export interface ChoiceInput {
+  env: AiEnv;
+  purpose: TextPurpose;
+  /** `{}` when nothing is saved and the environment decides. */
+  config: AiConfig;
+  adapters?: readonly ProviderAdapter[];
+  savedCredentialIds?: ReadonlySet<string>;
+  usage?: UsageInput;
+  live?: ReadonlyMap<string, readonly { id: string; label: string }[]>;
+}
+
+/** One model a writer may put ahead of the chain. Names and ids only: safe to send to a page. */
+export interface ModelChoice {
+  provider: string;
+  model: string;
+  name: string;
+}
+
+export type ChoiceResult = { ok: true; name: string } | { ok: false; skip: ChainSkip };
+
+/**
+ * The one check behind the list and the recheck: `items` (every known model when
+ * omitted) through resolveChain. Without a saved list, an explicit AI_PROVIDER_ORDER
+ * is the whole set of providers that may run; others count as off.
+ */
+function resolveChoices(input: ChoiceInput, items?: readonly ChainItem[]) {
+  const { env, purpose, config, usage } = input;
+  const facts = chainFacts(env, purpose, input.live, input.adapters ?? BUILTIN_ADAPTERS, input.savedCredentialIds);
+  const order = chainFor(config.chains, purpose).items ? null : configuredOrder(env, purpose);
+  const wanted: readonly ChainItem[] = items ?? facts.providers.flatMap((provider) => provider.models.map((model) => ({ provider: provider.id, model: model.id })));
+  const excluded: ChainSkip[] = [];
+  const allowed = wanted.filter((item) => {
+    if (!order || order.includes(item.provider)) return true;
+    excluded.push({ provider: item.provider, model: item.model, reason: "off" });
+    return false;
+  });
+  const resolved = resolveChain({ candidates: candidatesFromChain(facts, allowed), config, paidAllowed: paidAllowed(env), purpose, usage });
+  return { facts, entries: resolved.entries, skipped: [...excluded, ...resolved.skipped] };
+}
+
+/** Every model the chain could use now: provider on, configured, allowed Paid use and inside its limits. */
+export function choosableModels(input: ChoiceInput): ModelChoice[] {
+  const { facts, entries } = resolveChoices(input);
+  const names = new Map<string, string>(facts.providers.flatMap((provider) => provider.models.map((model) => [`${provider.id}/${model.id}`, `${model.label} (${provider.label})`] as const)));
+  return entries.map((entry) => ({ provider: entry.group, model: entry.model!, name: names.get(entry.name) ?? entry.name }));
+}
+
+/**
+ * The chain with a writer's chosen model first and no second copy of it. The choice
+ * is checked again here; one that no longer passes leaves the chain untouched.
+ */
+export function withFirst<T extends { providers: AiProvider[]; entries: ChainEntry[] }>(
+  input: ChoiceInput,
+  chain: T,
+  first: ChainItem,
+  fetchImpl?: typeof fetch
+): T & { choice: ChoiceResult } {
+  const { entries, skipped } = resolveChoices(input, [first]);
+  const entry = entries[0];
+  if (!entry) return { ...chain, choice: { ok: false, skip: skipped[0]! } };
+  const adapter = (input.adapters ?? BUILTIN_ADAPTERS).find((each) => each.id === entry.group)!;
+  const built = adapter.create({ env: input.env, purpose: input.purpose, fetch: fetchImpl, override: { model: entry.model!, effort: entry.effort, paid: entry.paid } });
+  const chosen: AiProvider = {
+    name: entry.name,
+    generate: built.generate,
+    group: adapter.id,
+    model: built.model,
+    effort: built.effort,
+    priority: 0,
+    lastResort: false,
+    paid: entry.paid === true,
+    savedChain: true,
+  };
+  const rest = chain.entries.flatMap((each, index) => (chainKey(each) === chainKey(entry) ? [] : [{ entry: each, provider: chain.providers[index]! }]));
+  return {
+    ...chain,
+    // Priorities keep the chain's order behind the choice, which an unmeasured speed ranking would not.
+    providers: [chosen, ...rest.map((each, index) => ({ ...each.provider, priority: index + 1 }))],
+    entries: [entry, ...rest.map((each) => each.entry)],
+    choice: { ok: true, name: entry.name },
+  };
 }

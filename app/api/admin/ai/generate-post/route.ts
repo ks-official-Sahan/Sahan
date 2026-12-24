@@ -5,12 +5,18 @@ import { recordAiRun } from "@/lib/ai/activity/record";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { blogAvailable } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
+import { answeredBy } from "@/lib/ai/runtime-core";
 import { limit } from "@/lib/cache/ratelimit";
 import { rateLimitedResponse } from "@/lib/admin/rate-limited";
 import { checkOrigin } from "@/lib/security/check-origin";
 import { getEnv } from "@/lib/env";
+import { chainItemSchema } from "@sahan-sac/ai-core/chain";
 import { realBlogDeps } from "@sahan-sac/blog-kit/deps";
-import { MAX_INSTRUCTIONS_LENGTH, MAX_RESOURCES_LENGTH } from "@sahan-sac/blog-kit/prompts";
+import { WRITING_TONES } from "@sahan-sac/blog-kit/outline";
+import { loadSourcesText } from "@/lib/blog/sources/core";
+import { realSourceDeps } from "@/lib/blog/sources/readers";
+import { publicSourceRefsSchema, sourcesConfirmationSchema } from "@/lib/blog/sources/schema";
+import { MAX_INSTRUCTIONS_LENGTH, MAX_RESOURCES_LENGTH, type BlogGenerationInput } from "@sahan-sac/blog-kit/prompts";
 import { generateBlogPost } from "@sahan-sac/blog-kit/generate";
 import { generateBlogImage } from "@sahan-sac/blog-kit/images";
 
@@ -46,7 +52,7 @@ const IMAGE_TIMEOUT_MS = 30_000;
 
 const bodySchema = z.object({
   prompt: z.string().trim().min(1).max(2000),
-  tone: z.enum(["Professional", "Friendly", "Technical", "Casual"]),
+  tone: z.enum(WRITING_TONES),
   length: z.enum(["Short", "Medium", "Long"]),
   featuredImage: z.boolean().default(true),
   inlineImages: z.boolean().default(true),
@@ -54,6 +60,12 @@ const bodySchema = z.object({
   // Pasted text only: no URL is ever fetched for it.
   instructions: z.string().trim().max(MAX_INSTRUCTIONS_LENGTH).optional(),
   resources: z.string().trim().max(MAX_RESOURCES_LENGTH).optional(),
+  // A model chosen for this post; rechecked by loadAiRuntime before it is used.
+  model: chainItemSchema.nullish(),
+  // Public Post sources only: a private one is used only when writing in steps.
+  sources: publicSourceRefsSchema.optional(),
+  /** The digest of the preview the writer read (api/admin/ai/sources/preview). */
+  sourcesDigest: sourcesConfirmationSchema.shape.digest.optional(),
 });
 
 const notFound = () => new NextResponse(null, { status: 404, headers: { "Cache-Control": "no-store" } });
@@ -75,23 +87,32 @@ export async function POST(request: NextRequest) {
   const limited = await limit("ai:post:user", user.id);
   if (!limited.ok) return rateLimitedResponse(limited.resetSeconds, "Post generation");
 
+  // Read first (the chosen model shapes the runtime); a bad body is answered only
+  // after the availability check, so an unavailable route still says nothing.
+  const body: unknown = await request.json().catch(() => undefined);
+  const parsed = bodySchema.safeParse(body);
+
   // Off (the blog AI switch) or no provider configured: the route does not exist.
-  const runtime = await loadAiRuntime("blog");
+  const runtime = await loadAiRuntime("blog", { first: parsed.success ? parsed.data.model : null });
   if (!blogAvailable(runtime)) return notFound();
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: "Invalid request body." }, { status: 400 });
-  }
-
-  const parsed = bodySchema.safeParse(body);
+  if (body === undefined) return NextResponse.json({ ok: false, error: "Invalid request body." }, { status: 400 });
   if (!parsed.success) {
-    return NextResponse.json({ ok: false, error: "A prompt is required." }, { status: 400 });
+    const bad = (field: string) => parsed.error.issues.some((issue) => issue.path[0] === field);
+    return NextResponse.json({ ok: false, error: bad("model") ? "That model cannot be used." : bad("sources") ? "Those sources cannot be used." : "A prompt is required." }, { status: 400 });
   }
 
-  const input = parsed.data;
+  const { sources: sourceRefs = [], sourcesDigest, ...fields } = parsed.data;
+  const input: typeof fields & Pick<BlogGenerationInput, "sources"> = fields;
+  if (sourceRefs.length) {
+    // Read again now: nothing is sent unless it is still what the writer previewed.
+    const sources = await loadSourcesText(sourceRefs, user, sourcesDigest ? { digest: sourcesDigest } : null, realSourceDeps());
+    if (sources.status !== "ok") {
+      const error = "The Post sources changed since you previewed them. Check the new preview, then generate again.";
+      return NextResponse.json({ ok: false, error, sourcesPreview: sources.preview }, { status: 409, headers: { "Cache-Control": "no-store" } });
+    }
+    input.sources = sources.preview.text;
+  }
   const env = getEnv();
   const site = await blogSiteWithGuidance();
   const actor = { id: user.id, email: user.email };
@@ -160,6 +181,7 @@ export async function POST(request: NextRequest) {
           featuredImageAlt: post.featuredImage.alt,
           contentImages: post.contentImages.map((image) => ({ token: image.token, alt: image.alt, caption: image.caption })),
           provider: result.provider,
+          answered: answeredBy(runtime.choice, result),
         });
 
         const imageConfig = runtime.image;

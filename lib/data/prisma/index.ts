@@ -11,6 +11,7 @@ import { aiStrictRepo } from "./ai-strict";
 import { apiClientRepo } from "./api-clients";
 import { auditRepo } from "./audit";
 import { authTokenRepo } from "./auth-tokens";
+import { blogTopicRepo } from "./blog-topics";
 import { chatRepo, chatTrainingRepo } from "./chat";
 import type { DbClient } from "./client";
 import { experienceRepo, projectRepo, serviceGroupRepo, serviceRepo, skillGroupRepo, skillRepo } from "./collections";
@@ -29,6 +30,7 @@ import { trashRepo } from "./trash";
 import { userSessionRepo } from "./user-sessions";
 import { userRepo } from "./users";
 import { webhookRepo } from "./webhooks";
+import { writingRepo } from "./writing";
 
 export { authAdapter } from "./auth-adapter";
 export { isDbUnavailable } from "./errors";
@@ -45,6 +47,7 @@ export function createRepos(client: DbClient): Repos {
     audit: auditRepo(client),
     apiClients: apiClientRepo(client),
     authTokens: authTokenRepo(client),
+    blogTopics: blogTopicRepo(client),
     chat: chatRepo(client),
     chatTraining: chatTrainingRepo(client),
     contentBlocks: contentBlockRepo(client),
@@ -70,6 +73,7 @@ export function createRepos(client: DbClient): Repos {
     trash: trashRepo(client),
     users: userRepo(client),
     webhooks: webhookRepo(client),
+    writing: writingRepo(client),
   };
 }
 
