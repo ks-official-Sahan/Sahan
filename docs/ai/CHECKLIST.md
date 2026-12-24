@@ -31,7 +31,7 @@ Start the served app once, in one shell:
 pnpm e2e:local -- --serve
 ```
 
-Per `scripts/e2e-local.mjs`: builds, serves on `E2E_PORT` (default `3100`), writes `.tmp-e2e/serve.env`, holds `.tmp-e2e/run.lock`, logs to `.tmp-e2e/server.log`.
+Per `scripts/e2e-local.mjs`: builds, serves on `E2E_PORT` (default `3100`), writes `.tmp-e2e/serve.env`, holds `.tmp-e2e/run.lock`, logs to `.tmp-e2e/server.log`. It also starts a stand-in chat model (`scripts/e2e-chat-model.mjs`, port `E2E_AI_PORT`), so chatbot specs run without a real Provider.
 
 Attach a spec, in a second shell:
 
