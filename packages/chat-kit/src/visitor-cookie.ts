@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
-// Anonymous-visitor cookie for /api/chat's rate limiting fallback, used only
+// Anonymous-visitor cookie. It proves which visitor received a reply, so only
+// they can rate it, and it is /api/chat's rate limiting fallback
 // when the caller's IP cannot be determined (R22: no TRUSTED_PROXY_HOPS, or
 // off Vercel — every caller then shares UNKNOWN_IP, and the per-session limit
 // alone would let one visitor open unlimited sessions for free by rotating
@@ -44,6 +45,27 @@ export function verifyChatVisitorCookie(value: string | null | undefined, secret
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || sig.length === 0) return null;
   if (!constantTimeEqual(sig, mac(id, secret))) return null;
   return id;
+}
+
+function replyMac(messageId: string, visitorId: string, secret: string): string {
+  return createHmac("sha256", secret).update(`chat-reply:v1:${visitorId}:${messageId}`).digest("base64url");
+}
+
+/**
+ * The reply id a visitor gets back: `<message id>.<hmac>`, bound to the visitor
+ * who received the reply. A conversation id is chosen by the client, so it
+ * proves nothing; this does.
+ */
+export function signChatReplyId(messageId: string, visitorId: string, secret: string): string {
+  return `${messageId}.${replyMac(messageId, visitorId, secret)}`;
+}
+
+/** The message id when this visitor was given this reply, else null. */
+export function verifyChatReplyId(value: string, visitorId: string, secret: string): string | null {
+  if (value.length > MAX_COOKIE_LENGTH) return null;
+  const match = /^([A-Za-z0-9_-]{1,64})\.([A-Za-z0-9_-]+)$/.exec(value);
+  if (!match || !constantTimeEqual(match[2], replyMac(match[1], visitorId, secret))) return null;
+  return match[1];
 }
 
 export function chatVisitorCookieOptions(production: boolean) {

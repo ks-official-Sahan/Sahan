@@ -70,6 +70,7 @@ const ADMIN_ROUTES = [
   "/admin/works/skills/create",
   `/admin/emails/${E2E_ROWS.email.id}`,
   `/admin/leads/${E2E_ROWS.lead.id}`,
+  `/admin/chatbot/conversations/${E2E_ROWS.conversation.sessionId}`,
   `/admin/media/${E2E_ROWS.media.id}`,
   `/admin/monitoring/${E2E_ROWS.product.id}`,
 ] as const;

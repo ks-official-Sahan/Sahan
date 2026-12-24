@@ -9,12 +9,18 @@ import { useChat } from "@/lib/chatbot/use-chat";
 
 import ChatContactOptions from "./ChatContactOptions";
 import ChatMarkdown from "./ChatMarkdown";
+import ReplyRating from "./ReplyRating";
 
 interface ChatMessage {
   /** Shows the contact options under the message. */
   contact?: boolean;
   role: "user" | "assistant";
   content: string;
+  /** Present on stored replies only; what a rating is sent with. */
+  replyId?: string;
+  cutShort?: boolean;
+  /** Already on screen while it was written, so it does not animate in again. */
+  streamed?: boolean;
 }
 
 interface ChatWidgetProps {
@@ -32,6 +38,8 @@ interface ChatWidgetProps {
 export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: ChatWidgetProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  /** The reply being written: its sentences so far. */
+  const [partial, setPartial] = useState("");
   const [input, setInput] = useState("");
   const [sessionId] = useState(() => {
     // Generate a simple UUID-like sessionId
@@ -48,12 +56,13 @@ export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: Ch
   const didMountRef = useRef(false);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    messagesEndRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
   };
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
+  }, [messages, partial]);
 
   // Move focus into the panel's input on open; return it to the launcher on
   // close. Skips the very first render so mounting the widget never steals
@@ -112,9 +121,14 @@ export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: Ch
     setInput("");
     if (asksForContact(userMessage.content)) setContactForm((form) => form ?? "asked");
 
-    const result = await send(userMessage.content);
-    const content = result.ok ? result.reply : result.error;
-    setMessages((prev) => [...prev, { role: "assistant" as const, content, contact: !result.ok && result.contact }]);
+    let streamed = false;
+    const result = await send(userMessage.content, (text) => {
+      streamed = true;
+      setPartial(text);
+    });
+    const reply = result.ok ? { content: result.reply, cutShort: result.cutShort, contact: result.cutShort, replyId: result.replyId } : { content: result.error, contact: result.contact };
+    setPartial("");
+    setMessages((prev) => [...prev, { role: "assistant" as const, ...reply, streamed }]);
   };
 
   // The wrapper ignores taps: it keeps the hidden panel's size and would
@@ -161,7 +175,9 @@ export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: Ch
 
         {/* Messages: role="log" + aria-live="polite" announces each new
             message (and the typing indicator below) to screen readers as it
-            arrives, without re-reading the whole history every time. */}
+            arrives, without re-reading the whole history every time. A reply
+            being written is inert, so it is announced once, when it is
+            finished and becomes a message. */}
         <div className="flex-1 overflow-y-auto overscroll-contain p-4">
         <div role="log" aria-live="polite" aria-label="Conversation" className={`space-y-1 ${messages.length === 0 && !contactForm ? "h-full" : ""}`}>
           {messages.length === 0 && !isLoading && (
@@ -192,7 +208,7 @@ export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: Ch
           {messages.map((msg, idx) => (
             <div
               key={idx}
-              className={`chat-msg flex ${msg.role === "user" ? "justify-end" : "justify-start"} ${
+              className={`${msg.streamed ? "" : "chat-msg"} flex ${msg.role === "user" ? "justify-end" : "justify-start"} ${
                 idx > 0 && messages[idx - 1].role !== msg.role ? "!mt-3" : ""
               }`}
             >
@@ -206,7 +222,9 @@ export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: Ch
                 {msg.role === "assistant" ? (
                   <>
                     <ChatMarkdown text={msg.content} />
+                    {msg.cutShort && <p className="mt-2 text-xs opacity-80">This reply was cut short. You can still get in touch:</p>}
                     {msg.contact ? <ChatContactOptions withForm={messages.findIndex((m) => m.contact) === idx} /> : null}
+                    {msg.replyId ? <ReplyRating replyId={msg.replyId} /> : null}
                   </>
                 ) : (
                   <p className="break-words leading-relaxed">{msg.content}</p>
@@ -214,7 +232,14 @@ export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: Ch
               </div>
             </div>
           ))}
-          {isLoading && (
+          {partial && (
+            <div inert data-chat-partial="" className="!mt-3 flex justify-start">
+              <div className="max-w-[85%] rounded-[16px] rounded-bl-[6px] bg-bFCARD px-3.5 py-2 text-sm">
+                <ChatMarkdown text={partial} />
+              </div>
+            </div>
+          )}
+          {isLoading && !partial && (
             <div className="flex justify-start">
               <div className="flex items-center gap-1.5 rounded-[16px] rounded-bl-[6px] bg-bFCARD px-3.5 py-3">
                 <span className="sr-only">Portfolio assistant is typing…</span>
