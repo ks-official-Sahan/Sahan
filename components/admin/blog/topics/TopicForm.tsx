@@ -63,7 +63,7 @@ function TopicFields({ topic, defaults }: { topic?: TopicView; defaults?: TopicD
           </select>
         </div>
       </div>
-      <SourcePicker value={sources} onChange={setSources} />
+      <SourcePicker previewSaved value={sources} onChange={setSources} />
       <SubmitButton pendingLabel="Saving...">{topic ? "Save topic" : "Add topic"}</SubmitButton>
     </>
   );

@@ -16,6 +16,8 @@ import { createTopicDraft } from "./draft";
 /** The log Purpose of every model call the queue makes. */
 export const QUEUE_PURPOSE = "blog-queue";
 
+const NEEDS_PERSON = "A Post source needs a person to confirm it.";
+
 /** Read again for every step, public kinds only whatever the role. */
 async function sourcesFor(session: WritingSessionRow, actor: TopicActor) {
   const refs = publicRefs(session.sources);
@@ -31,8 +33,10 @@ export function topicStepDeps(): TopicStepDeps {
     async plan(session, actor) {
       const { refs, text, dropped } = await sourcesFor(session, actor);
       const result = await planOutline(session.id, queuePlanDeps(actor, { refs, text }), { purpose: QUEUE_PURPOSE });
+      if (result.status === "failed") return { ok: false, error: result.error };
+      if (result.status === "sources") return { ok: false, error: NEEDS_PERSON };
       // "changed" and "gone" saved nothing: the next step reads what is there now.
-      return result.status === "failed" ? { ok: false, error: result.error } : { ok: true, droppedSources: dropped };
+      return { ok: true, droppedSources: dropped };
     },
     async writeSection(session, section, actor) {
       const { refs, text } = await sourcesFor(session, actor);
@@ -50,7 +54,7 @@ export function topicStepDeps(): TopicStepDeps {
         case "changed":
           return { status: "changed" };
         case "sources":
-          return { status: "failed", error: "A Post source needs a person to confirm it." };
+          return { status: "failed", error: NEEDS_PERSON };
         case "failed":
           return { status: "failed", error: result.error };
       }

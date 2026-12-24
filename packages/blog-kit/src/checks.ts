@@ -14,13 +14,22 @@ export type CheckKind =
   | "broken-link"
   /** A site that refuses automatic checks, a timeout, or a link over the limit: unknown, not broken. */
   | "unchecked-link"
-  | "overlap";
+  | "overlap"
+  /** Found by the host: the post may name or link to a private Post source. Never says which. */
+  | "private-source"
+  /** The host could not look for a private Post source: unknown, not clean. */
+  | "unchecked-source"
+  /** From the claims check, which uses AI: a hint, never proof. */
+  | "unsupported-claim";
 
 export type CheckField = "title" | "excerpt" | "content" | "coverAlt" | "seoTitle" | "seoDescription";
 
+/** Public fields that hold no prose: only the private source check reads them. */
+export type CheckMetaField = "slug" | "category" | "tags";
+
 /** Where a finding is: a field and, when known, the exact text, link address or image address in it. */
 export interface CheckPlace {
-  field: CheckField;
+  field: CheckField | CheckMetaField;
   text?: string;
   href?: string;
   src?: string;

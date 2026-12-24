@@ -1,8 +1,8 @@
-import { isPublicSourceKind, type PublicSourceKind } from "@sahan-sac/blog-kit/sources";
+import { isPublicSourceKind, type PostSourceRef, type PublicSourceKind } from "@sahan-sac/blog-kit/sources";
 
 import type { BlogTopicRepo, BlogTopicRow, TopicState } from "@/lib/data/blog-topics";
 import { UniqueViolation } from "@/lib/data/errors";
-import type { WritingRepo, WritingSectionRow, WritingSessionRow, WritingSettings, WritingSourceRef } from "@/lib/data/writing";
+import type { WritingRepo, WritingSectionRow, WritingSessionRow, WritingSettings } from "@/lib/data/writing";
 
 // Writing a topic from the queue, one step per call: the Outline, then one
 // section at a time, then the draft. "Write now" and the daily schedule both
@@ -39,7 +39,7 @@ export interface TopicStepDeps {
 }
 
 /** The public Post sources among stored references, whatever the role: nobody previews what the queue sends. */
-export const publicRefs = (sources: readonly WritingSourceRef[]): Array<{ kind: PublicSourceKind; id: string }> =>
+export const publicRefs = (sources: readonly PostSourceRef[]): Array<{ kind: PublicSourceKind; id: string }> =>
   sources.flatMap(({ kind, id }) => (isPublicSourceKind(kind) ? [{ kind, id }] : []));
 
 const settingsOf = (topic: BlogTopicRow): WritingSettings => ({

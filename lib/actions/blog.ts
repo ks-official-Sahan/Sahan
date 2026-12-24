@@ -287,6 +287,9 @@ export async function restorePostRevisionAction(_previous: ActionState, formData
 
     const snapshot = parseSnapshot(revision.data);
     if (!snapshot) return fail("This revision can no longer be restored.");
+    if (before.status !== "DRAFT" && !hasTopicAndBody(snapshot)) {
+      return fail("This revision has no topic or no content, so only a draft can be restored to it.");
+    }
     if (snapshot.slug !== before.slug && (await slugTaken(snapshot.slug, postId))) {
       return fail("Another post now uses this revision's slug. Change that post's slug first.");
     }
@@ -396,8 +399,9 @@ function statusData(action: StatusAction, publishAt: Date | null) {
  * which the editor's own save never allows, so publishing checks for them.
  */
 const UNFINISHED = "Add a topic and some content, and save, before you publish.";
+const hasTopicAndBody = (post: { topic: string; content: string }) => Boolean(post.topic.trim() && post.content.trim());
 const unfinished = (action: StatusAction, post: { topic: string; content: string }) =>
-  (action === "publish" || action === "schedule") && !(post.topic.trim() && post.content.trim());
+  (action === "publish" || action === "schedule") && !hasTopicAndBody(post);
 
 async function applyStatus(
   id: string,

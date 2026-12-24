@@ -307,10 +307,10 @@ export const LIMITS = {
   "ai:post:user": { windowSeconds: 3600, max: 20, failMode: "closed" },
   "ai:image:user": { windowSeconds: 3600, max: 40, failMode: "closed" },
   "ai:text:user": { windowSeconds: 3600, max: 120, failMode: "closed" },
-  // Open: listing and previewing Post sources calls no AI provider.
-  "ai:sources:user": { windowSeconds: 3600, max: 300, failMode: "open" },
   // The check before publishing fetches up to 20 links. Closed: publishing works without it.
   "blog:check:user": { windowSeconds: 600, max: 30, failMode: "closed" },
+  // Open: listing and previewing Post sources calls no AI provider.
+  "ai:sources:user": { windowSeconds: 3600, max: 300, failMode: "open" },
   "contact:ip": { windowSeconds: 3600, max: 5, failMode: "open" },
   "contact:global": { windowSeconds: 3600, max: 100, failMode: "open" },
   "feedback:ip": { windowSeconds: 3600, max: 3, failMode: "open" },

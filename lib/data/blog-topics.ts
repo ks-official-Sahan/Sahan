@@ -1,6 +1,5 @@
 import type { WritingLength, WritingTone } from "@sahan-sac/blog-kit/outline";
-
-import type { WritingSourceRef } from "./writing";
+import type { PostSourceRef } from "@sahan-sac/blog-kit/sources";
 
 /** "ready" is shown as "draft ready". */
 export const TOPIC_STATES = ["waiting", "writing", "ready", "failed"] as const;
@@ -10,7 +9,7 @@ export interface TopicInput {
   title: string;
   notes: string;
   /** Public Post sources only; refused before they are stored and filtered again before they are read. */
-  sources: WritingSourceRef[];
+  sources: PostSourceRef[];
   length: WritingLength;
   tone: WritingTone;
 }

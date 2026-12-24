@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import type { PostSourceRef } from "@sahan-sac/blog-kit/sources";
+
 import type { BlogTopicRow } from "@/lib/data/blog-topics";
 import { UniqueViolation } from "@/lib/data/errors";
 import type { WritingSectionRow, WritingSessionRow, WritingSettings } from "@/lib/data/writing";
@@ -138,7 +140,7 @@ test("two first steps at once share one session", async () => {
 });
 
 test("a stored private source is refused before anything is written, even for a developer", async () => {
-  const sources = [{ kind: "work", id: "w1" }, { kind: "privateRepository", id: "r1" }, { kind: "lead", id: "l1" }];
+  const sources: PostSourceRef[] = [{ kind: "work", id: "w1" }, { kind: "privateRepository", id: "r1" }, { kind: "lead", id: "l1" }];
   assert.deepEqual(publicRefs(sources), [{ kind: "work", id: "w1" }]);
   const refused = world({ topic: topicRow({ sources }) });
   assert.equal((await refused.step()).status, "failed");

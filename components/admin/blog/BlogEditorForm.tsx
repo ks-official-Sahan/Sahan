@@ -531,6 +531,7 @@ export default function BlogEditorForm({
                     open={publishOpen}
                     onClose={() => setPublishOpen(false)}
                     target={{ fields: { title, excerpt, content, coverMediaId, coverAlt, seoTitle, seoDescription } }}
+                    canUseAi={canUseAi}
                   >
                     <PublishButton intent="publish" canPublish={canPublish} label="Publish" pendingLabel="Publishing…" />
                   </PublishSheet>
@@ -585,6 +586,7 @@ export default function BlogEditorForm({
               <div className="mt-2 flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
                 <span>{siteUrl}/updates/</span>
                 <input
+                  id="post-slug"
                   name="slug"
                   value={slug}
                   onChange={(event) => {
@@ -616,7 +618,7 @@ export default function BlogEditorForm({
               />
             ) : null}
 
-            <BodyEditorCard content={content} onChange={setContent} />
+            <BodyEditorCard content={content} onChange={setContent} canUseAi={canUseAi} />
 
             {canUseAi ? (
               <SuggestionsCard
