@@ -29,7 +29,7 @@ const post = (id: string, over: object = {}): Row => ({
   id, slug: id, title: `Post ${id}`, excerpt: `Excerpt ${id}`, autoExcerpt: "", content: PRIVATE, contentHtml: PRIVATE, contentText: PRIVATE, status: "PUBLISHED", publishAt: null, publishedAt: AT, noindex: false, authorId: PRIVATE, ...over,
 });
 const training = (id: string, over: object = {}): Row => ({ id, category: PRIVATE, question: `Question ${id}?`, answer: `Answer ${id}.`, priority: 0, isActive: true, createdById: PRIVATE, createdAt: AT, updatedAt: AT, ...over });
-const service = (id: string, name: string) => ({ id, name, description: `${name} text`, done: null, published: true, sortOrder: 0, groupId: "g", internalNote: PRIVATE });
+const service = (id: string, name: string) => ({ id, key: id, iconKey: "code", name, description: `${name} text`, done: null, published: true, sortOrder: 0, groupId: "g", internalNote: PRIVATE });
 const feedback = (id: string): Row => ({ id, name: "Client", roleLine: "CEO", message: `Great work ${id}`, rating: 5, avatarUrl: null, featured: false, email: `${PRIVATE}@example.com`, serviceGroup: null, createdAt: AT });
 
 /** The repositories a sync uses, over arrays. The Knowledge keeps the contract of lib/data/knowledge.ts. */

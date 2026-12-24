@@ -18,6 +18,8 @@ const ALLOWED = [
   /^react$/,
   /^zod$/,
   /^@sahan-sac\/(ai-core|chat-kit)\//,
+  // constantTimeEqual only: Node's crypto and nothing else behind it.
+  /^@sahan-sac\/auth-kit\/login-unlock$/,
   /^@\/config\/site$/,
   /^@\/lib\/ai\//,
   /^@\/lib\/cache\/(fallback|ratelimit)$/,
