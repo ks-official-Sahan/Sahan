@@ -16,6 +16,9 @@ export function inquiryRepo(client: DbClient): InquiryRepo {
     findById(id) {
       return client.inquiry.findUnique({ where: { id } });
     },
+    findMany(ids) {
+      return client.inquiry.findMany({ where: { id: { in: ids } } });
+    },
     findDetail(id) {
       return client.inquiry.findUnique({
         where: { id },

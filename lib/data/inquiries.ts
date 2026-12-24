@@ -79,6 +79,7 @@ export interface InquiryRepo {
   /** Same email, message and IP hash since `since`. */
   findRecentDuplicate(input: { email: string; message: string; ipHash: string; since: Date }): Promise<InquiryRow | null>;
   findById(id: string): Promise<InquiryRow | null>;
+  findMany(ids: string[]): Promise<InquiryRow[]>;
   findDetail(id: string): Promise<InquiryDetail | null>;
   /** Newest first. */
   list(filters: InquiryListFilters): Promise<{ rows: InquiryListRow[]; total: number }>;

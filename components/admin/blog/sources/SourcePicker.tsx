@@ -1,16 +1,16 @@
 "use client";
 
-import { MAX_SOURCES, sourceKey, type PostSourceKind, type SourceOption, type SourcesPreview } from "@sahan-sac/blog-kit/sources";
+import { isPrivateSourceKind, MAX_SOURCE_LENGTH, MAX_SOURCES, sourceKey, type PostSourceKind, type SourceOption, type SourcesPreview } from "@sahan-sac/blog-kit/sources";
 import { useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useEffect, useId, useRef, useState } from "react";
 
 import Icon from "@/components/icons/Icon";
-import { fieldClass, linkClass } from "@/components/admin/ui/styles";
+import { fieldClass, linkClass, textareaClass } from "@/components/admin/ui/styles";
 import { fetchAdminJson } from "@/lib/admin/hooks/fetch-json";
 import { queryKeys } from "@/lib/cache/query-keys";
 import { cn } from "@/lib/utils";
 
-import { filterOptions, NO_SOURCES, refsOf, withPreview, type SourceSelection } from "./selection";
+import { editsOf, filterOptions, hasPrivate, NO_SOURCES, refsOf, withPreview, type SourceSelection } from "./selection";
 
 // Choosing Post sources and reading exactly what they send. The list is fetched
 // once when opened and searched here. Every change asks the server for a new
@@ -39,24 +39,29 @@ export default function SourcePicker({
   value,
   onChange,
   disabled,
+  includePrivate = false,
 }: {
   value: SourceSelection;
   onChange: (update: (current: SourceSelection) => SourceSelection) => void;
   disabled?: boolean;
+  /** Only where writing in steps: one-click refuses private sources. The server still offers them to a developer only. */
+  includePrivate?: boolean;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<PostSourceKind | "">("");
   const [error, setError] = useState<string | null>(null);
+  /** Private texts being edited and not yet checked by the server, by sourceKey. */
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const requestRef = useRef<AbortController | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => () => requestRef.current?.abort(), []);
 
   const list = useQuery({
-    queryKey: queryKeys.admin.postSources,
-    queryFn: ({ signal }) => fetchAdminJson<{ options: SourceOption[]; unavailable: PostSourceKind[] }>("/api/admin/ai/sources", signal),
+    queryKey: includePrivate ? queryKeys.admin.postSourcesWithPrivate : queryKeys.admin.postSources,
+    queryFn: ({ signal }) => fetchAdminJson<{ options: SourceOption[]; unavailable: PostSourceKind[] }>(`/api/admin/ai/sources${includePrivate ? "?private=1" : ""}`, signal),
     enabled: open,
     staleTime: 60_000,
   });
@@ -68,13 +73,15 @@ export default function SourcePicker({
   const full = value.chosen.length >= MAX_SOURCES;
 
   async function choose(chosen: SourceOption[]) {
+    const edits = { ...value.edits, ...drafts };
     requestRef.current?.abort();
     setError(null);
+    setDrafts({});
     if (!chosen.length) {
       onChange(() => NO_SOURCES);
       return;
     }
-    const next: SourceSelection = { chosen, preview: null, dropped: [] };
+    const next: SourceSelection = { chosen, preview: null, dropped: [], edits };
     onChange(() => next);
 
     const controller = new AbortController();
@@ -83,7 +90,7 @@ export default function SourcePicker({
       const response = await fetch("/api/admin/ai/sources/preview", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ sources: refsOf(next) }),
+        body: JSON.stringify({ sources: refsOf(next), edits: editsOf(next) }),
         signal: controller.signal,
       });
       const data = (await response.json().catch(() => null)) as (SourcesPreview & { error?: string }) | null;
@@ -235,13 +242,54 @@ export default function SourcePicker({
                       <Icon name="x" className="size-[15px]" />
                     </button>
                   </div>
-                  {/* Focusable, so the keyboard can scroll a long text. */}
+                  {isPrivateSourceKind(item.kind) ? (
+                    <textarea
+                      aria-label={`Text of ${item.label}`}
+                      className={cn(textareaClass, "mt-2 text-xs")}
+                      rows={8}
+                      maxLength={MAX_SOURCE_LENGTH}
+                      disabled={disabled}
+                      value={drafts[sourceKey(item)] ?? item.text}
+                      onChange={(event) => {
+                        setDrafts((current) => ({ ...current, [sourceKey(item)]: event.target.value }));
+                        onChange((current) => ({ ...current, confirmed: false }));
+                      }}
+                    />
+                  ) : (
+                  // Focusable, so the keyboard can scroll a long text.
                   <pre tabIndex={0} aria-label={`Text of ${item.label}`} className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap break-words font-sans text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     {item.text}
                   </pre>
+                  )}
                 </li>
               ))}
             </ul>
+            {hasPrivate(value) ? (
+              <div className="space-y-2 pb-3 text-xs">
+                <p className="text-warning">
+                  Private sources. Names, contact details, links and code are removed by pattern, which cannot find everything. Read the text and remove anything private that is left.
+                </p>
+                {Object.keys(drafts).length ? (
+                  <button type="button" disabled={disabled} className={cn(linkClass, "min-h-6")} onClick={() => void choose(value.chosen)}>
+                    Check the edited text
+                  </button>
+                ) : (
+                  <label className="flex min-h-6 items-start gap-2 font-medium">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 size-4 shrink-0 accent-primary"
+                      disabled={disabled}
+                      checked={value.confirmed ?? false}
+                      onChange={(event) => {
+                        const confirmed = event.target.checked;
+                        onChange((current) => ({ ...current, confirmed }));
+                      }}
+                    />
+                    I read this text and it may be sent to an AI provider.
+                  </label>
+                )}
+              </div>
+            ) : null}
           </>
         ) : null}
       </div>

@@ -9,12 +9,15 @@ import { markdownToHtml } from "@sahan-sac/blog-kit/markdown";
 import type { SourcesPreview } from "@sahan-sac/blog-kit/sources";
 import type { ModelChoice } from "@sahan-sac/ai-core/adapters";
 import type { ChainItem } from "@sahan-sac/ai-core/chain";
+import type { WritingView } from "@/lib/blog/writing/view";
 import { cn } from "@/lib/utils";
 
 import ModelPicker from "./ModelPicker";
 import SidebarCard from "./SidebarCard";
-import { NO_SOURCES, previewPending, sourcesBody, withPreview } from "./sources/selection";
+import { confirmationOf, hasPrivate, previewPending, refsOf, savedSelection, seenRefs, sentSelection, sourcesBody, withPreview } from "./sources/selection";
 import SourcePicker from "./sources/SourcePicker";
+import type { SectionWriterProps } from "./writing/SectionWriter";
+import WritingSteps from "./writing/WritingSteps";
 
 // "AI Assistant" card: one Generate click produces a complete post (title,
 // slug, excerpt, structured Markdown body with inline image placeholders,
@@ -116,6 +119,7 @@ export default function AiAssistantCard({
   imagesAvailable = true,
   defaultOpen = true,
   modelChoices = [],
+  steps,
 }: {
   onPatch: (patch: AiPatch) => void;
   /** The body's current HTML, so a non-empty body triggers the Replace/Insert choice instead of a silent overwrite. */
@@ -127,21 +131,33 @@ export default function AiAssistantCard({
   defaultOpen?: boolean;
   /** Models this post may be written with instead of the blog's Chain. */
   modelChoices?: readonly ModelChoice[];
+  /** Writing in steps for Medium and Long. Left out when the post is not a draft: every length is then written in one go. */
+  steps?: {
+    postId: string | null;
+    writing: WritingView | null;
+    onDraftSaved: () => void;
+    onDirtyChange: (dirty: boolean) => void;
+    onPost: SectionWriterProps["onPost"];
+    onPlace: SectionWriterProps["onPlace"];
+  };
 }) {
-  const [sources, setSources] = useState(NO_SOURCES);
-  const [model, setModel] = useState<ChainItem | null>(null);
+  const saved = steps?.writing?.settings;
+  const [sources, setSources] = useState(() => savedSelection(seenRefs(steps?.writing?.sources ?? [])));
+  const [model, setModel] = useState<ChainItem | null>(saved?.model ?? null);
   const [answered, setAnswered] = useState<string | null>(null);
-  const [tone, setTone] = useState<Tone>("Professional");
-  const [length, setLength] = useState<Length>("Medium");
+  const [tone, setTone] = useState<Tone>(saved?.tone ?? "Professional");
+  const [length, setLength] = useState<Length>(saved?.length ?? "Medium");
+  // One-click takes no private source, so choosing one also opens the steps.
+  const inSteps = Boolean(steps) && (length !== "Short" || hasPrivate(sources));
   // null = follow the default (on only while there is no featured image), so
   // choosing an image from the library flips it off without an effect.
   const [featuredChoice, setFeaturedChoice] = useState<boolean | null>(null);
   const withFeatured = imagesAvailable && (featuredChoice ?? !hasFeaturedImage);
   const [inlineChoice, setWithInline] = useState(true);
   const withInline = imagesAvailable && inlineChoice;
-  const [prompt, setPrompt] = useState("");
-  const [instructions, setInstructions] = useState("");
-  const [resources, setResources] = useState("");
+  const [prompt, setPrompt] = useState(saved?.brief ?? "");
+  const [instructions, setInstructions] = useState(saved?.instructions ?? "");
+  const [resources, setResources] = useState(saved?.reference ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -154,6 +170,31 @@ export default function AiAssistantCard({
   const [providerStatus, setProviderStatus] = useState<string | null>(null);
 
   const controllerRef = useRef<AbortController | null>(null);
+
+  // Sources saved with the post come without their text, and the writer has to
+  // see it before it is sent. `restoring` changes when another version is loaded.
+  const [restoring, setRestoring] = useState(() => seenRefs(steps?.writing?.sources ?? []));
+  useEffect(() => {
+    if (!restoring.length) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch("/api/admin/ai/sources/preview", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ sources: restoring }),
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("no preview");
+        const preview = (await response.json()) as SourcesPreview;
+        // The writer may have chosen others meanwhile; the picker previews those itself.
+        setSources((current) => (JSON.stringify(refsOf(current)) === JSON.stringify(restoring) && !current.preview ? withPreview(current, preview) : current));
+      } catch {
+        if (!controller.signal.aborted) setError("The preview of this post's saved sources could not be loaded. Reload the page, or choose the sources again.");
+      }
+    })();
+    return () => controller.abort();
+  }, [restoring]);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const generateRef = useRef<HTMLButtonElement>(null);
   const ranRef = useRef(false);
@@ -324,7 +365,8 @@ export default function AiAssistantCard({
   }
 
   function startGenerate() {
-    if (!prompt.trim() || busy || previewPending(sources)) return;
+    // In steps the shortcut does nothing: planning can replace an Outline, so it needs its button.
+    if (!prompt.trim() || busy || inSteps || previewPending(sources)) return;
     setError(null);
     // A non-empty body always asks first; clicking Generate again while the
     // question is open must not silently replace the body.
@@ -346,7 +388,9 @@ export default function AiAssistantCard({
         What should this post be about?
       </label>
       <p className="mt-0.5 text-xs text-muted-foreground">
-        The assistant writes the whole post (title, structured body, SEO fields, tags) and fills every field.
+        {inSteps
+          ? "This post is written in steps: first an Outline you can change, then its sections one at a time."
+          : "The assistant writes the whole post (title, structured body, SEO fields, tags) and fills every field."}
       </p>
       <textarea
         id="ai-prompt"
@@ -405,7 +449,7 @@ export default function AiAssistantCard({
         </div>
       </details>
 
-      <SourcePicker value={sources} onChange={setSources} disabled={busy} />
+      <SourcePicker value={sources} onChange={setSources} disabled={busy} includePrivate={Boolean(steps)} />
 
       <div className="mt-3 grid grid-cols-1 gap-3 s640:grid-cols-2 [@media(min-width:1280px)]:grid-cols-4">
         {modelChoices.length ? <ModelPicker choices={modelChoices} value={model} onChange={setModel} disabled={busy} /> : null}
@@ -433,7 +477,7 @@ export default function AiAssistantCard({
             ))}
           </select>
         </div>
-        {imagesAvailable ? (
+        {imagesAvailable && !inSteps ? (
           <fieldset className="s640:col-span-2" disabled={busy}>
             <legend className="text-xs font-medium text-muted-foreground">Images</legend>
             <div className="mt-1 flex min-h-10 flex-wrap items-center gap-x-5 gap-y-2 text-sm">
@@ -460,7 +504,38 @@ export default function AiAssistantCard({
         ) : null}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      {steps ? (
+        <WritingSteps
+          postId={steps.postId}
+          initial={steps.writing}
+          settings={{ brief: prompt, instructions, reference: resources, tone, length, model }}
+          sources={{
+            refs: refsOf(sources),
+            confirmation: confirmationOf(sources),
+            pending: previewPending(sources),
+            onPreview: (preview) => setSources((current) => sentSelection(current, preview)),
+            onSaved: (refs) => {
+              setSources(savedSelection(refs));
+              setRestoring(refs);
+            },
+          }}
+          active={inSteps}
+          onSettings={(next) => {
+            setPrompt(next.brief);
+            setInstructions(next.instructions);
+            setResources(next.reference);
+            setTone(next.tone);
+            setLength(next.length);
+            setModel(next.model);
+          }}
+          onDraftSaved={steps.onDraftSaved}
+          onDirtyChange={steps.onDirtyChange}
+          onPost={steps.onPost}
+          onPlace={steps.onPlace}
+        />
+      ) : null}
+
+      <div className={cn("mt-4 flex flex-wrap items-center justify-between gap-3", inSteps && "hidden")}>
         <p className="text-xs text-muted-foreground">Ctrl/Cmd + Enter to generate</p>
         <div className="flex flex-wrap items-center gap-2">
           {busy ? (

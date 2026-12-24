@@ -10,12 +10,16 @@ import type { ActionState } from "@/lib/actions/state";
 import { buttonVariants, cardClass } from "@/components/admin/ui/styles";
 import { formatDateTime } from "@/lib/admin/format";
 import { draftStorageKey, isDraftNewer } from "@sahan-sac/blog-kit/draft";
+import { placeSection, sectionIn, sectionPrint } from "@sahan-sac/blog-kit/sections";
 import { slugify } from "@sahan-sac/blog-kit/slug";
 import { cn } from "@/lib/utils";
 
 import PublishSheet from "./checks/PublishSheet";
 import AiAssistantCard, { type AiPatch } from "./AiAssistantCard";
 import type { ModelChoice } from "@sahan-sac/ai-core/adapters";
+import type { Placement, SavedPost } from "@/lib/blog/writing/sections";
+import type { WritingView } from "@/lib/blog/writing/view";
+import type { PostUpdate } from "./writing/SectionWriter";
 import BodyEditorCard from "./BodyEditorCard";
 import FeaturedImageCard from "./FeaturedImageCard";
 import PostPreviewPane from "./PostPreviewPane";
@@ -175,6 +179,7 @@ export default function BlogEditorForm({
   canGenerateImages = false,
   canDescribeImages = false,
   modelChoices,
+  writing = null,
   canPublish = false,
   existingTopics = [],
   existingTags = [],
@@ -192,6 +197,8 @@ export default function BlogEditorForm({
   canDescribeImages?: boolean;
   /** Models the assistant may be asked to use for this post. */
   modelChoices?: ModelChoice[];
+  /** The post's writing session, when it is written in steps. */
+  writing?: WritingView | null;
   /** Whether this actor can publish/schedule (hasPermission(user, "publishBlog")). */
   canPublish?: boolean;
   /** Distinct topics already in use, offered as chips. */
@@ -234,6 +241,8 @@ export default function BlogEditorForm({
   const [publishOpen, setPublishOpen] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(initial.updatedAt ?? "");
   const [savedAt, setSavedAt] = useState<Date | null>(initial.updatedAt ? new Date(initial.updatedAt) : null);
+  // The Outline is saved on its own, so leaving the page has to ask about it too.
+  const [outlineDirty, setOutlineDirty] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   // Unsaved-changes tracking, derived rather than stored: the form is dirty
@@ -281,11 +290,11 @@ export default function BlogEditorForm({
   // Warn on a hard navigation (refresh/close-tab) while there is something
   // unsaved to lose.
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !outlineDirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [dirty, outlineDirty]);
 
   // Warn on an in-app navigation too (clicking a sidebar link, "Back to
   // posts", etc.): Next's App Router has no imperative "confirm before
@@ -295,7 +304,7 @@ export default function BlogEditorForm({
   // contents) just scroll, so they're excluded rather than falsely confirmed.
   useEffect(() => {
     const guard = (event: MouseEvent) => {
-      if (!dirty) return;
+      if (!dirty && !outlineDirty) return;
       const anchor = (event.target as HTMLElement | null)?.closest("a[href]");
       const href = anchor?.getAttribute("href");
       if (!href || href.startsWith("#") || anchor?.getAttribute("target") === "_blank") return;
@@ -303,7 +312,7 @@ export default function BlogEditorForm({
     };
     document.addEventListener("click", guard, true);
     return () => document.removeEventListener("click", guard, true);
-  }, [dirty]);
+  }, [dirty, outlineDirty]);
 
   // Keyboard shortcuts: Ctrl/Cmd+S saves, Ctrl/Cmd+Shift+P toggles Preview.
   // ActionForm (components/admin/ui/ActionForm.tsx) owns the <form> element
@@ -357,6 +366,35 @@ export default function BlogEditorForm({
   function discardDraft() {
     clearDraft(storageKey);
     setDraftDismissed(true);
+  }
+
+  /** Writing in steps saved the new-post form as a draft: what is on the page now is stored. */
+  function forgetLocalDraft() {
+    setSavedKey(snapshotKey);
+    clearDraft(storageKey);
+  }
+
+  const placeInBody = (placement: Placement) => setContent((body) => placeSection(body, placement));
+
+  /**
+   * The server put a section into the saved post. The editor gets the same
+   * section and the post's new version, so the next Save does not conflict;
+   * unsaved edits elsewhere in the form stay unsaved edits.
+   */
+  function handleSectionSaved({ placement, before, after }: SavedPost): PostUpdate {
+    const { content: savedContent } = JSON.parse(savedKey) as { content: string };
+    const printOf = (body: string) => sectionPrint(sectionIn(body, placement.sectionId, placement.sections));
+    const edited = printOf(content) !== printOf(savedContent);
+    // Kept in step with the saved post, key order included, because dirty compares the two strings.
+    setSavedKey((key) => {
+      const saved = JSON.parse(key) as { content: string };
+      return JSON.stringify({ ...saved, content: placeSection(saved.content, placement) });
+    });
+    if (!edited) placeInBody(placement);
+    if (before !== updatedAt) return "elsewhere";
+    setUpdatedAt(after);
+    setSavedAt(new Date(after));
+    return edited ? "edited" : "applied";
   }
 
   function handleTitleChange(value: string) {
@@ -548,6 +586,7 @@ export default function BlogEditorForm({
               <div className="mt-2 flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
                 <span>{siteUrl}/updates/</span>
                 <input
+                  id="post-slug"
                   name="slug"
                   value={slug}
                   onChange={(event) => {
@@ -569,8 +608,13 @@ export default function BlogEditorForm({
                 hasFeaturedImage={Boolean(coverMediaId)}
                 imagesAvailable={canGenerateImages}
                 modelChoices={modelChoices}
+                steps={
+                  !post?.id || post.status === "DRAFT"
+                    ? { postId: post?.id ?? null, writing, onDraftSaved: forgetLocalDraft, onDirtyChange: setOutlineDirty, onPost: handleSectionSaved, onPlace: placeInBody }
+                    : undefined
+                }
                 // Open for a new, empty post; a slim collapsed bar once there is a body.
-                defaultOpen={!initial.content.trim()}
+                defaultOpen={!initial.content.trim() || writing !== null}
               />
             ) : null}
 

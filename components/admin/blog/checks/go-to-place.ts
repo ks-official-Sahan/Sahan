@@ -6,6 +6,9 @@ const FIELD_ID: Record<Exclude<CheckPlace["field"], "content">, string> = {
   coverAlt: "featured-image-alt",
   seoTitle: "seoTitle",
   seoDescription: "seoDescription",
+  slug: "post-slug",
+  category: "post-category",
+  tags: "post-tags",
 };
 
 function goToInput(input: HTMLInputElement | HTMLTextAreaElement, needles: (string | undefined)[]) {

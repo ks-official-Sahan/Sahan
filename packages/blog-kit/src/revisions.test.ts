@@ -33,6 +33,11 @@ test("parseSnapshot fills fields an older snapshot did not store", () => {
   assert.equal(parsed.canonicalUrl, null);
 });
 
+test("parseSnapshot reads a draft saved before it had a topic or a body", () => {
+  const draft = { ...base, topic: "", content: "" };
+  assert.deepEqual(parseSnapshot(snapshotOf(draft)), draft);
+});
+
 test("parseSnapshot rejects an unusable row instead of restoring a guess", () => {
   assert.equal(parseSnapshot(null), null);
   assert.equal(parseSnapshot({ ...base, title: "" }), null);

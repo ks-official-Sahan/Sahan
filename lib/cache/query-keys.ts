@@ -49,6 +49,7 @@ export const queryKeys = {
     },
     /** What the Post source picker offers. */
     postSources: ["admin", "blog", "sources"] as const,
+    postSourcesWithPrivate: ["admin", "blog", "sources", "private"] as const,
     chatbotSessions: {
       all: ["admin", "chatbot", "sessions"] as const,
       list: (params: ChatbotSessionListParams) => ["admin", "chatbot", "sessions", params] as const,

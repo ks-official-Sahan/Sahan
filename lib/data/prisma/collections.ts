@@ -73,6 +73,7 @@ export function projectRepo(client: DbClient): ProjectRepo {
   return {
     find: (id) => client.project.findUnique({ where: { id } }),
     findBySlug: (slug) => client.project.findUnique({ where: { slug } }),
+    findMany: (ids) => client.project.findMany({ where: { id: { in: ids } } }),
     listPublished: () => client.project.findMany({ where: { published: true }, orderBy: { sortOrder: "asc" } }),
     listForAdmin: () =>
       client.project.findMany({

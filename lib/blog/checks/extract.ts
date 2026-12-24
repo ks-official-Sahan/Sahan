@@ -15,6 +15,14 @@ export interface PostFields {
   seoDescription: string;
 }
 
+/** A post as saved, with the public fields that only the private source check reads. */
+export interface SavedPostFields extends PostFields {
+  id: string;
+  slug: string;
+  category: string;
+  tags: string[];
+}
+
 const BLOCK_END = /<(?:\/(?:p|div|li|h[1-6]|blockquote|pre|tr|td|th|figcaption|summary)|br\s*\/?)>/gi;
 
 /** Plain text with a line per block, so a key wrapped over lines stays readable to the rules. */
