@@ -2,6 +2,7 @@ import { Prisma, type BlogTopic } from "@prisma/client";
 import { z } from "zod";
 
 import { WRITING_LENGTHS, WRITING_TONES } from "@sahan-sac/blog-kit/outline";
+import { POST_SOURCE_KINDS } from "@sahan-sac/blog-kit/sources";
 
 import { TOPIC_STATES, type BlogTopicRepo, type BlogTopicRow, type TopicInput } from "../blog-topics";
 import type { DbClient } from "./client";
@@ -10,7 +11,7 @@ import { table } from "./raw";
 const WITH_PROGRESS = { writingSession: { select: { id: true, sections: { select: { state: true } } } } } satisfies Prisma.BlogTopicInclude;
 const ORDER = [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }] satisfies Prisma.BlogTopicOrderByWithRelationInput[];
 
-const sourcesSchema = z.array(z.object({ kind: z.string(), id: z.string() })).catch([]);
+const sourcesSchema = z.array(z.object({ kind: z.enum(POST_SOURCE_KINDS), id: z.string() })).catch([]);
 const toneSchema = z.enum(WRITING_TONES).catch("Professional");
 const lengthSchema = z.enum(WRITING_LENGTHS).catch("Medium");
 const stateSchema = z.enum(TOPIC_STATES).catch("failed");

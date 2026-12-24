@@ -1,4 +1,4 @@
-import { isPublicSourceKind, type PublicSourceKind } from "@sahan-sac/blog-kit/sources";
+import { isPublicSourceKind, type PostSourceRef, type PublicSourceKind } from "@sahan-sac/blog-kit/sources";
 
 import type { BlogTopicRepo, BlogTopicRow, TopicState } from "@/lib/data/blog-topics";
 import { UniqueViolation } from "@/lib/data/errors";
