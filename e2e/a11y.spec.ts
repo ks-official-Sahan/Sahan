@@ -34,6 +34,7 @@ const ADMIN_ROUTES = [
   "/admin/ai/providers/voyage",
   "/admin/ai/activity?period=90&view=model",
   "/admin/ai/blog",
+  "/admin/ai/topics",
   "/admin/ai/providers",
   "/admin/ai/chains",
   "/admin/ai/history",

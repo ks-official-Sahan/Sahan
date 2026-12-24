@@ -34,13 +34,14 @@ test("a user with every permission sees every link, in declared order", () => {
   );
 });
 
-test("EDITOR defaults see the content links and the account page only", () => {
+test("EDITOR defaults see the content links, the Topic queue and the account page only", () => {
   assert.deepEqual(linksFor(DEFAULT_GRANTS.EDITOR), [
     "/admin",
     "/admin/content",
     "/admin/works",
     "/admin/blog",
     "/admin/media",
+    "/admin/ai/topics",
     "/admin/account",
   ]);
 });
@@ -85,12 +86,12 @@ test("AI group: after Audience; a manager sees only Chatbot in it; an editor see
   assert.equal(ids[ids.indexOf("audience") + 1], "ai");
   const manager = navFor(DEFAULT_GRANTS.MANAGER).find((section) => section.id === "ai");
   assert.deepEqual(manager?.items.map((item) => item.href), ["/admin/chatbot"]);
-  assert.equal(navFor(DEFAULT_GRANTS.EDITOR).some((section) => section.id === "ai"), false);
+  assert.deepEqual(navFor(DEFAULT_GRANTS.EDITOR).find((section) => section.id === "ai")?.items.map((item) => item.href), ["/admin/ai/topics"]);
 });
 
 test("AI group: Providers, Chains, Activity and History follow Overview, need viewAi, and a manager does not see it", () => {
   const ai = navFor(PERMISSIONS).find((section) => section.id === "ai");
-  assert.deepEqual(ai?.items.map((item) => item.href), ["/admin/ai", "/admin/ai/providers", "/admin/ai/chains", "/admin/ai/activity", "/admin/ai/history", "/admin/ai/blog", "/admin/chatbot"]);
+  assert.deepEqual(ai?.items.map((item) => item.href), ["/admin/ai", "/admin/ai/providers", "/admin/ai/chains", "/admin/ai/activity", "/admin/ai/history", "/admin/ai/blog", "/admin/ai/topics", "/admin/chatbot"]);
   assert.equal(navFor(DEFAULT_GRANTS.MANAGER).find((section) => section.id === "ai")?.items.some((item) => item.href === AI_ACTIVITY), false);
 });
 
@@ -100,6 +101,13 @@ test("Blog writer shows to the AI managers and to settings holders, not to anyon
   assert.equal(blogWriter(["manageSettings"]), true);
   assert.equal(blogWriter(["viewAi"]), false);
   assert.equal(blogWriter(DEFAULT_GRANTS.MANAGER), false);
+});
+
+test("Topics needs the AI helper and blog editing permissions, both", () => {
+  const topics = (granted: readonly Permission[]) => linksFor(granted).includes("/admin/ai/topics");
+  assert.equal(topics(["generateAI", "editBlog"]), true);
+  assert.equal(topics(["generateAI"]), false);
+  assert.equal(topics(["editBlog"]), false);
 });
 
 test("each palette command asks for the same permission its page enforces", () => {

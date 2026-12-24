@@ -10,7 +10,7 @@ const params = (entries: Record<string, string>) => new URLSearchParams(entries)
 
 test("every list key starts with its `all` key, so one invalidation reaches every page", () => {
   const posts = queryKeys.admin.blogPosts;
-  const list = posts.list({ page: 3, q: "next", status: "DRAFT" });
+  const list = posts.list({ page: 3, q: "next", status: "DRAFT", from: "all" });
   assert.deepEqual(list.slice(0, posts.all.length), [...posts.all]);
 
   const sessions = queryKeys.admin.chatbotSessions;
@@ -29,19 +29,20 @@ test("queries retry server and network failures, never 4xx; mutations never retr
 });
 
 test("admin post list params fall back to defaults instead of failing", () => {
-  assert.deepEqual(parseAdminPostListParams(params({})), { page: 1, q: "", status: "all" });
+  assert.deepEqual(parseAdminPostListParams(params({})), { page: 1, q: "", status: "all", from: "all" });
   assert.deepEqual(parseAdminPostListParams(params({ page: "-4", status: "BOGUS", q: "  hi  " })), {
     page: 1,
     q: "hi",
     status: "all",
+    from: "all",
   });
   assert.equal(parseAdminPostListParams(params({ page: "2.5" })).page, 1);
   assert.equal(parseAdminPostListParams(params({ q: "x".repeat(101) })).q, "");
 });
 
 test("the list URL leaves defaults out and round-trips through the parser", () => {
-  assert.equal(adminPostListSearch({ page: 1, q: "", status: "all" }), "");
-  const value = { page: 4, q: "rsc cache", status: "PUBLISHED" as const };
+  assert.equal(adminPostListSearch({ page: 1, q: "", status: "all", from: "all" }), "");
+  const value = { page: 4, q: "rsc cache", status: "PUBLISHED" as const, from: "queue" as const };
   assert.deepEqual(parseAdminPostListParams(new URLSearchParams(adminPostListSearch(value))), value);
 });
 
