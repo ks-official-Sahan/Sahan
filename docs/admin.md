@@ -409,7 +409,7 @@ The sidebar group **AI** holds:
 | History | `/admin/ai/history` | The latest 100 saved versions, who saved them, compare, and restore. |
 | Topics | `/admin/ai/topics` | The Topic queue. See "Writing posts with AI" below. |
 | Blog writer | `/admin/ai/blog` | Blog AI on or off, the Topic queue's daily schedule, and the guidance. |
-| Chatbot | `/admin/chatbot` | Overview, Conversations, Training, Settings (the chatbot switch, tone, personality, reply length, greeting, suggested questions, the pages that show it, daily limit and guidance), and Playground (try unsaved settings, saved test questions, the attack set). |
+| Chatbot | `/admin/chatbot` | Overview, Conversations, Training, Knowledge (what the chatbot may use), Improvements (Draft answers), Settings (the chatbot switch, tone, personality, reply length, greeting, suggested questions, the pages that show it, daily limit and guidance), and Playground (try unsaved settings, saved test questions, the attack set). See "The chatbot and its Knowledge" below. |
 
 Permissions for each action:
 
@@ -425,6 +425,12 @@ Permissions for each action:
 | Topic queue's daily schedule | `publishBlog`: managers and up | No |
 | Live test | `manageAi`: developers, super admins | No; a paid provider asks first |
 | Chatbot on or off | `manageChatbotTraining`, and `manageSettings` or `manageChatbot` | No |
+| Read conversations | `viewChatHistory` | No |
+| Delete a conversation, use the Playground | `manageChatbot` | No |
+| Training entries, Knowledge, Draft answers | `manageChatbotTraining` | No |
+| Draft answer from a lead | `manageChatbotTraining` and `viewLeads` | No |
+| Weekly drafts and AI-written lead drafts on or off | `manageChatbotTraining`, and `manageSettings` or `manageChatbot` | No |
+| Record the privacy wording, start or stop conversation deletion | Developers with `manageChatbot` | No; typed confirmation |
 
 The rule for credentials differs by role, see below. Each action checks its
 permission before anything else. A Server Action without the permission answers
@@ -631,6 +637,74 @@ open. The daily schedule is described under
 sources only. A draft from the queue is marked in the post list and is never
 published without a person.
 
+## The chatbot and its Knowledge
+
+**Knowledge** (`/admin/chatbot/knowledge`) is everything the chatbot may use to
+answer: page texts, Works, experience, skills, services, repositories, packages,
+published posts, approved feedback and active Training entries. Only what is
+public can be in it. Leads, conversations, drafts, private repositories and source
+code have no way in.
+
+- Most kinds are included on their own; some wait until a person adds them. Use the
+  "Used for training" tag on an item's own list, or the Knowledge page. Removing an
+  item there does not change or delete the original.
+- Saving, publishing, hiding or deleting an original updates its Knowledge in the
+  same moment. Scheduled posts, settings and a restored backup reach it with the
+  daily check, or with **Refresh now**. On a new installation the Knowledge is empty
+  until the first check.
+- A part that looks like it holds a password, key or token is blocked and is never
+  sent. The page shows the reason.
+
+**Training entries** are questions with the answer you want. An entry that holds
+private details, such as an email address or phone number, is refused with "Not
+saved. Remove the private detail first." The site's own contact details are
+allowed. The audit log keeps no text of an entry.
+
+**How an answer is made.** The question is searched in the Knowledge. The AI gets
+the core facts and the parts that match, never the whole Knowledge. The reply
+appears sentence by sentence, and each sentence is checked before it is shown. A
+reply that names a secret, copies the instructions or links to an unknown host is
+replaced by a refusal. The public pages it used are listed under it. If a Provider
+stops halfway, the visitor sees that the reply was cut short, and the contact options.
+
+**Search with Voyage** is optional. It finds parts by meaning instead of by words.
+It starts blocked: add the Voyage name to `/privacy` first, then a developer allows
+it under AI > Providers > Voyage. Text search always runs too, and answers alone
+when Voyage is off, slow or at its strict limit.
+
+- Voyage receives public Knowledge and the visitor's question. Text that looks like
+  a secret or a personal detail is removed first. This works by pattern: a name
+  without an introduction such as "my name is" can be missed.
+- Preparing all parts can take several days under a low limit. A text that Voyage
+  refuses is skipped. After 10 refusals with nothing saved, the run stops.
+
+**Conversations** show each reply's rating, sources, model and search. Filters find
+unanswered and badly rated replies. A browser can continue only the conversations
+it started: the signed cookie `sahan_chat_conv` names the newest five. Opening the
+site again starts a new conversation. Without `INTERNAL_SIGNING_SECRET`, or with
+cookies blocked, the chatbot answers each message without the earlier ones, and
+only the first message is stored.
+
+**Limits for visitors.** Each visitor or network address may send 100 messages a
+day. Callers with no known address and no cookie share 200 a day. The site-wide
+daily limit applies as well.
+
+**Draft answers** (`/admin/chatbot/improvements`) wait for a person. Nothing in them
+reaches the chatbot before someone approves them; approving makes a Training entry.
+
+- Start one yourself, or from a lead. A lead's text is never copied into it.
+- The weekly job groups unanswered and badly rated questions, removes personal
+  details, and drafts answers for at most six groups. It reads the newest 2,000
+  replies that were not reviewed. A dismissed group returns only when many more
+  people ask the same.
+- The AI can write a draft from a contact-form lead when a person asks for it. Only
+  Providers known not to train on prompts get the redacted text.
+- Both AI uses start off, and stay off until a developer records that the privacy
+  wording is live. A restore keeps that record and both switches as they are.
+
+**When the chatbot is quiet.** `/admin/chatbot` says whether it is switched off or
+whether no AI Provider can answer for it. These need different fixes.
+
 ## Rotate the AI credentials key
 
 `AI_CREDENTIALS_KEY` seals the provider keys saved on Providers. Unlike
@@ -782,7 +856,7 @@ session-cleanup, audit-prune, sign-in-links, backup, link-health, token-expiry a
 is triggered by an Upstash QStash schedule, by `GET` or `POST`, with
 `Authorization: Bearer <CRON_SECRET>` forwarded. Schedules sync themselves: with
 `QSTASH_TOKEN` set on Vercel (Production), every production build ends by
-running `scripts/qstash-schedules.mjs`, which upserts the nine schedules under
+running `scripts/qstash-schedules.mjs`, which upserts the ten schedules under
 fixed ids (`sahan-*`) and deletes any other schedule aimed at this site's
 `/api/cron/*` (a hand-made one, or a job dropped from the list). A rotated
 `CRON_SECRET` reaches QStash on the next deploy. A sync failure only warns;
@@ -933,7 +1007,7 @@ depends on Next.js.
 | `@sahan-sac/ai-core` | AI provider adapters and their registry, the fallback chain, model resolution, image generation, prompt guards, the AI env schema and feature switches | `lib/ai/availability.ts` (the switches bound to `getEnv()`) |
 | `@sahan-sac/email-kit` | Email providers with fallback, guards, env schema, health, Brevo diagnostics, the layout and redacted CC copies | `lib/email/index.ts` (env and audit wiring), templates, `lib/email/account-mail.ts` |
 | `@sahan-sac/blog-kit` | Post, SEO, draft and cover generation, `generateBlogImage` with its `ImageSink` port, Markdown, charts, slugs, revisions | Post schema, queries, rendering (`sanitizeRich`), seed, `lib/ai/image-sink.ts` |
-| `@sahan-sac/chat-kit` | `runChat`, chat prompts and output filter, knowledge builder, `ChatStore` contract, visitor cookie | `/api/chat` (origin, rate limits, cookie, storage), `lib/chatbot/{knowledge,session,site}.ts`, the widget |
+| `@sahan-sac/chat-kit` | `runChat`, `streamChat`, chat prompts and output filter, Knowledge parts and their search, the attack set, `ChatStore` contract, visitor cookie | `/api/chat` (origin, rate limits, cookies, storage), `lib/chatbot/` (Knowledge table, Voyage search, Draft answers, settings), the widget |
 | `@sahan-sac/media-kit` | Storage accounts (Cloudinary, S3, R2) and failover, upload validation, URL and SigV4 signing, delivery transforms, browser upload client | `lib/media/service.ts` (DB rows and audit), `lib/media/storage.ts` (accounts, full marks, usage), `lib/media/files.ts` |
 
 `ai-core`, `blog-kit` and `chat-kit` release together under one version;
@@ -978,8 +1052,10 @@ is not rendered, `/api/chat` answers 503, and `/admin/chatbot` says why.
 as typed, before they are saved. It uses the live prompt, search and filter, and
 works with the chatbot off. Nothing is stored as a conversation or counts towards
 the visitors' daily limit; every question is a paid AI request that counts towards
-Provider limits and shows in Activity as `chat-playground`. Saved test questions
-keep their last answer. Run the attack set there before a release.
+Provider limits and shows in Activity as `chat-playground`. At most 30 test questions
+can be saved; each keeps its last answer. The cost shown is an estimate. Run the whole
+attack set there before a release and after a change of model or guidance: every
+question must pass. It sends one paid request for each question and asks first.
 
 **Daily limit.** The AI gives visitors at most 500 replies a day (UTC) across the
 whole site. Change it on **Chatbot settings**; **AI → Overview** shows today's

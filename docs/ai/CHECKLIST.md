@@ -1,6 +1,6 @@
 # AI diff verification checklist: run before approving any AI-written change.
 
-Last updated: 2026-12-20
+Last updated: 2026-12-24
 
 Sources: `package.json` scripts, `.github/workflows/*.yml`, `scripts/e2e-local.mjs`, `scripts/e2e-route-coverage.mjs`, `AGENTS.md`.
 
@@ -64,6 +64,7 @@ Check each in the diff with file and line. Any miss blocks approval.
 7. **Origin/CSRF.** Do not add route-local origin checks to public unsafe `/api/*` routes: `proxy.ts` covers them. Exempt: `/api/cron/*` (`CRON_SECRET`) and `/api/webhooks/*` (provider signature, verified before reading payload).
 8. **Startup env.** `assertProductionEnv()` gates production (`AUTH_SECRET`, `EMAIL_PROVIDER=capture`). Do not relax it.
 9. **Touch targets.** 24px minimum (section 3).
+10. **Full attack pass.** A change to the chat prompt, the reply filter, the Knowledge or the chat models needs the whole attack set (Chatbot > Playground), with every question passed. It sends paid requests, so the owner approves the run.
 
 ## 6. CI jobs on a PR (names from workflows)
 

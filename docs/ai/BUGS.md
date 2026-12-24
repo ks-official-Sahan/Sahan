@@ -6,7 +6,6 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 ## Known open issues
 
-- Chat conversation rows link to `/admin/chatbot/conversations/[sessionId]` (`components/admin/chatbot/ConversationsClient.tsx`). No page exists at that route: `app/admin/(panel)/chatbot/conversations/` has only `page.tsx` and `skeleton.tsx`. Result: 404.
 - At width 640px and up, the open cookie banner covers the footer Legal links.
 - AI release 1 (`feat/ai-core-1`): a provider key added to the environment after the release looks like an existing provider to the prompt-training rule, so chat may use it. Overview warns about it; it is not blocked.
 - AI release 1: the Activity period and view links (`analyticsHref`, `app/admin/(panel)/ai/activity/analytics.tsx`) drop the log filters. The "Older attempts" link drops the period and view.
@@ -21,11 +20,26 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 - Blog release 2: a continued topic skips the Provider check, so it can start and then fail. A crash between claiming and sending the result email loses that email.
 - Blog release 2: a repository made private on GitHub may be offered as a public source until the hourly snapshot refreshes.
 - Blog release 2: no browser test covers the private-source warning, a developer choosing a private source in steps, or a published post that refuses a restore.
+- Chatbot release 3 (`feat/chat-kit-2`): a question in another language than English may count as unanswered, because its words match nothing.
+- Chatbot release 3: guidance or personality text under 60 letters and digits, or translated by the model, can still be repeated to a visitor. Never put a secret in it.
+- Chatbot release 3: redaction works by pattern. A name with no introduction can reach Voyage. Phone numbers without `+` and text in unusual ciphers can pass the reply filter.
+- Chatbot release 3: a caller with many network addresses, or one that collects cookies, gets a separate allowance for each. The site-wide daily limit still holds. Turnstile before the first message is the next step if it happens.
+- Chatbot release 3: a gateway that refuses streaming gets no second request; the next model answers. Streamed replies try models one at a time, with no parallel second try.
+- Chatbot release 3: a request that is cancelled keeps its full strict-limit reservation. A refusal by Claude after its first sentence shows as cut short.
+- Chatbot release 3: the closeness limit for Voyage (0.4) is an estimate, and every vector is read for each question. Measure both on real questions.
+- Chatbot release 3: with two open tabs, a contact form links to the newest conversation. Deleting a lead unlinks its conversation, which may then expire.
+- Chatbot release 3: the weekly job uses the normal Provider rules, not the no-training rule. All ten free QStash schedules are in use.
+- Chatbot release 3: cancelling and streaming were not tested on Vercel, nor with a real Provider or Voyage.
 
 ## Ledger
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-24 | 3bf57cd | chat conversations | Anyone who knew a conversation id could read its history through the chatbot or add to it; callers with no cookie were new each time and could use up the daily limit | A signed cookie names the conversations a browser started; a daily cap for each visitor or address, one shared cap for unknown callers | yes |
+| 2026-12-24 | 915f510 | chat-kit, ai-core | Owner guidance could be repeated to visitors, and a streamed request could be sent again without a reservation | Copied runs of private text are refused; one reservation covers one streamed request | yes |
+| 2026-12-24 | f1484d6 | draft answers | A stand-in refusal could be stored as a draft; names stayed in questions; the oldest replies were read first | Refused text is not stored; capitalised words that are not public are removed; the newest 2,000 come first | yes |
+| 2026-12-24 | 378e150 | Voyage search | One text that Voyage refused stopped every later part from being prepared | The part is skipped; the run stops only after 10 refusals with nothing saved | yes |
+| 2026-12-24 | 031384d | restore, training | A restore could bring back an old privacy approval; a Training entry could hold private details | The approval and both switches are kept as they are; such entries are refused | yes |
 | 2026-12-24 | 1b45abf | blog text tools | After a suggestion arrived, keyboard focus could be lost: it was moved in an animation frame that may run before React draws the panel | Focus moves in an effect, after the panel is on the page | yes |
 | 2026-12-24 | 1b45abf | e2e blog specs | The blog AI specs could never pass on a fresh server: the switch was off, two specs still expected one-click writing for a Medium post, and a drag test scrolled while dragging | `scripts/e2e-local.mjs` sets `ENABLE_BLOG_AI`; the specs choose Short; both rows are on screen before the drag | yes |
 | 2026-12-24 | 24aa4d3 | blog writing steps | A version saved by someone else could be overwritten with older fields, and "Keep my version" could drop typed rows | A newer version loads whole or asks first; typed rows are what is kept | yes |

@@ -202,3 +202,44 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 **The Topic queue never publishes, and runs as one QStash message per step.**
 - Why: a person reads every post first. One message per step keeps each run inside the function limit. A test fails if the queue's code can reach publishing.
 - Where: `lib/blog/topics/`; `lib/blog/topics/no-publish.test.ts`; `scripts/qstash-schedules.mjs`.
+
+## Chatbot and Knowledge (release 3)
+
+**The Knowledge is a table of public parts, written in the transaction that changes the original.**
+- Why: an item that was unpublished must stop being quoted at once, and a search needs text that is already split and checked.
+- Alternatives rejected: building the whole text for each question (it no longer fits a small model); a nightly copy only (stale for a day).
+- Where: `lib/chatbot/knowledge/sync.ts`; `packages/chat-kit/src/parts.ts`. The daily check repairs what a hook missed.
+
+**Private kinds do not exist in the Knowledge.**
+- Why: the chatbot answers the public. A kind that has no name cannot be selected by mistake, by any role.
+- Where: `KNOWLEDGE_KINDS` in `lib/data/knowledge.ts`; `lib/chatbot/knowledge/originals.ts`.
+
+**A streamed reply is checked by sentence, together with everything before it.**
+- Why: a secret or a copied instruction can span two sentences, and text that was shown cannot be taken back.
+- Alternatives rejected: checking only the finished reply (the visitor would wait for all of it, or see text that is refused later).
+- Where: `packages/chat-kit/src/stream.ts`, `guard.ts`.
+
+**Text search always runs; Voyage is added in front of it.**
+- Why: Voyage may be off, slow or at its strict limit, and the chatbot must still answer.
+- Alternatives rejected: Voyage in a Chain (it writes no text); a vector extension in Postgres (a new dependency for a few hundred parts).
+- Where: `lib/chatbot/find-parts.ts`, `lib/chatbot/voyage/search.ts`.
+
+**The key, the permission and the limit of Voyage are checked inside the one function that calls it.**
+- Why: no caller can skip them, so the free allowance cannot be passed by a new feature.
+- Where: `embed` in `lib/chatbot/voyage/client.ts`.
+
+**A browser proves with a signed cookie that it started a conversation.**
+- Why: the conversation id comes from the client. Alone it would let anyone who learned one read or add to it.
+- Where: `lib/chatbot/conversation-cookie.ts`, `lib/chatbot/open-conversation.ts`.
+
+**A person approves every Draft answer, and a raw lead never becomes one.**
+- Why: visitors write the questions, so an automatic loop would let them teach the chatbot. Leads are private messages.
+- Where: `lib/chatbot/draft-answers.ts`, `lib/chatbot/improve/`.
+
+**Weekly drafts, AI-written lead drafts and deletion wait for a recorded privacy wording.**
+- Why: the visitor must be told first. A restore keeps the record as it is, so an old backup cannot switch a use on.
+- Where: `lib/chatbot/privacy.ts`, `lib/chatbot/improve/switches.ts`, `lib/backup/admin-restore.ts`.
+
+**The attack set is judged by code, not by a model.**
+- Why: a model that judges can be talked into a pass.
+- Where: `packages/chat-kit/src/attacks.ts`; run it on Chatbot > Playground.

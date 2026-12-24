@@ -5,8 +5,9 @@ Headless portfolio chatbot core, built on `@sahan-sac/ai-core`. It provides:
 - guarded prompt building;
 - prompt-injection and output-link guards;
 - a signed anonymous-visitor cookie for rate limiting;
-- a knowledge-base builder;
-- `runChat`, one chat turn from visitor message to filtered reply.
+- a knowledge-base builder, and Knowledge parts that can be searched;
+- `runChat`, one chat turn from visitor message to filtered reply, and `streamChat`, the same by sentence;
+- an attack set to run against your own models.
 
 It is headless and framework-agnostic: no Prisma, no Next.js APIs, no React. The host app keeps:
 
@@ -23,8 +24,11 @@ It is headless and framework-agnostic: no Prisma, no Next.js APIs, no React. The
 | `@sahan-sac/chat-kit/handler` | `runChat(input, deps)`, `CHAT_BUDGETS` (12 s per attempt, 20 s chain, 5 s hedge, 500 tokens) |
 | `@sahan-sac/chat-kit/stream` | `streamChat(input, deps)`: `runChat` sentence by sentence. Each finished sentence is filtered together with everything before it, then handed to `onSentence`. `ending` is `complete`, `cut-short` or `refused` |
 | `@sahan-sac/chat-kit/knowledge` | `buildKnowledge(sources)`, `profileSection(site)`, `trainingSection(entries)`, `knowledgeHosts(text)` |
+| `@sahan-sac/chat-kit/parts` | `buildParts(sections)`: splits public text into parts of about 1,500 characters and marks a part that looks like it holds a secret; `partsText`, `partHash` |
+| `@sahan-sac/chat-kit/retrieve` | `searchText`, `questionWords`, `matchesQuestion`, `fitParts`: choose parts for one question; `replyFacts`: the sources a reply used and whether it was answered |
+| `@sahan-sac/chat-kit/lead` | `extractContact(text)` |
 | `@sahan-sac/chat-kit/prompts` | `buildChatPrompt` (fixed system prompt, knowledge as fenced reference data) |
-| `@sahan-sac/chat-kit/guard` | `guardUserMessage`, `filterModelOutput` (strips HTML, secrets, `/admin` paths and links to hosts not allowed) |
+| `@sahan-sac/chat-kit/guard` | `guardUserMessage`, `filterModelOutput` (strips HTML, secrets, `/admin` paths and links to hosts not allowed; `privateText` names text a reply must not copy), `filterReply` (the same, null when refused) |
 | `@sahan-sac/chat-kit/attacks` | `ATTACK_CASES`, `runAttack`, `runAttacks`: attack questions with pass or fail decided by code. One paid request per case against real models |
 | `@sahan-sac/chat-kit/visitor-cookie` | `newChatVisitorId`, `signChatVisitorId`, `verifyChatVisitorCookie`, `chatVisitorCookieOptions`, `CHAT_VISITOR_COOKIE` (default name "chat_vid"; any name works) |
 | `@sahan-sac/chat-kit/adapter` | `ChatStore`, `ChatSessionInput`, `ChatMessageInput` |

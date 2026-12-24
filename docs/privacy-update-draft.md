@@ -24,8 +24,9 @@ conversation deletion, weekly drafting and AI-written lead drafts stay off.
 > conversation id kept in the open page and in a cookie that ends with your
 > browser session, so the conversation can continue. If you leave your contact details in the chat, they are saved as an
 > enquiry together with the conversation. Two necessary cookies support the chat:
-> one with a random visitor id, and one that links a contact form sent from the
-> chat to its conversation. See the cookie policy.
+> one with a random visitor id, and one that lets only your browser continue its
+> conversations and links a contact form sent from the chat to one. See the cookie
+> policy.
 
 ## What is collected and why: add two items
 
@@ -86,6 +87,7 @@ this wording with that release. Both stay under the necessary cookies.
 > assistant. It makes sure only you can rate the replies in your conversation, and
 > limits use fairly when your network address cannot be read. 180 days.
 
-> **sahan_chat_conv**: a signed copy of your random conversation id, set when you
-> use the chat assistant, so that a contact form you send from the chat is linked
-> to that conversation. It ends with your browser session.
+> **sahan_chat_conv**: signed copies of the random ids of up to five of your newest
+> conversations, set when you use the chat assistant. It makes sure only your browser
+> can continue them, and links a contact form you send from the chat to its
+> conversation. It ends with your browser session.

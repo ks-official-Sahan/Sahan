@@ -11,7 +11,7 @@ git log --no-merges -n 60 --format='%h|%ad|%s' --date=short
 
 Summary = PR branch name (text after the last `/`), not a reviewed description. Read the PR for detail.
 
-Not on master yet: AI release 2 (issue #149, portfolio 2.2.0) on `feat/blog-kit-2`. Its commits are listed here only after the owner merges it.
+Not on master yet: AI release 2 (issue #149, portfolio 2.2.0) on `feat/blog-kit-2`, and AI release 3 (issue #150, portfolio 2.3.0) on `feat/chat-kit-2`. Their commits are listed here only after the owner merges them.
 
 ## Merged PRs (first-parent master, last 40 merges)
 
