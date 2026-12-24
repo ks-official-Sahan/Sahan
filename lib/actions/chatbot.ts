@@ -9,6 +9,7 @@ import { audit } from "@/lib/admin/audit";
 import { invalidate } from "@/lib/cache/invalidate";
 import { forTraining } from "@/lib/cache/plan";
 import { syncKnowledge } from "@/lib/chatbot/knowledge/sync";
+import { privateTrainingErrors, trainingFacts, trainingTextChanged } from "@/lib/chatbot/training";
 import { repos, withTx } from "@/lib/data";
 import { log } from "@/lib/log";
 
@@ -20,7 +21,8 @@ import { log } from "@/lib/log";
 const TRAINING_PATH = "/admin/chatbot/training";
 const UNEXPECTED = "Something went wrong. Please try again.";
 
-const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
+/** The name only: a database error can quote the text it was given. */
+const errorName = (error: unknown) => (error instanceof Error ? error.name : "unknown");
 
 const trainingFormSchema = z.object({
   category: z.string().trim().min(1, "Category is required.").max(100),
@@ -40,6 +42,8 @@ export async function createTrainingEntry(_previous: ActionState, formData: Form
 
   const parsed = trainingFormSchema.safeParse(formValues(formData));
   if (!parsed.success) return fail("Check the form.", fieldErrorsFrom(parsed.error.issues));
+  const found = privateTrainingErrors(parsed.data);
+  if (found) return fail("Not saved. Remove the private detail first.", found);
 
   try {
     await withTx(async (tx) => {
@@ -59,7 +63,7 @@ export async function createTrainingEntry(_previous: ActionState, formData: Form
           actor: auth.user,
           entityType: "ChatTrainingEntry",
           entityId: entry.id,
-          after: entry,
+          after: trainingFacts(entry),
         },
         tx
       );
@@ -69,7 +73,7 @@ export async function createTrainingEntry(_previous: ActionState, formData: Form
     revalidatePath(TRAINING_PATH);
     return done("Training entry created.");
   } catch (error) {
-    log.error("create training entry failed", { error: errorMessage(error) });
+    log.error("create training entry failed", { error: errorName(error) });
     return fail(UNEXPECTED);
   }
 }
@@ -84,6 +88,8 @@ export async function updateTrainingEntry(_previous: ActionState, formData: Form
 
   const parsed = trainingFormSchema.safeParse(formValues(formData));
   if (!parsed.success) return fail("Check the form.", fieldErrorsFrom(parsed.error.issues));
+  const found = privateTrainingErrors(parsed.data);
+  if (found) return fail("Not saved. Remove the private detail first.", found);
 
   try {
     const before = await repos.chatTraining.find(id);
@@ -105,8 +111,9 @@ export async function updateTrainingEntry(_previous: ActionState, formData: Form
           actor: auth.user,
           entityType: "ChatTrainingEntry",
           entityId: id,
-          before,
-          after: entry,
+          before: trainingFacts(before),
+          after: trainingFacts(entry),
+          meta: { textChanged: trainingTextChanged(before, entry) },
         },
         tx
       );
@@ -118,7 +125,7 @@ export async function updateTrainingEntry(_previous: ActionState, formData: Form
     revalidatePath(`${TRAINING_PATH}/${id}`);
     return done("Training entry updated.");
   } catch (error) {
-    log.error("update training entry failed", { error: errorMessage(error) });
+    log.error("update training entry failed", { error: errorName(error) });
     return fail(UNEXPECTED);
   }
 }
@@ -145,7 +152,7 @@ export async function deleteTrainingEntry(_previous: ActionState, formData: Form
           actor: auth.user,
           entityType: "ChatTrainingEntry",
           entityId: id,
-          before,
+          before: trainingFacts(before),
         },
         tx
       );
@@ -155,7 +162,7 @@ export async function deleteTrainingEntry(_previous: ActionState, formData: Form
     revalidatePath(TRAINING_PATH);
     return done("Training entry deleted.");
   } catch (error) {
-    log.error("delete training entry failed", { error: errorMessage(error) });
+    log.error("delete training entry failed", { error: errorName(error) });
     return fail(UNEXPECTED);
   }
 }
@@ -182,7 +189,7 @@ export async function deleteChatSessionAction(_previous: ActionState, formData: 
     revalidatePath(CONVERSATIONS_PATH);
     return done("Conversation deleted.");
   } catch (error) {
-    log.error("delete chat session failed", { sessionId, error: errorMessage(error) });
+    log.error("delete chat session failed", { sessionId, error: errorName(error) });
     return fail(UNEXPECTED);
   }
 }

@@ -303,7 +303,7 @@ function Summary({ preview, groups }: { preview: RestorePreview; groups: Restore
       <div className="space-y-2">
         <h3 className="text-sm font-semibold">Kept as they are now</h3>
         <p className="text-sm text-muted-foreground">
-          {[...kept.map((group) => groupLabel(group.key)), "Accounts, roles, MFA, sessions, audit log", "Maintenance and IP allowlist settings"].join(" · ")}
+          {[...kept.map((group) => groupLabel(group.key)), "Accounts, roles, MFA, sessions, audit log", "Maintenance and IP allowlist settings", "Chatbot privacy approval and AI uses"].join(" · ")}
         </p>
       </div>
     </div>

@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { PGlite } from "@electric-sql/pglite";
 
+import { keepSettings } from "./admin-restore";
 import { backupConfigFromEnv, type BackupConfig, parseEncryptionKey } from "./config";
 import { exportBackup } from "./export";
 import { backupIdDate, expiredBackups, isoWeek, newBackupId, parseManifest, parseRestoreMarker, seal, unseal } from "./format";
@@ -88,6 +89,29 @@ test("export then restore round-trips every type exactly, in FK order, and reset
   assert.equal(again.tables.length, 2);
   assert.deepEqual(await snapshotOf(pg, "sahan_test"), await snapshotOf(pg, "sahan_src"));
   await pg.close();
+});
+
+test("a restore never brings back a chatbot privacy approval or AI use, cleared or missing now", async () => {
+  const table = "sahan_test.settings";
+  const APPROVED = `('chatbot.privacy', '{"wordingLiveAt":"2026-01-01"}'), ('chatbot.aiUses', '{"weeklyDrafts":true}')`;
+  const live: [string, string[]][] = [
+    [`('chatbot.privacy', '{"wordingLiveAt":null}'), ('site.title', '"New"')`, [`chatbot.privacy {"wordingLiveAt":null}`, `site.title "Old"`]],
+    [`('site.title', '"New"')`, [`site.title "Old"`]],
+  ];
+  for (const [rows, expected] of live) {
+    const pg = new PGlite();
+    await pg.exec(`CREATE SCHEMA sahan_test; CREATE TABLE ${table} (key text PRIMARY KEY, value json); INSERT INTO ${table} VALUES ${rows};`);
+    await pgliteDb(pg).transaction(async (query) => {
+      const settings = keepSettings(table);
+      await settings.read(query);
+      await query(`DELETE FROM ${table}`);
+      await query(`INSERT INTO ${table} VALUES ${APPROVED}, ('site.title', '"Old"')`);
+      await settings.putBack(query);
+    }, { snapshot: false, timeoutMs: 5000 });
+    const { rows: after } = await pg.query<{ key: string; value: unknown }>(`SELECT key, value FROM ${table} ORDER BY key`);
+    assert.deepEqual(after.map(({ key, value }) => `${key} ${JSON.stringify(value)}`), expected);
+    await pg.close();
+  }
 });
 
 test("restore refuses a tampered, swapped or wrongly keyed object before writing anything", async () => {
