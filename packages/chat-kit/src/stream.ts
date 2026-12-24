@@ -3,7 +3,7 @@ import "server-only";
 import { createAiService, runReport, type AiStreamAttempt } from "@sahan-sac/ai-core/providers";
 
 import { filterModelOutput, filterReply, REFUSED_REPLY } from "./guard";
-import { CHAT_BUDGETS, EMPTY_REPLY, prepareChat, type RunChatDeps, type RunChatInput } from "./handler";
+import { CHAT_BUDGETS, EMPTY_REPLY, answeringModel, prepareChat, type RunChatDeps, type RunChatInput } from "./handler";
 import { finishedUntil } from "./sentences";
 
 // runChat for a visitor who sees each sentence once it is complete and has passed the filter.
@@ -18,7 +18,7 @@ export interface StreamChatDeps extends RunChatDeps {
 
 /** `text` is what to store. `refused`: show it instead of every sentence sent. `cut-short`: it is only what was sent. */
 export type StreamChatResult =
-  | { ok: true; ending: "complete" | "cut-short" | "refused"; text: string; provider: string; latencyMs: number; tokens: number }
+  | { ok: true; ending: "complete" | "cut-short" | "refused"; text: string; provider: string; model?: string; latencyMs: number; tokens: number }
   | { ok: false; errorClass: string };
 
 export async function streamChat(input: RunChatInput, deps: StreamChatDeps): Promise<StreamChatResult> {
@@ -86,8 +86,10 @@ export async function streamChat(input: RunChatInput, deps: StreamChatDeps): Pro
     }
   }
   if (!refused && !sent) return { ok: false, errorClass: result.errorClass ?? "unknown" };
+  const model = answeringModel(result);
   return {
     ok: true,
+    ...(model ? { model } : {}),
     ending: refused ? "refused" : result.ok ? "complete" : "cut-short",
     text: refused ? REFUSED_REPLY : sent,
     provider: result.provider ?? "unknown",

@@ -582,7 +582,7 @@ export function createAiService(deps: AiServiceDeps) {
       let reservation: Extract<AiReservation, { ok: true }> | undefined;
       if (deps.reserve) {
         const answer = await deps
-          .reserve({ provider: provider.name, group: provider.group, model: provider.model, prompt, maxTokens: options.maxTokens, effort })
+          .reserve({ provider: provider.name, group: provider.group, model: provider.model, prompt, maxTokens: options.maxTokens, effort, ...(prompt.image ? { image: true } : {}) })
           .catch(() => ({ ok: false as const }));
         if (answer.ok) reservation = answer;
       }

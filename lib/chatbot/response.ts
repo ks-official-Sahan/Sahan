@@ -1,11 +1,8 @@
 import type { NextResponse } from "next/server";
 import { chatVisitorCookieOptions } from "@sahan-sac/chat-kit/visitor-cookie";
 
+import { CHAT_VISITOR_COOKIE } from "./conversation";
 import { CHAT_CONVERSATION_COOKIE, conversationCookieOptions } from "./conversation-cookie";
-
-// The visitor-id cookie's name from before chat-kit had a neutral default;
-// keeping it means existing visitors keep their id.
-export const CHAT_VISITOR_COOKIE = "sahan_chat_vid";
 
 /** What every /api/chat answer carries, JSON or streamed: no caching, and the signed cookies this request made. */
 export function withChatHeaders<T extends NextResponse>(response: T, cookies: { visitor?: string; conversation?: string }, production: boolean): T {

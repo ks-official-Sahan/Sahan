@@ -2,7 +2,7 @@ import "server-only";
 
 import type { ModelPrompt } from "@sahan-sac/ai-core/guard";
 import type { AiLogger } from "@sahan-sac/ai-core/log";
-import { createAiService, runReport, type AiHealth, type AiProvider, type AiRecorder, type AiReserve } from "@sahan-sac/ai-core/providers";
+import { createAiService, runReport, type AiHealth, type AiProvider, type AiRecorder, type AiReserve, type AiResult } from "@sahan-sac/ai-core/providers";
 
 import { filterModelOutput, guardUserMessage, type ReplyFilter } from "./guard";
 import { knowledgeHosts } from "./knowledge";
@@ -45,7 +45,7 @@ export interface RunChatDeps {
 }
 
 export type RunChatResult =
-  | { ok: true; text: string; provider: string; latencyMs: number; tokens: number }
+  | { ok: true; text: string; provider: string; model?: string; latencyMs: number; tokens: number }
   | { ok: false; errorClass: string };
 
 /** What a turn sends to the model and how its reply is filtered; the same for runChat and streamChat. */
@@ -67,6 +67,12 @@ export function prepareChat(input: RunChatInput): { prompt: ModelPrompt; filter:
       siteEmail: input.site.email,
     },
   };
+}
+
+/** The model behind a reply, a cut-short or stopped one included. */
+export function answeringModel(result: Pick<AiResult, "provider" | "attempts" | "cancelled">): string | undefined {
+  const attempt = [...result.attempts, ...(result.cancelled ?? [])].find((each) => each.provider === result.provider);
+  return attempt?.servedModel ?? attempt?.model;
 }
 
 export async function runChat(input: RunChatInput, deps: RunChatDeps): Promise<RunChatResult> {
@@ -91,9 +97,11 @@ export async function runChat(input: RunChatInput, deps: RunChatDeps): Promise<R
 
   const text = filterModelOutput(result.text || EMPTY_REPLY, filter);
 
+  const model = answeringModel(result);
   return {
     ok: true,
     text,
+    ...(model ? { model } : {}),
     provider: result.provider ?? "unknown",
     latencyMs,
     tokens: Math.ceil((result.text || "").length / 4), // Rough estimate

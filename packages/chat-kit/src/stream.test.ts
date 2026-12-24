@@ -102,11 +102,12 @@ test("before the first sentence the next model takes over, and nothing of the fi
 });
 
 test("a later break keeps the finished sentences only", async () => {
-  const { sent, result } = await run(streaming("a", ["One. ", "Two. ", "Thr"], BROKEN), streaming("b", ["No."]));
+  const { sent, result } = await run({ ...streaming("a", ["One. ", "Two. ", "Thr"], BROKEN), model: "model-a" }, streaming("b", ["No."]));
   assert.deepEqual(sent, ["One.", " Two."]);
   assert.ok(result.ok);
   assert.equal(result.ending, "cut-short");
   assert.equal(result.text, "One. Two.");
+  assert.equal(result.model, "model-a");
 });
 
 test("every model failing before a sentence is a failure", async () => {

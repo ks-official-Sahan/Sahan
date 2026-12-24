@@ -16,12 +16,12 @@ import { streamReply } from "./stream-response";
 const DONE = { provider: "a", latencyMs: 1, tokens: 1 };
 const streamed = (body: BodyInit) => new Response(body, { headers: { "content-type": CHAT_STREAM_TYPE } });
 
-async function turn(sentences: string[], result: StreamChatResult | Error) {
+async function turn(sentences: string[], result: StreamChatResult | Error, replyId?: string) {
   const { body, finished } = streamReply(async ({ onSentence }) => {
     sentences.forEach(onSentence);
     if (result instanceof Error) throw result;
     return result;
-  }, new AbortController().signal, "Get in touch:");
+  }, new AbortController().signal, "Get in touch:", replyId);
   const seen: string[] = [];
   const reply = await readReply(streamed(body), (text) => seen.push(text));
   return { reply, seen, finished: await finished };
@@ -41,6 +41,13 @@ test("a refusal replaces every sentence shown", async () => {
 test("a cut reply keeps its sentences and says so", async () => {
   const { reply } = await turn(["One."], { ok: true, ending: "cut-short", text: "One.", ...DONE });
   assert.deepEqual(reply, { ok: true, reply: "One.", cutShort: true });
+});
+
+test("every stored reply brings the id its rating is sent with", async () => {
+  for (const ending of ["complete", "refused", "cut-short"] as const) {
+    const { reply } = await turn(["One."], { ok: true, ending, text: "One.", ...DONE }, "reply-1");
+    assert.equal(reply.ok && reply.replyId, "reply-1");
+  }
 });
 
 test("no reply at all, or a crash, offers the contact options", async () => {
@@ -71,6 +78,7 @@ test("the visitor leaving aborts the run", async () => {
 test("JSON answers: today's reply, the daily limit's contact fallback, a rate limit, anything else", async () => {
   const read = (body: unknown, status = 200) => readReply(Response.json(body, { status }), () => assert.fail("not a stream"));
   assert.deepEqual(await read({ response: "Hi", sessionId: "s" }), { ok: true, reply: "Hi", cutShort: false });
+  assert.deepEqual(await read({ response: "Hi", replyId: "reply-1" }), { ok: true, reply: "Hi", cutShort: false, replyId: "reply-1" });
   assert.deepEqual(await read({ error: "Get in touch:", contact: true }, 503), { ok: false, error: "Get in touch:", contact: true });
   assert.deepEqual(await read({ error: "Too many requests" }, 429), { ok: false, error: "Too many requests", contact: false });
   const other = await read({ error: "Internal server error" }, 500);
@@ -91,6 +99,11 @@ test("a streamed answer carries the signed conversation cookie in its headers, b
   assert.equal(response.headers.get("content-type"), CHAT_STREAM_TYPE);
   assert.match(response.headers.get("cache-control")!, /no-store/);
   await body.cancel();
+});
+
+test("a JSON answer carries both cookies too: neither replaces the other", () => {
+  const cookies = withChatHeaders(NextResponse.json({}), { visitor: "v", conversation: "c" }, true).headers.getSetCookie();
+  assert.deepEqual(cookies.map((cookie) => cookie.split(";")[0]).sort(), ["sahan_chat_conv=c", "sahan_chat_vid=v"]);
 });
 
 test("no conversation cookie when the conversation is not new", () => {

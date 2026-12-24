@@ -68,7 +68,7 @@ export interface ChatTurn {
 export type ChatStreamEvent =
   | { type: "sentence"; text: string }
   | { type: "replace"; text: string }
-  | { type: "done"; cutShort: boolean }
+  | { type: "done"; cutShort: boolean; replyId?: string }
   | { type: "error"; error: string };
 
 /** The Accept header value that asks the chat address for ChatStreamEvent lines. */
