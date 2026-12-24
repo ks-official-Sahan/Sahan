@@ -23,6 +23,8 @@ const ALLOWED = [
   /^@\/config\/site$/,
   /^@\/lib\/ai\//,
   /^@\/lib\/cache\/(fallback|ratelimit)$/,
+  // The link rule: a pure check of one string, no imports.
+  /^@\/lib\/cms\/href$/,
   /^@\/lib\/(env|log|site-url)$/,
   /^@\/lib\/security\//,
   /^@\/lib\/settings\/(schema|service)$/,
