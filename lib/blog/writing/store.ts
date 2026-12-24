@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { OutlineEntry } from "@sahan-sac/blog-kit/outline";
+import { isPrivateSourceKind } from "@sahan-sac/blog-kit/sources";
 
 import { audit } from "@/lib/admin/audit";
 import { withTx } from "@/lib/data";
@@ -9,10 +10,13 @@ import type { WritingSessionRow, WritingSettings } from "@/lib/data/writing";
 /** Null is the system itself (the Topic queue). */
 export type WritingActor = { id: string; email: string; role: string } | null;
 
-/** The Outline for the audit log: headings, never notes or text. */
-export const outlineAudit = (session: Pick<WritingSessionRow, "version" | "sections">) => ({
+/** Audit rows stay for good, so a heading written from a private source is left out of them. */
+export const headingsPrivate = (session: Pick<WritingSessionRow, "sources">) => session.sources.some(({ kind }) => isPrivateSourceKind(kind));
+
+/** The Outline for the audit log: headings (only their number with a private source), never notes or text. */
+export const outlineAudit = (session: Pick<WritingSessionRow, "version" | "sections" | "sources">) => ({
   version: session.version,
-  headings: session.sections.map((section) => section.heading),
+  ...(headingsPrivate(session) ? { sectionCount: session.sections.length } : { headings: session.sections.map((section) => section.heading) }),
 });
 
 class Changed extends Error {}

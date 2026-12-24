@@ -16,9 +16,8 @@ export function bodyColumns(content: string) {
 /**
  * A post row for the audit log, without its body fields (content,
  * contentHtml, contentText: up to hundreds of KB each). Revisions keep the
- * text of every edit, so the audit row only needs what changed around it.
- * Deletes are the exception and keep the full row: until posts have a trash,
- * that audit row is the only copy left.
+ * text of every edit and the trash that of a deleted post, so the audit row
+ * only needs what changed around it.
  */
 export function auditView<T extends object>(post: T): Omit<T, "content" | "contentHtml" | "contentText"> {
   const { content: _content, contentHtml: _html, contentText: _text, ...rest } = post as T & {

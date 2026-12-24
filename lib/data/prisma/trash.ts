@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 import { reviveDates, type TrashEntity } from "@/lib/trash/policy";
 
@@ -46,6 +46,26 @@ async function restorePost(client: DbClient, data: Snapshot): Promise<void> {
   }
 }
 
+/** The Outline and written sections of a restored post. Older snapshots have none. */
+async function restoreWriting(client: DbClient, snapshot: Snapshot): Promise<void> {
+  const { sections = [], ...session } = reviveDates(snapshot) as Snapshot & { sections?: Snapshot[] };
+  // Its topic may be gone, or written again since.
+  const topic = session.topicId
+    ? await client.blogTopic.findFirst({ where: { id: session.topicId as string, writingSession: null }, select: { id: true } })
+    : null;
+  await client.blogWritingSession.create({
+    data: {
+      ...(session as Prisma.BlogWritingSessionUncheckedCreateInput),
+      topicId: topic?.id ?? null,
+      model: (session.model as Json | null) ?? Prisma.DbNull,
+      claimToken: null,
+      claimedSectionId: null,
+      claimUntil: null,
+    },
+  });
+  if (sections.length > 0) await client.blogWritingSection.createMany({ data: sections as unknown as Prisma.BlogWritingSectionCreateManyInput[] });
+}
+
 async function requireGroup(found: unknown): Promise<void> {
   if (!found) throw new TrashRestoreError("Its group no longer exists. Recreate the group first.");
 }
@@ -63,7 +83,10 @@ export function trashRepo(client: DbClient): TrashRepo {
     },
     async snapshotPosts(ids) {
       const posts = await client.post.findMany({ where: { id: { in: ids } }, include: { revisions: true, slugRedirects: true } });
-      return posts.map((post) => ({ id: post.id, label: post.title, data: { post } }));
+      // No foreign key ties a writing session to its post, so it is a second query.
+      const sessions = await client.blogWritingSession.findMany({ where: { postId: { in: ids } }, include: { sections: true } });
+      const writing = new Map(sessions.map((session) => [session.postId, session]));
+      return posts.map((post) => ({ id: post.id, label: post.title, data: { post, writing: writing.get(post.id) ?? null } }));
     },
     async list(take, entityTypes) {
       // An empty kind list has nothing to show, so no query runs.
@@ -87,7 +110,9 @@ export function trashRepo(client: DbClient): TrashRepo {
       await translateUnique(async () => {
         switch (entityType) {
           case "Post":
-            return restorePost(client, snapshot);
+            await restorePost(client, snapshot);
+            if (snapshot.writing) await restoreWriting(client, snapshot.writing as Snapshot);
+            return;
           case "MediaAsset":
             await client.mediaAsset.create({ data: reviveDates(snapshot.asset) as Prisma.MediaAssetUncheckedCreateInput });
             return;

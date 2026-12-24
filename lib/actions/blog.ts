@@ -348,7 +348,7 @@ async function deleteOne(id: string, actor: { id: string; email: string }): Prom
     await tx.media.clearUsage("Post", id);
     await tx.writing.deleteForPosts([id]);
     await tx.posts.delete(id);
-    await audit({ action: "post.deleted", actor, entityType: "Post", entityId: id, before, after: null }, tx);
+    await audit({ action: "post.deleted", actor, entityType: "Post", entityId: id, before: auditView(before), after: null }, tx);
   });
 
   if (isPublicPost(before.status, before.publishAt)) await invalidate(forPost(before.slug));
@@ -630,7 +630,7 @@ export async function bulkDeletePostsAction(_previous: ActionState, formData: Fo
           actor: auth.user,
           entityType: "Post",
           entityId: before.id,
-          before,
+          before: auditView(before),
           after: null,
         })),
         tx
