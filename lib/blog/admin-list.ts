@@ -18,6 +18,7 @@ export async function listAdminPosts(params: AdminPostListParams): Promise<Admin
     q: params.q || undefined,
     status: params.status !== "all" ? params.status : undefined,
     ids: trainingIds(training, params.training),
+    fromQueue: params.from === "queue",
     skip: (params.page - 1) * ADMIN_POSTS_PAGE_SIZE,
     take: ADMIN_POSTS_PAGE_SIZE,
   });
@@ -29,6 +30,7 @@ export async function listAdminPosts(params: AdminPostListParams): Promise<Admin
       title: row.title,
       topic: row.topic,
       status: row.status,
+      fromQueue: row.fromQueue,
       publishAt: row.publishAt?.toISOString() ?? null,
       publishedAt: row.publishedAt?.toISOString() ?? null,
       updatedAt: row.updatedAt.toISOString(),

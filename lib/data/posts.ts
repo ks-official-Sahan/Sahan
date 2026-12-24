@@ -27,6 +27,8 @@ export interface PostRow {
   canonicalUrl: string | null;
   readMinutes: number;
   generatedByAI: boolean;
+  /** Written from the Topic queue. */
+  fromQueue: boolean;
   noindex: boolean;
   authorId: string | null;
   createdAt: Date;
@@ -42,13 +44,14 @@ type OptionalColumn =
   | "seoDescription"
   | "canonicalUrl"
   | "noindex"
+  | "fromQueue"
   | "publishAt"
   | "authorId";
 
 export type NewPost = Omit<PostRow, "id" | "createdAt" | "updatedAt" | OptionalColumn> & Partial<Pick<PostRow, OptionalColumn>>;
 
 /** Columns a later write may change. */
-export type PostChanges = Partial<Omit<PostRow, "id" | "createdAt" | "updatedAt" | "authorId" | "generatedByAI">>;
+export type PostChanges = Partial<Omit<PostRow, "id" | "createdAt" | "updatedAt" | "authorId" | "generatedByAI" | "fromQueue">>;
 
 /** A public list entry: no body, with the cover and author joined. */
 export interface PublishedPostSummaryRow {
@@ -95,6 +98,7 @@ export interface AdminPostListRow {
   title: string;
   topic: string;
   status: PostStatus;
+  fromQueue: boolean;
   publishAt: Date | null;
   publishedAt: Date | null;
   updatedAt: Date;
@@ -154,7 +158,7 @@ export interface PostRepo {
   /** Tag lists of up to `limit` posts, optionally leaving one out. */
   tagLists(limit: number, excludeId?: string): Promise<string[][]>;
   /** One admin list page, most recently edited first. `q` matches the title, ignoring case. */
-  adminPage(input: { q?: string; status?: PostStatus; ids?: IdFilter; skip: number; take: number }): Promise<{ rows: AdminPostListRow[]; total: number }>;
+  adminPage(input: { q?: string; status?: PostStatus; fromQueue?: boolean; ids?: IdFilter; skip: number; take: number }): Promise<{ rows: AdminPostListRow[]; total: number }>;
   /** Rows of any status. */
   count(): Promise<number>;
   /** Throws UniqueViolation when the slug is taken. */

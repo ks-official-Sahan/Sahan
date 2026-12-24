@@ -4,7 +4,7 @@ import { parseTrainingFilter, type TrainingFilter, type TrainingStatus } from "@
 
 import { POST_STATUSES, type PostStatusValue } from "./schema";
 
-// The admin blog list's URL state (?page, ?q, ?status) and row shape. Pure and
+// The admin blog list's URL state (?page, ?q, ?status, ?from) and row shape. Pure and
 // isomorphic: the server page, the /api/admin/blog route and the client list
 // parse the same params the same way, so a URL always means one query.
 
@@ -19,6 +19,8 @@ export interface AdminPostRow {
   title: string;
   topic: string;
   status: PostStatusValue;
+  /** Written from the Topic queue. */
+  fromQueue: boolean;
   publishAt: string | null;
   publishedAt: string | null;
   updatedAt: string;
@@ -37,6 +39,7 @@ const paramsSchema = z.object({
   page: z.coerce.number().int().min(1).max(100_000).catch(1),
   q: z.string().trim().max(100).catch(""),
   status: z.enum(ADMIN_POST_STATUS_FILTERS).catch("all"),
+  from: z.enum(["all", "queue"]).catch("all"),
 });
 
 export type AdminPostListParams = z.infer<typeof paramsSchema> & { training?: TrainingFilter };
@@ -52,6 +55,7 @@ export function parseAdminPostListParams(source: ParamSource): AdminPostListPara
     page: source.get("page") ?? undefined,
     q: source.get("q") ?? undefined,
     status: source.get("status") ?? undefined,
+    from: source.get("from") ?? undefined,
   });
   return training ? { ...params, training } : params;
 }
@@ -62,6 +66,7 @@ export function adminPostListSearch(params: AdminPostListParams): string {
   if (params.q) search.set("q", params.q);
   if (params.status !== "all") search.set("status", params.status);
   if (params.training) search.set("training", params.training);
+  if (params.from !== "all") search.set("from", params.from);
   if (params.page > 1) search.set("page", String(params.page));
   return search.toString();
 }

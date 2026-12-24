@@ -124,6 +124,15 @@ export default function BlogListClient({ canPublish, canDelete, canTrain }: { ca
           ))}
         </select>
         <TrainingFilterSelect value={params.training} onChange={(training) => navigate({ ...params, training, page: 1 }, "push")} />
+        <select
+          value={params.from}
+          onChange={(event) => navigate({ ...params, from: event.target.value === "queue" ? "queue" : "all", page: 1 }, "push")}
+          aria-label="Filter by origin"
+          className={cn(fieldClass, "w-auto min-w-40")}
+        >
+          <option value="all">All origins</option>
+          <option value="queue">From the Topic queue</option>
+        </select>
         <span aria-live="polite" className="text-xs text-muted-foreground">
           {isFetching ? "Updating…" : ""}
         </span>
@@ -179,7 +188,7 @@ export default function BlogListClient({ canPublish, canDelete, canTrain }: { ca
 
       {/* relative: the sr-only header is absolute; without it the scroller cannot clip it and the page widens. */}
       {posts.length === 0 && !isFetching ? (
-        <EmptyState title="No posts match" description="Try another search, status or training filter." />
+        <EmptyState title="No posts match" description="Try another search or filter." />
       ) : (
       <div className={tableFrameClass} aria-busy={isFetching}>
         <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]", isFetching && "opacity-70 transition-opacity")}>
@@ -236,6 +245,7 @@ export default function BlogListClient({ canPublish, canDelete, canTrain }: { ca
                 <td className={cn(tdClass, "hidden s640:table-cell")}>{post.topic}</td>
                 <td className={tdClass}>
                   <span className={STATUS_BADGE[post.status] ?? badgeClass}>{STATUS_LABEL[post.status]}</span>
+                  {post.fromQueue ? <span className={cn(badgeClass, "ml-1.5")}>From queue</span> : null}
                 </td>
                 <td className={cn(tdClass, "text-sm text-muted-foreground tabular-nums hidden s640:table-cell")}>{formatDateTime(post.updatedAt)}</td>
               </tr>

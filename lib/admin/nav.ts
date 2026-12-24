@@ -1,7 +1,7 @@
 import type { ItshoverIconName } from "@/components/icons/Icon";
 import type { Permission } from "@/lib/auth/permissions";
 
-import { ADMIN_HOME, AI_ACTIVITY, AI_BLOG, AI_CHAINS, AI_HISTORY, AI_HOME, AI_PROVIDERS } from "./active";
+import { ADMIN_HOME, AI_ACTIVITY, AI_BLOG, AI_CHAINS, AI_HISTORY, AI_HOME, AI_PROVIDERS, AI_TOPICS } from "./active";
 
 // Admin navigation, typed against the permission catalogue. The server filters
 // it per user before anything reaches the browser (docs/plan/admin-cms-adr.md,
@@ -39,6 +39,8 @@ export interface AdminNavItem {
   icon: ItshoverIconName;
   /** Permission that shows the link (any one of a list). `null` means every signed-in user. */
   permission: Permission | readonly Permission[] | null;
+  /** A second permission the link needs as well. */
+  alsoNeeds?: Permission;
   group: AdminNavGroupId;
   /** Two keys pressed in turn, e.g. "g l" (go to Leads). Unique across nav and commands (nav.test.ts). */
   shortcut?: string;
@@ -82,6 +84,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: AI_ACTIVITY, label: "Activity", icon: "chart-line", permission: "viewAi", group: "ai" },
   { href: AI_HISTORY, label: "History", icon: "history-circle", permission: "viewAi", group: "ai" },
   { href: AI_BLOG, label: "Blog writer", icon: "pen", permission: ["manageAi", "manageSettings"], group: "ai" },
+  { href: AI_TOPICS, label: "Topics", icon: "file-description", permission: "generateAI", alsoNeeds: "editBlog", group: "ai" },
   {
     href: "/admin/chatbot",
     label: "Chatbot",
@@ -124,7 +127,7 @@ export function navFor(granted: Iterable<Permission>): AdminNavSection[] {
   const allowed = new Set<Permission>(granted);
   return ADMIN_NAV_GROUPS.map((group) => ({
     ...group,
-    items: ADMIN_NAV.filter((item) => item.group === group.id && allows(item.permission, allowed)).map((item) => {
+    items: ADMIN_NAV.filter((item) => item.group === group.id && allows(item.permission, allowed) && (!item.alsoNeeds || allowed.has(item.alsoNeeds))).map((item) => {
       if (!item.children) return item;
       // A single visible sub-page is just the item itself: drop the sub-list.
       const children = item.children.filter((child) => allowed.has(child.permission));

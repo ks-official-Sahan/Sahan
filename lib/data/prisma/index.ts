@@ -11,6 +11,7 @@ import { aiStrictRepo } from "./ai-strict";
 import { apiClientRepo } from "./api-clients";
 import { auditRepo } from "./audit";
 import { authTokenRepo } from "./auth-tokens";
+import { blogTopicRepo } from "./blog-topics";
 import { chatRepo, chatTrainingRepo } from "./chat";
 import { chatTestQuestionRepo } from "./chat-test-questions";
 import { chatDailyRepo } from "./chat-daily";
@@ -50,6 +51,7 @@ export function createRepos(client: DbClient): Repos {
     audit: auditRepo(client),
     apiClients: apiClientRepo(client),
     authTokens: authTokenRepo(client),
+    blogTopics: blogTopicRepo(client),
     chat: chatRepo(client),
     chatTestQuestions: chatTestQuestionRepo(client),
     chatDaily: chatDailyRepo(client),
