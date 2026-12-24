@@ -9,7 +9,7 @@ import type { AiRequestRowInput, AiUsageTotalInput } from "@/lib/data/ai-activit
 // Nothing here ever sees a prompt or a reply; the report carries sizes only.
 
 // The last three follow the blog's Chain: writing in steps, the editor tools and the Topic queue.
-export const AI_PURPOSES = ["chat", "chat-playground", "blog", "seo", "image", "blog-steps", "blog-tools", "blog-queue"] as const;
+export const AI_PURPOSES = ["chat", "chat-playground", "chat-drafts", "blog", "seo", "image", "blog-steps", "blog-tools", "blog-queue"] as const;
 export type AiPurpose = (typeof AI_PURPOSES)[number];
 
 export const AI_RESULTS = ["ok", "failed", "cancelled"] as const;

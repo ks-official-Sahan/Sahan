@@ -1,6 +1,8 @@
 import Link from "next/link";
 
+import ActionForm, { SubmitButton } from "@/components/admin/ui/ActionForm";
 import { badgeClass, buttonVariants, cardClass, linkClass } from "@/components/admin/ui/styles";
+import { proposeDraftFromLeadAction } from "@/lib/actions/chatbot-ai-uses";
 import { formatDateTime } from "@/lib/admin/format";
 import type { DraftAnswerRow } from "@/lib/data/draft-answers";
 
@@ -11,11 +13,14 @@ export default function LeadDraftAnswers({
   inquiryId,
   drafts,
   canTrain,
+  canPropose,
 }: {
   inquiryId: string;
   drafts: Pick<DraftAnswerRow, "id" | "state" | "createdAt">[];
   /** Without the training permission the lead still shows that it was used. */
   canTrain: boolean;
+  /** The AI may propose one: switched on, approved, and a lead from the contact form. */
+  canPropose: boolean;
 }) {
   if (!canTrain && drafts.length === 0) return null;
   return (
@@ -24,7 +29,7 @@ export default function LeadDraftAnswers({
         Draft answer
       </h2>
       {drafts.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Not used yet. You start with an empty question and answer: nothing is copied from this lead.</p>
+        <p className="text-sm text-muted-foreground">Not used yet. When you write one, you start with an empty question and answer: nothing is copied from this lead.</p>
       ) : (
         <ul className="space-y-2 text-sm">
           {drafts.map((draft) => (
@@ -42,11 +47,21 @@ export default function LeadDraftAnswers({
       )}
       {canTrain ? (
         <div className="mt-4 flex flex-wrap gap-3">
-          {/* The AI proposal (#180) goes beside this link, once the privacy wording is approved. */}
           <Link href={`/admin/chatbot/improvements/new?lead=${inquiryId}`} className={buttonVariants.small}>
             Write a draft answer
           </Link>
         </div>
+      ) : null}
+      {canPropose ? (
+        <ActionForm action={proposeDraftFromLeadAction} className="mt-4 space-y-2">
+          <input type="hidden" name="lead" value={inquiryId} />
+          <p className="text-xs text-muted-foreground">
+            The AI gets this lead&apos;s text with names, contact and company details removed. The removal is automatic and may miss something. The draft waits for approval.
+          </p>
+          <SubmitButton variant="secondary" pendingLabel="Proposing...">
+            Propose with AI
+          </SubmitButton>
+        </ActionForm>
       ) : null}
     </section>
   );

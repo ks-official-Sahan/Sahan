@@ -353,5 +353,14 @@ test.describe("the privacy record, as the developer", () => {
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Clear the record" }).click();
     await expect(page.getByText("Privacy wording not recorded as live.")).toBeVisible();
+
+    // In this test, not its own: it would race the record above. Without the record both AI uses are off and locked.
+    for (const label of ["Draft answers once a week from unanswered and badly rated questions", "Let the AI propose a draft answer from a lead"]) {
+      await expect(page.getByLabel(label)).not.toBeChecked();
+      await expect(page.getByLabel(label)).toBeDisabled();
+    }
+    await page.goto(`/admin/leads/${E2E_ROWS.lead.id}`);
+    await expect(page.getByRole("link", { name: "Write a draft answer" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Propose with AI" })).toHaveCount(0);
   });
 });

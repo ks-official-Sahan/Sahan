@@ -12,10 +12,12 @@ import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { setChatbotSwitchAction } from "@/lib/actions/ai-switches";
 import { loadChatbotSettings } from "@/lib/ai/chatbot-settings";
+import { setLeadDraftsAction, setWeeklyDraftsAction } from "@/lib/actions/chatbot-ai-uses";
 import { chatAvailable } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
 import { hasPermission, requireUser } from "@/lib/auth/dal";
 import { SUPER_ROLE } from "@/lib/auth/permissions";
+import { aiUsesNow } from "@/lib/chatbot/improve/switches";
 import { readChatbotPrivacy } from "@/lib/chatbot/privacy";
 import { conversationCutoff } from "@/lib/chatbot/privacy-text";
 import { repos } from "@/lib/data";
@@ -52,12 +54,13 @@ async function ChatbotSettingsContent() {
 
   const isDeveloper = user.role === SUPER_ROLE;
 
-  const [runtime, settings, config, aiContext, privacy] = await Promise.all([
+  const [runtime, settings, config, aiContext, privacy, aiUses] = await Promise.all([
     loadAiRuntime("chat"),
     loadChatbotSettings(),
     canConfigure ? getSetting("chatbot.config") : null,
     canGuide ? getSetting("ai.context") : null,
     isDeveloper ? loadPrivacy() : null,
+    canSwitch ? aiUsesNow() : null,
   ]);
   const on = chatbotSwitchOn(getEnv(), runtime.switches.chatbot, settings);
 
@@ -95,6 +98,36 @@ async function ChatbotSettingsContent() {
         description: "Standing guidance for the chatbot: what it should say about availability, rates or projects, and what it must not discuss.",
         content: <AiContextForm value={aiContext} form="chatbot" />,
       },
+    aiUses && {
+      id: "ai-uses",
+      title: "AI help with draft answers",
+      description: "Both are off at first. They need the new privacy wording to be live, and every draft waits for approval on Improvements.",
+      content: (
+        <div className="space-y-6">
+          {aiUses.allowed ? null : (
+            <p role="status" className="text-sm">
+              These cannot be switched on until a developer records that the new privacy wording is live.
+            </p>
+          )}
+          <AiSwitchForm
+            action={setWeeklyDraftsAction}
+            label="Draft answers once a week from unanswered and badly rated questions"
+            checked={aiUses.weeklyDrafts}
+            disabled={!aiUses.allowed}
+            confirmMessage="Save this switch? When it is on, questions with personal details removed go to the chat AI providers once a week."
+            hint="Runs on Monday morning (UTC), for the questions most people asked. You get one email when new drafts are ready."
+          />
+          <AiSwitchForm
+            action={setLeadDraftsAction}
+            label="Let the AI propose a draft answer from a lead"
+            checked={aiUses.leadDrafts}
+            disabled={!aiUses.allowed}
+            confirmMessage="Save this switch? When it is on, a person can send a lead's text, with personal details removed, to an AI provider."
+            hint="Only when someone asks for it on a lead from the contact form, and only with providers whose terms say they do not train on it."
+          />
+        </div>
+      ),
+    },
     isDeveloper && {
         id: "privacy",
         title: "Conversation deletion and privacy",

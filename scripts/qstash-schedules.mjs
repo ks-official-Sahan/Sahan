@@ -23,8 +23,8 @@
 // the next deploy. Prefer a *.vercel.app host first in SITE_URLS to rule it out.
 // A failure warns and never fails the build: the old schedules keep running.
 //
-// Free plan budget: 288 monitor runs + 7 daily jobs = 295 messages a day, 308 when
-// every retry is used. DAILY_MESSAGE_CAP keeps the list under the plan's limit:
+// Free plan budget: 288 monitor runs + 7 daily jobs + 1 weekly job = 296 messages on
+// its day, 311 when every retry is used. DAILY_MESSAGE_CAP keeps the list under the plan's limit:
 // a list that could pass it is refused, here and in the unit test.
 
 import { pathToFileURL } from "node:url";
@@ -38,6 +38,7 @@ export const SCHEDULES = [
   { id: "sahan-backup", path: "/api/cron/backup", cron: "20 2 * * *", retries: 2 },
   { id: "sahan-link-health", path: "/api/cron/link-health", cron: "25 2 * * *", retries: 1 },
   { id: "sahan-token-expiry", path: "/api/cron/token-expiry", cron: "30 2 * * *", retries: 2 },
+  { id: "sahan-draft-answers", path: "/api/cron/draft-answers", cron: "40 2 * * 1", retries: 2 },
 ];
 
 /** Most QStash messages a day this list may cost, retries included. Under the free plan's daily limit, with room. */
@@ -50,11 +51,11 @@ function fieldCount(field, size) {
   return field.split(",").length;
 }
 
-/** Worst-case messages a day: every run, and every retry of every run. Throws on a cron form it cannot count. */
+/** Worst-case messages a day: every run, and every retry of every run. A weekly job counts as if it ran every day. Throws on a cron form it cannot count. */
 export function dailyMessages(schedules) {
   return schedules.reduce((total, { cron, retries }) => {
     const [minute, hour, ...days] = cron.split(" ");
-    if (days.join(" ") !== "* * *" || !/^(\*|\*\/\d+|\d+(,\d+)*)$/.test(minute) || !/^(\*|\*\/\d+|\d+(,\d+)*)$/.test(hour)) {
+    if (!/^\* \* (\*|[0-6])$/.test(days.join(" ")) || !/^(\*|\*\/\d+|\d+(,\d+)*)$/.test(minute) || !/^(\*|\*\/\d+|\d+(,\d+)*)$/.test(hour)) {
       throw new Error(`cannot count cron "${cron}"`);
     }
     return total + fieldCount(minute, 60) * fieldCount(hour, 24) * (1 + retries);
