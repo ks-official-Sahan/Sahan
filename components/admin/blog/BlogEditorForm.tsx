@@ -166,7 +166,8 @@ function SaveState({ dirty, savedAt }: { dirty: boolean; savedAt: Date | null })
 
   const text = pending ? "Saving…" : dirty ? "Unsaved changes" : savedAt ? `Saved • ${relativeTime(savedAt, new Date())}` : "Not saved yet";
   return (
-    <span role="status" aria-live="polite" className={cn("text-xs", dirty && !pending ? "text-warning" : "text-muted-foreground")}>
+    // The server and the browser may render on either side of a minute.
+    <span suppressHydrationWarning role="status" aria-live="polite" className={cn("text-xs", dirty && !pending ? "text-warning" : "text-muted-foreground")}>
       {text}
     </span>
   );
