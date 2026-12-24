@@ -190,7 +190,8 @@ test("unconfirmed sources end the claim and come back to be read", async () => {
 test("the text is sanitized before it is saved", async () => {
   const { state, run } = world({ text: 'Hi <script>alert(1)</script><img src="x" onerror="alert(1)">' });
   await run();
-  assert.doesNotMatch(state.session.sections[1]!.html, /<script|onerror/);
+  // Markdown turns raw HTML into text, so no tag is left to carry the attribute.
+  assert.doesNotMatch(state.session.sections[1]!.html, /<(script|img)/);
 });
 
 test("an unexpected error ends the claim and is thrown on", async () => {

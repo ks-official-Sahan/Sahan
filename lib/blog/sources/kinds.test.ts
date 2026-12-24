@@ -59,7 +59,7 @@ function readers(over: { github?: unknown; githubSettings?: unknown; repos?: Rec
 test("a private repository is not a repository source, even when shown in the GitHub feed", async () => {
   const deps = readers({
     github: { repos: [repo(1), repo(2, { isPrivate: true, name: MARKER }), repo(3)], events: [{ message: MARKER }] },
-    githubSettings: { hidden: ["repo-3"], shownPrivate: [MARKER], featured: [] },
+    githubSettings: { hidden: [3], shownPrivate: [2], featured: [] },
   });
   const found = await deps.read("repository", ["1", "2", "3"]);
   assert.deepEqual(found.map((item) => item.id), ["1"]);
