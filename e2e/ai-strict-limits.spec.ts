@@ -28,7 +28,8 @@ test.describe("developer", () => {
     await totalTokens.fill("");
     page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: "Save strict limits" }).click();
-    await expect(page.getByRole("status")).toContainText("Voyage needs an all-time token limit. It cannot be removed.");
+    // Scoped: the toast that the unlock leaves behind is a status too.
+    await expect(page.getByRole("region", { name: "Strict limits" }).getByRole("status")).toContainText("Voyage needs an all-time token limit. It cannot be removed.");
 
     // A total within the allowance, with tokens used elsewhere, is saved.
     await totalTokens.fill("150000000");

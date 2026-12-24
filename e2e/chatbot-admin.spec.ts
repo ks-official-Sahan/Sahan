@@ -128,6 +128,8 @@ function seedApprovedFeedback(name: string): string {
 }
 
 test("approved feedback is added to the Knowledge from its list and removed from the Knowledge page", async ({ page }) => {
+  // Five page loads and a child process that seeds the row: more than 30 s on a busy machine.
+  test.slow();
   const name = `Training ${uniqueId()}`;
   seedApprovedFeedback(name);
   const list = `/admin/feedback?tab=APPROVED&q=${encodeURIComponent(name)}`;

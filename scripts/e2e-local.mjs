@@ -105,13 +105,13 @@ const env = {
   AI_CREDENTIALS_KEY_PREVIOUS: secret(),
   // The blog AI specs stub every AI route in the browser; the switch itself starts on. No provider key exists here.
   ENABLE_BLOG_AI: "true",
-  // The chatbot answers from a stand-in model on this machine (scripts/e2e-chat-model.mjs). Blog keeps no Provider: Groq has no key.
+  // The chatbot answers from a stand-in model on this machine (scripts/e2e-chat-model.mjs). Blog uses only the fixtures' saved Mistral credential (a fake one).
   ENABLE_CHATBOT: "true",
   AI_CUSTOM_BASE_URL: `http://127.0.0.1:${AI_PORT}/v1`,
   AI_CUSTOM_MODEL: "e2e-chat",
   AI_CUSTOM_FREE: "true",
   AI_PROVIDER_ORDER_CHAT: "custom",
-  AI_PROVIDER_ORDER_BLOG: "groq",
+  AI_PROVIDER_ORDER_BLOG: "mistral",
   E2E_PASSWORD: `E2e-${secret()}`,
   E2E_TOTP_SECRET: totpSecret(),
 };

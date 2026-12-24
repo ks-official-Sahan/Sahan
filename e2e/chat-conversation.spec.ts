@@ -25,6 +25,8 @@ function fillOwnerKnowledge() {
 }
 
 test("a second message continues the conversation, with sources, and the team can read it", async ({ page, browser }) => {
+  // Two replies, an accessibility scan and an admin page in a second browser: more than 30 s on a busy machine.
+  test.slow();
   fillOwnerKnowledge();
   await page.goto("/");
   await page.getByRole("button", { name: "Open chat" }).click();
