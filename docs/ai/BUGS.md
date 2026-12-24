@@ -26,6 +26,7 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-24 | 765316c | e2e blog specs | CI failed: the Post sources stub missed `?private=1`, so the real list loaded; a text tool test typed before the editor knew the caret had moved; the history restore test could pass its 30 s limit | The stub matches the query; the test waits two frames after each arrow key; the restore test is marked slow | yes |
 | 2026-12-24 | 1a8b7cc | blog editor | The "Saved" label could differ between the server and the browser, which logged a hydration error (React #418) | The label's text may differ on hydration, as in the revision list | yes |
 | 2026-12-24 | 1b45abf | blog text tools | After a suggestion arrived, keyboard focus could be lost: it was moved in an animation frame that may run before React draws the panel | Focus moves in an effect, after the panel is on the page | yes |
 | 2026-12-24 | 1b45abf | e2e blog specs | The blog AI specs could never pass on a fresh server: the switch was off, two specs still expected one-click writing for a Medium post, and a drag test scrolled while dragging | `scripts/e2e-local.mjs` sets `ENABLE_BLOG_AI`; the specs choose Short; both rows are on screen before the drag | yes |
