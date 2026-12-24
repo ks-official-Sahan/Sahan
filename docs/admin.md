@@ -407,7 +407,7 @@ The sidebar group **AI** holds:
 | Chains | `/admin/ai/chains` | The order of providers and models for Blog and Chat. |
 | Activity | `/admin/ai/activity` | The request log, and usage analytics: usage against limits, cost, time per request and trends. |
 | History | `/admin/ai/history` | The latest 100 saved versions, who saved them, compare, and restore. |
-| Blog writer | `/admin/ai/blog` | Blog AI on or off, and its guidance. |
+| Blog writer | `/admin/ai/blog` | Blog AI on or off, the Topic queue's daily schedule, and the guidance. |
 | Chatbot | `/admin/chatbot` | Overview, Conversations, Training, and Settings (the chatbot switch, tone, greeting and guidance). |
 
 Permissions for each action:
@@ -421,6 +421,7 @@ Permissions for each action:
 | Model limits | `manageAi`: developers, super admins | No |
 | Chains (Blog excepted), provider on or off, restore | `manageAi`: developers, super admins | Yes |
 | Blog chain, Blog writer on or off | `manageAi`: developers, super admins | No |
+| Topic queue's daily schedule | `publishBlog`: managers and up | No |
 | Live test | `manageAi`: developers, super admins | No; a paid provider asks first |
 | Chatbot on or off | `manageChatbotTraining`, and `manageSettings` or `manageChatbot` | No |
 

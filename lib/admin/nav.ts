@@ -83,7 +83,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: AI_CHAINS, label: "Chains", icon: "layers", permission: "viewAi", group: "ai" },
   { href: AI_ACTIVITY, label: "Activity", icon: "chart-line", permission: "viewAi", group: "ai" },
   { href: AI_HISTORY, label: "History", icon: "history-circle", permission: "viewAi", group: "ai" },
-  { href: AI_BLOG, label: "Blog writer", icon: "pen", permission: ["manageAi", "manageSettings"], group: "ai" },
+  { href: AI_BLOG, label: "Blog writer", icon: "pen", permission: ["manageAi", "manageSettings", "publishBlog"], group: "ai" },
   { href: AI_TOPICS, label: "Topics", icon: "file-description", permission: "generateAI", alsoNeeds: "editBlog", group: "ai" },
   {
     href: "/admin/chatbot",

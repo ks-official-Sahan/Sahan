@@ -26,14 +26,14 @@ export const metadata: Metadata = {
 
 // The blog AI assistant's switch and its guidance (#146). The switch needs manageAi;
 // the guidance (blog, SEO and shared text) keeps manageSettings. The page opens for
-// anyone holding either. The Topic queue's schedule also needs publishBlog.
+// anyone holding either, or publishBlog, which the Topic queue's schedule needs.
 async function BlogWriterContent() {
   const user = await requireUser();
   const canSwitch = hasPermission(user, "manageAi");
   const canGuide = hasPermission(user, "manageSettings");
-  if (!canSwitch && !canGuide) notFound();
-
   const canSchedule = hasPermission(user, "publishBlog");
+  if (!canSwitch && !canGuide && !canSchedule) notFound();
+
   const [runtime, aiContext, queue] = await Promise.all([
     loadAiRuntime("blog"),
     canGuide ? getSetting("ai.context") : null,
@@ -62,7 +62,13 @@ async function BlogWriterContent() {
           />
           {!blogAvailable(runtime) ? (
             <p className="mt-3 text-sm text-muted-foreground">
-              The assistant is not answering right now: it is switched off or no blog provider is set. <Link href="/admin/ai" className="underline underline-offset-4">Open the AI overview</Link>.
+              The assistant is not answering right now: it is switched off or no blog provider is set.
+              {hasPermission(user, "viewAi") ? (
+                <>
+                  {" "}
+                  <Link href="/admin/ai" className="underline underline-offset-4">Open the AI overview</Link>.
+                </>
+              ) : null}
             </p>
           ) : null}
         </>
