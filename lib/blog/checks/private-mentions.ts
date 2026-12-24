@@ -3,7 +3,6 @@ import { isPrivateSourceKind, type PostSourceRef } from "@sahan-sac/blog-kit/sou
 
 import { findSourceMentions } from "@/lib/blog/sources/private-steps";
 import type { SourceDeps, SourceItem } from "@/lib/blog/sources/core";
-import type { WritingSourceRef } from "@/lib/data/writing";
 
 import type { SavedPostFields } from "./extract";
 
@@ -35,12 +34,12 @@ const NOT_CHECKED: CheckFinding = {
  */
 export async function privateMentionFindings(
   fields: SavedPostFields,
-  loadRefs: () => Promise<readonly WritingSourceRef[]>,
+  loadRefs: () => Promise<readonly PostSourceRef[]>,
   deps: SourceDeps,
   onError?: (error: unknown) => void,
 ): Promise<CheckFinding[]> {
   try {
-    const refs = (await loadRefs()).filter((ref): ref is PostSourceRef => isPrivateSourceKind(ref.kind));
+    const refs = (await loadRefs()).filter((ref) => isPrivateSourceKind(ref.kind));
     if (refs.length === 0) return [];
 
     // Every field asks for the same sources: read, and report a failure, once.
