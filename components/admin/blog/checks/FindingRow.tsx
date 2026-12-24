@@ -8,7 +8,7 @@ import { goToPlace } from "./go-to-place";
 
 /** One warning of a check, with the button that leads to its place in the editor. */
 export default function FindingRow({ finding, onGo }: { finding: CheckFinding; onGo?: () => void }) {
-  const label = finding.kind === "unchecked-link" ? "Could not check" : finding.kind === "unsupported-claim" ? "AI hint" : null;
+  const label = finding.kind === "unchecked-link" || finding.kind === "unchecked-source" ? "Could not check" : finding.kind === "unsupported-claim" ? "AI hint" : null;
   return (
     <li className="space-y-1.5 py-3">
       <span className={label ? badgeClass : badgeWarningClass}>{label ?? "Warning"}</span>

@@ -170,7 +170,8 @@ export interface SourceMention {
   found: "name" | "link" | "unknown";
 }
 
-const words = (text: string) => plain(text).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+// Without Latin accents: a slug has "cafe-nord" for "Café Nord".
+const words = (text: string) => plain(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
 
 const linkForm = (text: string) => plain(text).toLowerCase().replaceAll("&amp;", "&").replace(/^[a-z][a-z0-9+.-]*:\/\//, "").replace(/^www\./, "").replace(/[/?#]+$/, "");
 
