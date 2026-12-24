@@ -15,6 +15,7 @@ const settings: [string, string][] = [
   ["personality", "Talks like a pirate."],
   ["replyLength", "short"],
   ["pages", "home"],
+  ["dailyReplyLimit", "40"],
 ];
 const result = (answer: string): PlaygroundAnswer => ({ answer, sources: [{ title: "Works", url: "/works" }], model: "test-model", search: "text", ms: 1200 });
 

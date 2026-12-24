@@ -9,7 +9,7 @@ import { invalidate } from "@/lib/cache/invalidate";
 import { forTraining } from "@/lib/cache/plan";
 import { TAGS } from "@/lib/cache/tags";
 import { knowledgeRebuildJob } from "@/lib/chatbot/knowledge/job";
-import { loadExternal, type ExternalData } from "@/lib/chatbot/knowledge/sync";
+import { KNOWLEDGE_TX_TIMEOUT_MS, loadExternal, realDeps, rebuildKnowledge, type ExternalData } from "@/lib/chatbot/knowledge/sync";
 import { isChoosableKind, type ChoosableKind } from "@/lib/chatbot/knowledge/tags";
 import { setTrainingSources, type TrainingChange } from "@/lib/chatbot/knowledge/training";
 import { withTx } from "@/lib/data";
@@ -119,15 +119,21 @@ export async function refreshKnowledgeAction(_previous: ActionState, _formData: 
   if (!auth.ok) return fail(auth.error);
 
   await invalidate({ tags: [TAGS.githubFeed, TAGS.npmPackages], paths: [] });
-  const { changed, error } = await knowledgeRebuildJob();
-  // Each kind is its own transaction inside the job, so this row can only follow them.
-  if (changed > 0) {
-    try {
-      await audit({ action: "chatbot.knowledge.refreshed", actor: auth.user, entityType: "KnowledgePart", after: { changed } });
-    } catch (cause) {
-      log.error("knowledge refresh audit failed", { error: cause instanceof Error ? cause.name : "unknown" });
-    }
-  }
+  // Each kind is its own transaction, so each writes its own audit row in it.
+  const { changed, error } = await knowledgeRebuildJob(() =>
+    rebuildKnowledge({
+      ...realDeps,
+      inTx: (sync, kind) =>
+        withTx(
+          async (tx) => {
+            const count = await sync(tx);
+            if (count > 0) await audit({ action: "chatbot.knowledge.refreshed", actor: auth.user, entityType: "KnowledgePart", after: { kind, changed: count } }, tx);
+            return count;
+          },
+          { timeout: KNOWLEDGE_TX_TIMEOUT_MS }
+        ),
+    })
+  );
   revalidatePath("/admin/chatbot/knowledge");
   if (error) return fail(`${error}. The rest is up to date.`);
   return done(changed === 0 ? "The Knowledge was already up to date." : `${items(changed)} updated.`);

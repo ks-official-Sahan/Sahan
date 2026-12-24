@@ -27,6 +27,12 @@ const ALLOWED = [
   /^@\/lib\/data\/knowledge-reader$/,
 ];
 
+/** The files that may open the database client, and the one repository each may use. */
+const STORES = new Map([
+  ["lib/chatbot/session.ts", "chat"],
+  ["lib/chatbot/daily-limit.ts", "chatDaily"],
+]);
+
 const importsOf = (source: string) =>
   [...source.matchAll(/(?:^|[\s;])(?:import|export)\s+(?!type\b)(?:[^"';]*?\sfrom\s+)?["']([^"']+)["']|\b(?:import|require)\(\s*["']([^"']+)["']/g)].map((match) => match[1] ?? match[2]);
 
@@ -67,8 +73,8 @@ test("a chat request cannot import the database client, admin code or repositori
   assert.ok(files.has("lib/chatbot/knowledge.ts"), "the walk must reach the Knowledge");
   for (const [file, specifiers] of files) {
     for (const specifier of specifiers) {
-      // The conversations of the chatbot itself; the next test holds this file to them.
-      if (file === "lib/chatbot/session.ts" && specifier === "@/lib/data") continue;
+      // The chatbot's own rows; a test below holds each file to them.
+      if (STORES.has(file) && specifier === "@/lib/data") continue;
       assert.ok(ALLOWED.some((rule) => rule.test(specifier)), `${file} must not import ${specifier}`);
     }
   }
@@ -78,12 +84,14 @@ test("a chat request never reaches the code that fills the Knowledge", () => {
   assert.deepEqual([...chatRequestFiles().keys()].filter((file) => file.startsWith("lib/chatbot/knowledge/")), []);
 });
 
-test("the conversation store uses the chat repository only", () => {
-  const source = read("lib/chatbot/session.ts");
-  assert.match(source, /import \{ repos \} from "@\/lib\/data";/);
-  const uses = source.replace(/^import .*$/gm, "").match(/\brepos\b[^\s(]*/g) ?? [];
-  assert.ok(uses.length > 0);
-  for (const use of uses) assert.match(use, /^repos\.chat\./);
+test("the conversation store and the daily count use their own repository only", () => {
+  for (const [file, name] of STORES) {
+    const source = read(file);
+    assert.match(source, /import \{ repos \} from "@\/lib\/data";/);
+    const uses = source.replace(/^import .*$/gm, "").match(/\brepos\b[^\s(,]*/g) ?? [];
+    assert.ok(uses.length > 0, file);
+    for (const use of uses) assert.match(use, new RegExp(`^repos\\.${name}(\\.|$)`), file);
+  }
 });
 
 test("the Knowledge reader hands out its read methods and nothing else", () => {

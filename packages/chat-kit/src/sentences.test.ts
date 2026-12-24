@@ -31,7 +31,7 @@ test("code, bold text, a link's label and a tag are never cut open", () => {
   assert.deepEqual(pieces("Run:\n```\na. b. c\nd\n```\nDone. Next"), ["Run:\n", "```\na. b. c\nd\n```\n", "Done. ", "Next"]);
   assert.deepEqual(pieces("**Yes. Really.** It is. Next"), ["**Yes. Really.** It is. ", "Next"]);
   assert.deepEqual(pieces("See [the docs. Part two](https://a.example/x) now. Next"), ["See [the docs. Part two](https://a.example/x) now. ", "Next"]);
-  assert.deepEqual(pieces("If a < b. And c > d. Next"), ["If a < b. And c > d. ", "Next"]);
+  assert.deepEqual(pieces("If one < two. And three > four. Next"), ["If one < two. And three > four. ", "Next"]);
 });
 
 test("Chinese and Japanese need no space after the full stop; an address there is not cut", () => {

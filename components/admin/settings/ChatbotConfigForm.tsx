@@ -80,7 +80,7 @@ export default function ChatbotConfigForm({ value }: { value: ChatbotConfig }) {
 
       <fieldset>
         <legend className="text-sm font-medium">Pages that show the chatbot</legend>
-        <div className="mt-1.5 grid gap-x-4 sm:grid-cols-2">
+        <div className="mt-1.5 grid grid-cols-1 gap-x-4 s640:grid-cols-2">
           {CHAT_PAGE_KEYS.map((key) => (
             <label key={key} className="flex min-h-9 items-center gap-2 text-sm">
               <input

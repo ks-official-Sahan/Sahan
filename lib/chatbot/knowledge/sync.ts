@@ -87,10 +87,13 @@ function serviceSummary(services: readonly Original[]): BuiltPart[] {
 
 export interface RebuildDeps {
   external: typeof loadExternal;
-  inTx<T>(fn: (tx: SyncRepos) => Promise<T>): Promise<T>;
+  /** Runs one kind's sync in its own transaction and gives back how many originals changed. */
+  inTx(fn: (tx: SyncRepos) => Promise<number>, kind: KnowledgeKind): Promise<number>;
 }
 
-const realDeps: RebuildDeps = { external: loadExternal, inTx: (fn) => withTx(fn, { timeout: 20_000 }) };
+export const KNOWLEDGE_TX_TIMEOUT_MS = 20_000;
+
+export const realDeps: RebuildDeps = { external: loadExternal, inTx: (fn) => withTx(fn, { timeout: KNOWLEDGE_TX_TIMEOUT_MS }) };
 
 /** Syncs every kind, each in its own transaction. A kind that fails keeps its parts. */
 export async function rebuildKnowledge(deps: RebuildDeps = realDeps): Promise<{ changed: number; failed: KnowledgeKind[] }> {
@@ -99,7 +102,7 @@ export async function rebuildKnowledge(deps: RebuildDeps = realDeps): Promise<{ 
   const sync = async (kind: KnowledgeKind) => {
     try {
       const external = await deps.external(kind);
-      changed += await deps.inTx((tx) => syncKnowledge(tx, kind, undefined, external));
+      changed += await deps.inTx((tx) => syncKnowledge(tx, kind, undefined, external), kind);
     } catch (error) {
       failed.push(kind);
       // The name only: a database error message can quote the row it failed on.

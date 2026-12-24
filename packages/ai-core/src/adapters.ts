@@ -481,7 +481,7 @@ export function realProviders(
   const explicit = configuredOrder(env, purpose) !== null;
   return chainPlan(env, purpose, adapters).map((adapter, index) => {
     const provider = adapter.create({ env, purpose, fetch: fetchImpl });
-    const base = { name: provider.name, generate: provider.generate, group: adapter.id, model: provider.model, effort: provider.effort };
+    const base = { name: provider.name, generate: provider.generate, stream: provider.stream, group: adapter.id, model: provider.model, effort: provider.effort };
     // Explicit order: the operator's sequence stands. Default: paid ones go last.
     return explicit ? { ...base, priority: index } : { ...base, lastResort: adapter.paid(env, purpose) || provider.lastResort };
   });

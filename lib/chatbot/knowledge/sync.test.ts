@@ -21,7 +21,7 @@ const AT = new Date("2026-01-01T00:00:00Z");
 type Row = Record<string, unknown> & { id: string };
 
 const work = (id: string, over: object = {}): Row => ({
-  id, slug: id, title: `Work ${id}`, tagline: "A tagline", description: "About it", role: "Lead", organization: "Org", organizationUrl: null, category: "client", status: "live",
+  id, slug: id, title: `Work ${id}`, tagline: "A tagline", description: "About it", role: "Lead", organization: "Org", organizationUrl: null, category: "freelance", status: "live",
   platforms: ["web"], tech: ["Next.js"], year: "2026", links: [], image: null, gallery: [], featured: false, published: true, sortOrder: 0, createdAt: AT, updatedAt: AT,
   internalNote: PRIVATE, ...over,
 });
@@ -175,7 +175,7 @@ test("a page's published text replaces its default, and a secret in it is kept o
   assert.ok(state.rows("page")[0].blockedReason);
 });
 
-const inTx = (state: ReturnType<typeof fake>) => <T,>(fn: (tx: SyncRepos) => Promise<T>) => fn(state.tx);
+const inTx = (state: ReturnType<typeof fake>) => (fn: (tx: SyncRepos) => Promise<number>) => fn(state.tx);
 const noExternal = async (kind: KnowledgeKind): Promise<ExternalData> => {
   if (kind === "repository" || kind === "package") throw new Error("offline");
   return {};

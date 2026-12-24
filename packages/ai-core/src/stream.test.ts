@@ -44,8 +44,9 @@ function streaming(name: string, pieces: string[], end?: AiOutcome, extra: Parti
 function hanging(name: string, seen: { aborted?: boolean } = {}): AiProvider {
   return streaming(name, [], undefined, {
     stream: (_prompt, { onText, signal }) => {
+      const cancelled = new Promise<never>((_, reject) => signal!.addEventListener("abort", () => { seen.aborted = true; reject(new Error("aborted")); }));
       onText("Hi. ");
-      return new Promise((_, reject) => signal!.addEventListener("abort", () => { seen.aborted = true; reject(new Error("aborted")); }));
+      return cancelled;
     },
   });
 }
@@ -97,7 +98,8 @@ test("before commit the next model takes over; after it nobody does", async () =
 
 test("a failure cools the model down; a key failure cools its whole group", async () => {
   const health = createAiHealth();
-  await run({ providers: [streaming("a", [], FAILED), streaming("b", ["ok"])], health });
+  const busy: AiOutcome = { ok: false, errorClass: "http_429", retryable: true, status: 429 };
+  await run({ providers: [streaming("a", [], busy), streaming("b", ["ok"])], health });
   assert.ok(health.cooldownUntil.has("a"));
 
   const unauthorized: AiOutcome = { ok: false, errorClass: "http_401", retryable: true, status: 401 };
