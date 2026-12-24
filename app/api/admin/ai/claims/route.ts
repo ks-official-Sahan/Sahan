@@ -10,6 +10,7 @@ import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { runClaimsCheck } from "@/lib/blog/checks/claims";
 import { savedPostFields } from "@/lib/blog/checks/load";
 import { checkTargetSchema } from "@/lib/blog/checks/schema";
+import { aiForPost, NO_PRIVATE_PROVIDER } from "@/lib/blog/sources/private";
 import { realSourceDeps } from "@/lib/blog/sources/readers";
 import { limit } from "@/lib/cache/ratelimit";
 import { repos } from "@/lib/data";
@@ -50,10 +51,12 @@ export async function POST(request: NextRequest) {
       postId ? repos.writing.findByPost(postId) : null,
     ]);
     if (!fields) return notFound();
+    const ai = await aiForPost(postId, realBlogDeps(runtime.providers, undefined, recordAiRun, runtime.reserve));
+    if (!ai) return NextResponse.json({ ok: false, error: NO_PRIVATE_PROVIDER }, { status: 409, headers: NO_STORE });
     const result = await runClaimsCheck(fields, session, {
       actor: user,
       sources: realSourceDeps(),
-      ai: realBlogDeps(runtime.providers, undefined, recordAiRun, runtime.reserve),
+      ai,
       signal: request.signal,
     });
     return NextResponse.json(result, { status: result.ok ? 200 : 502, headers: NO_STORE });

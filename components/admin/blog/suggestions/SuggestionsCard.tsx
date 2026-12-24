@@ -80,15 +80,15 @@ export default function SuggestionsCard({
   return (
     <SidebarCard title="Suggestions" defaultOpen={false}>
       <div className="space-y-5">
-        <Titles title={title} content={content} onTitleChange={onTitleChange} />
+        <Titles postId={postId} title={title} content={content} onTitleChange={onTitleChange} />
         <Links postId={postId} title={title} content={content} onContentChange={onContentChange} />
-        <Images title={title} content={content} onContentChange={onContentChange} cover={cover} onCoverAltChange={onCoverAltChange} available={canDescribeImages} />
+        <Images postId={postId} title={title} content={content} onContentChange={onContentChange} cover={cover} onCoverAltChange={onCoverAltChange} available={canDescribeImages} />
       </div>
     </SidebarCard>
   );
 }
 
-function Titles({ title, content, onTitleChange }: { title: string; content: string; onTitleChange: (title: string) => void }) {
+function Titles({ postId, title, content, onTitleChange }: { postId?: string; title: string; content: string; onTitleChange: (title: string) => void }) {
   const { busy, error, run } = useSuggestion<{ titles: string[] }>("titles");
   const [titles, setTitles] = useState<string[]>([]);
   const [previous, setPrevious] = useState<string | null>(null);
@@ -97,7 +97,7 @@ function Titles({ title, content, onTitleChange }: { title: string; content: str
 
   async function suggest() {
     setStatus("");
-    const data = await run({ title, html: content });
+    const data = await run({ postId, title, html: content });
     if (!data) return;
     setTitles(data.titles);
     setStatus(`${data.titles.length} titles suggested.`);
@@ -206,6 +206,7 @@ function Links({ postId, title, content, onContentChange }: { postId?: string; t
 }
 
 function Images({
+  postId,
   title,
   content,
   onContentChange,
@@ -213,6 +214,7 @@ function Images({
   onCoverAltChange,
   available,
 }: {
+  postId?: string;
   title: string;
   content: string;
   onContentChange: (html: string) => void;
@@ -237,7 +239,7 @@ function Images({
       setAsked(item.key);
       setDescribed(null);
     }
-    const data = await run({ title, src: item.src, ...(item.mediaId ? { mediaId: item.mediaId } : {}) });
+    const data = await run({ postId, title, src: item.src, ...(item.mediaId ? { mediaId: item.mediaId } : {}) });
     if (!data) return;
     setDescribed({ image: item.image, src: item.src, oldAlt: item.alt, alt: data.alt });
     setStatus(`Description suggested for ${item.name.toLowerCase()}.`);

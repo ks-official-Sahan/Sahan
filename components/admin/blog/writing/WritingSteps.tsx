@@ -101,18 +101,28 @@ export default function WritingSteps({
 
   /** The session after a section was written. Rows typed here meanwhile stay. */
   function sectionWritten(next: WritingView) {
-    if (!outlineDirty || !writing) return adopt(next);
-    // A newer Outline from someone else must not be saved over without asking.
-    if (next.version !== writing.version) {
+    if (!writing) return adopt(next);
+    if (next.version === writing.version) return outlineDirty ? setWriting(next) : adopt(next);
+    // Someone else saved a newer version: never save over it without asking.
+    if (dirty) {
       setConflict({ message: "Someone else changed this Outline after you opened it.", mine: entriesOf(rows), mineLabel: "Keep my version", latest: next, latestLabel: "Load their version" });
-    } else setWriting(next);
+    } else {
+      load(next);
+      setNotice("Someone else changed this Outline after you opened it. Their version is shown now.");
+    }
+  }
+
+  /** Shows another person's version whole: Outline, fields and sources. */
+  function load(next: WritingView) {
+    adopt(next);
+    onSettings(next.settings);
+    sources.onSaved(seenRefs(next.sources));
   }
 
   function refused(result: Extract<WritingResult, { ok: false }>, mine: OutlineEntry[]) {
     if (result.latest && !writing) {
-      // Nothing was typed into an Outline here yet, so there is nothing to choose between.
-      adopt(result.latest);
-      setError(result.error);
+      // Only the fields above were typed here: keeping them must not touch the other Outline.
+      setConflict({ message: result.error, mine: entriesOf(result.latest.sections), mineLabel: "Keep my fields", latest: result.latest, latestLabel: "Load their version" });
     } else if (result.latest) {
       setConflict({ message: result.error, mine, mineLabel: "Keep my version", latest: result.latest, latestLabel: "Load their version" });
     } else setError(result.error);
@@ -129,14 +139,15 @@ export default function WritingSteps({
     return result;
   }
 
-  async function save(sections: OutlineEntry[], base: WritingView): Promise<WritingView | null> {
+  /** `mine` is what the writer keeps after a conflict, when that is more than what is saved here. */
+  async function save(sections: OutlineEntry[], base: WritingView, mine = sections): Promise<WritingView | null> {
     const result = await saveWritingAction({ sessionId: base.id, version: base.version, settings: { ...settings, sources: sources.refs }, sections });
     if (result.ok) {
       // A private source that was already used stays with the post.
       if (keysOf(sources.refs) !== keysOf(seenRefs(result.writing.sources))) sources.onSaved(seenRefs(result.writing.sources));
       return result.writing;
     }
-    refused(result, sections);
+    refused(result, mine);
     return null;
   }
 
@@ -186,7 +197,7 @@ export default function WritingSteps({
         else openPost = started.postId;
       } else if (settingsKey(settings) !== settingsKey(base.settings) || !sameSources(sources.refs, base)) {
         // The plan is made from the saved fields and sources. Unsaved rows stay on the page until the new Outline is here.
-        base = await save(entriesOf(base.sections), base);
+        base = await save(entriesOf(base.sections), base, entriesOf(rows));
         if (!base) return;
         setWriting(base);
       }
@@ -250,7 +261,7 @@ export default function WritingSteps({
             </button>
           ) : null}
           {writing ? null : (
-            <button type="button" onClick={() => void startByHand()} disabled={busy !== null || !canStart} className={buttonVariants.secondary}>
+            <button type="button" onClick={() => void startByHand()} disabled={busy !== null || !canStart || conflict !== null} className={buttonVariants.secondary}>
               {busy === "start" ? "Opening…" : "Write the Outline yourself"}
             </button>
           )}
@@ -287,9 +298,7 @@ export default function WritingSteps({
               disabled={busy !== null}
               className={buttonVariants.small}
               onClick={() => {
-                adopt(conflict.latest);
-                onSettings(conflict.latest.settings);
-                sources.onSaved(seenRefs(conflict.latest.sources));
+                load(conflict.latest);
               }}
             >
               {conflict.latestLabel}

@@ -12,7 +12,9 @@ import { translateUnique } from "./errors";
 const WITH_SECTIONS = { sections: { orderBy: [{ position: "asc" }, { id: "asc" }] } } satisfies Prisma.BlogWritingSessionInclude;
 const NO_CLAIM = { claimToken: null, claimedSectionId: null, claimUntil: null };
 
-const sourcesSchema = z.array(z.object({ kind: z.enum(POST_SOURCE_KINDS), id: z.string() }));
+/** Stands for a stored source that cannot be read. Private, so the post keeps the rules of a private source instead of losing them. */
+const UNREADABLE = { kind: "unpublishedPost" as const, id: "unreadable" };
+const sourcesSchema = z.array(z.object({ kind: z.enum(POST_SOURCE_KINDS), id: z.string() }).catch(UNREADABLE)).catch([UNREADABLE]);
 const toneSchema = z.enum(WRITING_TONES).catch("Professional");
 const lengthSchema = z.enum(WRITING_LENGTHS).catch("Medium");
 const stateSchema = z.enum(["waiting", "done", "failed"]).catch("waiting");
@@ -22,9 +24,9 @@ function toRow(row: BlogWritingSession & { sections: BlogWritingSection[] }): Wr
     ...row,
     tone: toneSchema.parse(row.tone),
     length: lengthSchema.parse(row.length),
-    // Unreadable JSON means "no choice": the blog's Chain, or no sources.
+    // Unreadable JSON means "no choice": the blog's Chain.
     model: chainItemSchema.nullable().catch(null).parse(row.model),
-    sources: sourcesSchema.catch([]).parse(row.sources),
+    sources: sourcesSchema.parse(row.sources),
     sections: row.sections.map((section): WritingSectionRow => ({ ...section, state: stateSchema.parse(section.state) })),
   };
 }

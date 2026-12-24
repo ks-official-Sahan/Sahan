@@ -13,7 +13,7 @@ import type { Repos } from "@/lib/data/repos";
 import type { SectionText, WritingSessionRow } from "@/lib/data/writing";
 
 import { placedSections, type LateSection, type Placement, type SavedPost, type SaveResult } from "./sections";
-import type { WritingActor } from "./store";
+import { headingsPrivate, type WritingActor } from "./store";
 
 // Saving a section: its text, the post's body, the revision and the audit row
 // in one transaction.
@@ -33,10 +33,10 @@ async function putInPost(tx: Repos, actor: WritingActor, post: PostRow, placemen
 }
 
 /** The last part of both saves, after the section's own row was written. */
-async function finish(tx: Repos, actor: WritingActor, before: WritingSessionRow, post: PostRow | null, text: LateSection): Promise<SaveResult> {
+async function finish(tx: Repos, actor: WritingActor, before: WritingSessionRow, post: PostRow | null, text: LateSection, fromBrowser = false): Promise<SaveResult> {
   const { sectionId, html, writtenBy } = text;
   const saved = post ? await putInPost(tx, actor, post, { sectionId, html, sections: placedSections(before) }) : null;
-  const heading = before.sections.find(({ id }) => id === sectionId)?.heading;
+  const heading = headingsPrivate(before) ? undefined : before.sections.find(({ id }) => id === sectionId)?.heading;
   await audit(
     {
       action: "post.section.written",
@@ -45,6 +45,8 @@ async function finish(tx: Repos, actor: WritingActor, before: WritingSessionRow,
       entityId: before.postId ?? before.topicId,
       before: null,
       after: { sectionId, heading, writtenBy },
+      // The writer chose a late text: it and the model name came back from the browser, so neither is proven.
+      ...(fromBrowser ? { meta: { fromBrowser } } : {}),
     },
     tx
   );
@@ -97,7 +99,7 @@ export async function applyLateSection(actor: WritingActor, late: LateSection): 
     const post = before.postId ? await tx.posts.find(before.postId) : null;
     if (before.postId && post?.status !== "DRAFT") return { status: "closed" };
     if (!(await tx.writing.applySection(text))) return { status: "changed" };
-    return finish(tx, actor, before, post, text);
+    return finish(tx, actor, before, post, text, true);
   });
   return result ?? { status: "changed" };
 }

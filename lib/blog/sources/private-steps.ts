@@ -62,6 +62,13 @@ export function privateProviders(providers: readonly AiProvider[], env: { OPENAI
   });
 }
 
+/** `ai` with only the Providers that text written from these sources may go to; null when none is left. */
+export async function aiForSources(refs: readonly PostSourceRef[], ai: BlogAiDeps, deps: Pick<PrivateSourceDeps, "aiEnv">): Promise<BlogAiDeps | null> {
+  if (!refs.some(({ kind }) => isPrivateSourceKind(kind))) return ai;
+  const providers = privateProviders(ai.providers, await deps.aiEnv());
+  return providers.length > 0 ? { ...ai, providers } : null;
+}
+
 const privateRefs = (refs: readonly PostSourceRef[]): PrivateUse[] =>
   [...new Map(refs.map((ref) => [sourceKey(ref), ref])).values()].flatMap(({ kind, id }) => (isPrivateSourceKind(kind) ? [{ kind, id }] : []));
 
@@ -95,8 +102,9 @@ export async function runStepWithSources<T>({ refs, actor, confirmation, session
   if (saved.length > 0) {
     const kinds = await allowedKinds(saved.map((use) => use.kind), actor, deps);
     if (saved.some((use) => !kinds.has(use.kind))) return { status: "refused", error: PRIVATE_NEEDS_DEVELOPER };
-    allowed = { ...ai, providers: privateProviders(ai.providers, await deps.aiEnv()) };
-    if (allowed.providers.length === 0) return { status: "refused", error: NO_PRIVATE_PROVIDER };
+    const kept = await aiForSources(refs, ai, deps);
+    if (!kept) return { status: "refused", error: NO_PRIVATE_PROVIDER };
+    allowed = kept;
   }
 
   const sources = await loadSourcesText(refs, actor, confirmation, deps, { includePrivate: true });

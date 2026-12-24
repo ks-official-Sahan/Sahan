@@ -68,7 +68,7 @@ export function placeSection(body: string, { sectionId, html, sections }: { sect
   if (own) return base.slice(0, own.start) + html + base.slice(own.end);
 
   const index = sections.findIndex(({ id }) => id === sectionId);
-  const earlier = index === -1 ? undefined : sections.slice(0, index).findLast(({ id }) => spans.has(id));
+  const earlier = index === -1 ? undefined : sections.slice(0, index).reverse().find(({ id }) => spans.has(id));
   const later = index === -1 ? undefined : sections.slice(index + 1).find(({ id }) => spans.has(id));
   const at = earlier ? spans.get(earlier.id)!.end : later ? spans.get(later.id)!.start : base.length;
   return base.slice(0, at) + html + base.slice(at);

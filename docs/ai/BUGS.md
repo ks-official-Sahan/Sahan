@@ -1,6 +1,6 @@
 # Bug ledger: hallucinations, edge-case regressions, fixes.
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 
 Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" column (yes / no / not checked). Hashes must exist in `git log`; write "uncommitted" otherwise.
 
@@ -12,11 +12,24 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 - AI release 1: the Activity period and view links (`analyticsHref`, `app/admin/(panel)/ai/activity/analytics.tsx`) drop the log filters. The "Older attempts" link drops the period and view.
 - AI release 1: while a provider incident is open, requests still try that provider. This is by design: the incident is shown, and the next success closes it.
 - AI release 1: a partly failed alert email may be sent again. Its alert state is put back when the send fails, so the next pass tries again.
+- Blog release 2 (`feat/blog-kit-2`): a one-click post does not store its Post sources, so the claims check sees only its links.
+- Blog release 2: a post that is not saved yet has no private-source check and no no-training limit. Both start with the first save.
+- Blog release 2: a section that names a private source is saved in the draft and flagged, not refused. This follows ticket 157; the owner may choose otherwise.
+- Blog release 2: the check before publishing does not look at the canonical URL. A broken-link finding shows the link itself, also when it is a private one.
+- Blog release 2: two people who start the first step of the same topic at the same moment may both ask the AI for an Outline. Only one is saved.
+- Blog release 2: a topic whose stored sources hold an unknown kind loses all of them when read. A topic may keep a link to a post that was deleted.
+- Blog release 2: a continued topic skips the Provider check, so it can start and then fail. A crash between claiming and sending the result email loses that email.
+- Blog release 2: a repository made private on GitHub may be offered as a public source until the hourly snapshot refreshes.
+- Blog release 2: no browser test covers the private-source warning, a developer choosing a private source in steps, or a published post that refuses a restore.
 
 ## Ledger
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-24 | 24aa4d3 | blog writing steps | A version saved by someone else could be overwritten with older fields, and "Keep my version" could drop typed rows | A newer version loads whole or asks first; typed rows are what is kept | yes |
+| 2026-12-24 | 5f0aea6 | blog trash, audit | A post restored from the trash lost its Outline and sections; audit rows kept headings written from private sources, and the full text of deleted posts | The trash snapshot holds the writing session; audit rows hold the number of sections, and `auditView` of the post | yes |
+| 2026-12-24 | 4fec5f6 | blog AI tools | Text of a post written from a private source could go to Providers that may train on prompts; unreadable stored sources counted as none | `aiForPost` keeps only no-training Providers; an unreadable source counts as private | yes |
+| 2026-12-24 | fdc55fd | blog-kit build | `findLast` is ES2023, but the packages build for ES2022, so `verify:packages` failed | `slice().reverse().find()` in `sections.ts` | yes |
 | 2026-12-23 | 28cd1a5 | e2e AI chains | The stale-save test hung on CI at `response.finished()` for the refresh; the cause of the hang on CI is not confirmed (the page recovers locally, also at 6x CPU slowdown) | The wait is removed; the retry loop waits for the refresh and still fails when an edit is dropped | yes |
 | 2026-12-23 | 9e68d63 | e2e AI specs | `flipBlogSwitch` reloaded before the save had answered, so on CI the save was cancelled and `ai-chains` failed | The helper waits for the saved message; the second tab in `ai-chains` waits for hydration | yes |
 | 2026-12-23 | f16b2e0 | admin AI activity | The trend charts pushed the page 4 px past a 375 px screen in CI (Linux fonts); it fitted on macOS | The chart grid has `grid-cols-1`, so its tables scroll inside their cards; `e2e/a11y.spec.ts` covers it | yes |

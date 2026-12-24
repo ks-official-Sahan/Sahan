@@ -453,7 +453,7 @@ export default function BlogEditorForm({
       const response = await fetch("/api/admin/ai/seo", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title, contentText: excerpt || content.replace(/<[^>]+>/g, " ").slice(0, 4000) }),
+        body: JSON.stringify({ title, contentText: excerpt || content.replace(/<[^>]+>/g, " ").slice(0, 4000), postId: post?.id }),
         signal: controller.signal,
       });
       // A 404 (AI switched off) has no JSON body; a 429 says when to retry.
@@ -618,7 +618,7 @@ export default function BlogEditorForm({
               />
             ) : null}
 
-            <BodyEditorCard content={content} onChange={setContent} canUseAi={canUseAi} />
+            <BodyEditorCard content={content} onChange={setContent} canUseAi={canUseAi} postId={post?.id} />
 
             {canUseAi ? (
               <SuggestionsCard

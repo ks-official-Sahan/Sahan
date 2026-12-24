@@ -12,6 +12,7 @@ import { checkOrigin } from "@/lib/security/check-origin";
 import { getEnv } from "@/lib/env";
 import { chainItemSchema } from "@sahan-sac/ai-core/chain";
 import { realBlogDeps } from "@sahan-sac/blog-kit/deps";
+import { WRITING_TONES } from "@sahan-sac/blog-kit/outline";
 import { loadSourcesText } from "@/lib/blog/sources/core";
 import { realSourceDeps } from "@/lib/blog/sources/readers";
 import { publicSourceRefsSchema, sourcesConfirmationSchema } from "@/lib/blog/sources/schema";
@@ -51,7 +52,7 @@ const IMAGE_TIMEOUT_MS = 30_000;
 
 const bodySchema = z.object({
   prompt: z.string().trim().min(1).max(2000),
-  tone: z.enum(["Professional", "Friendly", "Technical", "Casual"]),
+  tone: z.enum(WRITING_TONES),
   length: z.enum(["Short", "Medium", "Long"]),
   featuredImage: z.boolean().default(true),
   inlineImages: z.boolean().default(true),

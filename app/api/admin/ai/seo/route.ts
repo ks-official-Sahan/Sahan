@@ -11,11 +11,12 @@ import { checkOrigin } from "@/lib/security/check-origin";
 import { getEnv } from "@/lib/env";
 import { realBlogDeps } from "@sahan-sac/blog-kit/deps";
 import { blogSiteWithGuidance } from "@/lib/ai/context";
+import { aiForPost, NO_PRIVATE_PROVIDER } from "@/lib/blog/sources/private";
 import { generateSeoSuggestion } from "@sahan-sac/blog-kit/generate";
 
 // POST /api/admin/ai/seo. Requires generateAI, rate limited per user
 // (ai:text:user). Body:
-// { title, contentText }. Regenerates only seoTitle/seoDescription/excerpt
+// { title, contentText, postId? }. Regenerates only seoTitle/seoDescription/excerpt
 // from the post's current title and body text — the "Suggest SEO" button,
 // distinct from the full-post generator.
 
@@ -25,6 +26,8 @@ export const maxDuration = 60;
 const bodySchema = z.object({
   title: z.string().trim().min(1).max(200),
   contentText: z.string().trim().min(1).max(20_000),
+  /** The saved post the text belongs to: decides which Providers may read it. */
+  postId: z.string().max(64).optional(),
 });
 
 const notFound = () => new NextResponse(null, { status: 404, headers: { "Cache-Control": "no-store" } });
@@ -56,7 +59,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: "A title and some content are required." }, { status: 400 });
   }
 
-  const result = await generateSeoSuggestion(parsed.data, realBlogDeps(runtime.providers, await blogSiteWithGuidance("seo"), recordAiRun, runtime.reserve), { signal: request.signal });
+  const { postId, ...input } = parsed.data;
+  const ai = await aiForPost(postId, realBlogDeps(runtime.providers, await blogSiteWithGuidance("seo"), recordAiRun, runtime.reserve));
+  if (!ai) return NextResponse.json({ ok: false, error: NO_PRIVATE_PROVIDER }, { status: 409, headers: { "Cache-Control": "no-store" } });
+
+  const result = await generateSeoSuggestion(input, ai, { signal: request.signal });
   if (!result.ok) return NextResponse.json(result, { status: 502, headers: { "Cache-Control": "no-store" } });
   return NextResponse.json({ ok: true, ...result.seo }, { headers: { "Cache-Control": "no-store" } });
 }

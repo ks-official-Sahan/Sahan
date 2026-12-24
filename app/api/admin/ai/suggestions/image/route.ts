@@ -15,7 +15,7 @@ import { openSuggestion, suggestionResponse } from "../gate";
 
 export const maxDuration = 60;
 
-const bodySchema = z.object({ title: z.string().trim().max(200), mediaId: z.string().min(1).max(64).optional(), src: z.string().min(1).max(2000) });
+const bodySchema = z.object({ postId: z.string().max(64).optional(), title: z.string().trim().max(200), mediaId: z.string().min(1).max(64).optional(), src: z.string().min(1).max(2000) });
 
 export async function POST(request: NextRequest) {
   const opened = await openSuggestion(request, bodySchema, "Choose an image first.");

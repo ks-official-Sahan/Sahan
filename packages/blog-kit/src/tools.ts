@@ -4,7 +4,8 @@ import { DATA_END, DATA_START, guidanceSection, looksLikeLeak, wrapUserData, typ
 import { createAiService, runReport } from "@sahan-sac/ai-core/providers";
 
 import { answeringModel, type AiHelperFailure, type BlogAiDeps } from "./deps";
-import type { BlogGenerationInput, BlogSiteProfile } from "./prompts";
+import type { WritingTone } from "./outline";
+import type { BlogSiteProfile } from "./prompts";
 
 // The editor's tools for selected text (#158): one request, one replacement.
 // The selection and the text around it are untrusted data. The host passes the
@@ -12,9 +13,6 @@ import type { BlogGenerationInput, BlogSiteProfile } from "./prompts";
 
 export const TEXT_TOOLS = ["rewrite", "expand", "shorten", "grammar", "tone"] as const;
 export type TextTool = (typeof TEXT_TOOLS)[number];
-
-export const TEXT_TONES = ["Professional", "Friendly", "Technical", "Casual"] as const satisfies readonly BlogGenerationInput["tone"][];
-export type TextTone = (typeof TEXT_TONES)[number];
 
 /** Longest selection, as HTML. Over it is refused, never cut: accepting a cut reply would lose text. */
 export const MAX_SELECTION_LENGTH = 6000;
@@ -29,7 +27,7 @@ const MAX_TOKENS = 4000;
 export interface ImproveTextInput {
   tool: TextTool;
   /** Used by the "tone" tool only. */
-  tone?: TextTone;
+  tone?: WritingTone;
   /** The selection as sanitized HTML. */
   html: string;
   /** Plain text just before and after the selection, for context only. */

@@ -150,6 +150,8 @@ test("a model can be chosen for one post, and a fallback is named", async ({ pag
   const chosen = await picker.locator("option").nth(1).getAttribute("value");
   await picker.selectOption(chosen);
   await page.getByLabel("What should this post be about?").fill("A stubbed post");
+  // Only a Short post is written in one go.
+  await page.getByLabel("Length", { exact: true }).selectOption("Short");
   await page.getByRole("button", { name: "Generate post" }).click();
 
   await expect(page.getByText("Your chosen model could not answer, so the blog chain answered. Written by stub-model.")).toBeVisible();
@@ -256,6 +258,8 @@ test("Post sources: the preview is what is sent, a changed source is previewed a
 
   await page.goto("/admin/blog/new");
   await page.getByLabel("What should this post be about?").fill("A post with sources");
+  // Only a Short post is written in one go.
+  await page.getByLabel("Length", { exact: true }).selectOption("Short");
   await page.getByText("Post sources", { exact: false }).first().click();
   await page.getByLabel("Search sources").fill("harbour");
   await expect(page.getByRole("checkbox", { name: /TypeScript/ })).toHaveCount(0);

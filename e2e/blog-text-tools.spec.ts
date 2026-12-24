@@ -64,7 +64,9 @@ test("a suggestion for text that has changed is not applied", async ({ page }) =
   await expect(suggestion(page)).toBeVisible();
 
   await body.click();
-  await page.keyboard.press("Home");
+  // Not Home: on a Mac it scrolls and leaves the caret where it is.
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.type("X");
   await suggestion(page).getByRole("button", { name: "Accept" }).click();

@@ -86,8 +86,8 @@ test("a failure leaves a finished section done", async () => {
   assert.equal(await fakeClient({ counts: [0] }).repo.failSection(CLAIM, "busy"), false);
 });
 
-test("stored JSON that no longer parses reads as no model and no sources", async () => {
+test("stored JSON that no longer parses reads as no model and a private source, never as no sources", async () => {
   const row = await fakeClient({ counts: [] }).repo.find("s");
   assert.equal(row?.model, null);
-  assert.deepEqual(row?.sources, []);
+  assert.deepEqual(row?.sources, [{ kind: "unpublishedPost", id: "unreadable" }]);
 });

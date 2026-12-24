@@ -102,6 +102,8 @@ const env = {
   AI_CREDENTIALS_KEY: secret(),
   // Throwaway previous key: e2e/fixtures.ts seals one saved credential with it, so Re-encrypt has a row to reseal.
   AI_CREDENTIALS_KEY_PREVIOUS: secret(),
+  // The blog AI specs stub every AI route in the browser; the switch itself starts on. No provider key exists here.
+  ENABLE_BLOG_AI: "true",
   E2E_PASSWORD: `E2e-${secret()}`,
   E2E_TOTP_SECRET: totpSecret(),
 };
