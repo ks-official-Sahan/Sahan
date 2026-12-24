@@ -114,6 +114,11 @@ test("every failure has its reason and keeps the reservation", async () => {
   }
 });
 
+test("a refused text is told apart from a refused key", async () => {
+  for (const status of [400, 413, 422]) assert.deepEqual(await ask(fake({ answer: reply({}, status) }).deps), { ok: false, reason: "rejected", textRefused: true });
+  for (const status of [401, 403, 404]) assert.deepEqual(await ask(fake({ answer: reply({}, status) }).deps), { ok: false, reason: "rejected" });
+});
+
 test("a partial or mixed-up reply fills only the texts it has a right vector for", async () => {
   const answer = reply({ data: [item(2, vector(0.2)), item(0, vector(0.1)), item(1, [0.1, 0.2]), item(9), item(-1)], usage: { total_tokens: 3 } });
   assert.deepEqual(await ask(fake({ answer }).deps, ["a", "b", "c", "d"]), { ok: true, vectors: [vector(0.1), null, vector(0.2), null] });

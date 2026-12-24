@@ -21,6 +21,7 @@ const ENDPOINT = "https://api.voyageai.com/v1/embeddings";
 const TOKENS_PER_TEXT = 64;
 /** The part of every limit that preparing the Knowledge may use. The rest is kept for visitors' questions. */
 const DOCUMENT_SHARE = 0.8;
+const TEXT_REFUSED = new Set([400, 413, 422]);
 
 export type VoyageUnavailable = "no_key" | "not_allowed" | "unreadable";
 export type VoyageFailure =
@@ -38,7 +39,8 @@ export type VoyageFailure =
 export type EmbedResult =
   /** One entry per text, in order. Null where the reply had no usable vector for it; never all null. Vectors have length 1, so a dot product is their cosine. */
   | { ok: true; vectors: (number[] | null)[] }
-  | { ok: false; reason: VoyageFailure };
+  /** `textRefused`: Voyage refused what was sent, not the key, so another text may pass. */
+  | { ok: false; reason: VoyageFailure; textRefused?: true };
 
 export interface EmbedInput {
   /** Must have passed the secret filter already: this sends them as they are. */
@@ -91,7 +93,7 @@ export async function embed({ texts, type, timeoutMs }: EmbedInput, deps: Voyage
   const fail = (reason: VoyageFailure, status?: number): EmbedResult => {
     // The code and status only: an error's message can hold the key or the text.
     log.warn("voyage request failed", { reason, type, ...(status ? { status } : {}) });
-    return { ok: false, reason };
+    return { ok: false, reason, ...(status && TEXT_REFUSED.has(status) ? { textRefused: true } : {}) };
   };
 
   let settle: (usage: { inputTokens: number; outputTokens: number }) => unknown;

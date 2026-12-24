@@ -10,7 +10,7 @@ const WAITING: Record<VoyageWaiting, string> = {
   not_started: "New or changed parts wait for the next daily check.",
   limit_reached: `Voyage's strict limit has no room for more. ${NEXT}`,
   rate_limited: `Voyage asked for fewer requests. ${NEXT}`,
-  rejected: "Voyage did not accept the last request. Check its key.",
+  rejected: "Voyage refused its key or some of the parts. Check the key first; text search still finds the parts that wait.",
   timed_out: `Voyage took too long to answer. ${NEXT}`,
   failed: `The last request to Voyage failed. ${NEXT}`,
   bad_reply: `Voyage's last reply was not complete. ${NEXT}`,

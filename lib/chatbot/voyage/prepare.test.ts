@@ -59,6 +59,41 @@ test("a refusal stops the run, keeps what was saved, and the next run continues 
   assert.deepEqual(state.recorded, ["limit_reached", null]);
 });
 
+const refuse = (bad: (text: string) => boolean) => (texts: readonly string[]): EmbedResult =>
+  texts.some(bad) ? { ok: false, reason: "rejected", textRefused: true } : { ok: true, vectors: texts.map(() => [1]) };
+
+test("one text that Voyage refuses is skipped, and everything behind it is prepared", async () => {
+  const { state, deps } = fake(Array.from({ length: 60 }, (_, i) => part(String(i))), refuse((text) => text.startsWith("T0\n")));
+  assert.equal(await prepareKnowledge(0, deps), 59);
+  assert.deepEqual(state.waiting.map((p) => p.id), ["0"]);
+  assert.deepEqual(state.recorded, ["rejected"]);
+  // Sent with its batch, then once alone.
+  assert.equal(state.sent.filter((texts) => texts.includes("T0\nBody")).length, 2);
+});
+
+test("when every text is refused the run stops after a few", async () => {
+  const { state, deps } = fake(Array.from({ length: 60 }, (_, i) => part(String(i))), refuse(() => true));
+  assert.equal(await prepareKnowledge(0, deps), 0);
+  assert.equal(state.sent.length, 11);
+  assert.deepEqual(state.recorded, ["rejected"]);
+});
+
+test("a refused key, a strict limit or used-up time stops the parts sent one at a time", async () => {
+  const parts = Array.from({ length: 5 }, (_, i) => part(String(i)));
+  const key = fake(parts, () => ({ ok: false, reason: "rejected" }));
+  await prepareKnowledge(0, key.deps);
+  assert.equal(key.state.sent.length, 1);
+
+  const limit = fake(parts, (_texts, call) => (call === 1 ? { ok: false, reason: "rejected", textRefused: true } : { ok: false, reason: "limit_reached" }));
+  await prepareKnowledge(0, limit.deps);
+  assert.equal(limit.state.sent.length, 2);
+  assert.deepEqual(limit.state.recorded, ["limit_reached"]);
+
+  const slow = fake(parts, () => { slow.state.time += 20_000; return { ok: false, reason: "rejected", textRefused: true }; });
+  await prepareKnowledge(0, slow.deps);
+  assert.equal(slow.state.sent.length, 2);
+});
+
 test("a partial reply saves its good vectors and does not ask again in the same run", async () => {
   const { state, deps } = fake([part("1"), part("2")], () => ({ ok: true, vectors: [[1], null] }));
   assert.equal(await prepareKnowledge(0, deps), 1);
