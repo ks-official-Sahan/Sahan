@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import type { ChatSource } from "@sahan-sac/chat-kit/types";
+
 import Icon from "@/components/icons/Icon";
 import ChatContactForm from "@/components/chatbot/ChatContactForm";
 import { asksForContact } from "@/lib/chatbot/contact-intent";
@@ -10,6 +12,7 @@ import { useChat } from "@/lib/chatbot/use-chat";
 import ChatContactOptions from "./ChatContactOptions";
 import ChatMarkdown from "./ChatMarkdown";
 import ReplyRating from "./ReplyRating";
+import ChatSources from "./ChatSources";
 
 interface ChatMessage {
   /** Shows the contact options under the message. */
@@ -19,6 +22,7 @@ interface ChatMessage {
   /** Present on stored replies only; what a rating is sent with. */
   replyId?: string;
   cutShort?: boolean;
+  sources?: ChatSource[];
   /** Already on screen while it was written, so it does not animate in again. */
   streamed?: boolean;
 }
@@ -126,7 +130,9 @@ export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: Ch
       streamed = true;
       setPartial(text);
     });
-    const reply = result.ok ? { content: result.reply, cutShort: result.cutShort, contact: result.cutShort, replyId: result.replyId } : { content: result.error, contact: result.contact };
+    const reply = result.ok
+      ? { content: result.reply, cutShort: result.cutShort, contact: result.cutShort, sources: result.sources, replyId: result.replyId }
+      : { content: result.error, contact: result.contact };
     setPartial("");
     setMessages((prev) => [...prev, { role: "assistant" as const, ...reply, streamed }]);
   };
@@ -222,6 +228,7 @@ export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: Ch
                 {msg.role === "assistant" ? (
                   <>
                     <ChatMarkdown text={msg.content} />
+                    {msg.sources && msg.sources.length > 0 && <ChatSources sources={msg.sources} />}
                     {msg.cutShort && <p className="mt-2 text-xs opacity-80">This reply was cut short. You can still get in touch:</p>}
                     {msg.contact ? <ChatContactOptions withForm={messages.findIndex((m) => m.contact) === idx} /> : null}
                     {msg.replyId ? <ReplyRating replyId={msg.replyId} /> : null}

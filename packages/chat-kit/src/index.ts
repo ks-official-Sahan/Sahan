@@ -10,6 +10,7 @@ export {
   type ChatbotConfig,
   type ChatReplyLength,
   type ChatSite,
+  type ChatSource,
   type ChatTone,
   type ChatTurn,
 } from "./types";

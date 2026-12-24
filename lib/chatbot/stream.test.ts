@@ -21,7 +21,7 @@ async function turn(sentences: string[], result: StreamChatResult | Error, reply
     sentences.forEach(onSentence);
     if (result instanceof Error) throw result;
     return result;
-  }, new AbortController().signal, "Get in touch:", replyId);
+  }, new AbortController().signal, "Get in touch:", () => ({ ...(replyId ? { replyId } : {}) }));
   const seen: string[] = [];
   const reply = await readReply(streamed(body), (text) => seen.push(text));
   return { reply, seen, finished: await finished };
@@ -31,6 +31,20 @@ test("a complete reply grows sentence by sentence", async () => {
   const { reply, seen } = await turn(["One.", " Two."], { ok: true, ending: "complete", text: "One. Two.", ...DONE });
   assert.deepEqual(seen, ["One.", "One. Two."]);
   assert.deepEqual(reply, { ok: true, reply: "One. Two.", cutShort: false });
+});
+
+test("sources come with the last event, made from the final text", async () => {
+  const sources = [{ title: "Shop", url: "/works/shop" }];
+  const texts: string[] = [];
+  const { body } = streamReply(async () => ({ ok: true, ending: "complete", text: "One.", ...DONE }), new AbortController().signal, "Failed", (text) => {
+    texts.push(text);
+    return { sources };
+  });
+  const reply = await readReply(streamed(body), () => {});
+  assert.deepEqual(texts, ["One."]);
+  assert.deepEqual(reply.ok && reply.sources, sources);
+  const json = await readReply(Response.json({ response: "Hi", sessionId: "s", sources }), () => {});
+  assert.deepEqual(json.ok && json.sources, sources);
 });
 
 test("a refusal replaces every sentence shown", async () => {

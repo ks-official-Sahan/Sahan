@@ -8,11 +8,11 @@ export function chatRepo(client: DbClient): ChatRepo {
       // Nothing changes for an existing session; the upsert only returns it.
       return client.chatSession.upsert({ where: { sessionId: input.sessionId }, update: {}, create: input });
     },
-    async addMessage(input) {
+    async addMessage({ sources, ...input }) {
       // The count bump and the insert are independent: one round trip of latency, not two.
       const [, message] = await Promise.all([
         client.chatSession.update({ where: { sessionId: input.sessionId }, data: { messagesCount: { increment: 1 } } }),
-        client.chatMessage.create({ data: input }),
+        client.chatMessage.create({ data: { ...input, ...(sources ? { sources: sources.map(({ title, url }) => ({ title, url })) } : {}) } }),
       ]);
       return message;
     },

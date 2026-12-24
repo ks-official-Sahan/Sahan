@@ -32,6 +32,10 @@ export async function addMessage(input: AddMessageInput): Promise<ChatMessageRow
     ...(input.id ? { id: input.id } : {}),
     provider: input.provider ?? null,
     model: input.model ?? null,
+    sources: input.sources,
+    answered: input.answered,
+    search: input.search,
+    searchNote: input.searchNote,
   });
 }
 

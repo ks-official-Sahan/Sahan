@@ -45,6 +45,14 @@ export interface ChatConversationRow {
   messages: ChatConversationMessageRow[];
 }
 
+/** What an assistant reply was based on. Left out for a visitor's message. */
+export interface ChatReplyFacts {
+  sources?: readonly { title: string; url: string }[];
+  answered?: boolean | null;
+  search?: string | null;
+  searchNote?: string | null;
+}
+
 export interface ChatSessionListRow {
   id: string;
   sessionId: string;
@@ -72,7 +80,7 @@ export interface ChatRepo {
   /** Creates the session on first use; returns the existing one otherwise. */
   upsertSession(input: { sessionId: string; ipHash: string | null; userAgent: string | null; pagePath: string | null }): Promise<ChatSessionRow>;
   /** Stores one message and bumps the session's message count. */
-  addMessage(input: Pick<ChatMessageRow, "sessionId" | "role" | "content" | "tokens" | "latencyMs"> & { id?: string; provider?: string | null; model?: string | null }): Promise<ChatMessageRow>;
+  addMessage(input: Pick<ChatMessageRow, "sessionId" | "role" | "content" | "tokens" | "latencyMs"> & { id?: string; provider?: string | null; model?: string | null } & ChatReplyFacts): Promise<ChatMessageRow>;
   /** The last `limit` messages, oldest first. */
   recentMessages(sessionId: string, limit: number): Promise<ChatMessageRow[]>;
   linkInquiry(sessionId: string, inquiryId: string): Promise<void>;

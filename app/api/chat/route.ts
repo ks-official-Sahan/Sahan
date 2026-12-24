@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { sharedAiHealth } from "@sahan-sac/ai-core/providers";
 import { runChat } from "@sahan-sac/chat-kit/handler";
+import { replyFacts } from "@sahan-sac/chat-kit/retrieve";
 import { streamChat } from "@sahan-sac/chat-kit/stream";
 import { CHAT_STREAM_TYPE } from "@sahan-sac/chat-kit/types";
 import {
@@ -21,7 +22,7 @@ import { chatSiteWithGuidance } from "@/lib/ai/context";
 import { limit } from "@/lib/cache/ratelimit";
 import { CHAT_VISITOR_COOKIE } from "@/lib/chatbot/conversation";
 import { signConversationCookie } from "@/lib/chatbot/conversation-cookie";
-import { getKnowledge } from "@/lib/chatbot/knowledge";
+import { getKnowledge, type ChatKnowledge } from "@/lib/chatbot/knowledge";
 import { prismaChatStore as store, upsertSession } from "@/lib/chatbot/session";
 import { withChatHeaders } from "@/lib/chatbot/response";
 import { streamReply } from "@/lib/chatbot/stream-response";
@@ -192,11 +193,15 @@ export async function POST(request: NextRequest) {
 
     // Reads run together; history is taken before this turn is stored.
     let history: { role: string; content: string }[] = [];
-    let knowledge: string | null = null;
+    let knowledge: ChatKnowledge | null = null;
     try {
+      const recent = store.getRecentMessages(chatReq.sessionId, 10).catch(() => []);
       const [hist, kn] = await Promise.all([
-        store.getRecentMessages(chatReq.sessionId, 10).catch(() => []),
-        getKnowledge().catch(() => null),
+        recent,
+        recent.then((turns) => getKnowledge(chatReq.message, turns)).catch((err) => {
+          log.warn("Failed to read the Knowledge for chat", { error: String(err) });
+          return null;
+        }),
         upsertSession({ sessionId: chatReq.sessionId, ipHash, userAgent: h.get("user-agent") || undefined }).then((session) => {
           // Only a new conversation is signed: posting to someone else's id must not hand over its cookie.
           if (session.messagesCount === 0 && env.INTERNAL_SIGNING_SECRET) {
@@ -233,13 +238,14 @@ export async function POST(request: NextRequest) {
     const input = {
       message: chatReq.message,
       history,
-      knowledge,
+      knowledge: knowledge?.text,
       config: chatbotConfig,
       site: await chatSiteWithGuidance(),
       siteHostname: new URL(await siteUrl()).hostname,
       extraHosts: ["wa.me", "t.me"],
     };
     const deps = { providers: runtime.providers, health: sharedAiHealth, logger: log, record: recordAiRun, reserve: runtime.reserve };
+    const factsOf = (reply: string) => replyFacts(knowledge ?? { parts: [], matched: null }, reply, chatReq.message);
     // The transcript is written after the response.
     const storeReply = async (reply: { text: string; tokens: number; latencyMs: number; provider: string; model?: string }) => {
       try {
@@ -253,6 +259,9 @@ export async function POST(request: NextRequest) {
           latencyMs: reply.latencyMs,
           provider: reply.provider,
           model: reply.model,
+          ...factsOf(reply.text),
+          search: knowledge?.search,
+          searchNote: knowledge?.searchNote,
         });
       } catch (error) {
         log.warn("Failed to store chat transcript", { error: String(error) });
@@ -260,7 +269,7 @@ export async function POST(request: NextRequest) {
     };
 
     if (h.get("accept")?.includes(CHAT_STREAM_TYPE)) {
-      const { body, finished } = streamReply((visitor) => streamChat(input, { ...deps, ...visitor }), request.signal, CONTACT_FALLBACK.error, replyId);
+      const { body, finished } = streamReply((visitor) => streamChat(input, { ...deps, ...visitor }), request.signal, CONTACT_FALLBACK.error, (reply) => ({ sources: factsOf(reply).sources, ...(replyId ? { replyId } : {}) }));
       // Registered before the response, so the work after a visitor leaves (transcript, request log) still completes.
       after(async () => {
         const result = await finished;
@@ -288,7 +297,7 @@ export async function POST(request: NextRequest) {
     // Phase timings for monitoring (no content, no identifiers).
     const serverTiming = `prep;dur=${started - t0}, ai;dur=${latencyMs};desc="${result.provider}", total;dur=${Date.now() - t0}`;
     return jsonResponse(
-      { response: filteredResponse, sessionId: chatReq.sessionId, ...(replyId ? { replyId } : {}) },
+      { response: filteredResponse, sessionId: chatReq.sessionId, sources: factsOf(filteredResponse).sources, ...(replyId ? { replyId } : {}) },
       { headers: { "Server-Timing": serverTiming, "Cache-Control": "no-store" } }
     );
   } catch (error) {

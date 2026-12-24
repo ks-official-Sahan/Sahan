@@ -29,6 +29,12 @@ test("owner guidance comes after the fixed rules and before the reference data; 
   assert.ok(!plain.system.includes("Standing guidance"));
 });
 
+test("replies follow the visitor's language, as a fixed rule before anything a person can edit", () => {
+  const { system } = buildChatPrompt({ config: { tone: "professional" }, site: { ...site, guidance: "Answer in French." }, userMessage: "hi" });
+  const rule = system.indexOf("language of the visitor's new message");
+  assert.ok(rule >= 0 && rule < system.indexOf("Answer in French."));
+});
+
 const promptFor = (config: Parameters<typeof buildChatPrompt>[0]["config"]) =>
   buildChatPrompt({ config, site, knowledge: "- fact", userMessage: "hi" }).system;
 
