@@ -31,7 +31,6 @@ interface ChatWidgetProps {
   greeting: string;
   /** Shown until the visitor sends a first message. */
   suggestedQuestions: readonly string[];
-  siteUrl?: string;
 }
 
 // Styled with the same tokens as the rest of the public site (bCARD,
@@ -39,16 +38,13 @@ interface ChatWidgetProps {
 // ContactChannels.tsx and the status-dot components for the same
 // convention), instead of hardcoded Tailwind blue/green/gray, so the widget
 // reads as part of the portfolio and not a bolted-on default component.
-export default function ChatWidget({ greeting, suggestedQuestions, siteUrl }: ChatWidgetProps) {
+export default function ChatWidget({ greeting, suggestedQuestions }: ChatWidgetProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   /** The reply being written: its sentences so far. */
   const [partial, setPartial] = useState("");
   const [input, setInput] = useState("");
-  const [sessionId] = useState(() => {
-    // Generate a simple UUID-like sessionId
-    return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-  });
+  const [sessionId] = useState(() => crypto.randomUUID());
   const { send, isPending: isLoading } = useChat(sessionId);
   // "asked": a message asked for contact, so the form shows without taking focus.
   // "chosen": the visitor pressed the button, so focus moves into it.

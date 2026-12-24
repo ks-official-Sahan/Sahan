@@ -1,7 +1,6 @@
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import { after, NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 
 import { sharedAiHealth } from "@sahan-sac/ai-core/providers";
 import { runChat } from "@sahan-sac/chat-kit/handler";
@@ -20,8 +19,11 @@ import { chatSwitchedOn } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
 import { limit } from "@/lib/cache/ratelimit";
 import { CHAT_VISITOR_COOKIE } from "@/lib/chatbot/conversation";
-import { signConversationCookie } from "@/lib/chatbot/conversation-cookie";
+import { CHAT_CONVERSATION_COOKIE } from "@/lib/chatbot/conversation-cookie";
 import { getKnowledge, type ChatKnowledge } from "@/lib/chatbot/knowledge";
+import { chatCallerLimit } from "@/lib/chatbot/limits";
+import { openConversation, type OpenedConversation } from "@/lib/chatbot/open-conversation";
+import { chatRequestSchema } from "@/lib/chatbot/request";
 import { prismaChatStore as store, upsertSession } from "@/lib/chatbot/session";
 import { withChatHeaders } from "@/lib/chatbot/response";
 import { chatSiteAndLinks } from "@/lib/chatbot/site-links";
@@ -44,22 +46,14 @@ function hashIp(ip: string, secret: string): string {
   return createHmac("sha256", secret).update(ip).digest("hex");
 }
 
-// sessionId is a client-generated opaque id (see @sahan-sac/chat-kit/adapter) —
-// not a secret, just a grouping key — hence the character class rather than
-// a specific format. message is what the visitor typed.
-const chatRequestSchema = z.object({
-  sessionId: z
-    .string()
-    .regex(/^[A-Za-z0-9_-]{8,128}$/, "sessionId must be 8-128 characters of letters, digits, - or _"),
-  message: z.string().trim().min(1, "message is required").max(1000, "message is too long"),
-});
+/** Logged instead of the message: a database error can quote a visitor's words. */
+const nameOf = (error: unknown) => (error instanceof Error ? error.name : "unknown");
 
 export async function POST(request: NextRequest) {
   const env = getEnv();
   const h = await headers();
 
-  // A visitor cookie may need to be (re)issued below when the caller's IP is
-  // unknown; every response this handler returns goes through finish()
+  // A visitor without a valid cookie gets one with the reply; every response this handler returns goes through finish()
   // so that cookie always makes it onto the response, not just the success path.
   let freshVisitorCookie: string | undefined;
   // Set when this request starts a conversation (lib/chatbot/conversation-cookie.ts).
@@ -91,49 +85,13 @@ export async function POST(request: NextRequest) {
   // Stored with the chat session only when a secret keys the hash.
   const ipHash = knownIp && env.INTERNAL_SIGNING_SECRET ? hashIp(knownIp, env.INTERNAL_SIGNING_SECRET) : undefined;
 
-  // Per-IP limit (20 per 10 minutes) when the IP is known. When it is not
-  // (R22: no TRUSTED_PROXY_HOPS, or off Vercel — every caller then shares
-  // UNKNOWN_IP), a bare per-session limit alone would let one visitor open
-  // unlimited sessions for free by rotating sessionId, so a signed,
-  // HttpOnly cookie carrying a random visitor id stands in for the IP: a
-  // valid cookie is rate-limited on the same chat:ip bucket, keyed by the
-  // visitor id instead of the IP hash. A missing or invalid cookie gets a
-  // fresh id and a stricter budget — there is no dedicated "chat:anon"
-  // bucket (adding one needs an edit to
-  // packages/auth-kit/src/cache/ratelimit.ts, off limits here), so this
-  // reuses chat:session's tighter per-minute limit, keyed by the new
-  // visitor id, for that first cookie-less request only.
   let visitorId = env.INTERNAL_SIGNING_SECRET
     ? verifyChatVisitorCookie(request.cookies.get(CHAT_VISITOR_COOKIE)?.value, env.INTERNAL_SIGNING_SECRET)
     : null;
-  if (knownIp) {
-    const ipLimit = await limit("chat:ip", createHash("sha256").update(knownIp).digest("hex").slice(0, 32));
-    if (!ipLimit.ok) {
-      return jsonResponse(
-        { error: "Too many requests" },
-        { status: 429, headers: { "Retry-After": String(ipLimit.resetSeconds) } }
-      );
-    }
-  } else if (env.INTERNAL_SIGNING_SECRET) {
-    if (visitorId) {
-      const visitorLimit = await limit("chat:ip", visitorId);
-      if (!visitorLimit.ok) {
-        return jsonResponse(
-          { error: "Too many requests" },
-          { status: 429, headers: { "Retry-After": String(visitorLimit.resetSeconds) } }
-        );
-      }
-    } else {
-      visitorId = newChatVisitorId();
-      freshVisitorCookie = signChatVisitorId(visitorId, env.INTERNAL_SIGNING_SECRET);
-      const freshLimit = await limit("chat:session", visitorId);
-      if (!freshLimit.ok) {
-        return jsonResponse(
-          { error: "Too many requests" },
-          { status: 429, headers: { "Retry-After": String(freshLimit.resetSeconds) } }
-        );
-      }
-    }
+  const ipKey = knownIp && createHash("sha256").update(knownIp).digest("hex").slice(0, 32);
+  const refused = await chatCallerLimit({ ipKey, visitorId }, limit);
+  if (refused) {
+    return jsonResponse({ error: "Too many requests" }, { status: 429, headers: { "Retry-After": String(refused.resetSeconds) } });
   }
 
   // Parse request
@@ -180,7 +138,7 @@ export async function POST(request: NextRequest) {
         chatbotConfig = { ...chatbotConfig, ...(settings["chatbot.config"] as Partial<ChatbotConfig>) };
       }
     } catch (err) {
-      log.warn("Failed to load settings in chat route, proceeding with defaults", { error: String(err) });
+      log.warn("Failed to load settings in chat route, proceeding with defaults", { error: nameOf(err) });
     }
 
     if (!chatSwitchedOn(runtime, { featureChatbotEnabled, chatbotConfigEnabled: chatbotConfig.enabled }, env)) {
@@ -192,35 +150,28 @@ export async function POST(request: NextRequest) {
     }
 
     // Reads run together; history is taken before this turn is stored.
-    let history: { role: string; content: string }[] = [];
-    let knowledge: ChatKnowledge | null = null;
-    try {
-      const recent = store.getRecentMessages(chatReq.sessionId, 10).catch(() => []);
-      const [hist, kn] = await Promise.all([
-        recent,
-        recent.then((turns) => getKnowledge(chatReq.message, turns)).catch((err) => {
-          log.warn("Failed to read the Knowledge for chat", { error: String(err) });
-          return null;
-        }),
-        upsertSession({ sessionId: chatReq.sessionId, ipHash, userAgent: h.get("user-agent") || undefined }).then((session) => {
-          // Only a new conversation is signed: posting to someone else's id must not hand over its cookie.
-          if (session.messagesCount === 0 && env.INTERNAL_SIGNING_SECRET) {
-            conversationCookie = signConversationCookie(chatReq.sessionId, env.INTERNAL_SIGNING_SECRET);
-          }
-        }).catch((err) => {
-          log.warn("Failed to upsert chat session", { error: String(err) });
-          return null;
-        }),
-      ]);
-      history = hist;
-      knowledge = kn;
-    } catch (err) {
-      log.warn("Failed gathering session/knowledge context for chat", { error: String(err) });
-    }
-
-    const storedUserMessage = store.addMessage({ sessionId: chatReq.sessionId, role: "user", content: chatReq.message }).catch((error) =>
-      log.warn("Failed to store chat message", { error: String(error) })
+    const { history: turns, opened } = openConversation(
+      { sessionId: chatReq.sessionId, ipHash, userAgent: h.get("user-agent") || undefined },
+      { cookie: request.cookies.get(CHAT_CONVERSATION_COOKIE)?.value, secret: env.INTERNAL_SIGNING_SECRET },
+      { getRecentMessages: store.getRecentMessages, upsertSession }
     );
+    const recent = turns.catch(() => []);
+    const [history, knowledge, conversation] = await Promise.all([
+      recent,
+      recent.then((past) => getKnowledge(chatReq.message, past)).catch((err): ChatKnowledge | null => {
+        log.warn("Failed to read the Knowledge for chat", { error: nameOf(err) });
+        return null;
+      }),
+      opened.catch((err): OpenedConversation => {
+        log.warn("Failed to upsert chat session", { error: nameOf(err) });
+        return { mayStore: false };
+      }),
+    ]);
+    conversationCookie = conversation.cookie;
+
+    const storedUserMessage = conversation.mayStore
+      ? store.addMessage({ sessionId: chatReq.sessionId, role: "user", content: chatReq.message }).catch((error) => log.warn("Failed to store chat message", { error: nameOf(error) }))
+      : undefined;
 
     // The reply's id is made before the reply, so the visitor gets it before the row is written.
     // It is signed for this visitor: only they can rate the reply (/api/chat/rating).
@@ -231,7 +182,8 @@ export async function POST(request: NextRequest) {
         visitorId = newChatVisitorId();
         freshVisitorCookie = signChatVisitorId(visitorId, env.INTERNAL_SIGNING_SECRET);
       }
-      replyId = signChatReplyId(replyMessageId, visitorId, env.INTERNAL_SIGNING_SECRET);
+      // A reply that is not stored cannot be rated.
+      if (conversation.mayStore) replyId = signChatReplyId(replyMessageId, visitorId, env.INTERNAL_SIGNING_SECRET);
     }
 
     const started = Date.now();
@@ -246,6 +198,7 @@ export async function POST(request: NextRequest) {
     const factsOf = (reply: string) => replyFacts(knowledge ?? { parts: [], matched: null }, reply, chatReq.message);
     // The transcript is written after the response.
     const storeReply = async (reply: { text: string; tokens: number; latencyMs: number; provider: string; model?: string }) => {
+      if (!conversation.mayStore) return;
       try {
         await storedUserMessage;
         await store.addMessage({
@@ -262,7 +215,7 @@ export async function POST(request: NextRequest) {
           searchNote: knowledge?.searchNote,
         });
       } catch (error) {
-        log.warn("Failed to store chat transcript", { error: String(error) });
+        log.warn("Failed to store chat transcript", { error: nameOf(error) });
       }
     };
 
@@ -299,7 +252,7 @@ export async function POST(request: NextRequest) {
       { headers: { "Server-Timing": serverTiming, "Cache-Control": "no-store" } }
     );
   } catch (error) {
-    log.error("Chat API error", { error: String(error) });
+    log.error("Chat API error", { error: nameOf(error) });
     return jsonResponse({ error: "Internal server error" }, { status: 500 });
   }
 }

@@ -14,8 +14,8 @@ const ChatWidget = dynamic(() => import("./ChatWidget"), { ssr: false });
 // where the chatbot is off it never renders, so its code is never requested.
 // The path is read here and not in the layout: a layout does not render again
 // when the visitor moves between pages.
-export default function ChatWidgetLoader({ greeting, siteUrl, ...settings }: ChatPageSettings & { greeting: string; siteUrl: string }) {
+export default function ChatWidgetLoader({ greeting, ...settings }: ChatPageSettings & { greeting: string }) {
   const pathname = usePathname();
   if (!chatShownOn(settings, pathname)) return null;
-  return <ChatWidget greeting={greeting} suggestedQuestions={questionsFor(settings, pathname)} siteUrl={siteUrl} />;
+  return <ChatWidget greeting={greeting} suggestedQuestions={questionsFor(settings, pathname)} />;
 }

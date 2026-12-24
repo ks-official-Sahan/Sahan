@@ -321,6 +321,10 @@ export const LIMITS = {
   "privacy:global": { windowSeconds: 3600, max: 60, failMode: "open" },
   "chat:ip": { windowSeconds: 600, max: 20, failMode: "closed" },
   "chat:session": { windowSeconds: 60, max: 6, failMode: "closed" },
+  // Per IP hash or signed visitor id: far more than one person asks, far less than the site's daily replies.
+  "chat:day": { windowSeconds: 86_400, max: 100, failMode: "closed" },
+  // Every caller with no known IP and no visitor cookie together, so in practice their first messages.
+  "chat:anon": { windowSeconds: 86_400, max: 200, failMode: "closed" },
   // Ratings on chat replies, per signed visitor id.
   "chat:rating": { windowSeconds: 600, max: 30, failMode: "closed" },
   // Uncached deep-archive pages of the public content API (cursor requests).

@@ -51,7 +51,6 @@ export default async function SiteLayout({
           suggestedQuestions={chatbotConfig.suggestedQuestions}
           pageQuestions={chatbotConfig.pageQuestions}
           hiddenPages={chatbotConfig.hiddenPages}
-          siteUrl={origin}
         />
       )}
     </SiteShell>
