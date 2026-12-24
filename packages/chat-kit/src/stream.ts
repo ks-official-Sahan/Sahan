@@ -8,7 +8,7 @@ import { finishedUntil } from "./sentences";
 
 // runChat for a visitor who sees each sentence once it is complete and has passed the filter.
 
-/** Models run one at a time here, so a silent one is left sooner than in runChat. */
+/** Models run one at a time here, so a silent one is left sooner than in runChat. The last one may use the whole deadline. */
 const FIRST_SENTENCE_MS = 8_000;
 
 export interface StreamChatDeps extends RunChatDeps {

@@ -547,8 +547,8 @@ export function createAiService(deps: AiServiceDeps) {
 
   /**
    * generate() for a reply shown while it is written. One model at a time, never hedged: the next one starts
-   * only when the attempt failed before commit(). `timeoutMs` is the wait for commit(); after it the attempt
-   * may run to `deadlineMs`. Limits, cooldowns and attempts work as in generate().
+   * only when the attempt failed before commit(). `timeoutMs` is the wait for commit() while another model can
+   * still take over; the last one, and an attempt after commit(), may run to `deadlineMs`. Limits, cooldowns and attempts work as in generate().
    */
   async function stream(prompt: ModelPrompt, options: AiStreamOptions): Promise<AiStreamResult> {
     const startedAll = now();
@@ -600,7 +600,8 @@ export function createAiService(deps: AiServiceDeps) {
         continue;
       }
 
-      const { outcome, committed } = await streamAttempt(provider, prompt, Math.min(timeoutMs, left()), left, options, settle);
+      const another = ordered.slice(index + 1).some((p) => !skipped(p));
+      const { outcome, committed } = await streamAttempt(provider, prompt, another ? Math.min(timeoutMs, left()) : left(), left, options, settle);
       const ms = now() - started;
 
       if (outcome.ok) {
@@ -774,8 +775,7 @@ async function sdkStream(model: Parameters<typeof streamText>[0]["model"], promp
     return { ok: true, text, ...reported(finish.usage, finish.model) };
   } catch (error) {
     const status = (error as { statusCode?: number })?.statusCode;
-    // Some gateways refuse a streamed request or its stream_options: ask for the reply in one piece.
-    if ((status === 400 || status === 422) && !text) return asOnePiece(sdkGenerate(model, prompt, options), options.onText);
+    // Never asked again here, also not without streaming: one reservation covers one request.
     if (status) return httpOutcome(status);
     return { ok: false, errorClass: options.signal?.aborted ? "timeout" : "transport", retryable: true };
   }

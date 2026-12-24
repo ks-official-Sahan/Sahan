@@ -201,6 +201,26 @@ test("timeoutMs is the wait for commit; deadlineMs ends a committed reply", asyn
   assert.ok(Date.now() - started >= 300, "a committed reply runs past timeoutMs");
 });
 
+test("the last model that can answer may use the rest of the deadline before its first piece", async () => {
+  const slow = (name: string) => streaming(name, [], undefined, {
+    stream: async (_prompt, { onText }) => {
+      await tick(80);
+      onText("Late.");
+      return { ok: true, text: "Late." };
+    },
+  });
+  const alone = await run({ providers: [slow("a")], timeoutMs: 20, deadlineMs: 2_000 });
+  assert.deepEqual(alone.received, ["a:Late."]);
+
+  // The third shares the failed key, so the second is the last one left.
+  const unauthorized: AiOutcome = { ok: false, errorClass: "http_401", retryable: true, status: 401 };
+  const last = await run({ providers: [streaming("c1", [], unauthorized, { group: "c" }), slow("a"), streaming("c2", ["no"], undefined, { group: "c" })], timeoutMs: 20, deadlineMs: 2_000 });
+  assert.deepEqual(last.received, ["a:Late."]);
+
+  const two = await run({ providers: [slow("a"), streaming("b", ["yes"])], timeoutMs: 20, deadlineMs: 2_000 });
+  assert.deepEqual(two.received, ["b:yes"]);
+});
+
 test("no provider, and a visitor who already left", async () => {
   assert.equal((await run({ providers: [] })).result.errorClass, "no_provider");
   const { result, received } = await run({ providers: [streaming("a", ["no"])] }, undefined, AbortSignal.abort());
@@ -264,13 +284,20 @@ test("OpenAI-compatible: a stopped connection, a cut reply and an HTTP failure a
   assert.equal(!limited.outcome.ok && limited.outcome.status, 429);
 });
 
-test("OpenAI-compatible: a gateway that refuses a streamed request is asked for the reply in one piece", async () => {
-  const whole = { id: "x", object: "chat.completion", created: 1, model: "m", choices: [{ index: 0, message: { role: "assistant", content: "Whole." }, finish_reason: "stop" }] };
-  const { fetchImpl, bodies } = fakeFetch({ status: 400, json: { error: { message: "stream_options is not supported" } } }, { json: whole });
-  const { pieces, outcome } = await streamOnce(compatible(fetchImpl));
-  assert.deepEqual(pieces, ["Whole."]);
-  assert.equal(outcome.ok, true);
-  assert.deepEqual(bodies.map((body) => Boolean(body.stream)), [true, false]);
+test("OpenAI-compatible: a refused streamed request is one request, and the next model takes over", async () => {
+  for (const status of [400, 422]) {
+    const { fetchImpl, bodies } = fakeFetch({ status, json: { error: { message: "stream_options is not supported" } } });
+    let reserved = 0;
+    const reserve = async () => {
+      reserved += 1;
+      return { ok: true as const, settle: async () => {} };
+    };
+    const { result, received } = await run({ providers: [compatible(fetchImpl), streaming("b", ["yes"])], reserve });
+    assert.deepEqual(received, ["b:yes"]);
+    assert.equal(result.attempts[0].errorClass, `http_${status}`);
+    assert.equal(bodies.length, 1);
+    assert.equal(reserved, 2);
+  }
 });
 
 test("OpenRouter: a paid model stays blocked", async () => {
