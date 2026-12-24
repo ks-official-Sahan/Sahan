@@ -244,7 +244,8 @@ test("Post sources: the preview is what is sent, a changed source is previewed a
   const changedDigest = "b".repeat(64);
   const bodies: Array<{ sources?: unknown[]; sourcesDigest?: string }> = [];
   const ref = { kind: "work", id: "w1" };
-  await page.route("**/api/admin/ai/sources", (route) =>
+  // A draft asks with ?private=1, which a glob without the query would let through.
+  await page.route(/\/api\/admin\/ai\/sources(\?.*)?$/, (route) =>
     route.fulfill({ json: { options: [{ ...ref, label: "Harbour app", detail: "Bookings" }, { kind: "skill", id: "s1", label: "TypeScript" }], unavailable: [] } }),
   );
   await page.route("**/api/admin/ai/sources/preview", (route) =>
