@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import type { ChatTurn } from "@sahan-sac/chat-kit/types";
+
 import type { KnowledgeKind, KnowledgePartRow } from "@/lib/data/knowledge";
 
-import { findParts } from "./find-parts";
+import { findParts as findWith } from "./find-parts";
 import { knowledgeText } from "./knowledge";
+import { VOYAGE_MODEL } from "./voyage/client";
+import type { VoyageAnswer } from "./voyage/search";
 
 const row = (id: string, over: Partial<KnowledgePartRow> = {}): KnowledgePartRow => ({
   id, kind: "work" as KnowledgeKind, refId: id, part: 0, title: id, text: `Work: ${id}`, url: `/works/${id}`, core: false, blockedReason: null, updatedAt: new Date(0), ...over,
@@ -23,6 +27,8 @@ function reader(found: KnowledgePartRow[], core = [owner, services]) {
     },
   };
 }
+const findParts = (question: string, turns: readonly ChatTurn[], source: ReturnType<typeof reader>, voyage: VoyageAnswer = { ok: false, note: "Voyage has no key" }) =>
+  findWith(question, turns, source, async () => voyage);
 const ids = (parts: readonly { id: string }[]) => parts.map((part) => part.id);
 
 test("the core is always sent, first and once, with one search for the question", async () => {
@@ -66,4 +72,34 @@ test("the size is fixed, and the text is exactly the parts returned", async () =
   assert.ok(text.length < 33_000);
   assert.ok(found.parts.length > 5 && found.parts.length < 50);
   for (const part of found.parts) assert.ok(text.includes(`### ${part.title}\n`));
+});
+
+const prepared = (id: string, over = {}) => ({ ...row(id, over), rank: 0.8, vectorModel: VOYAGE_MODEL });
+
+test("without Voyage the text search answers, and the note says why", async () => {
+  const found = await findParts("Which shop?", [], reader([row("shop")]));
+  assert.deepEqual([found.search, found.searchNote], ["text", "Voyage has no key"]);
+  assert.deepEqual(ids(found.parts).slice(2), ["shop"]);
+});
+
+test("Voyage's parts come first and once, the core still leads, and there is no note", async () => {
+  const found = await findParts("Which shop?", [], reader([prepared("shop-a"), prepared("shop-b")]), { ok: true, own: [prepared("market"), prepared("shop-b")], around: [prepared("earlier")] });
+  assert.deepEqual(ids(found.parts), ["owner", "services", "market", "shop-b", "earlier", "shop-a"]);
+  assert.deepEqual([found.search, found.searchNote], ["voyage", null]);
+});
+
+test("a part without a current vector is still found, before Voyage's own fill the size limit", async () => {
+  const long = { text: `Work ${"x".repeat(1400)}` };
+  const own = Array.from({ length: 30 }, (_, index) => prepared(`v${index}`, long));
+  for (const vectorModel of [null, "voyage-old"]) {
+    const found = await findParts("Which shop?", [], reader([{ ...row("shop"), vectorModel } as KnowledgePartRow]), { ok: true, own, around: [] });
+    assert.deepEqual(ids(found.parts).slice(2, 5), ["v0", "shop", "v1"]);
+  }
+});
+
+test("a question in other words counts as matched when Voyage finds it, a thank-you never does", async () => {
+  const voyage: VoyageAnswer = { ok: true, own: [prepared("clinic")], around: [] };
+  assert.equal((await findParts("Medical software?", [], reader([]), voyage)).matched, true);
+  assert.equal((await findParts("Medical software?", [], reader([]), { ok: true, own: [], around: [prepared("clinic")] })).matched, false);
+  assert.equal((await findParts("Thanks!", [], reader([]), voyage)).matched, null);
 });

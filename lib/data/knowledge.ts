@@ -42,6 +42,8 @@ export interface KnowledgePartRow {
 export interface KnowledgeMatch extends KnowledgePartRow {
   /** Higher is better. Comparable within one search only. */
   rank: number;
+  /** Model of the part's current vector, or null when it has none. Only `search` sets it. */
+  vectorModel?: string | null;
 }
 
 /** What the chatbot may do. Every method leaves blocked parts out. */
@@ -52,6 +54,14 @@ export interface KnowledgeReader {
   search(text: string, limit: number): Promise<KnowledgeMatch[]>;
   /** Parts of every kind, core first, then by KNOWLEDGE_KINDS order. */
   all(limit: number): Promise<KnowledgePartRow[]>;
+}
+
+/** Search by meaning, for the chatbot. Blocked parts and vectors of an older text or another model never count. */
+export interface KnowledgeVectors {
+  /** Usable parts, and how many of them have a current vector of `model`. */
+  embeddedCount(model: string): Promise<{ total: number; ready: number }>;
+  /** The parts closest to `vector`, closest first. `rank` is the cosine: both vectors must have length 1. */
+  nearest(model: string, vector: readonly number[], limit: number): Promise<KnowledgeMatch[]>;
 }
 
 export interface KnowledgeFilter {
@@ -86,7 +96,7 @@ export interface PartToEmbed {
   hash: string;
 }
 
-export interface KnowledgeRepo extends KnowledgeReader {
+export interface KnowledgeRepo extends KnowledgeReader, KnowledgeVectors {
   /** By kind and title, blocked parts included with their reason. */
   list(filter: KnowledgeFilter): Promise<{ rows: KnowledgePartRow[]; total: number }>;
 
@@ -106,8 +116,6 @@ export interface KnowledgeRepo extends KnowledgeReader {
 
   /** Usable parts without a current vector of `model`, oldest first. */
   toEmbed(model: string, limit: number): Promise<PartToEmbed[]>;
-  /** Usable parts, and how many of them have a current vector of `model`. */
-  embeddedCount(model: string): Promise<{ total: number; ready: number }>;
   /** Saves vectors; a part whose text changed since `hash` is skipped. Returns how many were saved. */
   saveEmbeddings(model: string, rows: readonly { id: string; hash: string; embedding: readonly number[] }[]): Promise<number>;
 }

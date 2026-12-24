@@ -12,7 +12,7 @@ import { chatSite } from "./site";
 
 // The reference text of a chat request. It reads the Knowledge table and nothing
 // else of the site's content (isolation.test.ts); lib/chatbot/knowledge/sync.ts
-// fills that table. Not cached: two small queries, and an item unpublished a moment
+// fills that table. Not cached: a few small queries, and an item unpublished a moment
 // ago is already gone (a dropped cache tag would still serve the old text once).
 
 /** Sent every time, so that a question the search finds nothing for still gets a page to look at. */

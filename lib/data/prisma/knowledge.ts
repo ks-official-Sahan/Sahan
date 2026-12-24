@@ -25,7 +25,8 @@ export function knowledgeRepo(client: DbClient): KnowledgeRepo {
       const vector = Prisma.sql`to_tsvector('english'::regconfig, "title" || ' ' || "text")`;
       const query = Prisma.sql`websearch_to_tsquery('english'::regconfig, ${terms.join(" or ")})`;
       return client.$queryRaw<KnowledgeMatch[]>`
-        SELECT "id", "kind", "refId", "part", "title", "text", "url", "core", "blockedReason", "updatedAt", ts_rank(${vector}, ${query})::float8 AS "rank"
+        SELECT "id", "kind", "refId", "part", "title", "text", "url", "core", "blockedReason", "updatedAt", ts_rank(${vector}, ${query})::float8 AS "rank",
+          CASE WHEN "embeddedHash" = "hash" THEN "embeddingModel" END AS "vectorModel"
         FROM ${table("knowledge_parts")}
         WHERE ${vector} @@ ${query} AND "blockedReason" IS NULL
         ORDER BY "rank" DESC, "id"
@@ -114,6 +115,20 @@ export function knowledgeRepo(client: DbClient): KnowledgeRepo {
         SELECT count(*)::int AS "total", (count(*) FILTER (WHERE "embeddedHash" = "hash" AND "embeddingModel" = ${model}))::int AS "ready"
         FROM ${table("knowledge_parts")} WHERE "blockedReason" IS NULL`;
       return row;
+    },
+    nearest(model, vector, limit) {
+      // The question's vector is parsed once, not once per part.
+      // shortcut: every vector is read for each question, fine for some thousand parts; more needs a vector index.
+      return client.$queryRaw<KnowledgeMatch[]>`
+        WITH asked AS MATERIALIZED (SELECT ${`{${vector.join(",")}}`}::text::real[] AS "vector")
+        SELECT "id", "kind", "refId", "part", "title", "text", "url", "core", "blockedReason", "updatedAt", closeness."rank"
+        FROM ${table("knowledge_parts")}
+        CROSS JOIN asked
+        CROSS JOIN LATERAL (SELECT sum(pair.a::float8 * pair.b::float8) AS "rank" FROM unnest("embedding", asked."vector") AS pair(a, b)) AS closeness
+        WHERE "blockedReason" IS NULL AND "embeddedHash" = "hash" AND "embeddingModel" = ${model}
+          AND cardinality("embedding") = cardinality(asked."vector")
+        ORDER BY closeness."rank" DESC, "id"
+        LIMIT ${limit}`;
     },
     async saveEmbeddings(model, rows) {
       const saved = await Promise.all(

@@ -78,3 +78,11 @@ test("only usable parts with a vector of this model and this text count as ready
   assert.ok(sql[0].text.includes(`"blockedReason" IS NULL`));
   assert.ok(sql[0].values.includes("m"));
 });
+
+test("the closest parts: only usable ones with a vector of this model and this text", async () => {
+  const { sql, client } = recorder();
+  await knowledgeRepo(client).nearest("m", [0.5, -1e-7], 5);
+  assert.ok(sql[0].text.includes(`"blockedReason" IS NULL AND "embeddedHash" = "hash" AND "embeddingModel" = ?`));
+  assert.deepEqual(sql[0].values.slice(0, 1), ["{0.5,-1e-7}"]);
+  assert.ok(sql[0].values.includes("m") && sql[0].values.includes(5));
+});

@@ -53,6 +53,12 @@ export interface ChatReplyFacts {
   searchNote?: string | null;
 }
 
+export interface ChatSearchCount {
+  search: string;
+  searchNote: string | null;
+  replies: number;
+}
+
 export interface ChatSessionListRow {
   id: string;
   sessionId: string;
@@ -90,6 +96,8 @@ export interface ChatRepo {
   findConversation(sessionId: string, messageLimit: number): Promise<ChatConversationRow | null>;
   /** Sets or changes the rating of one assistant reply. False when there is no such reply. */
   rateReply(id: string, rating: 1 | -1): Promise<boolean>;
+  /** How many replies since `since` each search found the Knowledge for, by its note, most first. */
+  searchCounts(since: Date): Promise<ChatSearchCount[]>;
   /** Deletes the session; its messages cascade. False when it did not exist. */
   deleteSession(sessionId: string): Promise<boolean>;
   /** Conversations whose last message is before `cutoff` and that no lead is linked to. */
