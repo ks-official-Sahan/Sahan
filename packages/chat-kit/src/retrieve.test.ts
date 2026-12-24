@@ -48,7 +48,8 @@ test("used: a link to the address, the title, or enough of its own words", () =>
 
 test("used: another page whose address starts the same is not it", () => {
   const works = part("Works page", "All of it.", "/works", false);
-  assert.deepEqual(usedParts([works, clinic], "See /works/clinic-two and /works/clinic/x.", "q"), []);
+  // Not found by the search, so that only its address can count.
+  assert.deepEqual(usedParts([works, { ...clinic, matched: false }], "See /works/clinic-two and /works/clinic/x.", "q"), []);
   assert.deepEqual(usedParts([works, clinic], "See [all](/works).", "q"), [works]);
   assert.deepEqual(usedParts([part("Start", "Text", "/", false)], "See /works.", "q"), []);
 });
