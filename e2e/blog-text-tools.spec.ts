@@ -65,12 +65,15 @@ test("a suggestion for text that has changed is not applied", async ({ page }) =
 
   await body.click();
   // Not Home: on a Mac it scrolls and leaves the caret where it is.
-  await page.keyboard.press("ControlOrMeta+a");
-  for (const key of ["ArrowLeft", "ArrowRight"]) {
-    await page.keyboard.press(key);
-    // The editor hears of a moved caret one event later; typing before that replaces the old selection.
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  }
+  await expect(async () => {
+    for (const key of ["ControlOrMeta+a", "ArrowLeft", "ArrowRight"]) {
+      await page.keyboard.press(key);
+      // The editor hears of a moved caret one event later, and can put the old selection back before that.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    }
+    const caret = await page.evaluate(() => [getSelection()?.isCollapsed, getSelection()?.anchorOffset]);
+    expect(caret).toEqual([true, 1]);
+  }).toPass({ timeout: 10_000 });
   await page.keyboard.type("X");
   await suggestion(page).getByRole("button", { name: "Accept" }).click();
 
