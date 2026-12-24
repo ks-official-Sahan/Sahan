@@ -3,7 +3,8 @@ import { test } from "node:test";
 
 import type { AiProvider } from "@sahan-sac/ai-core/providers";
 import type { OutlineEntry } from "@sahan-sac/blog-kit/outline";
-import type { SourceMention } from "@/lib/blog/sources/private";
+import type { SourceMention } from "@sahan-sac/blog-kit/redact";
+
 import type { WritingSectionRow, WritingSessionRow } from "@/lib/data/writing";
 
 import { planOutline, type PlanDeps } from "./core";

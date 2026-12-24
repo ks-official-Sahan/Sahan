@@ -10,7 +10,7 @@ import { toast } from "@/lib/admin/toast";
 import type { WritingView } from "@/lib/blog/writing/view";
 import { cn } from "@/lib/utils";
 import type { OutlineEntry } from "@sahan-sac/blog-kit/outline";
-import { sourceKey, type PostSourceRef, type SourcesPreview } from "@sahan-sac/blog-kit/sources";
+import { isPrivateSourceKind, sourceKey, type PostSourceRef, type SourcesPreview } from "@sahan-sac/blog-kit/sources";
 
 import OutlineEditor, { type OutlineRow } from "./OutlineEditor";
 import { seenRefs } from "../sources/selection";
@@ -32,7 +32,13 @@ const UNREACHABLE = "The server could not be reached. Your text is still here: t
 const rowsOf = (entries: readonly OutlineEntry[]): OutlineRow[] => entries.map(({ id, heading, notes }, key) => ({ key, id, heading, notes }));
 const entriesOf = (rows: readonly OutlineEntry[]): OutlineEntry[] => rows.map(({ id, heading, notes }) => ({ ...(id ? { id } : {}), heading, notes }));
 const keyOf = (rows: readonly OutlineEntry[]) => JSON.stringify(rows.map(({ id, heading, notes }) => [id, heading.trim(), notes.trim()]));
-const sameSources = (refs: readonly PostSourceRef[], { sources }: WritingView) => JSON.stringify(refs.map(sourceKey)) === JSON.stringify(seenRefs(sources).map(sourceKey));
+const keysOf = (refs: readonly PostSourceRef[]) => JSON.stringify(refs.map(sourceKey));
+
+/** Without the saved private sources that are not in the picker: the server keeps those, so leaving one out changes nothing. */
+function sameSources(refs: readonly PostSourceRef[], { sources }: WritingView): boolean {
+  const chosen = new Set(refs.map(sourceKey));
+  return keysOf(refs) === keysOf(seenRefs(sources).filter((ref) => !isPrivateSourceKind(ref.kind) || chosen.has(sourceKey(ref))));
+}
 const settingsKey = ({ brief, instructions, reference, tone, length, model }: Settings) =>
   JSON.stringify([brief.trim(), instructions.trim(), reference.trim(), tone, length, model && [model.provider, model.model, model.effort]]);
 
@@ -55,7 +61,7 @@ export default function WritingSteps({
   initial: WritingView | null;
   settings: Settings;
   sources: SourcesGate;
-  /** False while Short is chosen: hidden, but unsaved sections stay. */
+  /** False while the post is written in one go: hidden, but unsaved sections stay. */
   active: boolean;
   /** Puts another person's saved fields into the assistant. */
   onSettings: (settings: Settings) => void;
@@ -127,7 +133,7 @@ export default function WritingSteps({
     const result = await saveWritingAction({ sessionId: base.id, version: base.version, settings: { ...settings, sources: sources.refs }, sections });
     if (result.ok) {
       // A private source that was already used stays with the post.
-      if (!sameSources(sources.refs, result.writing)) sources.onSaved(seenRefs(result.writing.sources));
+      if (keysOf(sources.refs) !== keysOf(seenRefs(result.writing.sources))) sources.onSaved(seenRefs(result.writing.sources));
       return result.writing;
     }
     refused(result, sections);
@@ -178,8 +184,8 @@ export default function WritingSteps({
         base = started.writing;
         if (postId) adopt(base);
         else openPost = started.postId;
-      } else if (settingsKey(settings) !== settingsKey(base.settings)) {
-        // The plan is made from the saved fields. Unsaved rows stay on the page until the new Outline is here.
+      } else if (settingsKey(settings) !== settingsKey(base.settings) || !sameSources(sources.refs, base)) {
+        // The plan is made from the saved fields and sources. Unsaved rows stay on the page until the new Outline is here.
         base = await save(entriesOf(base.sections), base);
         if (!base) return;
         setWriting(base);

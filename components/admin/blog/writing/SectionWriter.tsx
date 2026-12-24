@@ -6,10 +6,10 @@ import { badgeDangerClass, badgeSuccessClass, buttonVariants } from "@/component
 import Icon from "@/components/icons/Icon";
 import { applyLateSectionAction } from "@/lib/actions/blog-sections";
 import type { SourcesConfirmation } from "@/lib/blog/sources/core";
-import type { SourceMention } from "@/lib/blog/sources/private";
 import type { LateSection, Placement, SavedPost } from "@/lib/blog/writing/sections";
 import type { WritingView } from "@/lib/blog/writing/view";
 import { cn } from "@/lib/utils";
+import type { SourceMention } from "@sahan-sac/blog-kit/redact";
 import { firstUnfinished, sectionPrint } from "@sahan-sac/blog-kit/sections";
 import type { PostSourceRef, SourcesPreview } from "@sahan-sac/blog-kit/sources";
 
@@ -96,6 +96,8 @@ export default function SectionWriter(props: SectionWriterProps) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [warning, setWarning] = useState<string | null>(null);
+  /** Headings of new texts that name or link a private source. */
+  const [naming, setNaming] = useState<string[]>([]);
 
   useEffect(() => {
     if (question) questionRef.current?.focus();
@@ -116,7 +118,7 @@ export default function SectionWriter(props: SectionWriterProps) {
   }
 
   /** Writes one section; null when writing has to stop. */
-  async function writeOne(current: WritingView, target: Target | undefined): Promise<WritingView | null> {
+  async function writeOne(current: WritingView, heading: string, target: Target | undefined): Promise<WritingView | null> {
     let reply: Reply;
     try {
       const response = await fetch("/api/admin/ai/writing/section", {
@@ -131,7 +133,7 @@ export default function SectionWriter(props: SectionWriterProps) {
 
     const latest = reply.writing ?? reply.latest;
     if (latest) live.current.onWriting(latest);
-    if (reply.mentions) setWarning("The new text may name a private source. Read it before you publish.");
+    if (reply.mentions?.length) setNaming((headings) => [...headings, heading]);
     if (reply.ok && reply.writing) return showSaved(reply.post) ? reply.writing : null;
     if (reply.preview) live.current.sources.onPreview(reply.preview);
     if (reply.late) setQuestion({ kind: "late", error: reply.error ?? "", late: reply.late });
@@ -146,13 +148,14 @@ export default function SectionWriter(props: SectionWriterProps) {
     setQuestion(null);
     setError(null);
     setWarning(null);
+    setNaming([]);
     let current: WritingView | null = writing;
     while (current) {
       const section = target ? current.sections.find(({ id }) => id === target.sectionId) : firstUnfinished(current.sections);
       if (!section) break;
       setBusyId(section.id);
       setNotice(`Writing "${section.heading}"…`);
-      current = await writeOne(current, target);
+      current = await writeOne(current, section.heading, target);
       setNotice(current ? `"${section.heading}" is saved.` : "");
       if (target || stop.current) break;
       if (current && firstUnfinished(current.sections) && (live.current.disabled || live.current.sources.pending)) {
@@ -314,6 +317,11 @@ export default function SectionWriter(props: SectionWriterProps) {
       {warning ? (
         <p role="alert" className="text-sm text-warning">
           {warning}
+        </p>
+      ) : null}
+      {naming.length ? (
+        <p role="alert" className="text-sm text-warning">
+          {`The new text of ${naming.map((heading) => `"${heading}"`).join(", ")} may name or link a private source. Read it before you publish.`}
         </p>
       ) : null}
       <p role="status" aria-live="polite" className="text-xs text-muted-foreground">

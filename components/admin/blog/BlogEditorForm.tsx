@@ -531,6 +531,7 @@ export default function BlogEditorForm({
                     open={publishOpen}
                     onClose={() => setPublishOpen(false)}
                     target={{ fields: { title, excerpt, content, coverMediaId, coverAlt, seoTitle, seoDescription } }}
+                    canUseAi={canUseAi}
                   >
                     <PublishButton intent="publish" canPublish={canPublish} label="Publish" pendingLabel="Publishing…" />
                   </PublishSheet>
@@ -616,7 +617,7 @@ export default function BlogEditorForm({
               />
             ) : null}
 
-            <BodyEditorCard content={content} onChange={setContent} />
+            <BodyEditorCard content={content} onChange={setContent} canUseAi={canUseAi} />
 
             {canUseAi ? (
               <SuggestionsCard

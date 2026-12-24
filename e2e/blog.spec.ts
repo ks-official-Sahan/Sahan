@@ -160,55 +160,6 @@ test("a model can be chosen for one post, and a fallback is named", async ({ pag
   await expect(page.getByLabel("Model", { exact: true })).toHaveValue("");
 });
 
-test("Post sources: the preview is what is sent, a changed source is previewed again, and an item can be removed", async ({ page }) => {
-  const digest = "a".repeat(64);
-  const changedDigest = "b".repeat(64);
-  const bodies: Array<{ sources?: unknown[]; sourcesDigest?: string }> = [];
-  const ref = { kind: "work", id: "w1" };
-  await page.route("**/api/admin/ai/sources", (route) =>
-    route.fulfill({ json: { options: [{ ...ref, label: "Harbour app", detail: "Bookings" }, { kind: "skill", id: "s1", label: "TypeScript" }], unavailable: [] } }),
-  );
-  await page.route("**/api/admin/ai/sources/preview", (route) =>
-    route.fulfill({ json: { text: "Work: Harbour app", digest, items: [{ ...ref, label: "Harbour app", text: "Work: Harbour app" }], dropped: [] } }),
-  );
-  await page.route("**/api/admin/ai/generate-post", (route) => {
-    bodies.push(route.request().postDataJSON());
-    const sourcesPreview = { text: "Work: Harbour", digest: changedDigest, items: [{ ...ref, label: "Harbour app", text: "Work: Harbour, renamed" }], dropped: [] };
-    return route.fulfill({ status: 409, json: { ok: false, error: "The Post sources changed since you previewed them.", sourcesPreview } });
-  });
-
-  await page.goto("/admin/blog/new");
-  await page.getByLabel("What should this post be about?").fill("A post with sources");
-  await page.getByText("Post sources", { exact: false }).first().click();
-  await page.getByLabel("Search sources").fill("harbour");
-  await expect(page.getByRole("checkbox", { name: /TypeScript/ })).toHaveCount(0);
-  await page.getByRole("checkbox", { name: /Harbour app/ }).check();
-
-  const preview = page.getByRole("group", { name: "Post sources preview" });
-  await expect(preview.getByText("Work: Harbour app", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Generate post" }).click();
-
-  await expect(page.getByText("The Post sources changed since you previewed them.")).toBeVisible();
-  await expect(preview.getByText("Work: Harbour, renamed")).toBeVisible();
-  expect(bodies[0]).toMatchObject({ sources: [ref], sourcesDigest: digest });
-
-  await preview.getByRole("button", { name: "Remove Harbour app" }).click();
-  await expect(preview.getByText("Work: Harbour, renamed")).toHaveCount(0);
-  await expect(page.getByRole("checkbox", { name: /Harbour app/ })).not.toBeChecked();
-});
-
-test("a private kind is refused by one-click writing and dropped from a preview", async ({ page }, testInfo) => {
-  const headers = { origin: new URL(testInfo.project.use.baseURL ?? "http://localhost:3100").origin };
-  const preview = await page.request.post("/api/admin/ai/sources/preview", { headers, data: { sources: [{ kind: "lead", id: "unknown" }] } });
-  expect(preview.status()).toBe(200);
-  expect(await preview.json()).toMatchObject({ text: "", items: [], dropped: [{ kind: "lead", id: "unknown" }] });
-  const generate = await page.request.post("/api/admin/ai/generate-post", {
-    headers,
-    data: { prompt: "p", tone: "Technical", length: "Short", sources: [{ kind: "lead", id: "unknown" }] },
-  });
-  expect(generate.status()).toBe(400);
-});
-
 test("the check before publishing warns, leads to the place and never blocks", async ({ page }) => {
   test.setTimeout(180_000);
   const id = uniqueId(test.info().workerIndex);
@@ -284,4 +235,101 @@ test("title and link suggestions are accepted one by one, and a link is one undo
   // The fixtures' only provider reads text, so image descriptions are not offered and the reason shows.
   await expect(page.getByText("Not available: no AI provider that accepts images is switched on for the blog.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Suggest description/ })).toHaveCount(0);
+});
+
+test("Post sources: the preview is what is sent, a changed source is previewed again, and an item can be removed", async ({ page }) => {
+  const digest = "a".repeat(64);
+  const changedDigest = "b".repeat(64);
+  const bodies: Array<{ sources?: unknown[]; sourcesDigest?: string }> = [];
+  const ref = { kind: "work", id: "w1" };
+  await page.route("**/api/admin/ai/sources", (route) =>
+    route.fulfill({ json: { options: [{ ...ref, label: "Harbour app", detail: "Bookings" }, { kind: "skill", id: "s1", label: "TypeScript" }], unavailable: [] } }),
+  );
+  await page.route("**/api/admin/ai/sources/preview", (route) =>
+    route.fulfill({ json: { text: "Work: Harbour app", digest, items: [{ ...ref, label: "Harbour app", text: "Work: Harbour app" }], dropped: [] } }),
+  );
+  await page.route("**/api/admin/ai/generate-post", (route) => {
+    bodies.push(route.request().postDataJSON());
+    const sourcesPreview = { text: "Work: Harbour", digest: changedDigest, items: [{ ...ref, label: "Harbour app", text: "Work: Harbour, renamed" }], dropped: [] };
+    return route.fulfill({ status: 409, json: { ok: false, error: "The Post sources changed since you previewed them.", sourcesPreview } });
+  });
+
+  await page.goto("/admin/blog/new");
+  await page.getByLabel("What should this post be about?").fill("A post with sources");
+  await page.getByText("Post sources", { exact: false }).first().click();
+  await page.getByLabel("Search sources").fill("harbour");
+  await expect(page.getByRole("checkbox", { name: /TypeScript/ })).toHaveCount(0);
+  await page.getByRole("checkbox", { name: /Harbour app/ }).check();
+
+  const preview = page.getByRole("group", { name: "Post sources preview" });
+  await expect(preview.getByText("Work: Harbour app", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Generate post" }).click();
+
+  await expect(page.getByText("The Post sources changed since you previewed them.")).toBeVisible();
+  await expect(preview.getByText("Work: Harbour, renamed")).toBeVisible();
+  expect(bodies[0]).toMatchObject({ sources: [ref], sourcesDigest: digest });
+
+  await preview.getByRole("button", { name: "Remove Harbour app" }).click();
+  await expect(preview.getByText("Work: Harbour, renamed")).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: /Harbour app/ })).not.toBeChecked();
+});
+
+test("a private kind is refused by one-click writing and dropped from a preview", async ({ page }, testInfo) => {
+  const headers = { origin: new URL(testInfo.project.use.baseURL ?? "http://localhost:3100").origin };
+  const preview = await page.request.post("/api/admin/ai/sources/preview", { headers, data: { sources: [{ kind: "lead", id: "unknown" }] } });
+  expect(preview.status()).toBe(200);
+  expect(await preview.json()).toMatchObject({ text: "", items: [], dropped: [{ kind: "lead", id: "unknown" }] });
+  const generate = await page.request.post("/api/admin/ai/generate-post", {
+    headers,
+    data: { prompt: "p", tone: "Technical", length: "Short", sources: [{ kind: "lead", id: "unknown" }] },
+  });
+  expect(generate.status()).toBe(400);
+});
+
+test("the claims check runs only when asked, is a hint, and its failure leaves the other warnings", async ({ page }) => {
+  test.setTimeout(120_000);
+  const id = uniqueId(test.info().workerIndex);
+  const claim = "It is 40% faster than before.";
+  let calls = 0;
+  let fail = false;
+  await page.route("**/api/admin/ai/claims", (route) => {
+    calls += 1;
+    return fail
+      ? route.fulfill({ status: 502, json: { ok: false, error: "No AI provider answered." } })
+      : route.fulfill({
+          json: {
+            ok: true,
+            findings: [{ kind: "unsupported-claim", message: `No source for: ${claim}`, place: { field: "content", text: claim } }],
+            notes: ["A private Post source was left out and not sent again."],
+          },
+        });
+  });
+  await page.goto("/admin/blog/new");
+  await fillRequired(page, `E2E claims ${id}`, id);
+  await page.getByLabel("Post body").fill(`${claim} See http://localhost:3000/setup for more.`);
+
+  const sheet = page.getByRole("dialog");
+  const otherWarning = sheet.getByText("This link points to a private or local address.");
+  await page.getByRole("button", { name: "Publish now", exact: true }).click();
+  await expect(otherWarning).toBeVisible({ timeout: 30_000 });
+  expect(calls).toBe(0);
+
+  await sheet.getByRole("button", { name: "Check claims with AI" }).click();
+  await expect(sheet.getByText("This is a hint, not proof: the AI can be wrong.")).toBeVisible();
+  await expect(sheet.getByText("A private Post source was left out and not sent again.")).toBeVisible();
+  await expect(otherWarning).toBeVisible();
+  await sheet.getByRole("listitem").filter({ hasText: claim }).getByRole("button", { name: "Show in editor" }).click();
+  await expect(sheet).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(claim);
+
+  // Reopening shows the same answer without a second request.
+  await page.getByRole("button", { name: "Publish now", exact: true }).click();
+  await expect(sheet.getByText("This is a hint, not proof: the AI can be wrong.")).toBeVisible();
+  expect(calls).toBe(1);
+
+  fail = true;
+  await sheet.getByRole("button", { name: "Check claims again" }).click();
+  await expect(sheet.getByText("The claims check did not run. No AI provider answered. You can still publish.")).toBeVisible();
+  await expect(otherWarning).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
 });

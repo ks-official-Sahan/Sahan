@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { SourceOption, SourcesPreview } from "@sahan-sac/blog-kit/sources";
 
-import { confirmationOf, filterOptions, NO_SOURCES, previewPending, sourcesBody, withPreview } from "./selection";
+import { confirmationOf, filterOptions, NO_SOURCES, previewPending, savedSelection, seenRefs, sentSelection, sourcesBody, withPreview } from "./selection";
 
 const a: SourceOption = { kind: "work", id: "a", label: "Harbour app", detail: "Bookings" };
 const b: SourceOption = { kind: "post", id: "b", label: "Caching notes" };
@@ -39,4 +39,19 @@ test("private text needs a confirmation, and a new preview needs a new one", () 
   assert.equal(previewPending(seen), true);
   assert.equal(confirmationOf(seen), null);
   assert.deepEqual(confirmationOf({ ...seen, confirmed: true }), { digest: "d", edits: [{ kind: "lead", id: "l", text: "Mine" }] });
+});
+
+test("saved sources wait for their preview, which names them", () => {
+  const saved = savedSelection(seenRefs([{ kind: "private" }, { kind: "work", id: "a" }]));
+  assert.equal(previewPending(saved), true);
+  const next = withPreview(saved, preview({ items: [{ kind: "work", id: "a", label: "Harbour app", text: "A" }] }));
+  assert.deepEqual(next.chosen, [{ kind: "work", id: "a", label: "Harbour app" }]);
+});
+
+test("a private source the page left out comes back and has to be confirmed", () => {
+  const lead = { kind: "lead", id: "l", label: "A lead", text: "Lead" } as const;
+  const next = sentSelection({ chosen: [a], preview: null, dropped: [] }, preview({ items: [lead, { kind: "work", id: "a", label: "Harbour app", text: "A" }] }));
+  assert.deepEqual(next.chosen.map(({ id }) => id), ["l", "a"]);
+  assert.equal(previewPending(next), true);
+  assert.equal(confirmationOf(next), null);
 });

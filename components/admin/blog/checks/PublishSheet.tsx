@@ -11,18 +11,20 @@ export default function PublishSheet({
   open,
   onClose,
   target,
+  canUseAi,
   description,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   target: CheckTarget;
+  canUseAi: boolean;
   description?: string;
   children: ReactNode;
 }) {
   return (
     <Sheet open={open} onClose={onClose} title="Publish" description={description} footer={children}>
-      {open ? <PublishCheck target={target} onGo={onClose} /> : null}
+      {open ? <PublishCheck target={target} canUseAi={canUseAi} onGo={onClose} /> : null}
     </Sheet>
   );
 }

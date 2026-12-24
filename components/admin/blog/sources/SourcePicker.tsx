@@ -40,12 +40,15 @@ export default function SourcePicker({
   onChange,
   disabled,
   includePrivate = false,
+  previewSaved = false,
 }: {
   value: SourceSelection;
   onChange: (update: (current: SourceSelection) => SourceSelection) => void;
   disabled?: boolean;
   /** Only where writing in steps: one-click refuses private sources. The server still offers them to a developer only. */
   includePrivate?: boolean;
+  /** Saved sources arrive without a preview: ask for it when the picker mounts. Leave it out where the parent does that. */
+  previewSaved?: boolean;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -102,9 +105,8 @@ export default function SourcePicker({
     }
   }
 
-  // Saved sources arrive without a preview: ask for it once.
   useEffect(() => {
-    if (!value.chosen.length || value.preview) return;
+    if (!previewSaved || !value.chosen.length || value.preview) return;
     const timer = setTimeout(() => void choose(value.chosen), 0);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on mount only; later changes go through choose()
