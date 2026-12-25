@@ -44,10 +44,17 @@ test("a redirect from a saved address is not followed; other hosts pass through 
     seen.push({ url, redirect: init?.redirect });
     return new Response("ok", { status: url.includes("gw.example.com") ? 302 : 200 });
   }) as typeof fetch;
-  const guarded = guardedFetch(new Set(["https://gw.example.com"]), base);
+  const guarded = guardedFetch(new Set(["https://gw.example.com"]), base, publicHost);
   await assert.rejects(guarded("https://gw.example.com/v1/models", { method: "GET" }), /redirect/);
   assert.equal(seen[0].redirect, "manual");
   const other = await guarded("https://api.example.org/v1/models", { method: "GET" });
   assert.equal(other.status, 200);
   assert.equal(seen[1].redirect, undefined);
+});
+
+test("a saved address that now resolves privately is refused before any request", async () => {
+  let called = false;
+  const base = (async () => ((called = true), new Response("ok"))) as unknown as typeof fetch;
+  await assert.rejects(guardedFetch(new Set(["https://gw.example.com"]), base, privateHost)("https://gw.example.com/v1"), /private address/);
+  assert.equal(called, false);
 });

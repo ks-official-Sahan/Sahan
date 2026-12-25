@@ -1,9 +1,11 @@
 import type { DeliveryJob, WebhookRepo } from "@/lib/data/webhooks";
+import { pinnedFetch } from "@/lib/monitoring/pinned-fetch";
+import { resolvePublicAddresses } from "@/lib/monitoring/ssrf";
 
 import { CLAIM_LEASE_MS, DELIVERY_TIMEOUT_MS, nextState } from "./policy";
 import { openSecret } from "./secret-box";
 import { SIGNATURE_HEADER, signWebhook } from "./signature";
-import { resolvesPublic, webhookUrlProblem, type Lookup } from "./url-guard";
+import { webhookUrlProblem } from "./url-guard";
 
 // One signed POST per delivery. Dependencies come in as arguments (the repo,
 // the key, fetch, DNS), so every branch is unit tested without a network.
@@ -12,8 +14,9 @@ export interface DeliverDeps {
   repo: Pick<WebhookRepo, "claim" | "finish">;
   /** INTERNAL_SIGNING_SECRET: opens the endpoint secrets. */
   masterSecret: string;
+  /** Tests only: the real path connects to the checked addresses (pinnedFetch). */
   fetch?: typeof fetch;
-  lookup?: Lookup;
+  lookup?: (host: string) => Promise<string[]>;
   now?: () => number;
 }
 
@@ -33,10 +36,11 @@ async function send(job: DeliveryJob, deps: DeliverDeps, now: number): Promise<{
   if (!active) return { ok: false, error: "The endpoint is turned off." };
   const problem = webhookUrlProblem(url);
   if (problem) return { ok: false, error: problem };
-  if (!(await resolvesPublic(url, deps.lookup))) return { ok: false, error: "The endpoint's host resolves to a private address." };
+  // Throws for a private or unresolvable host; deliverOne records the message.
+  const addresses = await resolvePublicAddresses(new URL(url).hostname, deps.lookup);
 
   const body = JSON.stringify(job.payload);
-  const response = await (deps.fetch ?? fetch)(url, {
+  const request: RequestInit = {
     method: "POST",
     body,
     // A redirect could point anywhere, including inside the network.
@@ -50,7 +54,8 @@ async function send(job: DeliveryJob, deps: DeliverDeps, now: number): Promise<{
       "X-Sahan-Event": job.event,
       "X-Sahan-Delivery": job.id,
     },
-  });
+  };
+  const response = await (deps.fetch ? deps.fetch(url, request) : pinnedFetch(addresses, url, request));
   // The response body is never read: a consumer only has to answer 2xx.
   await response.body?.cancel().catch(() => undefined);
   return response.status >= 200 && response.status < 300 ? { ok: true, status: response.status } : { ok: false, status: response.status, error: `HTTP ${response.status}` };

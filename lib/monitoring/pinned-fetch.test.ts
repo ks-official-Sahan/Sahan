@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { after, before, describe, test } from "node:test";
+import { gzipSync } from "node:zlib";
+
+import { pinnedFetch } from "./pinned-fetch";
+
+// The names used here end in ".invalid" and never resolve: only the pinned address can answer.
+describe("pinnedFetch", () => {
+  let server: Server;
+  let origin = "";
+  const local = ["127.0.0.1"];
+
+  before(async () => {
+    server = createServer(async (req, res) => {
+      if (req.url === "/gzip") {
+        res.setHeader("Content-Encoding", "gzip");
+        return res.end(gzipSync("needle in here"));
+      }
+      if (req.url === "/redirect") return res.writeHead(302, { location: "/echo" }).end();
+      if (req.url === "/stream") return void res.write("first");
+      if (req.url === "/hang") return;
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      res.end(JSON.stringify({ host: req.headers.host, method: req.method, type: req.headers["content-type"], key: req.headers["x-key"], length: req.headers["content-length"], body }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    origin = `http://rebind.invalid:${(server.address() as AddressInfo).port}`;
+  });
+  after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+
+  test("connects to the approved address and keeps the host name", async () => {
+    const response = await pinnedFetch(local, `${origin}/echo`);
+    assert.equal(response.status, 200);
+    assert.equal(((await response.json()) as { host: string }).host, new URL(origin).host);
+  });
+
+  test("sends the method, headers and body, from init or from a Request", async () => {
+    const init = { method: "POST", headers: { "Content-Type": "application/json", "X-Key": "k" }, body: '{"é":1}' };
+    for (const response of [await pinnedFetch(local, new URL(`${origin}/echo`), init), await pinnedFetch(local, new Request(`${origin}/echo`, init))]) {
+      const { host: _host, ...seen } = (await response.json()) as Record<string, string>;
+      assert.deepEqual(seen, { method: "POST", type: "application/json", key: "k", length: "8", body: '{"é":1}' });
+    }
+  });
+
+  test("decodes a compressed body and returns a redirect instead of following it", async () => {
+    assert.equal(await (await pinnedFetch(local, `${origin}/gzip`)).text(), "needle in here");
+    assert.equal((await pinnedFetch(local, `${origin}/redirect`)).status, 302);
+  });
+
+  test("a server that never answers fails with the signal's own error", async () => {
+    await assert.rejects(pinnedFetch(local, `${origin}/hang`, { signal: AbortSignal.timeout(50) }), { name: "TimeoutError" });
+    await assert.rejects(pinnedFetch(local, `${origin}/echo`, { signal: AbortSignal.abort() }), { name: "AbortError" });
+  });
+
+  test("streams the body, and an abort during it reaches the reader", async () => {
+    const controller = new AbortController();
+    const reader = (await pinnedFetch(local, `${origin}/stream`, { signal: controller.signal })).body!.getReader();
+    assert.equal(new TextDecoder().decode((await reader.read()).value), "first");
+    controller.abort();
+    await assert.rejects(reader.read(), { name: "AbortError" });
+  });
+});
