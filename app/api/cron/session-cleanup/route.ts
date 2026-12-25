@@ -1,5 +1,6 @@
 import { isValidCronSecret } from "@/lib/cron/auth";
 import { sessionCleanupJob } from "@/lib/cron/jobs";
+import { restingAnswer } from "@/lib/cron/route";
 import { log } from "@/lib/log";
 
 // Cron route: delete expired and revoked sessions and expired tokens past a
@@ -12,6 +13,8 @@ export async function GET(request: Request) {
   if (!isValidCronSecret(request.headers.get("authorization"), process.env.CRON_SECRET)) {
     return new Response(null, { status: 401 });
   }
+  const resting = await restingAnswer();
+  if (resting) return resting;
 
   try {
     const result = await sessionCleanupJob();

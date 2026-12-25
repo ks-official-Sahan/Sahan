@@ -9,7 +9,8 @@ import { siteAlert } from "@/lib/email/templates";
 import { alertDevelopersOnce } from "@/lib/health/alert-once";
 import { log } from "@/lib/log";
 import { neonUsageSchema } from "@/lib/neon/budget";
-import { readNeonLevel, recordNeonUsage } from "@/lib/neon/level";
+import { recordNeonUsage } from "@/lib/neon/level";
+import { readNeonLevel } from "@/lib/neon/rest";
 
 // Cron route: runs the jobs QStash missed (lib/cron/catch-up.ts) and takes the
 // Neon usage report. Called by Vercel Cron once a day (vercel.json), by the

@@ -31,6 +31,7 @@ import { streamReply } from "@/lib/chatbot/stream-response";
 import { getEnv } from "@/lib/env";
 import { siteOrigins } from "@/lib/site-url";
 import { log } from "@/lib/log";
+import { databaseResting } from "@/lib/neon/rest";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import { isAllowedOrigin } from "@/lib/security/origin";
 import { readBodyText } from "@/lib/security/read-body";
@@ -116,6 +117,9 @@ export async function POST(request: NextRequest) {
       { status: 429, headers: { "Retry-After": String(sessionLimit.resetSeconds) } }
     );
   }
+
+  // No reply without the database: the widget shows the contact options.
+  if (await databaseResting()) return jsonResponse(CONTACT_FALLBACK, { status: 503 });
 
   // The runtime is read once, here, after every cheap check: an anonymous caller
   // cannot cause a configuration read without passing them. The stored chatbot

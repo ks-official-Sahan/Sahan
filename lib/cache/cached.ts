@@ -6,6 +6,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { isDbUnavailable } from "@/lib/data";
 import { dbConfigured, isBuildPhase } from "@/lib/db/state";
 import { log } from "@/lib/log";
+import { databaseResting } from "@/lib/neon/rest";
 import { noteCache } from "@/lib/observability/timing";
 
 import type { Kv } from "./memory";
@@ -92,9 +93,18 @@ const sameGenerations = (a: readonly string[], b: readonly string[]) => a.length
  * When the database is unavailable, an older copy answers instead of an error,
  * unless a purge has replaced its generation since: unpublished or edited
  * content never comes back.
+ * While the database rests (`resting`), any copy that no purge replaced
+ * answers, and a value with no copy is read once and kept.
  * Exported for tests; use cached() everywhere else.
  */
-export async function readThrough<T>(store: Kv, keyParts: string[], tags: string[], ttlSeconds: number, load: () => Promise<T>): Promise<T> {
+export async function readThrough<T>(
+  store: Kv,
+  keyParts: string[],
+  tags: string[],
+  ttlSeconds: number,
+  load: () => Promise<T>,
+  resting: () => Promise<boolean> = async () => false
+): Promise<T> {
   const dataKey = redisDataKey(keyParts);
   let hit: unknown;
   let generations: string[];
@@ -113,6 +123,11 @@ export async function readThrough<T>(store: Kv, keyParts: string[], tags: string
     noteCache("redisHit");
     return kept.v;
   }
+  const rests = await resting();
+  if (kept && rests) {
+    noteCache("redisHit");
+    return kept.v;
+  }
   noteCache("redisMiss");
 
   noteCache("load");
@@ -126,7 +141,7 @@ export async function readThrough<T>(store: Kv, keyParts: string[], tags: string
   }
   const envelope: Envelope<T> = { v: value, g: generations, t: Date.now() };
   // "Not found" answers stay short-lived: made-up addresses must not fill Redis.
-  await store.set(dataKey, envelope, { ttlSeconds: value == null ? ttlSeconds : LAST_GOOD_SECONDS }).catch(() => false);
+  await store.set(dataKey, envelope, { ttlSeconds: value == null ? (rests ? 86_400 : ttlSeconds) : LAST_GOOD_SECONDS }).catch(() => false);
   return value;
 }
 
@@ -153,6 +168,7 @@ interface Entry {
   tags: string[];
   revalidate: number | false;
   select?: (value: unknown) => unknown;
+  live?: boolean;
 }
 
 /**
@@ -201,7 +217,7 @@ async function cachedRun(id: string, args: unknown[]): Promise<unknown> {
     value = await load();
   } else {
     const keyParts = args.length === 0 ? id.split(":") : [...id.split(":"), JSON.stringify(args)];
-    value = await readThrough(kv, keyParts, entry.tags, Math.min(entry.revalidate, REDIS_CACHE_CAP_SECONDS), load);
+    value = await readThrough(kv, keyParts, entry.tags, Math.min(entry.revalidate, REDIS_CACHE_CAP_SECONDS), load, entry.live ? undefined : databaseResting);
   }
   return entry.select ? entry.select(value) : value;
 }
@@ -213,12 +229,13 @@ async function cachedRun(id: string, args: unknown[]): Promise<unknown> {
  * reads the clock (a clock read outside a cache scope makes a page dynamic,
  * and the Redis copy may be older than the fill). Never put a
  * code-default fallback inside `fn`: throw instead and use loadOrNull()
- * outside, so a fallback is never cached.
+ * outside, so a fallback is never cached. `live` keeps refreshing while the
+ * database rests: for a source that is not the database, and for the admin.
  */
 export function cached<Args extends unknown[], Result>(
   fn: (...args: Args) => Promise<Result>,
   keyParts: string[],
-  options: { tags: string[]; revalidate?: number | false; select?: (value: Result) => Result }
+  options: { tags: string[]; revalidate?: number | false; select?: (value: Result) => Result; live?: boolean }
 ): (...args: Args) => Promise<Result> {
   const id = keyParts.join(":");
   registry.set(id, {
@@ -226,6 +243,7 @@ export function cached<Args extends unknown[], Result>(
     tags: options.tags,
     revalidate: options.revalidate ?? DEFAULT_REVALIDATE_SECONDS,
     select: options.select as Entry["select"],
+    live: options.live,
   });
   // Without a database every loader throws, and an error thrown inside a
   // "use cache" fill fails the prerender even when the caller catches it. So

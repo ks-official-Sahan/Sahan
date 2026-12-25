@@ -5,6 +5,7 @@ import { verifyMediaSignature } from "@sahan-sac/media-kit/signature";
 
 import { env } from "@/lib/env";
 import { repos } from "@/lib/data";
+import { RETRY_LATER, databaseResting } from "@/lib/neon/rest";
 
 // GET /media/[mediaId]?w=800&q=85&sig=...
 // Delivers signed media from Cloudinary with restricted widths and qualities.
@@ -37,6 +38,8 @@ export async function GET(
   if (!verifyMediaSignature({ mediaId, width, quality }, sig || "", env.MEDIA_SIGNING_SECRET)) {
     return notFound();
   }
+
+  if (await databaseResting()) return new NextResponse(null, { status: 503, headers: RETRY_LATER });
 
   // Fetch the asset
   const asset = await repos.media.find(mediaId);

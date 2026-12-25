@@ -4,6 +4,7 @@ import type { DeliveryEvent } from "@sahan-sac/email-kit/tracking";
 
 import { repos } from "@/lib/data";
 import { log } from "@/lib/log";
+import { RETRY_LATER, databaseResting } from "@/lib/neon/rest";
 import { readBodyText } from "@/lib/security/read-body";
 
 // Shared tail of the provider webhooks (app/api/webhooks/email/*): read the
@@ -20,10 +21,11 @@ export async function readCappedBody(request: Request): Promise<string | null> {
 
 /**
  * Applies events. 200 once stored, even when no delivery matches (the
- * provider must not retry those forever); 500 on a database failure, so the
- * provider retries later.
+ * provider must not retry those forever); 500 on a database failure, 503 while the
+ * database rests, so the provider retries later.
  */
 export async function applyDeliveryEvents(events: DeliveryEvent[], providers: readonly string[]): Promise<Response> {
+  if (await databaseResting()) return new Response(null, { status: 503, headers: RETRY_LATER });
   try {
     let matched = 0;
     for (const event of events) {

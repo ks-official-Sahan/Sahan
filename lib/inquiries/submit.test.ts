@@ -26,7 +26,7 @@ function post(body: Record<string, unknown> = {}, origin = "http://localhost"): 
   });
 }
 
-function fakes(options: { limited?: string; turnstile?: boolean; status?: "NEW" | "SPAM"; duplicate?: boolean } = {}) {
+function fakes(options: { limited?: string; turnstile?: boolean; status?: "NEW" | "SPAM"; duplicate?: boolean; resting?: boolean } = {}) {
   const created: CreateInquiryInput[] = [];
   const emails: string[] = [];
   const buckets: string[] = [];
@@ -44,6 +44,8 @@ function fakes(options: { limited?: string; turnstile?: boolean; status?: "NEW" 
       created.push(input);
       return row;
     },
+    databaseResting: async () => options.resting ?? false,
+    mailLeadOnly: async () => (emails.push("lead only"), true),
     notifyOwner: async () => void emails.push("owner"),
     sendAutoReply: async () => void emails.push("visitor"),
     after: (task: () => Promise<void>) => void pending.push(task()),
@@ -107,4 +109,12 @@ test("while the database is down, the owner gets the lead by email", async () =>
   assert.deepEqual(mailed, ["ada@example.com"]);
   // The email failed too: the visitor is told, so they can write another way.
   assert.equal((await submitInquiry(post(), { source: "contact-form" }, { ...deps, mailLeadOnly: async () => false })).status, 500);
+});
+
+test("while the database rests the message reaches the owner by email and nothing is stored", async () => {
+  const f = fakes({ resting: true });
+  const response = await submitInquiry(post(), { source: "contact-form" }, f.deps);
+  await f.settle();
+  assert.equal(response.status, 200);
+  assert.deepEqual([f.created.length, f.emails], [0, ["lead only"]]);
 });

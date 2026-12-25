@@ -25,7 +25,7 @@ export const neonUsageSchema = z.object({
 });
 export type NeonUsage = z.infer<typeof neonUsageSchema>;
 
-export type NeonLevel = "normal" | "save" | "critical";
+export type NeonLevel = "normal" | "save" | "stop";
 
 export interface NeonBudget {
   level: NeonLevel;
@@ -38,7 +38,8 @@ const DAY_MS = 86_400_000;
 /**
  * "save" from 70% used, or earlier when the pace would run out before the
  * period ends (counted only after a third is used, so a busy first day does
- * not trip it). "critical" from 90%. Storage never suspends the compute, so it
+ * not trip it). "stop" from 80%: visitors and jobs leave the database alone
+ * and the last fifth is kept for the admin (./rest.ts). Storage never suspends the compute, so it
  * is reported and does not slow anything down.
  */
 export function neonBudget(usage: NeonUsage, now: number): NeonBudget {
@@ -51,6 +52,6 @@ export function neonBudget(usage: NeonUsage, now: number): NeonBudget {
   const start = Date.parse(usage.periodStart);
   const length = Math.max(Date.parse(usage.periodEnd) - start, DAY_MS);
   const elapsed = Math.min(Math.max(now - start, DAY_MS), length) / length;
-  const level = worst >= 0.9 ? "critical" : worst >= 0.7 || (worst >= 1 / 3 && worst / elapsed > 1) ? "save" : "normal";
+  const level = worst >= 0.8 ? "stop" : worst >= 0.7 || (worst >= 1 / 3 && worst / elapsed > 1) ? "save" : "normal";
   return { level, used };
 }

@@ -3,11 +3,13 @@ import { headers } from "next/headers";
 import { after, NextRequest, NextResponse } from "next/server";
 
 import { limit } from "@/lib/cache/ratelimit";
+import { isDbUnavailable } from "@/lib/data";
 import { getEnv } from "@/lib/env";
-import { notifyOwner } from "@/lib/inquiries/notify";
+import { mailLeadOnly, notifyOwner } from "@/lib/inquiries/notify";
 import { createInquiry } from "@/lib/inquiries/service";
 import { verifyToken } from "@/lib/inquiries/token";
 import { log } from "@/lib/log";
+import { DatabaseResting, databaseResting } from "@/lib/neon/rest";
 import { privacyMessage, privacyRequestSchema, privacyTopic } from "@/lib/privacy/schema";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import { isAllowedOrigin } from "@/lib/security/origin";
@@ -69,12 +71,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Verification failed. Try again." }, { status: 403 });
   }
 
+  const lead = { name: data.name, email: data.email, topic: privacyTopic(data.kind), message: privacyMessage(data) };
   try {
+    if (await databaseResting()) throw new DatabaseResting();
     const inquiry = await createInquiry({
-      name: data.name,
-      email: data.email,
-      topic: privacyTopic(data.kind),
-      message: privacyMessage(data),
+      ...lead,
       source: "privacy-request",
       ipHash,
       userAgent: h.get("user-agent") || undefined,
@@ -90,6 +91,8 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({ ok: true });
   } catch (error) {
+    // As for the contact form: the owner still gets the request by email.
+    if (isDbUnavailable(error) && (await mailLeadOnly({ ...lead, phone: null }))) return NextResponse.json({ ok: true });
     log.error("privacy request create failed", { kind: data.kind, error: error instanceof Error ? error.message : String(error) });
     return NextResponse.json({ error: "Something went wrong. Email the address on the privacy page instead." }, { status: 500 });
   }

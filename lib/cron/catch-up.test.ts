@@ -85,15 +85,18 @@ test("a database failure reaches the caller", async () => {
   await assert.rejects(catchUp(fakes({}, { claim: async () => { throw new Error("read ECONNRESET"); } }).deps), /ECONNRESET/);
 });
 
-test("a short budget slows the monitors and stops only optional jobs", async () => {
+test("a short budget slows the monitors, and a stop leaves only the weekly backup and cleanup", async () => {
   assert.equal(heldBack("monitors", "normal", NOW - 1, NOW), false);
   assert.equal(heldBack("monitors", "save", NOW - HOUR, NOW), true);
   assert.equal(heldBack("monitors", "save", NOW - 2 * HOUR, NOW), false);
-  assert.equal(heldBack("monitors", "critical", NOW - 2 * HOUR, NOW), true);
-  assert.equal(heldBack("monitors", "critical", null, NOW), false);
-  assert.equal(heldBack("link-health", "critical", null, NOW), true);
-  for (const job of ["backup", "audit-prune", "sign-in-links", "token-expiry"] as const) assert.equal(heldBack(job, "critical", NOW - 1, NOW), false);
-  const f = fakes({}, { level: "critical" });
-  assert.deepEqual((await catchUp(f.deps)).ran, ["monitors", "audit-prune", "sign-in-links", "backup", "token-expiry"]);
+  for (const job of ["monitors", "sign-in-links", "link-health", "token-expiry", "blog-topics", "draft-answers"] as const) {
+    assert.equal(heldBack(job, "stop", null, NOW), true);
+  }
+  for (const job of ["backup", "audit-prune"] as const) {
+    assert.equal(heldBack(job, "stop", NOW - 6 * 24 * HOUR, NOW), true);
+    assert.equal(heldBack(job, "stop", NOW - 7 * 24 * HOUR, NOW), false);
+  }
+  const f = fakes({}, { level: "stop" });
+  assert.deepEqual((await catchUp(f.deps)).ran, ["audit-prune", "backup"]);
   assert.ok(OVERDUE_MS.monitors < 2 * HOUR);
 });

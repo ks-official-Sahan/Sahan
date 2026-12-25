@@ -27,12 +27,22 @@ export const CRON_JOBS = Object.keys(OVERDUE_MS) as CronJob[];
  * The shortest time between two runs of a job at each budget level. Every run
  * that reads the database keeps the Neon compute awake for five more minutes,
  * so the half-hourly monitors are most of the background cost. Infinity stops
- * a job until the level drops. Backups and housekeeping always run.
+ * a job until the level drops. At "stop" only the backup and the retention
+ * cleanup still run, once a week.
  */
-const MIN_GAP_MS: Record<NeonLevel, Partial<Record<CronJob, number>>> = {
+const MIN_GAP_MS: Record<NeonLevel, Partial<Record<CronJob, number>>> & { stop: Record<CronJob, number> } = {
   normal: {},
   save: { monitors: 110 * MINUTE },
-  critical: { monitors: 11.5 * HOUR, "link-health": Infinity, "blog-topics": Infinity, "draft-answers": Infinity },
+  stop: {
+    monitors: Infinity,
+    "audit-prune": 6.5 * DAY,
+    "sign-in-links": Infinity,
+    backup: 6.5 * DAY,
+    "link-health": Infinity,
+    "token-expiry": Infinity,
+    "blog-topics": Infinity,
+    "draft-answers": Infinity,
+  },
 };
 
 /** True when the job should not run now to protect the budget. */

@@ -252,7 +252,7 @@ async function fetchAndRemember(tokenSet: boolean): Promise<GitHubSnapshot> {
   return snapshot;
 }
 
-const cachedSnapshot = cached(fetchAndRemember, ["github", "feed"], { tags: [TAGS.githubFeed], revalidate: 3600 });
+const cachedSnapshot = cached(fetchAndRemember, ["github", "feed"], { tags: [TAGS.githubFeed], revalidate: 3600, live: true });
 
 function withLastGood(tokenSet: boolean, load: () => Promise<GitHubSnapshot>): Promise<GitHubSnapshot> {
   return loadWithLastGood(kv, lastGoodKey(tokenSet), load, (error, copy) =>

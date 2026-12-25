@@ -33,5 +33,5 @@ export const previewFrameable = cached(
     return result.headers ? framingAllowed(result.headers, siteOrigins()) : true;
   },
   ["monitoring", "frameable"],
-  { tags: [], revalidate: 3600 }
+  { tags: [], revalidate: 3600, live: true }
 );

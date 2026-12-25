@@ -29,6 +29,8 @@ const ALLOWED = [
   /^@\/lib\/security\//,
   /^@\/lib\/settings\/(schema|service)$/,
   /^@\/lib\/data\/knowledge-reader$/,
+  // One flag in Redis: whether the database may be used now.
+  /^@\/lib\/neon\/rest$/,
 ];
 
 /** The files that may open the database client, and the one repository each may use. */

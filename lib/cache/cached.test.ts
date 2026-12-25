@@ -104,3 +104,16 @@ test("a 'not found' answer is not kept past its normal time", async () => {
   now = 61_000;
   await assert.rejects(readThrough(store, ["t", "slug"], ["tag"], 60, async () => { throw DOWN; }), /quota/);
 });
+
+test("while the database rests an old copy answers, a missing one is read once, and a purge reads again", async () => {
+  const store = new MemoryKv();
+  const resting = async () => true;
+  let loads = 0;
+  const load = async () => `read ${(loads += 1)}`;
+  const read = () => readThrough(store, ["t", "resting"], ["tag"], 0, load, resting);
+  assert.equal(await read(), "read 1");
+  assert.equal(await read(), "read 1");
+  await store.set("tagversion:tag", "next-generation");
+  assert.equal(await read(), "read 2");
+  assert.equal(await readThrough(store, ["t", "resting"], ["tag"], 0, load), "read 3");
+});

@@ -9,6 +9,7 @@ import { CHAT_VISITOR_COOKIE } from "@/lib/chatbot/conversation";
 import { repos } from "@/lib/data";
 import { getEnv } from "@/lib/env";
 import { log } from "@/lib/log";
+import { RETRY_LATER, databaseResting } from "@/lib/neon/rest";
 import { isAllowedOrigin } from "@/lib/security/origin";
 import { readBodyText } from "@/lib/security/read-body";
 import { siteOrigins } from "@/lib/site-url";
@@ -50,6 +51,7 @@ export async function POST(request: NextRequest) {
 
   const messageId = verifyChatReplyId(parsed.data.replyId, visitorId, secret);
   if (!messageId) return notFound();
+  if (await databaseResting()) return answer({ error: "Could not save the rating" }, 503, RETRY_LATER);
   try {
     return (await repos.chat.rateReply(messageId, parsed.data.rating)) ? answer({ rating: parsed.data.rating }) : notFound();
   } catch (error) {

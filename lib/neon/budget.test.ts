@@ -20,11 +20,12 @@ test("on pace is normal; ahead of pace saves early", () => {
   assert.equal(level(usage(0.2), day(1)), "normal");
 });
 
-test("70% saves and 90% is critical, for compute or transfer alike", () => {
+test("70% saves and 80% stops, for compute or transfer alike", () => {
   assert.equal(level(usage(0.7), day(30)), "save");
   assert.equal(level(usage(0.1, 0.72), day(30)), "save");
-  assert.equal(level(usage(0.9), day(31)), "critical");
-  assert.equal(level(usage(0, 0.95), day(31)), "critical");
+  assert.equal(level(usage(0.79), day(31)), "save");
+  assert.equal(level(usage(0.8), day(31)), "stop");
+  assert.equal(level(usage(0, 0.95), day(31)), "stop");
 });
 
 test("full storage is reported and does not slow the site down", () => {

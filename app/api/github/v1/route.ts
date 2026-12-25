@@ -12,6 +12,7 @@ import { canonicalRequest, KEY_HEADER, KEY_ID_PATTERN, SIGNATURE_HEADER, verifyW
 import { getGitHubSnapshot } from "@/lib/github-feed/source";
 import { buildFeed } from "@/lib/github-feed/view";
 import { log } from "@/lib/log";
+import { RETRY_LATER, databaseResting } from "@/lib/neon/rest";
 import { getNpmSnapshot } from "@/lib/npm/source";
 import { toFeedPackages } from "@/lib/npm/view";
 import { timed } from "@/lib/observability/timing";
@@ -50,6 +51,8 @@ export const GET = timed(async function GET(request: NextRequest) {
   const master = env.INTERNAL_SIGNING_SECRET;
   const keyId = request.headers.get(KEY_HEADER) ?? "";
   if (!master || !KEY_ID_PATTERN.test(keyId)) return unauthorized();
+
+  if (await databaseResting()) return json({ error: "GitHub data is unavailable. Try again later." }, 503, RETRY_LATER);
 
   const client = await repos.apiClients.findByKeyId(keyId);
   if (!client) return unauthorized();

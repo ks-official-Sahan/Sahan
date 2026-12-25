@@ -3,7 +3,7 @@ import "server-only";
 import { kv } from "@/lib/cache/redis";
 import { repos } from "@/lib/data";
 import { log } from "@/lib/log";
-import { readNeonLevel } from "@/lib/neon/level";
+import { databaseResting, readNeonLevel } from "@/lib/neon/rest";
 
 import { isValidCronSecret } from "./auth";
 import { heldBack, type CronJob } from "./schedule";
@@ -44,6 +44,11 @@ export async function claimLateRun(job: CronJob, overdueMs: number): Promise<boo
   return false;
 }
 
+const SKIPPED = { skipped: true, reason: "database budget" };
+
+/** The answer of a cron route outside the schedule while the database rests, else null. 200, so the caller does not retry. */
+export const restingAnswer = async (): Promise<Response | null> => ((await databaseResting()) ? Response.json(SKIPPED) : null);
+
 /** Wraps a scheduled job as its route handler. `run` answers 2xx only when the job did its work. */
 export function cronRoute(job: CronJob, run: () => Promise<Response>): (request: Request) => Promise<Response> {
   return async (request) => {
@@ -52,7 +57,7 @@ export function cronRoute(job: CronJob, run: () => Promise<Response>): (request:
     }
     const [level, last] = await Promise.all([readNeonLevel(), lastRun(job)]);
     // 200, so the scheduler does not retry it.
-    if (heldBack(job, level, last, Date.now())) return Response.json({ skipped: true, reason: "database budget" });
+    if (heldBack(job, level, last, Date.now())) return Response.json(SKIPPED);
     const response = await run();
     if (response.ok) await recordRun(job);
     return response;
