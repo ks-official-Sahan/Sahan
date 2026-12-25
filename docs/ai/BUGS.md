@@ -30,6 +30,7 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 - Chatbot release 3: with two open tabs, a contact form links to the newest conversation. Deleting a lead unlinks its conversation, which may then expire.
 - Chatbot release 3: the weekly job uses the normal Provider rules, not the no-training rule.
 - Chatbot release 3: cancelling and streaming were not tested on Vercel, nor with a real Provider or Voyage.
+- Previews and production share Redis keys (`sahan:`) when they use the same Upstash database. A separate prefix is not the fix: previews would lose the IP allow list that `proxy.ts` reads there. Give previews their own database.
 - The limits on page-view counting are per server instance, not shared. A shared limit would spend the Redis commands it is there to protect.
 - The public posts list API stays cached for 60 seconds, not an hour: a scheduled post appears there when its time comes, and no save happens then to purge it.
 
@@ -37,6 +38,10 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | this commit | webhooks and AI addresses | The address was checked, then looked up again to connect, so a name could answer differently the second time. Found in the resource audit | `lib/monitoring/pinned-fetch.ts` connects to the checked address. One block list serves monitors, webhooks and AI addresses | not checked |
+| 2026-12-25 | this commit | release | The workflows used pnpm 9 and actions by tag, which can be moved. Found in the resource audit | pnpm 12 as used locally, actions pinned to commits | not checked |
+| 2026-12-25 | this commit | AI cost | AI work went on after the admin had left the page. Found in the resource audit | Nine routes stop (`supportsCancellation`), and `keepRunning` holds the function until usage is recorded | not checked |
+| 2026-12-25 | this commit | browser download | Every page shipped the animation library for its icons, and the footer fetched pages nobody asked for. Found in the resource audit | Icons are plain drawings until first used; footer links do not prefetch | not checked |
 | 2026-12-25 | this commit | page views | Anyone could send page views without a limit. Each one costs Redis commands, so a script could use up the free allowance. Found in the resource audit | Limits in memory come first: 2,000 views a day for each instance, 30 a minute for each address. Refused views get the same answer | not checked |
 | 2026-12-25 | this commit | cache | A cache purge that Redis refused was reported as done, so old pages could stay for a day. Found in the resource audit | The purge writes to Redis directly, tries again after 5 s and 30 s, rebuilds the pages, and tells the admin | not checked |
 | 2026-12-25 | this commit | daily jobs | `blog-publish`, `session-cleanup`, `audit-prune` and `sign-in-links` answered 200 after an error, so QStash did not try again. Found in the resource audit | They answer 500 | not checked |

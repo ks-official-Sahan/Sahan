@@ -97,10 +97,14 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 - Why: header states code outside `lib/data` uses repositories only.
 - Where: `lib/data/index.ts` header; `lib/data/prisma/index.ts` `createRepos`.
 
-**Cache Components off; `unstable_cache` with tags plus ISR `revalidate` as safety net, behind one wrapper.**
-- Why: Cache Components would change rendering rules for the whole public site; one wrapper keeps a later move to `use cache` to one change.
-- Alternatives rejected: enabling Cache Components now (ADR D3).
-- Where: `docs/plan/admin-cms-adr.md` D3.
+**Cache Components on: pages are dynamic unless a loader says `use cache`, behind one wrapper.**
+- Why: ADR D3 first kept them off and put every loader behind one wrapper, so the later move was one change. That move is done, and D3 is out of date.
+- Where: `next.config.ts` (`cacheComponents`); `lib/cache/cached.ts`.
+
+**An AI route that may be cancelled holds its run with `keepRunning`.**
+- Why: with `supportsCancellation`, Vercel may end a function as soon as the admin leaves. The request log and strict limits must still be written.
+- Not cancelled on purpose: `writing/section` (a closed page must not lose the section) and `topics/step` (a queue calls it).
+- Where: `lib/ai/keep-running.ts`; `vercel.json`; `lib/ai/keep-running.test.ts`.
 
 **Loader fallback: read the DB when configured; code defaults only when no DB or the read fails during build.**
 - Why: a build with DB bakes real content; a stale good page beats a wrong default.
@@ -192,8 +196,8 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 ## Blog writing (release 2)
 
 **A long post is written one section per request.**
-- Why: Vercel Hobby stops a function after 60 seconds, and a post saved by section survives a closed page or a failed Provider.
-- Alternatives rejected: one long stream (cut off by the limit, and everything is lost when it fails).
+- Why: the route stops after 60 seconds (`maxDuration`; Vercel Hobby would allow 300), and a post saved by section survives a closed page or a failed Provider.
+- Alternatives rejected: one long stream (cut off by that limit, and everything is lost when it fails).
 - Where: `lib/blog/writing/sections.ts`; `packages/blog-kit/src/sections-ai.ts` (`SECTION_BUDGET_MS`); `app/api/admin/ai/writing/section/route.ts`.
 
 **The Post source preview and the request use the same function.**

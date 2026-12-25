@@ -54,7 +54,7 @@ Sources: `lib/env.ts` (Zod schema), `lib/env-rules.ts` (production rules), `.env
 
 | NAME | Required in prod? | What it does | Where to get | Rotate |
 |---|---|---|---|---|
-| UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN | Recommended for several instances | Shared rate limits and state. Used when both valid and REDIS_ENABLED is not false | Upstash console, Redis database, REST API | Regenerate REST token, update env |
+| UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN | Recommended for several instances | Shared rate limits and state. Every key starts with `sahan:`, with no part for the environment, so give previews their own database, or they share production's limits, caches, IP allow list and maintenance switch. Used when both valid and REDIS_ENABLED is not false | Upstash console, Redis database, REST API | Regenerate REST token, update env |
 | REDIS_ENABLED | No | Unset: use Redis if both above valid. false/0/off: always in-memory | n/a | n/a |
 | QSTASH_TOKEN | No (needed to sync cron schedules) | Lets Vercel build sync /api/cron/* schedules | Upstash console > QStash | Regenerate token |
 | QSTASH_URL | No | Regional QStash endpoint shown with token | Upstash console | n/a |

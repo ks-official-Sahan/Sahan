@@ -77,8 +77,8 @@ pass: `docs/plan/admin-cms-security-review.md`.
 
 - **Stack:** Next.js 16 (App Router, Cache Components), React 19, Tailwind
   CSS 3.4, Prisma on Postgres, TanStack Query in the admin, pnpm workspace
-  packages under `packages/*`. Deployed on Vercel (Hobby: 60 s function
-  limit). Full map: `docs/ai/ARCHITECTURE.md`.
+  packages under `packages/*`. Deployed on Vercel (Hobby: functions may run
+  300 s; routes here set `maxDuration` to 60 s or less). Full map: `docs/ai/ARCHITECTURE.md`.
 - **Styling:** admin UI follows `DESIGN.md` and the tokens in
   `app/admin/admin.css`; public site follows `PRODUCT.md`. Reuse existing
   components (`components/admin/ui/*`, `components/site/*`) before writing
