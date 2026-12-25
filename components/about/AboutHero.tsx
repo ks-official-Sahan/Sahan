@@ -8,6 +8,7 @@ import { righteous } from "@/lib/fonts";
 import type { PageContent } from "@/lib/cms/registry";
 import { cn } from "@/lib/utils";
 import Photo from "@/components/site/Photo";
+import { previewOf } from "@/lib/works/previews";
 import Link from "next/link";
 import React from "react";
 
@@ -73,6 +74,7 @@ const AboutHero = ({ content, channels }: AboutHeroProps) => {
               <div className="portrait-ground relative h-full w-full overflow-hidden rounded-full">
                 <Photo
                   src="/me/sahan-close-up.webp"
+                  preview={previewOf("/me/sahan-close-up.webp")}
                   alt={`Portrait of ${Site.authorFullName}`}
                   fill
                   preload

@@ -25,15 +25,15 @@ for (const dir of DIRS) {
   }
 }
 
-// A 16 px copy of each work photo, small enough to sit in the page and show blurred while the
+// A 16 px copy of each photo, small enough to sit in the page and show blurred while the
 // photo loads. Committed. shortcut: a file replaced under the same name keeps its old preview,
 // delete its line here to remake it.
 const PREVIEWS = "lib/works/previews.json";
 const known = JSON.parse(await fs.readFile(PREVIEWS, "utf8").catch(() => "{}"));
 const previews = {};
-for (const f of (await fs.readdir("public/works")).filter((name) => EXT.test(name)).sort()) {
-  const key = `/works/${f}`;
-  previews[key] = known[key] ?? `data:image/webp;base64,${(await sharp(path.join("public/works", f)).resize(16).webp({ quality: 40 }).toBuffer()).toString("base64")}`;
+for (const dir of DIRS) for (const f of (await fs.readdir(path.join("public", dir))).filter((name) => EXT.test(name)).sort()) {
+  const key = `/${dir}/${f}`;
+  previews[key] = known[key] ?? `data:image/webp;base64,${(await sharp(path.join("public", dir, f)).resize(16).webp({ quality: 40 }).toBuffer()).toString("base64")}`;
 }
 if (JSON.stringify(previews) !== JSON.stringify(known)) await fs.writeFile(PREVIEWS, `${JSON.stringify(previews, null, 2)}\n`);
 

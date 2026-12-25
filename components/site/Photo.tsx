@@ -23,6 +23,8 @@ const PhotoFrame = ({ src, alt, preview = tinyCopy(src), className, style, onLoa
 
   return (
     <Image
+      // A new image for the second try: after an error next/image drops the preview.
+      key={local ? "local" : "cdn"}
       {...props}
       src={src}
       alt={alt}
@@ -35,10 +37,8 @@ const PhotoFrame = ({ src, alt, preview = tinyCopy(src), className, style, onLoa
         setReady(true);
         onLoad?.(event);
       }}
-      onError={(event) => {
-        if (!local && hasLocalCopy(src)) setLocal(true);
-        else onError?.(event);
-      }}
+      // Only where there is another copy: with a handler, next/image asks for every photo again after hydration.
+      onError={!local && hasLocalCopy(src) ? () => setLocal(true) : onError}
     />
   );
 };

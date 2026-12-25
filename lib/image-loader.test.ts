@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
-import loader, { EXT, localLoader, photoLoader, tinyCopy } from "./image-loader.mjs";
+import loader, { DIRS, EXT, localLoader, photoLoader, tinyCopy } from "./image-loader.mjs";
 
 test("local photos map to the smallest made width at or above the ask", () => {
   assert.equal(loader({ src: "/works/meto.webp", width: 640 }), "/w/works/meto-768.webp");
@@ -41,9 +41,9 @@ test("only a Cloudinary photo has a tiny copy", () => {
   assert.equal(tinyCopy("/works/meto.webp"), undefined);
 });
 
-test("every work photo has a preview under 1 KB", async () => {
+test("every site photo has a preview under 1 KB", async () => {
   const { default: previews } = await import("./works/previews.json", { with: { type: "json" } });
-  const files = readdirSync("public/works").filter((file) => EXT.test(file)).map((file) => `/works/${file}`);
+  const files = DIRS.flatMap((dir) => readdirSync(`public/${dir}`).filter((file) => EXT.test(file)).map((file) => `/${dir}/${file}`));
   assert.deepEqual(Object.keys(previews).sort(), files.sort());
   assert.ok(Object.values(previews).every((data) => data.length < 1024));
 });
