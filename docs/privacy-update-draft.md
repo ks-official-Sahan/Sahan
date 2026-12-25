@@ -1,9 +1,9 @@
-# DRAFT for the owner: update to /privacy and /cookies
+# Update to /privacy and /cookies (published)
 
-**Not published. This is a proposal, not legal advice.** The live page
-(`app/(site)/privacy/page.tsx`) is unchanged. Edit this text, publish it on
-`/privacy`, then record it as live on Admin, Chatbot settings. Until then
-conversation deletion, weekly drafting and AI-written lead drafts stay off.
+**Approved by the owner and published on 2026-12-25** (portfolio 2.4.0), as
+written below. Not legal advice. Still to do, by a developer: record it as live
+on Admin, Chatbot settings. Until then conversation deletion, weekly drafting
+and AI-written lead drafts stay off.
 
 ## Check before publishing
 

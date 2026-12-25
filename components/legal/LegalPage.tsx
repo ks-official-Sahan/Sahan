@@ -1,7 +1,7 @@
 import { HomeContainer, stagger } from "@/components/home/HomeSection";
 
 /** Date the legal pages last changed in substance. A constant, so prerendering stays static. */
-export const LEGAL_UPDATED = { iso: "2026-12-20", label: "20 December 2026" } as const;
+export const LEGAL_UPDATED = { iso: "2026-12-25", label: "25 December 2026" } as const;
 
 /** Shared frame for /privacy, /terms, /cookies and /refunds: title, date, readable prose. */
 export default function LegalPage({

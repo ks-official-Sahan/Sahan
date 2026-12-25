@@ -41,9 +41,22 @@ export default function PrivacyPage() {
           Feedback is published only after review and only with your consent.
         </li>
         <li>
-          <strong>Chat assistant:</strong> the messages you send and its replies, linked to a random conversation id that lives only in
-          the open page, so the conversation can continue and the answers can be improved. If your network address cannot be read, a
-          cookie with a random visitor id is used only to limit how often the chat can be used.
+          <strong>Chat assistant:</strong> the messages you send and its replies, linked to a random conversation id kept in the open
+          page and in a cookie that ends with your browser session, so the conversation can continue. If you leave your contact
+          details in the chat, they are saved as an enquiry together with the conversation. Two necessary cookies support the chat:
+          one with a random visitor id, and one that lets only your browser continue its conversations and links a contact form sent
+          from the chat to one. See the <Link href="/cookies">cookie policy</Link>.
+        </li>
+        <li>
+          <strong>Improving the chat assistant&apos;s answers:</strong> once a week, questions the assistant could not answer well may
+          be sent to an AI provider to draft better answers. Text that looks like a personal detail, such as an email address or phone
+          number, is removed first. That removal is automatic and may miss something. A person reviews every draft before the
+          assistant uses it.
+        </li>
+        <li>
+          <strong>Drafts written from an enquiry:</strong> when you send an enquiry, an AI provider may be given a copy with your
+          personal details removed, to propose a general question and answer for the assistant. That removal is automatic and may
+          miss something. A person reviews every draft before it is used.
         </li>
         <li>
           <strong>Data requests:</strong> your name, email and request, to act on it and keep a record that it was handled.
@@ -64,8 +77,9 @@ export default function PrivacyPage() {
       </ul>
       <p>
         The legal bases are your consent (feedback, optional analytics), steps you ask for before a possible contract (contact
-        form), and a legitimate interest in running a secure, working site (visit counts, security). Nothing is sold, and nothing is
-        used for advertising or automated decisions about you.
+        form), and a legitimate interest in running a secure, working site and in improving the chat assistant&apos;s answers (visit
+        counts, security, reviewing questions). You can object to this use at any time. Nothing is sold, and nothing is used for
+        advertising or automated decisions about you.
       </p>
 
       <h2>Who helps process it</h2>
@@ -73,16 +87,37 @@ export default function PrivacyPage() {
       <ul>
         <li>Vercel: hosting, and the optional analytics.</li>
         <li>Neon: the database, hosted in the United States.</li>
-        <li>Upstash: short-lived counters and caches.</li>
+        <li>
+          Upstash: short-lived counters and caches. When the database is resting, a chat message or a form entry is held there,
+          encrypted, until it is saved to the database, normally within two hours and at most about a day.
+        </li>
         <li>Resend and Brevo: sending email.</li>
         <li>Cloudinary: storing feedback photos.</li>
         <li>Cloudflare: Turnstile bot checks.</li>
-        <li>An AI model provider (currently Google Gemini or OpenRouter): answering chat messages.</li>
+        <li>
+          AI providers, which answer chat messages and draft improved answers. A message goes to one of them, and to another if the
+          first does not respond: Google (Gemini and Vertex AI), OpenRouter, Groq, NVIDIA, Mistral, Cloudflare Workers AI, OpenAI,
+          Anthropic, DeepSeek, xAI and Perplexity. OpenRouter passes the message on to the company that runs the chosen model.
+          Depending on the plan, some of these companies may use what they receive to improve their own services, so please do not
+          put sensitive details in the chat.
+        </li>
+        <li>
+          Voyage AI: finding the parts of this site that match your question. It receives public site content, and your question
+          after text that looks like a secret or a personal detail is removed.
+        </li>
       </ul>
 
       <h2>How long it is kept</h2>
       <ul>
-        <li>Contact messages, feedback and chat conversations: until they are no longer needed, or until you ask for deletion.</li>
+        <li>Contact messages and feedback: until they are no longer needed, or until you ask for deletion.</li>
+        <li>
+          Chat conversations: deleted automatically within a few days of 180 days after the last message. A conversation linked to
+          an enquiry is kept with that enquiry. You can ask for either to be deleted sooner.
+        </li>
+        <li>
+          Questions and answers written from conversations or enquiries, with personal details removed: until they are no longer
+          needed.
+        </li>
         <li>Rejected feedback and its photo: deleted automatically after 30 days.</li>
         <li>Deleted items: held in a trash for 30 days, then removed for good.</li>
         <li>Email delivery records: 90 days.</li>
