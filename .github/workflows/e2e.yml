@@ -36,15 +36,15 @@ jobs:
       CI: "true"
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 9
+          version: 12.25.1
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: "pnpm"
@@ -66,7 +66,7 @@ jobs:
       # run's secrets die with its database; signed-in state is deleted first.
       - name: Upload e2e artifacts
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-docker
           path: .tmp-e2e/
@@ -103,17 +103,17 @@ jobs:
 
       - name: Checkout
         if: env.HAS_NEON == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup pnpm
         if: env.HAS_NEON == 'true'
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 9
+          version: 12.25.1
 
       - name: Setup Node
         if: env.HAS_NEON == 'true'
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: "pnpm"
@@ -134,7 +134,7 @@ jobs:
       - name: Create Neon branch
         if: env.HAS_NEON == 'true'
         id: neon
-        uses: neondatabase/create-branch-action@v6
+        uses: neondatabase/create-branch-action@fb620d43d4c565abaf088b848a4e28e5c4ea4d9c # v6.3.1
         with:
           project_id: ${{ env.NEON_PROJECT_ID }}
           branch_name: ${{ env.NEON_BRANCH }}
@@ -196,7 +196,7 @@ jobs:
 
       - name: Upload Playwright report
         if: failure() && env.HAS_NEON == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
           path: .tmp-e2e/
@@ -204,7 +204,7 @@ jobs:
 
       - name: Delete Neon branch
         if: always() && env.HAS_NEON == 'true' && steps.neon.outcome != 'skipped'
-        uses: neondatabase/delete-branch-action@v3
+        uses: neondatabase/delete-branch-action@4468d825d5a88ef4012f1705a82f02ec3072f776 # v3.2.1
         with:
           project_id: ${{ env.NEON_PROJECT_ID }}
           branch: ${{ env.NEON_BRANCH }}
