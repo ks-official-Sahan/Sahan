@@ -11,7 +11,7 @@ import { repos, withTx } from "@/lib/data";
 import { sendEmail } from "@/lib/email";
 import { topicReady } from "@/lib/email/templates";
 import { getSettingSchema } from "@/lib/settings/schema";
-import { absoluteUrl, siteUrl } from "@/lib/site-url";
+import { absoluteUrl, liveSiteUrl } from "@/lib/site-url";
 
 import { runTopicStep, startTopic } from "./core";
 import { topicStepDeps } from "./deps";
@@ -24,7 +24,7 @@ class TopicTaken extends Error {}
 async function send(message: StepMessage): Promise<void> {
   const config = qstashConfig(process.env);
   if (!config) throw new Error("QStash is not configured");
-  await sendStep(message, await siteUrl(), config);
+  await sendStep(message, await liveSiteUrl(), config);
 }
 
 /** The day's row and the start are one transaction: a topic that cannot start gives the day back. */

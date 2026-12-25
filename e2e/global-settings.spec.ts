@@ -316,10 +316,10 @@ test("a scheduled post stays private until due, then the cron publishes it", asy
     expect((await request.get("/api/cron/blog-publish", { headers: { authorization: `Bearer ${secret}` } })).status()).toBe(200);
     expect((await request.get(`/updates/${slug}`)).status()).toBe(404);
 
-    // Due a minute ago: the cron promotes it, and the public page serves it.
+    // Due a minute ago: the 15-minute monitors job promotes it, and the public page serves it.
     await page.goto(editUrl);
     await schedule(new Date(Date.now() - 60_000));
-    const run = await request.get("/api/cron/blog-publish", { headers: { authorization: `Bearer ${secret}` } });
+    const run = await request.get("/api/cron/monitors", { headers: { authorization: `Bearer ${secret}` } });
     expect(run.status()).toBe(200);
     await expect(async () => {
       const response = await request.get(`/updates/${slug}`);

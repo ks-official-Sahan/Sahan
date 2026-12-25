@@ -1,9 +1,9 @@
 // A scheduled post is public from its publishAt, but a cached read is filled
 // before it is served: the Redis copy keeps a result up to 300 s, so a post
-// due after that fill would appear late (the publish cron runs daily on
-// Vercel Hobby). Cached reads therefore also fetch posts due within
+// due after that fill would appear late. Cached reads therefore also fetch posts due within
 // VISIBLE_AHEAD_MS, and isDue() drops the ones not yet due on every "use
-// cache" fill (cached()'s `select`). What is left is the 300 s cacheLife.
+// cache" fill (cached()'s `select`). blogPublishJob starts that new fill, at
+// most 15 minutes after a post is due.
 
 /** How far past now a cached read looks: longer than the data cache plus Redis can hold a result. */
 export const VISIBLE_AHEAD_MS = 20 * 60_000;

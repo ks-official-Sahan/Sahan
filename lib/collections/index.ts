@@ -37,7 +37,6 @@ export async function getProjects(defaults: Project[]): Promise<Project[]> {
   const stored = await loadOrNull(
     cached(readProjects, ["collections", "projects"], {
       tags: [TAGS.collection("projects")],
-      revalidate: 3600,
     }),
     {
       onError: (error) =>
@@ -74,7 +73,6 @@ export async function getExperience(defaults: ExperienceEntry[]): Promise<Experi
   const stored = await loadOrNull(
     cached(readExperience, ["collections", "experience"], {
       tags: [TAGS.collection("experience")],
-      revalidate: 3600,
     }),
     {
       onError: (error) =>
@@ -109,7 +107,6 @@ export async function getPublishedServices(): Promise<PublicServiceGroup[] | nul
   const stored = await loadOrNull(
     cached(readServices, ["collections", "services"], {
       tags: [TAGS.collection("services")],
-      revalidate: 3600,
     }),
     { onError: (error) => log.warn("services read failed; using code defaults", { error: String(error) }) }
   );
@@ -150,7 +147,6 @@ export async function getPublishedSkills(): Promise<PublicSkillGroup[] | null> {
   const stored = await loadOrNull(
     cached(readSkills, ["collections", "skills"], {
       tags: [TAGS.collection("skills")],
-      revalidate: 3600,
     }),
     { onError: (error) => log.warn("skills read failed; using code defaults", { error: String(error) }) }
   );

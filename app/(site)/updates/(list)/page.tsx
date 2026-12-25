@@ -4,9 +4,8 @@ import { getPageContent } from "@/lib/cms/loaders";
 import { encodePublicPostCursor, getPublicPostPage } from "@/lib/blog/queries";
 import React from "react";
 
-// /updates: 300s revalidate (docs/plan/admin-cms-adr.md, section 5.1), so a
-// post published by hand or by the scheduled-publish cron appears within
-// five minutes without a manual cache clear.
+// /updates: a post published by hand shows at once and a scheduled one within
+// 15 minutes, because both invalidate the blog list (lib/cache/invalidate.ts).
 
 const Updates = async () => {
   const [updates, home, postPage] = await Promise.all([

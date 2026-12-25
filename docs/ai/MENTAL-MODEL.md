@@ -72,7 +72,7 @@ Migrations run before the new code is live. Keep migrations additive when you ca
 
 Scheduled jobs are run by Upstash QStash, which calls `/api/cron/*` routes with a secret. Vercel Cron is not used (`vercel.json` has no crons). The schedule includes:
 
-- **Every 5 minutes**: uptime monitors check your listed sites.
+- **Every 15 minutes**: uptime monitors check your listed sites, and scheduled posts that are due go live.
 - **Nightly, 02:20 UTC**: encrypted database backup.
 - **Nightly, small offsets after 02:00 UTC**: blog publish, session cleanup, audit log pruning, sign-in link cleanup, link health check, token expiry.
 
@@ -85,7 +85,7 @@ Scheduled jobs are run by Upstash QStash, which calls `/api/cron/*` routes with 
 
 ## Monitoring
 
-- The Monitors page in the admin lists sites you watch. A job checks them every five minutes and records each check. Failures open an incident.
+- The Monitors page in the admin lists sites you watch. A job checks them every 15 minutes and records each check. Failures open an incident.
 - Old check records are pruned automatically (`monitors` prune job).
 - Link health checks run nightly to catch broken project links.
 - Audit log shows who changed what, and when.

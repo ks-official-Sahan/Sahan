@@ -23,8 +23,13 @@ import { kv } from "./redis";
 // TTL and purged by tag on invalidate(), so it never outlives the data it
 // caches by more than that cap even if a purge is ever missed.
 
-/** Safety net: ISR revalidates at least this often even without a publish. */
-export const DEFAULT_REVALIDATE_SECONDS = 3600;
+/**
+ * Safety net: how often a page rebuilds when nothing invalidated it. A saved
+ * change shows at once through invalidate(). Every rebuild costs Vercel Active
+ * CPU, and a page takes the shortest life of anything it reads, so one short
+ * value here or in lib/site-url.ts makes the whole public site rebuild that often.
+ */
+export const DEFAULT_REVALIDATE_SECONDS = 7200;
 
 /**
  * Tries a fill makes before a connection-level database failure reaches the

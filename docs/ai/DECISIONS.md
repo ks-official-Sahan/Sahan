@@ -166,7 +166,14 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 **Scheduled checks call free endpoints only, every 30 minutes.**
 - Why: a check that sends a prompt spends tokens. A list or key endpoint answers whether the key works.
 - Alternatives rejected: a prompt per check (spends tokens; only the Check button sends one).
-- Where: `lib/health/checks.ts` (`CHECK_EVERY_MS`, `CHECK_CAP_MS`); `scripts/qstash-schedules.mjs` (`/api/cron/monitors`, every 5 minutes).
+- Where: `lib/health/checks.ts` (`CHECK_EVERY_MS`, `CHECK_CAP_MS`); `scripts/qstash-schedules.mjs` (`/api/cron/monitors`, every 15 minutes).
+
+**Public pages rebuild on a change, and otherwise every two hours; the monitors job runs every 15 minutes.**
+- Why: Vercel Hobby includes 4 hours of Active CPU a month. On 2026-12-25 the project used 4 h 18 min and was paused. Every page and share image rebuilt every five minutes because all of them read the active domain, and the monitors job ran 8,640 times a month.
+- A page takes the shortest cache life of anything it reads, so one short life in shared code sets the pace of the whole site. `/about` and `/cv` stay hourly: a repository made private on GitHub must leave them soon.
+- Links in emails, copied links and QStash steps use `liveSiteUrl()` (at most five minutes old), so a dead domain is not sent out for two hours.
+- The monitors job also publishes due posts, since a page no longer looks every five minutes. The daily `blog-publish` job is the fallback.
+- Where: `lib/cache/cached.ts` (`DEFAULT_REVALIDATE_SECONDS`); `lib/site-url.ts`; `app/api/cron/monitors/route.ts`; `scripts/qstash-schedules.mjs`.
 
 **Claude's second key always uses `https://api.anthropic.com`; subscription tokens are refused.**
 - Why: `ANTHROPIC_BASE_URL` must never send the second key to another address. Anthropic's terms ask developers to use API keys, not subscription tokens.

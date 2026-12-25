@@ -10,7 +10,8 @@ import { recordOutcomes, type HealthTx, type Transact } from "./record";
 // check or probe that is late gives no outcome and is logged by name. The state writes
 // that follow always run.
 
-export const CHECK_EVERY_MS = 30 * 60_000;
+// Under two runs of the 15-minute job, so a run that starts a moment early still counts: every 30 minutes in effect.
+export const CHECK_EVERY_MS = 25 * 60_000;
 export const CLOCK_KEY = "scheduled-checks";
 /** The whole network part: every check and probe runs in parallel, each with this cap. */
 export const CHECK_CAP_MS = 10_000;
