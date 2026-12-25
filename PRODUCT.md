@@ -40,7 +40,7 @@ A working engineer's portfolio that is itself a production system: a self-built 
 
 ## Evidence on Hand
 
-- Real projects with cover art in `public/works/*` and CMS project records.
+- Real projects with cover art (on Cloudinary, `docs/admin.md`) and CMS project records.
 - Real experience timeline (`contents/experience.ts`, CMS), services, skills, GitHub stats.
 - No testimonials or client logos with permission on file. Do not invent reviews, client counts, ratings or urgency.
 

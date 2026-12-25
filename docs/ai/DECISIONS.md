@@ -134,16 +134,22 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 - A failing job is tried twice when it fails fast, then waits until it is late again: hourly retries would use the compute the guard protects.
 - Where: `lib/cron/catch-up.ts`, `lib/cron/route.ts`, `lib/cron/schedule.ts`; `.github/workflows/watchdog.yml`; `docs/admin.md`, "When the scheduler fails".
 
-**The site slows its own jobs before Neon's free limits run out.**
+**The site slows its own jobs, then stops using Neon at 80% of the free limits.**
 - Why: at 100 compute hours or 5 GB of transfer Neon stops the database for the rest of the period. The usage is read by GitHub Actions, because the Neon key must not be on Vercel.
 - Alternatives rejected: read replicas (they use the same 100 hours on the free plan); reading the usage from the database (that wakes it).
-- Known limit: this cannot promise that Neon never stops. Visitors and admin work still use compute, and Neon's numbers can be an hour old. Public reads then use their last good copy.
-- Where: `lib/neon/budget.ts`, `lib/neon/level.ts`; `lib/cache/cached.ts`.
+- At 80% public reads use their last good copy, forms go out by email and jobs wait until the period ends (owner's choice, 2026-12-25). Sign-in and the admin keep the last 20%: blocking them would lock the owner out.
+- Known limit: this cannot promise that Neon never stops. Admin work and builds still use compute, and Neon's numbers can be an hour old.
+- Where: `lib/neon/budget.ts`, `lib/neon/level.ts`, `lib/neon/rest.ts`; `lib/cache/cached.ts`.
 
-**Site photos are uploaded to Cloudinary by the build, and the local copies stay as the fallback.**
-- Why: the credentials exist only on Vercel, a photo change needs no hand work, and a Cloudinary failure must not break a photo or a deploy.
-- Alternatives rejected: `next-cloudinary` (a dependency and browser script for what the loader does in a few lines); fixed Cloudinary addresses in the content (no fallback, and Docker needs the account).
-- Where: `scripts/cloud-assets.mjs`, `lib/image-loader.mjs`, `components/site/Photo.tsx`; `docs/admin.md`, "Site photos on Cloudinary".
+**Site photos and music are only on Cloudinary, uploaded by hand with one command.**
+- Why: the owner wants no copies in the repo. The build no longer resizes or uploads anything, which saves about 30 seconds on Vercel, and a deploy does not need the Cloudinary keys.
+- Cost: no second copy when Cloudinary fails. The blurred preview stays then. The originals are in git history.
+- Alternatives rejected: local copies as a fallback (the first version of 2.4.0); `next-cloudinary` (a dependency and browser script for what the loader does in a few lines); full addresses in the content (moving the account would change every row).
+- Where: `scripts/upload-assets.mjs`, `lib/image-loader.mjs`, `components/site/Photo.tsx`, `next.config.ts` (redirects); `docs/admin.md`, "Site photos on Cloudinary".
+
+**Preview builds skip the type check; production builds and CI keep it.**
+- Why: it is the slowest step on Vercel (100 seconds on two cores), and CI checks the same commit. Production keeps it because `master` has no required checks.
+- Where: `next.config.ts` (`typescript`), `tsconfig.build.json` (leaves out test files).
 
 **Migrations run inside the production build, before the new code goes live.**
 - Why: no separate CI migrate job exists; migrations are applied by the build script (`MIGRATE_ON_BUILD` controls it).

@@ -34,13 +34,16 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 - The limits on page-view counting are per server instance, not shared. A shared limit would spend the Redis commands it is there to protect.
 - The public posts list API stays cached for 60 seconds, not an hour: a scheduled post appears there when its time comes, and no save happens then to purge it.
 - Portfolio 2.4.0: without the GitHub Actions secret `CRON_SECRET`, a QStash outage is noticed once a day, by the Vercel cron, and not each hour.
-- Portfolio 2.4.0: Neon can still stop the database when visitors or admin work use the rest of the free hours. Public pages then show their last good copy; sign-in, the admin and form entries do not work.
-- Portfolio 2.4.0: old `site/<revision>/` folders on Cloudinary are not removed by themselves.
+- Portfolio 2.4.0: the site stops using Neon at 80%, but only when the watchdog reports the usage, which needs `CRON_SECRET` in GitHub. Admin work and builds can still use the rest; sign-in and the admin do not work after that.
+- Portfolio 2.4.0: site photos have no second copy. When Cloudinary does not answer, visitors see the blurred preview and the music does not play.
 
 ## Ledger
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | this commit | build | Vercel builds took 3 to 5 minutes: every photo was resized again (27 s) and the type check took 100 s on two cores | Photos are on Cloudinary, so the build makes none; preview builds leave the type check to CI; builds skip test files | no |
+| 2026-12-25 | this commit | build log | Preview builds logged about 200 errors, "DATABASE_URL is not set", although defaults were used on purpose. A Node warning came from the open range `>=24.0.0` | No error is logged when a build has no database; `engines.node` is `24.x` | no |
+| 2026-12-25 | this commit | works page | Structured data put the site address in front of a photo that already had a full address | The photo address is resolved against the site address | not checked |
 | 2026-12-25 | this commit | deploy | Vercel refused the whole build: `/api/cron/catch-up` asked for 300 seconds and this project's plan accepts 60 | One call runs at most 60 seconds and answers `more` while late jobs are left; GitHub Actions and Docker call again. A unit test fails when any route asks for more than 60 | yes |
 | 2026-12-25 | this commit | package check | `verify:packages` failed in CI after the move to pnpm 12, which no longer reads `pnpm.overrides` from `package.json` | The overrides are in the fixture's own `pnpm-workspace.yaml` | not checked |
 | 2026-12-25 | this commit | webhooks and AI addresses | The address was checked, then looked up again to connect, so a name could answer differently the second time. Found in the resource audit | `lib/monitoring/pinned-fetch.ts` connects to the checked address. One block list serves monitors, webhooks and AI addresses | not checked |

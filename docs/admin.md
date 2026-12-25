@@ -939,16 +939,34 @@ The watchdog reads the usage every hour and the site slows itself down first:
 | --- | --- | --- |
 | normal | under 70%, and on pace to last the period | nothing |
 | save | from 70%, or earlier when a third is used and the pace would run out | monitors every 2 hours |
-| critical | from 90% | monitors twice a day; link checks, the Topic queue and Draft answers wait; backups still run |
+| stop | from 80% | the site stops using the database, until the period ends |
 
-Developers get one email for each level in each period. Without a new report
-the level goes back to normal after two days.
+At **stop**:
+
+- Public pages show their last good copy from Redis. A page that has no copy is
+  read from the database once and then kept.
+- Contact messages and privacy requests reach you by email only. They are not
+  saved as leads.
+- The chatbot answers with the contact form. Ratings and feedback ask the
+  visitor to use the contact page.
+- Every scheduled job waits, except the backup and the audit clean-up, which run
+  once a week. A post that is due is published when the period ends.
+- **Sign-in and the admin keep working.** They use the last 20%, so you are not
+  locked out. Leave a page open for as short a time as you can.
+- Builds and migrations still reach the database.
+
+Developers get one email for each level in each period. "Save" goes back to
+normal after two days without a new report. "Stop" stays until the period ends.
 
 - **Turn it on.** Add the GitHub Actions secret `NEON_API_KEY` and the variable
   `NEON_PROJECT_ID`, beside `CRON_SECRET`. Never put the Neon key on Vercel.
 - **Also set** the autoscaling maximum to 0.25 CU in the Neon console. A larger
   compute uses the hours faster.
-- **This is a guard, not a promise.** Visitors and admin work still use compute.
+- **On a paid plan** set `NEON_BUDGET=off` on Vercel and redeploy. The site then
+  ignores the level. Set it too when the site stopped and you need it back at once.
+- **Without `CRON_SECRET` in GitHub** no usage is reported, so the site never
+  slows down or stops by itself.
+- **This is a guard, not a promise.** Admin work and builds still use compute.
   Neon reports usage up to an hour late. When the database does stop, public
   pages show their last good copy from Redis; sign-in, the admin and saved
   form entries need the database.
@@ -1262,28 +1280,36 @@ Design and the reasons behind it: `docs/plan/media-multi-provider.md`.
 
 ## Site photos on Cloudinary
 
-The photos in `public/me` and `public/works` are served from Cloudinary when
-the build can put them there. Nothing is done by hand.
+The site's own photos and its music are only on Cloudinary, under `site/`. They
+are not in the repo. The code still names a photo by a short path, such as
+`/works/meto.webp`, and `lib/image-loader.mjs` turns it into the address.
 
-- `scripts/cloud-assets.mjs` runs in every build. With `CLOUDINARY_*` (or
-  `CLOUDINARY_URL`) set for the build, it uploads the photos that are missing to
-  `site/<revision>/`. The revision comes from the photos themselves, so a changed
-  photo gets a new address.
-- It then writes `public/w/cdn.txt`. `next.config.ts` reads that file and
-  `lib/image-loader.mjs` builds the addresses.
-- Without an account, or when any step fails, the build goes on and the site
-  serves its own copies from `public/w`. The build log says which, on the line
-  that starts with `[cloud-assets]`.
-- When Cloudinary does not answer a visitor, the browser loads the site's own
-  copy instead. So never delete the originals in `public/`.
-- Old `site/<revision>/` folders are not removed. Delete them in Cloudinary
-  after a week, once no older deployment is in use.
-- Icons, share images and the photos named in structured data stay on the site.
+To add a photo:
+
+1. Put the file in `public/works`, `public/me` or `public/mascots`, and music in
+   `public/aud`.
+2. Run `pnpm assets:upload`. It needs `CLOUDINARY_*` or `CLOUDINARY_URL` in
+   `.env.local`. It uploads each file, compares it with the original, makes every
+   size, adds a preview line to `lib/works/previews.json` and removes the local
+   file. When any step fails, all local files stay.
+3. Use the short path in the content, and commit `lib/works/previews.json`.
+
+Good to know:
+
+- **To change a photo, give it a new name.** Browsers keep a photo under its
+  address for a month, so the script refuses a name that is already used.
+- **Never delete the `site/` folder on Cloudinary**, and keep the account. There
+  is no second copy on the site. When Cloudinary does not answer, visitors see
+  the blurred preview. The originals are in git history, before portfolio 2.4.0.
+- Old addresses (`/works/<name>.webp`, `/me/sahan-card.jpg`, `/aud/cts.mp3`)
+  redirect to Cloudinary (`next.config.ts`).
+- To move to another account, change `SITE_CLOUD` in `lib/image-loader.mjs` and
+  upload the originals there.
+- Icons, share images and fonts stay in `public/`. A unit test fails when a photo
+  or a track is left there.
 
 `components/site/Photo.tsx` shows every photo: a grey box, then a blurred
-preview, then the photo. The previews of the site's own photos are in
-`lib/works/previews.json`; the build adds a line for each new photo, and you
-commit it.
+preview, then the photo.
 
 ## Verify everything is configured
 

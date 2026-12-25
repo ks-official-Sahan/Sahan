@@ -49,7 +49,7 @@ Rules:
 
 ## 4. Build
 
-- `pnpm build` = `migrate-on-build.mjs`, `resize-photos.mjs`, `next build`, `qstash-schedules.mjs`. Run only when config, routes, Prisma schema, or build scripts change.
+- `pnpm build` = `migrate-on-build.mjs`, `next build`, `qstash-schedules.mjs`. Run only when config, routes, Prisma schema, or build scripts change.
 
 ## 5. Review gates (AGENTS.md / CLAUDE.md)
 

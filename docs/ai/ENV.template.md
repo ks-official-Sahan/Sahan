@@ -48,6 +48,7 @@ Sources: `lib/env.ts` (Zod schema), `lib/env-rules.ts` (production rules), `.env
 | MIGRATE_ON_BUILD | No | Controls running migrations at build. Read the .env.example comment first | n/a | n/a |
 | BACKUP_DATABASE_URL, BACKUP_DIRECT_DATABASE_URL | No | Second database that gets the same migrations | Second Neon database | As DATABASE_URL |
 | NEON_API_KEY, NEON_PROJECT_ID, NEON_BRANCH_ID | No. Local scripts and GitHub Actions only, never Vercel | Neon API for scripts, the CI e2e job and the usage report of the watchdog | Neon console, project-scoped key | Revoke key in Neon, create new one |
+| NEON_BUDGET | No | `off` on a paid Neon plan: the site ignores the free-plan guard | You choose | Edit value and redeploy |
 | NEON_WS_PROXY | No | Read directly by code (Neon driver setting; exact effect not verified here) | Your setup | Edit value |
 
 ## Redis and QStash (Upstash)
@@ -91,7 +92,7 @@ Sources: `lib/env.ts` (Zod schema), `lib/env-rules.ts` (production rules), `.env
 
 | NAME | Required in prod? | What it does | Where to get | Rotate |
 |---|---|---|---|---|
-| CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, CLOUDINARY_URL | Yes if Cloudinary is first account | Upload and delivery for the first media account. The build also uses it to upload the site's own photos | Cloudinary dashboard, API environment variable | Regenerate secret. CLOUDINARY_URL must match |
+| CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, CLOUDINARY_URL | Yes if Cloudinary is first account | Upload and delivery for the first media account. `pnpm assets:upload` also uses it, from `.env.local` | Cloudinary dashboard, API environment variable | Regenerate secret. CLOUDINARY_URL must match |
 | MEDIA_ACCOUNT_<n>_* (n = 1-10) | No | Extra Cloudinary, S3 or R2 accounts: ID, PROVIDER, keys, BUCKET, PUBLIC_URL, CAP_GB, READ_ONLY | Each provider console | Per provider |
 | MEDIA_SIGNING_SECRET | No (32+ if set) | Signs /media/* URLs | Generate random | Breaks externally saved media links |
 | MEDIA_FULL_TTL_S | No | Read directly by code: lifetime of signed full-size media URLs | Default in media-kit env | Edit |
