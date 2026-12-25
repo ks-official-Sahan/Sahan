@@ -100,6 +100,7 @@ services:
       - path: .env.production
         required: false
     # catch-up runs every other job that is late, so this host needs no QStash.
+    # It answers "more" while late jobs are left, and is then called again.
     # audit-prune cleans up sessions too. session-cleanup stays here because a
     # rollback restores the old image but keeps this file. The secret goes into a 0600 file on
     # the container's tmpfs, read by a small call script, so it never appears
@@ -116,12 +117,12 @@ services:
         umask 077
         printf '%s' "$$CRON_SECRET" > /tmp/cron-secret
         unset CRON_SECRET
-        echo 'exec wget -q -O /dev/null -T 300 --header "Authorization: Bearer $$(cat /tmp/cron-secret)" "http://app:3000/api/cron/$$1"' > /tmp/cron-call
+        echo 'exec wget -q -O - -T 300 --header "Authorization: Bearer $$(cat /tmp/cron-secret)" "http://app:3000/api/cron/$$1"' > /tmp/cron-call
         {
-          echo "0 2 * * * sh /tmp/cron-call blog-publish"
-          echo "5 2 * * * sh /tmp/cron-call session-cleanup"
-          echo "10 2 * * * sh /tmp/cron-call audit-prune"
-          echo "17 * * * * sh /tmp/cron-call catch-up"
+          echo "0 2 * * * sh /tmp/cron-call blog-publish >/dev/null"
+          echo "5 2 * * * sh /tmp/cron-call session-cleanup >/dev/null"
+          echo "10 2 * * * sh /tmp/cron-call audit-prune >/dev/null"
+          echo '17 * * * * for i in 1 2 3 4 5 6 7 8; do sh /tmp/cron-call catch-up | grep -q "\"more\":true" || break; done'
         } > /var/spool/cron/crontabs/root
         exec crond -f -d 8 -c /var/spool/cron/crontabs
 

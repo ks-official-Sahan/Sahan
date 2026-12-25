@@ -30,13 +30,13 @@ test("every QStash schedule has a late limit, and nothing else does", () => {
 
 test("when every job ran on time, the database is not asked and nothing runs", async () => {
   const f = fakes(allFresh);
-  assert.deepEqual(await catchUp(f.deps), { ran: [], failed: [], stopped: [] });
+  assert.deepEqual(await catchUp(f.deps), { ran: [], failed: [], stopped: [], more: false });
   assert.deepEqual(f.claimed, []);
 });
 
 test("a late job runs, and counts as stopped only when it ran before", async () => {
   const f = fakes({ ...allFresh, backup: NOW - 27 * HOUR });
-  assert.deepEqual(await catchUp(f.deps), { ran: ["backup"], failed: [], stopped: ["backup"] });
+  assert.deepEqual(await catchUp(f.deps), { ran: ["backup"], failed: [], stopped: ["backup"], more: false });
   const first = await catchUp(fakes({}).deps);
   assert.deepEqual(first.ran, CRON_JOBS);
   assert.deepEqual(first.stopped, []);
@@ -62,11 +62,23 @@ test("a failing job is tried twice and does not stop the others", async () => {
   assert.deepEqual([result.ran, result.failed], [["token-expiry"], ["backup"]]);
 });
 
-test("no job starts once the time budget is used", async () => {
+test("one slow job fills a call, and the next calls run the rest, longest wait first", async () => {
   let clock = NOW;
-  const f = fakes({}, { now: () => clock });
-  f.deps.run = async () => ((clock += 100_000), true);
-  assert.equal((await catchUp(f.deps)).ran.length, 3);
+  const last: Partial<Record<CronJob, number>> = { ...allFresh, monitors: NOW - 2 * HOUR, backup: NOW - 30 * HOUR, "token-expiry": NOW - 40 * HOUR };
+  const f = fakes(last, { now: () => clock });
+  f.deps.run = async (job) => ((clock += 50_000), (last[job] = clock), true);
+  assert.deepEqual(await catchUp(f.deps), { ran: ["token-expiry"], failed: [], stopped: ["token-expiry", "backup", "monitors"], more: true });
+  assert.deepEqual((await catchUp(f.deps)).ran, ["backup"]);
+  assert.deepEqual(await catchUp(f.deps), { ran: ["monitors"], failed: [], stopped: ["monitors"], more: false });
+});
+
+test("a job that failed slowly is not tried again in the same call", async () => {
+  let clock = NOW;
+  let tries = 0;
+  const f = fakes({ ...allFresh, backup: 0 }, { now: () => clock });
+  f.deps.run = async () => ((clock += 50_000), (tries += 1), false);
+  assert.deepEqual((await catchUp(f.deps)).failed, ["backup"]);
+  assert.equal(tries, 1);
 });
 
 test("a database failure reaches the caller", async () => {

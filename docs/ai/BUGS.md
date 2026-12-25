@@ -41,6 +41,8 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | this commit | deploy | Vercel refused the whole build: `/api/cron/catch-up` asked for 300 seconds and this project's plan accepts 60 | One call runs at most 60 seconds and answers `more` while late jobs are left; GitHub Actions and Docker call again. A unit test fails when any route asks for more than 60 | yes |
+| 2026-12-25 | this commit | package check | `verify:packages` failed in CI after the move to pnpm 12, which no longer reads `pnpm.overrides` from `package.json` | The overrides are in the fixture's own `pnpm-workspace.yaml` | not checked |
 | 2026-12-25 | this commit | webhooks and AI addresses | The address was checked, then looked up again to connect, so a name could answer differently the second time. Found in the resource audit | `lib/monitoring/pinned-fetch.ts` connects to the checked address. One block list serves monitors, webhooks and AI addresses | not checked |
 | 2026-12-25 | this commit | release | The workflows used pnpm 9 and actions by tag, which can be moved. Found in the resource audit | pnpm 12 as used locally, actions pinned to commits | not checked |
 | 2026-12-25 | this commit | AI cost | AI work went on after the admin had left the page. Found in the resource audit | Nine routes stop (`supportsCancellation`), and `keepRunning` holds the function until usage is recorded | not checked |

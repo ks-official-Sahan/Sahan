@@ -915,7 +915,12 @@ run the jobs that are late, all through `/api/cron/catch-up`:
   each job is `OVERDUE_MS` in `lib/cron/schedule.ts`. A job that is on time is
   not run again, and that check reads Redis only, so it does not wake the
   database.
-- **A job that fails** is tried twice, then left until it is late again.
+- **One call runs for 60 seconds at most**, the limit of this Vercel plan. The
+  job that waited longest goes first. While late jobs are left the answer says
+  `"more": true`, and GitHub Actions and Docker call again, up to eight times.
+  The daily Vercel call does not repeat.
+- **A job that fails** is tried again when it failed within a few seconds, then
+  left until it is late again.
   Developers get an email that names the jobs that stopped or failed.
 - **A topic step that QStash refuses** is started directly by the site.
 - **Without the GitHub secret** the watchdog does nothing and says so in its

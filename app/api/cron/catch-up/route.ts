@@ -17,7 +17,8 @@ import { readNeonLevel, recordNeonUsage } from "@/lib/neon/level";
 // none of them needs Upstash. Requires Authorization: Bearer CRON_SECRET,
 // checked in constant time. When no job is late it reads Redis only.
 
-export const maxDuration = 300;
+// Vercel refuses the whole deployment above 60. `more` in the answer asks the caller to call again.
+export const maxDuration = 60;
 
 type Handler = (request: Request) => Promise<Response>;
 
@@ -69,7 +70,7 @@ export async function POST(request: Request): Promise<Response> {
           title: "QStash missed scheduled jobs",
           lines: [
             `Late: ${result.stopped.join(", ")}.`,
-            result.failed.length ? `The site tried them itself. Still failing: ${result.failed.join(", ")}.` : "The site ran them itself.",
+            result.failed.length ? `The site tried them itself. Still failing: ${result.failed.join(", ")}.` : "The site runs them itself.",
             "Check the schedules, the message limit and the account in the Upstash console.",
           ],
         }),

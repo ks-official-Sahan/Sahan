@@ -130,7 +130,8 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 **A second route runs the jobs QStash missed, called from three places that do not need QStash.**
 - Why: a QStash outage, a used-up limit or a suspended account stopped every job without a word. GitHub Actions calls each hour, Vercel Cron once a day, Docker each hour.
 - A late job is found in Redis first and claimed in the database, so two callers never run the same one, and a check that finds nothing does not wake Neon.
-- A failing job is tried twice, then waits until it is late again: hourly retries would use the compute the guard protects.
+- One call lasts 60 seconds at most, so it runs at least one late job, the longest waiting first, and answers `more` when the caller must call again. Vercel refuses a deployment with a higher `maxDuration` on this project.
+- A failing job is tried twice when it fails fast, then waits until it is late again: hourly retries would use the compute the guard protects.
 - Where: `lib/cron/catch-up.ts`, `lib/cron/route.ts`, `lib/cron/schedule.ts`; `.github/workflows/watchdog.yml`; `docs/admin.md`, "When the scheduler fails".
 
 **The site slows its own jobs before Neon's free limits run out.**
@@ -213,7 +214,7 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 ## Blog writing (release 2)
 
 **A long post is written one section per request.**
-- Why: the route stops after 60 seconds (`maxDuration`; Vercel Hobby would allow 300), and a post saved by section survives a closed page or a failed Provider.
+- Why: the route stops after 60 seconds (`maxDuration`; this project's Vercel plan refuses more), and a post saved by section survives a closed page or a failed Provider.
 - Alternatives rejected: one long stream (cut off by that limit, and everything is lost when it fails).
 - Where: `lib/blog/writing/sections.ts`; `packages/blog-kit/src/sections-ai.ts` (`SECTION_BUDGET_MS`); `app/api/admin/ai/writing/section/route.ts`.
 
