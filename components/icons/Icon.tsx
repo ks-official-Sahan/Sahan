@@ -1,23 +1,28 @@
 "use client";
 
-import { LazyMotion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, type ComponentType, type RefAttributes } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { ANIMATED_ICONS, type ItshoverIconName } from "./animated-registry";
-import type { AnimatedIconHandle, AnimatedIconProps } from "./animated/types";
+import type { AnimatedIconHandle } from "./animated/types";
 import { LUCIDE_ICONS, type LucideIconName } from "./lucide-registry";
+import { STATIC_ICONS, type ItshoverIconName } from "./static-icons";
 
 export type { ItshoverIconName, LucideIconName };
-
-type AnimatedComponent = ComponentType<AnimatedIconProps & RefAttributes<AnimatedIconHandle>>;
 
 /** The control whose hover or keyboard focus plays the icon's animation. */
 const TRIGGER = "a, button, summary, label, [role='button'], [role='menuitem'], [role='tab'], [data-icon-trigger]";
 
-/** Module-level so every icon shares one import; the bundler caches the chunk. */
-const loadFeatures = () => import("./motion-features").then((mod) => mod.default);
+/** The animation library and every animated icon: one chunk, fetched the first time any icon plays. */
+const loadAnimated = () => import("./AnimatedIcon").then((mod) => mod.default);
+type AnimatedIcon = Awaited<ReturnType<typeof loadAnimated>>;
+
+const DEFAULT_STROKE_WIDTH = 2;
+
+/** The icon at rest, as markup (static-icons.ts holds only our own generated constants). */
+function restingMarkup(name: ItshoverIconName, strokeWidth = DEFAULT_STROKE_WIDTH): string {
+  return STATIC_ICONS[name].replace(/\{([\d.]+)\}/, (_, scale) => String(Number(scale) * strokeWidth));
+}
 
 export interface IconProps {
   /** An animated itshover icon (components/icons/animated). Wins over `lucideIconName`. */
@@ -36,33 +41,40 @@ export interface IconProps {
 /** An icon choice that a config or CMS map can store and pass to <Icon>. */
 export type IconSpec = Pick<IconProps, "name" | "lucideIconName">;
 
+const TAP_PLAY_MS = 900;
+
 /**
  * One icon for the whole app. An animated icon plays when the surrounding
  * link or button is hovered or keyboard-focused, so the whole control is the
  * target, not the few pixels of the SVG. Reduced motion keeps it still. The
- * icons ship as one static map (animated-registry.ts), never lazily: a lazy
- * icon suspends a client-side navigation until its chunk arrives.
+ * page ships only the resting drawing; the first play swaps in the animated
+ * one. It is loaded by hand, not with React.lazy: a lazy icon suspends a
+ * client-side navigation until its chunk arrives.
  */
-const TAP_PLAY_MS = 900;
-
 export default function Icon({ name, lucideIconName, className, label, strokeWidth, size }: IconProps) {
   const wrapper = useRef<HTMLSpanElement>(null);
   const handle = useRef<AnimatedIconHandle>(null);
-  const reduced = useReducedMotion();
-  const Animated = (name ? ANIMATED_ICONS[name] : null) as AnimatedComponent | null;
-  const Static = !Animated && lucideIconName ? LUCIDE_ICONS[lucideIconName] : null;
+  const wanted = useRef(false);
+  const [Animated, setAnimated] = useState<AnimatedIcon | null>(null);
+  const Static = !name && lucideIconName ? LUCIDE_ICONS[lucideIconName] : null;
 
   useEffect(() => {
     const own = wrapper.current;
-    if (!Animated || reduced || !own) return;
+    if (!name || !own) return;
     const target = own.parentElement?.closest<HTMLElement>(TRIGGER) ?? own;
+    let mounted = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const start = () => {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       clearTimeout(timer);
-      handle.current?.startAnimation();
+      wanted.current = true;
+      if (handle.current) return handle.current.startAnimation();
+      // Offline or a replaced deployment: the icon stays still, and the next hover tries again.
+      void loadAnimated().then((loaded) => mounted && setAnimated(() => loaded), () => undefined);
     };
     const stop = () => {
       clearTimeout(timer);
+      wanted.current = false;
       handle.current?.stopAnimation();
     };
     // A tap fires pointerleave right after pointerup, which would cut the
@@ -70,7 +82,7 @@ export default function Icon({ name, lucideIconName, className, label, strokeWid
     const leave = (event: PointerEvent) => {
       if (event.pointerType !== "touch") return stop();
       clearTimeout(timer);
-      timer = setTimeout(() => handle.current?.stopAnimation(), TAP_PLAY_MS);
+      timer = setTimeout(stop, TAP_PLAY_MS);
     };
     // The focused element, not the trigger: focus may land on a child
     // (an input inside a label).
@@ -82,13 +94,19 @@ export default function Icon({ name, lucideIconName, className, label, strokeWid
     target.addEventListener("focusin", focusIn);
     target.addEventListener("focusout", stop);
     return () => {
+      mounted = false;
       target.removeEventListener("pointerenter", start);
       target.removeEventListener("pointerleave", leave);
       target.removeEventListener("focusin", focusIn);
       target.removeEventListener("focusout", stop);
       clearTimeout(timer);
     };
-  }, [Animated, reduced]);
+  }, [name]);
+
+  // The animated drawing has just replaced the resting one: play it if the pointer or focus is still there.
+  useEffect(() => {
+    if (Animated && wanted.current) handle.current?.startAnimation();
+  }, [Animated]);
 
   return (
     <span
@@ -97,10 +115,12 @@ export default function Icon({ name, lucideIconName, className, label, strokeWid
       style={size ? { width: size, height: size } : undefined}
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
     >
-      {Animated ? (
-        <LazyMotion features={loadFeatures}>
-          <Animated ref={handle} size="100%" strokeWidth={strokeWidth} />
-        </LazyMotion>
+      {name ? (
+        Animated ? (
+          <Animated ref={handle} name={name} strokeWidth={strokeWidth} />
+        ) : (
+          <span className="contents" dangerouslySetInnerHTML={{ __html: restingMarkup(name, strokeWidth) }} />
+        )
       ) : Static ? (
         <Static size="100%" strokeWidth={strokeWidth} aria-hidden />
       ) : null}

@@ -71,11 +71,10 @@ import WifiIcon from "./animated/wifi-icon";
 import WifiOffIcon from "./animated/wifi-off-icon";
 import XIcon from "./animated/x-icon";
 
-// Generated: every animated icon in one static map. They were one next/dynamic
-// chunk each, but React finds lazy components one at a time, so a client-side
-// navigation fetched a page's icons as a serial waterfall and blocked the URL
-// change on it. One map still cut each public page's JS (measured 280-309 KB,
-// was 311-361 KB). Keys are the itshover names.
+// Every animated icon in one static map, loaded as one chunk the first time any
+// icon plays (AnimatedIcon.tsx). Pages draw static-icons.ts, generated from this
+// map: after a change here run `node --import tsx scripts/static-icons.mts`.
+// Keys are the itshover names.
 export const ANIMATED_ICONS = {
   "arrow-narrow-down": ArrowNarrowDownIcon,
   "arrow-narrow-left": ArrowNarrowLeftIcon,
@@ -148,5 +147,3 @@ export const ANIMATED_ICONS = {
   "wifi-off": WifiOffIcon,
   "x": XIcon,
 };
-
-export type ItshoverIconName = keyof typeof ANIMATED_ICONS;
