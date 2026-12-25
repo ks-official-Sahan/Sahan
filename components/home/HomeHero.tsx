@@ -4,7 +4,7 @@ import { HomeContainer, stagger } from "@/components/home/HomeSection";
 import type { PageContent } from "@/lib/cms/registry";
 import { PortraitTrigger } from "@/components/site/PortraitViewer";
 import { Site } from "@/config/site";
-import Image from "next/image";
+import Photo from "@/components/site/Photo";
 import Link from "next/link";
 import React from "react";
 
@@ -29,7 +29,7 @@ const HomeHero = ({ content: hero, proof }: HomeHeroProps) => (
         {/* Who is speaking, before the claim: face, name and availability. */}
         <div style={stagger(0)} className="hero-rise flex items-center gap-4">
           <PortraitTrigger data-hero-portrait className="press cursor-zoom-in portrait-ground relative block h-[108px] w-[90px] shrink-0 overflow-hidden rounded-3xl short:h-14 short:w-12 short:rounded-2xl flat:h-14 flat:w-12 flat:rounded-2xl lg:h-[152px] lg:w-[126px] [@media(min-width:1280px)_and_(min-height:820px)]:h-[188px] [@media(min-width:1280px)_and_(min-height:820px)]:w-[156px] [@media(min-width:1280px)_and_(min-height:820px)]:rounded-[28px]">
-            <Image
+            <Photo
               src="/me/sahan-close-up.webp"
               alt={`Portrait of ${Site.authorFullName}`}
               fill

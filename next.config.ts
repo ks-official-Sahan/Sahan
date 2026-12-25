@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+
 import type { NextConfig } from "next";
 
 import { SECURITY_HEADERS } from "./lib/security/headers";
@@ -7,7 +9,12 @@ import { DEVICE_WIDTHS } from "./lib/image-loader.mjs";
 
 const dev = process.env.NODE_ENV !== "production";
 
+// Written by scripts/cloud-assets.mjs when this build's photos are on Cloudinary.
+const PHOTO_CDN_FILE = "public/w/cdn.txt";
+const photoCdn = existsSync(PHOTO_CDN_FILE) ? readFileSync(PHOTO_CDN_FILE, "utf8").trim() : "";
+
 const nextConfig: NextConfig = {
+  env: { PHOTO_CDN: photoCdn },
   // The Docker image sets NEXT_OUTPUT=standalone: a self-contained server.js
   // with only the traced node_modules. Vercel builds leave it unset.
   ...(process.env.NEXT_OUTPUT === "standalone" ? { output: "standalone" as const } : {}),

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import loader from "./image-loader.mjs";
+import { readdirSync } from "node:fs";
+import loader, { EXT, localLoader, photoLoader, tinyCopy } from "./image-loader.mjs";
 
 test("local photos map to the smallest made width at or above the ask", () => {
   assert.equal(loader({ src: "/works/meto.webp", width: 640 }), "/w/works/meto-768.webp");
@@ -25,4 +26,24 @@ test("cloudinary uploads get a width transform from cloudinary", () => {
 test("anything else goes out unchanged", () => {
   for (const src of ["https://bucket.example.com/a.webp", "/me/sahan.svg", "/de/cute-fox.jpg", "/works/sub/a.webp"])
     assert.equal(loader({ src, width: 640 }), src);
+});
+
+const CDN = "https://res.cloudinary.com/demo/image/upload/v1/site/abc";
+
+test("uploaded photos come from Cloudinary, at the same widths as the local copies", () => {
+  assert.equal(photoLoader({ src: "/works/meto.webp", width: 640 }, CDN), "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_768,c_limit/v1/site/abc/works/meto");
+  assert.equal(photoLoader({ src: "/icons/x.png", width: 640 }, CDN), "/icons/x.png");
+  assert.equal(localLoader({ src: "/works/meto.webp", width: 640 }), "/w/works/meto-768.webp");
+});
+
+test("only a Cloudinary photo has a tiny copy", () => {
+  assert.equal(tinyCopy("https://res.cloudinary.com/demo/image/upload/v1/a.jpg"), "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_24,c_limit/v1/a.jpg");
+  assert.equal(tinyCopy("/works/meto.webp"), undefined);
+});
+
+test("every work photo has a preview under 1 KB", async () => {
+  const { default: previews } = await import("./works/previews.json", { with: { type: "json" } });
+  const files = readdirSync("public/works").filter((file) => EXT.test(file)).map((file) => `/works/${file}`);
+  assert.deepEqual(Object.keys(previews).sort(), files.sort());
+  assert.ok(Object.values(previews).every((data) => data.length < 1024));
 });

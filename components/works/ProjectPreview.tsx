@@ -6,7 +6,7 @@ import type {
   ProjectPlatform,
   ProjectStatus,
 } from "@/types/project";
-import Image from "next/image";
+import Photo from "@/components/site/Photo";
 import React from "react";
 
 export const platformLabels: Record<ProjectPlatform, string> = {
@@ -142,9 +142,10 @@ const ProjectPreview = ({
       }
     >
       {image ? (
-        <Image
+        <Photo
           src={image.src}
           alt={image.alt}
+          preview={image.preview}
           fill
           sizes={sizes}
           // Next 16 deprecates `priority`; eager + high fetch priority is
@@ -153,9 +154,9 @@ const ProjectPreview = ({
           fetchPriority={priority ? "high" : "auto"}
           className={cn(
             "photo transition-transform duration-500 [transition-timing-function:var(--ease-out)] group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100",
-            contain ? "object-contain p-2" : "object-cover"
+            contain ? "p-2" : "object-cover"
           )}
-          style={contain ? undefined : { objectPosition: image.position }}
+          style={contain ? { objectFit: "contain" } : { objectPosition: image.position }}
         />
       ) : (
         <>

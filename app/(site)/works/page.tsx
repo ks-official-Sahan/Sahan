@@ -8,6 +8,7 @@ import { isIndexableProject } from "@/lib/seo/copy";
 import { jsonLdHtml } from "@/lib/seo/json-ld";
 import { siteUrl } from "@/lib/site-url";
 import React from "react";
+import { withPreviews } from "@/lib/works/previews";
 import { Projects } from "@/contents/projects";
 
 const Works = async () => {
@@ -38,7 +39,7 @@ const Works = async () => {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(itemList) }} />
-      <WorksPageView content={works} projects={projects} finalCta={finalCta} skillGroups={skillGroups} feedback={homeFeedback(feedback)} />
+      <WorksPageView content={works} projects={projects.map(withPreviews)} finalCta={finalCta} skillGroups={skillGroups} feedback={homeFeedback(feedback)} />
     </>
   );
 };

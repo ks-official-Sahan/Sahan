@@ -2,7 +2,8 @@
 
 import Icon from "@/components/icons/Icon";
 import { Site } from "@/config/site";
-import Image from "next/image";
+import Photo from "@/components/site/Photo";
+import loader from "@/lib/image-loader.mjs";
 import { usePathname } from "next/navigation";
 import React from "react";
 
@@ -17,8 +18,8 @@ export const PortraitTrigger = (props: React.ButtonHTMLAttributes<HTMLButtonElem
 );
 
 const PHOTOS = [
-  { label: "Close-up", src: "/me/sahan-close-up.webp", alt: `Close-up portrait of ${Site.authorFullName}`, fit: "object-cover" },
-  { label: "Full length", src: "/me/sahan-full.webp", alt: `Full-length photo of ${Site.authorFullName}`, fit: "object-contain object-bottom" },
+  { label: "Close-up", src: "/me/sahan-close-up.webp", alt: `Close-up portrait of ${Site.authorFullName}` },
+  { label: "Full length", src: "/me/sahan-full.webp", alt: `Full-length photo of ${Site.authorFullName}` },
 ] as const;
 
 // One card with a photo on each face. It flips with depth and, on a mouse,
@@ -82,7 +83,7 @@ const PortraitViewer = () => {
               {PHOTOS.map((photo, index) => (
                 <span key={photo.src} data-active={side === index ? "" : undefined} className="pv-face portrait-ground absolute inset-0 overflow-hidden rounded-[28px]">
                   {loaded ? (
-                    <Image src={photo.src} alt={side === index ? photo.alt : ""} fill loading="eager" sizes="(min-width: 560px) 480px, 86vw" className={photo.fit} />
+                    <Photo src={photo.src} preview={loader({ src: photo.src, width: 128 })} style={{ objectFit: index ? "contain" : "cover", objectPosition: index ? "bottom" : "center" }} alt={side === index ? photo.alt : ""} fill loading="eager" sizes="(min-width: 560px) 480px, 86vw" />
                   ) : null}
                 </span>
               ))}

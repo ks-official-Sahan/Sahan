@@ -18,6 +18,7 @@ import { getGitHubStats } from "@/lib/github";
 import { getGitHubShowcase } from "@/lib/github-feed/public";
 import { getPackagesShowcase } from "@/lib/npm/public";
 import { Projects } from "@/contents/projects";
+import { withPreviews } from "@/lib/works/previews";
 import { Experience } from "@/contents/experience";
 
 // What visitors would see if every saved draft were published: draft over
@@ -63,7 +64,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ page: 
       break;
     }
     case "works":
-      view = <WorksPageView content={await loadPreviewContent("works")} projects={projects} finalCta={finalCta} skillGroups={skillGroups} feedback={feedback} />;
+      view = <WorksPageView content={await loadPreviewContent("works")} projects={projects.map(withPreviews)} finalCta={finalCta} skillGroups={skillGroups} feedback={feedback} />;
       break;
     case "updates": {
       const posts = (await getRecentPosts(50)).map((post) => ({

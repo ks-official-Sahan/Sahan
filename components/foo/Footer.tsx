@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Photo from "@/components/site/Photo";
 import Link from "next/link";
 import React from "react";
 
@@ -53,7 +53,7 @@ const Footer = () => (
         <div className="grid gap-x-10 gap-y-10 lg:grid-cols-[1.2fr_1.3fr_1.2fr]">
           <div className="flex items-center gap-4 lg:items-start">
             <span className="portrait-ground relative block size-14 shrink-0 overflow-hidden rounded-2xl">
-              <Image src="/me/sahan-close-up.webp" alt="" fill sizes="56px" className="object-cover [object-position:50%_18%]" />
+              <Photo src="/me/sahan-close-up.webp" alt="" fill sizes="56px" className="object-cover [object-position:50%_18%]" />
             </span>
             <p className="flex flex-col gap-1">
               <span className="text-[17px] font-semibold leading-tight">{Site.authorFullName}</span>
