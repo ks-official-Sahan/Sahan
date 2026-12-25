@@ -19,6 +19,7 @@ import {
   type PermissionRow,
 } from "@sahan-sac/auth-kit/rbac";
 
+import { SITE_ASSETS } from "@/lib/image-loader.mjs";
 import { log } from "@/lib/log";
 
 // The app's own RBAC catalogue, paths, cookie names, rate-limit buckets and
@@ -348,7 +349,8 @@ function trustedProxyHops(): number {
 function mediaCsp(): { imgHosts: string[]; connectHosts: string[] } {
   const { accounts } = storageAccountsFromEnv(process.env);
   return {
-    imgHosts: deliveryHosts(accounts).map((host) => `https://${host}`),
+    // SITE_ASSETS: the admin shows the site's own photos too, whichever media accounts are set.
+    imgHosts: [...deliveryHosts(accounts).map((host) => `https://${host}`), SITE_ASSETS],
     connectHosts: uploadOrigins(accounts),
   };
 }

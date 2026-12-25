@@ -8,6 +8,8 @@
 // No "server-only" import: like packages/auth-kit/src/security/csp.ts, this
 // is read directly by next.config.ts, outside any request/RSC scope.
 
+import { SITE_ASSETS } from "../image-loader.mjs";
+
 export interface PublicCspOptions {
   /**
    * Next dev needs 'unsafe-eval' for React's debug stacks, a ws:/wss:
@@ -42,6 +44,8 @@ export function buildPublicCsp({ dev = false }: PublicCspOptions = {}): string {
     // the media library reference Cloudinary and other https image hosts
     // interchangeably; data:/blob: cover inline and generated previews.
     "img-src 'self' data: blob: https:",
+    // The background music (context/AudioContext.tsx) is on the site's Cloudinary account.
+    `media-src 'self' ${SITE_ASSETS}`,
     "font-src 'self' data:",
     // No nonce is possible on a statically cached page, so inline styles and
     // Next's own hydration scripts need 'unsafe-inline' here.

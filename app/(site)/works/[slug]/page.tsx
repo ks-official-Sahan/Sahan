@@ -11,6 +11,7 @@ import { Projects } from "@/contents/projects";
 import { developerPageOf, isWebsiteOnly, previewLink, resolveLinks, teamOf } from "@/lib/works/links";
 import { Site, SiteMetadata } from "@/config/site";
 import { getProjects } from "@/lib/collections";
+import { assetUrl } from "@/lib/image-loader.mjs";
 import { pageMetadata } from "@/lib/metadata";
 import { isIndexableProject, projectPageTitle, roleInSentence } from "@/lib/seo/copy";
 import { jsonLdHtml } from "@/lib/seo/json-ld";
@@ -75,7 +76,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
       dateCreated: project.year,
       inLanguage: "en",
       keywords: project.tech?.length ? project.tech.join(", ") : undefined,
-      image: project.image ? `${origin}${project.image.src}` : undefined,
+      image: project.image ? new URL(assetUrl(project.image.src), origin).href : undefined,
       sameAs: site?.url,
       author: {
         "@type": "Person",

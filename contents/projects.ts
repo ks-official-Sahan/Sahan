@@ -3,7 +3,8 @@ import type { Project } from "@/types/project";
 // Every project below is real work, grouped by where it was built. Links only
 // point at things that were checked to be reachable; anything unpublished,
 // upcoming or offline says so through `status` instead of a dead link. Images
-// live in /public/works so they keep working if the source site goes away.
+// are on the site's own Cloudinary account (docs/admin.md, "Site photos on
+// Cloudinary"), so they keep working if the source site goes away.
 
 const DATALAKE = "Datalake Creative Ltd";
 const DATALAKE_URL = "https://datalakecreative.com";

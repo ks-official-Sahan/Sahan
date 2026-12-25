@@ -5,6 +5,7 @@ import { chatbotSwitchOn, type ChatbotSettings } from "@sahan-sac/ai-core/availa
 import { cached } from "@/lib/cache/cached";
 import { TAGS } from "@/lib/cache/tags";
 import { repos } from "@/lib/data";
+import { isBuildWithoutDb } from "@/lib/db/state";
 import { getEnv } from "@/lib/env";
 import { log } from "@/lib/log";
 
@@ -44,11 +45,16 @@ function readOf(version: number, config: unknown): SavedRead {
 const DEFAULT_SETTINGS: ChatbotSettings = { featureChatbotEnabled: true, chatbotConfigEnabled: true };
 
 export async function chatWidgetAvailable(): Promise<boolean> {
+  if (isBuildWithoutDb()) return answerWithoutDb();
   try {
     return await storedWidgetAnswer();
   } catch (error) {
     log.error("chat widget availability could not be read", { error: error instanceof Error ? error.name : "unknown" });
-    const runtime = chooseRuntime({ purpose: "chat", env: getEnv(), read: { kind: "unreadable" }, lastKnown: lastKnownConfig() });
-    return chatbotSwitchOn(getEnv(), runtime.switches.chatbot, DEFAULT_SETTINGS);
+    return answerWithoutDb();
   }
+}
+
+function answerWithoutDb(): boolean {
+  const runtime = chooseRuntime({ purpose: "chat", env: getEnv(), read: { kind: "unreadable" }, lastKnown: lastKnownConfig() });
+  return chatbotSwitchOn(getEnv(), runtime.switches.chatbot, DEFAULT_SETTINGS);
 }

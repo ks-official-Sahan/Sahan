@@ -7,6 +7,7 @@ import { staticTags, TAGS } from "@/lib/cache/tags";
 import { repos, withTx } from "@/lib/data";
 import { audit } from "@/lib/admin/audit";
 import type { AuthUser } from "@/lib/auth/dal";
+import { isBuildWithoutDb } from "@/lib/db/state";
 import { errorText, log } from "@/lib/log";
 import {
   DEFAULT_SETTINGS,
@@ -64,8 +65,9 @@ function defaultsFor(keys: SettingKey[]): Record<SettingKey, unknown> {
   return result;
 }
 
-/** Runs `read`; when it throws, logs and answers `fallback()` (never cached). */
+/** Runs `read`; when it throws, logs and answers `fallback()` (never cached). A build without a database goes straight to it. */
 async function orDefault<T>(read: () => Promise<T>, fallback: () => T, context: Record<string, unknown>): Promise<T> {
+  if (isBuildWithoutDb()) return fallback();
   try {
     return await read();
   } catch (err) {

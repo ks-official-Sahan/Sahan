@@ -1,19 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
-import loader, { DIRS, EXT, localLoader, photoLoader, tinyCopy } from "./image-loader.mjs";
+import { existsSync, readdirSync } from "node:fs";
+import { Projects } from "../contents/projects";
+import loader, { AUDIO, DIRS, EXT, SITE_ASSETS, assetUrl, photoUrl, tinyCopy, trackUrl } from "./image-loader.mjs";
+import previews from "./works/previews.json";
 
-test("local photos map to the smallest made width at or above the ask", () => {
-  assert.equal(loader({ src: "/works/meto.webp", width: 640 }), "/w/works/meto-768.webp");
-  assert.equal(loader({ src: "/me/sahan-full.webp", width: 384 }), "/w/me/sahan-full-384.webp");
-  assert.equal(loader({ src: "/me/sahan-close-up.webp", width: 128 }), "/w/me/sahan-close-up-128.webp");
-  assert.equal(loader({ src: "/works/meto.webp", width: 3840 }), "/w/works/meto-1920.webp");
-});
+const at = (size: string, name: string) => `${SITE_ASSETS}image/upload/f_auto,q_auto,${size},c_limit/v1/site/${name}`;
 
-test("png and jpeg sources map to their .webp copies", () => {
-  assert.equal(loader({ src: "/me/sahan-full.png", width: 256 }), "/w/me/sahan-full-384.webp");
-  assert.equal(loader({ src: "/works/a.JPG", width: 800 }), "/w/works/a-1280.webp");
-  assert.equal(loader({ src: "/works/a.jpeg", width: 800 }), "/w/works/a-1280.webp");
+test("a site photo comes from Cloudinary, at the smallest listed width at or above the ask", () => {
+  assert.equal(loader({ src: "/works/meto.webp", width: 640 }), at("w_768", "works/meto"));
+  assert.equal(loader({ src: "/me/sahan-close-up.webp", width: 128 }), at("w_128", "me/sahan-close-up"));
+  assert.equal(loader({ src: "/works/a.JPG", width: 3840 }), at("w_1920", "works/a"));
+  assert.equal(photoUrl(`${SITE_ASSETS}image/upload/v1/site/:dir/:name`, 1920), at("w_1920", ":dir/:name"));
 });
 
 test("cloudinary uploads get a width transform from cloudinary", () => {
@@ -28,12 +26,10 @@ test("anything else goes out unchanged", () => {
     assert.equal(loader({ src, width: 640 }), src);
 });
 
-const CDN = "https://res.cloudinary.com/demo/image/upload/v1/site/abc";
-
-test("uploaded photos come from Cloudinary, at the same widths as the local copies", () => {
-  assert.equal(photoLoader({ src: "/works/meto.webp", width: 640 }, CDN), "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_768,c_limit/v1/site/abc/works/meto");
-  assert.equal(photoLoader({ src: "/icons/x.png", width: 640 }, CDN), "/icons/x.png");
-  assert.equal(localLoader({ src: "/works/meto.webp", width: 640 }), "/w/works/meto-768.webp");
+test("originals and music have an address without a transformation", () => {
+  assert.equal(assetUrl("/me/sahan-card.jpg"), `${SITE_ASSETS}image/upload/v1/site/me/sahan-card`);
+  assert.equal(assetUrl("/icons/x.png"), "/icons/x.png");
+  assert.equal(trackUrl("/aud/cts.mp3"), `${SITE_ASSETS}video/upload/v1/site/aud/cts.mp3`);
 });
 
 test("only a Cloudinary photo has a tiny copy", () => {
@@ -41,9 +37,14 @@ test("only a Cloudinary photo has a tiny copy", () => {
   assert.equal(tinyCopy("/works/meto.webp"), undefined);
 });
 
-test("every site photo has a preview under 1 KB", async () => {
-  const { default: previews } = await import("./works/previews.json", { with: { type: "json" } });
-  const files = DIRS.flatMap((dir) => readdirSync(`public/${dir}`).filter((file) => EXT.test(file)).map((file) => `/${dir}/${file}`));
-  assert.deepEqual(Object.keys(previews).sort(), files.sort());
+test("no photo or track is left in the repo: `pnpm assets:upload` moves it to Cloudinary", () => {
+  const left = [...DIRS, "aud"].flatMap((dir) => (existsSync(`public/${dir}`) ? readdirSync(`public/${dir}`) : []).filter((file) => EXT.test(file) || AUDIO.test(file)));
+  assert.deepEqual(left, []);
+});
+
+test("every project photo was uploaded: it has a preview, under 1 KB", () => {
+  const used = Projects.flatMap((project) => [project.image, ...(project.gallery ?? [])]).flatMap((image) => (image ? [image.src] : []));
+  assert.ok(used.length > 0);
+  assert.deepEqual(used.filter((src) => !(src in previews)), []);
   assert.ok(Object.values(previews).every((data) => data.length < 1024));
 });

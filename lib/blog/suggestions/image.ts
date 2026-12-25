@@ -2,6 +2,7 @@ import type { PromptImage } from "@sahan-sac/ai-core/guard";
 import { cloudinaryImageUrl } from "@sahan-sac/media-kit/delivery";
 
 import type { Repos } from "@/lib/data/repos";
+import { assetUrl } from "@/lib/image-loader.mjs";
 
 // The picture an image description is written from. Only a picture in the media
 // library is read, from the address saved there: an address in the request is
@@ -23,7 +24,8 @@ export async function loadLibraryImage(ref: { mediaId?: string; src: string }, d
   const asset = ref.mediaId ? await deps.media.find(ref.mediaId) : await deps.media.findByUrl(ref.src);
   if (!asset || asset.kind !== "IMAGE") return { ok: false, error: "Only images from the media library can be described." };
 
-  const url = asset.url.startsWith("/") ? await deps.absoluteUrl(asset.url) : cloudinaryImageUrl(asset.url, { width: 1024, format: "jpg" });
+  const address = assetUrl(asset.url);
+  const url = address.startsWith("/") ? await deps.absoluteUrl(address) : cloudinaryImageUrl(address, { width: 1024, format: "jpg" });
   const unreadable = { ok: false as const, error: "This image could not be read. Write its description by hand." };
   try {
     const response = await (deps.fetch ?? fetch)(url, { redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });

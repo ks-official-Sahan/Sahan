@@ -3,7 +3,7 @@
 import Image, { type ImageProps } from "next/image";
 import React from "react";
 
-import { hasLocalCopy, localLoader, tinyCopy } from "@/lib/image-loader.mjs";
+import { tinyCopy } from "@/lib/image-loader.mjs";
 import { cn } from "@/lib/utils";
 
 type PhotoProps = Omit<ImageProps, "src" | "loader" | "placeholder" | "blurDataURL"> & {
@@ -14,21 +14,17 @@ type PhotoProps = Omit<ImageProps, "src" | "loader" | "placeholder" | "blurDataU
 
 // Every photo on the site: a grey box, then a blurred preview, then the photo.
 // The first two are backgrounds of the image itself, so they show before any
-// script runs and the photo paints over them. The loader picks the source:
-// Cloudinary where the photo is there, else this site's own copy.
-const PhotoFrame = ({ src, alt, preview = tinyCopy(src), className, style, onLoad, onError, ...props }: PhotoProps) => {
+// script runs and the photo paints over them, and the preview stays if it never
+// arrives. The loader (lib/image-loader.mjs) turns the src into its address.
+const PhotoFrame = ({ src, alt, preview = tinyCopy(src), className, style, onLoad, ...props }: PhotoProps) => {
   const [ready, setReady] = React.useState(false);
-  const [local, setLocal] = React.useState(false);
   const inline = preview?.startsWith("data:");
 
   return (
     <Image
-      // A new image for the second try: after an error next/image drops the preview.
-      key={local ? "local" : "cdn"}
       {...props}
       src={src}
       alt={alt}
-      {...(local ? { loader: localLoader } : {})}
       {...(inline ? { placeholder: "blur" as const, blurDataURL: preview } : {})}
       // Both go once the photo is in, or they would show through a transparent one.
       className={cn(className, !ready && "bg-foreground/[0.08]")}
@@ -37,8 +33,6 @@ const PhotoFrame = ({ src, alt, preview = tinyCopy(src), className, style, onLoa
         setReady(true);
         onLoad?.(event);
       }}
-      // Only where there is another copy: with a handler, next/image asks for every photo again after hydration.
-      onError={!local && hasLocalCopy(src) ? () => setLocal(true) : onError}
     />
   );
 };

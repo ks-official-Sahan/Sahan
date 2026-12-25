@@ -1,6 +1,8 @@
 "use client";
 import { createContext, useState, useContext, useEffect, useRef } from "react";
 
+import { trackUrl } from "@/lib/image-loader.mjs";
+
 type AudioContextType = {
   isPlaying: boolean;
   toggleAudio: () => void;
@@ -44,7 +46,7 @@ export const AudioProvider = ({ children }: { children: React.ReactNode }) => {
   // Create the element, restore playback state from localStorage, and wire
   // up play/pause/timeupdate listeners.
   useEffect(() => {
-    const audio = new Audio("/aud/cts.mp3");
+    const audio = new Audio(trackUrl("/aud/cts.mp3"));
     // 3.5 MB track: fetch nothing until someone actually presses play.
     audio.preload = "none";
     audio.loop = true;

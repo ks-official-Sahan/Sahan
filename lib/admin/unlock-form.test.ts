@@ -55,8 +55,9 @@ test("turnstile adds the widget and opens the policy to Cloudflare only", () => 
   assert.match(csp, /script-src 'sha256-[^']+' https:\/\/challenges\.cloudflare\.com;/);
   assert.match(csp, /frame-src https:\/\/challenges\.cloudflare\.com;/);
   assert.doesNotMatch(csp, /script-src[^;]*'unsafe-inline'/);
-  // The portrait is the only image, and only from this site.
-  assert.match(csp, /img-src 'self';/);
+  // The portrait is the only image, from this site's own Cloudinary account and no other.
+  assert.match(csp, /img-src 'self' https:\/\/res\.cloudinary\.com\/[\w-]+\/;/);
+  assert.match(on, /<img src="https:\/\/res\.cloudinary\.com\/[\w-]+\/image\/upload\/[^"]+\/me\/sahan-mark"/);
 });
 
 test("the secret field has a Show button, and the policy allows that one script by its hash", async () => {

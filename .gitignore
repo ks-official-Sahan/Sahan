@@ -58,9 +58,6 @@ packages/*/dist
 sahansachintha.com-audit/
 sahansachintha.vercel.app-audit/
 
-# Resized photos made at build by scripts/resize-photos.mjs
-/public/w/
-
 # env with secrets
 .env
 

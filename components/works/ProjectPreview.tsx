@@ -106,7 +106,7 @@ export const StatusBadge = ({
   );
 };
 
-// Real screenshots and mockups live in /public/works and win when present.
+// Real screenshots and mockups win when present.
 // Without one, the tile falls back to a designed placeholder: a monogram, a
 // glow that starts from a per-project corner, and the platforms it ships on.
 const ProjectPreview = ({

@@ -1,7 +1,7 @@
 import previews from "@/lib/works/previews.json";
 import type { Project, ProjectImage } from "@/types/project";
 
-/** A photo's tiny blurred preview (scripts/resize-photos.mjs). For server components: the previews never reach the browser as one file. */
+/** A photo's tiny blurred preview (scripts/upload-assets.mjs). For server components: the previews never reach the browser as one file. */
 export const previewOf = (src: string): string | undefined => (previews as Record<string, string>)[src];
 
 const withPreview = <T extends ProjectImage | undefined>(image: T): T => (image ? { ...image, preview: previewOf(image.src) } : image);
