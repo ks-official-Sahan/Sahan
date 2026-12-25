@@ -43,7 +43,7 @@ row IDs remain available where consumers need stable record identity.
 
 ## Caching and errors
 
-Successful responses use `s-maxage=60` with `stale-while-revalidate=300` and carry a strong `ETag`. Send it back as `If-None-Match` to get a bodiless `304` when nothing changed. CMS publish actions invalidate the related data tags.
+Successful responses use `s-maxage=3600` with `stale-while-revalidate=300` (`/posts` uses `s-maxage=60`, because a scheduled post appears there when its time comes) and carry a strong `ETag`. Send it back as `If-None-Match` to get a bodiless `304` when nothing changed. Publishing in the CMS purges the cached copies at once.
 
 Every response also carries `Server-Timing: app;dur=<ms>, cache;desc="redis-hit=N redis-miss=N load=N"`, the handler's time and the cache events of that request (`load` counts reads that reached the database; all zeros means the data cache answered). A response served from the CDN shows the timing of the request that filled it.
 

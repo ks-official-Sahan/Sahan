@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { Modal, Stack, TextInput } from "@mantine/core";
 
 import { MEDIA_CONFIG } from "@sahan-sac/media-kit/config";
+import { cloudinaryImageUrl } from "@sahan-sac/media-kit/delivery";
 import { uploadToMediaLibrary } from "@sahan-sac/media-kit/upload-client";
 
 import Icon from "@/components/icons/Icon";
@@ -197,7 +198,7 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
                   >
                     {item.kind === "IMAGE" ? (
                       // eslint-disable-next-line @next/next/no-img-element -- admin thumbnail of a Cloudinary/LOCAL asset
-                      <img src={item.src} alt="" loading="lazy" className="h-[92px] w-full rounded-md object-cover" />
+                      <img src={cloudinaryImageUrl(item.src, { width: 480 })} alt="" loading="lazy" className="h-[92px] w-full rounded-md object-cover" />
                     ) : (
                       <span className="flex h-[92px] items-center justify-center rounded-md bg-muted/50">
                         <Icon name="file-description" className="size-7" />

@@ -2,7 +2,7 @@
 
 Purpose: give a new chat session the state it needs in one read. Update at the end of each session.
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 ## What this repo is
 
@@ -19,13 +19,19 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 - Three releases, each on its own branch with its own pull request, opened only when the owner says so. The owner merges. The design of all three is `docs/superpowers/specs/2026-12-22-ai-core-release-1-design.md`.
 - Release 1 (issue #147, portfolio 2.1.0): merged as PR 183. The packages are on npm as 0.7.0.
-- Release 2 (issue #149, portfolio 2.2.0): built on `feat/blog-kit-2`, not pushed. Writing in steps, Post sources, text tools, suggestions, checks, the Topic queue. One additive migration, `20261223090000_blog_writing`, applied to throwaway local databases only.
-- Release 3 (issue #150, portfolio 2.3.0): built on `feat/chat-kit-2`, which contains release 2. Merge release 2 first.
+- Release 2 (issue #149, portfolio 2.2.0): merged as PR 184. The packages are on npm as 0.8.0. Writing in steps, Post sources, text tools, suggestions, checks, the Topic queue. One additive migration, `20261223090000_blog_writing`, applied to throwaway local databases only.
+- Release 3 (issue #150, portfolio 2.3.0): built on `feat/chat-kit-2`, which contains `master` with release 2, open as PR 185. Knowledge, streamed replies, optional Voyage search, Draft answers, conversation pages, Playground and attack set. One additive migration, `20261223150000_chatbot_knowledge`, applied to throwaway local databases only.
+- Waiting for the owner in release 3: the wording for `/privacy` and `/cookies` (`docs/privacy-update-draft.md`), and approval for the paid attack run against real models. Until the wording is recorded as live, weekly drafts, AI-written lead drafts and conversation deletion stay off.
+- Live site, seen 2026-12-25: every page answered 402 with `x-vercel-error: DEPLOYMENT_DISABLED`. The Vercel check on PR 185 says "Account is blocked", so new deploys are refused too. The dashboard says the project is paused for Fluid Active CPU (4 h 18 min of 4 h) until 2027-01-24 01:52 GMT+5:30, or until an upgrade. Only the owner can clear it. Check this before judging any deploy.
+- The fix for that CPU use is on `feat/chat-kit-2` (pages rebuild on a change or once a day, monitors every 15 minutes, no in-memory cache, a narrower proxy, a quieter admin; reasons in `docs/ai/DECISIONS.md`). QStash keeps its old 5-minute schedule until the next production build syncs it.
+- The resource audit of 2026-12-25 had three groups. Group 1 (13 fixes) is on `feat/chat-kit-2`; the rows are in `docs/ai/BUGS.md`. Groups 2 and 3 wait for the owner: slower monitors or session checks for Neon, a Vercel firewall rule, two spare QStash schedules, unused packages, the release workflow, and fixed addresses for webhooks.
+- A failed cache purge shows a notice in the admin (`lib/cache/purge-notice.ts`). It retries by itself twice; after that, save again.
+- `pnpm audit --prod` still lists `mysql2`, `better-auth` (phone number plugin), `es-toolkit` (`template`), `semver`, `postcss-selector-parser`, `esbuild` and, in the example app only, `hono`. The site does not use the affected parts. Reasons are in `docs/ai/BUGS.md`.
 - npm 1.0.0 follows release 3, on the owner's word.
 - Settled terms are in `packages/{ai-core,blog-kit,chat-kit}/GLOSSARY.md`.
 - Private repositories, source code, leads, admin notes and unpublished work can be chosen as Post sources by a developer only, and must never leak. The rules are in `docs/ai/DECISIONS.md`, "Blog writing (release 2)".
 - The Topic queue's daily schedule is off until someone with `publishBlog` turns it on. It needs `QSTASH_TOKEN` and `CRON_SECRET`.
-- Known limits of release 2 are in `docs/ai/BUGS.md`.
+- Known limits of releases 2 and 3 are in `docs/ai/BUGS.md`.
 
 ## Mobile feel (2026-12-22)
 

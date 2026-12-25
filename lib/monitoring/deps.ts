@@ -49,6 +49,7 @@ export async function runMonitorsLocked(scope: RunScope, actor?: AuthUser): Prom
   try {
     return await runMonitors(scope, {
       repo: repos.monitors,
+      audited: Boolean(actor),
       // A manual run (actor set) audits each Check in the same transaction as its state write.
       transact: (fn) =>
         withTx((tx) =>

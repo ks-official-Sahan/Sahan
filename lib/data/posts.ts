@@ -1,3 +1,5 @@
+import type { IdFilter } from "@/lib/chatbot/knowledge/tags";
+
 export type PostStatus = "DRAFT" | "SCHEDULED" | "PUBLISHED" | "ARCHIVED";
 
 export interface PostRow {
@@ -156,7 +158,7 @@ export interface PostRepo {
   /** Tag lists of up to `limit` posts, optionally leaving one out. */
   tagLists(limit: number, excludeId?: string): Promise<string[][]>;
   /** One admin list page, most recently edited first. `q` matches the title, ignoring case. */
-  adminPage(input: { q?: string; status?: PostStatus; fromQueue?: boolean; skip: number; take: number }): Promise<{ rows: AdminPostListRow[]; total: number }>;
+  adminPage(input: { q?: string; status?: PostStatus; fromQueue?: boolean; ids?: IdFilter; skip: number; take: number }): Promise<{ rows: AdminPostListRow[]; total: number }>;
   /** Rows of any status. */
   count(): Promise<number>;
   /** Throws UniqueViolation when the slug is taken. */

@@ -205,10 +205,11 @@ export function postRepo(client: DbClient): PostRepo {
       });
       return rows.map((row) => row.tags);
     },
-    async adminPage({ q, status, fromQueue, skip, take }) {
+    async adminPage({ q, status, fromQueue, ids, skip, take }) {
       const where: Prisma.PostWhereInput = {
         ...(q ? { title: { contains: q, mode: "insensitive" } } : {}),
         ...(status ? { status } : {}),
+        ...(ids ? { id: ids } : {}),
         ...(fromQueue ? { fromQueue } : {}),
       };
       const [rows, total] = await Promise.all([

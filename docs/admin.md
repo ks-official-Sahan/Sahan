@@ -135,8 +135,12 @@ goes in front of the defaults, so name the primary first.
 Never list a domain you do not own: every listed domain is trusted for
 sign-in, passkeys and Turnstile. The
 answer is cached for five minutes (one minute when no domain is healthy) in
-Redis, so one probe serves every instance. The request's own Host header is
-never used.
+Redis, so one probe serves every instance. Emails, copied links and redirects
+use that answer. Public pages keep the address they were built with, to save
+Vercel Active CPU. The monitors job (every 15 minutes) checks the domains, and
+when another one is active, and a second check in the same run agrees, it
+rebuilds the pages with it. Without that job, pages follow within a day or on the next deploy. The
+request's own Host header is never used.
 
 If you're locked out of both (secret lost, cookie expired, no browser
 access), see "Break-glass" below.
@@ -409,7 +413,7 @@ The sidebar group **AI** holds:
 | History | `/admin/ai/history` | The latest 100 saved versions, who saved them, compare, and restore. |
 | Topics | `/admin/ai/topics` | The Topic queue. See "Writing posts with AI" below. |
 | Blog writer | `/admin/ai/blog` | Blog AI on or off, the Topic queue's daily schedule, and the guidance. |
-| Chatbot | `/admin/chatbot` | Overview, Conversations, Training, and Settings (the chatbot switch, tone, greeting and guidance). |
+| Chatbot | `/admin/chatbot` | Overview, Conversations, Training, Knowledge (what the chatbot may use), Improvements (Draft answers), Settings (the chatbot switch, tone, personality, reply length, greeting, suggested questions, the pages that show it, daily limit and guidance), and Playground (try unsaved settings, saved test questions, the attack set). See "The chatbot and its Knowledge" below. |
 
 Permissions for each action:
 
@@ -425,6 +429,12 @@ Permissions for each action:
 | Topic queue's daily schedule | `publishBlog`: managers and up | No |
 | Live test | `manageAi`: developers, super admins | No; a paid provider asks first |
 | Chatbot on or off | `manageChatbotTraining`, and `manageSettings` or `manageChatbot` | No |
+| Read conversations | `viewChatHistory` | No |
+| Delete a conversation, use the Playground | `manageChatbot` | No |
+| Training entries, Knowledge, Draft answers | `manageChatbotTraining` | No |
+| Draft answer from a lead | `manageChatbotTraining` and `viewLeads` | No |
+| Weekly drafts and AI-written lead drafts on or off | `manageChatbotTraining`, and `manageSettings` or `manageChatbot` | No |
+| Record the privacy wording, start or stop conversation deletion | Developers with `manageChatbot` | No; typed confirmation |
 
 The rule for credentials differs by role, see below. Each action checks its
 permission before anything else. A Server Action without the permission answers
@@ -525,7 +535,7 @@ Three failures in a row open a provider incident, shown on Overview and on the
 provider's page. The next success closes it. While an incident is open, requests
 still try that provider.
 
-Every 30 minutes the monitors job (it runs every 5 minutes) calls each configured
+Every 30 minutes the monitors job (it runs every 15 minutes) calls each configured
 provider's free models list or key endpoint. These checks spend no tokens, and
 they refresh the model lists the Chains page offers. Each network check is
 capped at 10 seconds.
@@ -630,6 +640,74 @@ open. The daily schedule is described under
 [Schedule the run](#schedule-the-run-upstash-qstash). A topic accepts public Post
 sources only. A draft from the queue is marked in the post list and is never
 published without a person.
+
+## The chatbot and its Knowledge
+
+**Knowledge** (`/admin/chatbot/knowledge`) is everything the chatbot may use to
+answer: page texts, Works, experience, skills, services, repositories, packages,
+published posts, approved feedback and active Training entries. Only what is
+public can be in it. Leads, conversations, drafts, private repositories and source
+code have no way in.
+
+- Most kinds are included on their own; some wait until a person adds them. Use the
+  "Used for training" tag on an item's own list, or the Knowledge page. Removing an
+  item there does not change or delete the original.
+- Saving, publishing, hiding or deleting an original updates its Knowledge in the
+  same moment. Scheduled posts, settings and a restored backup reach it with the
+  daily check, or with **Refresh now**. On a new installation the Knowledge is empty
+  until the first check.
+- A part that looks like it holds a password, key or token is blocked and is never
+  sent. The page shows the reason.
+
+**Training entries** are questions with the answer you want. An entry that holds
+private details, such as an email address or phone number, is refused with "Not
+saved. Remove the private detail first." The site's own contact details are
+allowed. The audit log keeps no text of an entry.
+
+**How an answer is made.** The question is searched in the Knowledge. The AI gets
+the core facts and the parts that match, never the whole Knowledge. The reply
+appears sentence by sentence, and each sentence is checked before it is shown. A
+reply that names a secret, copies the instructions or links to an unknown host is
+replaced by a refusal. The public pages it used are listed under it. If a Provider
+stops halfway, the visitor sees that the reply was cut short, and the contact options.
+
+**Search with Voyage** is optional. It finds parts by meaning instead of by words.
+It starts blocked: add the Voyage name to `/privacy` first, then a developer allows
+it under AI > Providers > Voyage. Text search always runs too, and answers alone
+when Voyage is off, slow or at its strict limit.
+
+- Voyage receives public Knowledge and the visitor's question. Text that looks like
+  a secret or a personal detail is removed first. This works by pattern: a name
+  without an introduction such as "my name is" can be missed.
+- Preparing all parts can take several days under a low limit. A text that Voyage
+  refuses is skipped. After 10 refusals with nothing saved, the run stops.
+
+**Conversations** show each reply's rating, sources, model and search. Filters find
+unanswered and badly rated replies. A browser can continue only the conversations
+it started: the signed cookie `sahan_chat_conv` names the newest five. Opening the
+site again starts a new conversation. Without `INTERNAL_SIGNING_SECRET`, or with
+cookies blocked, the chatbot answers each message without the earlier ones, and
+only the first message is stored.
+
+**Limits for visitors.** Each visitor or network address may send 100 messages a
+day. Callers with no known address and no cookie share 200 a day. The site-wide
+daily limit applies as well.
+
+**Draft answers** (`/admin/chatbot/improvements`) wait for a person. Nothing in them
+reaches the chatbot before someone approves them; approving makes a Training entry.
+
+- Start one yourself, or from a lead. A lead's text is never copied into it.
+- The weekly job groups unanswered and badly rated questions, removes personal
+  details, and drafts answers for at most six groups. It reads the newest 2,000
+  replies that were not reviewed. A dismissed group returns only when many more
+  people ask the same.
+- The AI can write a draft from a contact-form lead when a person asks for it. Only
+  Providers known not to train on prompts get the redacted text.
+- Both AI uses start off, and stay off until a developer records that the privacy
+  wording is live. A restore keeps that record and both switches as they are.
+
+**When the chatbot is quiet.** `/admin/chatbot` says whether it is switched off or
+whether no AI Provider can answer for it. These need different fixes.
 
 ## Rotate the AI credentials key
 
@@ -740,14 +818,15 @@ row mark it DOWN and open an Incident; the next passing check closes it. Each
 change sends one email to `RESEND_RECIPIENT_EMAILS` and to every active
 developer user, each address once.
 
-Checks run every 5 minutes. An enabled Monitor is also checked once when it is
+Checks run every 15 minutes, so an outage email arrives 15 to 30 minutes after
+the site goes down. "Run all" checks at once. An enabled Monitor is also checked once when it is
 added. A Product's slug is optional: left empty, it is made from the name.
 
 The dashboard shows a card per Product (worst health first), fleet figures and
 the latest Incidents, ongoing ones first. Each Product has its own page,
 `/admin/monitoring/<id>`, with its Monitors, Incident history (last 50, kept
-for 90 days) and settings. Both pages refresh every 60 seconds while the tab is
-visible.
+for 90 days) and settings. Both pages refresh every five minutes while the tab
+is visible.
 
 **Live previews.** An HTTP Monitor with an `https://` URL gets a live preview of
 that page in an iframe. To allow this, `proxy.ts` adds `https:` to `frame-src`
@@ -776,13 +855,14 @@ time is logged and does not hold up the others.
 
 ### Schedule the run (Upstash QStash)
 
-Every `/api/cron/*` route (monitors every 5 minutes; blog-publish,
+Every `/api/cron/*` route (monitors every 15 minutes, which also publishes due posts; blog-publish,
 session-cleanup, audit-prune, sign-in-links, backup, link-health, token-expiry and blog-topics daily from
-02:00 UTC)
+02:00 UTC; draft-answers on Mondays at 02:40 UTC)
 is triggered by an Upstash QStash schedule, by `GET` or `POST`, with
-`Authorization: Bearer <CRON_SECRET>` forwarded. Schedules sync themselves: with
+`Authorization: Bearer <CRON_SECRET>` forwarded. QStash only sends the request: the
+job runs on Vercel and uses its Active CPU. Schedules sync themselves: with
 `QSTASH_TOKEN` set on Vercel (Production), every production build ends by
-running `scripts/qstash-schedules.mjs`, which upserts the nine schedules under
+running `scripts/qstash-schedules.mjs`, which upserts the ten schedules under
 fixed ids (`sahan-*`) and deletes any other schedule aimed at this site's
 `/api/cron/*` (a hand-made one, or a job dropped from the list). A rotated
 `CRON_SECRET` reaches QStash on the next deploy. A sync failure only warns;
@@ -793,8 +873,8 @@ Destination is the first host, among `SITE_URLS`, Vercel's
 `VERCEL_PROJECT_PRODUCTION_URL` and the default domains, whose
 `/api/cron/monitors` answers 401 itself (live, https, no redirect). It is
 chosen once per deploy, so redeploy after a domain change. `QSTASH_URL` picks a regional
-endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 9 of 10
-schedules, 296 of 1,000 messages a day (311 when every retry is used), plus the
+endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 10 of 10
+schedules, at most 105 of 1,000 messages a day (122 when every retry is used), plus the
 Topic queue's step messages below. The sync
 refuses a schedule list that could cost more than 950 messages a day, and a
 unit test fails on such a list first.
@@ -809,6 +889,11 @@ topics; one already being written is finished. When a message is lost, the next
 daily run continues that topic instead of starting another, and after 3 days it
 is marked failed. A failed topic waits for a person. The result is always a
 draft, and people who can publish and manage the queue get one email.
+
+`draft-answers` does nothing until "Draft answers once a week" is switched on in
+Chatbot settings, which needs the recorded privacy wording. It then drafts
+answers for at most six groups of unanswered or badly rated questions and sends
+one email to `RESEND_RECIPIENT_EMAILS` when new drafts are waiting on Improvements.
 
 A run that finds another run in progress answers `200 {"skipped": true}`, so
 QStash does not retry it. Old data is pruned by the daily housekeeping cron:
@@ -928,7 +1013,7 @@ depends on Next.js.
 | `@sahan-sac/ai-core` | AI provider adapters and their registry, the fallback chain, model resolution, image generation, prompt guards, the AI env schema and feature switches | `lib/ai/availability.ts` (the switches bound to `getEnv()`) |
 | `@sahan-sac/email-kit` | Email providers with fallback, guards, env schema, health, Brevo diagnostics, the layout and redacted CC copies | `lib/email/index.ts` (env and audit wiring), templates, `lib/email/account-mail.ts` |
 | `@sahan-sac/blog-kit` | Post, SEO, draft and cover generation, `generateBlogImage` with its `ImageSink` port, Markdown, charts, slugs, revisions | Post schema, queries, rendering (`sanitizeRich`), seed, `lib/ai/image-sink.ts` |
-| `@sahan-sac/chat-kit` | `runChat`, chat prompts and output filter, knowledge builder, `ChatStore` contract, visitor cookie | `/api/chat` (origin, rate limits, cookie, storage), `lib/chatbot/{knowledge,session,site}.ts`, the widget |
+| `@sahan-sac/chat-kit` | `runChat`, `streamChat`, chat prompts and output filter, Knowledge parts and their search, the attack set, `ChatStore` contract, visitor cookie | `/api/chat` (origin, rate limits, cookies, storage), `lib/chatbot/` (Knowledge table, Voyage search, Draft answers, settings), the widget |
 | `@sahan-sac/media-kit` | Storage accounts (Cloudinary, S3, R2) and failover, upload validation, URL and SigV4 signing, delivery transforms, browser upload client | `lib/media/service.ts` (DB rows and audit), `lib/media/storage.ts` (accounts, full marks, usage), `lib/media/files.ts` |
 
 `ai-core`, `blog-kit` and `chat-kit` release together under one version;
@@ -968,6 +1053,31 @@ cannot switch off a safety rule. Never paste secrets into it. In the blog
 assistant, "Instructions and references" adds per-post instructions and pasted
 reference text; links in it are not opened. With the chatbot off, the site widget
 is not rendered, `/api/chat` answers 503, and `/admin/chatbot` says why.
+
+**Chatbot → Playground** (`manageChatbot`) answers a question with the settings
+as typed, before they are saved. It uses the live prompt, search and filter, and
+works with the chatbot off. Nothing is stored as a conversation or counts towards
+the visitors' daily limit; every question is a paid AI request that counts towards
+Provider limits and shows in Activity as `chat-playground`. At most 30 test questions
+can be saved; each keeps its last answer. The cost shown is an estimate. Run the whole
+attack set there before a release and after a change of model or guidance: every
+question must pass. It sends one paid request for each question and asks first.
+
+**Daily limit.** The AI gives visitors at most 500 replies a day (UTC) across the
+whole site. Change it on **Chatbot settings**; **AI → Overview** shows today's
+count. At the limit, when no provider can answer, or when the count cannot be
+read, the widget shows contact options and the AI is not asked. A reply counts
+when the AI is asked, even if the provider then fails.
+
+**Conversation deletion.** Developers see "Conversation deletion and privacy" on
+**Chatbot settings**. The proposed `/privacy` wording is in
+`docs/privacy-update-draft.md`. After the approved wording is published, type the
+text shown to record it. That deletes nothing; it only allows weekly drafting and
+AI-written lead drafts. A second typed confirmation, which names how many
+conversations will go, starts deletion. The daily housekeeping job (`audit-prune`)
+then deletes conversations 180 days after their last message, in batches of 200.
+Conversations linked to a lead are kept. **Clear the record** stops both AI
+uses at once and deletion from its next batch; conversations already deleted do not come back.
 
 ## Email providers and delivery tracking
 

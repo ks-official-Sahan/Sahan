@@ -44,10 +44,14 @@ test("the list URL leaves defaults out and round-trips through the parser", () =
   assert.equal(adminPostListSearch({ page: 1, q: "", status: "all", from: "all" }), "");
   const value = { page: 4, q: "rsc cache", status: "PUBLISHED" as const, from: "queue" as const };
   assert.deepEqual(parseAdminPostListParams(new URLSearchParams(adminPostListSearch(value))), value);
+  const trained = { ...value, training: "unused" as const };
+  assert.deepEqual(parseAdminPostListParams(new URLSearchParams(adminPostListSearch(trained))), trained);
 });
 
 test("chat session list params are clamped to a safe window", () => {
   assert.deepEqual(parseChatSessionListParams(params({})), { limit: 50, offset: 0 });
   assert.deepEqual(parseChatSessionListParams(params({ limit: "100000", offset: "-3" })), { limit: 100, offset: 0 });
   assert.deepEqual(parseChatSessionListParams(params({ limit: "0", offset: "50" })), { limit: 1, offset: 50 });
+  assert.deepEqual(parseChatSessionListParams(params({ filter: "badly-rated" })), { limit: 50, offset: 0, filter: "badly-rated" });
+  assert.deepEqual(parseChatSessionListParams(params({ filter: "nonsense" })), { limit: 50, offset: 0 });
 });

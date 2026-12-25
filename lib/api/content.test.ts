@@ -35,6 +35,14 @@ test("contentResponse tags the response for CDN purges, each tag once", () => {
   assert.equal(contentResponse(new Request(url), { a: 1 }, []).headers.get("vercel-cache-tag"), null);
 });
 
+test("only a response a purge can reach is kept for an hour", () => {
+  const cacheControl = (tags: string[], options?: { timed: boolean }) =>
+    contentResponse(new Request(url), { a: 1 }, tags, options).headers.get("cache-control") ?? "";
+  assert.match(cacheControl(["cms"]), /s-maxage=3600/);
+  assert.match(cacheControl([]), /s-maxage=60,/);
+  assert.match(cacheControl(["blog:list"], { timed: true }), /s-maxage=60,/);
+});
+
 test("rejectUnknownParams allows only the listed parameters", () => {
   assert.equal(rejectUnknownParams(new Request(`${url}?limit=5&cursor=abc`), ["limit", "cursor"]), null);
   assert.equal(rejectUnknownParams(new Request(url)), null);

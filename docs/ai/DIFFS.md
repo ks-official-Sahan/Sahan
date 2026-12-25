@@ -1,6 +1,6 @@
 # Audit trail: merged PRs and recent commits on master.
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 Source of truth: git. This table is a snapshot generated from `git log`. Regenerate with:
 
@@ -11,12 +11,13 @@ git log --no-merges -n 60 --format='%h|%ad|%s' --date=short
 
 Summary = PR branch name (text after the last `/`), not a reviewed description. Read the PR for detail.
 
-Not on master yet: AI release 2 (issue #149, portfolio 2.2.0) on `feat/blog-kit-2`. Its commits are listed here only after the owner merges it.
+Not on master yet: AI release 3 (issue #150, portfolio 2.3.0) on `feat/chat-kit-2`. Its commits are listed here only after the owner merges them.
 
 ## Merged PRs (first-parent master, last 40 merges)
 
 | Date | Merge hash | PR | Summary (branch) |
 | --- | --- | --- | --- |
+| 2026-12-24 | 25eb8f3 | 184 | feat/blog-kit-2 |
 | 2026-12-23 | 372e169 | 183 | feat/ai-core-1 |
 | 2026-12-22 | `feat/ai-core-1` | fix(auth): Turnstile only shows when a tap is needed and fits phone cards; sign-in gutters; named easing class |
 | 2026-12-22 | `feat/ai-core-1` | fix(mobile): hover only on real pointers, press feedback, 16 px fields on touch, safe areas, status bar colour per theme, keyboard-aware chat |

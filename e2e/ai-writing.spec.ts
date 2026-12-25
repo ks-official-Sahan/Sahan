@@ -2,7 +2,7 @@
 // provider; the fixtures' saved Mistral credential is a fake one, so the card shows but no real call could
 // work. Every AI request of the page is answered here by page.route, so none reaches the server or a provider.
 // The switch is site-wide: this spec runs in the serial "global" project and puts it back.
-import { expect, test, type Page } from "./test";
+import { expect, hydrating, test, type Page } from "./test";
 
 import { flipBlogSwitch, STORAGE_STATE } from "./helpers";
 
@@ -35,7 +35,8 @@ async function fakePlanning(page: Page) {
   );
 }
 
-const heading = (page: Page, n: number) => page.getByLabel(`Heading of section ${n}`, { exact: true });
+// By role: while the page streams, a hidden copy of the field also has the label.
+const heading = (page: Page, n: number) => page.getByRole("textbox", { name: `Heading of section ${n}`, exact: true });
 
 async function headings(page: Page): Promise<string[]> {
   return page.getByRole("list", { name: "Outline sections" }).locator("input").evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
@@ -122,7 +123,7 @@ test("a second editor's save is not overwritten without asking", async ({ page, 
   await heading(page, 1).fill("Start");
   await saveOutline(page);
 
-  const other = await context.newPage();
+  const other = hydrating(await context.newPage());
   await other.goto(page.url());
   await expect(heading(other, 1)).toHaveValue("Start");
   await heading(other, 1).fill("Theirs");

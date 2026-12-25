@@ -22,6 +22,8 @@ export interface HealthStateRepo {
   pruneLimitAlertsBefore(before: Date): Promise<number>;
   /** The last scheduled result of each integration: failing or not, how many in a row, and when it was checked. */
   integrationResults(): Promise<Array<{ name: string; failures: number; checkedAt: Date | null }>>;
+  /** The last error a key recorded with `step`, or null. */
+  lastError(key: string): Promise<string | null>;
   /** True when no claim on this key happened within `everyMs`. One statement, so two overlapping runs cannot both get true. */
   claimClock(key: string, at: Date, everyMs: number): Promise<boolean>;
 }

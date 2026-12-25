@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { parseTrainingFilter, type TrainingFilter, type TrainingStatus } from "@/lib/chatbot/knowledge/tags";
+
 import { POST_STATUSES, type PostStatusValue } from "./schema";
 
 // The admin blog list's URL state (?page, ?q, ?status, ?from) and row shape. Pure and
@@ -22,6 +24,8 @@ export interface AdminPostRow {
   publishAt: string | null;
   publishedAt: string | null;
   updatedAt: string;
+  /** Missing when the chatbot does not know the post. */
+  training?: TrainingStatus;
 }
 
 export interface AdminPostPage {
@@ -38,7 +42,7 @@ const paramsSchema = z.object({
   from: z.enum(["all", "queue"]).catch("all"),
 });
 
-export type AdminPostListParams = z.infer<typeof paramsSchema>;
+export type AdminPostListParams = z.infer<typeof paramsSchema> & { training?: TrainingFilter };
 
 interface ParamSource {
   get(name: string): string | null;
@@ -46,12 +50,14 @@ interface ParamSource {
 
 /** Anything malformed falls back to the default instead of failing the page. */
 export function parseAdminPostListParams(source: ParamSource): AdminPostListParams {
-  return paramsSchema.parse({
+  const training = parseTrainingFilter(source.get("training"));
+  const params = paramsSchema.parse({
     page: source.get("page") ?? undefined,
     q: source.get("q") ?? undefined,
     status: source.get("status") ?? undefined,
     from: source.get("from") ?? undefined,
   });
+  return training ? { ...params, training } : params;
 }
 
 /** The query string for `params`, leaving defaults out so URLs stay short. */
@@ -59,6 +65,7 @@ export function adminPostListSearch(params: AdminPostListParams): string {
   const search = new URLSearchParams();
   if (params.q) search.set("q", params.q);
   if (params.status !== "all") search.set("status", params.status);
+  if (params.training) search.set("training", params.training);
   if (params.from !== "all") search.set("from", params.from);
   if (params.page > 1) search.set("page", String(params.page));
   return search.toString();

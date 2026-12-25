@@ -68,3 +68,35 @@ test("the unlock secret can be shown and hidden", async ({ page }) => {
   await page.getByRole("button", { name: "Hide" }).click();
   await expect(secret).toHaveAttribute("type", "password");
 });
+
+test("the session check stops while the tab is hidden and runs again on return", async ({ browser }) => {
+  const context = await browser.newContext({ storageState: STORAGE_STATE.owner });
+  const page = await context.newPage();
+  let checks = 0;
+  await page.route("**/api/auth/session-status", (route) => {
+    checks += 1;
+    return route.fulfill({ json: { active: true } });
+  });
+  await page.clock.install();
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(31_000);
+      return checks;
+    })
+    .toBeGreaterThan(0);
+
+  const setVisibility = (state: "hidden" | "visible") =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, "visibilityState", { value, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, state);
+  await setVisibility("hidden");
+  const before = checks;
+  await page.clock.runFor(10 * 60_000);
+  expect(checks).toBe(before);
+  await setVisibility("visible");
+  await expect.poll(() => checks).toBe(before + 1);
+  await context.close();
+});

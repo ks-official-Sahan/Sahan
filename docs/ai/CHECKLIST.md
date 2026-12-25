@@ -1,6 +1,6 @@
 # AI diff verification checklist: run before approving any AI-written change.
 
-Last updated: 2026-12-20
+Last updated: 2026-12-24
 
 Sources: `package.json` scripts, `.github/workflows/*.yml`, `scripts/e2e-local.mjs`, `scripts/e2e-route-coverage.mjs`, `AGENTS.md`.
 
@@ -31,7 +31,7 @@ Start the served app once, in one shell:
 pnpm e2e:local -- --serve
 ```
 
-Per `scripts/e2e-local.mjs`: builds, serves on `E2E_PORT` (default `3100`), writes `.tmp-e2e/serve.env`, holds `.tmp-e2e/run.lock`, logs to `.tmp-e2e/server.log`.
+Per `scripts/e2e-local.mjs`: builds, serves on `E2E_PORT` (default `3100`), writes `.tmp-e2e/serve.env`, holds `.tmp-e2e/run.lock`, logs to `.tmp-e2e/server.log`. It also starts a stand-in chat model (`scripts/e2e-chat-model.mjs`, port `E2E_AI_PORT`), so chatbot specs run without a real Provider.
 
 Attach a spec, in a second shell:
 
@@ -64,6 +64,7 @@ Check each in the diff with file and line. Any miss blocks approval.
 7. **Origin/CSRF.** Do not add route-local origin checks to public unsafe `/api/*` routes: `proxy.ts` covers them. Exempt: `/api/cron/*` (`CRON_SECRET`) and `/api/webhooks/*` (provider signature, verified before reading payload).
 8. **Startup env.** `assertProductionEnv()` gates production (`AUTH_SECRET`, `EMAIL_PROVIDER=capture`). Do not relax it.
 9. **Touch targets.** 24px minimum (section 3).
+10. **Full attack pass.** A change to the chat prompt, the reply filter, the Knowledge or the chat models needs the whole attack set (Chatbot > Playground), with every question passed. It sends paid requests, so the owner approves the run.
 
 ## 6. CI jobs on a PR (names from workflows)
 

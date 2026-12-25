@@ -17,9 +17,9 @@ import { overlapUntil, packageRows, repoRows } from "@/lib/api-clients/rows";
 import { usageBars } from "@/lib/api-clients/usage-chart";
 import { repos } from "@/lib/data";
 import { addCounts, requestTotal as total } from "@/lib/api-clients/summary";
-import { readGitHubSnapshot } from "@/lib/github-feed/source";
+import { getGitHubSnapshot } from "@/lib/github-feed/source";
 import { log } from "@/lib/log";
-import { readNpmSnapshot } from "@/lib/npm/source";
+import { getNpmSnapshot } from "@/lib/npm/source";
 import { getSetting } from "@/lib/settings/service";
 import ApiClientSkeleton from "./skeleton";
 
@@ -51,11 +51,11 @@ async function ApiClientPageContent({ params }: { params: Promise<{ id: string }
     repos.apiClients.find(id),
     getSetting("github.feed"),
     // GitHub down with no last good copy must not take the whole page with it: the section says so instead.
-    readGitHubSnapshot().catch((error: unknown) => {
+    getGitHubSnapshot().catch((error: unknown) => {
       log.warn("github snapshot unavailable in admin", { error: error instanceof Error ? error.message : String(error) });
       return null;
     }),
-    readNpmSnapshot().catch((error: unknown) => {
+    getNpmSnapshot().catch((error: unknown) => {
       log.warn("npm snapshot unavailable in admin", { error: error instanceof Error ? error.message : String(error) });
       return null;
     }),

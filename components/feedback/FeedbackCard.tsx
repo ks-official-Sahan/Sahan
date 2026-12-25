@@ -18,15 +18,15 @@ export const FeedbackAvatar = ({ name, url, className }: { name: string; url: st
     </span>
   );
 
-/** Five stars, read as one phrase by screen readers. */
+/** Five stars, read as one phrase by screen readers. A span, because it also sits inside a paragraph. */
 export const Rating = ({ value }: { value: number }) => (
-  <p className="flex gap-0.5 text-bICON" aria-label={`Rated ${value} out of 5`}>
+  <span role="img" className="flex gap-0.5 text-bICON" aria-label={`Rated ${value} out of 5`}>
     {[1, 2, 3, 4, 5].map((star) => (
       <svg key={star} aria-hidden="true" viewBox="0 0 20 20" className={cn("size-4", star > value && "opacity-25")} fill="currentColor">
         <path d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9L10 1.5z" />
       </svg>
     ))}
-  </p>
+  </span>
 );
 
 // Plain text only: a writer's words are never rendered as HTML. `large` is the

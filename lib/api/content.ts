@@ -10,10 +10,10 @@ export const CONTENT_CORS_HEADERS = {
   "Access-Control-Allow-Headers": "Content-Type",
 };
 
-export const CONTENT_CACHE_HEADERS = {
-  ...CONTENT_CORS_HEADERS,
-  "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
-};
+/** For a response that carries a `Vercel-Cache-Tag`: a publish purges it, so the time is only a safety net. */
+export const TAGGED_CACHE_CONTROL = "public, max-age=0, s-maxage=3600, stale-while-revalidate=300";
+/** For a response no purge reaches in time. */
+const SHORT_CACHE_CONTROL = "public, max-age=0, s-maxage=60, stale-while-revalidate=300";
 
 export const CONTENT_NO_STORE_HEADERS = {
   ...CONTENT_CORS_HEADERS,
@@ -44,11 +44,18 @@ function etagMatches(header: string | null, etag: string): boolean {
  * "max") for them, which on Vercel also marks every CDN copy carrying the tag
  * stale, including each `?limit=`/`?cursor=` variant that revalidatePath on
  * the bare path cannot reach. Without a tag a publish waits out s-maxage.
+ *
+ * `timed` marks data that also changes with the clock (a scheduled post coming
+ * due), which no purge announces: it keeps the short s-maxage.
  */
-export function contentResponse(request: Request, data: unknown, tags: readonly string[]): NextResponse {
+export function contentResponse(request: Request, data: unknown, tags: readonly string[], options: { timed?: boolean } = {}): NextResponse {
   const body = JSON.stringify({ apiVersion: 1, data });
   const etag = `"${createHash("sha256").update(body).digest("base64url").slice(0, 32)}"`;
-  const headers: Record<string, string> = { ...CONTENT_CACHE_HEADERS, ETag: etag };
+  const headers: Record<string, string> = {
+    ...CONTENT_CORS_HEADERS,
+    "Cache-Control": tags.length > 0 && !options.timed ? TAGGED_CACHE_CONTROL : SHORT_CACHE_CONTROL,
+    ETag: etag,
+  };
   if (tags.length > 0) headers["Vercel-Cache-Tag"] = [...new Set(tags)].join(",");
   if (etagMatches(request.headers.get("if-none-match"), etag)) return new NextResponse(null, { status: 304, headers });
   return new NextResponse(body, { headers: { ...headers, "Content-Type": "application/json" } });

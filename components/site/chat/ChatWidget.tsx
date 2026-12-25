@@ -2,22 +2,35 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import type { ChatSource } from "@sahan-sac/chat-kit/types";
 
 import Icon from "@/components/icons/Icon";
-import type { ChatbotConfig } from "@/lib/settings/schema";
+import ChatContactForm from "@/components/chatbot/ChatContactForm";
+import { asksForContact } from "@/lib/chatbot/contact-intent";
 import { useChat } from "@/lib/chatbot/use-chat";
 
+import ChatContactOptions from "./ChatContactOptions";
 import ChatMarkdown from "./ChatMarkdown";
+import ReplyRating from "./ReplyRating";
+import ChatSources from "./ChatSources";
 
 interface ChatMessage {
+  /** Shows the contact options under the message. */
+  contact?: boolean;
   role: "user" | "assistant";
   content: string;
+  /** Present on stored replies only; what a rating is sent with. */
+  replyId?: string;
+  cutShort?: boolean;
+  sources?: ChatSource[];
+  /** Already on screen while it was written, so it does not animate in again. */
+  streamed?: boolean;
 }
 
 interface ChatWidgetProps {
-  enabled: boolean;
-  config: ChatbotConfig;
-  siteUrl?: string;
+  greeting: string;
+  /** Shown until the visitor sends a first message. */
+  suggestedQuestions: readonly string[];
 }
 
 // Styled with the same tokens as the rest of the public site (bCARD,
@@ -25,15 +38,17 @@ interface ChatWidgetProps {
 // ContactChannels.tsx and the status-dot components for the same
 // convention), instead of hardcoded Tailwind blue/green/gray, so the widget
 // reads as part of the portfolio and not a bolted-on default component.
-export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps) {
+export default function ChatWidget({ greeting, suggestedQuestions }: ChatWidgetProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  /** The reply being written: its sentences so far. */
+  const [partial, setPartial] = useState("");
   const [input, setInput] = useState("");
-  const [sessionId] = useState(() => {
-    // Generate a simple UUID-like sessionId
-    return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-  });
+  const [sessionId] = useState(() => crypto.randomUUID());
   const { send, isPending: isLoading } = useChat(sessionId);
+  // "asked": a message asked for contact, so the form shows without taking focus.
+  // "chosen": the visitor pressed the button, so focus moves into it.
+  const [contactForm, setContactForm] = useState<"asked" | "chosen" | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -41,12 +56,13 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
   const didMountRef = useRef(false);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    messagesEndRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
   };
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
+  }, [messages, partial]);
 
   // Move focus into the panel's input on open; return it to the launcher on
   // close. Skips the very first render so mounting the widget never steals
@@ -78,13 +94,13 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
       if (event.key !== "Tab" || !panelRef.current) return;
 
       const focusable = panelRef.current.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
       );
       if (focusable.length === 0) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
 
-      if (event.shiftKey && document.activeElement === first) {
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === panelRef.current)) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -97,20 +113,24 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isOpen]);
 
-  if (!enabled || !config.enabled) {
-    return null;
-  }
+  const handleSend = async (text: string) => {
+    if (!text.trim() || isLoading) return;
 
-  const handleSend = async () => {
-    if (!input.trim() || isLoading) return;
-
-    const userMessage = { role: "user" as const, content: input };
+    const userMessage = { role: "user" as const, content: text };
     setMessages((prev) => [...prev, userMessage]);
     setInput("");
+    if (asksForContact(userMessage.content)) setContactForm((form) => form ?? "asked");
 
-    const result = await send(userMessage.content);
-    const content = result.ok ? result.reply : result.error;
-    setMessages((prev) => [...prev, { role: "assistant" as const, content }]);
+    let streamed = false;
+    const result = await send(userMessage.content, (text) => {
+      streamed = true;
+      setPartial(text);
+    });
+    const reply = result.ok
+      ? { content: result.reply, cutShort: result.cutShort, contact: result.cutShort, sources: result.sources, replyId: result.replyId }
+      : { content: result.error, contact: result.contact };
+    setPartial("");
+    setMessages((prev) => [...prev, { role: "assistant" as const, ...reply, streamed }]);
   };
 
   // The wrapper ignores taps: it keeps the hidden panel's size and would
@@ -126,12 +146,13 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
       <div
         ref={panelRef}
         id="chat-widget-panel"
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Chat"
         inert={!isOpen}
         style={{ transitionTimingFunction: "var(--ease-out)" }}
-        className={`mb-3 flex h-[min(28rem,calc(100dvh-11rem))] w-[min(22rem,calc(100vw-2.5rem))] origin-bottom-right flex-col overflow-hidden rounded-[20px] border border-bBORDERFADE bg-bCARD shadow-2xl shadow-black/20 transition-[opacity,transform] duration-200 ${
+        className={`mb-3 flex outline-none h-[min(28rem,calc(100dvh-11rem))] w-[min(22rem,calc(100vw-2.5rem))] origin-bottom-right flex-col overflow-hidden rounded-[20px] border border-bBORDERFADE bg-bCARD shadow-2xl shadow-black/20 transition-[opacity,transform] duration-200 ${
           isOpen ? "pointer-events-auto scale-100 opacity-100" : "pointer-events-none scale-95 opacity-0"
         }`}
       >
@@ -156,18 +177,40 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
 
         {/* Messages: role="log" + aria-live="polite" announces each new
             message (and the typing indicator below) to screen readers as it
-            arrives, without re-reading the whole history every time. */}
-        <div role="log" aria-live="polite" aria-label="Conversation" className="flex-1 space-y-1 overflow-y-auto overscroll-contain p-4">
+            arrives, without re-reading the whole history every time. A reply
+            being written is inert, so it is announced once, when it is
+            finished and becomes a message. */}
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4">
+        <div role="log" aria-live="polite" aria-label="Conversation" className={`space-y-1 ${messages.length === 0 && !contactForm ? "h-full" : ""}`}>
           {messages.length === 0 && !isLoading && (
-            <div className="flex h-full flex-col items-center justify-center gap-1.5 text-center opacity-70">
-              <p className="text-sm font-semibold">{config.greeting}</p>
-              <p className="text-xs">How can I help?</p>
+            <div className="flex min-h-full flex-col items-center justify-center gap-1.5 text-center">
+              <p className="text-sm font-semibold opacity-70">{greeting}</p>
+              <p className="text-xs opacity-70">How can I help?</p>
+              {suggestedQuestions.length > 0 && (
+                <ul aria-label="Suggested questions" className="mt-3 flex w-full flex-col gap-2">
+                  {suggestedQuestions.map((question, index) => (
+                    <li key={index}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          // The button goes away with the first message; keep focus inside the dialog.
+                          panelRef.current?.focus();
+                          handleSend(question);
+                        }}
+                        className="press w-full break-words rounded-[16px] border border-bBORDERFADE bg-bFCARD px-3.5 py-2 text-left text-sm transition-colors hover:border-bICON"
+                      >
+                        {question}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
           {messages.map((msg, idx) => (
             <div
               key={idx}
-              className={`chat-msg flex ${msg.role === "user" ? "justify-end" : "justify-start"} ${
+              className={`${msg.streamed ? "" : "chat-msg"} flex ${msg.role === "user" ? "justify-end" : "justify-start"} ${
                 idx > 0 && messages[idx - 1].role !== msg.role ? "!mt-3" : ""
               }`}
             >
@@ -179,14 +222,27 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
                 }`}
               >
                 {msg.role === "assistant" ? (
-                  <ChatMarkdown text={msg.content} />
+                  <>
+                    <ChatMarkdown text={msg.content} />
+                    {msg.sources && msg.sources.length > 0 && <ChatSources sources={msg.sources} />}
+                    {msg.cutShort && <p className="mt-2 text-xs opacity-80">This reply was cut short. You can still get in touch:</p>}
+                    {msg.contact ? <ChatContactOptions withForm={messages.findIndex((m) => m.contact) === idx} /> : null}
+                    {msg.replyId ? <ReplyRating replyId={msg.replyId} /> : null}
+                  </>
                 ) : (
                   <p className="break-words leading-relaxed">{msg.content}</p>
                 )}
               </div>
             </div>
           ))}
-          {isLoading && (
+          {partial && (
+            <div inert data-chat-partial="" className="!mt-3 flex justify-start">
+              <div className="max-w-[85%] rounded-[16px] rounded-bl-[6px] bg-bFCARD px-3.5 py-2 text-sm">
+                <ChatMarkdown text={partial} />
+              </div>
+            </div>
+          )}
+          {isLoading && !partial && (
             <div className="flex justify-start">
               <div className="flex items-center gap-1.5 rounded-[16px] rounded-bl-[6px] bg-bFCARD px-3.5 py-3">
                 <span className="sr-only">Portfolio assistant is typing…</span>
@@ -207,6 +263,20 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
           )}
           <div ref={messagesEndRef} />
         </div>
+        {/* Outside the log, so a screen reader is not read the whole form when it appears. */}
+        {contactForm ? (
+          <div className="mt-3">
+            <ChatContactForm
+              autoFocus={contactForm === "chosen"}
+              onClose={() => {
+                setContactForm(null);
+                inputRef.current?.focus();
+              }}
+            />
+          </div>
+        ) : null}
+        <p role="status" className="sr-only">{contactForm === "asked" ? "A contact form is shown after the conversation." : ""}</p>
+        </div>
 
         {/* Input */}
         <div className="border-t border-bBORDERFADE p-3">
@@ -219,7 +289,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
-                  handleSend();
+                  handleSend(input);
                 }
               }}
               placeholder="Type a message..."
@@ -230,7 +300,7 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
             />
             <button
               type="button"
-              onClick={handleSend}
+              onClick={() => handleSend(input)}
               disabled={isLoading || !input.trim()}
               className="press flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-bICON text-white transition-opacity disabled:opacity-30 dark:text-black"
               aria-label="Send message"
@@ -238,7 +308,14 @@ export default function ChatWidget({ enabled, config, siteUrl }: ChatWidgetProps
               <Icon name="send" className="size-3.5" />
             </button>
           </div>
-          <p className="mt-1.5 px-1 text-[11px] text-secondaryT">{input.length}/1000</p>
+          <div className="mt-1.5 flex min-h-6 items-center justify-between gap-2 px-1 text-[11px] text-secondaryT">
+            <p>{input.length}/1000</p>
+            {contactForm ? null : (
+              <button type="button" onClick={() => setContactForm("chosen")} className="press min-h-6 font-semibold underline underline-offset-4">
+                Send Sahan a message
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

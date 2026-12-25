@@ -46,7 +46,9 @@ const ADMIN_ROUTES = [
   "/admin/chatbot",
   "/admin/feedback",
   "/admin/chatbot/conversations",
+  "/admin/chatbot/knowledge",
   "/admin/chatbot/settings",
+  "/admin/chatbot/playground",
   "/admin/content",
   "/admin/emails",
   "/admin/leads",
@@ -70,6 +72,7 @@ const ADMIN_ROUTES = [
   "/admin/works/skills/create",
   `/admin/emails/${E2E_ROWS.email.id}`,
   `/admin/leads/${E2E_ROWS.lead.id}`,
+  `/admin/chatbot/conversations/${E2E_ROWS.conversation.sessionId}`,
   `/admin/media/${E2E_ROWS.media.id}`,
   `/admin/monitoring/${E2E_ROWS.product.id}`,
 ] as const;
@@ -81,6 +84,9 @@ const DEVELOPER_ROUTES = [
   "/admin/chatbot/training",
   "/admin/chatbot/training/new",
   `/admin/chatbot/training/${E2E_ROWS.training.id}`,
+  "/admin/chatbot/improvements",
+  "/admin/chatbot/improvements/new",
+  `/admin/chatbot/improvements/${E2E_ROWS.draft.id}`,
   "/admin/settings",
 ] as const;
 
@@ -536,6 +542,8 @@ test.describe("mobile", () => {
             if (el.closest("[inert]")) continue;
             const style = getComputedStyle(el);
             if (style.display === "none" || style.visibility === "hidden") continue;
+            // The content of a closed <details> still has a size, but cannot be touched.
+            if (!el.checkVisibility()) continue;
             const rect = el.getBoundingClientRect();
             if (rect.width === 0 && rect.height === 0) continue;
             // A 1px sr-only skip link is not a visible touch target until it receives focus.

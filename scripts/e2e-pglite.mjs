@@ -16,6 +16,18 @@ const WS_PORT = Number(process.env.E2E_WS_PORT ?? 54330);
 const HOST = "127.0.0.1";
 
 const db = await PGlite.create();
+// The server queues single messages, so between the Parse and the Sync of one
+// connection's statement another connection could put its own ("bind message
+// supplies 1 parameters, but prepared statement requires 2"). It already keeps to
+// one connection during a transaction; an unfinished statement now counts as one.
+const inTransaction = db.isInTransaction.bind(db);
+const send = db.execProtocolRawStream.bind(db);
+let midStatement = false;
+db.execProtocolRawStream = (message, options) => {
+  midStatement = "PBDECH".includes(String.fromCharCode(message[0]));
+  return send(message, options);
+};
+db.isInTransaction = () => midStatement || inTransaction();
 // One PGlite instance serves every connection; the server queues their queries
 // and keeps an open transaction on its own connection.
 const pg = new PGLiteSocketServer({ db, port: PG_PORT, host: HOST, maxConnections: 64 });

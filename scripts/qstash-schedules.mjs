@@ -23,8 +23,10 @@
 // the next deploy. Prefer a *.vercel.app host first in SITE_URLS to rule it out.
 // A failure warns and never fails the build: the old schedules keep running.
 //
-// Free plan budget: 288 monitor runs + 8 daily jobs = 296 messages a day, 311 when
-// every retry is used. blog-topics is 3 of those (1 run, 2 retries). A topic it
+// QStash only sends the request: the work itself still runs on Vercel and costs its Active CPU.
+//
+// Free plan budget: 96 monitor runs + 8 daily jobs + 1 weekly job = 105 messages on
+// its day, 122 when every retry is used. blog-topics is 3 of those (1 run, 2 retries). A topic it
 // starts sends its own step messages on top: at most 31 a day, 124 with every
 // retry (lib/blog/topics/schedule.ts). DAILY_MESSAGE_CAP keeps the list under the plan's limit:
 // a list that could pass it is refused, here and in the unit test.
@@ -32,7 +34,7 @@
 import { pathToFileURL } from "node:url";
 
 export const SCHEDULES = [
-  { id: "sahan-monitors", path: "/api/cron/monitors", cron: "*/5 * * * *", retries: 0 },
+  { id: "sahan-monitors", path: "/api/cron/monitors", cron: "*/15 * * * *", retries: 0 },
   { id: "sahan-blog-publish", path: "/api/cron/blog-publish", cron: "0 2 * * *", retries: 2 },
   { id: "sahan-session-cleanup", path: "/api/cron/session-cleanup", cron: "5 2 * * *", retries: 2 },
   { id: "sahan-audit-prune", path: "/api/cron/audit-prune", cron: "10 2 * * *", retries: 2 },
@@ -41,6 +43,7 @@ export const SCHEDULES = [
   { id: "sahan-link-health", path: "/api/cron/link-health", cron: "25 2 * * *", retries: 1 },
   { id: "sahan-token-expiry", path: "/api/cron/token-expiry", cron: "30 2 * * *", retries: 2 },
   { id: "sahan-blog-topics", path: "/api/cron/blog-topics", cron: "35 2 * * *", retries: 2 },
+  { id: "sahan-draft-answers", path: "/api/cron/draft-answers", cron: "40 2 * * 1", retries: 2 },
 ];
 
 /** Most QStash messages a day this list may cost, retries included. Under the free plan's daily limit, with room. */
@@ -53,11 +56,11 @@ function fieldCount(field, size) {
   return field.split(",").length;
 }
 
-/** Worst-case messages a day: every run, and every retry of every run. Throws on a cron form it cannot count. */
+/** Worst-case messages a day: every run, and every retry of every run. A weekly job counts as if it ran every day. Throws on a cron form it cannot count. */
 export function dailyMessages(schedules) {
   return schedules.reduce((total, { cron, retries }) => {
     const [minute, hour, ...days] = cron.split(" ");
-    if (days.join(" ") !== "* * *" || !/^(\*|\*\/\d+|\d+(,\d+)*)$/.test(minute) || !/^(\*|\*\/\d+|\d+(,\d+)*)$/.test(hour)) {
+    if (!/^\* \* (\*|[0-6])$/.test(days.join(" ")) || !/^(\*|\*\/\d+|\d+(,\d+)*)$/.test(minute) || !/^(\*|\*\/\d+|\d+(,\d+)*)$/.test(hour)) {
       throw new Error(`cannot count cron "${cron}"`);
     }
     return total + fieldCount(minute, 60) * fieldCount(hour, 24) * (1 + retries);

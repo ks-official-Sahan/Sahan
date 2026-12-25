@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { ChatMessageInput, ChatSessionInput, ChatStore } from "@sahan-sac/chat-kit/adapter";
-import type { ChatSessionSummary } from "@sahan-sac/chat-kit/session-summaries";
+import type { ChatSessionFilter, ChatSessionSummary } from "@sahan-sac/chat-kit/session-summaries";
 
 import { repos } from "@/lib/data";
 import type { ChatMessageRow, ChatSessionRow } from "@/lib/data/chat";
@@ -29,6 +29,13 @@ export async function addMessage(input: AddMessageInput): Promise<ChatMessageRow
     content: input.content,
     tokens: input.tokens || null,
     latencyMs: input.latencyMs || null,
+    ...(input.id ? { id: input.id } : {}),
+    provider: input.provider ?? null,
+    model: input.model ?? null,
+    sources: input.sources,
+    answered: input.answered,
+    search: input.search,
+    searchNote: input.searchNote,
   });
 }
 
@@ -42,7 +49,7 @@ export async function linkInquiry(sessionId: string, inquiryId: string): Promise
 }
 
 /** One page of the admin conversations list, newest first, in a single query with no message bodies. */
-export async function listSessionSummaries(options: { limit: number; offset: number }): Promise<ChatSessionSummary[]> {
+export async function listSessionSummaries(options: { limit: number; offset: number; filter?: ChatSessionFilter }): Promise<ChatSessionSummary[]> {
   const rows = await repos.chat.listSessions(options);
   return rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
 }

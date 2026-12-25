@@ -2,7 +2,7 @@
 
 Purpose: scoped follow-up tasks. Give the AI one task per prompt. Only known follow-ups are listed. No invented features.
 
-Last updated: 2026-12-20
+Last updated: 2026-12-24
 
 Rules for every task:
 - Read `docs/ai/CHECKLIST.md` and `docs/ai/HANDOVER.md` first.
@@ -12,12 +12,8 @@ Rules for every task:
 
 ## Open tasks
 
-### A. Chat conversation detail page, or remove row links
-- Goal: rows in the conversations list link to `/admin/chatbot/conversations/<sessionId>`, which 404s today. Either build the detail page or remove the row links.
-- Verified: `app/admin/(panel)/chatbot/conversations/` has only `page.tsx` and `skeleton.tsx` (no `[sessionId]` route). Row links are in `components/admin/chatbot/ConversationsClient.tsx` (lines 63 and 65).
-- Files: new `app/admin/(panel)/chatbot/conversations/[sessionId]/page.tsx` (build path), or edit `components/admin/chatbot/ConversationsClient.tsx` (remove path). Data: `lib/data/chat.ts`, `lib/data/prisma/chat.ts`.
-- Acceptance: row click opens the detail (or no link exists). No 404. Unauthorized user gets `notFound()`. Run chatbot-admin e2e.
-- Size: S (remove links) or M (build page).
+### A. Chat conversation detail page (done)
+- Built in AI release 3 (`feat/chat-kit-2`): `app/admin/(panel)/chatbot/conversations/[sessionId]/page.tsx`.
 
 ### B. Cookie banner covers footer Legal links at 640px and up
 - Goal: while the banner is open at >=640px, footer Legal links stay reachable (bottom padding or offset).
@@ -63,6 +59,11 @@ Rules for every task:
 - Verified: `gsap` (^3.13.0) and `motion` (^14.0.0) are in `package.json`. No hero component path verified yet. Locate before starting.
 - Acceptance: reduced-motion respected. Lighthouse and visual check on the one page. Owner picks the page first.
 - Size: L each. Split further before prompting.
+
+### I. Tune Knowledge search on real questions
+- Goal: after a month of use, check the closeness limit (`MIN_CLOSENESS`, `lib/chatbot/voyage/search.ts`) and questions in other languages against real conversations.
+- Acceptance: the numbers used are written down with the change.
+- Size: S. Needs the owner to allow Voyage first.
 
 ## TODO and FIXME scan
 

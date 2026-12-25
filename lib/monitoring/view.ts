@@ -1,7 +1,6 @@
 import "server-only";
 
-import { cacheLife } from "next/cache";
-
+import { cached } from "@/lib/cache/cached";
 import { repos } from "@/lib/data";
 import { framingAllowed } from "@/lib/monitoring/frame-policy";
 import { runHttpCheck } from "@/lib/monitoring/runners";
@@ -24,13 +23,15 @@ export function listRecentIncidents(take: number, productId?: string): Promise<I
 }
 
 /**
- * Whether `url` lets the admin frame it, read once an hour per URL through the
+ * Whether `url` lets the admin frame it, kept in Redis per URL for a few minutes, read through the
  * HTTP check's SSRF-guarded fetch. Unknown (down, timed out, odd status) is
  * true: the browser then tries, and the page's "Open site" link still works.
  */
-export async function previewFrameable(url: string): Promise<boolean> {
-  "use cache";
-  cacheLife({ stale: 300, revalidate: 3600, expire: 86_400 });
-  const result = await runHttpCheck({ url });
-  return result.headers ? framingAllowed(result.headers, siteOrigins()) : true;
-}
+export const previewFrameable = cached(
+  async (url: string): Promise<boolean> => {
+    const result = await runHttpCheck({ url });
+    return result.headers ? framingAllowed(result.headers, siteOrigins()) : true;
+  },
+  ["monitoring", "frameable"],
+  { tags: [], revalidate: 3600 }
+);

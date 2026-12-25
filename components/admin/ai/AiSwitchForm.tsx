@@ -27,7 +27,7 @@ export default function AiSwitchForm({
   return (
     <ActionForm action={action} className="space-y-3">
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="enabled" defaultChecked={checked} disabled={disabled} className="size-4 rounded border-input" />
+        <input type="checkbox" name="enabled" defaultChecked={checked} disabled={disabled} className="size-4 shrink-0 rounded border-input" />
         {label}
       </label>
       <p className="text-xs text-muted-foreground">{hint}</p>

@@ -6,6 +6,8 @@
 // CDN/ISR cached; a client cache there would add bundle weight to every page
 // and a second copy of data the CDN already serves.
 
+import type { ChatSessionFilter } from "@sahan-sac/chat-kit/session-summaries";
+
 import type { AdminPostListParams } from "@/lib/blog/admin-list-params";
 
 /** An HTTP failure from an admin JSON route; 4xx means retrying cannot help. */
@@ -36,6 +38,7 @@ export const ADMIN_QUERY_DEFAULTS = {
 export interface ChatbotSessionListParams {
   limit: number;
   offset: number;
+  filter?: ChatSessionFilter;
 }
 
 export const queryKeys = {

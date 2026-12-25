@@ -51,7 +51,7 @@ export const GET = timed(async function GET(request: NextRequest) {
 
   try {
     const page = await getPublicPostPage(rawLimit, cursor);
-    return contentResponse(request, { ...page, nextCursor: page.nextCursor ? encodePublicPostCursor(page.nextCursor) : null }, [TAGS.blogList]);
+    return contentResponse(request, { ...page, nextCursor: page.nextCursor ? encodePublicPostCursor(page.nextCursor) : null }, [TAGS.blogList], { timed: true });
   } catch (error) {
     return contentUnavailable("blog", error);
   }

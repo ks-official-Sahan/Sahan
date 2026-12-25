@@ -28,6 +28,7 @@ import { appendFileSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, 
 const PG_PORT = process.env.E2E_PG_PORT ?? "54329";
 const WS_PORT = process.env.E2E_WS_PORT ?? "54330";
 const APP_PORT = process.env.E2E_PORT ?? "3100";
+const AI_PORT = process.env.E2E_AI_PORT ?? "54331";
 const COMPOSE = ["compose", "-f", "e2e/compose.yaml"];
 const args = process.argv.slice(2).filter((arg) => arg !== "--");
 const serve = args.includes("--serve");
@@ -104,6 +105,13 @@ const env = {
   AI_CREDENTIALS_KEY_PREVIOUS: secret(),
   // The blog AI specs stub every AI route in the browser; the switch itself starts on. No provider key exists here.
   ENABLE_BLOG_AI: "true",
+  // The chatbot answers from a stand-in model on this machine (scripts/e2e-chat-model.mjs). Blog uses only the fixtures' saved Mistral credential (a fake one).
+  ENABLE_CHATBOT: "true",
+  AI_CUSTOM_BASE_URL: `http://127.0.0.1:${AI_PORT}/v1`,
+  AI_CUSTOM_MODEL: "e2e-chat",
+  AI_CUSTOM_FREE: "true",
+  AI_PROVIDER_ORDER_CHAT: "custom",
+  AI_PROVIDER_ORDER_BLOG: "mistral",
   E2E_PASSWORD: `E2e-${secret()}`,
   E2E_TOTP_SECRET: totpSecret(),
 };
@@ -162,6 +170,7 @@ process.on("SIGINT", () => {}).on("SIGTERM", () => {});
 let exitCode = 1;
 let docker = false;
 let pglite;
+let chatModel;
 try {
   if (process.env.E2E_DB !== "pglite") {
     docker = run("docker up", "docker", [...COMPOSE, "up", "-d", "--wait"], { allowFail: true }) === 0;
@@ -178,6 +187,7 @@ try {
   run("seed collections", "pnpm", ["db:seed-collections"]);
   run("fixtures", "pnpm", ["e2e:fixtures"]);
   run("build", "pnpm", ["build"]);
+  chatModel = spawn("node", ["scripts/e2e-chat-model.mjs", AI_PORT], { stdio: "inherit" });
   if (serve) {
     // Only what a spec run needs to attach; throwaway values for a loopback server.
     const keys = ["ADMIN_UNLOCK_PATH", "ADMIN_LOGIN_UNLOCK_SECRET", "E2E_PASSWORD", "E2E_TOTP_SECRET", "CRON_SECRET", "DATABASE_URL", "NEON_WS_PROXY", "AUTH_SECRET"];
@@ -203,6 +213,7 @@ try {
 } finally {
   if (docker) run("docker down", "docker", [...COMPOSE, "down", "-v", "--remove-orphans"], { allowFail: true });
   pglite?.kill("SIGTERM");
+  chatModel?.kill("SIGTERM");
   // Signed-in sessions and secrets of the deleted database.
   rmSync(".tmp-e2e/state", { recursive: true, force: true });
   rmSync(".tmp-e2e/serve.env", { force: true });

@@ -2,6 +2,7 @@ import "server-only";
 
 import type { MediaEnv } from "./env";
 import { signCloudinaryUpload } from "./signature";
+import { classifyFailure, StorageError } from "./storage";
 
 // Cloudinary Admin API client with injectable fetch for testing.
 // All requests use HTTP Basic Auth (not signed URLs).
@@ -81,13 +82,15 @@ export class CloudinaryClient {
   // Fetch asset metadata (Admin API: GET resources/image/upload/<public_id>).
   // The delivery type segment is required: without it Cloudinary reads the
   // first folder of the public id as the type and answers 404.
+  // Null only when Cloudinary says the asset does not exist (404). Any other
+  // failure throws a StorageError, so an outage never reads as a missing file.
   async getAsset(publicId: string): Promise<CloudinaryAsset | null> {
     if (!this.apiKey || !this.apiSecret || !this.cloudName) {
       throw new Error("Cloudinary credentials not configured");
     }
 
+    const url = `https://api.cloudinary.com/v1_1/${this.cloudName}/resources/image/upload/${publicId.split("/").map(encodeURIComponent).join("/")}`;
     try {
-      const url = `https://api.cloudinary.com/v1_1/${this.cloudName}/resources/image/upload/${publicId.split("/").map(encodeURIComponent).join("/")}`;
       const response = await this.fetchFn(url, {
         method: "GET",
         headers: {
@@ -96,10 +99,15 @@ export class CloudinaryClient {
         signal: AbortSignal.timeout(ADMIN_API_TIMEOUT_MS),
       });
 
-      if (!response.ok) return null;
+      if (response.status === 404) return null;
+      if (!response.ok) {
+        const body = await response.text().catch(() => "");
+        throw new StorageError(classifyFailure("cloudinary", response.status, body), `cloudinary lookup failed with ${response.status}`, { status: response.status });
+      }
       return (await response.json()) as CloudinaryAsset;
-    } catch {
-      return null;
+    } catch (error) {
+      if (error instanceof StorageError) throw error;
+      throw new StorageError("unavailable", "cloudinary did not answer", { cause: error });
     }
   }
 

@@ -2,6 +2,7 @@ import { describe, it, mock } from "node:test";
 import { strict as assert } from "node:assert";
 
 import { CloudinaryClient, type FetchFn } from "./cloudinary";
+import { StorageError } from "./storage";
 
 const CONFIG = { cloudName: "demo", apiKey: "key123", apiSecret: "secret456" };
 
@@ -28,6 +29,24 @@ describe("CloudinaryClient", () => {
 
     assert.equal(calls.length, 3);
     for (const call of calls) assert(call.signal instanceof AbortSignal, "request missing AbortSignal");
+  });
+
+  it("getAsset is null only for a 404; an outage throws with its kind", async () => {
+    const answering = (status: number, body = "") =>
+      new CloudinaryClient({ ...CONFIG, fetch: (async () => new Response(body, { status })) as FetchFn }).getAsset("abc");
+    const kindOf = (kind: string) => (error: unknown) => error instanceof StorageError && error.kind === kind;
+
+    assert.equal(await answering(404), null);
+    await assert.rejects(answering(500), kindOf("unavailable"));
+    await assert.rejects(answering(420), kindOf("rate-limited"));
+    await assert.rejects(answering(401), kindOf("auth"));
+    const offline = new CloudinaryClient({
+      ...CONFIG,
+      fetch: (async () => {
+        throw new TypeError("fetch failed");
+      }) as FetchFn,
+    });
+    await assert.rejects(offline.getAsset("abc"), kindOf("unavailable"));
   });
 
   it("getAsset reads the upload delivery type and encodes each path segment", async () => {

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import { TrainingControl, TrainingFilterSelect } from "@/components/admin/chatbot/TrainingControl";
 import ActionForm, { ConfirmSubmitButton, Field, SubmitButton } from "@/components/admin/ui/ActionForm";
 import VersionField from "@/components/admin/ui/VersionField";
 import PageHeader from "@/components/admin/ui/PageHeader";
@@ -16,6 +17,8 @@ import {
 } from "@/lib/actions/works";
 import type { ActionState } from "@/lib/actions/state";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
+import { matchesTraining, parseTrainingFilter } from "@/lib/chatbot/knowledge/tags";
+import { trainingFor } from "@/lib/chatbot/knowledge/training";
 import { repos } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { Suspense } from "react";
@@ -24,13 +27,17 @@ import SkillGroupSkeleton from "./skeleton";
 
 export const metadata: Metadata = { title: "Edit Skill Group", robots: "noindex, nofollow, nocache" };
 
-async function EditSkillGroupPageContent({ params }: { params: Promise<{ id: string }> }) {
+async function EditSkillGroupPageContent({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ training?: string | string[] }> }) {
   const { id } = await params;
   const user = await requirePermission("editCollections");
   const canPublish = hasPermission(user, "publishCollections");
 
-  const group = await repos.skillGroups.findWithSkills(id);
+  const canTrain = hasPermission(user, "manageChatbotTraining");
+  const filter = parseTrainingFilter((await searchParams).training);
+  const [group, training] = await Promise.all([repos.skillGroups.findWithSkills(id), trainingFor("skill")]);
   if (!group) notFound();
+  // The index is the place in the whole group, which the order buttons need.
+  const shown = group.skills.map((skill, index) => ({ skill, index })).filter((item) => matchesTraining(training, item.skill.id, filter));
 
   async function saveGroup(previous: ActionState, formData: FormData): Promise<ActionState> {
     "use server";
@@ -84,10 +91,14 @@ async function EditSkillGroupPageContent({ params }: { params: Promise<{ id: str
       <div className="space-y-4">
         <h2 className="text-lg font-semibold tracking-tight">Skills</h2>
 
+        {group.skills.length > 0 ? <TrainingFilterSelect value={filter} /> : null}
+
         {group.skills.length === 0 ? (
           <p className="text-sm text-muted-foreground">No skills in this group yet.</p>
+        ) : shown.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No skill matches this training filter.</p>
         ) : (
-          group.skills.map((skill, index) => (
+          shown.map(({ skill, index }) => (
             <div key={skill.id} className={cardClass}>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium">{skill.name}</span>
@@ -127,6 +138,8 @@ async function EditSkillGroupPageContent({ params }: { params: Promise<{ id: str
                   ) : null}
                 </div>
               </div>
+
+              <TrainingControl kind="skill" refId={skill.id} name={skill.name} status={training[skill.id]} canManage={canTrain} canAdd={skill.published} className="mt-2" />
 
               <ActionForm action={updateSkillAction} className="mt-3 grid grid-cols-1 gap-3 s768:grid-cols-2">
                 <input type="hidden" name="id" value={skill.id} />

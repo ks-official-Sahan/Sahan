@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/dal";
 import { listInquiries } from "@/lib/inquiries/service";
+import { parseTrainingFilter, trainingIds, type TrainingStatuses } from "@/lib/chatbot/knowledge/tags";
+import { repos } from "@/lib/data";
 import { LeadsList } from "@/components/admin/leads/LeadsList";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
@@ -12,6 +14,7 @@ interface PageProps {
     status?: string;
     source?: string;
     search?: string;
+    training?: string;
     page?: string;
   }>;
 }
@@ -34,10 +37,15 @@ async function LeadsPageContent({ searchParams }: PageProps) {
   const limit = 50;
   const offset = (page - 1) * limit;
 
+  // A lead is never in the Knowledge itself: the tag means a Draft answer written from it was approved.
+  const training: TrainingStatuses = Object.fromEntries((await repos.knowledge.leadsUsed()).map((id) => [id, "used" as const]));
+  const trainingFilter = parseTrainingFilter(params.training);
+
   const { rows, total } = await listInquiries({
     status,
     source,
     search: search || undefined,
+    ids: trainingIds(training, trainingFilter),
     limit,
     offset,
   });
@@ -51,7 +59,7 @@ async function LeadsPageContent({ searchParams }: PageProps) {
         <p className="mt-1 text-sm text-muted-foreground">Messages from the contact form and data requests. Newest first.</p>
       </div>
 
-      <LeadsList inquiries={rows} total={total} page={page} totalPages={totalPages} status={status} source={source} search={search} />
+      <LeadsList inquiries={rows} total={total} page={page} totalPages={totalPages} status={status} source={source} search={search} training={training} trainingFilter={trainingFilter} />
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import type { IdFilter } from "@/lib/chatbot/knowledge/tags";
+
 export type InquiryStatus = "NEW" | "CONTACTED" | "CLOSED" | "SPAM";
 
 export interface InquiryRow {
@@ -50,6 +52,8 @@ export interface InquiryListRow extends InquiryRow {
 export interface InquiryDetail extends InquiryListRow {
   /** Newest first. */
   events: InquiryEmailEventRow[];
+  /** The conversations this lead was sent from, newest first. */
+  chatSessions: { sessionId: string }[];
 }
 
 export type NewInquiry = Pick<
@@ -65,6 +69,7 @@ export interface InquiryListFilters {
   source?: string;
   /** Case-insensitive match on name, email, topic or message. */
   search?: string;
+  ids?: IdFilter;
   limit: number;
   offset: number;
 }

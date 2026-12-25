@@ -15,7 +15,7 @@ export function useAdminChatbotSessions(params: ChatbotSessionListParams) {
     queryKey: queryKeys.admin.chatbotSessions.list(params),
     queryFn: ({ signal }) =>
       fetchAdminJson<ChatSessionSummary[]>(
-        `/api/admin/chatbot/sessions?limit=${params.limit}&offset=${params.offset}`,
+        `/api/admin/chatbot/sessions?limit=${params.limit}&offset=${params.offset}${params.filter ? `&filter=${params.filter}` : ""}`,
         signal
       ),
     placeholderData: keepPreviousData,

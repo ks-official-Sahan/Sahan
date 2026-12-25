@@ -490,6 +490,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|webp|avif|svg|ico|css|js|map|woff2?|ttf|otf|mp3|mp4|webm)$).*)",
+    // Skipped as well: robots.txt, the sitemaps and the generated share images. They are public and cached,
+    // and crawlers ask for them often. The share image paths are spelled out so no /admin or /api path can match.
+    "/((?!_next/static|_next/image|favicon.ico|robots\\.txt$|sitemap\\.xml$|sitemaps/|(?:about/|works/(?:[^/]+/)?|updates/[^/]+/)?opengraph-image[^/]*$|.*\\.(?:png|jpg|jpeg|gif|webp|avif|svg|ico|css|js|map|woff2?|ttf|otf|mp3|mp4|webm)$).*)",
   ],
 };

@@ -29,7 +29,9 @@ describe("setting keys", () => {
       [
         "ai.context",
         "blog.queue",
+        "chatbot.aiUses",
         "chatbot.config",
+        "chatbot.privacy",
         "email.routing",
         "github.feed",
         "github.tokenReminder",
@@ -127,6 +129,16 @@ describe("public settings classification", () => {
   });
 });
 
+describe("chatbot.config dailyReplyLimit", () => {
+  test("defaults to 500, also for a row saved before it existed", () => {
+    assert.equal((validateSetting("chatbot.config", { tone: "casual" }) as { dailyReplyLimit: number }).dailyReplyLimit, 500);
+  });
+  test("accepts 0 and refuses a missing number, a fraction and a negative", () => {
+    assert.equal((validateSetting("chatbot.config", { dailyReplyLimit: 0 }) as { dailyReplyLimit: number }).dailyReplyLimit, 0);
+    for (const dailyReplyLimit of [NaN, 1.5, -1, 100_001]) assert.throws(() => validateSetting("chatbot.config", { dailyReplyLimit }));
+  });
+});
+
 describe("ai.context", () => {
   test("every scope defaults to empty and trims; an overlong scope is rejected", () => {
     assert.deepEqual(getSettingDefault("ai.context"), { global: "", blog: "", seo: "", chatbot: "" });
@@ -153,5 +165,12 @@ describe("security.passkeySignIn", () => {
   test("is off by default and never public", () => {
     assert.deepEqual(getSettingDefault("security.passkeySignIn"), { enabled: false });
     assert.equal(isPublicSetting("security.passkeySignIn"), false);
+  });
+});
+
+describe("chatbot.privacy", () => {
+  test("is not approved by default and never public", () => {
+    assert.deepEqual(getSettingDefault("chatbot.privacy"), { wordingLiveAt: null, deletionStartedAt: null });
+    assert.equal(isPublicSetting("chatbot.privacy"), false);
   });
 });

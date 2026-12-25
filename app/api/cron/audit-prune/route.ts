@@ -10,6 +10,8 @@ import { log } from "@/lib/log";
 // Idempotent, logs counts only, and the job itself writes an audit row for
 // the prune. Design: docs/plan/admin-cms-adr.md, Step 16.
 
+export const maxDuration = 60;
+
 export async function GET(request: Request) {
   if (!isValidCronSecret(request.headers.get("authorization"), process.env.CRON_SECRET)) {
     return new Response(null, { status: 401 });
@@ -20,6 +22,8 @@ export async function GET(request: Request) {
 
   try {
     const result = await housekeepingPruneJob({ retentionDays: days });
+    // The job logged the cause. QStash retries a 500, and a second run is safe.
+    if (result.error) return new Response(null, { status: 500 });
     return Response.json({
       deleted: result.deleted,
       auditRows: result.auditRows,

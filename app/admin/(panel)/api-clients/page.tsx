@@ -8,7 +8,8 @@ import EmptyState from "@/components/admin/ui/EmptyState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { badgeClass, badgeSuccessClass, badgeWarningClass } from "@/components/admin/ui/styles";
 import { formatDateTime, relativeTime } from "@/lib/admin/format";
-import { requirePermission } from "@/lib/auth/dal";
+import { hasPermission, requirePermission } from "@/lib/auth/dal";
+import { trainingFor } from "@/lib/chatbot/knowledge/training";
 import { parseApiClientConfig } from "@/lib/api-clients/config";
 import { overlapUntil, packageRows, repoRows } from "@/lib/api-clients/rows";
 import { clientUsage, fleetUsage, requestTotal, type ClientUsage } from "@/lib/api-clients/summary";
@@ -20,7 +21,7 @@ import { getGitHubSnapshot } from "@/lib/github-feed/source";
 import type { GitHubSnapshot } from "@/lib/github-feed/types";
 import { log } from "@/lib/log";
 import { daysUntil } from "@/lib/github-feed/token-expiry";
-import { readNpmSnapshot } from "@/lib/npm/source";
+import { getNpmSnapshot } from "@/lib/npm/source";
 import { getSetting } from "@/lib/settings/service";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
@@ -123,19 +124,21 @@ async function snapshotOrNull(): Promise<GitHubSnapshot | null> {
 }
 
 async function ApiClientsPageContent() {
-  await requirePermission("manageApiClients");
+  const canTrain = hasPermission(await requirePermission("manageApiClients"), "manageChatbotTraining");
   const nowMs = clock();
   const since = new Date(nowMs - (DAYS - 1) * DAY_MS);
-  const [clients, feed, sitePackages, snapshot, npm, usage] = await Promise.all([
+  const [clients, feed, sitePackages, snapshot, npm, usage, repositoryTraining, packageTraining] = await Promise.all([
     repos.apiClients.list(),
     getSetting("github.feed"),
     getSetting("npm.packages"),
     snapshotOrNull(),
-    readNpmSnapshot().catch((error: unknown) => {
+    getNpmSnapshot().catch((error: unknown) => {
       log.warn("npm snapshot unavailable in admin", { error: error instanceof Error ? error.message : String(error) });
       return null;
     }),
     repos.apiClients.usageByClient(since),
+    trainingFor("repository"),
+    trainingFor("package"),
   ]);
   const configured = Boolean(env.INTERNAL_SIGNING_SECRET);
   const rows = snapshot ? repoRows(snapshot, feed) : [];
@@ -225,7 +228,7 @@ async function ApiClientsPageContent() {
             GitHub has not answered for over two hours, so callers get this older copy. Check that GITHUB_TOKEN has not expired or been revoked.
           </p>
         ) : null}
-        {snapshot ? <GitHubFeedForm rows={rows} showPublicEvents={feed.showPublicEvents} showPrivateEvents={feed.showPrivateEvents} /> : null}
+        {snapshot ? <GitHubFeedForm rows={rows} showPublicEvents={feed.showPublicEvents} showPrivateEvents={feed.showPrivateEvents} training={{ statuses: repositoryTraining, canManage: canTrain }} /> : null}
       </section>
 
       <section className="space-y-4 border-t border-border pt-8" aria-labelledby="packages-heading">
@@ -239,7 +242,7 @@ async function ApiClientsPageContent() {
               <span title={formatDateTime(npm.fetchedAt)}>{relativeTime(new Date(npm.fetchedAt), nowMs)}</span>; refreshed hourly. These choices set the
               Packages section on the about page; each client can have its own on its page.
             </p>
-            <PackagesForm rows={packageRows(npm.packages, sitePackages)} show={sitePackages.show} />
+            <PackagesForm rows={packageRows(npm.packages, sitePackages)} show={sitePackages.show} training={{ statuses: packageTraining, canManage: canTrain }} />
           </>
         ) : (
           <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">

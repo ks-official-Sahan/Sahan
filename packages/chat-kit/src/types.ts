@@ -4,10 +4,20 @@
 export const CHAT_TONES = ["professional", "friendly", "casual"] as const;
 export type ChatTone = (typeof CHAT_TONES)[number];
 
+export const CHAT_REPLY_LENGTHS = ["short", "medium", "long"] as const;
+export type ChatReplyLength = (typeof CHAT_REPLY_LENGTHS)[number];
+
+/** Longest personality text that reaches a prompt. */
+export const MAX_PERSONALITY_LENGTH = 600;
+
 /** The part of the admin-editable chatbot settings that shapes a reply. */
 export interface ChatbotConfig {
   tone: ChatTone;
   greeting?: string;
+  /** How replies should sound, in the owner's words. Style only: it comes after the fixed rules and cannot change them. */
+  personality?: string;
+  /** Default "medium". */
+  replyLength?: ChatReplyLength;
 }
 
 /** Who the assistant speaks for: the site owner's public identity. */
@@ -49,3 +59,24 @@ export interface ChatTurn {
   role: string;
   content: string;
 }
+
+/** A page a reply was based on: title and address as the Knowledge has them. */
+export interface ChatSource {
+  title: string;
+  /** A site path or an https link. */
+  url: string;
+}
+
+/**
+ * One line of a streamed chat reply (newline-delimited JSON). `sentence` texts join, unchanged, into the
+ * reply. `replace` takes back everything shown. The last line is always `done` or `error`; a connection that
+ * ends without one was cut short. A host may add fields to `done` (sources, the stored reply's id).
+ */
+export type ChatStreamEvent =
+  | { type: "sentence"; text: string }
+  | { type: "replace"; text: string }
+  | { type: "done"; cutShort: boolean; replyId?: string; sources?: ChatSource[] }
+  | { type: "error"; error: string };
+
+/** The Accept header value that asks the chat address for ChatStreamEvent lines. */
+export const CHAT_STREAM_TYPE = "application/x-ndjson";

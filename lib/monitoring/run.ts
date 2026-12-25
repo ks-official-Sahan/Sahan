@@ -54,6 +54,8 @@ export interface RunDeps {
   repo: Pick<MonitorRepo, "listRunnable" | "createChecks"> & StateRepo;
   /** Runs `fn` in one transaction, so the state write and its Incident commit together. */
   transact: <T>(fn: (tx: MonitorTx) => Promise<T>) => Promise<T>;
+  /** A manual run: every Check gets an audit row, so every state write needs the transaction. */
+  audited?: boolean;
   secrets: Secrets;
   runCheck?: (monitor: RunnableMonitor, secrets: Secrets) => Promise<CheckResult>;
   /** Called after commit, once per transition. Must not throw; errors are swallowed by runMonitors. */
@@ -132,13 +134,20 @@ export async function runMonitors(scope: RunScope, deps: RunDeps): Promise<RunSu
     const next = nextState({ status: monitor.status, consecutiveFailures: monitor.consecutiveFailures }, result);
     // Compare-and-set on the state this run read: an overlapping run that already
     // moved the Monitor makes this write a no-op, so no Incident or email is duplicated.
-    const applied = await deps.transact(async (tx) => {
-      await tx.record?.(monitor, result);
-      const written = await tx.setState(
+    const write = (repo: StateRepo) =>
+      repo.setState(
         monitor.id,
         { status: monitor.status, consecutiveFailures: monitor.consecutiveFailures },
         { status: next.status, consecutiveFailures: next.consecutiveFailures, lastCheckedAt: at }
       );
+    // Most passes change nothing but the time: one statement needs no transaction.
+    if (!next.transition && !deps.audited) {
+      await write(deps.repo);
+      return null;
+    }
+    const applied = await deps.transact(async (tx) => {
+      await tx.record?.(monitor, result);
+      const written = await write(tx);
       if (written && next.transition === "down") await tx.openIncident(monitor.id, at, message);
       if (written && next.transition === "recovered") await tx.closeIncident(monitor.id, at, message);
       return written;

@@ -3,6 +3,8 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 
 import { audit } from "@/lib/admin/audit";
+import { AI_USES_KEY } from "@/lib/chatbot/improve/switches";
+import { PRIVACY_KEY } from "@/lib/chatbot/privacy";
 import { log } from "@/lib/log";
 
 import type { BackupConfig } from "./config";
@@ -11,7 +13,7 @@ import { blockedGroups, blockersOf, closeGroups, groupDependencies, groupOf, typ
 import { prismaBackupDb, withHooks } from "./prisma-db";
 import { loadBackup, restoreBackup, type RestoreResult } from "./restore";
 import { backupLock } from "./run";
-import { qualified, readSchema } from "./sql";
+import { type Query, qualified, readSchema } from "./sql";
 import { objectKey, readManifest, readObject, writeObject } from "./store";
 
 // An admin restore (/admin/backups/[id]), the half that touches data. The
@@ -42,11 +44,27 @@ export const PRESERVED_TABLES = [
 const PRESERVED = new Set<string>(PRESERVED_TABLES);
 
 /**
- * Settings rows kept at their live value through a restore. Both are
+ * Settings rows kept at their live value through a restore. The first two are
  * mirrored to KV for proxy.ts, so restoring an old value into Postgres alone
- * would split the two; maintenance is set back by the caller afterwards.
+ * would split the two; maintenance is set back by the caller afterwards. The
+ * chatbot's two are a person's approval: an old backup must not bring back one
+ * that was cleared since.
  */
-const KEPT_SETTINGS = ["maintenance", "security.ipAllowlist"];
+const KEPT_SETTINGS = ["maintenance", "security.ipAllowlist", PRIVACY_KEY, AI_USES_KEY];
+
+/** Reads the kept rows of `settings` ahead of a restore, and puts them back after it. A row that is missing now stays missing. */
+export function keepSettings(settings: string) {
+  let kept: unknown[] = [];
+  return {
+    async read(query: Query) {
+      kept = (await query<{ row: unknown }>(`SELECT row_to_json(s) AS row FROM ${settings} s WHERE s.key = ANY($1)`, [KEPT_SETTINGS])).map(({ row }) => row);
+    },
+    async putBack(query: Query) {
+      await query(`DELETE FROM ${settings} WHERE key = ANY($1)`, [KEPT_SETTINGS]);
+      if (kept.length > 0) await query(`INSERT INTO ${settings} SELECT * FROM json_populate_recordset(NULL::${settings}, $1::json)`, [JSON.stringify(kept)]);
+    },
+  };
+}
 
 /** The maintenance reason a restore sets; a page seeing it after the restore ended knows the switch-back was lost. */
 export const RESTORE_MAINTENANCE_REASON = "Restoring a backup. Back in a few minutes.";
@@ -82,15 +100,11 @@ export async function restoreFromBackup(input: AdminRestoreInput): Promise<Admin
     if (backupBytes(manifest) > MAX_ADMIN_RESTORE_BYTES) return { ok: false, error: "This backup is too large to restore here. Use the command line restore." };
 
     const data = await loadBackup(manifest, (name) => readObject(config.account, objectKey(config.prefix, backupId, name)), [config.key, ...config.previousKeys]);
-    const settings = qualified(config.schema, "settings");
-    let kept: unknown[] = [];
+    const settings = keepSettings(qualified(config.schema, "settings"));
     const db = withHooks({
-      async before(query) {
-        kept = (await query<{ row: unknown }>(`SELECT row_to_json(s) AS row FROM ${settings} s WHERE s.key = ANY($1)`, [KEPT_SETTINGS])).map(({ row }) => row);
-      },
+      before: settings.read,
       async after(query, tx, result) {
-        await query(`DELETE FROM ${settings} WHERE key = ANY($1)`, [KEPT_SETTINGS]);
-        if (kept.length > 0) await query(`INSERT INTO ${settings} SELECT * FROM json_populate_recordset(NULL::${settings}, $1::json)`, [JSON.stringify(kept)]);
+        await settings.putBack(query);
         const restored = result as RestoreResult;
         await audit(
           {

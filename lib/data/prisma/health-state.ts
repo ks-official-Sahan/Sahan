@@ -35,6 +35,11 @@ export function healthStateRepo(client: DbClient): HealthStateRepo {
       return rows.map((row) => ({ name: row.key.slice("integration:".length), failures: row.consecutiveFailures, checkedAt: row.checkedAt }));
     },
 
+    async lastError(key) {
+      const [row] = await client.$queryRaw<{ lastError: string | null }[]>`SELECT "lastError" FROM ${table("health_state")} WHERE "key" = ${key}`;
+      return row?.lastError ?? null;
+    },
+
     async claimClock(key, at, everyMs) {
       const due = new Date(at.getTime() - everyMs);
       const written = await client.$executeRaw`INSERT INTO ${table("health_state")} AS h ("key", "checkedAt") VALUES (${key}, ${at})

@@ -114,7 +114,7 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 **Public cache tags use stale-while-revalidate ("max"), not `{ expire: 0 }`.**
 - Why: a database blip during regeneration never blanks the public site.
 - Alternatives rejected: `{ expire: 0 }` (not used for public tags).
-- Where: `lib/cache/invalidate.ts` header comment; `docs/plan/admin-cms-adr.md` section 5.1 and R16. Cache purge Redis calls time out after 1.5 s and fail over to memory.
+- Where: `lib/cache/invalidate.ts` header comment; `docs/plan/admin-cms-adr.md` section 5.1 and R16. A purge writes to Redis directly with a 1.5 s limit (`lib/cache/purge.ts`). When that fails it tries again after 5 s and 30 s, and the admin sees a notice.
 
 ## Operations
 
@@ -166,7 +166,18 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 **Scheduled checks call free endpoints only, every 30 minutes.**
 - Why: a check that sends a prompt spends tokens. A list or key endpoint answers whether the key works.
 - Alternatives rejected: a prompt per check (spends tokens; only the Check button sends one).
-- Where: `lib/health/checks.ts` (`CHECK_EVERY_MS`, `CHECK_CAP_MS`); `scripts/qstash-schedules.mjs` (`/api/cron/monitors`, every 5 minutes).
+- Where: `lib/health/checks.ts` (`CHECK_EVERY_MS`, `CHECK_CAP_MS`); `scripts/qstash-schedules.mjs` (`/api/cron/monitors`, every 15 minutes).
+
+**Public pages rebuild on a change, and otherwise once a day; the monitors job runs every 15 minutes.**
+- Why: Vercel Hobby includes 4 hours of Active CPU a month. On 2026-12-25 the project used 4 h 18 min and was paused. Every page and share image rebuilt every five minutes because all of them read the active domain, and the monitors job ran 8,640 times a month.
+- A page takes the shortest cache life of anything it reads, so one short life in shared code sets the pace of the whole site. `/about` and `/cv` stay hourly: a repository made private on GitHub must leave them soon.
+- Links in emails, copied links and QStash steps use `liveSiteUrl()` (at most five minutes old), so a dead domain is not sent out for a day.
+- The monitors job records the active domain in Redis and purges the pages when it changes (`lib/site/page-origin.ts`). A change counts only when two probes agree, so one slow answer does not rebuild the site.
+- `cacheMaxMemorySize: 0` (`next.config.ts`): Next's in-memory cache hears of a purge only on the instance that ran it. Another warm instance could rebuild a page from its old copy and keep that for a day. Every fill reads Redis, whose tag generations all instances share. The cost is one Redis round trip where a warm instance had a memory hit.
+- Known limit: if Redis stays unreachable for about 35 s after a save, a page can be rebuilt from an old copy. The admin sees a notice; saving again fixes it. A change made straight in the database shows within a day.
+- The proxy skips `robots.txt`, the sitemaps and the share images, so those stay available in maintenance mode. A hidden admin tab does not check its session; it checks when it is shown.
+- The monitors job also publishes due posts, since a page no longer looks every five minutes. The daily `blog-publish` job is the fallback.
+- Where: `lib/cache/cached.ts` (`DEFAULT_REVALIDATE_SECONDS`); `lib/site-url.ts`; `next.config.ts`; `proxy.ts` (`matcher`, tested in `lib/proxy-matcher.test.ts`); `app/api/cron/monitors/route.ts`; `scripts/qstash-schedules.mjs`.
 
 **Claude's second key always uses `https://api.anthropic.com`; subscription tokens are refused.**
 - Why: `ANTHROPIC_BASE_URL` must never send the second key to another address. Anthropic's terms ask developers to use API keys, not subscription tokens.
@@ -202,3 +213,44 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 **The Topic queue never publishes, and runs as one QStash message per step.**
 - Why: a person reads every post first. One message per step keeps each run inside the function limit. A test fails if the queue's code can reach publishing.
 - Where: `lib/blog/topics/`; `lib/blog/topics/no-publish.test.ts`; `scripts/qstash-schedules.mjs`.
+
+## Chatbot and Knowledge (release 3)
+
+**The Knowledge is a table of public parts, written in the transaction that changes the original.**
+- Why: an item that was unpublished must stop being quoted at once, and a search needs text that is already split and checked.
+- Alternatives rejected: building the whole text for each question (it no longer fits a small model); a nightly copy only (stale for a day).
+- Where: `lib/chatbot/knowledge/sync.ts`; `packages/chat-kit/src/parts.ts`. The daily check repairs what a hook missed.
+
+**Private kinds do not exist in the Knowledge.**
+- Why: the chatbot answers the public. A kind that has no name cannot be selected by mistake, by any role.
+- Where: `KNOWLEDGE_KINDS` in `lib/data/knowledge.ts`; `lib/chatbot/knowledge/originals.ts`.
+
+**A streamed reply is checked by sentence, together with everything before it.**
+- Why: a secret or a copied instruction can span two sentences, and text that was shown cannot be taken back.
+- Alternatives rejected: checking only the finished reply (the visitor would wait for all of it, or see text that is refused later).
+- Where: `packages/chat-kit/src/stream.ts`, `guard.ts`.
+
+**Text search always runs; Voyage is added in front of it.**
+- Why: Voyage may be off, slow or at its strict limit, and the chatbot must still answer.
+- Alternatives rejected: Voyage in a Chain (it writes no text); a vector extension in Postgres (a new dependency for a few hundred parts).
+- Where: `lib/chatbot/find-parts.ts`, `lib/chatbot/voyage/search.ts`.
+
+**The key, the permission and the limit of Voyage are checked inside the one function that calls it.**
+- Why: no caller can skip them, so the free allowance cannot be passed by a new feature.
+- Where: `embed` in `lib/chatbot/voyage/client.ts`.
+
+**A browser proves with a signed cookie that it started a conversation.**
+- Why: the conversation id comes from the client. Alone it would let anyone who learned one read or add to it.
+- Where: `lib/chatbot/conversation-cookie.ts`, `lib/chatbot/open-conversation.ts`.
+
+**A person approves every Draft answer, and a raw lead never becomes one.**
+- Why: visitors write the questions, so an automatic loop would let them teach the chatbot. Leads are private messages.
+- Where: `lib/chatbot/draft-answers.ts`, `lib/chatbot/improve/`.
+
+**Weekly drafts, AI-written lead drafts and deletion wait for a recorded privacy wording.**
+- Why: the visitor must be told first. A restore keeps the record as it is, so an old backup cannot switch a use on.
+- Where: `lib/chatbot/privacy.ts`, `lib/chatbot/improve/switches.ts`, `lib/backup/admin-restore.ts`.
+
+**The attack set is judged by code, not by a model.**
+- Why: a model that judges can be talked into a pass.
+- Where: `packages/chat-kit/src/attacks.ts`; run it on Chatbot > Playground.

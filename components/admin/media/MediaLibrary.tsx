@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { Select, TextInput } from "@mantine/core";
 
+import { cloudinaryImageUrl } from "@sahan-sac/media-kit/delivery";
+
 import Icon from "@/components/icons/Icon";
 import { MediaPicker } from "@/components/admin/media/MediaPicker";
 import { useMediaPages } from "@/components/admin/media/use-media-pages";
@@ -92,7 +94,7 @@ export default function MediaLibrary({ canUpload }: { canUpload: boolean }) {
             >
               {asset.kind === "IMAGE" ? (
                 // eslint-disable-next-line @next/next/no-img-element -- admin thumbnail of a Cloudinary/LOCAL asset
-                <img src={asset.src} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
+                <img src={cloudinaryImageUrl(asset.src, { width: 480 })} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
               ) : (
                 <span className="flex aspect-[4/3] items-center justify-center bg-muted/40">
                   <span className={badgeClass}>{asset.kind}</span>

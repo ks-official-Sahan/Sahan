@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
+import { cloudinaryImageUrl } from "@sahan-sac/media-kit/delivery";
+
 import MediaDetailsForm from "@/components/admin/media/MediaDetailsForm";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { badgeClass, cardClass } from "@/components/admin/ui/styles";
@@ -49,7 +51,7 @@ async function MediaDetailPageContent({ params }: { params: Promise<{ id: string
             <div className={`${cardClass} overflow-hidden p-0`}>
               {/* eslint-disable-next-line @next/next/no-img-element -- admin preview of a Cloudinary/LOCAL asset */}
               <img
-                src={asset.url}
+                src={cloudinaryImageUrl(asset.url, { width: 960 })}
                 alt={asset.alt || asset.title || asset.publicId || "Uploaded image"}
                 className="max-h-[28rem] w-full bg-muted/40 object-contain"
               />

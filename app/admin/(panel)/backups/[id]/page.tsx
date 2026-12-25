@@ -130,7 +130,7 @@ async function BackupContent({ params }: { params: Promise<{ id: string }> }) {
         </h2>
         <ul className="max-w-prose list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
           <li>Replaces the site&rsquo;s content, inbox, media records, settings and monitoring data with this backup&rsquo;s.</li>
-          <li>Keeps accounts, roles, permissions, MFA, passkeys, sessions and the audit log exactly as they are now, plus the maintenance and IP allowlist settings.</li>
+          <li>Keeps accounts, roles, permissions, MFA, passkeys, sessions and the audit log exactly as they are now, plus the maintenance and IP allowlist settings, the chatbot&rsquo;s privacy approval and its two AI uses.</li>
           <li>Takes a safety backup of the current data first. That backup can undo the restore for 30 days.</li>
           <li>Puts the public site in maintenance mode while it runs, then back as it was.</li>
           <li>Needs the backup&rsquo;s date typed out and a code emailed to you.</li>

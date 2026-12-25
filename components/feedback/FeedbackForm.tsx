@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Icon from "@/components/icons/Icon";
 import TurnstileWidget from "@/components/security/TurnstileWidget";
-import { FEEDBACK_MESSAGE_MAX, FEEDBACK_MESSAGE_MIN } from "@/lib/feedback/schema";
+import { FEEDBACK_MESSAGE_MAX, FEEDBACK_MESSAGE_MIN } from "@/lib/feedback/limits";
 import { TURNSTILE_FEEDBACK_ACTION } from "@/lib/security/turnstile";
 import { cn } from "@/lib/utils";
 import React, { useEffect, useId, useRef, useState } from "react";

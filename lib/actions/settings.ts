@@ -12,11 +12,11 @@ import { hasPermission } from "@/lib/auth/dal";
 import { SUPER_ROLE, type Permission } from "@/lib/auth/permissions";
 import { invalidate } from "@/lib/cache/invalidate";
 import { forAiAvailability } from "@/lib/cache/plan";
+import { parseChatbotConfigForm } from "@/lib/chatbot/config-form";
 import { isIpAllowed, isValidAllowlistEntry } from "@/lib/security/allowlist";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import {
   aiContextSchema,
-  chatbotConfigSchema,
   DEFAULT_SETTINGS,
   emailRoutingSchema,
   featuresSchema,
@@ -148,23 +148,19 @@ export async function updateChatbotConfigAction(_previous: ActionState, formData
   // never by this form, and `enabled` is the chatbot switch (Chatbot settings):
   // both are carried forward unchanged here.
   const current = await getSetting("chatbot.config");
-  const parsed = chatbotConfigSchema.safeParse({
-    enabled: current.enabled,
-    tone: formData.get("tone"),
-    greeting: textOrUndefined(formData, "greeting") ?? chatbotConfigSchema.parse({}).greeting,
-    trainingDataVersion: current.trainingDataVersion,
-  });
-  if (!parsed.success) return fail("Could not save the chatbot configuration.", fieldErrorsFrom(parsed.error.issues));
+  const parsed = parseChatbotConfigForm(current, formData);
+  if (!parsed.ok) return fail("Could not save the chatbot configuration.", parsed.fieldErrors);
 
-  await updateSetting("chatbot.config", parsed.data, authz.user);
+  await updateSetting("chatbot.config", parsed.value, authz.user);
   await auditSafe({
     action: "chatbot.config.updated",
     actor: { id: authz.user.id, email: authz.user.email },
     entityType: "Setting",
     entityId: "chatbot.config",
-    after: parsed.data,
+    after: parsed.value,
   });
   revalidatePath(CHATBOT_SETTINGS_PATH);
+  revalidatePath("/admin/ai");
   return done("Chatbot configuration updated.");
 }
 

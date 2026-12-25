@@ -230,7 +230,7 @@ Layout checks are not authorization: layouts do not re-render on navigation [N12
 - Revoke one session, revoke all sessions of a user (optionally except the current one), force logout everyone: each writes `revokedAt`, `revokedById`, `revokeReason` in Postgres, then deletes the cached state keys of the affected `sid`s, then writes an audit row.
 - Password change, role change and disable revoke or refresh the affected sessions in the same transaction.
 - `lastSeenAt` updates at most once a minute per session (Redis `SET NX EX 60` gate, in-memory gate if Redis is off).
-- `GET /api/auth/session-status` returns `{ active, reason? }` with `no-store`. `SessionHeartbeat` (client) polls every 30 s and on tab focus and sends a revoked browser to `/api/auth/expire`, which clears the cookie and redirects to `/admin/login?reason=revoked` (see section 6.2, step 5).
+- `GET /api/auth/session-status` returns `{ active, reason? }` with `no-store`. `SessionHeartbeat` (client) polls every 30 s while the tab is visible, and when it is shown again, and sends a revoked browser to `/api/auth/expire`, which clears the cookie and redirects to `/admin/login?reason=revoked` (see section 6.2, step 5).
 - Sign-in creates the `UserSession` row before the JWT is issued and stores `sid` in it. IP and user agent come from request headers; browser, OS and device come from `userAgent()` (read `04-functions/userAgent.md` in step 8).
 
 ### 6.4 MFA

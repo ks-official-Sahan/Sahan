@@ -99,6 +99,13 @@ test.describe("owner moderation", () => {
       expect(await res.text()).toContain(fb.message);
     }).toPass({ timeout: 15_000 });
 
+    // With a rating published, the page must still load without a hydration error.
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+    await page.goto("/feedback");
+    await expect(page.getByRole("img", { name: "Rated 5 out of 5" }).first()).toBeVisible();
+    expect(pageErrors).toEqual([]);
+
     await page.goto("/admin/feedback");
     await expect(page.getByRole("heading", { name: "Featured order" })).toBeVisible();
     await expect(page.getByRole("button", { name: `Move up ${fb.name}` })).toBeAttached();

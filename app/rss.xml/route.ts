@@ -2,6 +2,7 @@ import { cacheLife } from "next/cache";
 
 import { SiteMetadata } from "@/config/site";
 import { getRecentIndexablePosts } from "@/lib/blog/queries";
+import { DEFAULT_REVALIDATE_SECONDS } from "@/lib/cache/cached";
 import { siteUrl } from "@/lib/site-url";
 
 // RSS 2.0 feed of the last 20 published posts (docs/plan/admin-cms-adr.md,
@@ -31,7 +32,7 @@ export async function GET() {
 
 async function buildFeed(origin: string): Promise<string> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 300, expire: 86_400 });
+  cacheLife({ stale: 300, revalidate: DEFAULT_REVALIDATE_SECONDS, expire: DEFAULT_REVALIDATE_SECONDS * 2 });
   const posts = await getRecentIndexablePosts(MAX_ITEMS);
   const siteUrl = origin;
   const now = new Date().toUTCString();

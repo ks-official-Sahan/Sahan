@@ -28,8 +28,12 @@
     "./guard": "./src/guard.ts",
     "./visitor-cookie": "./src/visitor-cookie.ts",
     "./knowledge": "./src/knowledge.ts",
+    "./parts": "./src/parts.ts",
+    "./retrieve": "./src/retrieve.ts",
     "./lead": "./src/lead.ts",
     "./handler": "./src/handler.ts",
+    "./stream": "./src/stream.ts",
+    "./attacks": "./src/attacks.ts",
     "./session-summaries": "./src/session-summaries.ts",
     "./package.json": "./package.json"
   },
@@ -91,6 +95,14 @@
         "types": "./dist/knowledge.d.ts",
         "import": "./dist/knowledge.js"
       },
+      "./parts": {
+        "types": "./dist/parts.d.ts",
+        "import": "./dist/parts.js"
+      },
+      "./retrieve": {
+        "types": "./dist/retrieve.d.ts",
+        "import": "./dist/retrieve.js"
+      },
       "./lead": {
         "types": "./dist/lead.d.ts",
         "import": "./dist/lead.js"
@@ -98,6 +110,14 @@
       "./handler": {
         "types": "./dist/handler.d.ts",
         "import": "./dist/handler.js"
+      },
+      "./stream": {
+        "types": "./dist/stream.d.ts",
+        "import": "./dist/stream.js"
+      },
+      "./attacks": {
+        "types": "./dist/attacks.d.ts",
+        "import": "./dist/attacks.js"
       },
       "./session-summaries": {
         "types": "./dist/session-summaries.d.ts",

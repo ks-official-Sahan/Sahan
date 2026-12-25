@@ -13,12 +13,16 @@ import { auditRepo } from "./audit";
 import { authTokenRepo } from "./auth-tokens";
 import { blogTopicRepo } from "./blog-topics";
 import { chatRepo, chatTrainingRepo } from "./chat";
+import { chatTestQuestionRepo } from "./chat-test-questions";
+import { chatDailyRepo } from "./chat-daily";
 import type { DbClient } from "./client";
 import { experienceRepo, projectRepo, serviceGroupRepo, serviceRepo, skillGroupRepo, skillRepo } from "./collections";
 import { contentBlockRepo } from "./content";
+import { draftAnswerRepo } from "./draft-answers";
 import { emailDeliveryRepo } from "./email-deliveries";
 import { feedbackRepo } from "./feedback";
 import { inquiryRepo } from "./inquiries";
+import { knowledgeRepo } from "./knowledge";
 import { dashboardRepo, maintenanceRepo } from "./maintenance";
 import { monitorRepo } from "./monitoring";
 import { mediaRepo } from "./media";
@@ -49,13 +53,17 @@ export function createRepos(client: DbClient): Repos {
     authTokens: authTokenRepo(client),
     blogTopics: blogTopicRepo(client),
     chat: chatRepo(client),
+    chatTestQuestions: chatTestQuestionRepo(client),
+    chatDaily: chatDailyRepo(client),
     chatTraining: chatTrainingRepo(client),
     contentBlocks: contentBlockRepo(client),
     dashboard: dashboardRepo(client),
+    draftAnswers: draftAnswerRepo(client),
     emailDeliveries: emailDeliveryRepo(client),
     experiences: experienceRepo(client),
     inquiries: inquiryRepo(client),
     feedback: feedbackRepo(client),
+    knowledge: knowledgeRepo(client),
     maintenance: maintenanceRepo(client),
     monitors: monitorRepo(client),
     media: mediaRepo(client),

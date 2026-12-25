@@ -1,6 +1,6 @@
 import Icon from "@/components/icons/Icon";
 import { linkIcons, linkLabels } from "@/components/works/ProjectPreview";
-import { resolveLinks } from "@/contents/projects";
+import { resolveLinks } from "@/lib/works/links";
 import { cn } from "@/lib/utils";
 import type { Project } from "@/types/project";
 

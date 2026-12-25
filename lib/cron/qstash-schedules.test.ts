@@ -56,9 +56,12 @@ test("skips without failing when there is no token", async () => {
 test("the schedules stay under the daily message cap, retries included", () => {
   assert.equal(dailyMessages([{ cron: "*/5 * * * *", retries: 0 }]), 288);
   assert.equal(dailyMessages([{ cron: "0 2,14 * * *", retries: 2 }]), 6);
-  assert.throws(() => dailyMessages([{ cron: "0 2 * * 1", retries: 0 }]));
-  assert.equal(SCHEDULES.length, 9);
-  assert.equal(dailyMessages(SCHEDULES), 311);
+  assert.equal(dailyMessages([{ cron: "0 2 * * 1", retries: 2 }]), 3);
+  assert.throws(() => dailyMessages([{ cron: "0 2 1 * *", retries: 0 }]));
+  assert.throws(() => dailyMessages([{ cron: "0 2 * * 1-5", retries: 0 }]));
+  // QStash's free plan holds ten schedules, and all ten are used.
+  assert.equal(SCHEDULES.length, 10);
+  assert.equal(dailyMessages(SCHEDULES), 122);
   // blog-topics adds 3 of those: one run and two retries.
   assert.equal(dailyMessages(SCHEDULES.filter((s) => s.id === "sahan-blog-topics")), 3);
   // A scheduled topic sends its own step messages on top (lib/blog/topics/schedule.ts).

@@ -1,11 +1,16 @@
+import { fillKnowledgeOnce } from "@/lib/chatbot/knowledge/job";
 import { isValidCronSecret } from "@/lib/cron/auth";
+import { blogPublishJob } from "@/lib/cron/jobs";
 import { runMonitorsLocked } from "@/lib/monitoring/deps";
 import { healthDeps } from "@/lib/health/deps";
 import { runHealthPass, runMonitorsAndHealth } from "@/lib/health/run";
 import { log } from "@/lib/log";
+import { refreshSiteUrl } from "@/lib/site-url";
 
 // Cron route: one monitoring pass over every enabled Monitor (lib/monitoring).
-// Triggered every five minutes by an Upstash QStash schedule, not Vercel Cron
+// Also publishes scheduled posts that are due, so they do not wait for the daily job,
+// and rebuilds the pages when the site's active domain changed.
+// Triggered every 15 minutes by an Upstash QStash schedule, not Vercel Cron
 // (the Hobby plan allows daily only; see docs/admin.md). Requires
 // Authorization: Bearer CRON_SECRET, checked in constant time. A pass that
 // finds the lock held answers 200 { skipped: true }, so QStash does not retry it.
@@ -18,7 +23,15 @@ async function run(request: Request): Promise<Response> {
   }
   try {
     // The monitors and the free provider and integration checks run side by side: neither waits for the other (#144).
-    return Response.json(await runMonitorsAndHealth(() => runMonitorsLocked({}), () => runHealthPass(healthDeps())));
+    const [result] = await Promise.all([
+      runMonitorsAndHealth(() => runMonitorsLocked({}), () => runHealthPass(healthDeps())),
+      // Until the chatbot's Knowledge was filled once, which is the first pass after its first deploy.
+      fillKnowledgeOnce(),
+      // Never throws. The daily /api/cron/blog-publish stays as the fallback.
+      blogPublishJob(),
+      refreshSiteUrl(),
+    ]);
+    return Response.json(result);
   } catch (err) {
     log.error("cron monitors: unexpected error", { error: String(err) });
     return Response.json({ error: "monitor run failed" }, { status: 500 });

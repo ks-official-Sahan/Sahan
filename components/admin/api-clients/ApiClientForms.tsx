@@ -5,9 +5,11 @@ import { useState } from "react";
 
 import Icon from "@/components/icons/Icon";
 import ActionForm, { ConfirmSubmitButton, SubmitButton } from "@/components/admin/ui/ActionForm";
+import { TrainingControl, TrainingFilterSelect } from "@/components/admin/chatbot/TrainingControl";
 import SecretOnce from "@/components/admin/ui/SecretOnce";
 import Sheet from "@/components/admin/ui/Sheet";
 import type { ActionState } from "@/lib/actions/state";
+import { matchesTraining, type TrainingFilter, type TrainingStatuses } from "@/lib/chatbot/knowledge/tags";
 import { shownRepoIds } from "./shown-repos";
 import { badgeClass, badgeWarningClass, buttonVariants, fieldClass, fieldCompactClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import {
@@ -31,7 +33,7 @@ function Hidden({ id }: { id: string }) {
 }
 
 // Row toggles stack one per row on phones; 24px meets WCAG 2.5.8 without relying on spacing.
-const rowCheckClass = "block size-6 cursor-pointer accent-primary";
+const checkClass = "block size-6 shrink-0 cursor-pointer accent-primary";
 
 export function CreateApiClientForm() {
   return (
@@ -46,7 +48,7 @@ export function CreateApiClientForm() {
         </p>
       </div>
       <label className="flex items-start gap-3 rounded-xl border border-border p-4 text-sm">
-        <input type="checkbox" name="showPackages" className="mt-0.5 size-4 accent-primary" />
+        <input type="checkbox" name="showPackages" className={checkClass} />
         <span>
           <span className="font-medium">Include npm packages</span>
           <span className="mt-0.5 block text-xs text-muted-foreground">
@@ -114,7 +116,7 @@ export function RotateSecretSheet({ id, name, overlapUntil = null }: { id: strin
                   key={mode.value}
                   className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-4 text-sm transition-colors duration-150 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
                 >
-                  <input type="radio" name="mode" value={mode.value} defaultChecked={index === 0} className="mt-0.5 size-4 accent-primary" />
+                  <input type="radio" name="mode" value={mode.value} defaultChecked={index === 0} className={checkClass} />
                   <span>
                     <span className="font-medium">{mode.label}</span>
                     <span className="mt-0.5 block text-xs text-muted-foreground">{mode.hint}</span>
@@ -167,6 +169,12 @@ export function RevokeApiClientForm({ id, name }: { id: string; name: string }) 
   );
 }
 
+/** The "Used for training" tags, on the site's own lists only. */
+interface TrainingTags {
+  statuses: TrainingStatuses;
+  canManage: boolean;
+}
+
 export interface RepoRow {
   id: number;
   name: string;
@@ -199,12 +207,14 @@ export function GitHubFeedForm({
   showPublicEvents,
   showPrivateEvents,
   client,
+  training,
 }: {
   rows: RepoRow[];
   showPublicEvents: boolean;
   showPrivateEvents: boolean;
   /** `custom`: the client has its own choices saved. Off, the rows show the site's. */
   client?: { id: string; custom: boolean };
+  training?: TrainingTags;
 }) {
   // One switch per repo. The stored settings are two lists (public repos that
   // are hidden, private repos that are shown); the hidden inputs below keep them.
@@ -215,6 +225,7 @@ export function GitHubFeedForm({
   const shown = shownRepoIds(rows, flipped);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<RepoFilter>("all");
+  const [trained, setTrained] = useState<TrainingFilter>();
 
   const toggle = (id: number) =>
     setFlipped((current) => {
@@ -225,6 +236,7 @@ export function GitHubFeedForm({
   const needle = query.trim().toLowerCase();
   const matches = (repo: RepoRow) =>
     (!needle || repo.name.toLowerCase().includes(needle)) &&
+    (!training || matchesTraining(training.statuses, String(repo.id), trained)) &&
     (filter === "all" ||
       (filter === "shown" && shown.has(repo.id)) ||
       (filter === "notShown" && !shown.has(repo.id)) ||
@@ -241,7 +253,7 @@ export function GitHubFeedForm({
         <>
           <Hidden id={client.id} />
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" name="custom" defaultChecked={client.custom} className="mt-0.5 size-4 accent-primary" />
+            <input type="checkbox" name="custom" defaultChecked={client.custom} className={checkClass} />
             <span>
               Give this client its own repository choices
               <span className="block text-xs text-muted-foreground">
@@ -254,11 +266,11 @@ export function GitHubFeedForm({
       <fieldset className="space-y-2 text-sm">
         <legend className="mb-1 font-medium">Activity</legend>
         <label className="flex items-center gap-2">
-          <input type="checkbox" name="showPublicEvents" defaultChecked={showPublicEvents} className="size-4 accent-primary" />
+          <input type="checkbox" name="showPublicEvents" defaultChecked={showPublicEvents} className={checkClass} />
           Show public events
         </label>
         <label className="flex items-center gap-2">
-          <input type="checkbox" name="showPrivateEvents" defaultChecked={showPrivateEvents} className="size-4 accent-primary" />
+          <input type="checkbox" name="showPrivateEvents" defaultChecked={showPrivateEvents} className={checkClass} />
           Show private events (as &ldquo;a private repository&rdquo;, never the repo name)
         </label>
       </fieldset>
@@ -285,6 +297,7 @@ export function GitHubFeedForm({
               </option>
             ))}
           </select>
+          {training ? <TrainingFilterSelect value={trained} onChange={setTrained} className="h-9" /> : null}
           <span className="text-xs tabular-nums text-muted-foreground" aria-live="polite">
             {visibleCount} of {rows.length} · {shown.size} in the feed
           </span>
@@ -323,6 +336,18 @@ export function GitHubFeedForm({
                     {repo.isArchived ? <span className={badgeClass}>Archived</span> : null}
                     {repo.language ? <span className="text-xs text-muted-foreground">{repo.language}</span> : null}
                   </span>
+                  {training ? (
+                    <TrainingControl
+                      kind="repository"
+                      refId={String(repo.id)}
+                      name={repo.name}
+                      status={training.statuses[String(repo.id)]}
+                      canManage={training.canManage}
+                      // The saved choice, not an unsaved flip: the server reads what is saved.
+                      canAdd={!repo.isPrivate && !repo.hidden}
+                      className="mt-2"
+                    />
+                  ) : null}
                 </th>
                 <td className={tdClass}>
                   <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-sm">
@@ -331,7 +356,7 @@ export function GitHubFeedForm({
                       checked={shown.has(repo.id)}
                       onChange={() => toggle(repo.id)}
                       aria-label={`Show ${repo.name} in the feed`}
-                      className={rowCheckClass}
+                      className={checkClass}
                     />
                     <span className={shown.has(repo.id) ? undefined : "text-muted-foreground"}>{shown.has(repo.id) ? "Shown" : "Not shown"}</span>
                   </label>
@@ -370,18 +395,20 @@ export interface PackageRow {
 }
 
 /** Package choices. Without `clientId` it edits the site's own (/about); with it, that one client's feed. */
-export function PackagesForm({ rows, show, clientId }: { rows: PackageRow[]; show: boolean; clientId?: string }) {
+export function PackagesForm({ rows, show, clientId, training }: { rows: PackageRow[]; show: boolean; clientId?: string; training?: TrainingTags }) {
+  const [trained, setTrained] = useState<TrainingFilter>();
   return (
     <ActionForm action={clientId ? updateApiClientPackagesAction : updateSitePackagesAction} className="space-y-4">
       {clientId ? <Hidden id={clientId} /> : null}
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="showPackages" defaultChecked={show} className="size-4 accent-primary" />
+        <input type="checkbox" name="showPackages" defaultChecked={show} className={checkClass} />
         {clientId ? "Show npm packages in this client\u2019s feed" : "Show the Packages section on the site"}
       </label>
       <p className="max-w-[70ch] text-xs text-muted-foreground">
         Every package is public on npm already; unticking one only leaves it out here. Featured packages come first, in the order you number them, then
         the rest by weekly downloads.
       </p>
+      {training ? <TrainingFilterSelect value={trained} onChange={setTrained} className="h-9" /> : null}
       <div className={tableFrameClass}>
         <table className={tableClass}>
           <caption className="sr-only">npm packages and how {clientId ? "this client\u2019s feed" : "the site"} shows them</caption>
@@ -394,17 +421,28 @@ export function PackagesForm({ rows, show, clientId }: { rows: PackageRow[]; sho
           </thead>
           <tbody className="divide-y divide-border">
             {rows.map((pkg) => (
-              <tr key={pkg.name} className="hover:bg-muted/30">
+              <tr key={pkg.name} hidden={training && !matchesTraining(training.statuses, pkg.name, trained)} className="hover:bg-muted/30">
                 <th scope="row" className={`${tdClass} font-normal`}>
                   <input type="hidden" name="knownPkg" value={pkg.name} />
                   <span className="break-all font-mono text-sm font-medium">{pkg.name}</span>
                   <span className="mt-1 block text-xs tabular-nums text-muted-foreground">
                     v{pkg.version} · {pkg.weeklyDownloads.toLocaleString("en-GB")} downloads a week
                   </span>
+                  {training ? (
+                    <TrainingControl
+                      kind="package"
+                      refId={pkg.name}
+                      name={pkg.name}
+                      status={training.statuses[pkg.name]}
+                      canManage={training.canManage}
+                      canAdd={pkg.shown}
+                      className="mt-2"
+                    />
+                  ) : null}
                 </th>
                 <td className={tdClass}>
                   <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-                    <input type="checkbox" name="shownPkg" value={pkg.name} defaultChecked={pkg.shown} className={rowCheckClass} />
+                    <input type="checkbox" name="shownPkg" value={pkg.name} defaultChecked={pkg.shown} className={checkClass} />
                     <span className="sr-only">Show {pkg.name}</span>
                     <span aria-hidden="true">Show</span>
                   </label>

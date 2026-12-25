@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import ActionForm, { ConfirmSubmitButton, SubmitButton } from "@/components/admin/ui/ActionForm";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import { badgeClass, badgeSuccessClass, badgeWarningClass, buttonVariants, fieldClass, linkClass, tableCheckClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { TrainingBulkActions, TrainingControl, TrainingFilterSelect } from "@/components/admin/chatbot/TrainingControl";
 import type { ActionState } from "@/lib/actions/state";
 import { bulkArchivePostsAction, bulkDeletePostsAction, bulkPostStatusAction } from "@/lib/actions/blog";
 import { formatDateTime } from "@/lib/admin/format";
@@ -52,7 +53,8 @@ function navigate(params: AdminPostListParams, mode: "push" | "replace") {
   else window.history.replaceState(null, "", url);
 }
 
-export default function BlogListClient({ canPublish, canDelete }: { canPublish: boolean; canDelete: boolean }) {
+export default function BlogListClient({ canPublish, canDelete, canTrain }: { canPublish: boolean; canDelete: boolean; canTrain: boolean }) {
+  const canSelect = canPublish || canDelete || canTrain;
   const searchParams = useSearchParams();
   const params = useMemo(() => parseAdminPostListParams(searchParams), [searchParams]);
 
@@ -121,6 +123,7 @@ export default function BlogListClient({ canPublish, canDelete }: { canPublish: 
             </option>
           ))}
         </select>
+        <TrainingFilterSelect value={params.training} onChange={(training) => navigate({ ...params, training, page: 1 }, "push")} />
         <select
           value={params.from}
           onChange={(event) => navigate({ ...params, from: event.target.value === "queue" ? "queue" : "all", page: 1 }, "push")}
@@ -144,6 +147,7 @@ export default function BlogListClient({ canPublish, canDelete }: { canPublish: 
       {selected.size > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/40 p-3">
           <span className="text-sm text-muted-foreground">{selected.size} selected</span>
+          {canTrain ? <TrainingBulkActions kind="post" idsJson={idsJson} onResult={afterBulkAction} /> : null}
           {canPublish ? (
             <ActionForm action={bulkPostStatusAction} onResult={afterBulkAction} className="flex flex-wrap items-center gap-2">
               <input type="hidden" name="ids" value={idsJson} />
@@ -190,7 +194,7 @@ export default function BlogListClient({ canPublish, canDelete }: { canPublish: 
         <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]", isFetching && "opacity-70 transition-opacity")}>
           <thead>
             <tr className="border-b border-border">
-              {canPublish || canDelete ? (
+              {canSelect ? (
                 <th scope="col" className={cn(thClass, "w-10")}>
                   <input
                     type="checkbox"
@@ -210,7 +214,7 @@ export default function BlogListClient({ canPublish, canDelete }: { canPublish: 
           <tbody>
             {posts.map((post) => (
               <tr key={post.id} className="border-b border-border/60">
-                {canPublish || canDelete ? (
+                {canSelect ? (
                   <td className={tdClass}>
                     <input
                       type="checkbox"
@@ -227,6 +231,16 @@ export default function BlogListClient({ canPublish, canDelete }: { canPublish: 
                   </Link>
                   <div className="text-xs text-muted-foreground">/updates/{post.slug}</div>
                   <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{post.topic} · {formatDateTime(post.updatedAt)}</span>
+                  <TrainingControl
+                    kind="post"
+                    refId={post.id}
+                    name={post.title}
+                    status={post.training}
+                    canManage={canTrain}
+                    canAdd={post.status === "PUBLISHED"}
+                    onDone={() => void invalidate()}
+                    className="mt-2"
+                  />
                 </td>
                 <td className={cn(tdClass, "hidden s640:table-cell")}>{post.topic}</td>
                 <td className={tdClass}>

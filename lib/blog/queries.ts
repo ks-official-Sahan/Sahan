@@ -18,9 +18,9 @@ import { ensureUniqueSlug, slugify } from "@sahan-sac/blog-kit/slug";
 
 // Public reads of blog posts (docs/plan/admin-cms-adr.md, Step 12, tag
 // `blog:list` / `blog:post:<slug>`). A post is public when it is PUBLISHED,
-// or SCHEDULED and its publishAt has passed, so a delayed promotion cron
-// (lib/cron/jobs.ts's blogPublishJob) never holds a post back; the cron still
-// normalizes the status and runs the durable cache invalidation.
+// or SCHEDULED and its publishAt has passed. A cached page shows it once
+// blogPublishJob (lib/cron/jobs.ts, every 15 minutes with the monitors job)
+// invalidates the lists, or at the next timed refresh if that job is down.
 //
 // Every read is bounded, so none grows with the number of posts or the size
 // of their bodies:
@@ -168,7 +168,6 @@ function toView(row: FullPostRow): BlogPostView {
 function cachedPost(slug: string) {
   return cached((): Promise<FullPostRow | null> => repos.posts.findPublished(slug, visibleAhead()), ["blog", "post", slug, "v2"], {
     tags: [TAGS.blogPost(slug)],
-    revalidate: 300,
     select: (row) => (row && isDue(row) ? row : null),
   });
 }
@@ -179,15 +178,13 @@ function cachedPost(slug: string) {
 // cache entry per guess.
 const cachedPublicSlugs = cached(() => repos.posts.listPublicSlugs(visibleAhead()), ["blog", "public-slugs", "v2"], {
   tags: [TAGS.blogList],
-  revalidate: 300,
   select: (rows) => rows.filter((row) => isDue(row)),
 });
 
 // Rows of any status. Drafts never touch the blog:list tag, so the first
-// draft in an empty table shows up here within the 300 s revalidate window.
+// draft in an empty table shows up here at the next timed refresh.
 const cachedPostRowCount = cached(() => repos.posts.count(), ["blog", "row-count", "v1"], {
   tags: [TAGS.blogList],
-  revalidate: 300,
 });
 
 /** True once the Post table has any row; false when it is empty, or unreadable at build time. */
@@ -278,7 +275,7 @@ async function getPostPage(
           return [...upcoming.reverse(), ...due];
         },
         ["blog", "page", indexableOnly ? "indexable" : "all", String(safeLimit), "v2"],
-        { tags: [TAGS.blogList], revalidate: 300, select: (rows) => rows.filter((row) => isDue(row)) }
+        { tags: [TAGS.blogList], select: (rows) => rows.filter((row) => isDue(row)) }
       );
   const rows = await loadOrNull(read, {
     onError: (error) => log.warn("blog page read failed during build, using defaults", { error: String(error) }),
@@ -328,7 +325,7 @@ const cachedSitemapCursors = cached(
     }
   },
   ["blog", "sitemap-cursors", "v1"],
-  { tags: [TAGS.blogList], revalidate: 300 }
+  { tags: [TAGS.blogList] }
 );
 
 /** Start cursors of the second and later sitemap files; empty when one file holds everything. */
@@ -359,7 +356,7 @@ const toIso = (value: Date | string | null): string | null => (value ? new Date(
 export async function getSitemapPostRefs(after?: PublicPostCursor): Promise<PostRef[]> {
   const cursor = dbCursor(after);
   const readRows = () => repos.posts.listIndexableRefs(SITEMAP_PAGE_SIZE, cursor);
-  const read = cursor ? readRows : cached(readRows, ["blog", "sitemap-first", "v2"], { tags: [TAGS.blogList], revalidate: 300 });
+  const read = cursor ? readRows : cached(readRows, ["blog", "sitemap-first", "v2"], { tags: [TAGS.blogList] });
   const rows = await loadOrNull(read, {
     onError: (error) => log.warn("sitemap post read failed during build, using defaults", { error: String(error) }),
   });
@@ -454,7 +451,6 @@ export async function getPostBySlug(slug: string, defaults?: BlogPostView[]): Pr
 // slugs. One small cached read, invalidated with blog:list like every list.
 const cachedSlugRedirects = cached(() => repos.posts.listSlugRedirects(), ["blog", "slug-redirects", "v1"], {
   tags: [TAGS.blogList],
-  revalidate: 300,
 });
 
 /**

@@ -44,7 +44,7 @@ const ServiceSection = ({ content, home, serviceGroups }: ServiceSectionProps) =
       </ChipMarquee>
 
       <div className="mt-10">
-        <ServiceBox content={content} serviceGroups={serviceGroups} />
+        <ServiceBox content={content} categories={categories} />
       </div>
     </HomeSection>
   );

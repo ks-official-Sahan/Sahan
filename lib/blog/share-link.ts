@@ -2,15 +2,13 @@ import { createHmac } from "node:crypto";
 
 import { constantTimeEqual } from "@sahan-sac/auth-kit/login-unlock";
 
+import type { ShareLinkDays } from "./share-link-days";
+
 // Signed share links for previewing a post before it is public: a token is
 // `<expiry ms>.<HMAC-SHA256 of the post id and expiry>`, valid only for that
 // post until it expires. Nothing is stored, so a link cannot be revoked one
 // by one; rotating AUTH_SECRET (or the derived key's label) voids them all.
 // Pure: the caller resolves the key (deriveShareKey(env.AUTH_SECRET)).
-
-/** Lifetimes the editor offers, in days. */
-export const SHARE_LINK_DAYS = [1, 7, 30] as const;
-export type ShareLinkDays = (typeof SHARE_LINK_DAYS)[number];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

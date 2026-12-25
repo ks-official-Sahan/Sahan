@@ -28,7 +28,8 @@ test.describe("developer", () => {
     await totalTokens.fill("");
     page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: "Save strict limits" }).click();
-    await expect(page.getByRole("status")).toContainText("Voyage needs an all-time token limit. It cannot be removed.");
+    // Scoped: the toast that the unlock leaves behind is a status too.
+    await expect(page.getByRole("region", { name: "Strict limits" }).getByRole("status")).toContainText("Voyage needs an all-time token limit. It cannot be removed.");
 
     // A total within the allowance, with tokens used elsewhere, is saved.
     await totalTokens.fill("150000000");
@@ -48,6 +49,8 @@ test.describe("super admin", () => {
     await page.goto("/admin/ai/providers/voyage");
     await expect(page.getByRole("heading", { name: "Voyage", level: 1 })).toBeVisible();
     await expect(page.getByText("Only a developer can change strict limits.")).toBeVisible();
+    // Without Voyage the card says so plainly (#171).
+    await expect(page.getByRole("region", { name: "Search by meaning" })).toContainText(/\d+ of \d+ Knowledge parts are ready\./);
     await expect(page.getByRole("button", { name: "Save strict limits" })).toHaveCount(0);
     await expect(page.getByRole("group", { name: ALL_TIME, exact: true }).getByLabel("Tokens", { exact: true })).toBeDisabled();
   });

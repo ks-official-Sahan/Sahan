@@ -4,11 +4,12 @@ import { authorizeAction } from "@/lib/actions/guard";
 import type { ActionState } from "@/lib/actions/state";
 import { done, fail } from "@/lib/actions/state";
 import { audit } from "@/lib/admin/audit";
-import { deriveShareKey, SHARE_LINK_DAYS, shareExpiry, signShareToken, type ShareLinkDays } from "@/lib/blog/share-link";
+import { deriveShareKey, shareExpiry, signShareToken } from "@/lib/blog/share-link";
+import { SHARE_LINK_DAYS, type ShareLinkDays } from "@/lib/blog/share-link-days";
 import { repos } from "@/lib/data";
 import { env } from "@/lib/env";
 import { log } from "@/lib/log";
-import { siteUrl } from "@/lib/site-url";
+import { absoluteUrl } from "@/lib/site-url";
 
 // Creates a signed preview link for a post (lib/blog/share-link.ts). Anyone
 // who can edit posts can share one, the same people who can already read the
@@ -41,7 +42,7 @@ export async function createPostShareLinkAction(_previous: ActionState, formData
       meta: { days, expiresAt: new Date(expiresAt).toISOString() },
     });
     return done(`Preview link created. It works until ${dateFormat.format(expiresAt)} UTC.`, {
-      link: `${await siteUrl()}/preview/post/${post.id}?t=${token}`,
+      link: await absoluteUrl(`/preview/post/${post.id}?t=${token}`),
     });
   } catch (error) {
     log.error("share link failed", { error: error instanceof Error ? error.message : String(error) });

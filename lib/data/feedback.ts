@@ -1,3 +1,5 @@
+import type { IdFilter } from "@/lib/chatbot/knowledge/tags";
+
 // Feedback (GLOSSARY.md): words a client writes about working with Sahan.
 // Pending until a developer or super admin Approves or Rejects it.
 
@@ -73,6 +75,7 @@ export interface FeedbackListQuery {
   search?: string;
   serviceGroupId?: string;
   featuredOnly?: boolean;
+  ids?: IdFilter;
   sort: FeedbackSort;
   take: number;
   skip: number;

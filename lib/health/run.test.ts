@@ -206,7 +206,7 @@ test("limitAlertsFrom keys each limit by its period, so a new day or month is a 
   assert.equal(first.length, 1);
   assert.equal(first[0].key, "limit:groq:m:monthly:tokens:2026-12-01");
   assert.equal(limitAlertsFrom(meters, new Date("2027-01-02T00:00:00Z"))[0].key, "limit:groq:m:monthly:tokens:2027-01-01");
-  assert.equal(CHECK_EVERY_MS, 30 * 60_000);
+  assert.equal(CHECK_EVERY_MS, 25 * 60_000);
 });
 
 test("scheduled checks that fail as a whole do not stop the purpose and limit alerts", async () => {

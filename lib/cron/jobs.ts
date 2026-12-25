@@ -1,10 +1,14 @@
 import "server-only";
 
-import { repos, type Repos } from "@/lib/data";
+import { repos, withTx, type Repos } from "@/lib/data";
+import { knowledgeRebuildJob } from "@/lib/chatbot/knowledge/job";
+import { syncKnowledge } from "@/lib/chatbot/knowledge/sync";
 import { invalidate } from "@/lib/cache/invalidate";
 import { forPostList } from "@/lib/cache/plan";
 import { audit } from "@/lib/admin/audit";
 import { REVISIONS_KEPT } from "@sahan-sac/blog-kit/revisions";
+import { readChatbotPrivacy } from "@/lib/chatbot/privacy";
+import { conversationCutoff } from "@/lib/chatbot/privacy-text";
 import { HISTORY_KEPT } from "@/lib/cms/versions";
 import { log } from "@/lib/log";
 import { deleteTrashedFile, trashedFile, type TrashedFile } from "@/lib/trash/media-file";
@@ -43,7 +47,7 @@ export type AuditPruneDb = Pick<Repos, "maintenance" | "audit">;
  * Flips Post.status from SCHEDULED to PUBLISHED and sets publishedAt.
  * Idempotent: a post already PUBLISHED never matches the where clause again.
  */
-export async function blogPublishJob(client: BlogPublishDb = repos): Promise<{ published: number; error?: string }> {
+export async function blogPublishJob(client: BlogPublishDb = repos, syncPosts: () => Promise<unknown> = () => withTx((tx) => syncKnowledge(tx, "post"))): Promise<{ published: number; error?: string }> {
   try {
     const now = new Date();
 
@@ -53,6 +57,14 @@ export async function blogPublishJob(client: BlogPublishDb = repos): Promise<{ p
     if (result.count === 0) {
       log.info("blog publish cron: no posts to publish");
       return { published: 0 };
+    }
+
+    // The public site shows a due post by its time alone, so a failure here only
+    // delays the chatbot: the daily Knowledge check adds the post then.
+    try {
+      await syncPosts();
+    } catch (err) {
+      log.warn("blog publish cron: knowledge sync failed", { error: err instanceof Error ? err.name : "unknown" });
     }
 
     // A cache-invalidation failure (for example: called outside a Next.js
@@ -161,7 +173,7 @@ export const MONITOR_CHECK_KEEP_DAYS = 30;
 export const MONITOR_INCIDENT_KEEP_DAYS = 90;
 export const MONITOR_PRUNE_BATCH = 1_000;
 /** Batches per run, so one run stays well inside the function's time limit. The rest goes next day. */
-// 40,000 rows a run: 80 Monitors checked every 5 minutes write 23,040 Checks a day.
+// 40,000 rows a run: 80 Monitors checked every 15 minutes write 7,680 Checks a day.
 const MONITOR_PRUNE_MAX_BATCHES = 40;
 
 export type MonitorPruneDb = Pick<Repos, "monitors">;
@@ -230,10 +242,47 @@ export async function feedbackPruneJob(
   }
 }
 
+export const CONVERSATION_PRUNE_BATCH = 200;
+const CONVERSATION_PRUNE_BUDGET_MS = 30_000;
+
+/**
+ * Deletes conversations 180 days after their last message, never one linked to a
+ * lead. Off until a developer has recorded the privacy wording and started
+ * deletion. Each batch reads that record again and audits itself in its own
+ * transaction, so clearing the record stops a run that is under way.
+ */
+export async function conversationPruneJob(tx: typeof withTx = withTx, now = Date.now()): Promise<{ deleted: number; error?: string }> {
+  const cutoff = conversationCutoff(now);
+  const started = Date.now();
+  let deleted = 0;
+  try {
+    for (;;) {
+      const count = await tx(
+        async (client) => {
+          const privacy = await readChatbotPrivacy(client);
+          if (!privacy.wordingLiveAt || !privacy.deletionStartedAt) return 0;
+          const removed = await client.chat.deleteExpired(cutoff, CONVERSATION_PRUNE_BATCH);
+          if (removed > 0) {
+            await audit({ action: "chatbot.sessions.expired", entityType: "ChatSession", meta: { deletedRows: removed, cutoff: cutoff.toISOString() } }, client);
+          }
+          return removed;
+        },
+        { timeout: 15_000 }
+      );
+      deleted += count;
+      if (count < CONVERSATION_PRUNE_BATCH || Date.now() - started > CONVERSATION_PRUNE_BUDGET_MS) break;
+    }
+    return { deleted };
+  } catch (error) {
+    log.error("conversation prune failed", { error: error instanceof Error ? error.name : "unknown", deleted });
+    return { deleted, error: "conversation prune failed" };
+  }
+}
+
 export async function housekeepingPruneJob(
   options: { retentionDays?: number } = {}
-): Promise<{ deleted: number; auditRows: number; revisions: number; sectionVersions: number; trash: number; webhooks: number; emails: number; apiUsage: number; error?: string }> {
-  const [auditResult, revisionResult, sectionResult, trashResult, webhookResult, emailResult, monitorResult, apiUsageResult, feedbackResult, aiResult, aiConfigResult] = await Promise.all([
+): Promise<{ deleted: number; auditRows: number; revisions: number; sectionVersions: number; trash: number; webhooks: number; emails: number; apiUsage: number; conversations: number; error?: string }> {
+  const [auditResult, revisionResult, sectionResult, trashResult, webhookResult, emailResult, monitorResult, apiUsageResult, feedbackResult, aiResult, aiConfigResult, conversationResult, knowledgeResult] = await Promise.all([
     auditPruneJob(options),
     revisionPruneJob(),
     sectionPruneJob(),
@@ -245,6 +294,8 @@ export async function housekeepingPruneJob(
     feedbackPruneJob(),
     aiActivityPruneJob(),
     aiConfigPruneJob(),
+    conversationPruneJob(),
+    knowledgeRebuildJob(),
   ]);
   const error =
     auditResult.error ??
@@ -257,7 +308,9 @@ export async function housekeepingPruneJob(
     apiUsageResult.error ??
     feedbackResult.error ??
     aiResult.error ??
-    aiConfigResult.error;
+    aiConfigResult.error ??
+    conversationResult.error ??
+    knowledgeResult.error;
   return {
     deleted:
       auditResult.deleted +
@@ -270,7 +323,8 @@ export async function housekeepingPruneJob(
       apiUsageResult.deleted +
       feedbackResult.deleted +
       aiResult.deleted +
-      aiConfigResult.deleted,
+      aiConfigResult.deleted +
+      conversationResult.deleted,
     auditRows: auditResult.deleted,
     revisions: revisionResult.deleted,
     sectionVersions: sectionResult.deleted,
@@ -278,6 +332,7 @@ export async function housekeepingPruneJob(
     webhooks: webhookResult.retried,
     emails: emailResult.deleted,
     apiUsage: apiUsageResult.deleted,
+    conversations: conversationResult.deleted,
     ...(error ? { error } : {}),
   };
 }

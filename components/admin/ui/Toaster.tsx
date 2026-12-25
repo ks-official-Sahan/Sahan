@@ -1,15 +1,17 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import {
   NO_TOASTS,
   dismissToast,
   getToasts,
   subscribeToasts,
+  toast,
   type ToastKind,
 } from "@/lib/admin/toast";
 import Icon, { type IconSpec } from "@/components/icons/Icon";
+import { PURGE_NOTICE, takePurgeNotice } from "@/lib/cache/purge-notice";
 import { cn } from "@/lib/utils";
 
 const kinds: Record<Exclude<ToastKind, "success">, { spec: IconSpec; icon: string }> = {
@@ -20,6 +22,11 @@ const kinds: Record<Exclude<ToastKind, "success">, { spec: IconSpec; icon: strin
 /** Renders the toast queue. Mounted once by the admin shell. */
 export default function Toaster() {
   const toasts = useSyncExternalStore(subscribeToasts, getToasts, () => NO_TOASTS);
+
+  // Every admin save ends in a toast, so that is when to look for a failed purge.
+  useEffect(() => {
+    if (takePurgeNotice()) toast.info(PURGE_NOTICE, 10_000);
+  }, [toasts]);
 
   return (
     <div

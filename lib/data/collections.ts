@@ -124,7 +124,7 @@ export interface ServiceGroupRepo extends SortedRepo<ServiceGroupRecord, NewServ
   findWithServices(id: string): Promise<(ServiceGroupRecord & { services: ServiceRecord[] }) | null>;
   /** Groups that have at least one published service, with only published services. */
   listPublished(): Promise<Array<ServiceGroupRecord & { services: ServiceRecord[] }>>;
-  listForAdmin(): Promise<Array<{ id: string; name: string; services: Array<{ published: boolean }> }>>;
+  listForAdmin(): Promise<Array<{ id: string; name: string; services: Array<{ id: string; published: boolean }> }>>;
   count(): Promise<number>;
 }
 
@@ -164,7 +164,7 @@ export interface SkillGroupRepo extends SortedRepo<SkillGroupRecord, NewSkillGro
   findWithSkills(id: string): Promise<(SkillGroupRecord & { skills: SkillRecord[] }) | null>;
   /** Groups that have at least one published skill, with only published skills. */
   listPublished(): Promise<Array<SkillGroupRecord & { skills: SkillRecord[] }>>;
-  listForAdmin(): Promise<Array<{ id: string; key: string; label: string; skills: Array<{ published: boolean }> }>>;
+  listForAdmin(): Promise<Array<{ id: string; key: string; label: string; skills: Array<{ id: string; published: boolean }> }>>;
   count(): Promise<number>;
 }
 
