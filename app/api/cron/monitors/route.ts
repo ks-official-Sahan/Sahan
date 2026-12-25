@@ -27,8 +27,8 @@ async function run(request: Request): Promise<Response> {
       runMonitorsAndHealth(() => runMonitorsLocked({}), () => runHealthPass(healthDeps())),
       // Until the chatbot's Knowledge was filled once, which is the first pass after its first deploy.
       fillKnowledgeOnce(),
-      // Never throws. A failed publish is tried again by the next run.
-      blogPublishJob(),
+      // Never throws. QStash does not retry this route, so a failed publish is tried once more here, then by the next run.
+      blogPublishJob().then((result) => (result.error ? blogPublishJob() : result)),
       refreshSiteUrl(),
     ]);
     return Response.json(result);

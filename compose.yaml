@@ -99,7 +99,8 @@ services:
     env_file:
       - path: .env.production
         required: false
-    # The same schedule as vercel.json. The secret goes into a 0600 file on
+    # audit-prune cleans up sessions too. session-cleanup stays here because a
+    # rollback restores the old image but keeps this file. The secret goes into a 0600 file on
     # the container's tmpfs, read by a small call script, so it never appears
     # in the crontab, in crond's environment or on the host disk.
     tmpfs:
@@ -117,6 +118,7 @@ services:
         echo 'exec wget -q -O /dev/null -T 300 --header "Authorization: Bearer $$(cat /tmp/cron-secret)" "http://app:3000/api/cron/$$1"' > /tmp/cron-call
         {
           echo "0 2 * * * sh /tmp/cron-call blog-publish"
+          echo "5 2 * * * sh /tmp/cron-call session-cleanup"
           echo "10 2 * * * sh /tmp/cron-call audit-prune"
         } > /var/spool/cron/crontabs/root
         exec crond -f -d 8 -c /var/spool/cron/crontabs
