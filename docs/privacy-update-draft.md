@@ -1,9 +1,9 @@
-# DRAFT for the owner: update to /privacy and /cookies
+# Update to /privacy and /cookies (published)
 
-**Not published. This is a proposal, not legal advice.** The live page
-(`app/(site)/privacy/page.tsx`) is unchanged. Edit this text, publish it on
-`/privacy`, then record it as live on Admin, Chatbot settings. Until then
-conversation deletion, weekly drafting and AI-written lead drafts stay off.
+**Approved by the owner and published on 2026-12-25** (portfolio 2.4.0), as
+written below. Not legal advice. Still to do, by a developer: record it as live
+on Admin, Chatbot settings. Until then conversation deletion, weekly drafting
+and AI-written lead drafts stay off.
 
 ## Check before publishing
 
@@ -56,6 +56,11 @@ conversation deletion, weekly drafting and AI-written lead drafts stay off.
 > company that runs the chosen model. Depending on the plan, some of these
 > companies may use what they receive to improve their own services, so please do
 > not put sensitive details in the chat.
+
+> Upstash (Redis): when the database is resting, a chat message or a form entry
+> is held there, encrypted, until it is saved to the database, normally within
+> two hours and at most about a day. (Owner: check this against the current Upstash item on /privacy;
+> before 2.4.0 Upstash held no message text.)
 
 > Voyage AI: finding the parts of this site that match your question. It receives
 > public site content, and your question after text that looks like a secret or a

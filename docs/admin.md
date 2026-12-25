@@ -900,6 +900,112 @@ A run that finds another run in progress answers `200 {"skipped": true}`, so
 QStash does not retry it. Old data is pruned by the daily housekeeping cron:
 Checks older than 30 days and closed Incidents older than 90 days.
 
+### When the scheduler fails
+
+QStash can be down, over its free limit or suspended. Three other callers then
+run the jobs that are late, all through `/api/cron/catch-up`:
+
+| Caller | How often | Needs |
+| --- | --- | --- |
+| GitHub Actions, `.github/workflows/watchdog.yml` | every hour, at 17 minutes past | the repository secret `CRON_SECRET`, the same value as on Vercel |
+| Vercel Cron, `vercel.json` | once a day, 05:00 UTC | nothing: Vercel sends `CRON_SECRET` itself |
+| Docker, the `cron` service in `compose.yaml` | every hour | nothing more |
+
+- **What counts as late.** Every job records its last good run. The limit for
+  each job is `OVERDUE_MS` in `lib/cron/schedule.ts`. A job that is on time is
+  not run again, and that check reads Redis only, so it does not wake the
+  database.
+- **One call runs for 60 seconds at most**, the limit of this Vercel plan. The
+  job that waited longest goes first. While late jobs are left the answer says
+  `"more": true`, and GitHub Actions and Docker call again, up to eight times.
+  The daily Vercel call does not repeat.
+- **A job that fails** is tried again when it failed within a few seconds, then
+  left until it is late again.
+  Developers get an email that names the jobs that stopped or failed.
+- **A topic step that QStash refuses** is started directly by the site.
+- **Without the GitHub secret** the watchdog does nothing and says so in its
+  run. Only the daily Vercel call is left then. Set the repository variable
+  `SITE_ORIGIN` when the site moves to another address.
+- GitHub turns a schedule off after 60 days without a commit. The Actions page
+  shows a button to turn it on again.
+
+### Neon free limits
+
+Neon Free gives each project 100 compute hours and 5 GB of data transfer a
+month. When either runs out, Neon stops the database until the next period.
+The watchdog reads the usage every hour and the site slows itself down first:
+
+| Level | When | What changes |
+| --- | --- | --- |
+| normal | under 70%, and on pace to last the period | nothing |
+| save | from 70%, or earlier when a third is used and the pace would run out | monitors every 2 hours |
+| rest | from 80% | the site works without the database (below) |
+| hold | from 95%, fixed | as at rest, and the database is used only a few times a day |
+
+You set the two percentages, and switch each limit on or off, in
+**Settings, Database limits**. "Rest" can be 94% at most: the hold at 95%
+cannot be changed, because the last 5% is what keeps Neon from stopping the
+database.
+
+At **rest** nothing is switched off. Each part works another way:
+
+- **Public pages, media links and paged blog reads** show their last
+  good copy from Redis. A page with no copy is read from the database once and
+  then kept.
+- **Contact, chat contact, privacy and feedback forms** are accepted as usual.
+  You get the same emails. The entry is held and appears in the admin when the
+  database is next awake (within about two hours; within a day on hold). The link in the email opens
+  the lead only after that.
+- **The chatbot** answers as usual. The conversation, the daily count and the
+  Knowledge are read from sealed copies. It uses the text search; search with
+  Voyage waits, because its vectors and its strict limit are in the database.
+  A provider with a strict limit is tried last.
+- **Ratings, email delivery events, API client use counts and AI activity** are
+  held and saved later with their true time.
+- **Scheduled jobs** all keep their times. Monitors check every 30 minutes from
+  a sealed snapshot and use the database about every two hours, at once when a
+  Monitor changes state, and when a post is due.
+- **Sign-in and the admin keep working** on the database. Leave a page open for
+  as short a time as you can: an open admin tab keeps the database awake.
+
+**Held writes** wait in Redis, sealed with `INTERNAL_SIGNING_SECRET`, in the
+order they were made. Each is saved exactly once, by the next job that wakes
+the database. One that the database refuses is set aside, developers get an
+email, and **Settings, Database limits** shows a button to try it again.
+**Before you change `INTERNAL_SIGNING_SECRET`, wait until that screen shows no
+waiting writes:** writes sealed with the old secret cannot be opened.
+
+Each part has its own switch under "What keeps working without the database".
+A part that is switched off uses the database directly at rest.
+
+At **hold** (95%) nothing is switched off either. The daily jobs still run
+(about six times a day, which the last 5% covers for more than a month), and
+each one saves the held writes, so an entry reaches the admin within a day. A
+scheduled post is published when it is due. Monitors still check every 30
+minutes and email a change at once; they record it in the database once a day.
+A page or setting that has no copy yet is still read from the database once.
+The hold ends with the period, or when you switch that limit off.
+
+When Redis is missing or not answering, every part uses the database directly.
+Nothing is refused.
+
+Developers get one email for each level in each period. "Save" goes back to
+normal after two days without a new report. "Rest" and "hold" stay until the
+period ends.
+
+- **Turn it on.** Add the GitHub Actions secret `NEON_API_KEY` and the variable
+  `NEON_PROJECT_ID`, beside `CRON_SECRET`. Never put the Neon key on Vercel.
+- **Also set** the autoscaling maximum to 0.25 CU in the Neon console. A larger
+  compute uses the hours faster.
+- **On a paid plan** set `NEON_BUDGET=off` on Vercel and redeploy. The site then
+  ignores the level.
+- **Without `CRON_SECRET` in GitHub** no usage is reported, so the site never
+  slows down or stops by itself.
+- **This is a guard, not a promise.** Admin work and builds still use compute.
+  Neon reports usage up to an hour late. If the database does stop, the site
+  goes on as at rest; only sign-in and the admin need the database.
+- Read replicas are not used: on the free plan they take from the same 100 hours.
+
 Seed the first Products once with `pnpm db:seed-monitoring`. It writes only
 while no Product exists.
 
@@ -1205,6 +1311,39 @@ stays first, with the id `cloudinary`.
   whether it answers, and names any slot with a missing or invalid variable.
 
 Design and the reasons behind it: `docs/plan/media-multi-provider.md`.
+
+## Site photos on Cloudinary
+
+The site's own photos and its music are only on Cloudinary, under `site/`. They
+are not in the repo. The code still names a photo by a short path, such as
+`/works/meto.webp`, and `lib/image-loader.mjs` turns it into the address.
+
+To add a photo:
+
+1. Put the file in `public/works`, `public/me` or `public/mascots`, and music in
+   `public/aud`.
+2. Run `pnpm assets:upload`. It needs `CLOUDINARY_*` or `CLOUDINARY_URL` in
+   `.env.local`. It uploads each file, compares it with the original, makes every
+   size, adds a preview line to `lib/works/previews.json` and removes the local
+   file. When any step fails, all local files stay.
+3. Use the short path in the content, and commit `lib/works/previews.json`.
+
+Good to know:
+
+- **To change a photo, give it a new name.** Browsers keep a photo under its
+  address for a month, so the script refuses a name that is already used.
+- **Never delete the `site/` folder on Cloudinary**, and keep the account. There
+  is no second copy on the site. When Cloudinary does not answer, visitors see
+  the blurred preview. The originals are in git history, before portfolio 2.4.0.
+- Old addresses (`/works/<name>.webp`, `/me/sahan-card.jpg`, `/aud/cts.mp3`)
+  redirect to Cloudinary (`next.config.ts`).
+- To move to another account, change `SITE_CLOUD` in `lib/image-loader.mjs` and
+  upload the originals there.
+- Icons, share images and fonts stay in `public/`. A unit test fails when a photo
+  or a track is left there.
+
+`components/site/Photo.tsx` shows every photo: a grey box, then a blurred
+preview, then the photo.
 
 ## Verify everything is configured
 

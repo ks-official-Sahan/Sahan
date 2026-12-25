@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { cloudinaryImageUrl, cloudinarySrcSet } from "@sahan-sac/media-kit/delivery";
 
 import { HomeContainer } from "@/components/home/HomeSection";
+import Photo from "@/components/site/Photo";
 import { Site, SiteMetadata } from "@/config/site";
 import type { BlogPostSummary, BlogPostView } from "@/lib/blog/queries";
 import { extractToc, renderPostContent } from "@/lib/blog/render";
@@ -92,8 +93,7 @@ export default function PostArticle({ post, related, banner }: { post: BlogPostV
 
           <div className="mt-6 flex items-center gap-3 text-sm text-secondaryT">
             {author === SiteMetadata.author || author === Site.author ? (
-              // eslint-disable-next-line @next/next/no-img-element -- 3 KB local mark, no optimizer round trip
-              <img src="/me/sahan-mark.webp" alt="" width={40} height={40} className="portrait-ground size-10 rounded-full object-cover" />
+              <Photo src="/me/sahan-mark.webp" alt="" width={40} height={40} sizes="40px" className="portrait-ground size-10 rounded-full object-cover" />
             ) : null}
             <p>
               <span className="block font-semibold text-foreground">{author}</span>
@@ -113,7 +113,21 @@ export default function PostArticle({ post, related, banner }: { post: BlogPostV
             </p>
           </div>
 
-          {post.coverUrl ? (
+          {post.coverUrl && post.coverWidth && post.coverHeight ? (
+            <Photo
+              src={post.coverUrl}
+              // The column is 720px wide. 640 makes a 2x screen take the 1280 copy, not the 1920 one.
+              sizes="(min-width: 800px) 640px, 100vw"
+              alt={post.coverAlt || ""}
+              width={post.coverWidth}
+              height={post.coverHeight}
+              // The cover is this page's largest paint: fetch it first, never lazily.
+              preload
+              fetchPriority="high"
+              className="mt-8 h-auto w-full rounded-[20px] border border-bBORDERFADE object-cover"
+            />
+          ) : post.coverUrl ? (
+            // Size unknown, which next/image needs.
             // eslint-disable-next-line @next/next/no-img-element -- remote Cloudinary or LOCAL asset, not build-time optimized here
             <img
               src={cloudinaryImageUrl(post.coverUrl, { width: 1440 })}

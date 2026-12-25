@@ -42,6 +42,14 @@ export const TAGS = {
   npmPackages: "npm:packages",
   /** Approved Feedback on the home page and /feedback (lib/feedback/public). */
   feedback: "feedback:public",
+  /** Copies that are only right within one stretch of saving the database (lib/neon). Purged when it ends. */
+  neonRest: "neon:rest",
+  /** The Monitors and the next scheduled post, as the saving checks know them (lib/monitoring/quiet). */
+  monitors: "monitors",
+  /** API client rows behind the machine feeds (lib/api-clients). */
+  apiClients: "api:clients",
+  /** Media rows behind /media links (app/media). */
+  mediaLinks: "media:links",
 } as const;
 
 /** Every tag that does not depend on a post slug. "Clear cache" expires these. */
@@ -60,5 +68,9 @@ export function staticTags(): string[] {
     TAGS.githubFeed,
     TAGS.npmPackages,
     TAGS.feedback,
+    TAGS.neonRest,
+    TAGS.monitors,
+    TAGS.apiClients,
+    TAGS.mediaLinks,
   ];
 }

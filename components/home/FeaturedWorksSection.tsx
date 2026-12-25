@@ -4,6 +4,7 @@ import SectionHeading from "@/components/home/SectionHeading";
 import SnapRow from "@/components/home/SnapRow";
 import ProjectCard from "@/components/works/ProjectCard";
 import type { PageContent } from "@/lib/cms/registry";
+import { withPreviews } from "@/lib/works/previews";
 import type { Project } from "@/types/project";
 import Link from "next/link";
 import React from "react";
@@ -39,7 +40,7 @@ const FeaturedWorksSection = ({ content: home, projects }: FeaturedWorksSectionP
           gridClassName="s768:grid-cols-2 s768:gap-5 lg:grid-cols-[1.35fr_1fr]"
         >
           {featuredProjects.map((project) => (
-            <ProjectCard key={project.slug} project={project} />
+            <ProjectCard key={project.slug} project={withPreviews(project)} />
           ))}
         </SnapRow>
       </div>

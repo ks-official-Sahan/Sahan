@@ -5,6 +5,8 @@ import { cacheLife, cacheTag } from "next/cache";
 
 import { isDbUnavailable } from "@/lib/data";
 import { dbConfigured, isBuildPhase } from "@/lib/db/state";
+import { log } from "@/lib/log";
+import { databaseResting } from "@/lib/neon/rest";
 import { noteCache } from "@/lib/observability/timing";
 
 import type { Kv } from "./memory";
@@ -41,12 +43,19 @@ const fillAttempts = () => (isBuildPhase() ? 4 : 2);
 /** Upper bound on how long the Redis read-through layer may serve a value. */
 const REDIS_CACHE_CAP_SECONDS = 300;
 
+/**
+ * How long a value stays in Redis after that, as the answer of last resort
+ * while the database is unavailable. Longer than a Neon billing period, so a
+ * suspended project does not take the public site down with it.
+ */
+const LAST_GOOD_SECONDS = 40 * 86_400;
+
 export function cacheKey(...parts: string[]): string[] {
   return ["sahan", ...parts];
 }
 
 function redisDataKey(keyParts: string[]): string {
-  return cacheKey(...keyParts).join(":");
+  return `kept:${cacheKey(...keyParts).join(":")}`;
 }
 
 function redisTagVersionKey(tag: string): string {
@@ -64,10 +73,12 @@ function redisTagVersionKey(tag: string): string {
 interface Envelope<T> {
   v: T;
   g: string[];
+  /** When it was read. Fresh for the caller's TTL, the last good copy after that. */
+  t: number;
 }
 
 const isEnvelope = <T,>(value: unknown): value is Envelope<T> =>
-  typeof value === "object" && value !== null && Array.isArray((value as Envelope<T>).g);
+  typeof value === "object" && value !== null && Array.isArray((value as Envelope<T>).g) && typeof (value as Envelope<T>).t === "number";
 
 const sameGenerations = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((value, index) => value === b[index]);
 
@@ -79,9 +90,21 @@ const sameGenerations = (a: readonly string[], b: readonly string[]) => a.length
  * a promise shared across renders would hang every waiter once the render
  * that started it ends (Next stops a finished prerender's pending IO).
  * A Redis failure is never an error: the value is loaded directly.
+ * When the database is unavailable, an older copy answers instead of an error,
+ * unless a purge has replaced its generation since: unpublished or edited
+ * content never comes back.
+ * While the database rests (`resting`), any copy that no purge replaced
+ * answers, and a value with no copy is read once and kept.
  * Exported for tests; use cached() everywhere else.
  */
-export async function readThrough<T>(store: Kv, keyParts: string[], tags: string[], ttlSeconds: number, load: () => Promise<T>): Promise<T> {
+export async function readThrough<T>(
+  store: Kv,
+  keyParts: string[],
+  tags: string[],
+  ttlSeconds: number,
+  load: () => Promise<T>,
+  resting: () => Promise<boolean> = async () => false
+): Promise<T> {
   const dataKey = redisDataKey(keyParts);
   let hit: unknown;
   let generations: string[];
@@ -95,35 +118,49 @@ export async function readThrough<T>(store: Kv, keyParts: string[], tags: string
     noteCache("load");
     return load();
   }
-  if (isEnvelope<T>(hit) && sameGenerations(hit.g, generations)) {
+  const kept = isEnvelope<T>(hit) && sameGenerations(hit.g, generations) ? hit : null;
+  if (kept && Date.now() - kept.t < ttlSeconds * 1000) {
     noteCache("redisHit");
-    return hit.v;
+    return kept.v;
+  }
+  const rests = await resting();
+  if (kept && rests) {
+    noteCache("redisHit");
+    return kept.v;
   }
   noteCache("redisMiss");
 
   noteCache("load");
-  const value = await load();
-  const envelope: Envelope<T> = { v: value, g: generations };
-  await store.set(dataKey, envelope, { ttlSeconds }).catch(() => false);
+  let value: T;
+  try {
+    value = await load();
+  } catch (error) {
+    if (!kept || !isDbUnavailable(error)) throw error;
+    log.warn("database unavailable, serving the last good copy", { key: dataKey, ageSeconds: Math.round((Date.now() - kept.t) / 1000) });
+    return kept.v;
+  }
+  const envelope: Envelope<T> = { v: value, g: generations, t: Date.now() };
+  // "Not found" answers stay short-lived: made-up addresses must not fill Redis.
+  await store.set(dataKey, envelope, { ttlSeconds: value == null ? (rests ? 86_400 : ttlSeconds) : LAST_GOOD_SECONDS }).catch(() => false);
   return value;
 }
 
 /**
- * Starts a new Redis cache generation for `tag`. Old values expire naturally
- * under the short data TTL; no shared read/modify/write index can grow without
+ * Starts a new Redis cache generation for `tag`. Old values expire by
+ * themselves; no shared read/modify/write index can grow without
  * bound or lose concurrent cache-key registrations.
  *
  * The generation is a fresh random value, not a counter. A counter key that
  * expires restarts at 1 and can match a value written under the earlier "1"
  * before a purge, serving stale data. A random generation never repeats, and
  * an expired one reads as "0", whose values are older than this key's TTL
- * (twice the data TTL) and so already gone.
+ * (longer than LAST_GOOD_SECONDS) and so already gone.
  *
  * Rejects when Redis did not take the write: other instances would go on
  * serving the old value, and a page rebuilt from it keeps it for a day.
  */
 export async function purgeRedisTag(tag: string): Promise<void> {
-  await setShared(redisTagVersionKey(tag), randomUUID(), { ttlSeconds: REDIS_CACHE_CAP_SECONDS * 2 });
+  await setShared(redisTagVersionKey(tag), randomUUID(), { ttlSeconds: LAST_GOOD_SECONDS + 86_400 });
 }
 
 interface Entry {
@@ -131,6 +168,7 @@ interface Entry {
   tags: string[];
   revalidate: number | false;
   select?: (value: unknown) => unknown;
+  live?: boolean;
 }
 
 /**
@@ -179,7 +217,7 @@ async function cachedRun(id: string, args: unknown[]): Promise<unknown> {
     value = await load();
   } else {
     const keyParts = args.length === 0 ? id.split(":") : [...id.split(":"), JSON.stringify(args)];
-    value = await readThrough(kv, keyParts, entry.tags, Math.min(entry.revalidate, REDIS_CACHE_CAP_SECONDS), load);
+    value = await readThrough(kv, keyParts, entry.tags, Math.min(entry.revalidate, REDIS_CACHE_CAP_SECONDS), load, entry.live ? undefined : () => databaseResting("pages"));
   }
   return entry.select ? entry.select(value) : value;
 }
@@ -191,12 +229,13 @@ async function cachedRun(id: string, args: unknown[]): Promise<unknown> {
  * reads the clock (a clock read outside a cache scope makes a page dynamic,
  * and the Redis copy may be older than the fill). Never put a
  * code-default fallback inside `fn`: throw instead and use loadOrNull()
- * outside, so a fallback is never cached.
+ * outside, so a fallback is never cached. `live` keeps refreshing while the
+ * database rests: for a source that is not the database, and for the admin.
  */
 export function cached<Args extends unknown[], Result>(
   fn: (...args: Args) => Promise<Result>,
   keyParts: string[],
-  options: { tags: string[]; revalidate?: number | false; select?: (value: Result) => Result }
+  options: { tags: string[]; revalidate?: number | false; select?: (value: Result) => Result; live?: boolean }
 ): (...args: Args) => Promise<Result> {
   const id = keyParts.join(":");
   registry.set(id, {
@@ -204,6 +243,7 @@ export function cached<Args extends unknown[], Result>(
     tags: options.tags,
     revalidate: options.revalidate ?? DEFAULT_REVALIDATE_SECONDS,
     select: options.select as Entry["select"],
+    live: options.live,
   });
   // Without a database every loader throws, and an error thrown inside a
   // "use cache" fill fails the prerender even when the caller catches it. So

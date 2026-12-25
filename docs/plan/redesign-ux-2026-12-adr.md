@@ -96,6 +96,8 @@ Measured on the production build before changing anything.
   the feature bundle rode in every page's first load. `LazyMotion` now takes
   an async loader (`components/icons/motion-features.ts`, supported since
   motion 14.1), so it arrives with the first animated icon.
+  Replaced on 2026-12-25: icons are drawn as plain markup, and motion loads
+  on the first hover or focus (`components/icons/Icon.tsx`).
 - **HeroMascot:** pointer and scroll reads coalesce to one
   `getBoundingClientRect` per animation frame (was one per event; 120Hz+
   pointers fire faster than frames).

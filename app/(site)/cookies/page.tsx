@@ -34,7 +34,13 @@ export default function CookiesPage() {
           <strong>sahan_consent</strong>: remembers your cookie choice. 12 months after an accept, 12 hours after a decline.
         </li>
         <li>
-          <strong>sahan_chat_vid</strong>: a random, signed visitor id, set only when you use the chat assistant and your network address cannot be read, so the chat can be rate-limited fairly. 180 days.
+          <strong>sahan_chat_vid</strong>: a random, signed visitor id, set when you use the chat assistant. It makes sure only you
+          can rate the replies in your conversation, and limits use fairly when your network address cannot be read. 180 days.
+        </li>
+        <li>
+          <strong>sahan_chat_conv</strong>: signed copies of the random ids of up to five of your newest conversations, set when you
+          use the chat assistant. It makes sure only your browser can continue them, and links a contact form you send from the chat
+          to its conversation. It ends with your browser session.
         </li>
         <li>
           <strong>Browser storage</strong>: your light or dark theme, sound on or off, and recent command palette picks. Stored only in

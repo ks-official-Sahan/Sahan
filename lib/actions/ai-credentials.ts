@@ -91,8 +91,9 @@ export async function reencryptAiCredentialsAction() {
   try {
     const result = await reencryptCredentials({ actor: actorOf(auth.user, true) }, reencryptDeps());
     if (!result.ok) return result;
-    // Same values either way, so no availability change to invalidate: only the admin pages show the new state.
+    // Same values either way, but the chatbot's kept copy holds rows sealed with the old key, so it is dropped.
     if (result.resealed.length > 0) {
+      await invalidate(forAiAvailability());
       revalidatePath("/admin/ai");
       revalidatePath("/admin/ai/providers");
     }

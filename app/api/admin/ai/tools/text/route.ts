@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { recordAiRun } from "@/lib/ai/activity/record";
+import { keepRunning } from "@/lib/ai/keep-running";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { blogAvailable } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
@@ -21,7 +22,7 @@ import { WRITING_TONES } from "@sahan-sac/blog-kit/outline";
 // html, before?, after?, postId? }, untrusted text from the open editor. Returns a
 // replacement for the selection; it reads and changes no post.
 
-// Vercel Hobby allows at most 60 s; the AI chain stops at 50 s.
+// This route may run 60 s; the AI chain stops at 50 s.
 export const maxDuration = 60;
 
 const bodySchema = z.object({
@@ -64,10 +65,8 @@ export async function POST(request: NextRequest) {
   const ai = await aiForPost(postId, realBlogDeps(runtime.providers, await blogSiteWithGuidance(), recordAiRun, runtime.reserve));
   if (!ai) return NextResponse.json({ ok: false, error: NO_PRIVATE_PROVIDER }, { status: 409, headers: NO_STORE });
 
-  const result = await improveText(
-    { ...input, html },
-    { clean: (reply) => keepSelectionMarkup(html, reply), signal: request.signal },
-    ai
+  const result = await keepRunning(
+    improveText({ ...input, html }, { clean: (reply) => keepSelectionMarkup(html, reply), signal: request.signal }, ai)
   );
   return NextResponse.json(result, { status: result.ok ? 200 : 502, headers: NO_STORE });
 }

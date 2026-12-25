@@ -1,4 +1,5 @@
 import { Identity, Site, SiteMetadata } from "@/config/site";
+import { assetUrl } from "@/lib/image-loader.mjs";
 import { jsonLdHtml } from "@/lib/seo/json-ld";
 
 const JsonLd = ({ origin }: { origin?: string }) => {
@@ -13,7 +14,7 @@ const JsonLd = ({ origin }: { origin?: string }) => {
     familyName: Identity.familyName,
     alternateName: [...Identity.aliases],
     url: origin,
-    image: { "@type": "ImageObject", url: `${origin}/me/sahan-card.jpg`, caption: SiteMetadata.legalName },
+    image: { "@type": "ImageObject", url: assetUrl("/me/sahan-card.jpg"), caption: SiteMetadata.legalName },
     jobTitle: Site.myRole,
     description: SiteMetadata.description,
     // Tells this Sahan Sachintha apart from the others who share the name.

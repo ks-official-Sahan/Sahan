@@ -29,10 +29,16 @@ test("an address outside the media library is never fetched", async () => {
 });
 
 test("the saved address is fetched, whatever the request says", async () => {
-  const { deps, fetched } = setup(asset("/works/a.png"), png);
+  const { deps, fetched } = setup(asset("/icons/a.png"), png);
   const result = await loadLibraryImage({ mediaId: "m1", src: "https://evil.test/x.png" }, deps);
   assert.deepEqual(result, { ok: true, image: { mimeType: "image/png", base64: "AQID" } });
-  assert.deepEqual(fetched, ["https://site.test/works/a.png"]);
+  assert.deepEqual(fetched, ["https://site.test/icons/a.png"]);
+});
+
+test("a site photo is read from Cloudinary, since its old address only redirects there", async () => {
+  const { deps, fetched } = setup(asset("/works/a.webp"), png);
+  assert.equal((await loadLibraryImage({ mediaId: "m1", src: "/works/a.webp" }, deps)).ok, true);
+  assert.match(fetched[0], /^https:\/\/res\.cloudinary\.com\/[\w-]+\/image\/upload\/f_jpg,q_auto,w_1024,c_limit\/v1\/site\/works\/a$/);
 });
 
 test("a video, a wrong type, an oversized file and a failed request are refused", async () => {

@@ -1,3 +1,4 @@
+import { pinnedFetch } from "@/lib/monitoring/pinned-fetch";
 import { assertHttpUrl, resolvePublicAddresses, UnsafeTargetError } from "@/lib/monitoring/ssrf";
 
 // Saved addresses (spec 5.1): https only, and a host that resolves only to public
@@ -23,15 +24,20 @@ export function createAddressCheck(lookup?: Lookup, now: () => number = Date.now
 }
 
 /**
- * A fetch for provider calls: when the request goes to a saved address, redirects
- * are not followed (a 3xx is an error). Every other request is unchanged.
+ * A fetch for provider calls. A request to a saved address resolves the host
+ * now, connects only to the public addresses found, and refuses a redirect (a
+ * 3xx is an error). Every other request is unchanged. `base` is for tests.
  */
-export function guardedFetch(savedOrigins: ReadonlySet<string>, base: typeof fetch = fetch): typeof fetch {
+export function guardedFetch(savedOrigins: ReadonlySet<string>, base?: typeof fetch, lookup?: Lookup): typeof fetch {
   return (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
-    if (!savedOrigins.has(url.origin)) return base(input, init);
-    const response = await base(input, { ...init, redirect: "manual" });
-    if (response.status >= 300 && response.status < 400) throw new Error("redirect refused for a saved address");
+    if (!savedOrigins.has(url.origin)) return (base ?? fetch)(input, init);
+    const addresses = await resolvePublicAddresses(url.hostname, lookup);
+    const response = base ? await base(input, { ...init, redirect: "manual" }) : await pinnedFetch(addresses, input, init);
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel().catch(() => undefined);
+      throw new Error("redirect refused for a saved address");
+    }
     return response;
   }) as typeof fetch;
 }

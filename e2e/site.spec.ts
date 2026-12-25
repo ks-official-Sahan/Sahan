@@ -380,3 +380,44 @@ test.describe("works tabs", () => {
     expect(html).toMatch(/id="works-tab-all"[^>]*aria-selected="true"|aria-selected="true"[^>]*id="works-tab-all"/);
   });
 });
+
+test.describe("photos on Cloudinary", () => {
+  test("every photo of a project page arrives, and none comes from this site", async ({ page }) => {
+    await page.goto("/works/questside");
+    const photos = page.locator("main img");
+    await expect(photos.first()).toBeVisible();
+    for (const photo of await photos.all()) {
+      await photo.scrollIntoViewIfNeeded();
+      await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+      expect(await photo.evaluate((img: HTMLImageElement) => img.currentSrc)).toContain("https://res.cloudinary.com/");
+    }
+  });
+
+  test("the old addresses still lead to the files, and project pages are not caught", async ({ request }) => {
+    for (const [path, target] of [
+      ["/works/questside.webp", /\/image\/upload\/f_auto,q_auto,w_1920,c_limit\/v1\/site\/works\/questside$/],
+      ["/me/sahan-card.jpg", /\/v1\/site\/me\/sahan-card$/],
+      ["/aud/cts.mp3", /\/video\/upload\/v1\/site\/aud\/cts\.mp3$/],
+    ] as const) {
+      const response = await request.get(path, { maxRedirects: 0 });
+      expect(response.status()).toBe(307);
+      expect(response.headers().location).toMatch(target);
+    }
+    for (const path of ["/works/questside", "/me/icon.svg"]) expect((await request.get(path, { maxRedirects: 0 })).status()).toBe(200);
+  });
+
+  test("the page policy lets the music play", async ({ page }) => {
+    await page.goto("/");
+    const result = await page.evaluate(
+      () =>
+        new Promise<string>((resolve) => {
+          document.addEventListener("securitypolicyviolation", (event) => resolve(`blocked: ${event.blockedURI}`));
+          const audio = new Audio("/aud/cts.mp3");
+          audio.preload = "metadata";
+          audio.onloadedmetadata = () => resolve("loaded");
+          audio.onerror = () => resolve(`error: ${audio.error?.message}`);
+        }),
+    );
+    expect(result).toBe("loaded");
+  });
+});

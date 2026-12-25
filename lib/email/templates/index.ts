@@ -333,3 +333,12 @@ export function limitAlert(input: { provider: string; model: string | null; peri
     paragraphs: [`Limit: ${scope}`, `Period: ${input.period}, ${oneLine(input.metric, 20)}`, `Used: ${input.percent}% of the limit`],
   });
 }
+
+/** An operational notice for developers: a scheduler, database or plan-limit problem. */
+export function siteAlert(input: { title: string; lines: string[] }): Rendered {
+  return renderEmail(oneLine(input.title, 120), {
+    preheader: "The site needs attention",
+    heading: oneLine(input.title, 120),
+    paragraphs: input.lines.map((line) => oneLine(line, 300)),
+  });
+}

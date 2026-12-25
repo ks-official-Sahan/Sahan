@@ -2,8 +2,8 @@
 // Keeps the Upstash QStash schedules that drive /api/cron/* in sync with this
 // file. Runs as the last step of a production build (after `next build`
 // succeeds), so a deploy creates, updates and removes schedules by itself,
-// and a rotated CRON_SECRET reaches QStash on the next deploy. Replaces
-// Vercel Cron (vercel.json has no `crons`). Also runnable by hand:
+// and a rotated CRON_SECRET reaches QStash on the next deploy. The one Vercel
+// Cron entry in vercel.json (/api/cron/catch-up, daily) runs what these missed. Also runnable by hand:
 // `pnpm qstash:schedules`.
 //
 // When it runs (same rules as migrate-on-build):

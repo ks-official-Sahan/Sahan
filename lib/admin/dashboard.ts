@@ -44,7 +44,7 @@ function seriesReader(hide: string | undefined) {
     reader = cached(
       async () => ({ generatedAt: new Date().toISOString(), days: await repos.dashboard.activitySeries(SERIES_DAYS, hide) }),
       ["admin", "dashboard", "series", String(SERIES_DAYS), key],
-      { tags: ["admin-dashboard"], revalidate: 60 }
+      { tags: ["admin-dashboard"], revalidate: 60, live: true }
     );
     seriesReaders.set(key, reader);
   }
@@ -196,7 +196,7 @@ const analyticsReaders = new Map<AnalyticsRange, () => Promise<SiteAnalytics | n
 export async function getSiteAnalytics(range: AnalyticsRange): Promise<SiteAnalytics | null> {
   let reader = analyticsReaders.get(range);
   if (!reader) {
-    reader = cached(() => analytics.read(range), ["admin", "dashboard", "analytics", String(range)], { tags: ["admin-dashboard"], revalidate: 60 });
+    reader = cached(() => analytics.read(range), ["admin", "dashboard", "analytics", String(range)], { tags: ["admin-dashboard"], revalidate: 60, live: true });
     analyticsReaders.set(range, reader);
   }
   try {

@@ -1,10 +1,7 @@
 import { Resolver } from "node:dns/promises";
-import { request as httpRequest } from "node:http";
-import { request as httpsRequest } from "node:https";
-import { isIP, Socket, type LookupFunction } from "node:net";
-import { pipeline, Readable } from "node:stream";
-import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
+import { Socket } from "node:net";
 import type { DnsConfig, GithubActionsConfig, HttpConfig, TcpConfig, VercelConfig } from "./config";
+import { pinnedFetch } from "./pinned-fetch";
 import { assertHttpUrl, resolvePublicAddresses, UnsafeTargetError } from "./ssrf";
 import { clip, type CheckResult } from "./types";
 
@@ -64,57 +61,6 @@ async function readCapped(response: Response, limit: number): Promise<string> {
   return new TextDecoder().decode(Buffer.concat(chunks).subarray(0, limit));
 }
 
-const NULL_BODY_STATUS = new Set([204, 205, 304]);
-
-// Identity is asked for, but some servers compress anyway, and a keyword check reads the body as text.
-const DECODERS: Record<string, () => NodeJS.ReadWriteStream> = {
-  gzip: createGunzip,
-  "x-gzip": createGunzip,
-  deflate: createInflate,
-  br: createBrotliDecompress,
-};
-
-/**
- * One GET that connects only to `addresses`, the ones the SSRF guard just
- * approved. `fetch` would resolve the name a second time, and a hostile DNS
- * server can answer that second lookup with an internal address. The URL keeps
- * its hostname, so the Host header and the TLS certificate check are unchanged.
- */
-export function pinnedGet(url: URL, addresses: string[], signal: AbortSignal): Promise<Response> {
-  const pinned = addresses.map((address) => ({ address, family: isIP(address) }));
-  const lookup: LookupFunction = (_host, options, callback) =>
-    options.all ? callback(null, pinned) : callback(null, pinned[0].address, pinned[0].family);
-  return new Promise((resolve, reject) => {
-    const request = (url.protocol === "https:" ? httpsRequest : httpRequest)(
-      url,
-      { method: "GET", signal, lookup, headers: { "User-Agent": "portfolio-monitor", Accept: "*/*", "Accept-Encoding": "identity" } },
-      (incoming) => {
-        const status = incoming.statusCode ?? 0;
-        try {
-          const headers = new Headers();
-          for (const [name, value] of Object.entries(incoming.headers)) {
-            if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(", ") : value);
-          }
-          if (NULL_BODY_STATUS.has(status)) {
-            incoming.resume();
-            resolve(new Response(null, { status, headers }));
-            return;
-          }
-          const decoder = DECODERS[(incoming.headers["content-encoding"] ?? "").trim().toLowerCase()];
-          const body = decoder ? (pipeline(incoming, decoder(), () => undefined) as unknown as Readable) : incoming;
-          resolve(new Response(Readable.toWeb(body) as ReadableStream<Uint8Array>, { status, headers }));
-        } catch (err) {
-          incoming.destroy();
-          reject(err);
-        }
-      },
-    );
-    // Same timeout error fetch gives, so the Check message does not read "ABORT_ERR".
-    request.once("error", (err) => reject(signal.aborted ? signal.reason : err));
-    request.end();
-  });
-}
-
 export async function runHttpCheck(
   config: HttpConfig,
   deps: { fetch?: typeof fetch; resolve?: (host: string) => Promise<string[]>; timeoutMs?: number } = {},
@@ -125,7 +71,7 @@ export async function runHttpCheck(
   const injected = deps.fetch;
   const get = injected
     ? (url: URL) => injected(url, { method: "GET", redirect: "manual", signal })
-    : (url: URL, addresses: string[]) => pinnedGet(url, addresses, signal);
+    : (url: URL, addresses: string[]) => pinnedFetch(addresses, url, { signal, headers: { "User-Agent": "portfolio-monitor", Accept: "*/*" } });
   try {
     let url = assertHttpUrl(config.url);
     let response: Response;

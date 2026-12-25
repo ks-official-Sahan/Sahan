@@ -32,6 +32,7 @@ describe("setting keys", () => {
         "chatbot.aiUses",
         "chatbot.config",
         "chatbot.privacy",
+        "database.limits",
         "email.routing",
         "github.feed",
         "github.tokenReminder",
@@ -172,5 +173,30 @@ describe("chatbot.privacy", () => {
   test("is not approved by default and never public", () => {
     assert.deepEqual(getSettingDefault("chatbot.privacy"), { wordingLiveAt: null, deletionStartedAt: null });
     assert.equal(isPublicSetting("chatbot.privacy"), false);
+  });
+});
+
+describe("database.limits", () => {
+  const limits = (compute: object) => validateSetting("database.limits", { compute });
+
+  test("the defaults parse, and the highest levels allowed stay under the fixed hold at 95%", () => {
+    const defaults = getSettingDefault("database.limits");
+    assert.deepEqual(defaults.compute, { enabled: true, savePercent: 70, stopPercent: 80 });
+    assert.deepEqual(defaults.transfer, defaults.compute);
+    assert.deepEqual(defaults.storage, { enabled: true, warnPercent: 90 });
+    assert.equal(defaults.pace, true);
+    assert.deepEqual(Object.values(defaults.fallbacks), [true, true, true, true, true, true]);
+    assert.deepEqual(limits({ savePercent: 93, stopPercent: 94 }).compute, { enabled: true, savePercent: 93, stopPercent: 94 });
+  });
+
+  test("refuses a saving level at or above the resting level", () => {
+    assert.throws(() => limits({ savePercent: 80, stopPercent: 80 }));
+    assert.throws(() => limits({ savePercent: 85, stopPercent: 80 }));
+  });
+
+  test("refuses any level that reaches the hold", () => {
+    assert.throws(() => limits({ stopPercent: 95 }));
+    assert.throws(() => limits({ savePercent: 94, stopPercent: 94 }));
+    assert.throws(() => validateSetting("database.limits", { transfer: { savePercent: 94, stopPercent: 95 } }));
   });
 });

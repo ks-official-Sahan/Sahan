@@ -53,6 +53,8 @@ export interface ProjectImage {
   background?: string;
   /** CSS object-position for "cover", to keep the useful part in frame. */
   position?: string;
+  /** A tiny data: URL shown blurred while the image loads. Added on read, never stored. */
+  preview?: string;
   /** Set when the image was chosen from the media library, not typed in by hand. */
   mediaId?: string;
 }

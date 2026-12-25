@@ -10,7 +10,7 @@ import type { ActionState } from "@/lib/actions/state";
 import { done, fail, fieldErrorsFrom } from "@/lib/actions/state";
 import { repos, withTx } from "@/lib/data";
 import { log } from "@/lib/log";
-import { runMonitorsLocked } from "@/lib/monitoring/deps";
+import { dropMonitorFromSnapshot, dropProductFromSnapshot, runMonitorsLocked } from "@/lib/monitoring/deps";
 import { canEnableMonitor } from "@/lib/monitoring/run";
 import { assertHttpUrl, UnsafeTargetError } from "@/lib/monitoring/ssrf";
 import { parseMonitorConfig } from "@/lib/monitoring/config";
@@ -157,6 +157,7 @@ export async function deleteProductAction(_previous: ActionState, formData: Form
       await tx.monitors.deleteProduct(id);
       await audit({ action: "monitoring.product.deleted", actor: auth.user, entityType: "Product", entityId: id, before, after: null, ip: null, userAgent: null }, tx);
     });
+    await dropProductFromSnapshot(before.slug);
     revalidatePath(MONITORING_PATH, "layout");
     return done("Product deleted.");
   } catch (error) {
@@ -264,6 +265,8 @@ export async function updateMonitorAction(_previous: ActionState, formData: Form
       { isolationLevel: "Serializable" }
     );
     if (!saved) return fail(ENABLED_CAP_MESSAGE);
+    // The next full pass puts it back as it is now.
+    await dropMonitorFromSnapshot(id);
     revalidatePath(MONITORING_PATH, "layout");
     return done("Monitor saved.");
   } catch (error) {
@@ -286,6 +289,7 @@ export async function deleteMonitorAction(_previous: ActionState, formData: Form
       await tx.monitors.deleteMonitor(id);
       await audit({ action: "monitoring.monitor.deleted", actor: auth.user, entityType: "Monitor", entityId: id, before: { ...before, config: undefined }, after: null, ip: null, userAgent: null }, tx);
     });
+    await dropMonitorFromSnapshot(id);
     revalidatePath(MONITORING_PATH, "layout");
     return done("Monitor deleted.");
   } catch (error) {

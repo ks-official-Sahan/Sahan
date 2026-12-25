@@ -7,7 +7,8 @@ import { Site, SiteMetadata } from "@/config/site";
 import { righteous } from "@/lib/fonts";
 import type { PageContent } from "@/lib/cms/registry";
 import { cn } from "@/lib/utils";
-import Image from "next/image";
+import Photo from "@/components/site/Photo";
+import { previewOf } from "@/lib/works/previews";
 import Link from "next/link";
 import React from "react";
 
@@ -71,11 +72,12 @@ const AboutHero = ({ content, channels }: AboutHeroProps) => {
             {/* portrait straddling the banner edge */}
             <div className="absolute bottom-0 left-1/2 z-20 aspect-square w-[clamp(132px,18vw,208px)] -translate-x-1/2 translate-y-1/2 rounded-full border border-bBORDERFADE bg-bFCARD p-1.5 shadow-lg">
               <div className="portrait-ground relative h-full w-full overflow-hidden rounded-full">
-                <Image
+                <Photo
                   src="/me/sahan-close-up.webp"
+                  preview={previewOf("/me/sahan-close-up.webp")}
                   alt={`Portrait of ${Site.authorFullName}`}
                   fill
-                  priority
+                  preload
                   sizes="208px"
                   className="object-cover [object-position:50%_18%]"
                 />

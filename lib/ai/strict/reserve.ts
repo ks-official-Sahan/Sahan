@@ -82,3 +82,13 @@ export function markStrict<T extends { name: string; group?: string }>(providers
     return effectiveStrict(config?.limits?.strict?.[id], id) !== null ? { ...provider, strictLimit: true as const } : provider;
   });
 }
+
+/**
+ * The same providers with the strict-limited ones asked last. For a visitor's question while the database
+ * rests: a strict limit is counted in the database, so such a provider is asked only when no other answered.
+ * Its reservation then uses the database as always, and the limit holds. `lastResort` is what the engine
+ * sorts on first (ai-core rank), ahead of the chain's own order; the array is reordered for readers.
+ */
+export function strictLast<T extends { strictLimit?: true }>(providers: readonly T[]): T[] {
+  return [...providers.filter((provider) => !provider.strictLimit), ...providers.filter((provider) => provider.strictLimit).map((provider) => ({ ...provider, lastResort: true }))];
+}

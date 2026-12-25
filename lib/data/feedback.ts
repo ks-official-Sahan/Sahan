@@ -64,7 +64,12 @@ export interface PublicFeedback {
 export type NewFeedback = Pick<
   FeedbackRow,
   "name" | "email" | "roleLine" | "message" | "rating" | "serviceGroupId" | "status" | "spamScore" | "ipHash" | "userAgent" | "notifyStatus" | "thanksStatus" | "rejectedAt"
-> & { avatar: FeedbackAvatar | null };
+> & {
+  avatar: FeedbackAvatar | null;
+  /** Made by the caller when the write may wait in the queue (lib/neon/outbox). */
+  id?: string;
+  createdAt?: Date;
+};
 
 export const FEEDBACK_SORTS = ["newest", "oldest", "rating-desc", "rating-asc"] as const;
 export type FeedbackSort = (typeof FEEDBACK_SORTS)[number];

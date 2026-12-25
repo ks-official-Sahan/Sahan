@@ -5,6 +5,8 @@ import { verifyMediaSignature } from "@sahan-sac/media-kit/signature";
 
 import { env } from "@/lib/env";
 import { repos } from "@/lib/data";
+import { TAGS } from "@/lib/cache/tags";
+import { kept } from "@/lib/neon/kept";
 
 // GET /media/[mediaId]?w=800&q=85&sig=...
 // Delivers signed media from Cloudinary with restricted widths and qualities.
@@ -38,8 +40,8 @@ export async function GET(
     return notFound();
   }
 
-  // Fetch the asset
-  const asset = await repos.media.find(mediaId);
+  // Fetch the asset: from its saved copy while the database rests (lib/neon/kept.ts).
+  const asset = await kept("pages", ["media", mediaId], [TAGS.mediaLinks], () => repos.media.find(mediaId));
 
   if (!asset) return notFound();
 

@@ -196,6 +196,45 @@ export const blogQueueSchema = z.object({
 });
 export type BlogQueue = z.infer<typeof blogQueueSchema>;
 
+// When the site saves the database's free allowance, and what then uses its
+// fallback (lib/neon/). Every limit can be moved or switched off on its own.
+// Both stay below the fixed hold at 95% (lib/neon/budget.ts, HOLD_AT): no setting may reach it.
+export const LIMIT_RANGE = { save: { min: 10, max: 93 }, stop: { min: 11, max: 94 }, warn: { min: 10, max: 99 } } as const;
+
+const percent = ({ min, max }: { min: number; max: number }, fallback: number) =>
+  z.number("Enter a whole number.").int("Enter a whole number.").min(min, `Use ${min} or more.`).max(max, `Use ${max} or less.`).default(fallback);
+
+const usageLimitSchema = z
+  .object({
+    enabled: z.boolean().default(true),
+    savePercent: percent(LIMIT_RANGE.save, 70),
+    stopPercent: percent(LIMIT_RANGE.stop, 80),
+  })
+  .refine((limit) => limit.savePercent < limit.stopPercent, { path: ["stopPercent"], message: "Must be higher than the saving level." })
+  .prefault({});
+
+export const databaseLimitsSchema = z.object({
+  compute: usageLimitSchema,
+  transfer: usageLimitSchema,
+  // Full storage does not stop the database, so it only warns.
+  storage: z.object({ enabled: z.boolean().default(true), warnPercent: percent(LIMIT_RANGE.warn, 90) }).prefault({}),
+  // Save early when the month's use so far would not last to its end.
+  pace: z.boolean().default(true),
+  // Off: that part keeps using the database directly at every level.
+  fallbacks: z
+    .object({
+      chat: z.boolean().default(true),
+      forms: z.boolean().default(true),
+      email: z.boolean().default(true),
+      jobs: z.boolean().default(true),
+      feeds: z.boolean().default(true),
+      pages: z.boolean().default(true),
+    })
+    .prefault({}),
+});
+export type DatabaseLimits = z.infer<typeof databaseLimitsSchema>;
+export type FallbackArea = keyof DatabaseLimits["fallbacks"];
+
 // Union of all setting keys and their schemas
 export const SETTING_SCHEMAS = {
   "features": featuresSchema,
@@ -214,6 +253,7 @@ export const SETTING_SCHEMAS = {
   "npm.packages": sitePackagesSchema,
   "github.tokenReminder": tokenReminderSchema,
   "blog.queue": blogQueueSchema,
+  "database.limits": databaseLimitsSchema,
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -253,6 +293,7 @@ export const DEFAULT_SETTINGS: Record<SettingKey, unknown> = {
   "npm.packages": getSettingDefault("npm.packages"),
   "github.tokenReminder": getSettingDefault("github.tokenReminder"),
   "blog.queue": getSettingDefault("blog.queue"),
+  "database.limits": getSettingDefault("database.limits"),
 };
 
 // Public settings: subset safe to expose to client-side or caching layers

@@ -133,11 +133,6 @@ try {
         private: true,
         type: "module",
         dependencies: consumerDependencies,
-        // A package depending on a sibling (blog-kit on ai-core) resolves it to
-        // the tarball packed above, not the registry: in a release PR the new
-        // sibling version is not published yet.
-        resolutions: consumerDependencies,
-        pnpm: { overrides: consumerDependencies },
         devDependencies: {
           "@auth/core": "0.41.3",
           "@types/node": "^22.0.0",
@@ -159,9 +154,17 @@ try {
       2
     )
   );
+  // A package depending on a sibling (blog-kit on ai-core) resolves it to the
+  // tarball packed above, not the registry: in a release PR the new sibling
+  // version is not published yet. pnpm reads overrides only from this file
+  // (JSON is valid YAML), which also makes the fixture its own workspace root.
+  await writeFile(
+    path.join(consumerDir, "pnpm-workspace.yaml"),
+    JSON.stringify({ packages: ["."], overrides: consumerDependencies }, null, 2)
+  );
   // Reuse the local store when possible, but fetch dependencies missing from
   // the cache so this remains a real packed-consumer check on fresh machines.
-  run(pnpm, ["install", "--ignore-workspace", "--prefer-offline", "--ignore-scripts", "--strict-peer-dependencies"], {
+  run(pnpm, ["install", "--prefer-offline", "--ignore-scripts", "--strict-peer-dependencies"], {
     cwd: consumerDir,
     shell: process.platform === "win32",
   });

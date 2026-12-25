@@ -7,7 +7,7 @@ import { deliverOne } from "./deliver";
 import { MAX_ATTEMPTS, nextState, RETRY_DELAYS_MS } from "./policy";
 import { newWebhookSecret, openSecret, sealSecret } from "./secret-box";
 import { signWebhook, verifyWebhook } from "./signature";
-import { isPublicAddress, resolvesPublic, webhookUrlProblem } from "./url-guard";
+import { isInternalHost, webhookUrlProblem } from "./url-guard";
 
 const MASTER = "m".repeat(48);
 
@@ -50,18 +50,12 @@ describe("url guard", () => {
   });
 
   test("classifies addresses, including IPv4-mapped IPv6", () => {
-    for (const address of ["127.0.0.1", "169.254.169.254", "192.168.1.1", "100.64.0.1", "::1", "fd00::1", "fe80::1", "::ffff:10.0.0.1", "0.0.0.0"]) {
-      assert.equal(isPublicAddress(address), false, address);
+    for (const address of ["127.0.0.1", "169.254.169.254", "192.168.1.1", "100.64.0.1", "::1", "fd00::1", "fe80::1", "::ffff:10.0.0.1", "[::ffff:a00:1]", "64:ff9b::a00:1", "0.0.0.0"]) {
+      assert.equal(isInternalHost(address), true, address);
     }
     for (const address of ["8.8.8.8", "2606:4700::1111", "::ffff:8.8.8.8"]) {
-      assert.equal(isPublicAddress(address), true, address);
+      assert.equal(isInternalHost(address), false, address);
     }
-  });
-
-  test("a host must resolve to public addresses only", async () => {
-    assert.equal(await resolvesPublic("https://ok.example", async () => [{ address: "8.8.8.8" }]), true);
-    assert.equal(await resolvesPublic("https://rebind.example", async () => [{ address: "8.8.8.8" }, { address: "10.0.0.5" }]), false);
-    assert.equal(await resolvesPublic("https://none.example", async () => []), false);
   });
 });
 
@@ -100,7 +94,7 @@ describe("deliverOne", () => {
       },
     };
   }
-  const lookup = async () => [{ address: "93.184.216.34" }];
+  const lookup = async () => ["93.184.216.34"];
 
   test("sends a signed, idempotent POST without following redirects and records the success", async () => {
     const { repo, finished } = fakeRepo();
@@ -144,7 +138,7 @@ describe("deliverOne", () => {
     await deliverOne(job(), {
       repo,
       masterSecret: MASTER,
-      lookup: async () => [{ address: "127.0.0.1" }],
+      lookup: async () => ["93.184.216.34", "127.0.0.1"],
       fetch: (async () => {
         called = true;
         return new Response(null, { status: 200 });

@@ -3,11 +3,18 @@ import type { NextConfig } from "next";
 import { SECURITY_HEADERS } from "./lib/security/headers";
 import { deliveryPatterns, storageAccountsFromEnv } from "./packages/media-kit/src/accounts";
 import { buildPublicCsp } from "./lib/security/public-csp";
-import { DEVICE_WIDTHS } from "./lib/image-loader.mjs";
+import { DEVICE_WIDTHS, DIRS, SITE_ASSETS, photoUrl, trackUrl } from "./lib/image-loader.mjs";
 
 const dev = process.env.NODE_ENV !== "production";
 
 const nextConfig: NextConfig = {
+  typescript: {
+    // Next drops errors in test files, so a build does not spend time on them. CI's `tsc` checks every file.
+    tsconfigPath: dev ? "tsconfig.json" : "tsconfig.build.json",
+    // The slowest step of a Vercel build. CI type checks the same commit of a pull request,
+    // and the production build still checks, so a type error cannot go live.
+    ignoreBuildErrors: process.env.VERCEL_ENV === "preview",
+  },
   // The Docker image sets NEXT_OUTPUT=standalone: a self-contained server.js
   // with only the traced node_modules. Vercel builds leave it unset.
   ...(process.env.NEXT_OUTPUT === "standalone" ? { output: "standalone" as const } : {}),
@@ -81,17 +88,23 @@ const nextConfig: NextConfig = {
         source: "/icons/skills/:file*",
         headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
       },
+    ];
+  },
+  // The photos and the music were files here once: old posts, database rows and links from
+  // other sites still name those addresses. Temporary, so browsers do not keep them for good.
+  async redirects() {
+    return [
       {
-        // Resized photo copies (not /works: that prefix is also the HTML case-study pages).
-        // shortcut: names carry no hash, so a replaced photo stays cached for a day; rename it to change it at once.
-        source: "/w/:path*",
-        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=2592000" }],
+        source: `/:dir(${DIRS.join("|")})/:name.:ext(webp|png|jpg|jpeg)`,
+        destination: photoUrl(`${SITE_ASSETS}image/upload/v1/site/:dir/:name`, 1920),
+        permanent: false,
       },
+      { source: "/aud/:name.mp3", destination: trackUrl("/aud/:name.mp3"), permanent: false },
     ];
   },
   images: {
-    // Vercel's resizer is metered: local photos use build-time copies in public/w and
-    // Cloudinary resizes its own URLs (lib/image-loader.mjs, scripts/resize-photos.mjs).
+    // Vercel's resizer is metered: the site's photos are on Cloudinary, which resizes
+    // them by address (lib/image-loader.mjs, scripts/upload-assets.mjs).
     loader: "custom",
     loaderFile: "./lib/image-loader.mjs",
     deviceSizes: DEVICE_WIDTHS,

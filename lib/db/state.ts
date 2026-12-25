@@ -11,3 +11,8 @@ export function dbConfigured(env: Env = process.env): boolean {
 export function isBuildPhase(env: Env = process.env): boolean {
   return env.NEXT_PHASE === "phase-production-build";
 }
+
+/** True for a build that has no database on purpose (Vercel previews, CI): defaults are expected there, not a failure. */
+export function isBuildWithoutDb(env: Env = process.env): boolean {
+  return isBuildPhase(env) && !dbConfigured(env);
+}

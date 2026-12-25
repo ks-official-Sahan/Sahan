@@ -84,9 +84,13 @@ async function roleOf(event: AuditEvent): Promise<string | null> {
   }
 }
 
-/** Writes one row. Throws when the write fails. */
-export async function audit(event: AuditEvent, client: AuditTarget = repos): Promise<void> {
-  const [context, actorRole] = await Promise.all([event.ip || event.userAgent ? {} : requestContext(), roleOf(event)]);
+/**
+ * Writes one row. Throws when the write fails. `lookUpRole: false` keeps the
+ * role the event carries and reads nothing, for a write that goes to the queue
+ * while the database rests (lib/neon/outbox.ts).
+ */
+export async function audit(event: AuditEvent, client: AuditTarget = repos, lookUpRole = true): Promise<void> {
+  const [context, actorRole] = await Promise.all([event.ip || event.userAgent ? {} : requestContext(), lookUpRole ? roleOf(event) : (event.actor?.role ?? null)]);
   await client.audit.create(row(event, context, actorRole));
 }
 
@@ -109,9 +113,9 @@ export async function auditMany(events: AuditEvent[], client: AuditManyTarget = 
  * For sign-in and sign-out, where a failed audit write must not turn a working
  * login into an outage. The failure itself is logged.
  */
-export async function auditSafe(event: AuditEvent, client?: AuditTarget): Promise<void> {
+export async function auditSafe(event: AuditEvent, client?: AuditTarget, lookUpRole = true): Promise<void> {
   try {
-    await audit(event, client);
+    await audit(event, client, lookUpRole);
   } catch (error) {
     log.error("audit write failed", { action: event.action, error: (error as Error).message });
   }

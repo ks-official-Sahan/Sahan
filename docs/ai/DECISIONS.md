@@ -97,10 +97,14 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 - Why: header states code outside `lib/data` uses repositories only.
 - Where: `lib/data/index.ts` header; `lib/data/prisma/index.ts` `createRepos`.
 
-**Cache Components off; `unstable_cache` with tags plus ISR `revalidate` as safety net, behind one wrapper.**
-- Why: Cache Components would change rendering rules for the whole public site; one wrapper keeps a later move to `use cache` to one change.
-- Alternatives rejected: enabling Cache Components now (ADR D3).
-- Where: `docs/plan/admin-cms-adr.md` D3.
+**Cache Components on: pages are dynamic unless a loader says `use cache`, behind one wrapper.**
+- Why: ADR D3 first kept them off and put every loader behind one wrapper, so the later move was one change. That move is done, and D3 is out of date.
+- Where: `next.config.ts` (`cacheComponents`); `lib/cache/cached.ts`.
+
+**An AI route that may be cancelled holds its run with `keepRunning`.**
+- Why: with `supportsCancellation`, Vercel may end a function as soon as the admin leaves. The request log and strict limits must still be written.
+- Not cancelled on purpose: `writing/section` (a closed page must not lose the section) and `topics/step` (a queue calls it).
+- Where: `lib/ai/keep-running.ts`; `vercel.json`; `lib/ai/keep-running.test.ts`.
 
 **Loader fallback: read the DB when configured; code defaults only when no DB or the read fails during build.**
 - Why: a build with DB bakes real content; a stale good page beats a wrong default.
@@ -120,8 +124,35 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 
 **Scheduled jobs run on Upstash QStash, not Vercel Cron.**
 - Why: schedules live in code and sync on every build (`package.json` `build` runs `scripts/qstash-schedules.mjs`).
-- Alternatives rejected: not named in source; `vercel.json` has no `crons`.
-- Where: `scripts/qstash-schedules.mjs` header; `vercel.json`.
+- Alternatives rejected: Vercel Cron alone (Hobby allows one run a day for each cron).
+- Where: `scripts/qstash-schedules.mjs` header.
+
+**A second route runs the jobs QStash missed, called from three places that do not need QStash.**
+- Why: a QStash outage, a used-up limit or a suspended account stopped every job without a word. GitHub Actions calls each hour, Vercel Cron once a day, Docker each hour.
+- A late job is found in Redis first and claimed in the database, so two callers never run the same one, and a check that finds nothing does not wake Neon.
+- One call lasts 60 seconds at most, so it runs at least one late job, the longest waiting first, and answers `more` when the caller must call again. Vercel refuses a deployment with a higher `maxDuration` on this project.
+- A failing job is tried twice when it fails fast, then waits until it is late again: hourly retries would use the compute the guard protects.
+- Where: `lib/cron/catch-up.ts`, `lib/cron/route.ts`, `lib/cron/schedule.ts`; `.github/workflows/watchdog.yml`; `docs/admin.md`, "When the scheduler fails".
+
+**From 80% of Neon's free limits the site works without the database; nothing is switched off.**
+- Why: at 100 compute hours or 5 GB of transfer Neon stops the database for the rest of the period. The owner's rule (2026-12-25): no visitor, form or job may be cut off to prevent that. The usage is read by GitHub Actions, because the Neon key must not be on Vercel.
+- How: writes are held in a sealed, ordered queue in Redis and saved exactly once by the next job that wakes the database (`lib/neon/outbox.ts`); reads use sealed copies (`lib/neon/kept.ts`, and `cached()` serves its last copy). Monitors run from a sealed snapshot and wake the database about every two hours. About 18 wakes a day, 0.36 compute hours.
+- A fixed hold at 95% (no setting reaches it; "rest" is 94% at most) cuts nothing off either: the daily jobs run and save the queue, and monitors use the database once a day instead of every two hours. About 7 wakes a day, 0.14 compute hours, so 5% lasts longer than a period. Without Redis every part uses the database directly: the fallback of a fallback is never a refusal.
+- Alternatives rejected: refusing with 503 and email-only forms (the first version; it cut visitors off); read replicas (they use the same 100 hours); reading the usage from the database (that wakes it); a second database for the queue (a new service to run for a few writes a day).
+- Voyage search waits at rest: its vectors and strict limit are in the database, and a strict limit is never counted in two places. A provider with a strict limit is tried last.
+- One exception to "Redis never decides who gets in" (ADR D7/D8), open for the owner: at rest the GitHub feed API reads its client row from a sealed copy, for an hour at most. Every change in /admin/api-clients drops the copy; if that purge fails, a removed client or an old key works for up to an hour. The request signature is still checked each time. Reading the database instead would wake it on every API call.
+- Known limits: Neon's numbers can be an hour old; admin work and builds still use compute; a held entry appears in the admin up to two hours late; a non-strict AI usage limit can be passed by up to one day's use at rest; held writes cannot be opened after `INTERNAL_SIGNING_SECRET` changes.
+- Where: `lib/neon/*`; `lib/cache/cached.ts`; `lib/monitoring/quiet.ts`; `lib/cron/route.ts`; `lib/inquiries/submit.ts`; `lib/ai/runtime.ts`; `components/admin/settings/DatabaseLimitsForm.tsx`.
+
+**Site photos and music are only on Cloudinary, uploaded by hand with one command.**
+- Why: the owner wants no copies in the repo. The build no longer resizes or uploads anything, which saves about 30 seconds on Vercel, and a deploy does not need the Cloudinary keys.
+- Cost: no second copy when Cloudinary fails. The blurred preview stays then. The originals are in git history.
+- Alternatives rejected: local copies as a fallback (the first version of 2.4.0); `next-cloudinary` (a dependency and browser script for what the loader does in a few lines); full addresses in the content (moving the account would change every row).
+- Where: `scripts/upload-assets.mjs`, `lib/image-loader.mjs`, `components/site/Photo.tsx`, `next.config.ts` (redirects); `docs/admin.md`, "Site photos on Cloudinary".
+
+**Preview builds skip the type check; production builds and CI keep it.**
+- Why: it is the slowest step on Vercel (100 seconds on two cores), and CI checks the same commit. Production keeps it because `master` has no required checks.
+- Where: `next.config.ts` (`typescript`), `tsconfig.build.json` (leaves out test files).
 
 **Migrations run inside the production build, before the new code goes live.**
 - Why: no separate CI migrate job exists; migrations are applied by the build script (`MIGRATE_ON_BUILD` controls it).
@@ -192,8 +223,8 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 ## Blog writing (release 2)
 
 **A long post is written one section per request.**
-- Why: Vercel Hobby stops a function after 60 seconds, and a post saved by section survives a closed page or a failed Provider.
-- Alternatives rejected: one long stream (cut off by the limit, and everything is lost when it fails).
+- Why: the route stops after 60 seconds (`maxDuration`; this project's Vercel plan refuses more), and a post saved by section survives a closed page or a failed Provider.
+- Alternatives rejected: one long stream (cut off by that limit, and everything is lost when it fails).
 - Where: `lib/blog/writing/sections.ts`; `packages/blog-kit/src/sections-ai.ts` (`SECTION_BUDGET_MS`); `app/api/admin/ai/writing/section/route.ts`.
 
 **The Post source preview and the request use the same function.**

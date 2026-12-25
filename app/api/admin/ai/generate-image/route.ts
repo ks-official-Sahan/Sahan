@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { recordAiRun } from "@/lib/ai/activity/record";
+import { keepRunning } from "@/lib/ai/keep-running";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { blogImagesAvailable } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
@@ -21,7 +22,7 @@ import { MEDIA_UPLOAD_FOLDER } from "@/lib/media/folder";
 // featured image directly (@sahan-sac/blog-kit's generateBlogImage into the
 // media library sink, the same path the streamed full-post generator uses).
 
-// Vercel Hobby allows at most 60 s. FLUX on NVIDIA takes ~6-9 s; the signal
+// This route may run 60 s. FLUX on NVIDIA takes ~6-9 s; the signal
 // below leaves time to upload the result before the hard stop.
 export const maxDuration = 60;
 
@@ -71,10 +72,12 @@ export async function POST(request: NextRequest) {
 
   // Stops before maxDuration, and when the admin leaves (image calls are billed).
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(45_000)]);
-  const result = await generateBlogImage(
-    parsed.data.prompt,
-    { alt: parsed.data.alt, folder: IMAGE_FOLDER, aspectRatio: "16:9", signal },
-    { config: imageConfig, sink: mediaLibrarySink({ id: user.id, email: user.email }), record: recordAiRun, reserve: runtime.reserve }
+  const result = await keepRunning(
+    generateBlogImage(
+      parsed.data.prompt,
+      { alt: parsed.data.alt, folder: IMAGE_FOLDER, aspectRatio: "16:9", signal },
+      { config: imageConfig, sink: mediaLibrarySink({ id: user.id, email: user.email }), record: recordAiRun, reserve: runtime.reserve }
+    )
   );
   if (!result.ok && result.stage === "generate") {
     return NextResponse.json({ ok: false, error: result.error }, { status: 502, headers: { "Cache-Control": "no-store" } });

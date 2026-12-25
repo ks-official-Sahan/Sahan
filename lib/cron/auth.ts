@@ -1,6 +1,6 @@
 import { constantTimeEqual } from "@sahan-sac/auth-kit/login-unlock";
 
-// Cron route authorization: Vercel Cron sends `Authorization: Bearer
+// Cron route authorization: every caller sends `Authorization: Bearer
 // <CRON_SECRET>`. Compared through SHA-256 digests in constant time, so neither the
 // secret nor its length leaks through timing. No "server-only" import: this is pure and
 // unit tested without a request. Design: docs/plan/admin-cms-adr.md, Step 16.

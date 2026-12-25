@@ -14,7 +14,7 @@ import {
   verifyChatVisitorCookie,
 } from "@sahan-sac/chat-kit/visitor-cookie";
 
-import { recordAiRun } from "@/lib/ai/activity/record";
+import { recordVisitorRun } from "@/lib/ai/activity/record";
 import { chatSwitchedOn } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
 import { limit } from "@/lib/cache/ratelimit";
@@ -24,7 +24,7 @@ import { getKnowledge, type ChatKnowledge } from "@/lib/chatbot/knowledge";
 import { chatCallerLimit } from "@/lib/chatbot/limits";
 import { openConversation, type OpenedConversation } from "@/lib/chatbot/open-conversation";
 import { chatRequestSchema } from "@/lib/chatbot/request";
-import { prismaChatStore as store, upsertSession } from "@/lib/chatbot/session";
+import { liveChatStore } from "@/lib/chatbot/live-store";
 import { withChatHeaders } from "@/lib/chatbot/response";
 import { chatSiteAndLinks } from "@/lib/chatbot/site-links";
 import { streamReply } from "@/lib/chatbot/stream-response";
@@ -39,7 +39,7 @@ import { getSettingDefault, type ChatbotConfig } from "@/lib/settings/schema";
 import { getPublicSettings } from "@/lib/settings/service";
 
 // The provider chain stops at 20 s (chat-kit CHAT_BUDGETS.deadlineMs); leave room for the
-// session writes. Vercel Hobby's default can be shorter than that.
+// session writes.
 export const maxDuration = 30;
 
 function hashIp(ip: string, secret: string): string {
@@ -120,7 +120,7 @@ export async function POST(request: NextRequest) {
   // The runtime is read once, here, after every cheap check: an anonymous caller
   // cannot cause a configuration read without passing them. The stored chatbot
   // settings are read in the try block below, after the same checks.
-  const runtime = await loadAiRuntime("chat");
+  const runtime = await loadAiRuntime("chat", { visitor: true });
 
   const t0 = Date.now();
   try {
@@ -150,10 +150,13 @@ export async function POST(request: NextRequest) {
     }
 
     // Reads run together; history is taken before this turn is stored.
+    // The database, or the encrypted live copy and the queue while it rests or does not answer (lib/chatbot/live-store.ts).
+    const session = { sessionId: chatReq.sessionId, ipHash, userAgent: h.get("user-agent") || undefined };
+    const store = liveChatStore(session);
     const { history: turns, opened } = openConversation(
-      { sessionId: chatReq.sessionId, ipHash, userAgent: h.get("user-agent") || undefined },
+      session,
       { cookie: request.cookies.get(CHAT_CONVERSATION_COOKIE)?.value, secret: env.INTERNAL_SIGNING_SECRET },
-      { getRecentMessages: store.getRecentMessages, upsertSession }
+      store
     );
     const recent = turns.catch(() => []);
     const [history, knowledge, conversation] = await Promise.all([
@@ -194,7 +197,7 @@ export async function POST(request: NextRequest) {
       config: chatbotConfig,
       ...(await chatSiteAndLinks()),
     };
-    const deps = { providers: runtime.providers, health: sharedAiHealth, logger: log, record: recordAiRun, reserve: runtime.reserve };
+    const deps = { providers: runtime.providers, health: sharedAiHealth, logger: log, record: recordVisitorRun, reserve: runtime.reserve };
     const factsOf = (reply: string) => replyFacts(knowledge ?? { parts: [], matched: null }, reply, chatReq.message);
     // The transcript is written after the response.
     const storeReply = async (reply: { text: string; tokens: number; latencyMs: number; provider: string; model?: string }) => {

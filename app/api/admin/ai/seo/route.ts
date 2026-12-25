@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { recordAiRun } from "@/lib/ai/activity/record";
+import { keepRunning } from "@/lib/ai/keep-running";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { blogAvailable } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
@@ -20,7 +21,7 @@ import { generateSeoSuggestion } from "@sahan-sac/blog-kit/generate";
 // from the post's current title and body text — the "Suggest SEO" button,
 // distinct from the full-post generator.
 
-// Vercel Hobby allows at most 60 s; the AI chain stops at 50 s (lib/ai/blog.ts).
+// This route may run 60 s; the AI chain stops at 50 s (lib/ai/blog.ts).
 export const maxDuration = 60;
 
 const bodySchema = z.object({
@@ -63,7 +64,7 @@ export async function POST(request: NextRequest) {
   const ai = await aiForPost(postId, realBlogDeps(runtime.providers, await blogSiteWithGuidance("seo"), recordAiRun, runtime.reserve));
   if (!ai) return NextResponse.json({ ok: false, error: NO_PRIVATE_PROVIDER }, { status: 409, headers: { "Cache-Control": "no-store" } });
 
-  const result = await generateSeoSuggestion(input, ai, { signal: request.signal });
+  const result = await keepRunning(generateSeoSuggestion(input, ai, { signal: request.signal }));
   if (!result.ok) return NextResponse.json(result, { status: 502, headers: { "Cache-Control": "no-store" } });
   return NextResponse.json({ ok: true, ...result.seo }, { headers: { "Cache-Control": "no-store" } });
 }

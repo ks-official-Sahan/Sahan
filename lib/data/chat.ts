@@ -86,7 +86,9 @@ export interface ChatRepo {
   /** Creates the session on first use; returns the existing one otherwise. */
   upsertSession(input: { sessionId: string; ipHash: string | null; userAgent: string | null; pagePath: string | null }): Promise<ChatSessionRow>;
   /** Stores one message and bumps the session's message count. */
-  addMessage(input: Pick<ChatMessageRow, "sessionId" | "role" | "content" | "tokens" | "latencyMs"> & { id?: string; provider?: string | null; model?: string | null } & ChatReplyFacts): Promise<ChatMessageRow>;
+  addMessage(input: Pick<ChatMessageRow, "sessionId" | "role" | "content" | "tokens" | "latencyMs"> & { id?: string; createdAt?: Date; provider?: string | null; model?: string | null } & ChatReplyFacts): Promise<ChatMessageRow>;
+  /** The ids of the newest 20,000 conversations. */
+  sessionIds(): Promise<string[]>;
   /** The last `limit` messages, oldest first. */
   recentMessages(sessionId: string, limit: number): Promise<ChatMessageRow[]>;
   linkInquiry(sessionId: string, inquiryId: string): Promise<void>;

@@ -5,17 +5,14 @@ import { providerOn } from "@sahan-sac/ai-core/config";
 import { checkCredential, credentialFieldsOf } from "@sahan-sac/ai-core/credentials";
 import { fetchLiveList, LIVE_LIST_ENDPOINTS } from "@sahan-sac/ai-core/live-models";
 import { outcomeOf, type Outcome } from "@sahan-sac/ai-core/incidents";
-import { MAX_RECIPIENTS } from "@sahan-sac/email-kit/guards";
-import type { Rendered } from "@sahan-sac/email-kit/layout";
 
 import { providerLabel } from "@/lib/ai/credentials/deps";
-import { sendEmail } from "@/lib/email";
+import { mailDevelopers } from "@/lib/email/developers";
 import { checkBrevo, checkDatabase, checkIndexNow, checkMediaAccounts, checkRedis, checkResend, type IntegrationStatus } from "@/lib/admin/integrations";
 import { guardedFetch } from "@/lib/ai/credentials/address";
 import { readCredentialedEnv } from "@/lib/ai/credentials/server";
 import { limitMeters } from "@/lib/ai/activity/analytics";
 import { limitUsage, loadAiRuntime, readSavedConfig } from "@/lib/ai/runtime";
-import { SUPER_ROLE } from "@/lib/auth/kit-config";
 import { withTx, repos } from "@/lib/data";
 import type { HealthDeps } from "./run";
 
@@ -26,24 +23,6 @@ import type { HealthDeps } from "./run";
 /** A free key check is short: the whole check group has 10 s. */
 const PROVIDER_TIMEOUT_MS = 4_000;
 const PURPOSES = ["blog", "chat"] as const;
-
-/** Developers only (SUPER_ROLE is DEVELOPER in code). */
-async function mailDevelopers(message: Rendered): Promise<boolean> {
-  const developers = await repos.users.activeEmailsByRole(SUPER_ROLE);
-  let ok = true;
-  for (let start = 0; start < developers.length; start += MAX_RECIPIENTS) {
-    const result = await sendEmail({
-      to: developers.slice(start, start + MAX_RECIPIENTS),
-      subject: message.subject,
-      html: message.html,
-      text: message.text,
-      // No AI or integration category exists in the email kit; "security" is the closest operational class.
-      category: "security",
-    });
-    if (!result.ok) ok = false;
-  }
-  return ok && developers.length > 0;
-}
 
 type Credentialed = Awaited<ReturnType<typeof readCredentialedEnv>>;
 

@@ -78,6 +78,7 @@ export function planRun(report: AiRunReport, requestId: string, now: Date, price
       outputTokens,
       estimated: cancelled,
       costMicros,
+      createdAt: now,
     });
 
     const key = `${providerId}\u0000${model ?? ""}`;

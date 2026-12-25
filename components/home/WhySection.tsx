@@ -3,7 +3,8 @@ import HomeSection from "@/components/home/HomeSection";
 import SectionHeading from "@/components/home/SectionHeading";
 import type { PageContent } from "@/lib/cms/registry";
 import { Site, SiteMetadata } from "@/config/site";
-import Image from "next/image";
+import Photo from "@/components/site/Photo";
+import { previewOf } from "@/lib/works/previews";
 import React from "react";
 
 const icons = {
@@ -33,8 +34,9 @@ const WhySection = ({ content: why }: WhySectionProps) => {
           />
           {/* The person behind the promise. The sheet stays light in both themes so the dark suit reads. */}
           <figure className="reveal portrait-ground relative mt-8 aspect-[5/4] w-full overflow-hidden rounded-3xl s640:aspect-[16/10] lg:aspect-[4/5] lg:max-w-[22rem]">
-            <Image
+            <Photo
               src="/me/sahan-full.webp"
+              preview={previewOf("/me/sahan-full.webp")}
               alt={`Portrait of ${Site.authorFullName}`}
               fill
               sizes="(min-width: 1024px) 22rem, 100vw"

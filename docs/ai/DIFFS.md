@@ -11,12 +11,13 @@ git log --no-merges -n 60 --format='%h|%ad|%s' --date=short
 
 Summary = PR branch name (text after the last `/`), not a reviewed description. Read the PR for detail.
 
-Not on master yet: group 2 of the resource audit (portfolio 2.3.1) on `perf/neon-schedules`.
+Not on master yet: group 3 of the resource audit (portfolio 2.3.3) on `fix/audit-group-3`, and portfolio 2.4.0 (scheduler and Neon fallbacks, photos on Cloudinary, npm 1.0.0) on `feat/resilience-and-images`, which contains it.
 
 ## Merged PRs (first-parent master, last 40 merges)
 
 | Date | Merge hash | PR | Summary (branch) |
 | --- | --- | --- | --- |
+| 2026-12-25 | bdead36 | 186 | perf/neon-schedules |
 | 2026-12-25 | 81f544f | 185 | feat/chat-kit-2 |
 | 2026-12-24 | 25eb8f3 | 184 | feat/blog-kit-2 |
 | 2026-12-23 | 372e169 | 183 | feat/ai-core-1 |

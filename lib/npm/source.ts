@@ -36,7 +36,7 @@ async function fetchAndRemember(): Promise<NpmSnapshot> {
   return snapshot;
 }
 
-const cachedSnapshot = cached(fetchAndRemember, ["npm", "packages"], { tags: [TAGS.npmPackages], revalidate: 3600 });
+const cachedSnapshot = cached(fetchAndRemember, ["npm", "packages"], { tags: [TAGS.npmPackages], revalidate: 3600, live: true });
 
 const withLastGood = (load: () => Promise<NpmSnapshot>) =>
   loadWithLastGood(kv, LAST_GOOD_KEY, load, (error, copy) =>

@@ -30,13 +30,28 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 - Chatbot release 3: with two open tabs, a contact form links to the newest conversation. Deleting a lead unlinks its conversation, which may then expire.
 - Chatbot release 3: the weekly job uses the normal Provider rules, not the no-training rule.
 - Chatbot release 3: cancelling and streaming were not tested on Vercel, nor with a real Provider or Voyage.
+- Previews and production share Redis keys (`sahan:`) when they use the same Upstash database. A separate prefix is not the fix: previews would lose the IP allow list that `proxy.ts` reads there. Give previews their own database.
 - The limits on page-view counting are per server instance, not shared. A shared limit would spend the Redis commands it is there to protect.
 - The public posts list API stays cached for 60 seconds, not an hour: a scheduled post appears there when its time comes, and no save happens then to purge it.
+- Portfolio 2.4.0: without the GitHub Actions secret `CRON_SECRET`, a QStash outage is noticed once a day, by the Vercel cron, and not each hour.
+- Portfolio 2.4.0: from 80% of Neon's free limits the site works without the database, but only when the watchdog reports the usage, which needs `CRON_SECRET` in GitHub. Not tried on the live site: the behaviour at rest is covered by unit tests with fakes, and the queue by one test on a real local database (`lib/neon/outbox.db.test.ts`, run by hand).
+- At rest: search with Voyage waits (text search answers); a held form entry shows in the admin up to two hours late; a post scheduled by a path that does not call `notePostDue` can publish up to 110 minutes late; an open admin tab keeps the database awake (about 120 reads an hour).
+- Held writes are sealed with `INTERNAL_SIGNING_SECRET`: changing it while writes wait loses them. Settings, Database limits shows the count.
+- Portfolio 2.4.0: site photos have no second copy. When Cloudinary does not answer, visitors see the blurred preview and the music does not play.
 
 ## Ledger
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | this commit | build | Vercel builds took 3 to 5 minutes: every photo was resized again (27 s) and the type check took 100 s on two cores | Photos are on Cloudinary, so the build makes none; preview builds leave the type check to CI; builds skip test files | no |
+| 2026-12-25 | this commit | build log | Preview builds logged about 200 errors, "DATABASE_URL is not set", although defaults were used on purpose. A Node warning came from the open range `>=24.0.0` | No error is logged when a build has no database; `engines.node` is `24.x` | no |
+| 2026-12-25 | this commit | works page | Structured data put the site address in front of a photo that already had a full address | The photo address is resolved against the site address | not checked |
+| 2026-12-25 | this commit | deploy | Vercel refused the whole build: `/api/cron/catch-up` asked for 300 seconds and this project's plan accepts 60 | One call runs at most 60 seconds and answers `more` while late jobs are left; GitHub Actions and Docker call again. A unit test fails when any route asks for more than 60 | yes |
+| 2026-12-25 | this commit | package check | `verify:packages` failed in CI after the move to pnpm 12, which no longer reads `pnpm.overrides` from `package.json` | The overrides are in the fixture's own `pnpm-workspace.yaml` | not checked |
+| 2026-12-25 | this commit | webhooks and AI addresses | The address was checked, then looked up again to connect, so a name could answer differently the second time. Found in the resource audit | `lib/monitoring/pinned-fetch.ts` connects to the checked address. One block list serves monitors, webhooks and AI addresses | not checked |
+| 2026-12-25 | this commit | release | The workflows used pnpm 9 and actions by tag, which can be moved. Found in the resource audit | pnpm 12 as used locally, actions pinned to commits | not checked |
+| 2026-12-25 | this commit | AI cost | AI work went on after the admin had left the page. Found in the resource audit | Nine routes stop (`supportsCancellation`), and `keepRunning` holds the function until usage is recorded | not checked |
+| 2026-12-25 | this commit | browser download | Every page shipped the animation library for its icons, and the footer fetched pages nobody asked for. Found in the resource audit | Icons are plain drawings until first used; footer links do not prefetch | not checked |
 | 2026-12-25 | this commit | page views | Anyone could send page views without a limit. Each one costs Redis commands, so a script could use up the free allowance. Found in the resource audit | Limits in memory come first: 2,000 views a day for each instance, 30 a minute for each address. Refused views get the same answer | not checked |
 | 2026-12-25 | this commit | cache | A cache purge that Redis refused was reported as done, so old pages could stay for a day. Found in the resource audit | The purge writes to Redis directly, tries again after 5 s and 30 s, rebuilds the pages, and tells the admin | not checked |
 | 2026-12-25 | this commit | daily jobs | `blog-publish`, `session-cleanup`, `audit-prune` and `sign-in-links` answered 200 after an error, so QStash did not try again. Found in the resource audit | They answer 500 | not checked |

@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Photo from "@/components/site/Photo";
 import Link from "next/link";
 import React from "react";
 
@@ -53,7 +53,7 @@ const Footer = () => (
         <div className="grid gap-x-10 gap-y-10 lg:grid-cols-[1.2fr_1.3fr_1.2fr]">
           <div className="flex items-center gap-4 lg:items-start">
             <span className="portrait-ground relative block size-14 shrink-0 overflow-hidden rounded-2xl">
-              <Image src="/me/sahan-close-up.webp" alt="" fill sizes="56px" className="object-cover [object-position:50%_18%]" />
+              <Photo src="/me/sahan-close-up.webp" alt="" fill sizes="56px" className="object-cover [object-position:50%_18%]" />
             </span>
             <p className="flex flex-col gap-1">
               <span className="text-[17px] font-semibold leading-tight">{Site.authorFullName}</span>
@@ -93,6 +93,7 @@ const Footer = () => (
           </div>
 
           <div className="grid grid-cols-2 gap-x-8">
+            {/* No prefetch below: every page shows these links, and few visitors follow one. */}
             <nav aria-labelledby="footer-site">
               <h2 id="footer-site" className={groupLabel}>
                 Site
@@ -100,7 +101,7 @@ const Footer = () => (
               <ul>
                 {SITE_LINKS.map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href} className={item}>
+                    <Link href={link.href} prefetch={false} className={item}>
                       <span className={line}>{link.label}</span>
                     </Link>
                   </li>
@@ -135,7 +136,7 @@ const Footer = () => (
             <ul className="flex flex-wrap gap-x-5">
               {LEGAL_LINKS.map((link) => (
                 <li key={link.href}>
-                  <Link href={link.href} className={cn(item, "w-auto min-w-11")}>
+                  <Link href={link.href} prefetch={false} className={cn(item, "w-auto min-w-11")}>
                     <span className={line}>{link.label}</span>
                   </Link>
                 </li>

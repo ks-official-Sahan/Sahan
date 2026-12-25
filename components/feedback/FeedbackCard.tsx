@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Photo from "@/components/site/Photo";
 import type { PublicFeedback } from "@/lib/data/feedback";
 import { cn } from "@/lib/utils";
 
@@ -11,7 +11,7 @@ export function initialsOf(name: string): string {
 
 export const FeedbackAvatar = ({ name, url, className }: { name: string; url: string | null; className?: string }) =>
   url ? (
-    <Image src={url} alt="" width={48} height={48} sizes="48px" className={cn("size-12 shrink-0 rounded-full object-cover", className)} />
+    <Photo src={url} alt="" width={48} height={48} sizes="48px" className={cn("size-12 shrink-0 rounded-full object-cover", className)} />
   ) : (
     <span aria-hidden="true" className={cn("grid size-12 shrink-0 place-items-center rounded-full bg-bICON_FADE text-sm font-semibold text-bICON", className)}>
       {initialsOf(name)}

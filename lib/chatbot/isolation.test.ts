@@ -22,18 +22,26 @@ const ALLOWED = [
   /^@sahan-sac\/auth-kit\/login-unlock$/,
   /^@\/config\/site$/,
   /^@\/lib\/ai\//,
-  /^@\/lib\/cache\/(fallback|ratelimit)$/,
+  // redis and tags: the key-value store and tag names, no content.
+  /^@\/lib\/cache\/(fallback|ratelimit|redis|tags)$/,
   // The link rule: a pure check of one string, no imports.
   /^@\/lib\/cms\/href$/,
   /^@\/lib\/(env|log|site-url)$/,
   /^@\/lib\/security\//,
   /^@\/lib\/settings\/(schema|service)$/,
   /^@\/lib\/data\/knowledge-reader$/,
+  // rest: one flag in Redis, whether the database may be used now. kept: a sealed
+  // copy of what the caller itself loads. outbox: writes held while the database
+  // rests; a test below holds each chatbot file to its own repositories.
+  /^@\/lib\/neon\/(rest|kept|outbox)$/,
+  // isDbUnavailable only: a pure check of one error.
+  /^@\/lib\/data\/prisma\/errors$/,
 ];
 
 /** The files that may open the database client, and the one repository each may use. */
 const STORES = new Map([
   ["lib/chatbot/session.ts", "chat"],
+  ["lib/chatbot/live-store.ts", "chat"],
   ["lib/chatbot/daily-limit.ts", "chatDaily"],
 ]);
 
@@ -96,6 +104,17 @@ test("the conversation store and the daily count use their own repository only",
     assert.ok(uses.length > 0, file);
     for (const use of uses) assert.match(use, new RegExp(`^repos\\.${name}(\\.|$)`), file);
   }
+});
+
+test("a held write from the chatbot names only the chatbot's own repositories", () => {
+  let seen = 0;
+  for (const file of chatRequestFiles().keys()) {
+    for (const [, repo] of read(file).matchAll(/(?:\bsave\(|\)\(|\benqueue\(|: Write = )\s*\[\s*"(\w+)"/g)) {
+      seen += 1;
+      assert.match(repo, /^(chat|chatDaily)$/, `${file} must not write to ${repo}`);
+    }
+  }
+  assert.ok(seen > 0, "the walk must reach a held write");
 });
 
 test("the Knowledge reader hands out its read methods and nothing else", () => {

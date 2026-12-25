@@ -5,7 +5,10 @@ import { repos } from "@/lib/data";
 import type { FeedbackEmailField, FeedbackRow } from "@/lib/data/feedback";
 import { sendEmail } from "@/lib/email";
 import { feedbackApproved, feedbackNotify, feedbackThanks } from "@/lib/email/templates";
+import { TAGS } from "@/lib/cache/tags";
 import { log } from "@/lib/log";
+import { kept } from "@/lib/neon/kept";
+import { saver, type Save } from "@/lib/neon/outbox";
 import { absoluteUrl } from "@/lib/site-url";
 
 // The three Feedback emails. Each records its outcome on the row, so the
@@ -14,21 +17,30 @@ import { absoluteUrl } from "@/lib/site-url";
 /** Who moderates Feedback: the fixed roles that hold feedback:approve. */
 export const FEEDBACK_MODERATOR_ROLES = ["DEVELOPER", "SUPER_ADMIN"];
 
-async function record(id: string, field: FeedbackEmailField, ok: boolean): Promise<void> {
+/**
+ * `save` is the writer of the public post that took the Feedback: while the
+ * database rests the row waits in the queue, and its status follows it there.
+ * The admin's email (sendApproved) has none and writes to the database itself.
+ */
+async function record(id: string, field: FeedbackEmailField, ok: boolean, save?: Save): Promise<void> {
+  const status = ok ? "SENT" : "FAILED";
   try {
-    await repos.feedback.setEmailStatus(id, field, ok ? "SENT" : "FAILED");
+    await (save ? save(["feedback", "setEmailStatus", id, field, status]) : repos.feedback.setEmailStatus(id, field, status));
   } catch (error) {
     log.error("feedback email status write failed", { id, field, error: error instanceof Error ? error.message : String(error) });
   }
 }
 
 /** One email to every active developer and super admin. The link signs them in, then opens this Feedback. */
-export async function notifyModerators(feedback: FeedbackRow): Promise<void> {
-  const moderators = await repos.users.listActiveByRoles(FEEDBACK_MODERATOR_ROLES);
-  const to = [...new Set(moderators.map((user) => user.email.toLowerCase()))];
+export async function notifyModerators(feedback: FeedbackRow, save: Save = saver("forms")): Promise<void> {
+  // While the database rests, the addresses come from a saved copy that lasts until the rest ends.
+  const emails = await kept("forms", ["feedback-moderators"], [TAGS.neonRest], async () =>
+    (await repos.users.listActiveByRoles(FEEDBACK_MODERATOR_ROLES)).map((user) => user.email.toLowerCase()),
+  );
+  const to = [...new Set(emails)];
   if (to.length === 0) {
     log.warn("feedback has no moderator to notify", { id: feedback.id });
-    await record(feedback.id, "notifyStatus", false);
+    await record(feedback.id, "notifyStatus", false, save);
     return;
   }
   const template = feedbackNotify({
@@ -40,13 +52,13 @@ export async function notifyModerators(feedback: FeedbackRow): Promise<void> {
   });
   // Bcc so moderators never see each other's addresses.
   const result = await sendEmail({ to: to[0]!, bcc: to.slice(1), subject: template.subject, html: template.html, text: template.text, category: "contact" });
-  await record(feedback.id, "notifyStatus", result.ok);
+  await record(feedback.id, "notifyStatus", result.ok, save);
 }
 
-export async function sendThanks(feedback: FeedbackRow): Promise<void> {
+export async function sendThanks(feedback: FeedbackRow, save: Save = saver("forms")): Promise<void> {
   const template = feedbackThanks({ name: feedback.name });
   const result = await sendEmail({ to: feedback.email, subject: template.subject, html: template.html, text: template.text, category: "contact" });
-  await record(feedback.id, "thanksStatus", result.ok);
+  await record(feedback.id, "thanksStatus", result.ok, save);
 }
 
 export async function sendApproved(feedback: FeedbackRow): Promise<void> {

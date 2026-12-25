@@ -2,8 +2,41 @@
   "regions": [
     "iad1"
   ],
+  "crons": [
+    {
+      "path": "/api/cron/catch-up",
+      "schedule": "0 5 * * *"
+    }
+  ],
   "functions": {
     "app/api/chat/route.ts": {
+      "supportsCancellation": true
+    },
+    "app/api/admin/ai/claims/route.ts": {
+      "supportsCancellation": true
+    },
+    "app/api/admin/ai/generate-image/route.ts": {
+      "supportsCancellation": true
+    },
+    "app/api/admin/ai/generate-post/route.ts": {
+      "supportsCancellation": true
+    },
+    "app/api/admin/ai/seo/route.ts": {
+      "supportsCancellation": true
+    },
+    "app/api/admin/ai/suggestions/image/route.ts": {
+      "supportsCancellation": true
+    },
+    "app/api/admin/ai/suggestions/links/route.ts": {
+      "supportsCancellation": true
+    },
+    "app/api/admin/ai/suggestions/titles/route.ts": {
+      "supportsCancellation": true
+    },
+    "app/api/admin/ai/tools/text/route.ts": {
+      "supportsCancellation": true
+    },
+    "app/api/admin/ai/writing/outline/route.ts": {
       "supportsCancellation": true
     }
   },

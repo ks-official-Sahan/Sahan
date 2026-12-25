@@ -8,6 +8,7 @@
 
 import { createHash } from "node:crypto";
 
+import { SITE_ASSETS, photoUrl } from "@/lib/image-loader.mjs";
 import { TURNSTILE_FLEXIBLE_MIN_PX, TURNSTILE_ORIGIN, TURNSTILE_SITE_KEY, TURNSTILE_UNLOCK_ACTION } from "@/lib/security/turnstile";
 
 /** Where a configured path may not point: app internals and the admin routes the proxy already owns. */
@@ -36,7 +37,7 @@ const BASE_HEADERS = {
   "Referrer-Policy": "same-origin",
   "X-Frame-Options": "DENY",
 } as const;
-const BASE_CSP = "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+const BASE_CSP = `default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' ${SITE_ASSETS}; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`;
 
 // The page's one inline script: the Show/Hide button of the secret field, and, for
 // Turnstile, the compact size on a narrow card (Cloudflare's script reads data-size only after
@@ -85,9 +86,8 @@ const FAILURE_TEXT: Record<UnlockFailure, string> = {
 const UNLOCK_FONT = "/fonts/manrope-latin.woff2";
 
 // The admin's mark (components/admin/shell/BrandMark.tsx): the owner's portrait.
-// A file in public/, because this page is plain HTML from the proxy and loads no app code.
-// 112px copy of sahan-close-up.webp: the full file is 295 KB for a 28px mark.
-const UNLOCK_PORTRAIT = "/me/sahan-mark.webp";
+// Its full address, because this page is plain HTML from the proxy and loads no app code.
+const UNLOCK_PORTRAIT = photoUrl("/me/sahan-mark.webp", 128);
 
 /**
  * The page. `action` is a path from unlockFormPath (already restricted to safe

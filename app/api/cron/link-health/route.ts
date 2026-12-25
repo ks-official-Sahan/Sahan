@@ -1,4 +1,4 @@
-import { isValidCronSecret } from "@/lib/cron/auth";
+import { cronRoute } from "@/lib/cron/route";
 import { invalidate } from "@/lib/cache/invalidate";
 import { forCollection } from "@/lib/cache/plan";
 import { linkHealthJob } from "@/lib/cron/link-health";
@@ -14,11 +14,7 @@ import { siteOrigins } from "@/lib/site-url";
 
 export const maxDuration = 60;
 
-export async function GET(request: Request) {
-  if (!isValidCronSecret(request.headers.get("authorization"), process.env.CRON_SECRET)) {
-    return new Response(null, { status: 401 });
-  }
-
+export const GET = cronRoute("link-health", async () => {
   try {
     const result = await linkHealthJob({
       repo: repos.projects,
@@ -31,7 +27,7 @@ export async function GET(request: Request) {
     log.error("cron link-health: unexpected error", { error: String(err) });
     return new Response(null, { status: 500 });
   }
-}
+});
 
 // QStash schedules call with POST by default (scripts/qstash-schedules.mjs).
 export const POST = GET;

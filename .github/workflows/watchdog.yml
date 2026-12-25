@@ -1,0 +1,67 @@
+name: Watchdog
+
+# Every hour: reports the Neon free-plan usage to the site and asks it to run
+# any scheduled job QStash missed (app/api/cron/catch-up). It needs neither
+# Upstash nor Vercel Cron. Secrets: CRON_SECRET (the same value as on Vercel),
+# NEON_API_KEY and NEON_PROJECT_ID. Without CRON_SECRET it does nothing.
+# GitHub turns a schedule off after 60 days without a commit; the Actions page
+# then shows a button to turn it on again.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: watchdog
+  cancel-in-progress: false
+
+jobs:
+  catch-up:
+    if: github.repository == 'ks-official-Sahan/Sahan'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID || secrets.NEON_PROJECT_ID }}
+      SITE_ORIGIN: ${{ vars.SITE_ORIGIN || 'https://sahansachintha.vercel.app' }}
+    steps:
+      # The numbers are not printed: this log is public.
+      - name: Report usage and run late jobs
+        run: |
+          set -euo pipefail
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::notice::Watchdog skipped. Add the CRON_SECRET repository secret to turn it on."
+            exit 0
+          fi
+          body='{}'
+          if [ -n "$NEON_API_KEY" ] && [ -n "$NEON_PROJECT_ID" ]; then
+            if project=$(curl -sSf --max-time 30 -H "Authorization: Bearer $NEON_API_KEY" "https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID"); then
+              body=$(jq -c '.project | {neon: {
+                computeSeconds: .compute_time_seconds,
+                transferBytes: .data_transfer_bytes,
+                storageBytes: (.synthetic_storage_size // 0),
+                periodStart: .consumption_period_start,
+                periodEnd: .consumption_period_end}}' <<<"$project")
+            else
+              echo "::warning::Neon did not report the usage. Late jobs still run."
+            fi
+          fi
+          send() {
+            curl -sS --max-time 90 -o answer.json -w '%{http_code}' -X POST "$SITE_ORIGIN/api/cron/catch-up" \
+              -H "Authorization: Bearer $CRON_SECRET" -H "Content-Type: application/json" --data "$1" || true
+          }
+          status=$(send "$body")
+          # A report the site refuses must not stop the late jobs.
+          if [ "$status" = "400" ]; then
+            echo "::warning::The site refused the Neon report."
+            status=$(send '{}')
+          fi
+          # One call runs for 60 s at most, so the site asks for another while jobs are left.
+          for _ in 1 2 3 4 5 6 7; do
+            [ "$status" = "200" ] && [ "$(jq -r '.more' answer.json)" = "true" ] || break
+            status=$(send '{}')
+          done
+          [ "$status" = "200" ] || echo "::warning::The site answered $status."

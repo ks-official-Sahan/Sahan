@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import Photo from "@/components/site/Photo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -11,11 +11,13 @@ import { Projects } from "@/contents/projects";
 import { developerPageOf, isWebsiteOnly, previewLink, resolveLinks, teamOf } from "@/lib/works/links";
 import { Site, SiteMetadata } from "@/config/site";
 import { getProjects } from "@/lib/collections";
+import { assetUrl } from "@/lib/image-loader.mjs";
 import { pageMetadata } from "@/lib/metadata";
 import { isIndexableProject, projectPageTitle, roleInSentence } from "@/lib/seo/copy";
 import { jsonLdHtml } from "@/lib/seo/json-ld";
 import { siteUrl } from "@/lib/site-url";
 import { cn } from "@/lib/utils";
+import { withPreviews } from "@/lib/works/previews";
 import type { Project } from "@/types/project";
 
 export async function generateStaticParams(): Promise<Array<{ slug: string }>> {
@@ -51,8 +53,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const [projects, origin] = await Promise.all([getProjects(Projects), siteUrl()]);
   const index = projects.findIndex((item) => item.slug === slug);
-  const project = projects[index];
-  if (!project) notFound();
+  if (!projects[index]) notFound();
+  const project = withPreviews(projects[index]);
 
   const url = `${origin}/works/${project.slug}`;
   const live = previewLink(project);
@@ -74,7 +76,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
       dateCreated: project.year,
       inLanguage: "en",
       keywords: project.tech?.length ? project.tech.join(", ") : undefined,
-      image: project.image ? `${origin}${project.image.src}` : undefined,
+      image: project.image ? new URL(assetUrl(project.image.src), origin).href : undefined,
       sameAs: site?.url,
       author: {
         "@type": "Person",
@@ -206,13 +208,14 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
                   )}
                   style={image.background ? { backgroundColor: image.background } : undefined}
                 >
-                  <Image
+                  <Photo
                     src={image.src}
                     alt={image.alt}
+                    preview={image.preview}
                     fill
                     sizes={phone ? "(min-width: 768px) 240px, 50vw" : "(min-width: 768px) 500px, 100vw"}
-                    className={cn("photo", phone ? "object-contain" : "object-cover")}
-                    style={phone ? undefined : { objectPosition: image.position }}
+                    className={cn("photo", !phone && "object-cover")}
+                    style={phone ? { objectFit: "contain" } : { objectPosition: image.position }}
                   />
                 </li>
               );
