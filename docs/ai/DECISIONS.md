@@ -134,12 +134,14 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 - A failing job is tried twice when it fails fast, then waits until it is late again: hourly retries would use the compute the guard protects.
 - Where: `lib/cron/catch-up.ts`, `lib/cron/route.ts`, `lib/cron/schedule.ts`; `.github/workflows/watchdog.yml`; `docs/admin.md`, "When the scheduler fails".
 
-**The site slows its own jobs, then stops using Neon at 80% of the free limits.**
-- Why: at 100 compute hours or 5 GB of transfer Neon stops the database for the rest of the period. The usage is read by GitHub Actions, because the Neon key must not be on Vercel.
-- Alternatives rejected: read replicas (they use the same 100 hours on the free plan); reading the usage from the database (that wakes it).
-- At 80% public reads use their last good copy, forms go out by email and jobs wait until the period ends (owner's choice, 2026-12-25). Sign-in and the admin keep the last 20%: blocking them would lock the owner out.
-- Known limit: this cannot promise that Neon never stops. Admin work and builds still use compute, and Neon's numbers can be an hour old.
-- Where: `lib/neon/budget.ts`, `lib/neon/level.ts`, `lib/neon/rest.ts`; `lib/cache/cached.ts`.
+**From 80% of Neon's free limits the site works without the database; nothing is switched off.**
+- Why: at 100 compute hours or 5 GB of transfer Neon stops the database for the rest of the period. The owner's rule (2026-12-25): no visitor, form or job may be cut off to prevent that. The usage is read by GitHub Actions, because the Neon key must not be on Vercel.
+- How: writes are held in a sealed, ordered queue in Redis and saved exactly once by the next job that wakes the database (`lib/neon/outbox.ts`); reads use sealed copies (`lib/neon/kept.ts`, and `cached()` serves its last copy). Monitors run from a sealed snapshot and wake the database about every two hours. About 18 wakes a day, 0.36 compute hours.
+- A fixed hold at 95% leaves the database alone (no setting reaches it; "rest" is 94% at most). Without Redis every part uses the database directly: the fallback of a fallback is never a refusal.
+- Alternatives rejected: refusing with 503 and email-only forms (the first version; it cut visitors off); read replicas (they use the same 100 hours); reading the usage from the database (that wakes it); a second database for the queue (a new service to run for a few writes a day).
+- Voyage search waits at rest: its vectors and strict limit are in the database, and a strict limit is never counted in two places. A provider with a strict limit is tried last.
+- Known limits: Neon's numbers can be an hour old; admin work and builds still use compute; a held entry appears in the admin up to two hours late; a non-strict AI usage limit can be passed by up to one day's use at rest; held writes cannot be opened after `INTERNAL_SIGNING_SECRET` changes.
+- Where: `lib/neon/*`; `lib/cache/cached.ts`; `lib/monitoring/quiet.ts`; `lib/cron/route.ts`; `lib/inquiries/submit.ts`; `lib/ai/runtime.ts`; `components/admin/settings/DatabaseLimitsForm.tsx`.
 
 **Site photos and music are only on Cloudinary, uploaded by hand with one command.**
 - Why: the owner wants no copies in the repo. The build no longer resizes or uploads anything, which saves about 30 seconds on Vercel, and a deploy does not need the Cloudinary keys.

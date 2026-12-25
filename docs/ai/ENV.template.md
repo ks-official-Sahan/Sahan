@@ -48,7 +48,7 @@ Sources: `lib/env.ts` (Zod schema), `lib/env-rules.ts` (production rules), `.env
 | MIGRATE_ON_BUILD | No | Controls running migrations at build. Read the .env.example comment first | n/a | n/a |
 | BACKUP_DATABASE_URL, BACKUP_DIRECT_DATABASE_URL | No | Second database that gets the same migrations | Second Neon database | As DATABASE_URL |
 | NEON_API_KEY, NEON_PROJECT_ID, NEON_BRANCH_ID | No. Local scripts and GitHub Actions only, never Vercel | Neon API for scripts, the CI e2e job and the usage report of the watchdog | Neon console, project-scoped key | Revoke key in Neon, create new one |
-| NEON_BUDGET | No | `off` on a paid Neon plan: the site ignores the free-plan guard | You choose | Edit value and redeploy |
+| NEON_BUDGET | No | `off` on a paid Neon plan: the site ignores the free-plan guard (limits are set in Settings, Database limits) | You choose | Edit value and redeploy |
 | NEON_WS_PROXY | No | Read directly by code (Neon driver setting; exact effect not verified here) | Your setup | Edit value |
 
 ## Redis and QStash (Upstash)

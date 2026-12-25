@@ -939,37 +939,68 @@ The watchdog reads the usage every hour and the site slows itself down first:
 | --- | --- | --- |
 | normal | under 70%, and on pace to last the period | nothing |
 | save | from 70%, or earlier when a third is used and the pace would run out | monitors every 2 hours |
-| stop | from 80% | the site stops using the database, until the period ends |
+| rest | from 80% | the site works without the database (below) |
+| hold | from 95%, fixed | the database is left alone until the period ends |
 
-At **stop**:
+You set the two percentages, and switch each limit on or off, in
+**Settings, Database limits**. "Rest" can be 94% at most: the hold at 95%
+cannot be changed, because the last 5% is what keeps Neon from stopping the
+database.
 
-- Public pages show their last good copy from Redis. A page that has no copy is
-  read from the database once and then kept.
-- Contact messages and privacy requests reach you by email only. They are not
-  saved as leads.
-- The chatbot answers with the contact form. Ratings and feedback ask the
-  visitor to use the contact page.
-- Every scheduled job waits, except the backup and the audit clean-up, which run
-  once a week. A post that is due is published when the period ends.
-- **Sign-in and the admin keep working.** They use the last 20%, so you are not
-  locked out. Leave a page open for as short a time as you can.
-- Builds and migrations still reach the database.
+At **rest** nothing is switched off. Each part works another way:
+
+- **Public pages, media links, paged blog reads and sitemaps** show their last
+  good copy from Redis. A page with no copy is read from the database once and
+  then kept.
+- **Contact, chat contact, privacy and feedback forms** are accepted as usual.
+  You get the same emails. The entry is held and appears in the admin when the
+  database is next awake (within about two hours). The link in the email opens
+  the lead only after that.
+- **The chatbot** answers as usual. The conversation, the daily count and the
+  Knowledge are read from sealed copies. It uses the text search; search with
+  Voyage waits, because its vectors and its strict limit are in the database.
+  A provider with a strict limit is tried last.
+- **Ratings, email delivery events, API client use counts and AI activity** are
+  held and saved later with their true time.
+- **Scheduled jobs** all keep their times. Monitors check every 30 minutes from
+  a sealed snapshot and use the database about every two hours, at once when a
+  Monitor changes state, and when a post is due.
+- **Sign-in and the admin keep working** on the database. Leave a page open for
+  as short a time as you can: an open admin tab keeps the database awake.
+
+**Held writes** wait in Redis, sealed with `INTERNAL_SIGNING_SECRET`, in the
+order they were made. Each is saved exactly once, by the next job that wakes
+the database. One that the database refuses is set aside, developers get an
+email, and **Settings, Database limits** shows a button to try it again.
+**Before you change `INTERNAL_SIGNING_SECRET`, wait until that screen shows no
+waiting writes:** writes sealed with the old secret cannot be opened.
+
+Each part has its own switch under "What keeps working without the database".
+A part that is switched off uses the database directly at rest.
+
+At **hold** (95%) jobs wait, held writes wait and monitors only check and
+email. Forms, the chatbot and pages go on as at rest. A page or setting that
+has no copy yet is still read from the database once. It ends with the period,
+or when you switch that limit off.
+
+When Redis is missing or not answering, every part uses the database directly.
+Nothing is refused.
 
 Developers get one email for each level in each period. "Save" goes back to
-normal after two days without a new report. "Stop" stays until the period ends.
+normal after two days without a new report. "Rest" and "hold" stay until the
+period ends.
 
 - **Turn it on.** Add the GitHub Actions secret `NEON_API_KEY` and the variable
   `NEON_PROJECT_ID`, beside `CRON_SECRET`. Never put the Neon key on Vercel.
 - **Also set** the autoscaling maximum to 0.25 CU in the Neon console. A larger
   compute uses the hours faster.
 - **On a paid plan** set `NEON_BUDGET=off` on Vercel and redeploy. The site then
-  ignores the level. Set it too when the site stopped and you need it back at once.
+  ignores the level.
 - **Without `CRON_SECRET` in GitHub** no usage is reported, so the site never
   slows down or stops by itself.
 - **This is a guard, not a promise.** Admin work and builds still use compute.
-  Neon reports usage up to an hour late. When the database does stop, public
-  pages show their last good copy from Redis; sign-in, the admin and saved
-  form entries need the database.
+  Neon reports usage up to an hour late. If the database does stop, the site
+  goes on as at rest; only sign-in and the admin need the database.
 - Read replicas are not used: on the free plan they take from the same 100 hours.
 
 Seed the first Products once with `pnpm db:seed-monitoring`. It writes only
