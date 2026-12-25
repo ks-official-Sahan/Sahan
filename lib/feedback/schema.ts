@@ -1,9 +1,8 @@
 import { z } from "zod";
 
-// The public Feedback form (app/api/feedback). Pure, so it is unit-tested.
+import { FEEDBACK_MESSAGE_MAX, FEEDBACK_MESSAGE_MIN } from "./limits";
 
-export const FEEDBACK_MESSAGE_MIN = 20;
-export const FEEDBACK_MESSAGE_MAX = 1000;
+// The public Feedback form (app/api/feedback). Pure, so it is unit-tested.
 
 const oneLine = z.string().refine((value) => !/[\r\n]/.test(value), "Cannot contain line breaks.");
 const optionalText = (max: number, label: string) =>

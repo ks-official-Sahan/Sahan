@@ -27,7 +27,7 @@ export function siteOrigins(): string[] {
 }
 
 /** Cache tag of the resolved origin; refreshSiteUrl() purges it. */
-const SITE_URL_TAG = "site-url";
+export const SITE_URL_TAG = "site-url";
 
 // The resolution runs inside a "use cache" scope: the root metadata is
 // prerendered at build time, and Cache Components only allow the probe's

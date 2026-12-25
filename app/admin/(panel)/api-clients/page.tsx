@@ -21,7 +21,7 @@ import { getGitHubSnapshot } from "@/lib/github-feed/source";
 import type { GitHubSnapshot } from "@/lib/github-feed/types";
 import { log } from "@/lib/log";
 import { daysUntil } from "@/lib/github-feed/token-expiry";
-import { readNpmSnapshot } from "@/lib/npm/source";
+import { getNpmSnapshot } from "@/lib/npm/source";
 import { getSetting } from "@/lib/settings/service";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
@@ -132,7 +132,7 @@ async function ApiClientsPageContent() {
     getSetting("github.feed"),
     getSetting("npm.packages"),
     snapshotOrNull(),
-    readNpmSnapshot().catch((error: unknown) => {
+    getNpmSnapshot().catch((error: unknown) => {
       log.warn("npm snapshot unavailable in admin", { error: error instanceof Error ? error.message : String(error) });
       return null;
     }),

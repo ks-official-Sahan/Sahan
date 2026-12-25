@@ -3,7 +3,7 @@
 import { HomeContainer } from "@/components/home/HomeSection";
 import ProjectCard from "@/components/works/ProjectCard";
 import { platformLabels } from "@/components/works/ProjectPreview";
-import { teamOf } from "@/contents/projects";
+import { teamOf } from "@/lib/works/links";
 import { cn } from "@/lib/utils";
 import type { PageContent } from "@/lib/cms/registry";
 import type { Project, ProjectPlatform } from "@/types/project";

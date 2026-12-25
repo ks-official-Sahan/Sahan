@@ -8,7 +8,7 @@ import { dbConfigured, isBuildPhase } from "@/lib/db/state";
 import { noteCache } from "@/lib/observability/timing";
 
 import type { Kv } from "./memory";
-import { kv } from "./redis";
+import { kv, setShared } from "./redis";
 
 // The only file that wraps Next's cache. Cache Components is on
 // (next.config.ts), so cached() runs its loader inside a "use cache" scope:
@@ -118,9 +118,12 @@ export async function readThrough<T>(store: Kv, keyParts: string[], tags: string
  * before a purge, serving stale data. A random generation never repeats, and
  * an expired one reads as "0", whose values are older than this key's TTL
  * (twice the data TTL) and so already gone.
+ *
+ * Rejects when Redis did not take the write: other instances would go on
+ * serving the old value, and a page rebuilt from it keeps it for a day.
  */
 export async function purgeRedisTag(tag: string): Promise<void> {
-  await kv.set(redisTagVersionKey(tag), randomUUID(), { ttlSeconds: REDIS_CACHE_CAP_SECONDS * 2 });
+  await setShared(redisTagVersionKey(tag), randomUUID(), { ttlSeconds: REDIS_CACHE_CAP_SECONDS * 2 });
 }
 
 interface Entry {

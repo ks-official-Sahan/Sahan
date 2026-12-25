@@ -7,7 +7,7 @@ import WorksBehind from "@/components/works/WorksBehind";
 import WorksExplorer from "@/components/works/WorksExplorer";
 import type { PageContent } from "@/lib/cms/registry";
 import type { PublicFeedback } from "@/lib/data/feedback";
-import { teamOf } from "@/contents/projects";
+import { teamOf } from "@/lib/works/links";
 import type { Project } from "@/types/project";
 import type { SkillCategory } from "@/types/skills";
 import React, { ReactNode } from "react";

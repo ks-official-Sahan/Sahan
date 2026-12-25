@@ -204,10 +204,14 @@ async function statsFor(client: DbClient, ids: string[], now: Date): Promise<Map
       GROUP BY "monitorId", date_trunc('hour', "at")
       ORDER BY "monitorId", date_trunc('hour', "at")`,
     client.$queryRaw<Array<{ monitorId: string; ok: boolean; latencyMs: number | null; message: string }>>`
-      SELECT DISTINCT ON ("monitorId") "monitorId", ok, "latencyMs", message
-      FROM ${checks}
-      WHERE "monitorId" IN (${inIds})
-      ORDER BY "monitorId", "at" DESC`,
+      SELECT wanted.id AS "monitorId", newest.ok, newest."latencyMs", newest.message
+      FROM unnest(${ids}::text[]) AS wanted(id)
+      CROSS JOIN LATERAL (
+        SELECT ok, "latencyMs", message FROM ${checks}
+        WHERE "monitorId" = wanted.id
+        ORDER BY "at" DESC
+        LIMIT 1
+      ) AS newest`,
     client.monitorIncident.groupBy({
       by: ["monitorId"],
       where: { monitorId: { in: ids }, endedAt: null },

@@ -3,7 +3,6 @@
 import Icon from "@/components/icons/Icon";
 import ServiceCard from "@/components/about/ServiceCard";
 import TabChip from "@/components/about/TabChip";
-import { MyServices } from "@/contents/service";
 import type { ServiceCategory } from "@/types/service";
 import type { PageContent } from "@/lib/cms/registry";
 import Link from "next/link";
@@ -11,11 +10,10 @@ import React, { useState } from "react";
 
 interface ServiceBoxProps {
   content: PageContent<"about">;
-  serviceGroups?: ServiceCategory[] | null;
+  categories: ServiceCategory[];
 }
 
-const ServiceBox = ({ content, serviceGroups }: ServiceBoxProps) => {
-  const categories = serviceGroups ?? MyServices.categories;
+const ServiceBox = ({ content, categories }: ServiceBoxProps) => {
   const [selectedId, setSelectedId] = useState<string | number>(categories[0]?.id ?? "");
 
   const services =

@@ -3,7 +3,7 @@
 import ProjectLinks from "@/components/works/ProjectLinks";
 import ProjectPreview, { platformLabels } from "@/components/works/ProjectPreview";
 import Icon from "@/components/icons/Icon";
-import { primaryLink } from "@/contents/projects";
+import { primaryLink } from "@/lib/works/links";
 import { cn } from "@/lib/utils";
 import type { Project, ProjectLinkKind, ProjectStatus } from "@/types/project";
 import Link from "next/link";

@@ -114,7 +114,7 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 **Public cache tags use stale-while-revalidate ("max"), not `{ expire: 0 }`.**
 - Why: a database blip during regeneration never blanks the public site.
 - Alternatives rejected: `{ expire: 0 }` (not used for public tags).
-- Where: `lib/cache/invalidate.ts` header comment; `docs/plan/admin-cms-adr.md` section 5.1 and R16. Cache purge Redis calls time out after 1.5 s and fail over to memory.
+- Where: `lib/cache/invalidate.ts` header comment; `docs/plan/admin-cms-adr.md` section 5.1 and R16. A purge writes to Redis directly with a 1.5 s limit (`lib/cache/purge.ts`). When that fails it tries again after 5 s and 30 s, and the admin sees a notice.
 
 ## Operations
 
@@ -174,7 +174,7 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 - Links in emails, copied links and QStash steps use `liveSiteUrl()` (at most five minutes old), so a dead domain is not sent out for a day.
 - The monitors job records the active domain in Redis and purges the pages when it changes (`lib/site/page-origin.ts`). A change counts only when two probes agree, so one slow answer does not rebuild the site.
 - `cacheMaxMemorySize: 0` (`next.config.ts`): Next's in-memory cache hears of a purge only on the instance that ran it. Another warm instance could rebuild a page from its old copy and keep that for a day. Every fill reads Redis, whose tag generations all instances share. The cost is one Redis round trip where a warm instance had a memory hit.
-- Known limit: if Redis is unreachable during a save, an instance can rebuild a page from a copy up to five minutes old. Saving again fixes it. A change made straight in the database shows within a day.
+- Known limit: if Redis stays unreachable for about 35 s after a save, a page can be rebuilt from an old copy. The admin sees a notice; saving again fixes it. A change made straight in the database shows within a day.
 - The proxy skips `robots.txt`, the sitemaps and the share images, so those stay available in maintenance mode. A hidden admin tab does not check its session; it checks when it is shown.
 - The monitors job also publishes due posts, since a page no longer looks every five minutes. The daily `blog-publish` job is the fallback.
 - Where: `lib/cache/cached.ts` (`DEFAULT_REVALIDATE_SECONDS`); `lib/site-url.ts`; `next.config.ts`; `proxy.ts` (`matcher`, tested in `lib/proxy-matcher.test.ts`); `app/api/cron/monitors/route.ts`; `scripts/qstash-schedules.mjs`.

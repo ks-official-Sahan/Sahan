@@ -14,7 +14,7 @@ import {
   type SourceOption,
 } from "@sahan-sac/blog-kit/sources";
 
-import { resolveLinks } from "@/contents/projects";
+import { resolveLinks } from "@/lib/works/links";
 import { dropImagePrompts } from "@/lib/blog/render";
 import { isDue } from "@/lib/blog/visibility";
 import { extractText } from "@/lib/cms/rich-text";

@@ -5,7 +5,7 @@ import { redisConfigFromEnv, RedisKv } from "@sahan-sac/auth-kit/cache/redis";
 
 import { log } from "@/lib/log";
 
-import { FailoverKv, MemoryKv, type Kv } from "./memory";
+import { FailoverKv, MemoryKv, withTimeout, type Kv, type KvSetOptions } from "./memory";
 
 // Upstash Redis when UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are
 // set and valid (https URL) and REDIS_ENABLED is not off, otherwise an
@@ -28,6 +28,7 @@ const globalForKv = globalThis as unknown as {
   sahanRedis?: Redis | null;
   sahanKv?: Kv;
   sahanFailover?: FailoverKv | null;
+  sahanFallback?: MemoryKv;
 };
 
 /** The Upstash client, or null when Redis is not configured. */
@@ -43,13 +44,32 @@ export function getKv(): Kv {
   if (!globalForKv.sahanKv) {
     const redis = getRedis();
     globalForKv.sahanFailover = redis
-      ? new FailoverKv(new RedisKv(redis, PREFIX), new MemoryKv(), {
+      ? new FailoverKv(new RedisKv(redis, PREFIX), (globalForKv.sahanFallback = new MemoryKv()), {
           onFailover: (error) => log.warn("redis unavailable, using memory for 30 s", { error: String(error) }),
         })
       : null;
     globalForKv.sahanKv = globalForKv.sahanFailover ?? new MemoryKv();
   }
   return globalForKv.sahanKv;
+}
+
+/** Sets on the fallback, then on the primary itself. Unlike FailoverKv, a primary that errors or hangs rejects. Exported for tests. */
+export async function setOnBoth(primary: Kv, fallback: Kv, key: string, value: unknown, options?: KvSetOptions, timeoutMs = 1500): Promise<void> {
+  await fallback.set(key, value, options);
+  await withTimeout(primary.set(key, value, options), timeoutMs, "kv");
+}
+
+/**
+ * A write every instance must see, such as a cache purge. `kv.set` hides a
+ * Redis failure behind this instance's memory; this one rejects, so the caller
+ * can retry or say so. This instance's memory is written too, for reads made
+ * while it is degraded. Without Redis there is only the memory store.
+ */
+export async function setShared(key: string, value: unknown, options?: KvSetOptions): Promise<void> {
+  const store = getKv();
+  const redis = getRedis();
+  if (redis && globalForKv.sahanFallback) await setOnBoth(new RedisKv(redis, PREFIX), globalForKv.sahanFallback, key, value, options);
+  else await store.set(key, value, options);
 }
 
 /** Which backend is active, for the integration health screen. "upstash-degraded": configured but failing, memory serves for now. */

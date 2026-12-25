@@ -140,7 +140,7 @@ export default function GitHubSection({ data, content }: { data: GitHubShowcase;
       </div>
 
       <p className="mt-10 text-xs opacity-70">
-        {content.updatedLabel} <time dateTime={data.generatedAt}>{fmtDate(data.generatedAt)}</time>
+        {content.updatedLabel} <time dateTime={data.generatedAt.slice(0, 10)}>{fmtDate(data.generatedAt)}</time>
       </p>
     </HomeSection>
   );

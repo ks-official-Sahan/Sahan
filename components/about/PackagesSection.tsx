@@ -58,7 +58,7 @@ export default function PackagesSection({ data, content }: { data: PackagesShowc
       </ul>
 
       <p className="mt-10 text-xs opacity-70">
-        {content.updatedLabel} <time dateTime={data.generatedAt}>{dateFmt.format(new Date(data.generatedAt))}</time>
+        {content.updatedLabel} <time dateTime={data.generatedAt.slice(0, 10)}>{dateFmt.format(new Date(data.generatedAt))}</time>
       </p>
     </HomeSection>
   );

@@ -1,16 +1,9 @@
 import { z } from "zod";
 
+import { PRIVACY_REQUEST_KINDS, type PrivacyRequestKind } from "./kinds";
+
 // A data-subject request from /privacy/request (PDPA sections 13-16). Stored
 // as an Inquiry with source "privacy-request", so it lands in Leads.
-
-export const PRIVACY_REQUEST_KINDS = {
-  access: "See my data",
-  correct: "Correct my data",
-  delete: "Delete my data",
-  other: "Something else about my data",
-} as const;
-
-export type PrivacyRequestKind = keyof typeof PRIVACY_REQUEST_KINDS;
 
 const oneLine = z.string().refine((value) => !/[\r\n]/.test(value), "Cannot contain line breaks.");
 

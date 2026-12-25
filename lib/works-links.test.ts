@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 
-import { developerPageOf, isWebsiteOnly, primaryLink, Projects, resolveLinks } from "@/contents/projects";
+import { Projects } from "@/contents/projects";
+import { developerPageOf, isWebsiteOnly, previewLink, primaryLink, resolveLinks } from "@/lib/works/links";
 
 const links = [
   { kind: "website" as const, url: "https://main.test" },
@@ -39,8 +40,7 @@ test("Projects: unique slugs, display order starts with the requested lead proje
   assert.equal(slugs.at(-1), "ascaorigin");
 });
 
-test("previewLink: first working site link that allows embedding; never a store or a down link", async () => {
-  const { previewLink } = await import("@/contents/projects");
+test("previewLink: first working site link that allows embedding; never a store or a down link", () => {
   const at = "2026-12-15T00:00:00Z";
   const links = [
     { kind: "website" as const, url: "https://main.test" },

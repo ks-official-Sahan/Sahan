@@ -15,6 +15,8 @@ export async function GET(request: Request) {
 
   try {
     const result = await sessionCleanupJob();
+    // The job logged the cause. QStash retries a 500, and a second run is safe.
+    if (result.error) return new Response(null, { status: 500 });
     return Response.json({ deleted: result.deleted, timestamp: new Date().toISOString() });
   } catch (err) {
     log.error("cron session-cleanup: unexpected error", { error: String(err) });

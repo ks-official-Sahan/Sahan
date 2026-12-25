@@ -1,13 +1,40 @@
 import "server-only";
 
 import { revalidatePath, revalidateTag } from "next/cache";
+import { cookies } from "next/headers";
+import { after } from "next/server";
 
-import { log } from "@/lib/log";
 import { notifyIndexNow } from "@/lib/seo/indexnow";
 import { notifyContentChanged } from "@/lib/webhooks/dispatch";
 
 import { purgeRedisTag } from "./cached";
 import type { InvalidationPlan } from "./plan";
+import { purgeTags, retryPurge } from "./purge";
+import { PURGE_NOTICE_COOKIE } from "./purge-notice";
+
+function revalidate(tags: readonly string[], paths: InvalidationPlan["paths"]): void {
+  for (const tag of tags) revalidateTag(tag, "max");
+  for (const entry of paths) {
+    if (typeof entry === "string") revalidatePath(entry);
+    else revalidatePath(entry.path, entry.type);
+  }
+}
+
+/** Tells the admin, and purges again after the response: a page rebuilt meanwhile may hold the old value for a day. */
+async function recover(failed: readonly string[], tags: readonly string[], paths: InvalidationPlan["paths"]): Promise<void> {
+  try {
+    (await cookies()).set(PURGE_NOTICE_COOKIE, "1", { path: "/admin", maxAge: 60, sameSite: "lax" });
+  } catch {
+    // Not an admin's request (a job's after() callback, a script): nobody to tell.
+  }
+  try {
+    after(async () => {
+      if (await retryPurge(failed, purgeRedisTag)) revalidate(tags, paths);
+    });
+  } catch {
+    // Outside a request: the failure is already logged.
+  }
+}
 
 /**
  * Applies an invalidation plan. Call it from a Server Action or a Route
@@ -18,11 +45,11 @@ import type { InvalidationPlan } from "./plan";
  * generation per tag), and only then are the Next tags and paths revalidated.
  * Revalidating first would let a regeneration that starts in between read the
  * pre-purge Redis value and write it back into the data cache for a full
- * revalidate window. The purge is one parallel Redis round trip; a failed
- * purge is logged and the Next revalidation still runs. The wait is bounded:
- * every Upstash call goes through FailoverKv (lib/cache/redis.ts), which
- * times out after 1.5 s and fails over to memory, so a hung request cannot
- * hold a save open.
+ * revalidate window. The purge is one parallel Redis round trip, bounded to
+ * 1.5 s (setShared in lib/cache/redis.ts), so a hung request cannot hold a
+ * save open. When it fails the Next revalidation still runs, the admin is told
+ * (./purge-notice.ts), and the purge and revalidation run again after the
+ * response.
  *
  * Tags use the "max" profile (stale-while-revalidate): the old page keeps being
  * served while the new one builds, so a database blip during regeneration never
@@ -31,17 +58,9 @@ import type { InvalidationPlan } from "./plan";
  */
 export async function invalidate(plan: InvalidationPlan): Promise<void> {
   const tags = [...new Set(plan.tags)];
-  const purged = await Promise.allSettled(tags.map((tag) => purgeRedisTag(tag)));
-  purged.forEach((result, index) => {
-    if (result.status === "rejected") log.warn("redis cache purge failed", { tag: tags[index], error: String(result.reason) });
-  });
-  for (const tag of tags) {
-    revalidateTag(tag, "max");
-  }
-  for (const entry of plan.paths) {
-    if (typeof entry === "string") revalidatePath(entry);
-    else revalidatePath(entry.path, entry.type);
-  }
+  const failed = await purgeTags(tags, purgeRedisTag);
+  revalidate(tags, plan.paths);
+  if (failed.length > 0) await recover(failed, tags, plan.paths);
   // Headless consumers get the same refresh as a signed "content.changed"
   // webhook, sent after the response (lib/webhooks/dispatch.ts).
   notifyContentChanged(plan);

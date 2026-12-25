@@ -1,6 +1,6 @@
 # Bug ledger: hallucinations, edge-case regressions, fixes.
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" column (yes / no / not checked). Hashes must exist in `git log`; write "uncommitted" otherwise.
 
@@ -30,11 +30,19 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 - Chatbot release 3: with two open tabs, a contact form links to the newest conversation. Deleting a lead unlinks its conversation, which may then expire.
 - Chatbot release 3: the weekly job uses the normal Provider rules, not the no-training rule. All ten free QStash schedules are in use.
 - Chatbot release 3: cancelling and streaming were not tested on Vercel, nor with a real Provider or Voyage.
+- The limits on page-view counting are per server instance, not shared. A shared limit would spend the Redis commands it is there to protect.
+- The public posts list API stays cached for 60 seconds, not an hour: a scheduled post appears there when its time comes, and no save happens then to purge it.
 
 ## Ledger
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | this commit | page views | Anyone could send page views without a limit. Each one costs Redis commands, so a script could use up the free allowance. Found in the resource audit | Limits in memory come first: 2,000 views a day for each instance, 30 a minute for each address. Refused views get the same answer | not checked |
+| 2026-12-25 | this commit | cache | A cache purge that Redis refused was reported as done, so old pages could stay for a day. Found in the resource audit | The purge writes to Redis directly, tries again after 5 s and 30 s, rebuilds the pages, and tells the admin | not checked |
+| 2026-12-25 | this commit | daily jobs | `blog-publish`, `session-cleanup`, `audit-prune` and `sign-in-links` answered 200 after an error, so QStash did not try again. Found in the resource audit | They answer 500 | not checked |
+| 2026-12-25 | this commit | media-kit | When Cloudinary was down, a file looked missing. Found in the resource audit | Only a 404 means missing. Other failures raise `StorageError`, and an upload says that the media store did not answer | not checked |
+| 2026-12-25 | this commit | admin and API cost | The media library loaded full originals, API client pages called GitHub and npm live, content API answers lived 60 s, the maintenance setting was read every 5 s, and each monitor check opened a transaction with nothing to change. Found in the resource audit | Small image copies, the cached snapshots, one hour with purges, 30 s, and a transaction only when a state changes | not checked |
+| 2026-12-25 | this commit | browser download | The blog editor shipped Node's crypto, the feedback and privacy forms shipped zod, and public pages shipped the static project list. Found in the resource audit | The values that the browser needs moved to small modules with no server imports | not checked |
 | 2026-12-25 | this commit | cache | Next keeps "use cache" entries in each instance's memory and purges them only on the instance that saved. Another warm instance could rebuild a page from its old copy. Found by reading the docs, not seen live | `cacheMaxMemorySize: 0`, so every fill goes through Redis, which all instances check for purges | not checked |
 | 2026-12-25 | this commit | hosting cost | Vercel paused the project for Active CPU (4 h 18 min of 4 h). Every page and share image rebuilt every five minutes, because all of them read the active domain with a five-minute life | Pages live a day and rebuild when content or the active domain changes, `/about` and `/cv` one hour; monitors run every 15 minutes and publish due posts; emailed and copied links read the domain live | not checked |
 | 2026-12-24 | 765316c | e2e blog specs | CI failed: the Post sources stub missed `?private=1`, so the real list loaded; a text tool test typed before the editor knew the caret had moved; the history restore test could pass its 30 s limit | The stub matches the query; the test waits two frames after each arrow key; the restore test is marked slow | yes |

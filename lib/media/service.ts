@@ -77,7 +77,16 @@ export async function registerUpload(
   };
 
   try {
-    const stored = await store.inspect(publicId);
+    let stored;
+    try {
+      stored = await store.inspect(publicId);
+    } catch (error) {
+      log.error("media register: the store did not confirm the file", { accountId: account.id, publicId, error: error instanceof Error ? error.message : String(error) });
+      const message = "The media store did not answer, so the file was not added. Upload it again in a minute.";
+      // The file is probably there, so clean it up, but only inside the upload
+      // folder: the caller names the file and nothing has confirmed where it is.
+      return publicId.startsWith(`${MEDIA_UPLOAD_FOLDER}/`) ? discard(message) : { ok: false, error: message };
+    }
     if (!stored) return { ok: false, error: "The uploaded file was not found in the media store. The upload may have failed." };
 
     // The file must be in the upload folder, and the caller must say so too.
@@ -140,7 +149,7 @@ export async function registerUpload(
     // The file is already stored. Delete it only when no row owns it: a
     // unique violation means one does, and so may a transaction that
     // committed before the connection failed, or an earlier registration of
-    // the same file (inspect failing before any write). When the check
+    // the same file. When the check
     // itself fails, keep the file: an orphan is cheaper than a broken asset.
     const owned =
       (error as { code?: unknown } | null)?.code === "P2002" ||

@@ -22,6 +22,8 @@ export async function GET(request: Request) {
 
   try {
     const result = await housekeepingPruneJob({ retentionDays: days });
+    // The job logged the cause. QStash retries a 500, and a second run is safe.
+    if (result.error) return new Response(null, { status: 500 });
     return Response.json({
       deleted: result.deleted,
       auditRows: result.auditRows,

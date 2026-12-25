@@ -152,6 +152,28 @@ describe("runMonitors state machine", () => {
     assert.equal(ctx.incidents.length, 0);
   });
 
+  test("a transaction runs only for a transition or a manual run", async () => {
+    const run = async (result: CheckResult, audited: boolean) => {
+      const { repo, stored } = fakeRepo([monitor({ id: "m1", status: "UP", consecutiveFailures: 1 })]);
+      let transactions = 0;
+      await runMonitors(
+        {},
+        {
+          ...deps(repo, { m1: result }, []),
+          audited,
+          transact: (fn) => {
+            transactions += 1;
+            return fn(repo);
+          },
+        }
+      );
+      return { transactions, state: stored.get("m1") };
+    };
+    assert.deepEqual(await run(pass, false), { transactions: 0, state: { status: "UP", consecutiveFailures: 0 } });
+    assert.equal((await run(pass, true)).transactions, 1);
+    assert.deepEqual(await run(fail, false), { transactions: 1, state: { status: "DOWN", consecutiveFailures: 2 } });
+  });
+
   test("a runner that throws is recorded as a failed Check and the pass continues", async () => {
     const m = monitor();
     const ctx = fakeRepo([m]);

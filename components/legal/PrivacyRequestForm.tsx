@@ -2,7 +2,7 @@
 
 import Icon from "@/components/icons/Icon";
 import TurnstileWidget from "@/components/security/TurnstileWidget";
-import { PRIVACY_REQUEST_KINDS, type PrivacyRequestKind } from "@/lib/privacy/schema";
+import { PRIVACY_REQUEST_KINDS, type PrivacyRequestKind } from "@/lib/privacy/kinds";
 import { TURNSTILE_PRIVACY_ACTION } from "@/lib/security/turnstile";
 import { cn } from "@/lib/utils";
 import React, { useEffect, useId, useRef, useState } from "react";

@@ -17,6 +17,8 @@ export async function GET(request: Request) {
 
   try {
     const result = await signInLinkRenewJob();
+    // The job logged the cause. QStash retries a 500, and a second run is safe.
+    if (result.error) return new Response(null, { status: 500 });
     return Response.json({ sent: result.sent, failed: result.failed, timestamp: new Date().toISOString() });
   } catch (err) {
     log.error("cron sign-in-links: unexpected error", { error: String(err) });

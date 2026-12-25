@@ -6,7 +6,7 @@ import CopyField from "@/components/admin/ui/CopyField";
 import { buttonVariants, fieldClass } from "@/components/admin/ui/styles";
 import { createPostShareLinkAction } from "@/lib/actions/share";
 import { idleState } from "@/lib/actions/state";
-import { SHARE_LINK_DAYS, type ShareLinkDays } from "@/lib/blog/share-link";
+import { SHARE_LINK_DAYS, type ShareLinkDays } from "@/lib/blog/share-link-days";
 
 import SidebarCard from "./SidebarCard";
 
