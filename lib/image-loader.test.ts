@@ -5,6 +5,7 @@ import loader from "./image-loader.mjs";
 test("local photos map to the smallest made width at or above the ask", () => {
   assert.equal(loader({ src: "/works/meto.webp", width: 640 }), "/w/works/meto-768.webp");
   assert.equal(loader({ src: "/me/sahan-full.webp", width: 384 }), "/w/me/sahan-full-384.webp");
+  assert.equal(loader({ src: "/me/sahan-close-up.webp", width: 128 }), "/w/me/sahan-close-up-128.webp");
   assert.equal(loader({ src: "/works/meto.webp", width: 3840 }), "/w/works/meto-1920.webp");
 });
 

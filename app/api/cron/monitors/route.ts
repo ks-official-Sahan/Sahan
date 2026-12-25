@@ -5,9 +5,11 @@ import { runMonitorsLocked } from "@/lib/monitoring/deps";
 import { healthDeps } from "@/lib/health/deps";
 import { runHealthPass, runMonitorsAndHealth } from "@/lib/health/run";
 import { log } from "@/lib/log";
+import { refreshSiteUrl } from "@/lib/site-url";
 
 // Cron route: one monitoring pass over every enabled Monitor (lib/monitoring).
-// Also publishes scheduled posts that are due, so they do not wait for the daily job.
+// Also publishes scheduled posts that are due, so they do not wait for the daily job,
+// and rebuilds the pages when the site's active domain changed.
 // Triggered every 15 minutes by an Upstash QStash schedule, not Vercel Cron
 // (the Hobby plan allows daily only; see docs/admin.md). Requires
 // Authorization: Bearer CRON_SECRET, checked in constant time. A pass that
@@ -27,6 +29,7 @@ async function run(request: Request): Promise<Response> {
       fillKnowledgeOnce(),
       // Never throws. The daily /api/cron/blog-publish stays as the fallback.
       blogPublishJob(),
+      refreshSiteUrl(),
     ]);
     return Response.json(result);
   } catch (err) {

@@ -8,10 +8,11 @@ import { heartbeatDecision, nextDelay, shouldPollOnFocus, type HeartbeatOutcome 
 const STATUS_PATH = "/api/auth/session-status";
 
 /**
- * Asks the server every 30 seconds, and when the tab comes back, whether this
- * session still counts. A session ended elsewhere (revoked, forced logout,
- * disabled account, changed password) then signs this tab out within 30 seconds
- * even though nobody is clicking (docs/plan/admin-cms-adr.md, section 6.3).
+ * Asks the server every 30 seconds while the tab is visible, and when it comes
+ * back, whether this session still counts. A session ended elsewhere (revoked,
+ * forced logout, disabled account, changed password) then signs a visible tab
+ * out within 30 seconds even though nobody is clicking, and a hidden one as
+ * soon as it is shown. A hidden tab asks nothing (docs/plan/admin-cms-adr.md, section 6.3).
  * The decisions are in lib/admin/heartbeat.ts, where they are unit tested.
  */
 export default function SessionHeartbeat() {
@@ -29,8 +30,11 @@ export default function SessionHeartbeat() {
 
     async function check() {
       if (stopped || running) return;
-      running = true;
       if (timer) clearTimeout(timer);
+      timer = undefined;
+      // Hidden: no next check is planned; onVisible() starts them again.
+      if (document.visibilityState === "hidden") return;
+      running = true;
 
       let outcome: HeartbeatOutcome;
       try {
@@ -54,7 +58,7 @@ export default function SessionHeartbeat() {
     }
 
     const onVisible = () => {
-      if (document.visibilityState === "visible" && shouldPollOnFocus(Date.now(), lastCheckAt)) void check();
+      if (document.visibilityState === "visible" && (!timer || shouldPollOnFocus(Date.now(), lastCheckAt))) void check();
     };
 
     schedule("ok");

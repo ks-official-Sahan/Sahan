@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 import { SECURITY_HEADERS } from "./lib/security/headers";
 import { deliveryPatterns, storageAccountsFromEnv } from "./packages/media-kit/src/accounts";
 import { buildPublicCsp } from "./lib/security/public-csp";
-import { WIDTHS } from "./lib/image-loader.mjs";
+import { DEVICE_WIDTHS } from "./lib/image-loader.mjs";
 
 const dev = process.env.NODE_ENV !== "production";
 
@@ -25,6 +25,11 @@ const nextConfig: NextConfig = {
   // "partial"` instead; the admin does, in app/admin/layout.tsx
   // (node_modules/next/dist/docs/app/guides/adopting-partial-prefetching.md, "Adopting incrementally").
   partialPrefetching: false,
+  // No per-instance cache memory in production. It learns about a tag purge only
+  // on the instance that ran it, so another instance could rebuild a page from
+  // its old copy and keep that for a whole day. Fills read Redis instead
+  // (lib/cache/cached.ts), which every instance checks for purges.
+  cacheMaxMemorySize: 0,
   poweredByHeader: false,
   // Gzip in `next start` only. In dev it buys nothing on localhost, and its
   // per-response gzip stream is what raises MaxListenersExceededWarning [Gzip]
@@ -89,8 +94,8 @@ const nextConfig: NextConfig = {
     // Cloudinary resizes its own URLs (lib/image-loader.mjs, scripts/resize-photos.mjs).
     loader: "custom",
     loaderFile: "./lib/image-loader.mjs",
-    deviceSizes: WIDTHS,
-    imageSizes: [256],
+    deviceSizes: DEVICE_WIDTHS,
+    imageSizes: [128, 256],
     qualities: [70, 75, 80, 85, 90, 95],
     remotePatterns: [
       {

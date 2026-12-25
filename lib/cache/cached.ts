@@ -15,11 +15,11 @@ import { kv } from "./redis";
 // cacheTag() for on-demand invalidation and cacheLife() for the time-based
 // refresh replace unstable_cache and the revalidate segment config.
 //
-// "use cache" keeps its entries in memory per server instance: they do not
-// survive a cold serverless start or a deploy (unstable_cache's data cache
-// did). A Redis (Upstash, or in-memory when unconfigured) read-through runs
-// inside the scope as the durable layer, so a cold instance answers a warm
-// key in one round trip instead of a database query. It is capped to a short
+// The "use cache" entries of a production server are not kept in memory
+// (cacheMaxMemorySize: 0 in next.config.ts): a purge would reach only the
+// instance that ran it. A Redis (Upstash, or in-memory when unconfigured)
+// read-through runs inside the scope as the durable layer, so any instance
+// answers a warm key in one round trip instead of a database query. It is capped to a short
 // TTL and purged by tag on invalidate(), so it never outlives the data it
 // caches by more than that cap even if a purge is ever missed.
 
@@ -29,7 +29,7 @@ import { kv } from "./redis";
  * CPU, and a page takes the shortest life of anything it reads, so one short
  * value here or in lib/site-url.ts makes the whole public site rebuild that often.
  */
-export const DEFAULT_REVALIDATE_SECONDS = 7200;
+export const DEFAULT_REVALIDATE_SECONDS = 86_400;
 
 /**
  * Tries a fill makes before a connection-level database failure reaches the
@@ -138,7 +138,7 @@ interface Entry {
  */
 const registry = new Map<string, Entry>();
 
-/** cacheLife for a revalidate window: refresh after it, keep serving stale up to a day. */
+/** cacheLife for a revalidate window: refresh after it, keep serving stale for as long again, and at least a day. */
 function lifeFor(revalidate: number) {
   return { stale: Math.min(revalidate, 300), revalidate, expire: Math.max(revalidate * 2, 86_400) };
 }

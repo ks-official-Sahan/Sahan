@@ -1,5 +1,5 @@
 // Decisions of the session heartbeat, pure so they are unit tested. The client
-// polls /api/auth/session-status every 30 seconds and when the tab comes back,
+// polls /api/auth/session-status every 30 seconds while the tab is visible and when it comes back,
 // and sends a browser whose session ended to /api/auth/expire
 // (docs/plan/admin-cms-adr.md, section 6.3).
 

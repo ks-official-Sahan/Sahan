@@ -136,8 +136,10 @@ Never list a domain you do not own: every listed domain is trusted for
 sign-in, passkeys and Turnstile. The
 answer is cached for five minutes (one minute when no domain is healthy) in
 Redis, so one probe serves every instance. Emails, copied links and redirects
-use that answer. Public pages keep the address they were built with for up to
-two hours, to save Vercel Active CPU; a new deploy refreshes them at once. The
+use that answer. Public pages keep the address they were built with, to save
+Vercel Active CPU. The monitors job (every 15 minutes) checks the domains, and
+when another one is active, and a second check in the same run agrees, it
+rebuilds the pages with it. Without that job, pages follow within a day or on the next deploy. The
 request's own Host header is never used.
 
 If you're locked out of both (secret lost, cookie expired, no browser
@@ -823,8 +825,8 @@ added. A Product's slug is optional: left empty, it is made from the name.
 The dashboard shows a card per Product (worst health first), fleet figures and
 the latest Incidents, ongoing ones first. Each Product has its own page,
 `/admin/monitoring/<id>`, with its Monitors, Incident history (last 50, kept
-for 90 days) and settings. Both pages refresh every 60 seconds while the tab is
-visible.
+for 90 days) and settings. Both pages refresh every five minutes while the tab
+is visible.
 
 **Live previews.** An HTTP Monitor with an `https://` URL gets a live preview of
 that page in an iframe. To allow this, `proxy.ts` adds `https:` to `frame-src`

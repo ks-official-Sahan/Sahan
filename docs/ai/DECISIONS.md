@@ -168,12 +168,16 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 - Alternatives rejected: a prompt per check (spends tokens; only the Check button sends one).
 - Where: `lib/health/checks.ts` (`CHECK_EVERY_MS`, `CHECK_CAP_MS`); `scripts/qstash-schedules.mjs` (`/api/cron/monitors`, every 15 minutes).
 
-**Public pages rebuild on a change, and otherwise every two hours; the monitors job runs every 15 minutes.**
+**Public pages rebuild on a change, and otherwise once a day; the monitors job runs every 15 minutes.**
 - Why: Vercel Hobby includes 4 hours of Active CPU a month. On 2026-12-25 the project used 4 h 18 min and was paused. Every page and share image rebuilt every five minutes because all of them read the active domain, and the monitors job ran 8,640 times a month.
 - A page takes the shortest cache life of anything it reads, so one short life in shared code sets the pace of the whole site. `/about` and `/cv` stay hourly: a repository made private on GitHub must leave them soon.
-- Links in emails, copied links and QStash steps use `liveSiteUrl()` (at most five minutes old), so a dead domain is not sent out for two hours.
+- Links in emails, copied links and QStash steps use `liveSiteUrl()` (at most five minutes old), so a dead domain is not sent out for a day.
+- The monitors job records the active domain in Redis and purges the pages when it changes (`lib/site/page-origin.ts`). A change counts only when two probes agree, so one slow answer does not rebuild the site.
+- `cacheMaxMemorySize: 0` (`next.config.ts`): Next's in-memory cache hears of a purge only on the instance that ran it. Another warm instance could rebuild a page from its old copy and keep that for a day. Every fill reads Redis, whose tag generations all instances share. The cost is one Redis round trip where a warm instance had a memory hit.
+- Known limit: if Redis is unreachable during a save, an instance can rebuild a page from a copy up to five minutes old. Saving again fixes it. A change made straight in the database shows within a day.
+- The proxy skips `robots.txt`, the sitemaps and the share images, so those stay available in maintenance mode. A hidden admin tab does not check its session; it checks when it is shown.
 - The monitors job also publishes due posts, since a page no longer looks every five minutes. The daily `blog-publish` job is the fallback.
-- Where: `lib/cache/cached.ts` (`DEFAULT_REVALIDATE_SECONDS`); `lib/site-url.ts`; `app/api/cron/monitors/route.ts`; `scripts/qstash-schedules.mjs`.
+- Where: `lib/cache/cached.ts` (`DEFAULT_REVALIDATE_SECONDS`); `lib/site-url.ts`; `next.config.ts`; `proxy.ts` (`matcher`, tested in `lib/proxy-matcher.test.ts`); `app/api/cron/monitors/route.ts`; `scripts/qstash-schedules.mjs`.
 
 **Claude's second key always uses `https://api.anthropic.com`; subscription tokens are refused.**
 - Why: `ANTHROPIC_BASE_URL` must never send the second key to another address. Anthropic's terms ask developers to use API keys, not subscription tokens.
