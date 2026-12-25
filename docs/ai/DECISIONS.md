@@ -166,9 +166,9 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 **Scheduled checks call free endpoints only, every 30 minutes.**
 - Why: a check that sends a prompt spends tokens. A list or key endpoint answers whether the key works.
 - Alternatives rejected: a prompt per check (spends tokens; only the Check button sends one).
-- Where: `lib/health/checks.ts` (`CHECK_EVERY_MS`, `CHECK_CAP_MS`); `scripts/qstash-schedules.mjs` (`/api/cron/monitors`, every 15 minutes).
+- Where: `lib/health/checks.ts` (`CHECK_EVERY_MS`, `CHECK_CAP_MS`); `scripts/qstash-schedules.mjs` (`/api/cron/monitors`, every 30 minutes).
 
-**Public pages rebuild on a change, and otherwise once a day; the monitors job runs every 15 minutes.**
+**Public pages rebuild on a change, and otherwise once a day; the monitors job runs every 30 minutes.**
 - Why: Vercel Hobby includes 4 hours of Active CPU a month. On 2026-12-25 the project used 4 h 18 min and was paused. Every page and share image rebuilt every five minutes because all of them read the active domain, and the monitors job ran 8,640 times a month.
 - A page takes the shortest cache life of anything it reads, so one short life in shared code sets the pace of the whole site. `/about` and `/cv` stay hourly: a repository made private on GitHub must leave them soon.
 - Links in emails, copied links and QStash steps use `liveSiteUrl()` (at most five minutes old), so a dead domain is not sent out for a day.
@@ -176,7 +176,9 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 - `cacheMaxMemorySize: 0` (`next.config.ts`): Next's in-memory cache hears of a purge only on the instance that ran it. Another warm instance could rebuild a page from its old copy and keep that for a day. Every fill reads Redis, whose tag generations all instances share. The cost is one Redis round trip where a warm instance had a memory hit.
 - Known limit: if Redis stays unreachable for about 35 s after a save, a page can be rebuilt from an old copy. The admin sees a notice; saving again fixes it. A change made straight in the database shows within a day.
 - The proxy skips `robots.txt`, the sitemaps and the share images, so those stay available in maintenance mode. A hidden admin tab does not check its session; it checks when it is shown.
-- The monitors job also publishes due posts, since a page no longer looks every five minutes. The daily `blog-publish` job is the fallback.
+- The monitors job also publishes due posts, since a page no longer looks every five minutes. A post goes live at most 30 minutes after its time when that run succeeds. A failed publish is tried once more in the same run, then by the next one.
+- Every 30 minutes, not 15, because of Neon: the free plan gives 100 compute hours a month and the database sleeps after five idle minutes. An estimate: 32 hours a month instead of 64. The price: an outage email comes after 30 to 60 minutes.
+- The session check of an open admin tab stays at 30 seconds. A slower one saves nothing until it passes the five minutes Neon needs to sleep, and that is too long to leave a revoked session on screen.
 - Where: `lib/cache/cached.ts` (`DEFAULT_REVALIDATE_SECONDS`); `lib/site-url.ts`; `next.config.ts`; `proxy.ts` (`matcher`, tested in `lib/proxy-matcher.test.ts`); `app/api/cron/monitors/route.ts`; `scripts/qstash-schedules.mjs`.
 
 **Claude's second key always uses `https://api.anthropic.com`; subscription tokens are refused.**

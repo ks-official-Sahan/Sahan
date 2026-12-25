@@ -1,7 +1,7 @@
 {
   "name": "Sahan",
   "description": "Portfolio website of Sahan Sachintha",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -39,13 +39,11 @@
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.71",
-    "@gsap/react": "^2.1.2",
     "@mantine/core": "^7.17.8",
     "@mantine/hooks": "^7.17.8",
     "@neondatabase/serverless": "^1.1.0",
     "@prisma/adapter-neon": "^7.10.0",
     "@prisma/client": "^7.10.0",
-    "@radix-ui/react-icons": "^1.3.0",
     "@radix-ui/react-slot": "^1.1.0",
     "@sahan-sac/ai-core": "workspace:*",
     "@sahan-sac/analytics-kit": "workspace:*",
@@ -59,7 +57,6 @@
     "@tabler/icons-react": "^3.20.0",
     "@tanstack/react-query": "^5.103.2",
     "@tiptap/extension-image": "^3.31.3",
-    "@tiptap/extension-link": "^3.31.3",
     "@tiptap/pm": "^3.31.3",
     "@tiptap/react": "^3.31.3",
     "@tiptap/starter-kit": "^3.31.3",
@@ -71,7 +68,6 @@
     "better-auth": "^1.7.6",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.1",
-    "gsap": "^3.13.0",
     "lucide-react": "^0.445.0",
     "marked": "^18.0.14",
     "mini-svg-data-uri": "^1.4.4",

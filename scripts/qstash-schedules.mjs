@@ -25,8 +25,14 @@
 //
 // QStash only sends the request: the work itself still runs on Vercel and costs its Active CPU.
 //
-// Free plan budget: 96 monitor runs + 8 daily jobs + 1 weekly job = 105 messages on
-// its day, 122 when every retry is used. blog-topics is 3 of those (1 run, 2 retries). A topic it
+// The monitors job sets how often the database wakes: Neon sleeps after five idle minutes,
+// so every run costs over five minutes of compute.
+//
+// Two routes have no schedule: the monitors job publishes due posts (blog-publish), and
+// audit-prune cleans up sessions (session-cleanup). Both stay for "Run now" and Docker.
+//
+// Free plan budget: 48 monitor runs + 6 daily jobs + 1 weekly job = 55 messages on
+// its day, 68 when every retry is used. blog-topics is 3 of those (1 run, 2 retries). A topic it
 // starts sends its own step messages on top: at most 31 a day, 124 with every
 // retry (lib/blog/topics/schedule.ts). DAILY_MESSAGE_CAP keeps the list under the plan's limit:
 // a list that could pass it is refused, here and in the unit test.
@@ -34,9 +40,7 @@
 import { pathToFileURL } from "node:url";
 
 export const SCHEDULES = [
-  { id: "sahan-monitors", path: "/api/cron/monitors", cron: "*/15 * * * *", retries: 0 },
-  { id: "sahan-blog-publish", path: "/api/cron/blog-publish", cron: "0 2 * * *", retries: 2 },
-  { id: "sahan-session-cleanup", path: "/api/cron/session-cleanup", cron: "5 2 * * *", retries: 2 },
+  { id: "sahan-monitors", path: "/api/cron/monitors", cron: "*/30 * * * *", retries: 0 },
   { id: "sahan-audit-prune", path: "/api/cron/audit-prune", cron: "10 2 * * *", retries: 2 },
   { id: "sahan-sign-in-links", path: "/api/cron/sign-in-links", cron: "15 2 * * *", retries: 2 },
   { id: "sahan-backup", path: "/api/cron/backup", cron: "20 2 * * *", retries: 2 },

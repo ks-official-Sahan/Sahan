@@ -5,7 +5,7 @@ import { encodePublicPostCursor, getPublicPostPage } from "@/lib/blog/queries";
 import React from "react";
 
 // /updates: a post published by hand shows at once and a scheduled one within
-// 15 minutes, because both invalidate the blog list (lib/cache/invalidate.ts).
+// 30 minutes, because both invalidate the blog list (lib/cache/invalidate.ts).
 
 const Updates = async () => {
   const [updates, home, postPage] = await Promise.all([

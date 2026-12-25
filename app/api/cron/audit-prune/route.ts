@@ -4,7 +4,7 @@ import { log } from "@/lib/log";
 
 // Cron route: prune old audit log rows past the retention period (default
 // 365 days), post revisions past the per-post cap, and superseded CMS
-// section versions past the per-section cap. Triggered by Vercel
+// section versions past the per-section cap, and ended sessions and expired tokens. Triggered by Vercel
 // Cron on the daily schedule in vercel.json.
 // Requires Authorization: Bearer CRON_SECRET, checked in constant time.
 // Idempotent, logs counts only, and the job itself writes an audit row for

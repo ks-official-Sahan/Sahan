@@ -19,7 +19,7 @@ import { ensureUniqueSlug, slugify } from "@sahan-sac/blog-kit/slug";
 // Public reads of blog posts (docs/plan/admin-cms-adr.md, Step 12, tag
 // `blog:list` / `blog:post:<slug>`). A post is public when it is PUBLISHED,
 // or SCHEDULED and its publishAt has passed. A cached page shows it once
-// blogPublishJob (lib/cron/jobs.ts, every 15 minutes with the monitors job)
+// blogPublishJob (lib/cron/jobs.ts, every 30 minutes with the monitors job)
 // invalidates the lists, or at the next timed refresh if that job is down.
 //
 // Every read is bounded, so none grows with the number of posts or the size
