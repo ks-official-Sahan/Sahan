@@ -31,7 +31,7 @@ Source: `package.json` (root), `packages/*/package.json`. Versions as declared (
 | @ai-sdk/openai | ^4.0.71 | OpenAI provider for `ai` |
 | @tanstack/react-query | ^5.103.2 | Client data fetching cache (see usage) |
 | @mantine/core, @mantine/hooks | ^7.17.8 | UI components and hooks |
-| @tiptap/react, /pm, /starter-kit, /extension-link, /extension-image | ^3.31.3 | Rich text editor |
+| @tiptap/react, /pm, /starter-kit, /extension-image | ^3.31.3 | Rich text editor |
 | sanitize-html | ^2.17.7 | HTML sanitizing (rich text, see `lib/cms/rich-text.ts`) |
 | marked | ^18.0.14 | Markdown to HTML |
 | turndown | ^7.2.4 | HTML to Markdown |
@@ -40,13 +40,12 @@ Source: `package.json` (root), `packages/*/package.json`. Versions as declared (
 | nodemailer | ^10.0.10 | SMTP email |
 | sharp | ^0.35.5 | Image processing |
 | qrcode | ^1.5.4 | QR codes |
-| gsap, @gsap/react | ^3.13.0, ^2.1.2 | Animation |
 | three (dev: @types/three) | ^0.187.0 | Home hero 3D scene, loaded lazily (owner approved 2026-12-20) |
 | motion | ^14.0.0 | Animation (see usage) |
 | recharts | ^3.10.1 | Charts |
 | lucide-react | ^0.445.0 | Icons |
 | @tabler/icons-react | ^3.20.0 | Icons |
-| @radix-ui/react-icons, @radix-ui/react-slot | ^1.3.0, ^1.1.0 | Icons, slot primitive |
+| @radix-ui/react-slot | ^1.1.0 | Slot primitive |
 | class-variance-authority | ^0.7.0 | Component variants |
 | clsx | ^2.1.1 | Class name joining |
 | tailwind-merge | ^2.5.4 | Tailwind class merging |

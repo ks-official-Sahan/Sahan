@@ -28,7 +28,7 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 - Chatbot release 3: a request that is cancelled keeps its full strict-limit reservation. A refusal by Claude after its first sentence shows as cut short.
 - Chatbot release 3: the closeness limit for Voyage (0.4) is an estimate, and every vector is read for each question. Measure both on real questions.
 - Chatbot release 3: with two open tabs, a contact form links to the newest conversation. Deleting a lead unlinks its conversation, which may then expire.
-- Chatbot release 3: the weekly job uses the normal Provider rules, not the no-training rule. All ten free QStash schedules are in use.
+- Chatbot release 3: the weekly job uses the normal Provider rules, not the no-training rule.
 - Chatbot release 3: cancelling and streaming were not tested on Vercel, nor with a real Provider or Voyage.
 - The limits on page-view counting are per server instance, not shared. A shared limit would spend the Redis commands it is there to protect.
 - The public posts list API stays cached for 60 seconds, not an hour: a scheduled post appears there when its time comes, and no save happens then to purge it.

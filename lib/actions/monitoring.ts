@@ -228,7 +228,7 @@ export async function createMonitorAction(_previous: ActionState, formData: Form
     }
     revalidatePath(MONITORING_PATH, "layout");
     if (!parsed.data.enabled) return done("Monitor created. It is disabled, so it is not checked.");
-    return done(checked ? "Monitor created and checked." : "Monitor created. Its first Check runs within 15 minutes.");
+    return done(checked ? "Monitor created and checked." : "Monitor created. Its first Check runs within 30 minutes.");
   } catch (error) {
     log.error("create monitor failed", { error: message(error) });
     return fail("Something went wrong. Please try again.");

@@ -22,7 +22,7 @@ const JOBS = [
   {
     id: "audit-prune",
     label: "Prune audit log",
-    description: "Deletes audit rows older than the retention period. Needs the settings permission.",
+    description: "Deletes audit rows older than the retention period, and runs the other daily cleanups. Needs the settings permission.",
   },
 ] as const;
 

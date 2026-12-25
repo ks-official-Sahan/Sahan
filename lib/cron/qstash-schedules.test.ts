@@ -59,9 +59,9 @@ test("the schedules stay under the daily message cap, retries included", () => {
   assert.equal(dailyMessages([{ cron: "0 2 * * 1", retries: 2 }]), 3);
   assert.throws(() => dailyMessages([{ cron: "0 2 1 * *", retries: 0 }]));
   assert.throws(() => dailyMessages([{ cron: "0 2 * * 1-5", retries: 0 }]));
-  // QStash's free plan holds ten schedules, and all ten are used.
-  assert.equal(SCHEDULES.length, 10);
-  assert.equal(dailyMessages(SCHEDULES), 122);
+  // QStash's free plan holds ten schedules.
+  assert.equal(SCHEDULES.length, 8);
+  assert.equal(dailyMessages(SCHEDULES), 68);
   // blog-topics adds 3 of those: one run and two retries.
   assert.equal(dailyMessages(SCHEDULES.filter((s) => s.id === "sahan-blog-topics")), 3);
   // A scheduled topic sends its own step messages on top (lib/blog/topics/schedule.ts).
