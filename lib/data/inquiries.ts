@@ -59,7 +59,11 @@ export interface InquiryDetail extends InquiryListRow {
 export type NewInquiry = Pick<
   InquiryRow,
   "name" | "email" | "phone" | "topic" | "message" | "status" | "source" | "ipHash" | "userAgent" | "pagePath" | "spamScore" | "emailStatus" | "autoReplyStatus"
->;
+> & {
+  /** Made by the caller when the write may wait in the queue (lib/neon/outbox), so the row is the same whenever it is stored. */
+  id?: string;
+  createdAt?: Date;
+};
 
 export type InquiryPatch = Partial<Pick<InquiryRow, "status" | "notes" | "assigneeId" | "emailStatus" | "autoReplyStatus">>;
 
@@ -87,5 +91,6 @@ export interface InquiryRepo {
   listRecent(limit: number): Promise<InquiryListRow[]>;
   update(id: string, patch: InquiryPatch): Promise<InquiryRow>;
   delete(id: string): Promise<void>;
-  addEmailEvent(input: Omit<InquiryEmailEventRow, "id" | "createdAt">): Promise<void>;
+  /** `createdAt` is when the email was sent, for an event that is stored later. */
+  addEmailEvent(input: Omit<InquiryEmailEventRow, "id" | "createdAt"> & { createdAt?: Date }): Promise<void>;
 }

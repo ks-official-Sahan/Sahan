@@ -12,6 +12,8 @@ export interface CatchUpDeps {
   claim(job: CronJob, overdueMs: number): Promise<boolean>;
   /** True when the job did its work. */
   run(job: CronJob): Promise<boolean>;
+  /** Saves the write queue (lib/neon/outbox.ts) within the time given. Never throws. */
+  drain(budgetMs: number): Promise<unknown>;
 }
 
 export interface CatchUpResult {
@@ -28,11 +30,18 @@ export interface CatchUpResult {
  * job another one, or a second try, starts only this early. The next call continues.
  */
 const START_BUDGET_MS = 5_000;
+/** The queue gets what a call has left of this, at most DRAIN_MAX_MS. */
+const CALL_BUDGET_MS = 50_000;
+const DRAIN_MAX_MS = 20_000;
 
 const attempt = (deps: CatchUpDeps, job: CronJob) => deps.run(job).catch(() => false);
 
-/** One job after another, so a catch-up never competes with itself for the database. */
-export async function catchUp(deps: CatchUpDeps): Promise<CatchUpResult> {
+/**
+ * One job after another, so a catch-up never competes with itself for the database.
+ * `back` is true when the usage level just returned to normal (lib/neon/level.ts): the queue
+ * that filled while the database rested is then saved now, not at the next job.
+ */
+export async function catchUp(deps: CatchUpDeps, back = false): Promise<CatchUpResult> {
   const result: CatchUpResult = { ran: [], failed: [], stopped: [], more: false };
   const started = deps.now();
   const early = () => deps.now() - started <= START_BUDGET_MS;
@@ -54,5 +63,7 @@ export async function catchUp(deps: CatchUpDeps): Promise<CatchUpResult> {
     const ok = (await attempt(deps, job)) || (early() && (await attempt(deps, job)));
     (ok ? result.ran : result.failed).push(job);
   }
+  const left = Math.min(DRAIN_MAX_MS, CALL_BUDGET_MS - (deps.now() - started));
+  if (back && left > 0) await deps.drain(left);
   return result;
 }

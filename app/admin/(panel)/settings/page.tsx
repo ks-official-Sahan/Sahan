@@ -5,6 +5,7 @@ import { Suspense, type ReactNode } from "react";
 
 import ClearCacheButton from "@/components/admin/settings/ClearCacheButton";
 import CronManager from "@/components/admin/settings/CronManager";
+import DatabaseLimitsForm from "@/components/admin/settings/DatabaseLimitsForm";
 import EmailRoutingForm from "@/components/admin/settings/EmailRoutingForm";
 import FeaturesForm from "@/components/admin/settings/FeaturesForm";
 import IntegrationHealthPanel from "@/components/admin/settings/IntegrationHealthPanel";
@@ -20,8 +21,11 @@ import { hasPermission, requireUser } from "@/lib/auth/dal";
 import { SUPER_ROLE } from "@/lib/auth/permissions";
 import { getKnownIps } from "@/lib/auth/session-store";
 import { getEnv } from "@/lib/env";
+import { outboxSizes } from "@/lib/neon/outbox";
+import { budgetOff, readNeonState } from "@/lib/neon/rest";
 import { clientIp } from "@/lib/security/ip";
 import { isIndexNowConfigured } from "@/lib/seo/indexnow";
+import { LIMIT_RANGE } from "@/lib/settings/schema";
 import { getSetting } from "@/lib/settings/service";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import FreshState from "@/components/admin/ui/FreshState";
@@ -63,7 +67,9 @@ async function SettingsPageContent() {
   const canSwitchPasskeySignIn = canManageSettings && user.role === SUPER_ROLE;
   if (!canManageSettings && !canManageAllowlist && !canClearCache && !canManageCron && !canConfigureChatbot) notFound();
 
-  const [features, maintenance, ipAllowlist, emailRouting, requestHeaders, knownIps, passkeySignIn] = await Promise.all([
+  // The usage and the queue are read from Redis for this request only, after the
+  // sign-in check above, so never during a build. A failed read shows as such.
+  const [features, maintenance, ipAllowlist, emailRouting, requestHeaders, knownIps, passkeySignIn, databaseLimits, neonState, queue] = await Promise.all([
     canManageSettings ? getSetting("features") : Promise.resolve(null),
     canManageSettings ? getSetting("maintenance") : Promise.resolve(null),
     canManageAllowlist ? getSetting("security.ipAllowlist") : Promise.resolve(null),
@@ -71,6 +77,9 @@ async function SettingsPageContent() {
     headersPromise,
     canManageAllowlist ? getKnownIps() : Promise.resolve([]),
     canSwitchPasskeySignIn ? getSetting("security.passkeySignIn") : Promise.resolve(null),
+    canManageSettings ? getSetting("database.limits") : Promise.resolve(null),
+    canManageSettings ? readNeonState().catch(() => null) : Promise.resolve(null),
+    canManageSettings ? outboxSizes() : Promise.resolve(null),
   ]);
 
   const callerIp = clientIp(requestHeaders);
@@ -142,6 +151,32 @@ async function SettingsPageContent() {
         nav: "Email routing",
         description: "Override where contact form notifications and replies go.",
         content: <EmailRoutingForm value={emailRouting} copyRecipients={getEnv().EMAIL_CC.length} />,
+      },
+    canManageSettings &&
+      databaseLimits && {
+        id: "database-limits",
+        title: "Database limits",
+        nav: "Database limits",
+        description:
+          "The free database plan allows a set amount of compute time and data transfer each month. Choose when the site starts to spare it, and what keeps working while the database rests.",
+        content: (
+          <DatabaseLimitsForm
+            value={databaseLimits}
+            ranges={LIMIT_RANGE}
+            status={
+              neonState && {
+                level: neonState.level,
+                hold: neonState.hold,
+                used: neonState.used,
+                storageFull: neonState.storageFull,
+                reportedAt: neonState.report?.at ?? null,
+                periodEnd: neonState.report?.usage.periodEnd ?? null,
+              }
+            }
+            queue={queue}
+            budgetOff={budgetOff()}
+          />
+        ),
       },
     canManageSettings &&
       canViewSecurity && {

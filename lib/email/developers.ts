@@ -4,10 +4,12 @@ import { MAX_RECIPIENTS } from "@sahan-sac/email-kit/guards";
 import type { Rendered } from "@sahan-sac/email-kit/layout";
 
 import { SUPER_ROLE } from "@/lib/auth/kit-config";
+import { TAGS } from "@/lib/cache/tags";
 import { repos } from "@/lib/data";
 import { sendEmail } from "@/lib/email";
 import { getEnv } from "@/lib/env";
 import { log } from "@/lib/log";
+import { kept } from "@/lib/neon/kept";
 
 /**
  * Mails every active developer (SUPER_ROLE is DEVELOPER in code). When the
@@ -15,7 +17,8 @@ import { log } from "@/lib/log";
  * alert about a database outage must not need the database.
  */
 export async function mailDevelopers(message: Rendered): Promise<boolean> {
-  const recipients = await repos.users.activeEmailsByRole(SUPER_ROLE).catch((error: unknown) => {
+  // One read for each stretch of rest: an alert while the database rests must not wake it.
+  const recipients = await kept("email", ["developer-emails"], [TAGS.neonRest], () => repos.users.activeEmailsByRole(SUPER_ROLE)).catch((error: unknown) => {
     log.warn("developer addresses unavailable, using the configured recipients", { error: String(error) });
     return getEnv().RESEND_RECIPIENT_EMAILS ?? [];
   });

@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { authorizeAction } from "@/lib/actions/guard";
+import { invalidate } from "@/lib/cache/invalidate";
+import { forAiAvailability } from "@/lib/cache/plan";
 import { setModelPrice, type PriceResult } from "@/lib/ai/admin/prices";
 import { providerSwitchDeps } from "@/lib/ai/admin/providers-deps";
 import { log } from "@/lib/log";
@@ -31,6 +33,8 @@ export async function setModelPriceAction(input: unknown): Promise<ModelPriceSta
       { actor: { id: user.id, email: user.email, role: user.role, sid: user.sid }, ...parsed.data },
       providerSwitchDeps,
     );
+    // The chatbot prices a visitor's run from its kept copy of the configuration.
+    if (result.ok && result.changed) await invalidate(forAiAvailability());
     if (result.ok && result.changed) revalidatePath(`/admin/ai/providers/${parsed.data.providerId}`);
     return result;
   } catch (error) {

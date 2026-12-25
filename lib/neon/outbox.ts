@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { after } from "next/server";
 
-import { getRedis, kv, REDIS_PREFIX } from "@/lib/cache/redis";
+import { getRedis, kv, kvBackend, REDIS_PREFIX } from "@/lib/cache/redis";
 import { withTimeout } from "@/lib/cache/memory";
 import { isDbUnavailable, repos, withTx, type Repos } from "@/lib/data";
 import { siteAlert } from "@/lib/email/templates";
@@ -13,7 +13,7 @@ import { alertDevelopersOnce } from "@/lib/health/alert-once";
 import { log } from "@/lib/log";
 import type { FallbackArea } from "@/lib/settings/schema";
 
-import { databaseResting } from "./rest";
+import { databaseOnHold, databaseResting } from "./rest";
 import { seal, unseal } from "./seal";
 
 // The write queue that stands in for the database while it rests or does not
@@ -85,14 +85,20 @@ export async function enqueue(writes: Write[]): Promise<boolean> {
   const store = redisStore();
   const master = getEnv().INTERNAL_SIGNING_SECRET;
   if (!store || !master) return false;
+  let length: number;
   try {
-    const length = await store.push(seal({ id: randomUUID(), at: new Date(), writes } satisfies OutboxItem, master));
-    if (length % DRAIN_AT === 0) after(() => drainOutbox());
-    return true;
+    length = await store.push(seal({ id: randomUUID(), at: new Date(), writes } satisfies OutboxItem, master));
   } catch (error) {
     log.warn("database queue: write not queued", { error: String(error) });
     return false;
   }
+  // Apart from the push: the item is queued by now, and "false" would have the caller write it a second time.
+  try {
+    if (length % DRAIN_AT === 0) after(() => drainOutbox());
+  } catch {
+    // Outside a request there is nothing to run it after; the next scheduled run empties the queue.
+  }
+  return true;
 }
 
 /** Saves the writes in one transaction: their results, or null when they were queued. */
@@ -156,12 +162,17 @@ export async function drain({ store, open, apply, now }: DrainDeps, budgetMs: nu
     for (const value of values) {
       if (now() >= stopAt) return result;
       let what = "unreadable item";
+      let applied = false;
       try {
         const item = open(value);
         what = item.writes.map(([repo, method]) => `${repo}.${String(method)}`).join(", ");
         if (await apply(item)) result.saved += 1;
+        applied = true;
         await store.remove(value);
       } catch (error) {
+        // Saved but still in the list: Redis did not take the removal. The item stays first, so the next
+        // run finds its marker and only removes it. Set aside, a later retry would save it a second time.
+        if (applied) throw error;
         if (isDbUnavailable(error)) return { ...result, unavailable: true };
         // One bad item must not hold up the others.
         log.error("database queue: item set aside", { what, error: String(error) });
@@ -179,10 +190,14 @@ export async function drainOutbox(budgetMs = 20_000): Promise<DrainResult | null
   const master = getEnv().INTERNAL_SIGNING_SECRET;
   if (!store || !master) return null;
   try {
+    // On hold the database is not touched at all: the queue waits.
+    if (await databaseOnHold()) return null;
     // Asked before the lock: the queue is empty nearly always.
     if ((await store.read(1)).length === 0) return { saved: 0, setAside: [], unavailable: false };
     if (!(await kv.set(LOCK, 1, { nx: true, ttlSeconds: LOCK_TTL_SECONDS }))) return null;
     try {
+      // A lock taken in this instance's memory keeps no other instance out.
+      if (kvBackend() === "upstash-degraded") return null;
       const result = await drain({ store, open: (value) => unseal<OutboxItem>(value, master), apply: applyItem, now: Date.now }, budgetMs);
       if (result.saved) log.info("database queue saved", { saved: result.saved });
       if (result.setAside.length) {

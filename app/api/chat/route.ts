@@ -14,7 +14,7 @@ import {
   verifyChatVisitorCookie,
 } from "@sahan-sac/chat-kit/visitor-cookie";
 
-import { recordAiRun } from "@/lib/ai/activity/record";
+import { recordVisitorRun } from "@/lib/ai/activity/record";
 import { chatSwitchedOn } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
 import { limit } from "@/lib/cache/ratelimit";
@@ -120,7 +120,7 @@ export async function POST(request: NextRequest) {
   // The runtime is read once, here, after every cheap check: an anonymous caller
   // cannot cause a configuration read without passing them. The stored chatbot
   // settings are read in the try block below, after the same checks.
-  const runtime = await loadAiRuntime("chat");
+  const runtime = await loadAiRuntime("chat", { visitor: true });
 
   const t0 = Date.now();
   try {
@@ -197,7 +197,7 @@ export async function POST(request: NextRequest) {
       config: chatbotConfig,
       ...(await chatSiteAndLinks()),
     };
-    const deps = { providers: runtime.providers, health: sharedAiHealth, logger: log, record: recordAiRun, reserve: runtime.reserve };
+    const deps = { providers: runtime.providers, health: sharedAiHealth, logger: log, record: recordVisitorRun, reserve: runtime.reserve };
     const factsOf = (reply: string) => replyFacts(knowledge ?? { parts: [], matched: null }, reply, chatReq.message);
     // The transcript is written after the response.
     const storeReply = async (reply: { text: string; tokens: number; latencyMs: number; provider: string; model?: string }) => {

@@ -16,6 +16,8 @@ export interface AiRequestRowInput {
   estimated: boolean;
   /** Estimated cost fixed when the attempt ran, in whole millionths of a US dollar; null when unpriced. */
   costMicros: number | null;
+  /** When the attempt ran. Set by the writer, so a row saved later from the queue (lib/neon/outbox.ts) keeps its time. Default: now. */
+  createdAt?: Date;
 }
 
 export interface AiUsageTotalInput {

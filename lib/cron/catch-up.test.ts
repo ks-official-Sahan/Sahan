@@ -12,14 +12,16 @@ const NOW = Date.parse("2026-12-25T12:00:00Z");
 function fakes(last: Partial<Record<CronJob, number>>, options: Partial<CatchUpDeps> = {}) {
   const claimed: CronJob[] = [];
   const runs: CronJob[] = [];
+  const drained: number[] = [];
   const deps: CatchUpDeps = {
     now: () => NOW,
     lastRun: async (job) => last[job] ?? null,
     claim: async (job) => (claimed.push(job), true),
     run: async (job) => (runs.push(job), true),
+    drain: async (budgetMs) => void drained.push(budgetMs),
     ...options,
   };
-  return { deps, claimed, runs };
+  return { deps, claimed, runs, drained };
 }
 const allFresh = Object.fromEntries(CRON_JOBS.map((job) => [job, NOW - 60_000])) as Record<CronJob, number>;
 
@@ -84,3 +86,21 @@ test("a database failure reaches the caller", async () => {
   await assert.rejects(catchUp(fakes({}, { claim: async () => { throw new Error("read ECONNRESET"); } }).deps), /ECONNRESET/);
 });
 
+
+test("the queue is saved when the level is back to normal, and only then", async () => {
+  const usual = fakes(allFresh);
+  await catchUp(usual.deps);
+  assert.deepEqual(usual.drained, []);
+
+  const back = fakes(allFresh);
+  await catchUp(back.deps, true);
+  assert.deepEqual([back.drained, back.claimed], [[20_000], []]);
+});
+
+test("after a slow job the queue gets only the time that is left", async () => {
+  let clock = NOW;
+  const f = fakes({ ...allFresh, backup: 0 }, { now: () => clock });
+  f.deps.run = async () => ((clock += 45_000), true);
+  await catchUp(f.deps, true);
+  assert.deepEqual(f.drained, [5_000]);
+});

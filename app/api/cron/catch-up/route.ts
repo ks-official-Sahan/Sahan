@@ -3,13 +3,14 @@ import { z } from "zod";
 import { isValidCronSecret } from "@/lib/cron/auth";
 import { catchUp } from "@/lib/cron/catch-up";
 import { claimLateRun, lastRun } from "@/lib/cron/route";
-import type { CronJob } from "@/lib/cron/schedule";
+import { OVERDUE_MS, type CronJob } from "@/lib/cron/schedule";
 import { isDbUnavailable } from "@/lib/data";
 import { siteAlert } from "@/lib/email/templates";
 import { alertDevelopersOnce } from "@/lib/health/alert-once";
 import { log } from "@/lib/log";
 import { neonUsageSchema } from "@/lib/neon/budget";
 import { recordNeonUsage } from "@/lib/neon/level";
+import { drainOutbox } from "@/lib/neon/outbox";
 import { readNeonState } from "@/lib/neon/rest";
 
 // Cron route: runs the jobs QStash missed (lib/cron/catch-up.ts) and takes the
@@ -53,15 +54,18 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const { level, hold } = body.neon ? await recordNeonUsage(body.neon) : await readNeonState();
-    // On hold the claim itself would wake the database, so nothing is asked (lib/neon/budget.ts, HOLD_AT).
-    if (hold) return Response.json({ level, hold, ran: [], failed: [], stopped: [], more: false });
-    const result = await catchUp({
-      now: Date.now,
-      lastRun,
-      claim: claimLateRun,
-      run: async (job) => (await (await ROUTES[job]()).GET(request)).ok,
-    });
+    const state = body.neon ? await recordNeonUsage(body.neon) : { ...(await readNeonState()), back: false };
+    const { level, hold } = state;
+    const run = async (job: CronJob) => (await (await ROUTES[job]()).GET(request)).ok;
+    if (hold) {
+      // On hold the claim itself would wake the database, so nothing is asked (lib/neon/budget.ts, HOLD_AT).
+      // The monitors need no database then, so a missed pass still runs, by its time in Redis alone.
+      const at = await lastRun("monitors");
+      const late = at === null || Date.now() - at > OVERDUE_MS.monitors;
+      const ok = late && (await run("monitors").catch(() => false));
+      return Response.json({ level, hold, ran: ok ? ["monitors"] : [], failed: late && !ok ? ["monitors"] : [], stopped: [], more: false });
+    }
+    const result = await catchUp({ now: Date.now, lastRun, claim: claimLateRun, run, drain: drainOutbox }, state.back);
     if (result.ran.length || result.failed.length) log.info("cron catch-up ran missed jobs", { ...result });
     // Without QStash (Docker) this route is the scheduler, so a late job is normal there.
     if (result.stopped.length && process.env.QSTASH_TOKEN) {

@@ -1,15 +1,12 @@
 import { createHmac } from "crypto";
 import { headers } from "next/headers";
-import { after, NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 import { limit } from "@/lib/cache/ratelimit";
-import { isDbUnavailable } from "@/lib/data";
 import { getEnv } from "@/lib/env";
-import { mailLeadOnly, notifyOwner } from "@/lib/inquiries/notify";
-import { createInquiry } from "@/lib/inquiries/service";
 import { verifyToken } from "@/lib/inquiries/token";
-import { log } from "@/lib/log";
 import { privacyMessage, privacyRequestSchema, privacyTopic } from "@/lib/privacy/schema";
+import { storePrivacyRequest } from "@/lib/privacy/store";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import { isAllowedOrigin } from "@/lib/security/origin";
 import { readBodyText } from "@/lib/security/read-body";
@@ -70,28 +67,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Verification failed. Try again." }, { status: 403 });
   }
 
-  const lead = { name: data.name, email: data.email, topic: privacyTopic(data.kind), message: privacyMessage(data) };
-  try {
-    const inquiry = await createInquiry({
-      ...lead,
-      source: "privacy-request",
-      ipHash,
-      userAgent: h.get("user-agent") || undefined,
-      pagePath: "/privacy/request",
-      spamScore: 0,
-    });
-    after(async () => {
-      try {
-        await notifyOwner(inquiry);
-      } catch (error) {
-        log.error("privacy request notify failed", { inquiryId: inquiry.id, error: error instanceof Error ? error.message : String(error) });
-      }
-    });
-    return NextResponse.json({ ok: true });
-  } catch (error) {
-    // As for the contact form: the owner still gets the request by email.
-    if (isDbUnavailable(error) && (await mailLeadOnly({ ...lead, phone: null }))) return NextResponse.json({ ok: true });
-    log.error("privacy request create failed", { kind: data.kind, error: error instanceof Error ? error.message : String(error) });
-    return NextResponse.json({ error: "Something went wrong. Email the address on the privacy page instead." }, { status: 500 });
-  }
+  const stored = await storePrivacyRequest({
+    name: data.name,
+    email: data.email,
+    topic: privacyTopic(data.kind),
+    message: privacyMessage(data),
+    source: "privacy-request",
+    ipHash,
+    userAgent: h.get("user-agent") || undefined,
+    pagePath: "/privacy/request",
+    spamScore: 0,
+  });
+  if (stored) return NextResponse.json({ ok: true });
+  return NextResponse.json({ error: "Something went wrong. Email the address on the privacy page instead." }, { status: 500 });
 }

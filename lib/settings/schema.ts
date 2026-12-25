@@ -198,11 +198,17 @@ export type BlogQueue = z.infer<typeof blogQueueSchema>;
 
 // When the site saves the database's free allowance, and what then uses its
 // fallback (lib/neon/). Every limit can be moved or switched off on its own.
+// Both stay below the fixed hold at 95% (lib/neon/budget.ts, HOLD_AT): no setting may reach it.
+export const LIMIT_RANGE = { save: { min: 10, max: 93 }, stop: { min: 11, max: 94 }, warn: { min: 10, max: 99 } } as const;
+
+const percent = ({ min, max }: { min: number; max: number }, fallback: number) =>
+  z.number("Enter a whole number.").int("Enter a whole number.").min(min, `Use ${min} or more.`).max(max, `Use ${max} or less.`).default(fallback);
+
 const usageLimitSchema = z
   .object({
     enabled: z.boolean().default(true),
-    savePercent: z.number().int().min(10).max(98).default(70),
-    stopPercent: z.number().int().min(11).max(99).default(80),
+    savePercent: percent(LIMIT_RANGE.save, 70),
+    stopPercent: percent(LIMIT_RANGE.stop, 80),
   })
   .refine((limit) => limit.savePercent < limit.stopPercent, { path: ["stopPercent"], message: "Must be higher than the saving level." })
   .prefault({});
@@ -211,7 +217,7 @@ export const databaseLimitsSchema = z.object({
   compute: usageLimitSchema,
   transfer: usageLimitSchema,
   // Full storage does not stop the database, so it only warns.
-  storage: z.object({ enabled: z.boolean().default(true), warnPercent: z.number().int().min(10).max(99).default(90) }).prefault({}),
+  storage: z.object({ enabled: z.boolean().default(true), warnPercent: percent(LIMIT_RANGE.warn, 90) }).prefault({}),
   // Save early when the month's use so far would not last to its end.
   pace: z.boolean().default(true),
   // Off: that part keeps using the database directly at every level.

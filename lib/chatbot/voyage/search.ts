@@ -37,7 +37,7 @@ const NOTES: Record<Skipped, string> = {
   timed_out: "Search with Voyage took too long",
   failed: "The request to Voyage failed",
   bad_reply: "Voyage's reply was not usable",
-  saving: "The database's free allowance is being saved, so only the text search ran",
+  saving: "The database is resting to save its free allowance. Voyage's vectors and its limit are stored there, so only the text search ran",
   resting: "Voyage is resting after a failed request",
   private: "The question may hold a secret or personal details, so it was not sent to Voyage",
   not_prepared: "No Knowledge part is prepared for Voyage yet",
@@ -66,7 +66,11 @@ export type VoyageAnswer =
 export interface VoyageSearchDeps {
   embed: (texts: readonly string[]) => Promise<EmbedResult>;
   unavailable: () => Promise<VoyageUnavailable | null>;
-  /** True while a question must not use the database, which Voyage's vectors and strict limit are in. */
+  /**
+   * True while the database rests (lib/neon/rest.ts). A search with Voyage reads the vectors there and counts
+   * its strict limit there, so it is skipped before anything is read or sent. The text search over the saved
+   * copy of the Knowledge (lib/data/knowledge-reader.ts) answers the question.
+   */
   saving?: () => Promise<boolean>;
   vectors: KnowledgeVectors;
   health: Pick<AiHealth, "cooldownUntil">;

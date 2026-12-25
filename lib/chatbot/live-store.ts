@@ -39,6 +39,12 @@ export interface LiveChatStore extends ConversationStore {
 }
 
 /** One store for each request: it decides once which of the two is used. */
+/** Nothing, for a read the database did not answer. Any other error is still thrown. */
+function orNothing(error: unknown): never[] {
+  if (!isDbUnavailable(error)) throw error;
+  return [];
+}
+
 export function liveChatStore(session: ChatSessionInput): LiveChatStore {
   const save = saver("chat");
   let live: Promise<boolean> | null = null;
@@ -66,7 +72,8 @@ export function liveChatStore(session: ChatSessionInput): LiveChatStore {
           const conversation = await read();
           if (conversation) return conversation.turns;
           // Started before the database rested: read once, then kept.
-          const turns = (await repos.chat.recentMessages(sessionId, limit)).map(({ role, content }) => ({ role, content }) as ChatTurn);
+          // A database that does not answer costs the visitor the earlier turns, not the answer.
+          const turns = (await repos.chat.recentMessages(sessionId, limit).catch(orNothing)).map(({ role, content }) => ({ role, content }) as ChatTurn);
           await write({ messagesCount: turns.length, turns });
           return turns;
         },
@@ -79,8 +86,8 @@ export function liveChatStore(session: ChatSessionInput): LiveChatStore {
           const conversation = await read();
           if (conversation) return conversation;
           // The id alone proves nothing, so a conversation in the database must be recognised as taken.
-          const taken = await kept("chat", ["chat-sessions"], [TAGS.neonRest], async () => new Set(await repos.chat.sessionIds()));
-          if (taken.has(input.sessionId)) return { messagesCount: 1 };
+          const taken = await kept("chat", ["chat-sessions"], [TAGS.neonRest], async () => new Set(await repos.chat.sessionIds())).catch(orNothing);
+          if (new Set(taken).has(input.sessionId)) return { messagesCount: 1 };
           const started: LiveConversation = { messagesCount: 0, turns: [] };
           await write(started);
           return started;

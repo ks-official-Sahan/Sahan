@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 
 import { limit } from "@/lib/cache/ratelimit";
+import { TAGS } from "@/lib/cache/tags";
 import { repos } from "@/lib/data";
 import type { FeedbackAvatar } from "@/lib/data/feedback";
 import { getEnv } from "@/lib/env";
@@ -11,6 +12,7 @@ import { feedbackFormSchema, fieldErrors } from "@/lib/feedback/schema";
 import { submitFeedback } from "@/lib/feedback/service";
 import { verifyToken } from "@/lib/inquiries/token";
 import { log } from "@/lib/log";
+import { kept } from "@/lib/neon/kept";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import { isAllowedOrigin } from "@/lib/security/origin";
 import { readBodyBytes } from "@/lib/security/read-body";
@@ -70,7 +72,9 @@ export async function POST(request: NextRequest) {
   if (!(await checkTurnstile(data.turnstileToken, TURNSTILE_FEEDBACK_ACTION)).ok) {
     return NextResponse.json({ error: "Verification failed. Try again." }, { status: 403 });
   }
-  if (data.serviceGroupId && !(await repos.serviceGroups.find(data.serviceGroupId))) data.serviceGroupId = null;
+  // While the database rests, a group is looked up once and its copy answers after that.
+  const groupId = data.serviceGroupId;
+  if (groupId && !(await kept("forms", ["service-group", groupId], [TAGS.collection("services")], () => repos.serviceGroups.find(groupId)))) data.serviceGroupId = null;
 
   let avatar: FeedbackAvatar | null = null;
   const file = form.get("avatar");

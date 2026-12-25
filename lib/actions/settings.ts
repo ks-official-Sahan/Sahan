@@ -13,8 +13,11 @@ import { SUPER_ROLE, type Permission } from "@/lib/auth/permissions";
 import { invalidate } from "@/lib/cache/invalidate";
 import { forAiAvailability } from "@/lib/cache/plan";
 import { parseChatbotConfigForm } from "@/lib/chatbot/config-form";
+import { requeueSetAside } from "@/lib/neon/outbox";
+import { forgetNeonState } from "@/lib/neon/rest";
 import { isIpAllowed, isValidAllowlistEntry } from "@/lib/security/allowlist";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
+import { parseDatabaseLimitsForm } from "@/lib/settings/database-limits-form";
 import {
   aiContextSchema,
   DEFAULT_SETTINGS,
@@ -185,6 +188,46 @@ export async function updateEmailRoutingAction(_previous: ActionState, formData:
   return done("Email routing updated.");
 }
 
+/**
+ * When the site saves the database's free allowance, and which parts then use
+ * their fallback. The same gate as maintenance mode: manageSettings, no MFA
+ * window. No value here can reach the fixed hold at 95% (the schema refuses it).
+ */
+export async function updateDatabaseLimitsAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  const authz = await authorizeAction("manageSettings");
+  if (!authz.ok) return fail(authz.error);
+
+  const parsed = parseDatabaseLimitsForm(formData);
+  if (!parsed.ok) return fail("Could not save the database limits. Check the marked fields.", parsed.fieldErrors);
+
+  await updateSetting("database.limits", parsed.value, authz.user);
+  // This instance follows the new limits now; the others within a minute or two.
+  forgetNeonState();
+  revalidatePath(ADMIN_SETTINGS_PATH);
+  return done("Database limits saved. The whole site follows them within a minute or two.");
+}
+
+/** Puts the writes that could not be saved back in the queue, to be tried at the next save. */
+export async function retrySetAsideWritesAction(_previous: ActionState, _formData: FormData): Promise<ActionState> {
+  const authz = await authorizeAction("manageSettings");
+  if (!authz.ok) return fail(authz.error);
+
+  try {
+    await requeueSetAside();
+  } catch {
+    return fail("Could not reach the queue. Try again in a moment.");
+  }
+  // The queue lives in Redis, so there is no database transaction to share: audited after, like the cache clear.
+  await auditSafe({
+    action: "database.outbox.requeued",
+    actor: { id: authz.user.id, email: authz.user.email },
+    entityType: "Setting",
+    entityId: "database.limits",
+  });
+  revalidatePath(ADMIN_SETTINGS_PATH);
+  return done("The set-aside writes are back in the queue.");
+}
+
 /** Blog, SEO and shared guidance (Blog writer). The chatbot's text is carried forward unchanged. */
 export async function updateBlogGuidanceAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
   const authz = await authorizeAction("manageSettings");
@@ -226,6 +269,7 @@ const RESET_REQUIRES: Partial<Record<SettingKey, readonly Permission[]>> = {
   "chatbot.config": ["manageChatbot", "manageChatbotTraining"],
   "email.routing": [],
   "ai.context": [],
+  "database.limits": [],
 };
 
 export async function resetSettingAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
@@ -244,6 +288,7 @@ export async function resetSettingAction(_previous: ActionState, formData: FormD
   await updateSetting(settingKey, defaultValue, authz.user);
   // The stored chatbot flags decide the public widget until the chatbot switch is saved.
   if (settingKey === "features" || settingKey === "chatbot.config") await invalidate(forAiAvailability());
+  if (settingKey === "database.limits") forgetNeonState();
   revalidatePath(ADMIN_SETTINGS_PATH);
   revalidatePath(BLOG_WRITER_PATH);
   revalidatePath(CHATBOT_SETTINGS_PATH);

@@ -6,7 +6,9 @@ import { createAiService, runReport, type AiProvider } from "@sahan-sac/ai-core/
 import type { AiRequestRowInput, AiUsageTotalInput } from "@/lib/data/ai-activity";
 
 import type { PriceFor } from "./model";
-import { recordAiRun, type RecordDeps } from "./record";
+import type { Write } from "@/lib/neon/outbox";
+
+import { holdOr, recordAiRun, recordDeps, type RecordDeps } from "./record";
 
 const PROMPT = { system: "FAKE_SYSTEM_PROMPT_7731", user: "FAKE_USER_PROMPT_7731" };
 const ANSWER = "FAKE_ANSWER_TEXT_7731";
@@ -146,5 +148,48 @@ describe("recordAiRun", () => {
     await assert.doesNotReject(h.flush());
     assert.deepEqual(seen, ["groq"]);
     assert.equal(h.writes.length, 1, "the request log is still written");
+  });
+
+  test("while the database rests the run waits in the queue with the time it was made; with no queue it is saved now", async () => {
+    const run = { purpose: "chat" as const, promptChars: 3, attempts: [{ provider: "groq", group: "groq", ok: true, ms: 1 }] };
+    const through = async (queue: boolean) => {
+      const queued: Write[][] = [];
+      let direct = 0;
+      const hold = { resting: async () => true, enqueue: async (writes: Write[]) => queue && queued.push(writes) > 0 };
+      const h = harness();
+      recordAiRun(run, { ...h.deps, write: (requests, totals) => holdOr([["aiActivity", "record", requests, totals]], async () => void (direct += 1), hold) });
+      await h.flush();
+      return { queued, direct, made: h.deps.now() };
+    };
+
+    const held = await through(true);
+    assert.equal(held.direct, 0, "the database is not touched");
+    assert.equal(held.queued.length, 1);
+    const [repo, method, requests] = held.queued[0]![0]! as unknown as [string, string, Array<{ createdAt?: Date }>];
+    assert.deepEqual([repo, method], ["aiActivity", "record"]);
+    assert.deepEqual(requests.map((row) => row.createdAt), [held.made]);
+
+    const noQueue = await through(false);
+    assert.equal(noQueue.direct, 1, "never dropped: the database takes it");
+  });
+
+  test("a visitor's run while the database rests: the log and the provider outcomes are queued with their time, and the price comes from the given read", async () => {
+    const queued: Write[] = [];
+    const pending: Promise<void>[] = [];
+    let configReads = 0;
+    const deps = recordDeps({ resting: async () => true, enqueue: async (writes) => queued.push(...writes) > 0 }, async () => {
+      configReads += 1;
+      return { kind: "empty" };
+    });
+    const before = Date.now();
+    recordAiRun({ purpose: "chat", promptChars: 3, attempts: [{ provider: "groq/m", group: "groq", model: "m", ok: true, ms: 1 }] }, { ...deps, schedule: (task) => pending.push(task()) });
+    await Promise.all(pending);
+
+    assert.equal(configReads, 1);
+    assert.deepEqual(queued.map(([repo, method]) => `${repo}.${String(method)}`), ["aiActivity.record", "aiIncidents.recordOutcome"]);
+    const [, , rows] = queued[0]! as unknown as [string, string, Array<{ createdAt?: Date }>];
+    const [, , providerId, outcome, at] = queued[1]! as unknown as [string, string, string, unknown, Date];
+    assert.deepEqual([providerId, outcome], ["groq", { ok: true }]);
+    for (const made of [rows[0]?.createdAt, at]) assert.ok(made instanceof Date && made.getTime() >= before && made.getTime() <= Date.now());
   });
 });

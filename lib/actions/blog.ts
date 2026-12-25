@@ -9,6 +9,7 @@ import { done, fail, fieldErrorsFrom } from "@/lib/actions/state";
 import { audit, auditMany } from "@/lib/admin/audit";
 import { hasPermission } from "@/lib/auth/dal";
 import { invalidate } from "@/lib/cache/invalidate";
+import { notePostDue } from "@/lib/monitoring/deps";
 import { forPost, forPostList, mergePlans } from "@/lib/cache/plan";
 import { syncKnowledge } from "@/lib/chatbot/knowledge/sync";
 import { isDbUnavailable, repos, withTx } from "@/lib/data";
@@ -144,6 +145,7 @@ export async function createPostAction(_previous: ActionState, formData: FormDat
       );
       return row;
     });
+    await notePostDue(resolved);
     if (resolved.status === "PUBLISHED") await invalidate(forPost(created.slug));
     revalidatePath(ADMIN_LIST_PATH);
     createdId = created.id;
@@ -244,6 +246,7 @@ export async function updatePostAction(_previous: ActionState, formData: FormDat
 
     // Editing the text of a post that is already public must refresh what
     // visitors see; a draft edit has nothing public to invalidate.
+    await notePostDue(updated);
     if (isPublicPost(before.status, before.publishAt) || isPublicPost(updated.status, updated.publishAt) || updated.slug !== before.slug) {
       await invalidate(forPost(before.slug));
       if (updated.slug !== before.slug) await invalidate(forPost(updated.slug));
@@ -325,6 +328,7 @@ export async function restorePostRevisionAction(_previous: ActionState, formData
       return row;
     });
 
+    await notePostDue(restored);
     if (isPublicPost(before.status, before.publishAt) || isPublicPost(restored.status, restored.publishAt) || restored.slug !== before.slug) {
       await invalidate(forPost(before.slug));
       if (restored.slug !== before.slug) await invalidate(forPost(restored.slug));
@@ -445,6 +449,7 @@ async function applyStatus(
     // Any status change touching PUBLISHED (becoming it, or leaving it) must
     // refresh the public cache; a draft <-> scheduled transition has nothing
     // public to invalidate yet.
+    await notePostDue(updated);
     if (isPublicPost(before.status, before.publishAt) || isPublicPost(updated.status, updated.publishAt)) {
       await invalidate(forPost(before.slug));
     }
@@ -555,6 +560,7 @@ export async function bulkPostStatusAction(_previous: ActionState, formData: For
 
     // Anything that was or now is public needs its pages refreshed: one
     // merged plan, so shared tags and paths are revalidated once, not per post.
+    await notePostDue(data);
     await invalidate(
       mergePlans(
         befores
