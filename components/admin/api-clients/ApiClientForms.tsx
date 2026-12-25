@@ -33,7 +33,7 @@ function Hidden({ id }: { id: string }) {
 }
 
 // Row toggles stack one per row on phones; 24px meets WCAG 2.5.8 without relying on spacing.
-const rowCheckClass = "block size-6 cursor-pointer accent-primary";
+const checkClass = "block size-6 shrink-0 cursor-pointer accent-primary";
 
 export function CreateApiClientForm() {
   return (
@@ -48,7 +48,7 @@ export function CreateApiClientForm() {
         </p>
       </div>
       <label className="flex items-start gap-3 rounded-xl border border-border p-4 text-sm">
-        <input type="checkbox" name="showPackages" className="mt-0.5 size-4 accent-primary" />
+        <input type="checkbox" name="showPackages" className={checkClass} />
         <span>
           <span className="font-medium">Include npm packages</span>
           <span className="mt-0.5 block text-xs text-muted-foreground">
@@ -116,7 +116,7 @@ export function RotateSecretSheet({ id, name, overlapUntil = null }: { id: strin
                   key={mode.value}
                   className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-4 text-sm transition-colors duration-150 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
                 >
-                  <input type="radio" name="mode" value={mode.value} defaultChecked={index === 0} className="mt-0.5 size-4 accent-primary" />
+                  <input type="radio" name="mode" value={mode.value} defaultChecked={index === 0} className={checkClass} />
                   <span>
                     <span className="font-medium">{mode.label}</span>
                     <span className="mt-0.5 block text-xs text-muted-foreground">{mode.hint}</span>
@@ -253,7 +253,7 @@ export function GitHubFeedForm({
         <>
           <Hidden id={client.id} />
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" name="custom" defaultChecked={client.custom} className="mt-0.5 size-4 accent-primary" />
+            <input type="checkbox" name="custom" defaultChecked={client.custom} className={checkClass} />
             <span>
               Give this client its own repository choices
               <span className="block text-xs text-muted-foreground">
@@ -266,11 +266,11 @@ export function GitHubFeedForm({
       <fieldset className="space-y-2 text-sm">
         <legend className="mb-1 font-medium">Activity</legend>
         <label className="flex items-center gap-2">
-          <input type="checkbox" name="showPublicEvents" defaultChecked={showPublicEvents} className="size-4 accent-primary" />
+          <input type="checkbox" name="showPublicEvents" defaultChecked={showPublicEvents} className={checkClass} />
           Show public events
         </label>
         <label className="flex items-center gap-2">
-          <input type="checkbox" name="showPrivateEvents" defaultChecked={showPrivateEvents} className="size-4 accent-primary" />
+          <input type="checkbox" name="showPrivateEvents" defaultChecked={showPrivateEvents} className={checkClass} />
           Show private events (as &ldquo;a private repository&rdquo;, never the repo name)
         </label>
       </fieldset>
@@ -356,7 +356,7 @@ export function GitHubFeedForm({
                       checked={shown.has(repo.id)}
                       onChange={() => toggle(repo.id)}
                       aria-label={`Show ${repo.name} in the feed`}
-                      className={rowCheckClass}
+                      className={checkClass}
                     />
                     <span className={shown.has(repo.id) ? undefined : "text-muted-foreground"}>{shown.has(repo.id) ? "Shown" : "Not shown"}</span>
                   </label>
@@ -401,7 +401,7 @@ export function PackagesForm({ rows, show, clientId, training }: { rows: Package
     <ActionForm action={clientId ? updateApiClientPackagesAction : updateSitePackagesAction} className="space-y-4">
       {clientId ? <Hidden id={clientId} /> : null}
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="showPackages" defaultChecked={show} className="size-4 accent-primary" />
+        <input type="checkbox" name="showPackages" defaultChecked={show} className={checkClass} />
         {clientId ? "Show npm packages in this client\u2019s feed" : "Show the Packages section on the site"}
       </label>
       <p className="max-w-[70ch] text-xs text-muted-foreground">
@@ -442,7 +442,7 @@ export function PackagesForm({ rows, show, clientId, training }: { rows: Package
                 </th>
                 <td className={tdClass}>
                   <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-                    <input type="checkbox" name="shownPkg" value={pkg.name} defaultChecked={pkg.shown} className={rowCheckClass} />
+                    <input type="checkbox" name="shownPkg" value={pkg.name} defaultChecked={pkg.shown} className={checkClass} />
                     <span className="sr-only">Show {pkg.name}</span>
                     <span aria-hidden="true">Show</span>
                   </label>
