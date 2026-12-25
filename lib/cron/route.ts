@@ -3,13 +3,13 @@ import "server-only";
 import { kv } from "@/lib/cache/redis";
 import { repos } from "@/lib/data";
 import { log } from "@/lib/log";
-import { databaseResting, readNeonLevel } from "@/lib/neon/rest";
+import { databaseOnHold } from "@/lib/neon/rest";
 
 import { isValidCronSecret } from "./auth";
-import { heldBack, type CronJob } from "./schedule";
+import type { CronJob } from "./schedule";
 
-// What every scheduled /api/cron/* route shares: the secret check, the Neon
-// budget check, and the record of the last good run that /api/cron/catch-up
+// What every scheduled /api/cron/* route shares: the secret check, the hold
+// at the very end of the Neon free plan, and the record of the last good run that /api/cron/catch-up
 // reads to find jobs the scheduler missed.
 
 const lastRunKey = (job: CronJob) => `cron:last:${job}`;
@@ -44,10 +44,10 @@ export async function claimLateRun(job: CronJob, overdueMs: number): Promise<boo
   return false;
 }
 
-const SKIPPED = { skipped: true, reason: "database budget" };
+const ON_HOLD = { skipped: true, reason: "database on hold" };
 
-/** The answer of a cron route outside the schedule while the database rests, else null. 200, so the caller does not retry. */
-export const restingAnswer = async (): Promise<Response | null> => ((await databaseResting()) ? Response.json(SKIPPED) : null);
+/** The answer of a cron route outside the schedule while the database is on hold, else null. 200, so the caller does not retry. */
+export const holdAnswer = async (): Promise<Response | null> => ((await databaseOnHold()) ? Response.json(ON_HOLD) : null);
 
 /** Wraps a scheduled job as its route handler. `run` answers 2xx only when the job did its work. */
 export function cronRoute(job: CronJob, run: () => Promise<Response>): (request: Request) => Promise<Response> {
@@ -55,9 +55,10 @@ export function cronRoute(job: CronJob, run: () => Promise<Response>): (request:
     if (!isValidCronSecret(request.headers.get("authorization"), process.env.CRON_SECRET)) {
       return new Response(null, { status: 401 });
     }
-    const [level, last] = await Promise.all([readNeonLevel(), lastRun(job)]);
-    // 200, so the scheduler does not retry it.
-    if (heldBack(job, level, last, Date.now())) return Response.json(SKIPPED);
+    // Every job runs at every usage level. Only the hold stops one, and the monitors decide that themselves:
+    // their checks and alerts need no database.
+    const held = job === "monitors" ? null : await holdAnswer();
+    if (held) return held;
     const response = await run();
     if (response.ok) await recordRun(job);
     return response;

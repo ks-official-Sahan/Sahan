@@ -196,6 +196,39 @@ export const blogQueueSchema = z.object({
 });
 export type BlogQueue = z.infer<typeof blogQueueSchema>;
 
+// When the site saves the database's free allowance, and what then uses its
+// fallback (lib/neon/). Every limit can be moved or switched off on its own.
+const usageLimitSchema = z
+  .object({
+    enabled: z.boolean().default(true),
+    savePercent: z.number().int().min(10).max(98).default(70),
+    stopPercent: z.number().int().min(11).max(99).default(80),
+  })
+  .refine((limit) => limit.savePercent < limit.stopPercent, { path: ["stopPercent"], message: "Must be higher than the saving level." })
+  .prefault({});
+
+export const databaseLimitsSchema = z.object({
+  compute: usageLimitSchema,
+  transfer: usageLimitSchema,
+  // Full storage does not stop the database, so it only warns.
+  storage: z.object({ enabled: z.boolean().default(true), warnPercent: z.number().int().min(10).max(99).default(90) }).prefault({}),
+  // Save early when the month's use so far would not last to its end.
+  pace: z.boolean().default(true),
+  // Off: that part keeps using the database directly at every level.
+  fallbacks: z
+    .object({
+      chat: z.boolean().default(true),
+      forms: z.boolean().default(true),
+      email: z.boolean().default(true),
+      jobs: z.boolean().default(true),
+      feeds: z.boolean().default(true),
+      pages: z.boolean().default(true),
+    })
+    .prefault({}),
+});
+export type DatabaseLimits = z.infer<typeof databaseLimitsSchema>;
+export type FallbackArea = keyof DatabaseLimits["fallbacks"];
+
 // Union of all setting keys and their schemas
 export const SETTING_SCHEMAS = {
   "features": featuresSchema,
@@ -214,6 +247,7 @@ export const SETTING_SCHEMAS = {
   "npm.packages": sitePackagesSchema,
   "github.tokenReminder": tokenReminderSchema,
   "blog.queue": blogQueueSchema,
+  "database.limits": databaseLimitsSchema,
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -253,6 +287,7 @@ export const DEFAULT_SETTINGS: Record<SettingKey, unknown> = {
   "npm.packages": getSettingDefault("npm.packages"),
   "github.tokenReminder": getSettingDefault("github.tokenReminder"),
   "blog.queue": getSettingDefault("blog.queue"),
+  "database.limits": getSettingDefault("database.limits"),
 };
 
 // Public settings: subset safe to expose to client-side or caching layers

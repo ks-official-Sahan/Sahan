@@ -3,12 +3,14 @@
 import { revalidatePath } from "next/cache";
 
 import { authorizeAction } from "@/lib/actions/guard";
+import { TAGS } from "@/lib/cache/tags";
 import {
   deleteMedia as deleteMediaService,
   registerUpload as registerUploadService,
   updateMediaMetadata as updateMediaService,
   type DeleteMediaResult,
 } from "@/lib/media/service";
+import { forgetKept } from "@/lib/neon/kept";
 
 // Server actions for media operations. Each authorizes first, then the permission,
 // then calls the service layer.
@@ -62,6 +64,7 @@ export async function deleteMedia(mediaId: string): Promise<DeleteMediaResult> {
 
   const result = await deleteMediaService(mediaId, auth.user);
   if (result.ok) {
+    await forgetKept(TAGS.mediaLinks);
     revalidatePath("/admin/media");
     revalidatePath(`/admin/media/${mediaId}`);
   }

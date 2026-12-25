@@ -7,7 +7,7 @@ import { isValidPostSlug, TAGS } from "@/lib/cache/tags";
 import { repos } from "@/lib/data";
 import { extractText, sanitizeRich } from "@/lib/cms/rich-text";
 import { log } from "@/lib/log";
-import { DatabaseResting, databaseResting } from "@/lib/neon/rest";
+import { kept } from "@/lib/neon/kept";
 import { autoExcerptOf } from "@/lib/blog/excerpt";
 import { dropImagePrompts } from "@/lib/blog/render";
 import { isIndexableArticle } from "@/lib/seo/copy";
@@ -230,11 +230,9 @@ export function decodePublicPostCursor(value: string | null): PublicPostCursor |
   }
 }
 
-/** A cursor page is never cached, so it cannot be answered while the database rests. */
-async function uncached<T>(read: () => Promise<T>): Promise<T> {
-  if (await databaseResting()) throw new DatabaseResting();
-  return read();
-}
+/** A cursor page is not cached. While the database rests it comes from a saved copy (lib/neon/kept.ts) that every blog change drops. */
+const uncached = <T>(name: string, after: { publishedAt: Date; id: string }, read: () => Promise<T>): Promise<T> =>
+  kept("pages", ["blog", name, after.id, after.publishedAt.toISOString()], [TAGS.blogList], read);
 
 /** A public cursor as the repository's keyset bound; undefined when absent or unparsable. */
 function dbCursor(after: PublicPostCursor | undefined): { publishedAt: Date; id: string } | undefined {
@@ -266,7 +264,7 @@ async function getPostPage(
   const safeLimit = Math.max(1, Math.min(maxLimit, Math.trunc(limit)));
   const cursor = dbCursor(after);
   const read = cursor
-    ? () => uncached(async () => (await repos.posts.listPublishedPage(safeLimit + 1, cursor, indexableOnly)).filter((row) => isDue(row)))
+    ? () => uncached(`page-${safeLimit}-${indexableOnly}`, cursor, async () => (await repos.posts.listPublishedPage(safeLimit + 1, cursor, indexableOnly)).filter((row) => isDue(row)))
     : cached(
         // Two reads at one instant: the page as it is now, and the posts that
         // become due within VISIBLE_AHEAD_MS (soonest first, so a crowd of
@@ -363,7 +361,7 @@ const toIso = (value: Date | string | null): string | null => (value ? new Date(
 export async function getSitemapPostRefs(after?: PublicPostCursor): Promise<PostRef[]> {
   const cursor = dbCursor(after);
   const readRows = () => repos.posts.listIndexableRefs(SITEMAP_PAGE_SIZE, cursor);
-  const read = cursor ? () => uncached(readRows) : cached(readRows, ["blog", "sitemap-first", "v2"], { tags: [TAGS.blogList] });
+  const read = cursor ? () => uncached("sitemap", cursor, readRows) : cached(readRows, ["blog", "sitemap-first", "v2"], { tags: [TAGS.blogList] });
   const rows = await loadOrNull(read, {
     onError: (error) => log.warn("sitemap post read failed during build, using defaults", { error: String(error) }),
   });

@@ -1,38 +1,37 @@
 import "server-only";
 
+import { purgeRedisTag } from "@/lib/cache/cached";
 import { kv } from "@/lib/cache/redis";
+import { TAGS } from "@/lib/cache/tags";
 import { siteAlert } from "@/lib/email/templates";
 import { alertDevelopersOnce } from "@/lib/health/alert-once";
 
-import { LEVEL_KEY, forgetNeonLevel } from "./rest";
-import { neonBudget, type NeonBudget, type NeonLevel, type NeonUsage } from "./budget";
+import type { NeonLevel, NeonUsage, UsageReport } from "./budget";
+import { USAGE_KEY, forgetNeonState, readNeonState, type NeonState } from "./rest";
 
-// The Neon budget level the site acts on, kept in Redis so reading it never
-// wakes the database.
-
-/** Without a new report the level lapses, so a stopped workflow cannot hold jobs back for long. */
-const LEVEL_TTL_SECONDS = 2 * 86_400;
+// Takes the usage report of the watchdog workflow. It is kept in Redis, so
+// reading it never wakes the database, and measured against the limits on each
+// read, so a changed limit counts at once.
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 
 const EFFECT: Record<NeonLevel, string> = {
-  normal: "Nothing was slowed down.",
-  save: "Monitors now run every two hours instead of every 30 minutes.",
+  normal: "Nothing changed on the site.",
+  save: "The site saves early: the monitors check your services without the database and write to it about every two hours.",
   stop:
-    "The site stopped using the database until the period ends. Pages show their saved copies, the contact form reaches you by email only, and the chatbot shows the contact options. Feedback, monitors and scheduled jobs wait; the backup runs once a week. The admin still works and uses what is left, so close its tabs when you are done.",
+    "The site now works from saved copies and a queue, so everything stays on: the chatbot, the forms, feedback, the feeds, the monitors and every scheduled job. New messages and results are saved to the database about every two hours, and message emails still arrive at once. The admin uses the database directly, so close its tabs when you are done.",
 };
 
-/** Saves the level for a usage report and mails developers once for each level in each billing period. */
-export async function recordNeonUsage(usage: NeonUsage, now = Date.now()): Promise<NeonBudget> {
-  const budget = neonBudget(usage, now);
-  const { level, used } = budget;
-  // A new period starts from zero, so the level never outlives the one it was measured in.
-  const left = Math.max(60, Math.ceil((Date.parse(usage.periodEnd) - now) / 1000));
-  // Usage only grows within a period, so "stop" holds to its end even when the reports stop.
-  await kv.set(LEVEL_KEY, level, { ttlSeconds: level === "stop" ? left : Math.min(LEVEL_TTL_SECONDS, left) });
-  forgetNeonLevel();
+/** Saves a usage report and mails developers once for each level in each billing period. */
+export async function recordNeonUsage(usage: NeonUsage, now = Date.now()): Promise<NeonState> {
+  // Kept a day past the period, for the settings screen.
+  const ttlSeconds = Math.max(3600, Math.ceil((Date.parse(usage.periodEnd) - now) / 1000) + 86_400);
+  await kv.set(USAGE_KEY, { usage, at: now } satisfies UsageReport, { ttlSeconds });
+  forgetNeonState();
+  const state = await readNeonState(now);
+  const { level, used, storageFull } = state;
+  if (level !== "stop") await purgeRedisTag(TAGS.neonRest).catch(() => undefined);
 
-  const storageFull = used.storage >= 0.9;
   if (level !== "normal" || storageFull) {
     await alertDevelopersOnce(
       `neon:${usage.periodStart}:${level}:${storageFull ? "storage" : ""}`,
@@ -43,10 +42,11 @@ export async function recordNeonUsage(usage: NeonUsage, now = Date.now()): Promi
           `Compute time: ${percent(used.compute)}. Data transfer: ${percent(used.transfer)}. Storage: ${percent(used.storage)}.`,
           `The period ends on ${usage.periodEnd.slice(0, 10)}.`,
           EFFECT[level],
+          "The limits are in the admin under Settings, Database limits.",
           "When compute time or data transfer reaches 100%, Neon stops the database until the period ends or the plan is upgraded.",
         ],
       }),
     );
   }
-  return budget;
+  return state;
 }

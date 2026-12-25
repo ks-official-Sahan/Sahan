@@ -17,6 +17,7 @@ import { githubFeedSchema, sitePackagesSchema, type GitHubFeedSetting, type Pack
 import { getSetting, updateSetting } from "@/lib/settings/service";
 import { webhookMasterSecret } from "@/lib/webhooks/dispatch";
 import { sealSecret } from "@/lib/webhooks/secret-box";
+import { forgetKept } from "@/lib/neon/kept";
 
 // API clients of the signed GitHub feed, and what the feed shows
 // (/admin/api-clients). Gate: manageApiClients, split out of manageSettings. A client's
@@ -59,6 +60,7 @@ export async function createApiClientAction(_previous: ActionState, formData: Fo
       { isolationLevel: "Serializable" }
     );
     if (!created) return fail(`You can have up to ${MAX_CLIENTS} clients.`);
+    await forgetKept(TAGS.apiClients);
     revalidatePath(PAGE_PATH);
     return done(`Client added. Key id: ${keyId}. Copy the secret now: it is not shown again.`, { secret, keyId });
   } catch (error) {
@@ -106,6 +108,7 @@ export async function rotateApiClientAction(_previous: ActionState, formData: Fo
       return row;
     });
     if (!updated) return fail("This client was not found, or its secret changed a moment ago. Reload and try again.");
+    await forgetKept(TAGS.apiClients);
     revalidatePath(PAGE_PATH);
     revalidatePath(`${PAGE_PATH}/${id}`);
     return done(
@@ -125,6 +128,7 @@ export async function endApiClientOverlapAction(_previous: ActionState, formData
       return row;
     });
     if (!updated) return fail("Client not found.");
+    await forgetKept(TAGS.apiClients);
     revalidatePath(PAGE_PATH);
     revalidatePath(`${PAGE_PATH}/${id}`);
     return done("The old secret no longer works.");
@@ -139,6 +143,7 @@ export async function deleteApiClientAction(_previous: ActionState, formData: Fo
       return row;
     });
     if (!deleted) return fail("Client not found.");
+    await forgetKept(TAGS.apiClients);
     revalidatePath(PAGE_PATH);
     revalidatePath(`${PAGE_PATH}/${id}`);
     return done("Client revoked. Its next request is refused.");
@@ -278,6 +283,7 @@ async function configureClient(formData: FormData, change: (config: ApiClientCon
     }, { isolationLevel: "Serializable" });
     if (refused) return fail(refused);
     // The feed is never cached per client, so there is no public cache to clear.
+    await forgetKept(TAGS.apiClients);
     revalidatePath(PAGE_PATH);
     revalidatePath(`${PAGE_PATH}/${id}`);
     return done(saved);

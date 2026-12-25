@@ -20,6 +20,10 @@ export function chatRepo(client: DbClient): ChatRepo {
       const rows = await client.chatMessage.findMany({ where: { sessionId }, orderBy: { createdAt: "desc" }, take: limit });
       return rows.reverse();
     },
+    async sessionIds() {
+      const rows = await client.chatSession.findMany({ select: { sessionId: true }, orderBy: { createdAt: "desc" }, take: 20_000 });
+      return rows.map(({ sessionId }) => sessionId);
+    },
     async linkInquiry(sessionId, inquiryId) {
       await client.chatSession.update({ where: { sessionId }, data: { inquiryId, capturedLead: true } });
     },

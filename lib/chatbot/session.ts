@@ -13,17 +13,19 @@ import type { ChatMessageRow, ChatSessionRow } from "@/lib/data/chat";
 export type CreateSessionInput = ChatSessionInput;
 export type AddMessageInput = ChatMessageInput;
 
+export const sessionRow = (input: CreateSessionInput) => ({
+  sessionId: input.sessionId,
+  ipHash: input.ipHash || null,
+  userAgent: input.userAgent || null,
+  pagePath: input.pagePath || null,
+});
+
 export async function upsertSession(input: CreateSessionInput): Promise<ChatSessionRow> {
-  return repos.chat.upsertSession({
-    sessionId: input.sessionId,
-    ipHash: input.ipHash || null,
-    userAgent: input.userAgent || null,
-    pagePath: input.pagePath || null,
-  });
+  return repos.chat.upsertSession(sessionRow(input));
 }
 
-export async function addMessage(input: AddMessageInput): Promise<ChatMessageRow> {
-  return repos.chat.addMessage({
+export function messageRow(input: AddMessageInput) {
+  return {
     sessionId: input.sessionId,
     role: input.role,
     content: input.content,
@@ -36,7 +38,11 @@ export async function addMessage(input: AddMessageInput): Promise<ChatMessageRow
     answered: input.answered,
     search: input.search,
     searchNote: input.searchNote,
-  });
+  };
+}
+
+export async function addMessage(input: AddMessageInput): Promise<ChatMessageRow> {
+  return repos.chat.addMessage(messageRow(input));
 }
 
 /** The last `limit` messages, oldest first. */

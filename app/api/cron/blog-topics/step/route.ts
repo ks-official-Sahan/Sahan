@@ -1,7 +1,7 @@
 import { BUSY_RETRY_SECONDS, runScheduledStep, stepMessageSchema } from "@/lib/blog/topics/schedule";
 import { stepDeps } from "@/lib/blog/topics/schedule-deps";
 import { isValidCronSecret } from "@/lib/cron/auth";
-import { restingAnswer } from "@/lib/cron/route";
+import { holdAnswer } from "@/lib/cron/route";
 import { log } from "@/lib/log";
 
 // One step of a scheduled topic, sent by the daily job and by the step before it
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   }
   const message = stepMessageSchema.safeParse(await request.json().catch(() => null));
   if (!message.success) return new Response(null, { status: 400 });
-  const resting = await restingAnswer();
+  const resting = await holdAnswer();
   if (resting) return resting;
 
   try {

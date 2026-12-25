@@ -19,9 +19,8 @@ import { checkTurnstile } from "@/lib/security/turnstile-check";
 import { isAllowedOrigin } from "@/lib/security/origin";
 import { readBodyText } from "@/lib/security/read-body";
 import { log } from "@/lib/log";
-import { DatabaseResting, databaseResting } from "@/lib/neon/rest";
 
-const liveDeps = { getEnv, limit, checkTurnstile, findRecentDuplicate, createInquiry, notifyOwner, sendAutoReply, mailLeadOnly, databaseResting, after };
+const liveDeps = { getEnv, limit, checkTurnstile, findRecentDuplicate, createInquiry, notifyOwner, sendAutoReply, mailLeadOnly, after };
 export type SubmitInquiryDeps = typeof liveDeps;
 
 export interface SubmitInquiryOptions {
@@ -119,8 +118,6 @@ export async function submitInquiry(request: NextRequest, options: SubmitInquiry
 
   // Create inquiry (status SPAM or NEW based on score)
   try {
-    if (await deps.databaseResting()) throw new DatabaseResting();
-
     // Check for recent duplicates (silent success)
     if (await deps.findRecentDuplicate(data.email, data.message, ipHash)) {
       return NextResponse.json({ ok: true }, { status: 200 });

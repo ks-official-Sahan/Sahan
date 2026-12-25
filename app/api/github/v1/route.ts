@@ -5,6 +5,7 @@ import { parseApiClientConfig } from "@/lib/api-clients/config";
 import { rateLimitHeaders, requestId } from "@/lib/api/rate-headers";
 import { authKit, LIMITS } from "@/lib/auth/kit-config";
 import { limit } from "@/lib/cache/ratelimit";
+import { TAGS } from "@/lib/cache/tags";
 import { repos } from "@/lib/data";
 import type { ApiUseOutcome } from "@/lib/data/api-clients";
 import { env } from "@/lib/env";
@@ -12,7 +13,8 @@ import { canonicalRequest, KEY_HEADER, KEY_ID_PATTERN, SIGNATURE_HEADER, verifyW
 import { getGitHubSnapshot } from "@/lib/github-feed/source";
 import { buildFeed } from "@/lib/github-feed/view";
 import { log } from "@/lib/log";
-import { RETRY_LATER, databaseResting } from "@/lib/neon/rest";
+import { kept } from "@/lib/neon/kept";
+import { saver } from "@/lib/neon/outbox";
 import { getNpmSnapshot } from "@/lib/npm/source";
 import { toFeedPackages } from "@/lib/npm/view";
 import { timed } from "@/lib/observability/timing";
@@ -32,6 +34,8 @@ export const maxDuration = 60;
 const NO_STORE = { "Cache-Control": "private, no-store" } as const;
 // lastUsedAt is written at most this often per client, not on every request.
 const TOUCH_EVERY_MS = 60 * 60 * 1000;
+/** A removed key stops working at once (its copy is dropped), and within this long if that purge failed. */
+const CLIENT_COPY_SECONDS = 3600;
 
 export const GET = timed(async function GET(request: NextRequest) {
   // Every answer carries the request id; answers past the key check also carry that key's rate headers.
@@ -52,9 +56,9 @@ export const GET = timed(async function GET(request: NextRequest) {
   const keyId = request.headers.get(KEY_HEADER) ?? "";
   if (!master || !KEY_ID_PATTERN.test(keyId)) return unauthorized();
 
-  if (await databaseResting()) return json({ error: "GitHub data is unavailable. Try again later." }, 503, RETRY_LATER);
-
-  const client = await repos.apiClients.findByKeyId(keyId);
+  // While the database rests the row comes from its encrypted copy (lib/neon/kept.ts). The copy is sealed with
+  // the server's own secret, dropped by every change in /admin/api-clients, and read again after an hour at most.
+  const client = await kept("feeds", ["api-client", keyId], [TAGS.apiClients], () => repos.apiClients.findByKeyId(keyId), CLIENT_COPY_SECONDS);
   if (!client) return unauthorized();
   const now = new Date();
   const canonical = canonicalRequest(request.method, request.nextUrl.pathname, request.nextUrl.searchParams);
@@ -75,7 +79,8 @@ export const GET = timed(async function GET(request: NextRequest) {
   if (!verified) return unauthorized();
 
   // Counted after the response is sent, so the count never slows or fails a request.
-  const count = (outcome: ApiUseOutcome) => after(() => repos.apiClients.recordUse(client.id, now, outcome).catch(() => undefined));
+  const save = saver("feeds");
+  const count = (outcome: ApiUseOutcome) => after(() => save(["apiClients", "recordUse", client.id, now, outcome]).catch(() => undefined));
 
   const keyRate = await limit("github:key", client.id);
   const keyHeaders = rateLimitHeaders(LIMITS["github:key"], keyRate);
@@ -85,7 +90,7 @@ export const GET = timed(async function GET(request: NextRequest) {
   }
 
   if (!client.lastUsedAt || now.getTime() - client.lastUsedAt.getTime() > TOUCH_EVERY_MS) {
-    after(() => repos.apiClients.touch(client.id, now).catch(() => undefined));
+    after(() => save(["apiClients", "touch", client.id, now]).catch(() => undefined));
   }
 
   try {

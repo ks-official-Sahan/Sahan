@@ -9,7 +9,6 @@ import { mailLeadOnly, notifyOwner } from "@/lib/inquiries/notify";
 import { createInquiry } from "@/lib/inquiries/service";
 import { verifyToken } from "@/lib/inquiries/token";
 import { log } from "@/lib/log";
-import { DatabaseResting, databaseResting } from "@/lib/neon/rest";
 import { privacyMessage, privacyRequestSchema, privacyTopic } from "@/lib/privacy/schema";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import { isAllowedOrigin } from "@/lib/security/origin";
@@ -73,7 +72,6 @@ export async function POST(request: NextRequest) {
 
   const lead = { name: data.name, email: data.email, topic: privacyTopic(data.kind), message: privacyMessage(data) };
   try {
-    if (await databaseResting()) throw new DatabaseResting();
     const inquiry = await createInquiry({
       ...lead,
       source: "privacy-request",

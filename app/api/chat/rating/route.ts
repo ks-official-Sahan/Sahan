@@ -6,10 +6,9 @@ import { verifyChatReplyId, verifyChatVisitorCookie } from "@sahan-sac/chat-kit/
 
 import { limit } from "@/lib/cache/ratelimit";
 import { CHAT_VISITOR_COOKIE } from "@/lib/chatbot/conversation";
-import { repos } from "@/lib/data";
 import { getEnv } from "@/lib/env";
 import { log } from "@/lib/log";
-import { RETRY_LATER, databaseResting } from "@/lib/neon/rest";
+import { enqueue, outboxSizes, saver } from "@/lib/neon/outbox";
 import { isAllowedOrigin } from "@/lib/security/origin";
 import { readBodyText } from "@/lib/security/read-body";
 import { siteOrigins } from "@/lib/site-url";
@@ -51,9 +50,13 @@ export async function POST(request: NextRequest) {
 
   const messageId = verifyChatReplyId(parsed.data.replyId, visitorId, secret);
   if (!messageId) return notFound();
-  if (await databaseResting()) return answer({ error: "Could not save the rating" }, 503, RETRY_LATER);
+  const rate = ["chat", "rateReply", messageId, parsed.data.rating] as const;
   try {
-    return (await repos.chat.rateReply(messageId, parsed.data.rating)) ? answer({ rating: parsed.data.rating }) : notFound();
+    const saved = await saver("chat")([...rate]);
+    // Queued, or the reply itself still waits in the queue: the rating follows it there.
+    if (!saved || saved[0]) return answer({ rating: parsed.data.rating });
+    if ((await outboxSizes())?.waiting && (await enqueue([[...rate]]))) return answer({ rating: parsed.data.rating });
+    return notFound();
   } catch (error) {
     log.error("chat rating failed", { error: error instanceof Error ? error.message : String(error) });
     return answer({ error: "Could not save the rating" }, 500);

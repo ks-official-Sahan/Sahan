@@ -2,8 +2,8 @@ import { kv, kvBackend } from "@/lib/cache/redis";
 
 import { validateSetting, type SettingKey, type SettingValueOf } from "./schema";
 
-// KV mirror of the settings the proxy needs without a database (maintenance,
-// the IP allowlist). Kept apart from ./service so proxy.ts never bundles
+// KV mirror of the settings that are read without a database (maintenance, the
+// IP allowlist, and the database limits themselves). Kept apart from ./service so proxy.ts never bundles
 // Prisma, the audit writer or the auth layer.
 //
 // Reads are memoized per process, stale-while-revalidate: within FRESH_MS a
@@ -15,12 +15,12 @@ import { validateSetting, type SettingKey, type SettingValueOf } from "./schema"
 // request, and never later than MAX_STALE_MS; a save on this instance forgets
 // the memo at once.
 
-export const KV_MIRRORED_SETTINGS = ["maintenance", "security.ipAllowlist"] as const satisfies readonly SettingKey[];
+export const KV_MIRRORED_SETTINGS = ["maintenance", "security.ipAllowlist", "database.limits"] as const satisfies readonly SettingKey[];
 export type KvMirroredSetting = (typeof KV_MIRRORED_SETTINGS)[number];
 
 // Maintenance is read on every request, so its memo lives longest; the
 // allowlist is a security control, so it stays short.
-const FRESH_MS: Record<KvMirroredSetting, number> = { maintenance: 30_000, "security.ipAllowlist": 5_000 };
+const FRESH_MS: Record<KvMirroredSetting, number> = { maintenance: 30_000, "security.ipAllowlist": 5_000, "database.limits": 30_000 };
 const MAX_STALE_MS = 60_000;
 
 type Entry = {

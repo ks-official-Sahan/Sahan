@@ -24,14 +24,13 @@ import { getKnowledge, type ChatKnowledge } from "@/lib/chatbot/knowledge";
 import { chatCallerLimit } from "@/lib/chatbot/limits";
 import { openConversation, type OpenedConversation } from "@/lib/chatbot/open-conversation";
 import { chatRequestSchema } from "@/lib/chatbot/request";
-import { prismaChatStore as store, upsertSession } from "@/lib/chatbot/session";
+import { liveChatStore } from "@/lib/chatbot/live-store";
 import { withChatHeaders } from "@/lib/chatbot/response";
 import { chatSiteAndLinks } from "@/lib/chatbot/site-links";
 import { streamReply } from "@/lib/chatbot/stream-response";
 import { getEnv } from "@/lib/env";
 import { siteOrigins } from "@/lib/site-url";
 import { log } from "@/lib/log";
-import { databaseResting } from "@/lib/neon/rest";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import { isAllowedOrigin } from "@/lib/security/origin";
 import { readBodyText } from "@/lib/security/read-body";
@@ -118,9 +117,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // No reply without the database: the widget shows the contact options.
-  if (await databaseResting()) return jsonResponse(CONTACT_FALLBACK, { status: 503 });
-
   // The runtime is read once, here, after every cheap check: an anonymous caller
   // cannot cause a configuration read without passing them. The stored chatbot
   // settings are read in the try block below, after the same checks.
@@ -154,10 +150,13 @@ export async function POST(request: NextRequest) {
     }
 
     // Reads run together; history is taken before this turn is stored.
+    // The database, or the encrypted live copy and the queue while it rests or does not answer (lib/chatbot/live-store.ts).
+    const session = { sessionId: chatReq.sessionId, ipHash, userAgent: h.get("user-agent") || undefined };
+    const store = liveChatStore(session);
     const { history: turns, opened } = openConversation(
-      { sessionId: chatReq.sessionId, ipHash, userAgent: h.get("user-agent") || undefined },
+      session,
       { cookie: request.cookies.get(CHAT_CONVERSATION_COOKIE)?.value, secret: env.INTERNAL_SIGNING_SECRET },
-      { getRecentMessages: store.getRecentMessages, upsertSession }
+      store
     );
     const recent = turns.catch(() => []);
     const [history, knowledge, conversation] = await Promise.all([

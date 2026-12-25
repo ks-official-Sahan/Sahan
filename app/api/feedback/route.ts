@@ -11,7 +11,6 @@ import { feedbackFormSchema, fieldErrors } from "@/lib/feedback/schema";
 import { submitFeedback } from "@/lib/feedback/service";
 import { verifyToken } from "@/lib/inquiries/token";
 import { log } from "@/lib/log";
-import { RETRY_LATER, databaseResting } from "@/lib/neon/rest";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import { isAllowedOrigin } from "@/lib/security/origin";
 import { readBodyBytes } from "@/lib/security/read-body";
@@ -70,9 +69,6 @@ export async function POST(request: NextRequest) {
   if (data.website) return NextResponse.json({ ok: true });
   if (!(await checkTurnstile(data.turnstileToken, TURNSTILE_FEEDBACK_ACTION)).ok) {
     return NextResponse.json({ error: "Verification failed. Try again." }, { status: 403 });
-  }
-  if (await databaseResting()) {
-    return NextResponse.json({ error: "Feedback is closed for a short while. Please send it through the contact page." }, { status: 503, headers: RETRY_LATER });
   }
   if (data.serviceGroupId && !(await repos.serviceGroups.find(data.serviceGroupId))) data.serviceGroupId = null;
 

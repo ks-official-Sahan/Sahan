@@ -23,12 +23,12 @@ import { createBrevoApiProvider } from "@sahan-sac/email-kit/providers/brevo-api
 import { createSmtpProvider } from "@sahan-sac/email-kit/providers/brevo-smtp";
 import { createResendProvider } from "@sahan-sac/email-kit/providers/resend";
 
-import { auditSafe } from "@/lib/admin/audit";
+import { auditSafe, type AuditTarget } from "@/lib/admin/audit";
 import { kv } from "@/lib/cache/redis";
-import { repos } from "@/lib/data";
 import { replyToFor } from "@/lib/email/reply-to";
 import { getEnv } from "@/lib/env";
 import { log } from "@/lib/log";
+import { saver } from "@/lib/neon/outbox";
 import { databaseResting } from "@/lib/neon/rest";
 import { getSetting } from "@/lib/settings/service";
 
@@ -78,17 +78,18 @@ function buildProviders(config: EmailConfig, preferred: readonly OrderableProvid
 /** Sends one message. Never throws for a delivery failure: read `ok` and `attempts`. */
 export async function sendEmail(message: EmailMessage, options?: SendOptions): Promise<SendResult> {
   const env = getEnv();
-  // A visitor's message must not wake a resting database: it leaves a log line instead of two rows.
-  const recorded = message.category !== "contact" || !(await databaseResting());
+  // Both rows of a send go to the queue while the database rests or does not answer
+  // (lib/neon/outbox.ts), so a message never wakes it and every send is still recorded.
+  const save = saver("email");
+  const resting = await databaseResting("email");
   return createEmailService({
     providers: buildProviders(currentConfig(), await preferredOrder()),
-    audit: async (event) => (recorded ? auditSafe(event) : log.info("email not recorded, the database rests", { action: event.action })),
+    audit: (event) => auditSafe(event, { audit: { create: async (row: Parameters<AuditTarget["audit"]["create"]>[0]) => void (await save(["audit", "create", row])) } } as unknown as AuditTarget, !resting),
     quota: createDailyQuota({ limits: { "brevo-api": env.BREVO_DAILY_LIMIT ?? BREVO_FREE_DAILY_LIMIT }, store: quotaStore }),
     track: async (record) => {
-      if (!recorded) return;
       // capture (tests) never gets a webhook, so it counts as delivered at once.
       const status = !record.ok ? "failed" : record.provider === "capture" ? "delivered" : "sent";
-      await repos.emailDeliveries.record({ ...record, status }).catch((error) => {
+      await save(["emailDeliveries", "record", { ...record, status }]).catch((error) => {
         log.warn("email delivery not recorded", { error: String(error), category: record.category });
       });
     },

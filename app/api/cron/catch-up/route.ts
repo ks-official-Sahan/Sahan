@@ -10,7 +10,7 @@ import { alertDevelopersOnce } from "@/lib/health/alert-once";
 import { log } from "@/lib/log";
 import { neonUsageSchema } from "@/lib/neon/budget";
 import { recordNeonUsage } from "@/lib/neon/level";
-import { readNeonLevel } from "@/lib/neon/rest";
+import { readNeonState } from "@/lib/neon/rest";
 
 // Cron route: runs the jobs QStash missed (lib/cron/catch-up.ts) and takes the
 // Neon usage report. Called by Vercel Cron once a day (vercel.json), by the
@@ -53,10 +53,11 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const level = body.neon ? (await recordNeonUsage(body.neon)).level : await readNeonLevel();
+    const { level, hold } = body.neon ? await recordNeonUsage(body.neon) : await readNeonState();
+    // On hold the claim itself would wake the database, so nothing is asked (lib/neon/budget.ts, HOLD_AT).
+    if (hold) return Response.json({ level, hold, ran: [], failed: [], stopped: [], more: false });
     const result = await catchUp({
       now: Date.now,
-      level,
       lastRun,
       claim: claimLateRun,
       run: async (job) => (await (await ROUTES[job]()).GET(request)).ok,
@@ -87,7 +88,7 @@ export async function POST(request: Request): Promise<Response> {
       siteAlert({
         title: "The database is not answering",
         lines: [
-          "Public pages are served from their saved copies. The admin, sign-in and the chatbot need the database.",
+          "Public pages, the chatbot and the forms keep working from saved copies, and what visitors send waits in the encrypted queue. The admin and sign-in need the database.",
           "Check the project in the Neon console. A used-up compute or transfer limit stops it until the next period or an upgrade.",
         ],
       }),

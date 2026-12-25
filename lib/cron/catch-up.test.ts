@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { SCHEDULES } from "../../scripts/qstash-schedules.mjs";
 
 import { catchUp, type CatchUpDeps } from "./catch-up";
-import { CRON_JOBS, heldBack, OVERDUE_MS, type CronJob } from "./schedule";
+import { CRON_JOBS, OVERDUE_MS, type CronJob } from "./schedule";
 
 const HOUR = 3_600_000;
 const NOW = Date.parse("2026-12-25T12:00:00Z");
@@ -14,7 +14,6 @@ function fakes(last: Partial<Record<CronJob, number>>, options: Partial<CatchUpD
   const runs: CronJob[] = [];
   const deps: CatchUpDeps = {
     now: () => NOW,
-    level: "normal",
     lastRun: async (job) => last[job] ?? null,
     claim: async (job) => (claimed.push(job), true),
     run: async (job) => (runs.push(job), true),
@@ -85,18 +84,3 @@ test("a database failure reaches the caller", async () => {
   await assert.rejects(catchUp(fakes({}, { claim: async () => { throw new Error("read ECONNRESET"); } }).deps), /ECONNRESET/);
 });
 
-test("a short budget slows the monitors, and a stop leaves only the weekly backup and cleanup", async () => {
-  assert.equal(heldBack("monitors", "normal", NOW - 1, NOW), false);
-  assert.equal(heldBack("monitors", "save", NOW - HOUR, NOW), true);
-  assert.equal(heldBack("monitors", "save", NOW - 2 * HOUR, NOW), false);
-  for (const job of ["monitors", "sign-in-links", "link-health", "token-expiry", "blog-topics", "draft-answers"] as const) {
-    assert.equal(heldBack(job, "stop", null, NOW), true);
-  }
-  for (const job of ["backup", "audit-prune"] as const) {
-    assert.equal(heldBack(job, "stop", NOW - 6 * 24 * HOUR, NOW), true);
-    assert.equal(heldBack(job, "stop", NOW - 7 * 24 * HOUR, NOW), false);
-  }
-  const f = fakes({}, { level: "stop" });
-  assert.deepEqual((await catchUp(f.deps)).ran, ["audit-prune", "backup"]);
-  assert.ok(OVERDUE_MS.monitors < 2 * HOUR);
-});

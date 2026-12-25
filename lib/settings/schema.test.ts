@@ -32,6 +32,7 @@ describe("setting keys", () => {
         "chatbot.aiUses",
         "chatbot.config",
         "chatbot.privacy",
+        "database.limits",
         "email.routing",
         "github.feed",
         "github.tokenReminder",

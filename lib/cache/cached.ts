@@ -217,7 +217,7 @@ async function cachedRun(id: string, args: unknown[]): Promise<unknown> {
     value = await load();
   } else {
     const keyParts = args.length === 0 ? id.split(":") : [...id.split(":"), JSON.stringify(args)];
-    value = await readThrough(kv, keyParts, entry.tags, Math.min(entry.revalidate, REDIS_CACHE_CAP_SECONDS), load, entry.live ? undefined : databaseResting);
+    value = await readThrough(kv, keyParts, entry.tags, Math.min(entry.revalidate, REDIS_CACHE_CAP_SECONDS), load, entry.live ? undefined : () => databaseResting("pages"));
   }
   return entry.select ? entry.select(value) : value;
 }
