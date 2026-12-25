@@ -11,7 +11,7 @@ git log --no-merges -n 60 --format='%h|%ad|%s' --date=short
 
 Summary = PR branch name (text after the last `/`), not a reviewed description. Read the PR for detail.
 
-Not on master yet: group 3 of the resource audit (portfolio 2.3.2) on `fix/audit-group-3`.
+Not on master yet: group 3 of the resource audit (portfolio 2.3.3) on `fix/audit-group-3`.
 
 ## Merged PRs (first-parent master, last 40 merges)
 
