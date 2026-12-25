@@ -30,7 +30,7 @@ export interface DatabaseStatus {
   periodEnd: string | null;
 }
 
-const HOLD_NOTE = "At 95% the site stops using the database until the next month. This cannot be changed.";
+const HOLD_NOTE = "At 95% the site uses the database only for the daily jobs, until the next month. This cannot be changed.";
 
 const LEVELS = {
   normal: { label: "Normal", badge: badgeSuccessClass, text: "Every part of the site uses the database." },
@@ -47,7 +47,7 @@ const LEVELS = {
   hold: {
     label: "On hold",
     badge: badgeDangerClass,
-    text: "95% is used. Scheduled jobs do not touch the database and waiting writes stay in the queue until the next period. The admin still uses the database, so use it sparingly.",
+    text: "95% is used. Nothing is switched off: the daily jobs run and save the waiting writes, and monitors record their checks once a day. The admin still uses the database, so use it sparingly.",
   },
 } as const;
 

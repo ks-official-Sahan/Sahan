@@ -75,12 +75,12 @@ export async function recordNeonUsage(usage: NeonUsage, now = Date.now()): Promi
       `neon:${usage.periodStart}:hold`,
       40 * 86_400,
       siteAlert({
-        title: "Neon free plan: 95% used, scheduled database work is paused",
+        title: "Neon free plan: 95% used, the database is used as little as possible",
         lines: [
           `Compute time: ${percent(used.compute)}. Data transfer: ${percent(used.transfer)}.`,
-          "The last 5% is kept for you and the admin. Until it lifts, the scheduled jobs do not run (backup, cleanup, link checks, blog topics and scheduled posts), and new messages and results wait in the encrypted queue.",
-          "The site stays on from its saved copies. The monitors still check your services and mail you when one goes down or comes back.",
-          `It lifts by itself when the next period starts on ${usage.periodEnd.slice(0, 10)}, or at once when you switch that limit off in the admin under Settings, Database limits (after a plan upgrade). What waited is saved then.`,
+          "Nothing is switched off. The daily jobs still run, and each one saves the new messages and results that waited in the encrypted queue, so those reach the admin within a day. A scheduled post is published when it is due.",
+          "The monitors still check your services every 30 minutes and mail you when one goes down or comes back. They record it in the database once a day. The last 5% is kept for you and the admin: keep admin pages open only as long as you need them.",
+          `It lifts by itself when the next period starts on ${usage.periodEnd.slice(0, 10)}, or at once when you switch that limit off in the admin under Settings, Database limits (after a plan upgrade).`,
         ],
       }),
     );

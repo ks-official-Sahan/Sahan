@@ -59,7 +59,7 @@ conversation deletion, weekly drafting and AI-written lead drafts stay off.
 
 > Upstash (Redis): when the database is resting, a chat message or a form entry
 > is held there, encrypted, until it is saved to the database, normally within
-> two hours. (Owner: check this against the current Upstash item on /privacy;
+> two hours and at most about a day. (Owner: check this against the current Upstash item on /privacy;
 > before 2.4.0 Upstash held no message text.)
 
 > Voyage AI: finding the parts of this site that match your question. It receives

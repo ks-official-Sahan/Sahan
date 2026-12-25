@@ -37,7 +37,7 @@ export function monitoringSecrets(): Secrets {
 
 /** Sealed in Redis (lib/neon/kept.ts) under one fixed key: no tag purge reaches it. */
 const SNAPSHOT_KEY = `neon:${TAGS.monitors}`;
-/** Longer than a billing period: on hold the snapshot is all the monitors have until the next one. */
+/** Longer than a billing period, so the snapshot outlives a hold. */
 const SNAPSHOT_TTL_SECONDS = 40 * 86_400;
 const DAY_MS = 86_400_000;
 /** Shorter than the 30 minutes between passes, so a Monitor that fails again later is mailed again. */
@@ -99,28 +99,6 @@ export function monitorsPassDeps<T>(full: (carried?: Carried) => Promise<T>): Pa
     write: (snapshot) => keepSealed(SNAPSHOT_KEY, snapshot, SNAPSHOT_TTL_SECONDS),
     check: (monitor) => dispatchCheck(monitor, monitoringSecrets()),
     full,
-    home: () => ({
-      // Never fresh: the first pass after the hold reads the database.
-      at: 0,
-      checkedAt: 0,
-      nextPostAt: null,
-      recipients: alertRecipients(getEnv().RESEND_RECIPIENT_EMAILS || [], []),
-      monitors: [
-        {
-          id: "home",
-          productId: "home",
-          kind: "HTTP",
-          name: "Home page",
-          enabled: true,
-          config: { url: siteOrigins()[0] },
-          status: "UNKNOWN",
-          consecutiveFailures: 0,
-          lastCheckedAt: null,
-          productName: "This site",
-          productSlug: "home",
-        },
-      ],
-    }),
     claim: (key) => kv.set(`monitoring:alert:${key}`, 1, { nx: true, ttlSeconds: HOLD_ALERT_CLAIM_SECONDS }),
     notify: sendAlert,
     onError: (error) => log.warn("monitors pass without the database: step failed", { error: String(error) }),

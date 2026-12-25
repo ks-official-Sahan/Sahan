@@ -13,13 +13,13 @@ import { alertDevelopersOnce } from "@/lib/health/alert-once";
 import { log } from "@/lib/log";
 import type { FallbackArea } from "@/lib/settings/schema";
 
-import { databaseOnHold, databaseResting } from "./rest";
+import { databaseResting } from "./rest";
 import { seal, unseal } from "./seal";
 
 // The write queue that stands in for the database while it rests or does not
 // answer. An item is a list of repository calls that commit together. It is
 // encrypted, kept in a Redis list, and applied in order by drainOutbox(),
-// which every full monitors pass and daily job runs.
+// which every full monitors pass and daily job runs (on hold: the daily jobs, so within a day).
 //
 // Exactly once: the transaction that applies an item also writes the item's id
 // to a health_state row, so a run that died after the commit is seen by the
@@ -190,8 +190,6 @@ export async function drainOutbox(budgetMs = 20_000): Promise<DrainResult | null
   const master = getEnv().INTERNAL_SIGNING_SECRET;
   if (!store || !master) return null;
   try {
-    // On hold the database is not touched at all: the queue waits.
-    if (await databaseOnHold()) return null;
     // Asked before the lock: the queue is empty nearly always.
     if ((await store.read(1)).length === 0) return { saved: 0, setAside: [], unavailable: false };
     if (!(await kv.set(LOCK, 1, { nx: true, ttlSeconds: LOCK_TTL_SECONDS }))) return null;

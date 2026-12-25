@@ -34,7 +34,7 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 - The limits on page-view counting are per server instance, not shared. A shared limit would spend the Redis commands it is there to protect.
 - The public posts list API stays cached for 60 seconds, not an hour: a scheduled post appears there when its time comes, and no save happens then to purge it.
 - Portfolio 2.4.0: without the GitHub Actions secret `CRON_SECRET`, a QStash outage is noticed once a day, by the Vercel cron, and not each hour.
-- Portfolio 2.4.0: from 80% of Neon's free limits the site works without the database, but only when the watchdog reports the usage, which needs `CRON_SECRET` in GitHub. Not tried on the live site: the behaviour at rest is covered by unit tests with fakes only.
+- Portfolio 2.4.0: from 80% of Neon's free limits the site works without the database, but only when the watchdog reports the usage, which needs `CRON_SECRET` in GitHub. Not tried on the live site: the behaviour at rest is covered by unit tests with fakes, and the queue by one test on a real local database (`lib/neon/outbox.db.test.ts`, run by hand).
 - At rest: search with Voyage waits (text search answers); a held form entry shows in the admin up to two hours late; a post scheduled by a path that does not call `notePostDue` can publish up to 110 minutes late; an open admin tab keeps the database awake (about 120 reads an hour).
 - Held writes are sealed with `INTERNAL_SIGNING_SECRET`: changing it while writes wait loses them. Settings, Database limits shows the count.
 - Portfolio 2.4.0: site photos have no second copy. When Cloudinary does not answer, visitors see the blurred preview and the music does not play.

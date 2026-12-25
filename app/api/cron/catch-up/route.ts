@@ -3,7 +3,7 @@ import { z } from "zod";
 import { isValidCronSecret } from "@/lib/cron/auth";
 import { catchUp } from "@/lib/cron/catch-up";
 import { claimLateRun, lastRun } from "@/lib/cron/route";
-import { OVERDUE_MS, type CronJob } from "@/lib/cron/schedule";
+import type { CronJob } from "@/lib/cron/schedule";
 import { isDbUnavailable } from "@/lib/data";
 import { siteAlert } from "@/lib/email/templates";
 import { alertDevelopersOnce } from "@/lib/health/alert-once";
@@ -57,14 +57,6 @@ export async function POST(request: Request): Promise<Response> {
     const state = body.neon ? await recordNeonUsage(body.neon) : { ...(await readNeonState()), back: false };
     const { level, hold } = state;
     const run = async (job: CronJob) => (await (await ROUTES[job]()).GET(request)).ok;
-    if (hold) {
-      // On hold the claim itself would wake the database, so nothing is asked (lib/neon/budget.ts, HOLD_AT).
-      // The monitors need no database then, so a missed pass still runs, by its time in Redis alone.
-      const at = await lastRun("monitors");
-      const late = at === null || Date.now() - at > OVERDUE_MS.monitors;
-      const ok = late && (await run("monitors").catch(() => false));
-      return Response.json({ level, hold, ran: ok ? ["monitors"] : [], failed: late && !ok ? ["monitors"] : [], stopped: [], more: false });
-    }
     const result = await catchUp({ now: Date.now, lastRun, claim: claimLateRun, run, drain: drainOutbox }, state.back);
     if (result.ran.length || result.failed.length) log.info("cron catch-up ran missed jobs", { ...result });
     // Without QStash (Docker) this route is the scheduler, so a late job is normal there.
@@ -82,7 +74,7 @@ export async function POST(request: Request): Promise<Response> {
         }),
       );
     }
-    return Response.json({ level, ...result });
+    return Response.json({ level, hold, ...result });
   } catch (error) {
     log.error("cron catch-up: failed", { error: String(error) });
     if (!isDbUnavailable(error)) return new Response(null, { status: 500 });

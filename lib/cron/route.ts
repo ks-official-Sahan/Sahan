@@ -4,13 +4,11 @@ import { kv } from "@/lib/cache/redis";
 import { repos } from "@/lib/data";
 import { log } from "@/lib/log";
 import { drainOutbox } from "@/lib/neon/outbox";
-import { databaseOnHold } from "@/lib/neon/rest";
 
 import { isValidCronSecret } from "./auth";
 import type { CronJob } from "./schedule";
 
-// What every scheduled /api/cron/* route shares: the secret check, the hold
-// at the very end of the Neon free plan, the record of the last good run that /api/cron/catch-up
+// What every scheduled /api/cron/* route shares: the secret check, the record of the last good run that /api/cron/catch-up
 // reads to find jobs the scheduler missed, and the saving of the write queue (lib/neon/outbox.ts)
 // once a job has woken the database anyway.
 
@@ -49,11 +47,6 @@ export async function claimLateRun(job: CronJob, overdueMs: number): Promise<boo
   return false;
 }
 
-const ON_HOLD = { skipped: true, reason: "database on hold" };
-
-/** The answer of a cron route outside the schedule while the database is on hold, else null. 200, so the caller does not retry. */
-export const holdAnswer = async (): Promise<Response | null> => ((await databaseOnHold()) ? Response.json(ON_HOLD) : null);
-
 /** A job and the queue share the 60 seconds of a function; this much is kept back for the answer. */
 const ROUTE_BUDGET_MS = 50_000;
 const DRAIN_MAX_MS = 20_000;
@@ -68,20 +61,18 @@ export interface CronPass {
 
 export interface CronDeps {
   now(): number;
-  onHold(): Promise<boolean>;
   record(job: CronJob, quiet: boolean): Promise<void>;
   drain(budgetMs: number): Promise<unknown>;
 }
 
-const live: CronDeps = { now: Date.now, onHold: () => databaseOnHold(), record: recordRun, drain: drainOutbox };
+const live: CronDeps = { now: Date.now, record: recordRun, drain: drainOutbox };
 
 /**
  * Saves the write queue in the time a job left, for a route that just used the database.
- * `startedAt` is when the handler began. Never on hold, and never throws.
+ * `startedAt` is when the handler began. Never throws.
  */
-export async function drainAfter(startedAt: number, deps: Pick<CronDeps, "now" | "onHold" | "drain"> = live): Promise<void> {
+export async function drainAfter(startedAt: number, deps: Pick<CronDeps, "now" | "drain"> = live): Promise<void> {
   try {
-    if (await deps.onHold()) return;
     const budgetMs = Math.min(DRAIN_MAX_MS, ROUTE_BUDGET_MS - (deps.now() - startedAt));
     if (budgetMs >= DRAIN_MIN_MS) await deps.drain(budgetMs);
   } catch (error) {
@@ -96,9 +87,8 @@ export function cronRoute(job: CronJob, run: (pass: CronPass) => Promise<Respons
       return new Response(null, { status: 401 });
     }
     const startedAt = deps.now();
-    // Every job runs at every usage level. Only the hold stops one, and the monitors decide that themselves:
-    // their checks and alerts need no database.
-    if (job !== "monitors" && (await deps.onHold())) return Response.json(ON_HOLD);
+    // Every job runs at every usage level, the hold included: the daily jobs are a few wakes a day,
+    // and they keep the retention promises and save the write queue.
     let quiet = false;
     const response = await run({ quiet: () => void (quiet = true) });
     if (!response.ok) return response;

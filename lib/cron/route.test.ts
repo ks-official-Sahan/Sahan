@@ -7,14 +7,13 @@ process.env.CRON_SECRET = "test-secret-value-that-is-long-enough";
 
 const request = () => new Request("https://example.test/api/cron/x", { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } });
 
-async function world(options: { hold?: boolean; tookMs?: number } = {}) {
+async function world(options: { tookMs?: number } = {}) {
   const { cronRoute } = await import("./route");
   let clock = 0;
   const recorded: Array<[string, boolean]> = [];
   const drained: number[] = [];
   const deps = {
     now: () => clock,
-    onHold: async () => options.hold ?? false,
     record: async (job: string, quiet: boolean) => void recorded.push([job, quiet]),
     drain: async (budgetMs: number) => void drained.push(budgetMs),
   };
@@ -46,18 +45,6 @@ test("a full monitors pass saves the queue", async () => {
   const w = await world();
   await w.cronRoute("monitors", w.work, w.deps)(request());
   assert.deepEqual([w.recorded, w.drained], [[["monitors", false]], [20_000]]);
-});
-
-test("on hold only the monitors run, and nothing is saved from the queue", async () => {
-  const w = await world({ hold: true });
-  let ran = 0;
-  const job = async () => (ran++, w.work());
-  assert.deepEqual(await (await w.cronRoute("backup", job, w.deps)(request())).json(), { skipped: true, reason: "database on hold" });
-  assert.equal(ran, 0);
-  // Even a monitors run that did not call itself quiet cannot reach the queue.
-  await w.cronRoute("monitors", job, w.deps)(request());
-  assert.equal(ran, 1);
-  assert.deepEqual(w.drained, []);
 });
 
 test("a failed job is not recorded and saves nothing", async () => {

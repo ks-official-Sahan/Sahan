@@ -940,7 +940,7 @@ The watchdog reads the usage every hour and the site slows itself down first:
 | normal | under 70%, and on pace to last the period | nothing |
 | save | from 70%, or earlier when a third is used and the pace would run out | monitors every 2 hours |
 | rest | from 80% | the site works without the database (below) |
-| hold | from 95%, fixed | the database is left alone until the period ends |
+| hold | from 95%, fixed | as at rest, and the database is used only a few times a day |
 
 You set the two percentages, and switch each limit on or off, in
 **Settings, Database limits**. "Rest" can be 94% at most: the hold at 95%
@@ -949,12 +949,12 @@ database.
 
 At **rest** nothing is switched off. Each part works another way:
 
-- **Public pages, media links, paged blog reads and sitemaps** show their last
+- **Public pages, media links and paged blog reads** show their last
   good copy from Redis. A page with no copy is read from the database once and
   then kept.
 - **Contact, chat contact, privacy and feedback forms** are accepted as usual.
   You get the same emails. The entry is held and appears in the admin when the
-  database is next awake (within about two hours). The link in the email opens
+  database is next awake (within about two hours; within a day on hold). The link in the email opens
   the lead only after that.
 - **The chatbot** answers as usual. The conversation, the daily count and the
   Knowledge are read from sealed copies. It uses the text search; search with
@@ -978,10 +978,13 @@ waiting writes:** writes sealed with the old secret cannot be opened.
 Each part has its own switch under "What keeps working without the database".
 A part that is switched off uses the database directly at rest.
 
-At **hold** (95%) jobs wait, held writes wait and monitors only check and
-email. Forms, the chatbot and pages go on as at rest. A page or setting that
-has no copy yet is still read from the database once. It ends with the period,
-or when you switch that limit off.
+At **hold** (95%) nothing is switched off either. The daily jobs still run
+(about six times a day, which the last 5% covers for more than a month), and
+each one saves the held writes, so an entry reaches the admin within a day. A
+scheduled post is published when it is due. Monitors still check every 30
+minutes and email a change at once; they record it in the database once a day.
+A page or setting that has no copy yet is still read from the database once.
+The hold ends with the period, or when you switch that limit off.
 
 When Redis is missing or not answering, every part uses the database directly.
 Nothing is refused.

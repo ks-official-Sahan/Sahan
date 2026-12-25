@@ -10,7 +10,7 @@ import { clip, type CheckResult } from "./types";
 // the Monitors from a sealed snapshot in Redis and uses the database only when
 // it must: a Monitor changed state, the snapshot is missing or old, or a post
 // is due. That is a full pass about every two hours: 12 wakes a day, not 48.
-// On hold (95%) the database is never used; alerts still go out.
+// On hold (95%) the database is used once a day and for a due post; alerts go out from the snapshot.
 //
 // Redis commands of one quiet pass: 8. Two reads for the usage report and the
 // limits (lib/neon/rest.ts), one read and one write for the snapshot, one
@@ -26,6 +26,8 @@ import { clip, type CheckResult } from "./types";
  * minutes, so the passes at 30, 60 and 90 minutes are quiet and the one at 120 is full.
  */
 export const SNAPSHOT_MAX_AGE_MS = 110 * 60_000;
+/** On hold the monitors use the database this often. */
+export const HOLD_MAX_AGE_MS = 24 * 60 * 60_000;
 
 export interface Snapshot {
   /** When a full pass wrote it. A quiet pass does not move it. */
@@ -57,8 +59,6 @@ export interface PassDeps<T> {
   check(monitor: RunnableMonitor): Promise<CheckResult>;
   /** The pass that uses the database. It also rewrites the snapshot. */
   full(carried?: Carried): Promise<T>;
-  /** On hold with no snapshot: the site's own home page is the only Monitor. */
-  home(): Snapshot;
   /** True for the one run that may mail a change on hold, where no database write decides it. */
   claim(key: string): Promise<boolean>;
   notify(alert: Alert, recipients: string[]): Promise<void>;
@@ -83,10 +83,10 @@ export async function monitorsPass<T>(deps: PassDeps<T>): Promise<PassOutcome<T>
     saved && saved.checkedAt > saved.at && now - saved.checkedAt <= SNAPSHOT_MAX_AGE_MS ? { results: new Map<string, CheckResult>(), states } : undefined;
   if (!resting) return full(behind);
 
-  const due = !saved || now - saved.at > SNAPSHOT_MAX_AGE_MS || (saved.nextPostAt !== null && saved.nextPostAt <= now);
-  if (!hold && due) return full(behind);
+  // On hold the database is used once a day, and at once for a post that is due.
+  if (!saved || now - saved.at > (hold ? HOLD_MAX_AGE_MS : SNAPSHOT_MAX_AGE_MS) || (saved.nextPostAt !== null && saved.nextPostAt <= now)) return full(behind);
 
-  const snapshot = saved ?? deps.home();
+  const snapshot = saved;
   const results = new Map<string, CheckResult>();
   const checked = await mapLimit(snapshot.monitors, CONCURRENCY, async (monitor) => {
     const result = await safeCheck(() => deps.check(monitor));

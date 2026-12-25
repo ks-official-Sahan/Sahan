@@ -72,7 +72,6 @@ function world(options: { level?: "normal" | "rest" | "hold"; snapshot?: Partial
         now: () => new Date(NOW),
       });
     },
-    home: () => ({ at: 0, checkedAt: 0, nextPostAt: null, recipients: ["owner@example.com"], monitors: [monitor({ id: "home", status: "UNKNOWN" })] }),
     claim: async () => true,
     notify: async (alert, to) => void alerts.push({ alert, to }),
   };
@@ -157,8 +156,8 @@ test("a missing snapshot, an old one and a due post each force the full pass", a
   assert.equal((await monitorsPass(w.deps)).quiet, true);
 });
 
-test("on hold nothing touches the database: an old snapshot is used and a change is mailed from it, once", async () => {
-  const w = world({ level: "hold", result: fail, snapshot: { at: 0, monitors: [monitor({ consecutiveFailures: 1 })] } });
+test("on hold a snapshot up to a day old is used and a change is mailed from it, once, without the database", async () => {
+  const w = world({ level: "hold", result: fail, snapshot: { at: NOW - 23 * 60 * MINUTE, monitors: [monitor({ consecutiveFailures: 1 })] } });
   assert.deepEqual(await monitorsPass(w.deps), { quiet: true, result: { checked: 1, down: 1, recovered: 0 } });
   assert.deepEqual(w.alerts.map(({ alert, to }) => [alert.transition, alert.monitorName, to]), [["down", "Home", ["dev@example.com"]]]);
   assert.equal(w.snapshot()?.monitors[0].status, "DOWN");
@@ -168,6 +167,13 @@ test("on hold nothing touches the database: an old snapshot is used and a change
   assert.deepEqual(w.fulls, []);
 });
 
+test("on hold the database is used once a day, and at once for a post that is due", async () => {
+  const old = world({ level: "hold", snapshot: { at: NOW - 25 * 60 * MINUTE } });
+  assert.equal((await monitorsPass(old.deps)).quiet, false);
+  const post = world({ level: "hold", snapshot: { nextPostAt: NOW - 1 } });
+  assert.equal((await monitorsPass(post.deps)).quiet, false);
+});
+
 test("on hold a run that lost the claim does not mail", async () => {
   const w = world({ level: "hold", result: fail, snapshot: { monitors: [monitor({ consecutiveFailures: 1 })] } });
   w.deps.claim = async () => false;
@@ -175,15 +181,11 @@ test("on hold a run that lost the claim does not mail", async () => {
   assert.deepEqual(w.alerts, []);
 });
 
-test("on hold with no snapshot only the home page is checked", async () => {
-  const w = world({ level: "hold", snapshot: null, result: fail });
-  await monitorsPass(w.deps);
-  assert.deepEqual(w.snapshot()?.monitors.map((m) => [m.id, m.consecutiveFailures]), [["home", 1]]);
-  await monitorsPass(w.deps);
-  assert.deepEqual(w.alerts.map(({ alert, to }) => [alert.transition, to]), [["down", ["owner@example.com"]]]);
-  assert.equal(w.dbCalls(), 0);
+test("on hold with no snapshot the database is read once", async () => {
+  const w = world({ level: "hold", snapshot: null });
+  assert.equal((await monitorsPass(w.deps)).quiet, false);
+  assert.equal((await monitorsPass(w.deps)).quiet, true);
 });
-
 test("after a hold the database is brought in line without a second alert", async () => {
   // The hold mailed "down"; the database still says UP.
   const w = world({ snapshot: { at: 0, checkedAt: NOW - 30 * MINUTE, monitors: [monitor({ status: "DOWN", consecutiveFailures: 4 })] }, result: fail });
