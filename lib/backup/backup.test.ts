@@ -231,6 +231,7 @@ test("config: off when nothing is set, a list of problems when half set, keys as
   assert.ok(full.ok);
   assert.equal(full.config.account.endpoint, "https://storage.example");
   assert.equal(full.config.prefix, "db");
+  assert.ok(full.config.excludeTables.includes("ai_requests") && !full.config.excludeTables.includes("ai_usage_daily"), "the AI log is left out, its totals are kept");
   assert.ok(full.config.excludeTables.includes("user_sessions") && full.config.excludeTables.includes("webhook_deliveries"));
   assert.ok(!full.config.excludeTables.includes("ai_credentials"), "sealed credentials are backed up in the AI setup group (design section 8)");
   assert.equal(full.config.retention.daily, 1, "always keeps at least one");

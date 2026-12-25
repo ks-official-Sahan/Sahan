@@ -40,9 +40,10 @@ export interface BackupConfig {
 
 /**
  * Short-lived or useless-after-restore rows: restoring a session or a
- * one-time token would only resurrect something already expired or used.
+ * one-time token would only resurrect something already expired or used, and
+ * the AI request log is large, while its totals live on in ai_usage_daily.
  */
-export const DEFAULT_EXCLUDED_TABLES = ["user_sessions", "mfa_challenges", "auth_tokens"] as const;
+export const DEFAULT_EXCLUDED_TABLES = ["user_sessions", "mfa_challenges", "auth_tokens", "ai_requests"] as const;
 
 export const DEFAULT_RETENTION: RetentionPolicy = { daily: 14, weekly: 8, monthly: 6 };
 

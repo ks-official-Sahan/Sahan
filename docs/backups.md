@@ -16,8 +16,9 @@ S3-compatible bucket kept only for backups. Code: `lib/backup/`.
   SHA-256 per table. A backup without a manifest never finished; it is
   ignored and removed after a day.
 - Left out on purpose: `user_sessions`, `mfa_challenges` and `auth_tokens`
-  (expired or single-use by the time anyone restores). Add more with
-  `BACKUP_EXCLUDE_TABLES`.
+  (expired or single-use by the time anyone restores), and `ai_requests` (the
+  AI request log; its daily totals in `ai_usage_daily` are kept). A restore
+  leaves the live log as it is. Add more with `BACKUP_EXCLUDE_TABLES`.
 
 ## When it runs
 
@@ -65,7 +66,7 @@ it and checks every seal, checksum and row count without writing anything
 
 **Restore** needs `restoreBackups`, which only developers and super admins
 hold (never seeded to an editable role). It runs in four steps, each its own
-request so each fits Vercel's 60s function limit:
+request so each fits the 60 s these routes allow themselves:
 
 1. **Verify.** The whole backup is downloaded and checked, then compared with
    the live database: rows in the backup against rows now, per part, and any
