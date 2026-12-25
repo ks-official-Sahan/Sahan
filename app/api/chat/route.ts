@@ -39,7 +39,7 @@ import { getSettingDefault, type ChatbotConfig } from "@/lib/settings/schema";
 import { getPublicSettings } from "@/lib/settings/service";
 
 // The provider chain stops at 20 s (chat-kit CHAT_BUDGETS.deadlineMs); leave room for the
-// session writes. Vercel Hobby's default can be shorter than that.
+// session writes.
 export const maxDuration = 30;
 
 function hashIp(ip: string, secret: string): string {

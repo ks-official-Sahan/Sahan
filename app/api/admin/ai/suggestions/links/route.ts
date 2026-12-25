@@ -5,6 +5,7 @@ import { suggestPostLinks } from "@/lib/blog/suggestions/links";
 import { repos } from "@/lib/data";
 
 import { openSuggestion, suggestionResponse } from "../gate";
+import { keepRunning } from "@/lib/ai/keep-running";
 
 // POST /api/admin/ai/suggestions/links: links to our own published posts and
 // Works. The addresses come from the database, never from the AI.
@@ -20,5 +21,5 @@ const bodySchema = z.object({
 export async function POST(request: NextRequest) {
   const opened = await openSuggestion(request, bodySchema, "Write some of the post first.");
   if ("response" in opened) return opened.response;
-  return suggestionResponse(await suggestPostLinks(opened.data, { repos, ai: opened.ai, signal: request.signal }));
+  return suggestionResponse(await keepRunning(suggestPostLinks(opened.data, { repos, ai: opened.ai, signal: request.signal })));
 }

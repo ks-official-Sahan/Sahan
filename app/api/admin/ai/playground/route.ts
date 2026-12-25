@@ -15,7 +15,7 @@ import { readBodyText } from "@/lib/security/read-body";
 // saved test question or one attack question. One question per request, so a
 // full run never meets the function time limit.
 
-// One reply stops at 20 s (chat-kit CHAT_BUDGETS.deadlineMs); Vercel Hobby allows at most 60 s.
+// One reply stops at 20 s (chat-kit CHAT_BUDGETS.deadlineMs); this route may run 60 s.
 export const maxDuration = 60;
 
 const reply = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });

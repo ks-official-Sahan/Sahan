@@ -10,6 +10,7 @@ import { limit } from "@/lib/cache/ratelimit";
 import { repos } from "@/lib/data";
 import { log } from "@/lib/log";
 import { checkOrigin } from "@/lib/security/check-origin";
+import { keepRunning } from "@/lib/ai/keep-running";
 
 // POST /api/admin/ai/writing/outline. Body: { sessionId, version, sources? }; `sources` is
 // what the writer confirmed in the Post sources preview. Asks a
@@ -45,7 +46,7 @@ export async function POST(request: NextRequest) {
     if (!post) return notFound();
     if (post.status !== "DRAFT") return refuse(409, "Only a draft can be written in steps.");
 
-    const result = await planOutline(sessionId, planDeps(user, sources), { expectedVersion: version, signal: request.signal });
+    const result = await keepRunning(planOutline(sessionId, planDeps(user, sources), { expectedVersion: version, signal: request.signal }));
     switch (result.status) {
       case "planned":
         return NextResponse.json({ ok: true, writing: writingView(result.session, user), mentions: result.mentions }, { headers: NO_STORE });

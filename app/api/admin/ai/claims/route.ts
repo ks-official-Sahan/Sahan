@@ -4,6 +4,7 @@ import { realBlogDeps } from "@sahan-sac/blog-kit/deps";
 
 import { rateLimitedResponse } from "@/lib/admin/rate-limited";
 import { recordAiRun } from "@/lib/ai/activity/record";
+import { keepRunning } from "@/lib/ai/keep-running";
 import { blogAvailable } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
@@ -22,7 +23,7 @@ import { checkOrigin } from "@/lib/security/check-origin";
 // publishing) and generateAI, and editBlog to read a saved post. Body: as /api/admin/blog/check. It reads and
 // changes nothing but the AI log, and its failure never touches that check.
 
-// Vercel Hobby allows at most 60 s; the AI chain stops at 48 s.
+// This route may run 60 s; the AI chain stops at 48 s.
 export const maxDuration = 60;
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
@@ -53,12 +54,9 @@ export async function POST(request: NextRequest) {
     if (!fields) return notFound();
     const ai = await aiForPost(postId, realBlogDeps(runtime.providers, undefined, recordAiRun, runtime.reserve));
     if (!ai) return NextResponse.json({ ok: false, error: NO_PRIVATE_PROVIDER }, { status: 409, headers: NO_STORE });
-    const result = await runClaimsCheck(fields, session, {
-      actor: user,
-      sources: realSourceDeps(),
-      ai,
-      signal: request.signal,
-    });
+    const result = await keepRunning(
+      runClaimsCheck(fields, session, { actor: user, sources: realSourceDeps(), ai, signal: request.signal })
+    );
     return NextResponse.json(result, { status: result.ok ? 200 : 502, headers: NO_STORE });
   } catch (error) {
     // The name only: a message can quote the post or a source.

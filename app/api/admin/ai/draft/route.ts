@@ -18,7 +18,7 @@ import { draftPost } from "@sahan-sac/blog-kit/helpers";
 // fenced as data by lib/ai/guard.ts before they reach a model
 // (docs/plan/admin-cms-adr.md, Step 12).
 
-// Vercel Hobby allows at most 60 s; the AI chain stops at 50 s (lib/ai/blog.ts).
+// This route may run 60 s; the AI chain stops at 50 s (lib/ai/blog.ts).
 export const maxDuration = 60;
 
 const bodySchema = z.object({

@@ -9,6 +9,7 @@ import { repos } from "@/lib/data";
 import { absoluteUrl } from "@/lib/site-url";
 
 import { openSuggestion, suggestionResponse } from "../gate";
+import { keepRunning } from "@/lib/ai/keep-running";
 
 // POST /api/admin/ai/suggestions/image: a description for one library image,
 // from a provider that accepts images.
@@ -23,5 +24,5 @@ export async function POST(request: NextRequest) {
   if (!opened.ai.providers.some(acceptsImages)) return suggestionResponse({ ok: false, error: "No AI provider that accepts images is available." });
   const loaded = await loadLibraryImage(opened.data, { media: repos.media, absoluteUrl });
   if (!loaded.ok) return suggestionResponse(loaded);
-  return suggestionResponse(await describeImage({ image: loaded.image, title: opened.data.title }, opened.ai, { signal: request.signal }));
+  return suggestionResponse(await keepRunning(describeImage({ image: loaded.image, title: opened.data.title }, opened.ai, { signal: request.signal })));
 }

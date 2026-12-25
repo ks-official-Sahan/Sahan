@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { recordAiRun } from "@/lib/ai/activity/record";
+import { keepRunning } from "@/lib/ai/keep-running";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { blogAvailable } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
@@ -42,7 +43,7 @@ import { log } from "@/lib/log";
 // the two switches default to on, and an image that is switched off is
 // never requested from the model or the image provider.
 
-// Vercel Hobby allows at most 60 s. Text gets TEXT_BUDGET_MS (42 s, including
+// This route may run 60 s. Text gets TEXT_BUDGET_MS (42 s, including
 // any repair); images run in parallel in what is left (FLUX takes ~6-9 s).
 export const maxDuration = 60;
 
@@ -117,6 +118,9 @@ export async function POST(request: NextRequest) {
   const site = await blogSiteWithGuidance();
   const actor = { id: user.id, email: user.email };
   const encoder = new TextEncoder();
+
+  let finished!: () => void;
+  void keepRunning(new Promise<void>((resolve) => (finished = resolve)));
 
   const stream = new ReadableStream({
     async start(controller) {
@@ -240,6 +244,7 @@ export async function POST(request: NextRequest) {
         } catch {
           // Already closed by the client disconnecting; nothing to do.
         }
+        finished();
       }
     },
   });
