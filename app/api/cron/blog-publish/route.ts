@@ -23,5 +23,5 @@ export async function GET(request: Request) {
   }
 }
 
-// QStash schedules call with POST by default (scripts/qstash-schedules.mts).
+// GET or POST, like the other cron routes.
 export const POST = GET;

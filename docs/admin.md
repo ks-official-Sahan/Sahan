@@ -137,7 +137,7 @@ sign-in, passkeys and Turnstile. The
 answer is cached for five minutes (one minute when no domain is healthy) in
 Redis, so one probe serves every instance. Emails, copied links and redirects
 use that answer. Public pages keep the address they were built with, to save
-Vercel Active CPU. The monitors job (every 15 minutes) checks the domains, and
+Vercel Active CPU. The monitors job (every 30 minutes) checks the domains, and
 when another one is active, and a second check in the same run agrees, it
 rebuilds the pages with it. Without that job, pages follow within a day or on the next deploy. The
 request's own Host header is never used.
@@ -535,7 +535,7 @@ Three failures in a row open a provider incident, shown on Overview and on the
 provider's page. The next success closes it. While an incident is open, requests
 still try that provider.
 
-Every 30 minutes the monitors job (it runs every 15 minutes) calls each configured
+Every 30 minutes the monitors job calls each configured
 provider's free models list or key endpoint. These checks spend no tokens, and
 they refresh the model lists the Chains page offers. Each network check is
 capped at 10 seconds.
@@ -818,7 +818,7 @@ row mark it DOWN and open an Incident; the next passing check closes it. Each
 change sends one email to `RESEND_RECIPIENT_EMAILS` and to every active
 developer user, each address once.
 
-Checks run every 15 minutes, so an outage email arrives 15 to 30 minutes after
+Checks run every 30 minutes, so an outage email arrives 30 to 60 minutes after
 the site goes down. "Run all" checks at once. An enabled Monitor is also checked once when it is
 added. A Product's slug is optional: left empty, it is made from the name.
 
@@ -855,14 +855,15 @@ time is logged and does not hold up the others.
 
 ### Schedule the run (Upstash QStash)
 
-Every `/api/cron/*` route (monitors every 15 minutes, which also publishes due posts; blog-publish,
-session-cleanup, audit-prune, sign-in-links, backup, link-health, token-expiry and blog-topics daily from
+Almost every `/api/cron/*` route (monitors every 30 minutes, which also publishes due posts;
+audit-prune, which also cleans up sessions, sign-in-links, backup, link-health, token-expiry and blog-topics daily from
 02:00 UTC; draft-answers on Mondays at 02:40 UTC)
 is triggered by an Upstash QStash schedule, by `GET` or `POST`, with
 `Authorization: Bearer <CRON_SECRET>` forwarded. QStash only sends the request: the
-job runs on Vercel and uses its Active CPU. Schedules sync themselves: with
+job runs on Vercel and uses its Active CPU. `blog-publish` and `session-cleanup` have no
+schedule: they stay for "Run now" in Settings and for Docker. Schedules sync themselves: with
 `QSTASH_TOKEN` set on Vercel (Production), every production build ends by
-running `scripts/qstash-schedules.mjs`, which upserts the ten schedules under
+running `scripts/qstash-schedules.mjs`, which upserts the eight schedules under
 fixed ids (`sahan-*`) and deletes any other schedule aimed at this site's
 `/api/cron/*` (a hand-made one, or a job dropped from the list). A rotated
 `CRON_SECRET` reaches QStash on the next deploy. A sync failure only warns;
@@ -873,8 +874,8 @@ Destination is the first host, among `SITE_URLS`, Vercel's
 `VERCEL_PROJECT_PRODUCTION_URL` and the default domains, whose
 `/api/cron/monitors` answers 401 itself (live, https, no redirect). It is
 chosen once per deploy, so redeploy after a domain change. `QSTASH_URL` picks a regional
-endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 10 of 10
-schedules, at most 105 of 1,000 messages a day (122 when every retry is used), plus the
+endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 8 of 10
+schedules, at most 55 of 1,000 messages a day (68 when every retry is used), plus the
 Topic queue's step messages below. The sync
 refuses a schedule list that could cost more than 950 messages a day, and a
 unit test fails on such a list first.

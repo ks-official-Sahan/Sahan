@@ -56,7 +56,7 @@ Rules for every task:
 
 ### H. Remaining guideline items not started: font trials, 3D and hero interactions
 - Goal: one item per prompt. (1) font trial on one page. (2) one hero interaction (GSAP or motion).
-- Verified: `gsap` (^3.13.0) and `motion` (^14.0.0) are in `package.json`. No hero component path verified yet. Locate before starting.
+- Verified: `motion` (^14.0.0) is in `package.json`. `gsap` was removed on 2026-12-25 because nothing used it; a GSAP trial adds it again. No hero component path verified yet. Locate before starting.
 - Acceptance: reduced-motion respected. Lighthouse and visual check on the one page. Owner picks the page first.
 - Size: L each. Split further before prompting.
 

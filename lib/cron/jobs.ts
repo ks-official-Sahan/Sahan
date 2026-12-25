@@ -173,7 +173,7 @@ export const MONITOR_CHECK_KEEP_DAYS = 30;
 export const MONITOR_INCIDENT_KEEP_DAYS = 90;
 export const MONITOR_PRUNE_BATCH = 1_000;
 /** Batches per run, so one run stays well inside the function's time limit. The rest goes next day. */
-// 40,000 rows a run: 80 Monitors checked every 15 minutes write 7,680 Checks a day.
+// 40,000 rows a run: 80 Monitors checked every 30 minutes write 3,840 Checks a day.
 const MONITOR_PRUNE_MAX_BATCHES = 40;
 
 export type MonitorPruneDb = Pick<Repos, "monitors">;
@@ -282,7 +282,7 @@ export async function conversationPruneJob(tx: typeof withTx = withTx, now = Dat
 export async function housekeepingPruneJob(
   options: { retentionDays?: number } = {}
 ): Promise<{ deleted: number; auditRows: number; revisions: number; sectionVersions: number; trash: number; webhooks: number; emails: number; apiUsage: number; conversations: number; error?: string }> {
-  const [auditResult, revisionResult, sectionResult, trashResult, webhookResult, emailResult, monitorResult, apiUsageResult, feedbackResult, aiResult, aiConfigResult, conversationResult, knowledgeResult] = await Promise.all([
+  const [auditResult, revisionResult, sectionResult, trashResult, webhookResult, emailResult, monitorResult, apiUsageResult, feedbackResult, aiResult, aiConfigResult, conversationResult, knowledgeResult, sessionResult] = await Promise.all([
     auditPruneJob(options),
     revisionPruneJob(),
     sectionPruneJob(),
@@ -296,6 +296,7 @@ export async function housekeepingPruneJob(
     aiConfigPruneJob(),
     conversationPruneJob(),
     knowledgeRebuildJob(),
+    sessionCleanupJob(),
   ]);
   const error =
     auditResult.error ??
@@ -310,7 +311,8 @@ export async function housekeepingPruneJob(
     aiResult.error ??
     aiConfigResult.error ??
     conversationResult.error ??
-    knowledgeResult.error;
+    knowledgeResult.error ??
+    sessionResult.error;
   return {
     deleted:
       auditResult.deleted +
@@ -324,7 +326,8 @@ export async function housekeepingPruneJob(
       feedbackResult.deleted +
       aiResult.deleted +
       aiConfigResult.deleted +
-      conversationResult.deleted,
+      conversationResult.deleted +
+      sessionResult.deleted,
     auditRows: auditResult.deleted,
     revisions: revisionResult.deleted,
     sectionVersions: sectionResult.deleted,

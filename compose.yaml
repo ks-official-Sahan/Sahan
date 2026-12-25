@@ -117,7 +117,6 @@ services:
         echo 'exec wget -q -O /dev/null -T 300 --header "Authorization: Bearer $$(cat /tmp/cron-secret)" "http://app:3000/api/cron/$$1"' > /tmp/cron-call
         {
           echo "0 2 * * * sh /tmp/cron-call blog-publish"
-          echo "5 2 * * * sh /tmp/cron-call session-cleanup"
           echo "10 2 * * * sh /tmp/cron-call audit-prune"
         } > /var/spool/cron/crontabs/root
         exec crond -f -d 8 -c /var/spool/cron/crontabs
