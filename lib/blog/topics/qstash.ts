@@ -38,3 +38,26 @@ export async function sendStep(message: StepMessage, origin: string, config: Qst
   });
   if (!response.ok) throw new Error(`QStash did not take the next step (${response.status})`);
 }
+
+/** How long to wait for the step route to refuse. It answers only when its step is done, so silence means it is working. */
+const DIRECT_WAIT_MS = 3_000;
+
+/**
+ * Starts the step on the site itself, for when QStash is down or over its
+ * limit. Nothing repeats this call: a step lost here is sent again by the next
+ * daily run, like a lost message.
+ */
+export async function startStepDirectly(message: StepMessage, origin: string, cronSecret: string, fetchImpl: typeof fetch = fetch): Promise<void> {
+  try {
+    const response = await fetchImpl(`${origin}${STEP_PATH}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${cronSecret}`, "Content-Type": "application/json" },
+      body: JSON.stringify(message),
+      redirect: "error",
+      signal: AbortSignal.timeout(DIRECT_WAIT_MS),
+    });
+    if (!response.ok) throw new Error(`the step route refused (${response.status})`);
+  } catch (error) {
+    if ((error as Error).name !== "TimeoutError") throw error;
+  }
+}

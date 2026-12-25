@@ -97,3 +97,14 @@ test("spam is stored but sends no email", async () => {
   assert.equal(f.created.length, 1);
   assert.deepEqual(f.emails, []);
 });
+
+test("while the database is down, the owner gets the lead by email", async () => {
+  const down = async () => { throw new Error("Your project has exceeded the compute time quota."); };
+  const mailed: string[] = [];
+  const f = fakes();
+  const deps = { ...f.deps, findRecentDuplicate: down, mailLeadOnly: async (lead: { email: string }) => (mailed.push(lead.email), true) } as unknown as SubmitInquiryDeps;
+  assert.equal((await submitInquiry(post(), { source: "contact-form" }, deps)).status, 200);
+  assert.deepEqual(mailed, ["ada@example.com"]);
+  // The email failed too: the visitor is told, so they can write another way.
+  assert.equal((await submitInquiry(post(), { source: "contact-form" }, { ...deps, mailLeadOnly: async () => false })).status, 500);
+});

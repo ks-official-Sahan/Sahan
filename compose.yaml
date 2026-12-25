@@ -3,7 +3,7 @@
 #
 #   docker compose up -d --wait                  app only (behind your own proxy)
 #   docker compose --profile proxy up -d --wait  plus Caddy with automatic HTTPS
-#   docker compose --profile cron up -d          plus the daily cron jobs
+#   docker compose --profile cron up -d          plus the scheduled jobs
 #
 # Secrets live in .env.production on the host (never in the image or here).
 
@@ -99,6 +99,7 @@ services:
     env_file:
       - path: .env.production
         required: false
+    # catch-up runs every other job that is late, so this host needs no QStash.
     # audit-prune cleans up sessions too. session-cleanup stays here because a
     # rollback restores the old image but keeps this file. The secret goes into a 0600 file on
     # the container's tmpfs, read by a small call script, so it never appears
@@ -120,6 +121,7 @@ services:
           echo "0 2 * * * sh /tmp/cron-call blog-publish"
           echo "5 2 * * * sh /tmp/cron-call session-cleanup"
           echo "10 2 * * * sh /tmp/cron-call audit-prune"
+          echo "17 * * * * sh /tmp/cron-call catch-up"
         } > /var/spool/cron/crontabs/root
         exec crond -f -d 8 -c /var/spool/cron/crontabs
 

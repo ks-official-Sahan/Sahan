@@ -10,13 +10,14 @@ import { getRoleCatalog } from "@/lib/auth/roles";
 import { repos, withTx } from "@/lib/data";
 import { sendEmail } from "@/lib/email";
 import { topicReady } from "@/lib/email/templates";
+import { log } from "@/lib/log";
 import { getSettingSchema } from "@/lib/settings/schema";
 import { absoluteUrl, liveSiteUrl } from "@/lib/site-url";
 
 import { runTopicStep, startTopic } from "./core";
 import { topicStepDeps } from "./deps";
 import { notifyReady } from "./notify";
-import { qstashConfig, sendStep } from "./qstash";
+import { qstashConfig, sendStep, startStepDirectly } from "./qstash";
 import type { DailyDeps, StartOutcome, StepDeps, StepMessage } from "./schedule";
 
 class TopicTaken extends Error {}
@@ -24,7 +25,13 @@ class TopicTaken extends Error {}
 async function send(message: StepMessage): Promise<void> {
   const config = qstashConfig(process.env);
   if (!config) throw new Error("QStash is not configured");
-  await sendStep(message, await liveSiteUrl(), config);
+  const origin = await liveSiteUrl();
+  try {
+    await sendStep(message, origin, config);
+  } catch (error) {
+    log.warn("QStash did not take a topic step, starting it directly", { topicId: message.topicId, step: message.step, error: String(error) });
+    await startStepDirectly(message, origin, config.cronSecret);
+  }
 }
 
 /** The day's row and the start are one transaction: a topic that cannot start gives the day back. */

@@ -39,6 +39,22 @@ export async function notifyOwner(inquiry: InquiryRow): Promise<void> {
   await recordOutcome(inquiry.id, "notify", "emailStatus", result);
 }
 
+/** Mails a lead that could not be stored. True when the email went out: it is then the only copy. */
+export async function mailLeadOnly(lead: Pick<InquiryRow, "name" | "email" | "topic" | "message" | "phone">): Promise<boolean> {
+  const env = getEnv();
+  const recipients = env.RESEND_RECIPIENT_EMAILS || [];
+  if (recipients.length === 0) return false;
+  const template = contactNotify({
+    name: lead.name,
+    email: lead.email,
+    subject: lead.topic || undefined,
+    message: `${lead.message}${lead.phone ? `\n\nPhone: ${lead.phone}` : ""}\n\nThe database was not answering, so this message is not in the admin. Keep this email.`,
+    receivedAt: new Date().toLocaleString(),
+  });
+  const result = await sendEmail({ to: recipients, subject: template.subject, html: template.html, text: template.text, category: "contact", replyTo: lead.email });
+  return result.ok;
+}
+
 export async function sendAutoReply(inquiry: InquiryRow): Promise<void> {
   const template = contactAutoReply({ name: inquiry.name });
 

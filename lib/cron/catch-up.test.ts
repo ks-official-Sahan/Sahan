@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { SCHEDULES } from "../../scripts/qstash-schedules.mjs";
+
+import { catchUp, type CatchUpDeps } from "./catch-up";
+import { CRON_JOBS, heldBack, OVERDUE_MS, type CronJob } from "./schedule";
+
+const HOUR = 3_600_000;
+const NOW = Date.parse("2026-12-25T12:00:00Z");
+
+function fakes(last: Partial<Record<CronJob, number>>, options: Partial<CatchUpDeps> = {}) {
+  const claimed: CronJob[] = [];
+  const runs: CronJob[] = [];
+  const deps: CatchUpDeps = {
+    now: () => NOW,
+    level: "normal",
+    lastRun: async (job) => last[job] ?? null,
+    claim: async (job) => (claimed.push(job), true),
+    run: async (job) => (runs.push(job), true),
+    ...options,
+  };
+  return { deps, claimed, runs };
+}
+const allFresh = Object.fromEntries(CRON_JOBS.map((job) => [job, NOW - 60_000])) as Record<CronJob, number>;
+
+test("every QStash schedule has a late limit, and nothing else does", () => {
+  assert.deepEqual(SCHEDULES.map((s: { path: string }) => s.path.replace("/api/cron/", "")).sort(), [...CRON_JOBS].sort());
+});
+
+test("when every job ran on time, the database is not asked and nothing runs", async () => {
+  const f = fakes(allFresh);
+  assert.deepEqual(await catchUp(f.deps), { ran: [], failed: [], stopped: [] });
+  assert.deepEqual(f.claimed, []);
+});
+
+test("a late job runs, and counts as stopped only when it ran before", async () => {
+  const f = fakes({ ...allFresh, backup: NOW - 27 * HOUR });
+  assert.deepEqual(await catchUp(f.deps), { ran: ["backup"], failed: [], stopped: ["backup"] });
+  const first = await catchUp(fakes({}).deps);
+  assert.deepEqual(first.ran, CRON_JOBS);
+  assert.deepEqual(first.stopped, []);
+});
+
+test("a job the database says is on time does not run", async () => {
+  const f = fakes({}, { claim: async () => false });
+  assert.deepEqual((await catchUp(f.deps)).ran, []);
+  assert.deepEqual(f.runs, []);
+});
+
+test("a failing job is tried twice and does not stop the others", async () => {
+  let tries = 0;
+  const f = fakes({ ...allFresh, backup: 0, "token-expiry": 0 }, {
+    run: async (job) => {
+      if (job !== "backup") return true;
+      tries += 1;
+      throw new Error("bucket");
+    },
+  });
+  const result = await catchUp(f.deps);
+  assert.equal(tries, 2);
+  assert.deepEqual([result.ran, result.failed], [["token-expiry"], ["backup"]]);
+});
+
+test("no job starts once the time budget is used", async () => {
+  let clock = NOW;
+  const f = fakes({}, { now: () => clock });
+  f.deps.run = async () => ((clock += 100_000), true);
+  assert.equal((await catchUp(f.deps)).ran.length, 3);
+});
+
+test("a database failure reaches the caller", async () => {
+  await assert.rejects(catchUp(fakes({}, { claim: async () => { throw new Error("read ECONNRESET"); } }).deps), /ECONNRESET/);
+});
+
+test("a short budget slows the monitors and stops only optional jobs", async () => {
+  assert.equal(heldBack("monitors", "normal", NOW - 1, NOW), false);
+  assert.equal(heldBack("monitors", "save", NOW - HOUR, NOW), true);
+  assert.equal(heldBack("monitors", "save", NOW - 2 * HOUR, NOW), false);
+  assert.equal(heldBack("monitors", "critical", NOW - 2 * HOUR, NOW), true);
+  assert.equal(heldBack("monitors", "critical", null, NOW), false);
+  assert.equal(heldBack("link-health", "critical", null, NOW), true);
+  for (const job of ["backup", "audit-prune", "sign-in-links", "token-expiry"] as const) assert.equal(heldBack(job, "critical", NOW - 1, NOW), false);
+  const f = fakes({}, { level: "critical" });
+  assert.deepEqual((await catchUp(f.deps)).ran, ["monitors", "audit-prune", "sign-in-links", "backup", "token-expiry"]);
+  assert.ok(OVERDUE_MS.monitors < 2 * HOUR);
+});

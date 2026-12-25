@@ -1,5 +1,5 @@
 import { fillKnowledgeOnce } from "@/lib/chatbot/knowledge/job";
-import { isValidCronSecret } from "@/lib/cron/auth";
+import { cronRoute } from "@/lib/cron/route";
 import { blogPublishJob } from "@/lib/cron/jobs";
 import { runMonitorsLocked } from "@/lib/monitoring/deps";
 import { healthDeps } from "@/lib/health/deps";
@@ -17,10 +17,7 @@ import { refreshSiteUrl } from "@/lib/site-url";
 
 export const maxDuration = 60;
 
-async function run(request: Request): Promise<Response> {
-  if (!isValidCronSecret(request.headers.get("authorization"), process.env.CRON_SECRET)) {
-    return new Response(null, { status: 401 });
-  }
+export const GET = cronRoute("monitors", async () => {
   try {
     // The monitors and the free provider and integration checks run side by side: neither waits for the other (#144).
     const [result] = await Promise.all([
@@ -36,12 +33,6 @@ async function run(request: Request): Promise<Response> {
     log.error("cron monitors: unexpected error", { error: String(err) });
     return Response.json({ error: "monitor run failed" }, { status: 500 });
   }
-}
+});
 
-export function GET(request: Request) {
-  return run(request);
-}
-
-export function POST(request: Request) {
-  return run(request);
-}
+export const POST = GET;

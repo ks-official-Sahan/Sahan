@@ -1,6 +1,6 @@
 import { runDailySchedule } from "@/lib/blog/topics/schedule";
 import { dailyDeps } from "@/lib/blog/topics/schedule-deps";
-import { isValidCronSecret } from "@/lib/cron/auth";
+import { cronRoute } from "@/lib/cron/route";
 import { log } from "@/lib/log";
 
 // Cron route: the Topic queue's daily schedule (lib/blog/topics/schedule.ts).
@@ -9,11 +9,7 @@ import { log } from "@/lib/log";
 
 export const maxDuration = 60;
 
-export async function GET(request: Request) {
-  if (!isValidCronSecret(request.headers.get("authorization"), process.env.CRON_SECRET)) {
-    return new Response(null, { status: 401 });
-  }
-
+export const GET = cronRoute("blog-topics", async () => {
   try {
     const result = await runDailySchedule(dailyDeps(new Date()));
     return Response.json(result, { status: result.ok ? 200 : 500 });
@@ -21,7 +17,7 @@ export async function GET(request: Request) {
     log.error("cron blog-topics: unexpected error", { error: String(err) });
     return new Response(null, { status: 500 });
   }
-}
+});
 
 // QStash schedules call with POST by default (scripts/qstash-schedules.mjs).
 export const POST = GET;

@@ -1,4 +1,4 @@
-import { isValidCronSecret } from "@/lib/cron/auth";
+import { cronRoute } from "@/lib/cron/route";
 import { tokenExpiryJob } from "@/lib/cron/token-expiry";
 import { log } from "@/lib/log";
 
@@ -8,11 +8,7 @@ import { log } from "@/lib/log";
 
 export const maxDuration = 60;
 
-export async function GET(request: Request) {
-  if (!isValidCronSecret(request.headers.get("authorization"), process.env.CRON_SECRET)) {
-    return new Response(null, { status: 401 });
-  }
-
+export const GET = cronRoute("token-expiry", async () => {
   try {
     const result = await tokenExpiryJob();
     // A failed run answers 500 so the scheduler retries it; "nothing owed" is a success.
@@ -21,7 +17,7 @@ export async function GET(request: Request) {
     log.error("cron token-expiry: unexpected error", { error: String(err) });
     return new Response(null, { status: 500 });
   }
-}
+});
 
 // QStash schedules call with POST by default (scripts/qstash-schedules.mjs).
 export const POST = GET;

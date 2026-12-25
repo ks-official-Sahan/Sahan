@@ -2,8 +2,8 @@ import { isValidCronSecret } from "@/lib/cron/auth";
 import { blogPublishJob } from "@/lib/cron/jobs";
 import { log } from "@/lib/log";
 
-// Cron route: publish scheduled blog posts. Triggered by Vercel Cron on the
-// daily schedule in vercel.json. Requires Authorization: Bearer CRON_SECRET,
+// Cron route: publish scheduled blog posts. No schedule
+// calls it (monitors publishes due posts): "Run now" and the Docker cron do. Requires Authorization: Bearer CRON_SECRET,
 // checked in constant time. Idempotent and logs counts only. Design:
 // docs/plan/admin-cms-adr.md, Step 16.
 

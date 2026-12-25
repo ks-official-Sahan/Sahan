@@ -72,3 +72,35 @@ test("retryUnavailable retries a dropped connection, not a query error", async (
   );
   assert.equal(queries, 1);
 });
+
+const DOWN = new Error("Your project has exceeded the compute time quota.");
+
+test("while the database is down, the last good copy answers", async () => {
+  const store = new MemoryKv();
+  let down = false;
+  const load = async () => {
+    if (down) throw DOWN;
+    return "saved";
+  };
+  assert.equal(await readThrough(store, ["t", "outage"], ["tag"], 0, load), "saved");
+  down = true;
+  assert.equal(await readThrough(store, ["t", "outage"], ["tag"], 0, load), "saved");
+  // Nothing kept for this key: the caller's own fallback decides.
+  await assert.rejects(readThrough(store, ["t", "other"], ["tag"], 0, load), /quota/);
+});
+
+test("a copy from before a purge never comes back, and a query error is not hidden", async () => {
+  const store = new MemoryKv();
+  await readThrough(store, ["t", "unpublished"], ["tag"], 0, async () => "old");
+  await assert.rejects(readThrough(store, ["t", "unpublished"], ["tag"], 0, async () => { throw new Error("bad column"); }), /bad column/);
+  await store.set("tagversion:tag", "purged");
+  await assert.rejects(readThrough(store, ["t", "unpublished"], ["tag"], 0, async () => { throw DOWN; }), /quota/);
+});
+
+test("a 'not found' answer is not kept past its normal time", async () => {
+  let now = 0;
+  const store = new MemoryKv(() => now);
+  await readThrough(store, ["t", "slug"], ["tag"], 60, async () => null);
+  now = 61_000;
+  await assert.rejects(readThrough(store, ["t", "slug"], ["tag"], 60, async () => { throw DOWN; }), /quota/);
+});

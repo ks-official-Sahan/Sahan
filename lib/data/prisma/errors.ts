@@ -26,13 +26,13 @@ export function describeError(error: unknown, depth = 0): string {
 /**
  * True when the database was too slow or unreachable to finish (a connection
  * or pool timeout, a reset socket, an interactive transaction that expired, or
- * Neon refusing a project over its compute quota, SQLSTATE 53000), as opposed
+ * Neon refusing a project over its compute quota, SQLSTATE 53000 or HTTP 402), as opposed
  * to a bad request. The change was rolled back, so the caller can retry.
  */
 export function isDbUnavailable(error: unknown): boolean {
   const code = (error as { code?: unknown } | null)?.code;
   if (code === "P1001" || code === "P1002" || code === "P1008" || code === "P1017" || code === "P2024" || code === "P2028") return true;
-  return /expired transaction|Transaction API error|Can't reach database|timed out|ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up|Connection terminated|exceeded the (?:data transfer |compute time )?quota|\b53000\b/i.test(
+  return /expired transaction|Transaction API error|Can't reach database|timed out|ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up|Connection terminated|exceeded the (?:data transfer |compute time )?quota|\b53000\b|HTTP status 402|server response: 402|endpoint has been disabled/i.test(
     describeError(error)
   );
 }

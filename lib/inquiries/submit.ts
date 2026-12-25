@@ -4,13 +4,14 @@ import { createHmac } from "crypto";
 import { after, type NextRequest, NextResponse } from "next/server";
 
 import { limit } from "@/lib/cache/ratelimit";
+import { isDbUnavailable } from "@/lib/data";
 import type { InquiryRow } from "@/lib/data/inquiries";
 import { getEnv } from "@/lib/env";
 import { siteOrigins } from "@/lib/site-url";
 import { inquiryFormSchema, stripNewlines } from "@/lib/inquiries/schema";
 import { findRecentDuplicate, createInquiry } from "@/lib/inquiries/service";
-import { scoreSpam } from "@/lib/inquiries/spam";
-import { notifyOwner, sendAutoReply } from "@/lib/inquiries/notify";
+import { scoreSpam, SPAM_THRESHOLD } from "@/lib/inquiries/spam";
+import { mailLeadOnly, notifyOwner, sendAutoReply } from "@/lib/inquiries/notify";
 import { verifyToken } from "@/lib/inquiries/token";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import { TURNSTILE_CONTACT_ACTION } from "@/lib/security/turnstile";
@@ -19,7 +20,7 @@ import { isAllowedOrigin } from "@/lib/security/origin";
 import { readBodyText } from "@/lib/security/read-body";
 import { log } from "@/lib/log";
 
-const liveDeps = { getEnv, limit, checkTurnstile, findRecentDuplicate, createInquiry, notifyOwner, sendAutoReply, after };
+const liveDeps = { getEnv, limit, checkTurnstile, findRecentDuplicate, createInquiry, notifyOwner, sendAutoReply, mailLeadOnly, after };
 export type SubmitInquiryDeps = typeof liveDeps;
 
 export interface SubmitInquiryOptions {
@@ -108,12 +109,6 @@ export async function submitInquiry(request: NextRequest, options: SubmitInquiry
     return NextResponse.json({ error: "Verification failed" }, { status: 403 });
   }
 
-  // Check for recent duplicates (silent success)
-  const duplicate = await deps.findRecentDuplicate(data.email, data.message, ipHash);
-  if (duplicate) {
-    return NextResponse.json({ ok: true }, { status: 200 });
-  }
-
   // Score for spam
   const spamScore = scoreSpam({
     email: data.email,
@@ -123,6 +118,11 @@ export async function submitInquiry(request: NextRequest, options: SubmitInquiry
 
   // Create inquiry (status SPAM or NEW based on score)
   try {
+    // Check for recent duplicates (silent success)
+    if (await deps.findRecentDuplicate(data.email, data.message, ipHash)) {
+      return NextResponse.json({ ok: true }, { status: 200 });
+    }
+
     const inquiry = await deps.createInquiry({
       name: stripNewlines(data.name),
       email: stripNewlines(data.email),
@@ -162,6 +162,12 @@ export async function submitInquiry(request: NextRequest, options: SubmitInquiry
     // Same success response for spam (never reveal)
     return NextResponse.json({ ok: true }, { status: 200 });
   } catch (error) {
+    // The database is down: the owner still gets the message by email, so no lead is lost.
+    // A message scored as spam is not mailed: its sender sees the error and can write another way.
+    if (isDbUnavailable(error) && spamScore <= SPAM_THRESHOLD) {
+      const { name, email, topic, message, phone } = data;
+      if (await deps.mailLeadOnly({ name, email, topic, message, phone: phone || null })) return NextResponse.json({ ok: true }, { status: 200 });
+    }
     log.error("createInquiry failed", { error: (error as Error).message });
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
