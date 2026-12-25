@@ -117,10 +117,15 @@ them one at a time.
   - `flush_interval -1`, so streamed RSC and Suspense chunks reach the
     browser as they are produced.
 - **`cron`** (profile `cron`):
-  - Calls `/api/cron/*` on the same schedule as `vercel.json`, with
-    `Authorization: Bearer $CRON_SECRET`.
-  - Run it on only one host. Vercel already runs these crons for the Vercel
-    deployment.
+  - Calls `/api/cron/*` with `Authorization: Bearer $CRON_SECRET`. The times
+    are in `compose.yaml`.
+  - Every hour it also calls `/api/cron/catch-up`, which runs any job that is
+    late. So this host needs no QStash.
+  - Run it on only one host. For the Vercel deployment, QStash runs these jobs
+    (`docs/admin.md`, "Schedule the run").
+- **Request checks.** `proxy.ts` is part of the image. It blocks scanner paths
+  and checks the origin of unsafe requests here too. The Vercel firewall rule
+  only stops such requests earlier, and only on Vercel.
 
 ## Caching across instances
 

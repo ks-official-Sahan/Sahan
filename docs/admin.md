@@ -900,6 +900,55 @@ A run that finds another run in progress answers `200 {"skipped": true}`, so
 QStash does not retry it. Old data is pruned by the daily housekeeping cron:
 Checks older than 30 days and closed Incidents older than 90 days.
 
+### When the scheduler fails
+
+QStash can be down, over its free limit or suspended. Three other callers then
+run the jobs that are late, all through `/api/cron/catch-up`:
+
+| Caller | How often | Needs |
+| --- | --- | --- |
+| GitHub Actions, `.github/workflows/watchdog.yml` | every hour, at 17 minutes past | the repository secret `CRON_SECRET`, the same value as on Vercel |
+| Vercel Cron, `vercel.json` | once a day, 05:00 UTC | nothing: Vercel sends `CRON_SECRET` itself |
+| Docker, the `cron` service in `compose.yaml` | every hour | nothing more |
+
+- **What counts as late.** Every job records its last good run. The limit for
+  each job is `OVERDUE_MS` in `lib/cron/schedule.ts`. A job that is on time is
+  not run again, and that check reads Redis only, so it does not wake the
+  database.
+- **A job that fails** is tried twice, then left until it is late again.
+  Developers get an email that names the jobs that stopped or failed.
+- **A topic step that QStash refuses** is started directly by the site.
+- **Without the GitHub secret** the watchdog does nothing and says so in its
+  run. Only the daily Vercel call is left then. Set the repository variable
+  `SITE_ORIGIN` when the site moves to another address.
+- GitHub turns a schedule off after 60 days without a commit. The Actions page
+  shows a button to turn it on again.
+
+### Neon free limits
+
+Neon Free gives each project 100 compute hours and 5 GB of data transfer a
+month. When either runs out, Neon stops the database until the next period.
+The watchdog reads the usage every hour and the site slows itself down first:
+
+| Level | When | What changes |
+| --- | --- | --- |
+| normal | under 70%, and on pace to last the period | nothing |
+| save | from 70%, or earlier when a third is used and the pace would run out | monitors every 2 hours |
+| critical | from 90% | monitors twice a day; link checks, the Topic queue and Draft answers wait; backups still run |
+
+Developers get one email for each level in each period. Without a new report
+the level goes back to normal after two days.
+
+- **Turn it on.** Add the GitHub Actions secret `NEON_API_KEY` and the variable
+  `NEON_PROJECT_ID`, beside `CRON_SECRET`. Never put the Neon key on Vercel.
+- **Also set** the autoscaling maximum to 0.25 CU in the Neon console. A larger
+  compute uses the hours faster.
+- **This is a guard, not a promise.** Visitors and admin work still use compute.
+  Neon reports usage up to an hour late. When the database does stop, public
+  pages show their last good copy from Redis; sign-in, the admin and saved
+  form entries need the database.
+- Read replicas are not used: on the free plan they take from the same 100 hours.
+
 Seed the first Products once with `pnpm db:seed-monitoring`. It writes only
 while no Product exists.
 
@@ -1205,6 +1254,31 @@ stays first, with the id `cloudinary`.
   whether it answers, and names any slot with a missing or invalid variable.
 
 Design and the reasons behind it: `docs/plan/media-multi-provider.md`.
+
+## Site photos on Cloudinary
+
+The photos in `public/me` and `public/works` are served from Cloudinary when
+the build can put them there. Nothing is done by hand.
+
+- `scripts/cloud-assets.mjs` runs in every build. With `CLOUDINARY_*` (or
+  `CLOUDINARY_URL`) set for the build, it uploads the photos that are missing to
+  `site/<revision>/`. The revision comes from the photos themselves, so a changed
+  photo gets a new address.
+- It then writes `public/w/cdn.txt`. `next.config.ts` reads that file and
+  `lib/image-loader.mjs` builds the addresses.
+- Without an account, or when any step fails, the build goes on and the site
+  serves its own copies from `public/w`. The build log says which, on the line
+  that starts with `[cloud-assets]`.
+- When Cloudinary does not answer a visitor, the browser loads the site's own
+  copy instead. So never delete the originals in `public/`.
+- Old `site/<revision>/` folders are not removed. Delete them in Cloudinary
+  after a week, once no older deployment is in use.
+- Icons, share images and the photos named in structured data stay on the site.
+
+`components/site/Photo.tsx` shows every photo: a grey box, then a blurred
+preview, then the photo. The previews of the site's own photos are in
+`lib/works/previews.json`; the build adds a line for each new photo, and you
+commit it.
 
 ## Verify everything is configured
 

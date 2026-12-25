@@ -47,7 +47,7 @@ Sources: `lib/env.ts` (Zod schema), `lib/env-rules.ts` (production rules), `.env
 | DIRECT_DATABASE_URL | No | Non-pooled URL for Prisma CLI | Neon direct connection | Same as above |
 | MIGRATE_ON_BUILD | No | Controls running migrations at build. Read the .env.example comment first | n/a | n/a |
 | BACKUP_DATABASE_URL, BACKUP_DIRECT_DATABASE_URL | No | Second database that gets the same migrations | Second Neon database | As DATABASE_URL |
-| NEON_API_KEY, NEON_PROJECT_ID, NEON_BRANCH_ID | No. Local scripts and CI only, never Vercel | Neon API for scripts and the CI e2e job | Neon console, project-scoped key | Revoke key in Neon, create new one |
+| NEON_API_KEY, NEON_PROJECT_ID, NEON_BRANCH_ID | No. Local scripts and GitHub Actions only, never Vercel | Neon API for scripts, the CI e2e job and the usage report of the watchdog | Neon console, project-scoped key | Revoke key in Neon, create new one |
 | NEON_WS_PROXY | No | Read directly by code (Neon driver setting; exact effect not verified here) | Your setup | Edit value |
 
 ## Redis and QStash (Upstash)
@@ -64,7 +64,7 @@ Sources: `lib/env.ts` (Zod schema), `lib/env-rules.ts` (production rules), `.env
 
 | NAME | Required in prod? | What it does | Where to get | Rotate |
 |---|---|---|---|---|
-| CRON_SECRET | Yes if any cron runs, 32+ chars | Bearer token QStash sends to /api/cron/*. Missing = cron fails closed | Generate random; must match QStash/Vercel side | Change in Vercel and scheduler together |
+| CRON_SECRET | Yes if any cron runs, 32+ chars | Bearer token QStash, Vercel Cron and the GitHub watchdog send to /api/cron/*. Missing = cron fails closed | Generate random; the GitHub Actions secret of the same name must match | Change in Vercel and GitHub together, then redeploy (that updates QStash) |
 | AUDIT_RETENTION_DAYS | No, default 365 | Days the audit-prune cron keeps audit rows | n/a | n/a |
 
 ## Email (Brevo primary, Resend secondary, SMTP last)
@@ -91,7 +91,7 @@ Sources: `lib/env.ts` (Zod schema), `lib/env-rules.ts` (production rules), `.env
 
 | NAME | Required in prod? | What it does | Where to get | Rotate |
 |---|---|---|---|---|
-| CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, CLOUDINARY_URL | Yes if Cloudinary is first account | Upload and delivery for the first media account | Cloudinary dashboard, API environment variable | Regenerate secret. CLOUDINARY_URL must match |
+| CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, CLOUDINARY_URL | Yes if Cloudinary is first account | Upload and delivery for the first media account. The build also uses it to upload the site's own photos | Cloudinary dashboard, API environment variable | Regenerate secret. CLOUDINARY_URL must match |
 | MEDIA_ACCOUNT_<n>_* (n = 1-10) | No | Extra Cloudinary, S3 or R2 accounts: ID, PROVIDER, keys, BUCKET, PUBLIC_URL, CAP_GB, READ_ONLY | Each provider console | Per provider |
 | MEDIA_SIGNING_SECRET | No (32+ if set) | Signs /media/* URLs | Generate random | Breaks externally saved media links |
 | MEDIA_FULL_TTL_S | No | Read directly by code: lifetime of signed full-size media URLs | Default in media-kit env | Edit |

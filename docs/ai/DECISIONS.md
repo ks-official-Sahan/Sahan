@@ -124,8 +124,25 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 
 **Scheduled jobs run on Upstash QStash, not Vercel Cron.**
 - Why: schedules live in code and sync on every build (`package.json` `build` runs `scripts/qstash-schedules.mjs`).
-- Alternatives rejected: not named in source; `vercel.json` has no `crons`.
-- Where: `scripts/qstash-schedules.mjs` header; `vercel.json`.
+- Alternatives rejected: Vercel Cron alone (Hobby allows one run a day for each cron).
+- Where: `scripts/qstash-schedules.mjs` header.
+
+**A second route runs the jobs QStash missed, called from three places that do not need QStash.**
+- Why: a QStash outage, a used-up limit or a suspended account stopped every job without a word. GitHub Actions calls each hour, Vercel Cron once a day, Docker each hour.
+- A late job is found in Redis first and claimed in the database, so two callers never run the same one, and a check that finds nothing does not wake Neon.
+- A failing job is tried twice, then waits until it is late again: hourly retries would use the compute the guard protects.
+- Where: `lib/cron/catch-up.ts`, `lib/cron/route.ts`, `lib/cron/schedule.ts`; `.github/workflows/watchdog.yml`; `docs/admin.md`, "When the scheduler fails".
+
+**The site slows its own jobs before Neon's free limits run out.**
+- Why: at 100 compute hours or 5 GB of transfer Neon stops the database for the rest of the period. The usage is read by GitHub Actions, because the Neon key must not be on Vercel.
+- Alternatives rejected: read replicas (they use the same 100 hours on the free plan); reading the usage from the database (that wakes it).
+- Known limit: this cannot promise that Neon never stops. Visitors and admin work still use compute, and Neon's numbers can be an hour old. Public reads then use their last good copy.
+- Where: `lib/neon/budget.ts`, `lib/neon/level.ts`; `lib/cache/cached.ts`.
+
+**Site photos are uploaded to Cloudinary by the build, and the local copies stay as the fallback.**
+- Why: the credentials exist only on Vercel, a photo change needs no hand work, and a Cloudinary failure must not break a photo or a deploy.
+- Alternatives rejected: `next-cloudinary` (a dependency and browser script for what the loader does in a few lines); fixed Cloudinary addresses in the content (no fallback, and Docker needs the account).
+- Where: `scripts/cloud-assets.mjs`, `lib/image-loader.mjs`, `components/site/Photo.tsx`; `docs/admin.md`, "Site photos on Cloudinary".
 
 **Migrations run inside the production build, before the new code goes live.**
 - Why: no separate CI migrate job exists; migrations are applied by the build script (`MIGRATE_ON_BUILD` controls it).

@@ -30,7 +30,11 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 - Portfolio 2.3.2 (2026-12-25) removed 15 files in `public/` that nothing used (42 MB: full-size portraits, old avatars, two audio files) and pinned three ESLint plugins that were on `latest`. The files are in git history.
 - A failed cache purge shows a notice in the admin (`lib/cache/purge-notice.ts`). It retries by itself twice; after that, save again.
 - `pnpm audit --prod` still lists `mysql2`, `better-auth` (phone number plugin), `es-toolkit` (`template`), `semver`, `postcss-selector-parser`, `esbuild` and, in the example app only, `hono`. The site does not use the affected parts. Reasons are in `docs/ai/BUGS.md`.
-- npm 1.0.0 follows release 3, on the owner's word.
+- npm 1.0.0: the owner gave the go-ahead on 2026-12-25 (issue #182). `.changeset/stable-one.md` is on `feat/resilience-and-images`, so merging that branch publishes 1.0.0 of all three packages. Checked in a throwaway project: code that uses all 604 exported names on 61 import paths of 0.9.0 type-checks and loads with 1.0.0 without an edit.
+- Portfolio 2.4.0 is on `feat/resilience-and-images`, on top of group 3: site photos come from Cloudinary with a grey box and a blurred preview first; `/api/cron/catch-up` runs jobs QStash missed; the site slows its own jobs before Neon's free limits. Operator guide: `docs/admin.md`, "When the scheduler fails", "Neon free limits", "Site photos on Cloudinary".
+- The owner has to add for 2.4.0: the GitHub Actions secret `CRON_SECRET` (`NEON_API_KEY` and `NEON_PROJECT_ID` are there already), and set the Neon autoscaling maximum to 0.25 CU.
+- Not tested for 2.4.0, because only the real services can show it: the upload to Cloudinary, the GitHub watchdog, the answer of the Neon API on the free plan, and the daily Vercel cron. Read the `[cloud-assets]` line of the first build log.
+- `proxy.ts` stays. The Vercel firewall rule is an extra, and Docker hosts depend on `proxy.ts`.
 - Settled terms are in `packages/{ai-core,blog-kit,chat-kit}/GLOSSARY.md`.
 - Private repositories, source code, leads, admin notes and unpublished work can be chosen as Post sources by a developer only, and must never leak. The rules are in `docs/ai/DECISIONS.md`, "Blog writing (release 2)".
 - The Topic queue's daily schedule is off until someone with `publishBlog` turns it on. It needs `QSTASH_TOKEN` and `CRON_SECRET`.

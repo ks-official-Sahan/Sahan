@@ -33,6 +33,9 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 - Previews and production share Redis keys (`sahan:`) when they use the same Upstash database. A separate prefix is not the fix: previews would lose the IP allow list that `proxy.ts` reads there. Give previews their own database.
 - The limits on page-view counting are per server instance, not shared. A shared limit would spend the Redis commands it is there to protect.
 - The public posts list API stays cached for 60 seconds, not an hour: a scheduled post appears there when its time comes, and no save happens then to purge it.
+- Portfolio 2.4.0: without the GitHub Actions secret `CRON_SECRET`, a QStash outage is noticed once a day, by the Vercel cron, and not each hour.
+- Portfolio 2.4.0: Neon can still stop the database when visitors or admin work use the rest of the free hours. Public pages then show their last good copy; sign-in, the admin and form entries do not work.
+- Portfolio 2.4.0: old `site/<revision>/` folders on Cloudinary are not removed by themselves.
 
 ## Ledger
 
