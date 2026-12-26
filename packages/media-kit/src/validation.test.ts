@@ -44,6 +44,21 @@ describe("Media validation", () => {
       assert(result.errors?.[0]?.message.includes("too large"));
     });
 
+    it("accepts MP4 and WebM videos up to 100 MB", () => {
+      assert.deepEqual(validateMediaUpload("clip.mp4", 100 * 1024 * 1024, "videos"), { ok: true });
+      assert.deepEqual(validateMediaUpload("Clip.WEBM", 1024, "videos"), { ok: true });
+    });
+
+    it("rejects videos that exceed 100 MB, naming the limit", () => {
+      const result = validateMediaUpload("clip.mp4", 101 * 1024 * 1024, "videos");
+      assert.deepEqual(result.errors, [{ field: "file", message: "File is too large (101.0 MB). Maximum: 100 MB" }]);
+    });
+
+    it("rejects other video types, naming the ones allowed", () => {
+      const result = validateMediaUpload("clip.mov", 1024, "videos");
+      assert.match(result.errors?.[0]?.message ?? "", /\.mov is not allowed.*mp4, webm/);
+    });
+
     it("accepts the maximum size for images", () => {
       const result = validateMediaUpload("big.jpg", 8 * 1024 * 1024, "images");
       assert(result.ok === true);
@@ -160,4 +175,17 @@ it("content types come from the extension, never the browser's guess", async () 
   assert.equal(contentTypeFor("pdf"), "application/pdf");
   assert.equal(contentTypeFor("svg"), null);
   assert.equal(contentTypeFor("html"), null);
+});
+
+it("MP4 and WebM are the VIDEO kind, with their own type and limit", async () => {
+  const { contentTypeFor, getMaxSizeBytes, getMediaKind, validateMediaFormat } = await import("./config");
+  assert.equal(getMediaKind("MP4"), "VIDEO");
+  assert.equal(getMediaKind("webm"), "VIDEO");
+  assert.equal(contentTypeFor("mp4"), "video/mp4");
+  assert.equal(contentTypeFor("webm"), "video/webm");
+  assert.equal(validateMediaFormat("mp4", "VIDEO"), true);
+  assert.equal(validateMediaFormat("mp4", "IMAGE"), false);
+  assert.equal(validateMediaFormat("png", "VIDEO"), false);
+  assert.equal(getMaxSizeBytes("VIDEO"), 104_857_600);
+  assert.equal(getMaxSizeBytes("DOCUMENT"), 10_485_760);
 });

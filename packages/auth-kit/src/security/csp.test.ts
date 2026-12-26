@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { defineAuthKit } from "../kit";
 import { buildCsp, generateNonce } from "./csp";
 
 function directive(csp: string, name: string): string {
@@ -51,6 +52,21 @@ test("frame-src is omitted by default and lists configured frame hosts", () => {
   assert.ok(!buildCsp({ nonce: "n" }).includes("frame-src"));
   const framed = buildCsp({ nonce: "n", frameHosts: ["https://challenges.cloudflare.com"] });
   assert.equal(directive(framed, "frame-src"), "frame-src https://challenges.cloudflare.com");
+});
+
+test("media-src lists configured hosts, and with none the policy text is unchanged", () => {
+  const withMedia = buildCsp({ nonce: "n", mediaHosts: ["https://res.cloudinary.com", "https://media.example.com"] });
+  assert.equal(directive(withMedia, "media-src"), "media-src 'self' blob: https://res.cloudinary.com https://media.example.com");
+  const today =
+    "default-src 'self'; script-src 'self' 'nonce-n' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+  assert.equal(buildCsp({ nonce: "n" }), today);
+  assert.equal(buildCsp({ nonce: "n", mediaHosts: [] }), today);
+});
+
+test("defineAuthKit carries the media hosts, none by default", () => {
+  const base = { cookies: { session: "s", unlock: "u" }, keyPrefix: "test:", roles: ["OWNER"] as const, superRole: "OWNER" as const, permissions: ["view"] as const, defaultGrants: {}, limits: {} };
+  assert.deepEqual(defineAuthKit(base).csp.mediaHosts, []);
+  assert.deepEqual(defineAuthKit({ ...base, csp: { mediaHosts: ["https://m.example"] } }).csp.mediaHosts, ["https://m.example"]);
 });
 
 test("style-src keeps unsafe-inline by default and drops it when disabled", () => {
