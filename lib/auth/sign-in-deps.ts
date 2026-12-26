@@ -5,8 +5,10 @@ import { createSessionStore } from "@sahan-sac/auth-kit/session";
 import { after } from "next/server";
 
 import { auditSafe } from "@/lib/admin/audit";
+import { formatDateTime } from "@/lib/admin/format";
 import { limit, LIMITS } from "@/lib/cache/ratelimit";
 import { kv } from "@/lib/cache/redis";
+import { recordSignInLinkGiven } from "@/lib/cron/sign-in-links";
 import { authAdapter, repos } from "@/lib/data";
 import { seedOwner } from "@/lib/db/seed";
 import { sendEmail } from "@/lib/email";
@@ -15,6 +17,7 @@ import { log } from "@/lib/log";
 
 import { AUTH_SECRET } from "./kit";
 import { authKit } from "./kit-config";
+import { signInLink } from "./links";
 import { mfa } from "./mfa";
 
 // Everything auth-kit's sign-in decision (createAuthorize) needs, whichever
@@ -48,10 +51,24 @@ export const signInDeps: AuthorizeDeps = {
   audit: auditSafe,
   warn: (message, fields) => log.warn(message, fields),
   sendKnownDeviceEmail: async (input) => {
-    const rendered = newLogin({ name: input.name, ip: input.ip, browser: input.browser, os: input.os, when: new Date().toUTCString() });
-    await sendEmail(
+    // The alert matters more than the link: without one it still goes out.
+    const link = await signInLink().catch((error: unknown) => {
+      log.warn("sign-in alert: no sign-in link", { error: error instanceof Error ? error.name : "unknown" });
+      return null;
+    });
+    const rendered = newLogin({
+      name: input.name,
+      ip: input.ip,
+      browser: input.browser,
+      os: input.os,
+      when: formatDateTime(new Date()),
+      ...(link ? { signIn: { url: link.url, validUntil: link.expiresAt && formatDateTime(link.expiresAt) } } : {}),
+    });
+    const sent = await sendEmail(
       { to: input.email, subject: rendered.subject, html: rendered.html, text: rendered.text, category: "security" },
       { actor: { id: input.userId, email: input.email } }
     );
+    // The person holds a fresh link now, so the automatic renewal counts from here.
+    if (sent.ok && link) await recordSignInLinkGiven(input.userId, link);
   },
 };
