@@ -1,6 +1,6 @@
 # Bug ledger: hallucinations, edge-case regressions, fixes.
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" column (yes / no / not checked). Hashes must exist in `git log`; write "uncommitted" otherwise.
 
@@ -43,6 +43,10 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-26 | 8acecfe | AI limits | Saving a provider's usage limit silently deleted every saved strict limit | `withLimit` keeps `limits.strict` (`lib/ai/admin/limits.ts`), with a test | not checked |
+| 2026-12-26 | 259f3ff | settings | The maintenance end time was shown and saved as if the local time were UTC | Converted both ways in the Settings form | not checked |
+| 2026-12-26 | d68bc6f | admin dialogs | Confirmations used the browser's own dialogs, which look foreign and cannot name the action | `ConfirmDialog.tsx`; no `window.confirm`, `alert` or `prompt` is left | no |
+| 2026-12-26 | a5f4b76 | AI providers | Mistral was listed as free, but its Free mode no longer includes API use | Paid provider in `adapters.ts` and `policy.ts`; needs paid use allowed | no |
 | 2026-12-25 | uncommitted | strict limits | The confirm dialog sat inside the limits form, so one form was nested in another. Found in the AI pages redesign | The dialog is outside the form (`components/admin/ai/StrictLimits.tsx`) | not checked |
 | 2026-12-25 | uncommitted | provider page | The price and limit tables made the page wider than a phone, and their hidden labels widened it more | Columns fold on phones and the table wrappers are `relative` | not checked |
 | 2026-12-25 | uncommitted | admin skeletons | Every admin skeleton sat 32 px lower than its page, so the content jumped up on load: the hidden "Loading" text came first and took the spacing | The text is last in `SkeletonPage` | not checked |
