@@ -40,6 +40,15 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 - The Topic queue's daily schedule is off until someone with `publishBlog` turns it on. It needs `QSTASH_TOKEN` and `CRON_SECRET`.
 - Known limits of releases 2 and 3 are in `docs/ai/BUGS.md`.
 
+## AI pages redesign (portfolio 3.0.0, 2026-12-25)
+
+- Branch `feat/ai-pages-redesign`, in a pull request, not on master. AI (overview, providers, chains, activity, history, blog writer, topics), Chatbot (all seven pages) and Settings. No server action, permission or schema changed.
+- Shared parts are new and described in `DESIGN.md`: `StatusBand`, `Notice`, `MoveButtons`, `ProgressBar`, `SettingsLayout`, `.admin-switch`, segmented choice, list card, quiet delete. Use them before writing a new pattern.
+- Each page has its own `skeleton.tsx`. Change the skeleton in the same edit as the page.
+- Tables fold columns into the first cell on phones. A table wrapper needs `relative`, or `sr-only` text inside it widens the page.
+- Looked at in Brave on 2026-12-26 at about 1456 px: all 14 AI and Chatbot pages dark, five also light. Phone widths were checked in Playwright only. Console errors per page are covered by `e2e/a11y.spec.ts`. The Conversations page lost its "Chatbot" back link, so it matches the other Chatbot pages.
+- The redesign is not checked on a real phone or against real AI providers.
+
 ## Mobile feel (2026-12-22)
 
 - `hoverOnlyWhenSupported` is on in `tailwind.config.ts`: every `hover:` class needs a real pointer. Anything shown only on hover needs its own touch rule.
@@ -52,9 +61,9 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 - `.admin-root` safe-area padding is in `:where()`, so a frame's own `px-*` wins. Use `ease-out-strong`, not `ease-[var(--ease-out)]` (ambiguous, dropped by Tailwind).
 - Not checked on a real phone.
 
-## Mobile and responsive pass (2026-12-25, portfolio 2.5.0)
+## Mobile and responsive pass (2026-12-26, portfolio 3.1.0)
 
-- On `fix/mobile-a11y-pass` (worktree `Sahan-mobile-a11y`), not committed. Causes and fixes are in `docs/ai/BUGS.md`.
+- On `fix/mobile-a11y-pass` (pull request open). Causes and fixes are in `docs/ai/BUGS.md`.
 - `components/ui/marquee.tsx` is the one marquee. Drag, flick and the buttons move the CSS animation through `currentTime`. Hold it with `data-held`, never `animation.pause()`: after that call it ignores the CSS play state.
 - `components/about/SkillDrum.tsx` is a normal scroller. The cylinder is CSS only (`.skill-drum-item` in `style/globals.css`), with no scroll snap: snapping measures the turned cards and pulls the drum off its start.
 - The rows keep moving under the cursor on purpose. The small pause button stays: WCAG 2.2.2 needs a way to stop content that moves by itself.

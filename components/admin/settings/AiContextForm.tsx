@@ -30,7 +30,7 @@ const FORMS = {
 export default function AiContextForm({ value, form }: { value: AiContext; form: keyof typeof FORMS }) {
   const { action, scopes, save } = FORMS[form];
   return (
-    <ActionForm action={action} className="space-y-4">
+    <ActionForm action={action} className="space-y-5">
       {scopes.map((scope) => (
         <Field
           key={scope}
@@ -45,7 +45,7 @@ export default function AiContextForm({ value, form }: { value: AiContext; form:
       <p className="text-xs text-muted-foreground">
         Added after each prompt&apos;s own rules, which always win. Never paste secrets or keys here: the models see this text.
       </p>
-      <SubmitButton variant="secondary" pendingLabel="Saving...">{save}</SubmitButton>
+      <SubmitButton variant="small" pendingLabel="Saving...">{save}</SubmitButton>
     </ActionForm>
   );
 }

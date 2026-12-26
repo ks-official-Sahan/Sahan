@@ -25,7 +25,7 @@ export default function TopicForm({ topic, defaults }: { topic?: TopicView; defa
       closeOnSuccess
       // A new topic starts from empty fields again.
       onResult={(state) => state.ok && !topic && setSaves((count) => count + 1)}
-      className="space-y-4 pt-4"
+      className="space-y-4"
     >
       <TopicFields key={saves} topic={topic} defaults={defaults} />
     </ActionForm>

@@ -1,3 +1,4 @@
+import ProgressBar from "@/components/admin/ui/ProgressBar";
 import { cardClass } from "@/components/admin/ui/styles";
 import { voyagePreparation, type VoyageWaiting } from "@/lib/chatbot/voyage/prepare";
 
@@ -20,14 +21,19 @@ const WAITING: Record<VoyageWaiting, string> = {
 export default async function VoyagePreparation() {
   const { ready, total, waiting } = await voyagePreparation();
   return (
-    <section aria-labelledby="voyage-preparation" className={`${cardClass} space-y-2`}>
-      <h2 id="voyage-preparation" className="text-base font-semibold">
-        Search by meaning
-      </h2>
-      <p className="text-sm">
-        {ready} of {total} Knowledge parts are ready.
-      </p>
-      {waiting ? <p className="text-sm text-muted-foreground">{WAITING[waiting]}</p> : null}
+    <section aria-labelledby="voyage-preparation" className={`${cardClass} grid gap-x-8 gap-y-3 p-5 s768:grid-cols-[minmax(0,1fr)_16rem] s768:items-center s768:px-6`}>
+      <div>
+        <h2 id="voyage-preparation" className="text-base font-semibold">
+          Search by meaning
+        </h2>
+        {waiting ? <p className="mt-0.5 text-sm text-muted-foreground">{WAITING[waiting]}</p> : null}
+      </div>
+      <div className="space-y-2">
+        <p className="text-sm tabular-nums">
+          {ready} of {total} Knowledge parts are ready.
+        </p>
+        <ProgressBar done={ready} total={total} />
+      </div>
     </section>
   );
 }

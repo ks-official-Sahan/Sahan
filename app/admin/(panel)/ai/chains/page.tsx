@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import ChainsPanel from "@/components/admin/ai/ChainsPanel";
 import StepUpPanel from "@/components/admin/ai/StepUpPanel";
 import FreshState from "@/components/admin/ui/FreshState";
+import Notice from "@/components/admin/ui/Notice";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import type { AiConfig, ChainEntry } from "@sahan-sac/ai-core/config";
 import type { ChainItem } from "@sahan-sac/ai-core/chain";
@@ -55,12 +56,12 @@ async function ChainsContent() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Chains" description="The order providers and models are tried in. The Main chain applies to every purpose that follows it. Blog and chat can follow Main, use the Default chain, or have their own. A skipped entry stays here with its reason." />
+      <PageHeader title="Chains" description="The order models are tried in. Blog and chat follow the Main chain, use the Default chain, or have their own." />
       {stepUp ? <StepUpPanel secondsLeft={stepUp.secondsLeft} factors={stepUp.factors} /> : null}
       {!readable ? (
-        <p role="alert" className="text-sm text-destructive">
+        <Notice tone="danger" alert>
           The saved configuration could not be read, so the chains cannot be changed. Requests use the last known setup or free providers only.
-        </p>
+        </Notice>
       ) : null}
       <ChainsPanel
         // Only a change to the saved chains starts the editor again: another setting saved meanwhile keeps unsaved edits.

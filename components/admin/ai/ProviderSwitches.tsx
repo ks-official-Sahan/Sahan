@@ -1,10 +1,11 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { setProviderEnabledAction } from "@/lib/actions/ai-providers";
+import { linkClass } from "@/components/admin/ui/styles";
 import { switchMessage } from "@/lib/ai/admin/providers-copy";
 import { toast } from "@/lib/admin/toast";
 import ProviderCredential, { type CredentialPanelProps } from "./ProviderCredential";
@@ -44,6 +45,8 @@ export default function ProviderSwitches({
   const router = useRouter();
   const step = useStepUp(stepUp);
   const [busy, setBusy] = useState<string | null>(null);
+  // The switch waits for the refreshed page, so it never shows the old state as if it were final.
+  const [refreshing, startRefresh] = useTransition();
   const [notice, setNotice] = useState<string | null>(null);
   const listId = useId();
 
@@ -60,12 +63,12 @@ export default function ProviderSwitches({
       const result = await step.run(() => setProviderEnabledAction({ providerId: row.id, enabled: enable, expectedVersion: version }));
       if (result.ok) {
         if (result.changed) toast.success(`${row.label} ${enable ? "is on" : "is off"}.`);
-        router.refresh();
+        startRefresh(() => router.refresh());
         return;
       }
       if (result.error === "step_up_cancelled") return;
       setNotice(switchMessage(result.error));
-      if (result.error === "stale") router.refresh();
+      if (result.error === "stale") startRefresh(() => router.refresh());
     } catch {
       setNotice(switchMessage("unexpected"));
     } finally {
@@ -79,63 +82,62 @@ export default function ProviderSwitches({
         {rows.map((row) => {
           const id = `${listId}-${row.id}`;
           const blocked = row.developerOnly && !row.credential.canReveal;
-          const disabled = !canManage || busy !== null || step.busy || blocked;
+          const disabled = !canManage || busy !== null || refreshing || step.busy || blocked;
           return (
-            <li key={row.id} className="flex flex-col gap-3 py-4 s640:flex-row s640:items-start s640:justify-between">
-              <div className="min-w-0 space-y-1">
-                <p className="text-sm font-semibold">
-                  {row.id === "voyage" ? (
-                    <Link href="/admin/ai/providers/voyage" className="underline underline-offset-4">
-                      {row.label}
-                    </Link>
-                  ) : (
-                    row.label
-                  )}
-                  {row.paid === null ? null : <span className="font-normal text-muted-foreground"> · {row.paid ? "Paid" : "Free"}</span>}
+            <li key={row.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 px-4 py-4 s640:px-6 lg:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto]">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">{row.label}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {[row.paid === null ? null : row.paid ? "Paid" : "Free", row.configured ? null : "Not configured", blocked && !row.on ? "Blocked until a developer allows it" : null].filter(Boolean).join(" · ")}
                 </p>
-                <p className="text-sm text-muted-foreground">
-                  {row.on ? "On" : "Off"}
-                  {row.configured ? "" : " · Not configured"}
-                  {blocked && !row.on ? " · Blocked until a developer allows it" : ""}
-                </p>
-                <ul className="space-y-0.5 text-xs text-muted-foreground">
-                  {row.purposes.map((purpose) => (
-                    <li key={purpose.label}>
-                      {purpose.label}: {purpose.text}
-                    </li>
-                  ))}
-                </ul>
+                <Link href={`/admin/ai/providers/${row.id}`} className={`${linkClass} mt-1 inline-flex min-h-6 items-center text-xs`}>
+                  {row.id === "voyage" ? "Strict limits" : "Models and limits"}
+                  <span className="sr-only"> of {row.label}</span>
+                </Link>
               </div>
-              {canManage ? (
-                <label htmlFor={id} className="flex min-h-6 shrink-0 cursor-pointer items-center gap-2 text-sm">
+              <label htmlFor={id} className="col-start-2 row-start-1 flex min-h-6 items-center gap-2.5 text-sm lg:col-start-3">
+                <span className={`w-6 text-right ${row.on ? "font-medium" : "text-muted-foreground"}`}>{row.on ? "On" : "Off"}</span>
+                {canManage ? (
                   <input
                     id={id}
                     type="checkbox"
                     role="switch"
                     checked={row.on}
                     disabled={disabled}
+                    aria-busy={busy === row.id || undefined}
                     onChange={() => void toggle(row)}
                     aria-label={row.label}
-                    className="size-6 cursor-pointer accent-primary disabled:cursor-default"
+                    className="admin-switch"
                   />
-                  <span>{row.on ? "On" : "Off"}</span>
-                </label>
-              ) : null}
-              <details className="w-full basis-full">
-                <summary className="cursor-pointer text-sm font-medium">Credential</summary>
-                <ProviderCredential {...row.credential} stepUp={stepUp} />
+                ) : null}
+              </label>
+              <div className="col-span-2 min-w-0 space-y-2 lg:col-span-1 lg:col-start-2 lg:row-start-1">
+              <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+                {row.purposes.map((purpose) => (
+                  <div key={purpose.label} className="contents">
+                    <dt className="text-muted-foreground">{purpose.label}</dt>
+                    <dd>{purpose.text}</dd>
+                  </div>
+                ))}
+              </dl>
+              <details>
+                <summary className="admin-disclosure min-h-9 w-fit pr-2 text-sm [@media(pointer:coarse)]:min-h-11">Credential</summary>
+                <div className="max-w-2xl">
+                  <ProviderCredential {...row.credential} stepUp={stepUp} />
+                </div>
               </details>
+              </div>
             </li>
           );
         })}
       </ul>
       {notice ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="px-4 pb-4 text-sm text-destructive s640:px-6">
           {notice}
         </p>
       ) : null}
       {step.notice ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="px-4 pb-4 text-sm text-destructive s640:px-6">
           {step.notice}
         </p>
       ) : null}

@@ -18,7 +18,7 @@ export default function MaintenanceForm({
           type="checkbox"
           name="enabled"
           defaultChecked={value.enabled}
-          className="size-4 rounded border-input"
+          className="size-4 shrink-0 rounded border-input"
         />
         Put the public site into maintenance mode
       </label>

@@ -32,8 +32,7 @@ async function ConversationsPageContent() {
     <div className="space-y-8">
       <PageHeader
         title="Conversations"
-        description="Recent chat sessions from visitors. Click a session to view the full conversation."
-        back={{ href: "/admin/chatbot", label: "Chatbot" }}
+        description="What visitors asked, newest first. The list updates by itself."
       />
 
       <HydrationBoundary state={dehydrate(queryClient)}>

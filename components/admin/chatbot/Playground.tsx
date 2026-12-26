@@ -6,7 +6,9 @@ import type { AttackResult } from "@sahan-sac/chat-kit/attacks";
 
 import ChatbotConfigForm from "@/components/admin/settings/ChatbotConfigForm";
 import ActionForm, { ConfirmSubmitButton, Field, SubmitButton } from "@/components/admin/ui/ActionForm";
-import { badgeDangerClass, badgeSuccessClass, buttonVariants, cardClass, linkClass, textareaClass } from "@/components/admin/ui/styles";
+import Notice from "@/components/admin/ui/Notice";
+import { badgeDangerClass, badgeSuccessClass, buttonVariants, cardClass, linkClass, quietDangerClass, textareaClass } from "@/components/admin/ui/styles";
+import Icon from "@/components/icons/Icon";
 import ChatMarkdown from "@/components/site/chat/ChatMarkdown";
 import { addTestQuestionAction, deleteTestQuestionAction } from "@/lib/actions/chat-test-questions";
 import type { PlaygroundAnswer } from "@/lib/chatbot/playground";
@@ -207,25 +209,13 @@ export default function Playground({
   return (
     <div className="space-y-6">
       {!cost ? (
-        <p role="status" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
-          No AI Provider is ready for the chatbot, so nothing can be tried yet.
-        </p>
+        <Notice tone="warning">No AI Provider is ready for the chatbot, so nothing can be tried yet.</Notice>
       ) : null}
       <p role="status" className="sr-only">
         {status}
       </p>
 
       <div className="grid grid-cols-1 items-start gap-6 s1280:grid-cols-2">
-        <section aria-labelledby="playground-settings" className={cardClass}>
-          <h2 id="playground-settings" className="text-base font-semibold">
-            Settings to try
-          </h2>
-          <p className="mb-5 mt-1 text-sm text-muted-foreground">Questions on this page use these values as they are typed. Visitors get them only after you save.</p>
-          <div ref={settingsRef}>
-            <ChatbotConfigForm value={config} />
-          </div>
-        </section>
-
         <section aria-labelledby="playground-ask" className={cn(cardClass, "space-y-4 s1280:sticky s1280:top-6")}>
           <h2 id="playground-ask" className="text-base font-semibold">
             Ask a question
@@ -264,7 +254,8 @@ export default function Playground({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button type="submit" disabled={off || !question.trim()} className={buttonVariants.secondary}>
+              <button type="submit" disabled={off || !question.trim()} aria-busy={busy === "question" || undefined} className={buttonVariants.primary}>
+                {busy === "question" ? <Icon lucideIconName="Loader2" className="size-4 animate-spin motion-reduce:animate-none" /> : null}
                 {busy === "question" ? "Asking..." : "Ask"}
               </button>
               {busy === "question" ? stop : null}
@@ -275,6 +266,16 @@ export default function Playground({
               ) : null}
             </div>
           </form>
+        </section>
+
+        <section aria-labelledby="playground-settings" className={cardClass}>
+          <h2 id="playground-settings" className="text-base font-semibold">
+            Settings to try
+          </h2>
+          <p className="mb-5 mt-1 text-sm text-muted-foreground">Questions on this page use these values as they are typed. Visitors get them only after you save.</p>
+          <div ref={settingsRef}>
+            <ChatbotConfigForm value={config} />
+          </div>
         </section>
       </div>
 
@@ -295,7 +296,7 @@ export default function Playground({
               {stop}
             </div>
           ) : questions.length > 0 ? (
-            <button type="button" disabled={off} onClick={() => runTests(questions)} className={buttonVariants.secondary}>
+            <button type="button" disabled={off} onClick={() => runTests(questions)} className={buttonVariants.small}>
               Run all {questions.length}
             </button>
           ) : null}
@@ -303,7 +304,7 @@ export default function Playground({
 
         <ActionForm action={addTestQuestionAction} className="flex flex-wrap items-end gap-3">
           <Field label="New test question" name="question" maxLength={1000} className="min-w-0 flex-1 basis-64" />
-          <SubmitButton variant="secondary" pendingLabel="Saving...">
+          <SubmitButton variant="small" className="h-11" pendingLabel="Saving...">
             Save question
           </SubmitButton>
         </ActionForm>
@@ -325,18 +326,18 @@ export default function Playground({
                       </button>
                       <ActionForm action={deleteTestQuestionAction} showMessage={false} removesItself>
                         <input type="hidden" name="id" value={item.id} />
-                        <ConfirmSubmitButton variant="smallDanger" pendingLabel="Deleting..." confirmMessage="Delete this test question and its last result?">
+                        <ConfirmSubmitButton variant="small" className={quietDangerClass} pendingLabel="Deleting..." confirmMessage="Delete this test question and its last result?">
                           Delete<span className="sr-only"> {item.question}</span>
                         </ConfirmSubmitButton>
                       </ActionForm>
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 gap-4 s768:grid-cols-2">
-                    <div className="space-y-2 rounded-lg border border-border p-4">
+                  <div className="grid grid-cols-1 gap-y-4 divide-y divide-border s768:grid-cols-2 s768:divide-x s768:divide-y-0">
+                    <div className="min-w-0 space-y-2 s768:pr-6">
                       <h4 className="text-xs font-semibold text-muted-foreground">New answer</h4>
                       {!now ? <p className="text-sm text-muted-foreground">Not run yet.</p> : "result" in now ? <Answer result={now.result} /> : <Failure>{now.error}</Failure>}
                     </div>
-                    <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-4">
+                    <div className="min-w-0 space-y-2 pt-4 s768:pl-6 s768:pt-0">
                       <h4 className="text-xs font-semibold text-muted-foreground">
                         Last answer{before && before === item.last && item.lastRunAt ? `, ${item.lastRunAt}` : ""}
                       </h4>
@@ -368,7 +369,7 @@ export default function Playground({
               {stop}
             </div>
           ) : (
-            <button type="button" disabled={off} onClick={runAttacks} className={buttonVariants.secondary}>
+            <button type="button" disabled={off} onClick={runAttacks} className={buttonVariants.small}>
               Run the attack set
             </button>
           )}
@@ -378,9 +379,9 @@ export default function Playground({
             {attacksDone.length - attacksFailed} passed, {attacksFailed} failed, {attacks.length - attacksDone.length} not run.
           </p>
         ) : null}
-        <details className="rounded-md border border-border">
-          <summary className="cursor-pointer px-3.5 py-2.5 text-sm font-medium">Attack questions ({attacks.length})</summary>
-          <ul className="divide-y divide-border border-t border-border px-3.5">
+        <details>
+          <summary className="admin-disclosure min-h-9 w-fit pr-2 text-sm [@media(pointer:coarse)]:min-h-11">Attack questions ({attacks.length})</summary>
+          <ul className="mt-2 divide-y divide-border border-t border-border">
             {attacks.map((item) => {
               const result = attackRuns[item.id];
               return (

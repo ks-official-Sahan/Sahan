@@ -2,15 +2,17 @@ import { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import Icon from "@/components/icons/Icon";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
-import { badgeClass, badgeDangerClass, badgeSuccessClass, badgeWarningClass, buttonVariants, fieldClass, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeDangerClass, badgeSuccessClass, badgeWarningClass, buttonVariants, fieldClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { analyticsDays, loadActivityAnalytics } from "@/lib/ai/activity/analytics";
 import { activityCursor, activityHref, ACTIVITY_PAGE_SIZE, AI_PURPOSES, AI_RESULTS, costLabel, parseActivityQuery } from "@/lib/ai/activity/model";
 import { readSavedConfig } from "@/lib/ai/runtime";
 import { requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
+import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/lib/admin/format";
 import type { AiRequestView } from "@/lib/data/ai-activity";
 
@@ -66,7 +68,13 @@ async function AiActivityContent({ searchParams }: { searchParams: Promise<Recor
     <div className="space-y-8">
       <PageHeader
         title="AI activity"
-        description="Usage, limits and every AI attempt, newest first. Days are UTC. Costs are estimates, and stay unknown when a price was unknown. Errors show as classes, never a provider's message."
+        description="What the AI features used, how close the limits are, and every attempt."
+        actions={
+          <a href="#log" className={buttonVariants.small}>
+            Request log
+            <Icon lucideIconName="ChevronDown" className="size-4" />
+          </a>
+        }
       />
 
       <ActivityAnalytics
@@ -80,103 +88,114 @@ async function AiActivityContent({ searchParams }: { searchParams: Promise<Recor
 
       <ChatSearches counts={searches} period={period} />
 
-      <h2 className="text-lg font-semibold">Request log</h2>
+      <section id="log" aria-labelledby="log-title" className="scroll-mt-24 space-y-4">
+        <div className="space-y-1">
+          <h2 id="log-title" className="text-lg font-semibold tracking-tight">Request log</h2>
+          <p className="max-w-[70ch] text-sm text-muted-foreground">Newest first. A cost stays unknown when the price was unknown. Errors show as classes, never a provider&apos;s message.</p>
+        </div>
 
-      <form method="get" className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-4">
-        <input type="hidden" name="period" value={period} />
-        <input type="hidden" name="view" value={view} />
-        <div className="min-w-40 flex-1">
-          <label htmlFor="provider" className="text-sm font-medium">Provider</label>
-          <input id="provider" name="provider" defaultValue={filter.providerId} maxLength={40} placeholder="anthropic" className={`${fieldClass} mt-1.5`} />
-        </div>
-        <div className="min-w-40 flex-1">
-          <label htmlFor="model" className="text-sm font-medium">Model</label>
-          <input id="model" name="model" defaultValue={filter.model} maxLength={120} placeholder="claude-haiku-5-5" className={`${fieldClass} mt-1.5`} />
-        </div>
-        <div className="min-w-40 flex-1">
-          <label htmlFor="purpose" className="text-sm font-medium">Purpose</label>
-          <select id="purpose" name="purpose" defaultValue={filter.purpose ?? ""} className={`${fieldClass} mt-1.5`}>
-            <option value="">All purposes</option>
-            {AI_PURPOSES.map((purpose) => (
-              <option key={purpose} value={purpose}>{purpose}</option>
-            ))}
-          </select>
-        </div>
-        <div className="min-w-40 flex-1">
-          <label htmlFor="result" className="text-sm font-medium">Result</label>
-          <select id="result" name="result" defaultValue={filter.result ?? ""} className={`${fieldClass} mt-1.5`}>
-            <option value="">Any result</option>
-            {AI_RESULTS.map((result) => (
-              <option key={result} value={result}>{RESULT_TEXT[result]}</option>
-            ))}
-          </select>
-        </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <button type="submit" className={buttonVariants.primary}>Filter</button>
-          {filtered ? (
-            <Link href="/admin/ai/activity" className={buttonVariants.secondary}>Clear</Link>
-          ) : null}
-        </div>
-      </form>
-
-      {page.length === 0 ? (
-        <EmptyState
-          title={filtered ? "No attempts match" : "No AI requests yet"}
-          description={filtered ? "Try fewer filters." : "Attempts appear here after the chatbot or a blog AI tool answers or fails."}
-        />
-      ) : (
-        <div className={tableFrameClass}>
-          <table className={tableClass}>
-            <thead className="border-b border-border bg-muted/40">
-              <tr>
-                <th scope="col" className={thClass}>When</th>
-                <th scope="col" className={thClass}>Purpose</th>
-                <th scope="col" className={thClass}>Provider and model</th>
-                <th scope="col" className={`${thClass} hidden s640:table-cell`}>Effort</th>
-                <th scope="col" className={`${thClass} hidden lg:table-cell`}>Tokens</th>
-                <th scope="col" className={`${thClass} hidden s640:table-cell`}>Time</th>
-                <th scope="col" className={thClass}>Result</th>
-                <th scope="col" className={`${thClass} hidden lg:table-cell`}>Cost</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {page.map((row) => (
-                <tr key={row.id}>
-                  <td className={`${tdClass} text-xs s640:whitespace-nowrap`}>{formatDateTime(row.createdAt)}</td>
-                  <td className={tdClass}><span className={badgeClass}>{row.purpose}</span></td>
-                  <td className={tdClass}>
-                    <div className="text-sm font-semibold">{row.providerId}</div>
-                    {row.model ? <code className="font-mono text-xs text-muted-foreground">{row.model}</code> : <span className="text-xs text-muted-foreground">Model unknown</span>}
-                    {/* Columns hidden on small screens are folded under the provider instead. */}
-                    <div className="mt-1 text-xs text-muted-foreground s640:hidden">
-                      {row.effort ?? "No effort"} · {row.ms} ms
-                    </div>
-                    <div className="mt-1 text-xs text-muted-foreground lg:hidden">
-                      <Tokens row={row} /> · {costLabel(row.costMicros)}
-                    </div>
-                  </td>
-                  <td className={`${tdClass} hidden s640:table-cell text-sm`}>{row.effort ?? <span className="text-muted-foreground">None</span>}</td>
-                  <td className={`${tdClass} hidden lg:table-cell`}><Tokens row={row} /></td>
-                  <td className={`${tdClass} hidden s640:table-cell text-sm whitespace-nowrap`}>{row.ms} ms</td>
-                  <td className={tdClass}><ResultBadge row={row} /></td>
-                  <td className={`${tdClass} hidden lg:table-cell text-sm`}>{costLabel(row.costMicros)}</td>
-                </tr>
+        {/* The #log on the action brings the reader back to the log after filtering. */}
+        <form method="get" action="/admin/ai/activity#log" className="grid grid-cols-1 items-end gap-4 s480:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
+          <input type="hidden" name="period" value={period} />
+          <input type="hidden" name="view" value={view} />
+          <div>
+            <label htmlFor="provider" className="text-sm font-medium">Provider</label>
+            <input id="provider" name="provider" defaultValue={filter.providerId} maxLength={40} placeholder="anthropic" className={`${fieldClass} mt-1.5`} />
+          </div>
+          <div>
+            <label htmlFor="model" className="text-sm font-medium">Model</label>
+            <input id="model" name="model" defaultValue={filter.model} maxLength={120} placeholder="claude-haiku-5-5" className={`${fieldClass} mt-1.5`} />
+          </div>
+          <div>
+            <label htmlFor="purpose" className="text-sm font-medium">Purpose</label>
+            <select id="purpose" name="purpose" defaultValue={filter.purpose ?? ""} className={`${fieldClass} mt-1.5`}>
+              <option value="">All purposes</option>
+              {AI_PURPOSES.map((purpose) => (
+                <option key={purpose} value={purpose}>{purpose}</option>
               ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="result" className="text-sm font-medium">Result</label>
+            <select id="result" name="result" defaultValue={filter.result ?? ""} className={`${fieldClass} mt-1.5`}>
+              <option value="">Any result</option>
+              {AI_RESULTS.map((result) => (
+                <option key={result} value={result}>{RESULT_TEXT[result]}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex gap-2">
+            <button type="submit" className={cn(buttonVariants.small, "h-11")}>Filter</button>
+            {filtered ? (
+              <Link href="/admin/ai/activity#log" className={cn(buttonVariants.small, "h-11")}>Clear</Link>
+            ) : null}
+          </div>
+        </form>
 
-      <nav aria-label="Pages" className="flex items-center justify-between gap-3 text-sm">
-        {before ? (
-          <Link href={activityHref(filter)} className={linkClass}>Back to newest</Link>
+        {page.length === 0 ? (
+          <EmptyState
+            title={filtered ? "No attempts match" : "No AI requests yet"}
+            description={filtered ? "Try fewer filters." : "Attempts appear here after the chatbot or a blog AI tool answers or fails."}
+          />
         ) : (
-          <span />
+          <div className={tableFrameClass}>
+            <table className={tableClass}>
+              <thead className="border-b border-border bg-muted/40">
+                <tr>
+                  <th scope="col" className={`${thClass} hidden s640:table-cell`}>When</th>
+                  <th scope="col" className={`${thClass} hidden s640:table-cell`}>Purpose</th>
+                  <th scope="col" className={thClass}>Provider and model</th>
+                  <th scope="col" className={`${thClass} hidden s640:table-cell`}>Effort</th>
+                  <th scope="col" className={`${thClass} hidden lg:table-cell`}>Tokens</th>
+                  <th scope="col" className={`${thClass} hidden s640:table-cell`}>Time</th>
+                  <th scope="col" className={thClass}>Result</th>
+                  <th scope="col" className={`${thClass} hidden lg:table-cell`}>Cost</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {page.map((row) => (
+                  <tr key={row.id} className="transition-colors hover:bg-muted/40">
+                    <td className={`${tdClass} hidden whitespace-nowrap text-xs s640:table-cell`}>{formatDateTime(row.createdAt)}</td>
+                    <td className={`${tdClass} hidden s640:table-cell`}><span className={badgeClass}>{row.purpose}</span></td>
+                    <td className={tdClass}>
+                      <div className="text-sm font-semibold">{row.providerId}</div>
+                      {row.model ? <code className="font-mono text-xs text-muted-foreground">{row.model}</code> : <span className="text-xs text-muted-foreground">Model unknown</span>}
+                      {/* Columns hidden on small screens are folded under the provider instead. */}
+                      <div className="mt-1 text-xs text-muted-foreground s640:hidden">
+                        {formatDateTime(row.createdAt)} · {row.purpose}
+                      </div>
+                      <div className="mt-1 text-xs text-muted-foreground s640:hidden">
+                        {row.effort ?? "No effort"} · {row.ms} ms
+                      </div>
+                      <div className="mt-1 text-xs text-muted-foreground lg:hidden">
+                        <Tokens row={row} /> · {costLabel(row.costMicros)}
+                      </div>
+                    </td>
+                    <td className={`${tdClass} hidden s640:table-cell text-sm`}>{row.effort ?? <span className="text-muted-foreground">None</span>}</td>
+                    <td className={`${tdClass} hidden lg:table-cell`}><Tokens row={row} /></td>
+                    <td className={`${tdClass} hidden s640:table-cell text-sm whitespace-nowrap`}>{row.ms} ms</td>
+                    <td className={tdClass}><ResultBadge row={row} /></td>
+                    <td className={`${tdClass} hidden lg:table-cell text-sm`}>{costLabel(row.costMicros)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-        {nextHref ? (
-          <Link href={nextHref} className={linkClass}>Older attempts</Link>
+
+        {before || nextHref ? (
+          <nav aria-label="Pages" className="flex items-center justify-between gap-3 text-sm">
+            {before ? (
+              <Link href={`${activityHref(filter)}#log`} className={buttonVariants.small}>Back to newest</Link>
+            ) : (
+              <span />
+            )}
+            {nextHref ? (
+              <Link href={`${nextHref}#log`} className={buttonVariants.small}>Older attempts</Link>
+            ) : null}
+          </nav>
         ) : null}
-      </nav>
+      </section>
     </div>
   );
 }

@@ -2,15 +2,16 @@ import { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import EmptyState from "@/components/admin/ui/EmptyState";
 import FreshState from "@/components/admin/ui/FreshState";
+import Notice from "@/components/admin/ui/Notice";
 import PageHeader from "@/components/admin/ui/PageHeader";
-import { cardClass } from "@/components/admin/ui/styles";
+import { Status, StatusBand } from "@/components/admin/ui/StatusBand";
+import { badgeSuccessClass, buttonVariants, cardClass, linkClass } from "@/components/admin/ui/styles";
 import IntegrationHealthPanel from "@/components/admin/settings/IntegrationHealthPanel";
 import { getAiHealth } from "@/lib/admin/integrations";
 import { incidentSummary, liveIncidents } from "@/lib/health/view";
 import { repos } from "@/lib/data";
-import { overviewChains, SKIP_REASON_TEXT, type ChainStep, type OverviewChain, type PurposeChain } from "@/lib/ai/chain-overview";
+import { overviewChains, SKIP_REASON_TEXT, type OverviewChain, type PurposeChain } from "@/lib/ai/chain-overview";
 import { providerLabel } from "@/lib/ai/credentials/deps";
 import { readCredentialedEnv } from "@/lib/ai/credentials/server";
 import { limitMeters, meterText } from "@/lib/ai/activity/analytics";
@@ -34,33 +35,76 @@ const PURPOSE_TEXT: Record<PurposeChain["purpose"], { title: string; note: strin
   chat: { title: "Chat", note: "The chatbot's answers to visitors." },
 };
 
-function SourceNote({ chain }: { chain: OverviewChain }) {
-  if (chain.source === "saved") return <p className="text-sm text-muted-foreground">Saved configuration, version {chain.version}.</p>;
-  if (chain.source === "last_known") return <p role="alert" className="text-sm text-destructive">The saved configuration could not be read. Using version {chain.version} from before.</p>;
-  if (chain.source === "free_only") return <p role="alert" className="text-sm text-destructive">The saved configuration could not be read. Only free providers from the environment are used.</p>;
-  return <p className="text-sm text-muted-foreground">Set by environment variables. No configuration is saved yet.</p>;
+/** Where this order comes from. A fallback is not said here: it is in "Needs attention". */
+function sourceText(chain: OverviewChain): string {
+  if (chain.source === "saved") return `Saved configuration, version ${chain.version}.`;
+  if (chain.source === "last_known") return `Version ${chain.version}, from before the saved configuration became unreadable.`;
+  if (chain.source === "free_only") return "Free providers from the environment only.";
+  return "Set by environment variables. No configuration is saved yet.";
 }
 
-function Step({ label, step }: { label: string; step: ChainStep | null }) {
+/** The providers a request tries, in order: the first answers, each next one only if those before it fail. */
+function ChainCard({ chain }: { chain: OverviewChain }) {
+  const text = PURPOSE_TEXT[chain.purpose];
+  // Providers without a key are listed once, under Provider health; the rest were left out for a reason worth reading.
+  const notSetUp = chain.skipped.filter((skip) => skip.reason === "not_configured").length;
+  const leftOut = chain.skipped.filter((skip) => skip.reason !== "not_configured");
   return (
-    <div className="space-y-1">
-      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className="text-sm">
-        {step ? (
-          <>
-            <span className="font-semibold">{step.provider}</span>
-            {step.model ? (
-              <>
-                {" "}
-                <code className="font-mono text-xs text-muted-foreground">{step.model}</code>
-              </>
-            ) : null}
-          </>
-        ) : (
-          "None"
-        )}
-      </dd>
-    </div>
+    <section aria-labelledby={`ai-${chain.purpose}`} className={`${cardClass} flex flex-col gap-5`}>
+      <div className="space-y-1">
+        <h3 id={`ai-${chain.purpose}`} className="text-base font-semibold">
+          {text.title}
+        </h3>
+        <p className="text-sm text-muted-foreground">{text.note}</p>
+      </div>
+      {chain.entries.length > 0 ? (
+        <ol>
+          {chain.entries.map((entry, index) => (
+            <li key={`${entry.group}-${entry.model ?? ""}-${index}`} className="relative flex gap-3 pb-4 last:pb-0">
+              {index < chain.entries.length - 1 ? <span aria-hidden="true" className="absolute bottom-0 left-[0.8125rem] top-7 w-px bg-border" /> : null}
+              <span
+                aria-hidden="true"
+                className={`grid size-[1.625rem] shrink-0 place-items-center rounded-full border text-xs font-semibold tabular-nums ${index === 0 ? "border-success/40 bg-success/10 text-success" : "border-border bg-muted text-muted-foreground"}`}
+              >
+                {index + 1}
+              </span>
+              <div className="min-w-0 flex-1 pt-0.5">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                  <span className="font-semibold">{providerLabel(entry.group) ?? entry.name}</span>
+                  {index === 0 ? <span className={badgeSuccessClass}>Answers now</span> : index === 1 ? <span className="text-xs text-muted-foreground">Next if it fails</span> : null}
+                </p>
+                {entry.model ? <code className="block break-all font-mono text-xs text-muted-foreground">{entry.model}</code> : null}
+              </div>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="admin-dots rounded-lg border border-border px-4 py-5 text-sm">
+          <span className="block font-semibold">No provider is configured</span>
+          <span className="text-muted-foreground">Nothing answers this purpose yet, so requests show as unavailable until a provider is set up.</span>
+        </p>
+      )}
+      {leftOut.length > 0 ? (
+        <div className="space-y-2">
+          <h4 className="text-sm font-semibold">Left out</h4>
+          <ul className="space-y-2 text-sm">
+            {leftOut.map((skip, index) => (
+              <li key={`${skip.provider}-${index}`}>
+                <span className="font-medium">{providerLabel(skip.provider) ?? skip.provider}</span>
+                <span className="text-muted-foreground"> · {SKIP_REASON_TEXT[skip.reason]}</span>
+                {skip.model ? <code className="block break-all font-mono text-xs text-muted-foreground">{skip.model}</code> : null}
+                {skip.detail ? <span className="block text-xs text-muted-foreground">{skip.detail}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <p className="mt-auto border-t border-border pt-4 text-xs text-muted-foreground">
+        {chain.entries.length === 1 ? "Only one provider is configured. If it fails, nothing else is tried. " : ""}
+        {sourceText(chain)}
+        {notSetUp > 0 ? ` ${notSetUp} more ${notSetUp === 1 ? "provider has" : "providers have"} no key.` : ""}
+      </p>
+    </section>
   );
 }
 
@@ -74,7 +118,10 @@ async function AiOverviewContent() {
   const canCheck = hasPermission(user, "manageAi");
   // The rows see saved credentials as configured too (ticket #139), so the Check button shows for them.
   const credentialed = await readCredentialedEnv();
-  const health = getAiHealth(credentialed.env).map((status) => {
+  const statuses = getAiHealth(credentialed.env);
+  // The chain rows (`chain:blog`, `chain:chat`) are not providers.
+  const providers = statuses.filter((status) => !status.check?.startsWith("chain:"));
+  const health = statuses.map((status) => {
     // A chain row describes the chain requests really use, not the one the environment alone would give.
     const chain = chains.find((each) => status.check === `chain:${each.purpose}`);
     const live = chain
@@ -108,181 +155,157 @@ async function AiOverviewContent() {
   ]);
   const keyReason = credentialed.keyProblem === "missing" ? "AI_CREDENTIALS_KEY is not set" : credentialed.keyProblem === "short" ? "AI_CREDENTIALS_KEY is shorter than 32 characters" : null;
 
+  const fallback = chains.find((chain) => chain.source === "last_known" || chain.source === "free_only");
+  const limitReached = repliesToday !== null && repliesToday >= dailyReplyLimit;
+  const setUp = providers.filter((status) => status.configured).length;
+  const attention = Boolean(fallback) || unreadable.length > 0 || repliesToday === null || nearLimits.length > 0 || waiting.length > 0 || retired.length > 0;
+
   return (
     <div className="space-y-8">
-      <PageHeader title="AI overview" description="Which provider answers each purpose now, and which one is tried next if it fails. Set by environment variables for now." />
+      <PageHeader title="AI overview" description="Which provider answers each purpose now, which one is tried next if it fails, and what needs you." />
+
+      <StatusBand>
+        <Status id="ai-incidents-title" title="Provider incidents" figure={incidents.length} tone={incidents.length > 0 ? "text-destructive" : undefined}>
+          {incidents.length === 0 ? (
+            <p>No provider is failing now.</p>
+          ) : (
+            <ul className="space-y-1">
+              {incidents.map((incident) => (
+                <li key={incident.providerId}>
+                  <Link href={`/admin/ai/providers/${incident.providerId}`} className={linkClass}>
+                    {providerLabel(incident.providerId) ?? incident.providerId}
+                  </Link>
+                  : {incidentSummary(incident.startedAt, incident.lastError)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Status>
+        <Status
+          id="ai-replies-title"
+          title="Chatbot replies today"
+          tone={limitReached ? "text-warning" : undefined}
+          figure={
+            repliesToday === null ? (
+              "Unknown"
+            ) : (
+              <>
+                {repliesToday.toLocaleString("en")} <span className="text-base text-muted-foreground">of {dailyReplyLimit.toLocaleString("en")}</span>
+              </>
+            )
+          }
+        >
+          <p>{limitReached ? "Limit reached: visitors see the contact options until midnight UTC." : repliesToday === null ? "The count could not be read." : "Starts again at midnight UTC."}</p>
+        </Status>
+        <Status
+          id="ai-setup-title"
+          title="Providers set up"
+          figure={
+            <>
+              {setUp} <span className="text-base text-muted-foreground">of {providers.length}</span>
+            </>
+          }
+        >
+          <Link href="/admin/ai/providers" className={`${linkClass} inline-flex min-h-6 items-center`}>
+            Manage providers
+          </Link>
+        </Status>
+      </StatusBand>
+
+      {attention ? (
+        <section aria-labelledby="ai-attention-title" className="space-y-3">
+          <h2 id="ai-attention-title" className="text-base font-semibold">
+            Needs attention
+          </h2>
+          {fallback ? (
+            <Notice tone="danger" alert title={<h3 className="font-semibold">The saved configuration could not be read</h3>}>
+              <p>{fallback.source === "last_known" ? `Using version ${fallback.version} from before.` : "Only free providers from the environment are used."}</p>
+            </Notice>
+          ) : null}
+          {unreadable.length > 0 ? (
+            <Notice tone="danger" alert title={<h3 className="font-semibold">Saved credentials that cannot be opened</h3>}>
+              <p>
+                {unreadable.join(", ")}: the saved credential cannot be opened{keyReason ? ` because ${keyReason}` : " with the current key"}. The environment&apos;s key is used if there is one. Review them on{" "}
+                <Link href="/admin/ai/providers" className={linkClass}>
+                  Providers
+                </Link>
+                .
+              </p>
+            </Notice>
+          ) : null}
+          {repliesToday === null ? (
+            <Notice tone="danger" alert title={<h3 className="font-semibold">Today&apos;s reply count could not be read</h3>}>
+              <p>Until it can be, visitors see the contact options.</p>
+            </Notice>
+          ) : null}
+          {nearLimits.length > 0 ? (
+            <Notice tone="warning" title={<h3 className="font-semibold">Limits at 80% or more</h3>}>
+              <ul className="space-y-1">
+                {nearLimits.map((meter) => (
+                  <li key={`${meter.scope}-${meter.providerId}-${meter.model ?? ""}-${meter.period}-${meter.metric}`}>
+                    <Link href={`/admin/ai/providers/${meter.providerId}`} className={linkClass}>
+                      {providerLabel(meter.providerId) ?? meter.providerId}
+                      {meter.model ? ` / ${meter.model}` : ""}
+                    </Link>{" "}
+                    {meter.period === "daily" ? "Today" : "This month"}: {meterText(meter)}
+                  </li>
+                ))}
+              </ul>
+            </Notice>
+          ) : null}
+          {waiting.length > 0 ? (
+            <Notice tone="warning" title={<h3 className="font-semibold">Providers waiting for a decision on prompt training</h3>}>
+              <p>These already answer chat and keep running, with a warning, until a developer allows or blocks them. A provider added later starts blocked.</p>
+              <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                {waiting.map((provider) => (
+                  <li key={provider.id}>
+                    <Link href={`/admin/ai/providers/${provider.id}`} className={`${linkClass} inline-flex min-h-6 items-center`}>
+                      {provider.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Notice>
+          ) : null}
+          {retired.length > 0 ? (
+            <Notice tone="warning" title={<h3 className="font-semibold">Environment variables with no effect</h3>}>
+              <p>A saved switch replaces these, so they do nothing now. Remove them from your hosting settings.</p>
+              <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                {retired.map((name) => (
+                  <li key={name}>
+                    <code className="break-all font-mono text-xs">{name}</code>
+                  </li>
+                ))}
+              </ul>
+            </Notice>
+          ) : null}
+        </section>
+      ) : null}
+
+      <section aria-labelledby="ai-order-title" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="ai-order-title" className="text-base font-semibold">
+            Who answers, in order
+          </h2>
+          <Link href="/admin/ai/chains" className={buttonVariants.small}>
+            {canCheck ? "Change the order" : "See the chains"}
+          </Link>
+        </div>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {chains.map((chain) => (
+            <ChainCard key={chain.purpose} chain={chain} />
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="ai-health-title" className="space-y-3">
+        <h2 id="ai-health-title" className="text-base font-semibold">
+          Provider health
+        </h2>
+        <IntegrationHealthPanel statuses={health} foldUnconfigured />
+      </section>
 
       {stepUp ? <StepUpPanel secondsLeft={stepUp.secondsLeft} factors={stepUp.factors} /> : null}
-
-      {unreadable.length > 0 ? (
-        <section aria-labelledby="ai-unreadable-title" className={`${cardClass} space-y-3`}>
-          <h2 id="ai-unreadable-title" className="text-base font-semibold">
-            Saved credentials that cannot be opened
-          </h2>
-          <p role="alert" className="text-sm text-destructive">
-            {unreadable.join(", ")}: the saved credential cannot be opened{keyReason ? ` because ${keyReason}` : " with the current key"}. The environment&apos;s key is used if there is one. Review them on Providers.
-          </p>
-        </section>
-      ) : null}
-
-      <section aria-labelledby="ai-incidents-title" className={`${cardClass} space-y-3`}>
-        <h2 id="ai-incidents-title" className="text-base font-semibold">
-          Provider incidents
-        </h2>
-        {incidents.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No provider is failing now.</p>
-        ) : (
-          <ul className="space-y-2 text-sm">
-            {incidents.map((incident) => (
-              <li key={incident.providerId}>
-                <Link href={`/admin/ai/providers/${incident.providerId}`} className="font-semibold underline">
-                  {providerLabel(incident.providerId) ?? incident.providerId}
-                </Link>
-                : {incidentSummary(incident.startedAt, incident.lastError)}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-labelledby="ai-replies-title" className={`${cardClass} space-y-3`}>
-        <h2 id="ai-replies-title" className="text-base font-semibold">
-          Chatbot replies today
-        </h2>
-        {repliesToday === null ? (
-          <p role="alert" className="text-sm text-destructive">Today&apos;s count could not be read. Until it can be, visitors see the contact options.</p>
-        ) : (
-          <p className="text-sm">
-            <span className="font-semibold tabular-nums">
-              {repliesToday.toLocaleString("en")} of {dailyReplyLimit.toLocaleString("en")}
-            </span>
-            <span className="text-muted-foreground">
-              {repliesToday >= dailyReplyLimit ? " · Limit reached: visitors see the contact options until midnight UTC." : " · Starts again at midnight UTC."}
-            </span>
-          </p>
-        )}
-      </section>
-
-      {nearLimits.length > 0 ? (
-        <section aria-labelledby="ai-limits-title" className={`${cardClass} space-y-3`}>
-          <h2 id="ai-limits-title" className="text-base font-semibold">
-            Limits at 80% or more
-          </h2>
-          <ul className="space-y-2 text-sm">
-            {nearLimits.map((meter) => (
-              <li key={`${meter.scope}-${meter.providerId}-${meter.model ?? ""}-${meter.period}-${meter.metric}`}>
-                <Link href={`/admin/ai/providers/${meter.providerId}`} className="font-semibold underline underline-offset-4">
-                  {meter.providerId}
-                  {meter.model ? ` / ${meter.model}` : ""}
-                </Link>{" "}
-                <span className="text-muted-foreground">
-                  {meter.period === "daily" ? "Today" : "This month"}: {meterText(meter)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {waiting.length > 0 ? (
-        <section aria-labelledby="ai-training-title" className={`${cardClass} space-y-3`}>
-          <h2 id="ai-training-title" className="text-base font-semibold">
-            Providers waiting for a decision on prompt training
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            These already answer chat and keep running, with a warning, until a developer allows or blocks them. A provider added later starts blocked.
-          </p>
-          <ul className="space-y-1 text-sm">
-            {waiting.map((provider) => (
-              <li key={provider.id}>
-                <Link href={`/admin/ai/providers/${provider.id}`} className="underline underline-offset-4">
-                  {provider.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      <div className="grid grid-cols-1 gap-6 s768:grid-cols-2">
-        {chains.map((chain) => {
-          const text = PURPOSE_TEXT[chain.purpose];
-          return (
-            <section key={chain.purpose} aria-labelledby={`ai-${chain.purpose}`} className={`${cardClass} space-y-4`}>
-              <div className="space-y-1">
-                <h2 id={`ai-${chain.purpose}`} className="text-base font-semibold">
-                  {text.title}
-                </h2>
-                <p className="text-sm text-muted-foreground">{text.note}</p>
-              </div>
-              {chain.now ? (
-                <dl className="grid gap-4 s640:grid-cols-2">
-                  <Step label="Answers now" step={chain.now} />
-                  <Step label="Next" step={chain.next} />
-                </dl>
-              ) : (
-                <EmptyState
-                  title="No provider is configured"
-                  description="Nothing answers this purpose yet, so requests show as unavailable until a provider is set up."
-                  className="py-8"
-                />
-              )}
-              {chain.now && !chain.next ? (
-                <p className="text-sm text-muted-foreground">Only one provider is configured. If it fails, nothing else is tried.</p>
-              ) : null}
-              <SourceNote chain={chain} />
-              {chain.skipped.length > 0 ? (
-                <div className="space-y-2">
-                  <h3 className="text-sm font-semibold">Skipped</h3>
-                  <ul className="space-y-1 text-sm">
-                    {chain.skipped.map((skip) => (
-                      <li key={skip.provider}>
-                        <span className="font-semibold">{skip.provider}</span>
-                        {skip.model ? (
-                          <>
-                            {" "}
-                            <code className="font-mono text-xs text-muted-foreground">{skip.model}</code>
-                          </>
-                        ) : null}
-                        <span className="text-muted-foreground"> · {SKIP_REASON_TEXT[skip.reason]}</span>
-                        {skip.detail ? <span className="block text-xs text-muted-foreground">{skip.detail}</span> : null}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-            </section>
-          );
-        })}
-      </div>
-
-      <section aria-labelledby="ai-health-title" className={`${cardClass} space-y-4`}>
-        <div className="space-y-1">
-          <h2 id="ai-health-title" className="text-base font-semibold">
-            Provider health
-          </h2>
-          <p className="text-sm text-muted-foreground">Configured status for each AI provider and chain, from saved credentials and the environment. A live check sends a short prompt and spends a few tokens.</p>
-        </div>
-        <IntegrationHealthPanel statuses={health} />
-      </section>
-
-      {retired.length > 0 ? (
-        <section aria-labelledby="ai-retired-title" className={`${cardClass} space-y-3`}>
-          <h2 id="ai-retired-title" className="text-base font-semibold">
-            Environment variables with no effect
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            A saved switch replaces these, so they do nothing now. Remove them from your hosting settings.
-          </p>
-          <ul className="space-y-1 text-sm">
-            {retired.map((name) => (
-              <li key={name}>
-                <code className="font-mono text-xs">{name}</code>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
     </div>
   );
 }

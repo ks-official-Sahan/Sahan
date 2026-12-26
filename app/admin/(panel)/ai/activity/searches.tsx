@@ -7,7 +7,7 @@ const SEARCH_TEXT: Record<string, string> = { voyage: "Voyage", text: "Text sear
 export default function ChatSearches({ counts, period }: { counts: readonly ChatSearchCount[]; period: number }) {
   return (
     <section aria-labelledby="chat-searches-title" className="space-y-3">
-      <h2 id="chat-searches-title" className="text-lg font-semibold">
+      <h2 id="chat-searches-title" className="text-lg font-semibold tracking-tight">
         Chatbot search
       </h2>
       {counts.length === 0 ? (
@@ -20,7 +20,7 @@ export default function ChatSearches({ counts, period }: { counts: readonly Chat
               <tr>
                 <th scope="col" className={thClass}>Search that answered</th>
                 <th scope="col" className={thClass}>Why Voyage was skipped</th>
-                <th scope="col" className={thClass}>Replies</th>
+                <th scope="col" className={`${thClass} text-right`}>Replies</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -28,7 +28,7 @@ export default function ChatSearches({ counts, period }: { counts: readonly Chat
                 <tr key={`${search}:${searchNote}`}>
                   <th scope="row" className={`${tdClass} text-left text-sm font-semibold`}>{SEARCH_TEXT[search] ?? search}</th>
                   <td className={`${tdClass} text-sm`}>{searchNote ?? <span className="text-muted-foreground">{search === "voyage" ? "Not skipped" : "Not recorded"}</span>}</td>
-                  <td className={`${tdClass} text-sm tabular-nums`}>{replies}</td>
+                  <td className={`${tdClass} text-right text-sm tabular-nums`}>{replies}</td>
                 </tr>
               ))}
             </tbody>

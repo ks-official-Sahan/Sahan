@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import type { AiConfig, ChainEntry } from "@sahan-sac/ai-core/config";
@@ -10,8 +10,9 @@ import type { TextPurpose } from "@sahan-sac/ai-core/models";
 import { saveChainsAction } from "@/lib/actions/ai-chains";
 import { changedScopes, listSkips, PURPOSES, purposeOrder, SKIP_REASON_TEXT, withChains, type ChainsConfig } from "@/lib/ai/admin/chain-preview";
 import { toast } from "@/lib/admin/toast";
-import { Button } from "@/components/admin/ui/button";
-import { cardClass } from "@/components/admin/ui/styles";
+import Notice from "@/components/admin/ui/Notice";
+import { buttonVariants, cardClass, formAsideClass, formSaveClass } from "@/components/admin/ui/styles";
+import { cn } from "@/lib/utils";
 import ChainEditor from "./ChainEditor";
 import { useStepUp } from "./use-step-up";
 
@@ -63,6 +64,17 @@ export default function ChainsPanel({ facts, config, version, saved, starts, def
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const disabled = !canManage || pending || step.busy;
+  // The review takes the place of the button that opened it, so focus goes to its heading, and back to the button after "Back".
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const reviewButton = useRef<HTMLButtonElement>(null);
+  const reviewing = review !== null;
+  useEffect(() => {
+    if (reviewing) reviewHeading.current?.focus({ preventScroll: true });
+  }, [reviewing]);
+  function back() {
+    setReview(null);
+    requestAnimationFrame(() => reviewButton.current?.focus());
+  }
 
   // A purpose's saved choice, unless the editor changed it: a changed choice keeps its custom list.
   function draftPurpose(purpose: TextPurpose): PurposeChain | undefined {
@@ -152,119 +164,156 @@ export default function ChainsPanel({ facts, config, version, saved, starts, def
     }
   }
 
+  /** "Mistral: Medium", from the same facts the editor uses; an entry without a model keeps its own name. */
+  function entryLabel(entry: ChainEntry): string {
+    const provider = facts.providers.find((each) => each.id === entry.group);
+    if (!provider) return entry.name;
+    return entry.model ? `${provider.label}: ${provider.models.find((each) => each.id === entry.model)?.label ?? entry.model}` : provider.label;
+  }
+
+  const changedNames = [
+    ...(scopes.includes("main") ? ["Main"] : []),
+    ...PURPOSES.filter((purpose) => scopes.includes(purpose)).map((purpose) => LABEL[purpose]),
+  ];
+
   return (
-    <div className="space-y-8">
-      <section aria-labelledby="chain-main" className={`${cardClass} space-y-4`}>
-        <h2 id="chain-main" className="text-base font-semibold">
-          Main chain
-        </h2>
-        <p className="text-sm font-medium">{saved.main ? "Saved." : "Default chain (not saved yet). Edit it to start your Main chain."}</p>
-        <ChainEditor
-          key={`main-${epoch}`}
-          name="Main chain"
-          initial={main}
-          facts={facts}
-          canManage={canManage}
-          disabled={disabled}
-          reasonFor={reasonFor(main, PURPOSES)}
-          onChange={(items) => {
-            setMain(items);
-            setMainTouched(true);
-            setReview(null);
-          }}
-        />
-      </section>
-
-      {PURPOSES.map((purpose) => (
-        <section key={purpose} aria-labelledby={`chain-${purpose}`} className={`${cardClass} space-y-4`}>
-          <h2 id={`chain-${purpose}`} className="text-base font-semibold">
-            {LABEL[purpose]} chain
-          </h2>
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">{LABEL[purpose]} uses</legend>
-            <div className="flex flex-wrap gap-4">
-              {FOLLOW.map((option) => (
-                <label key={option} className="flex min-h-6 items-center gap-2 text-sm">
-                  <input type="radio" name={`${purpose}-follow`} value={option} checked={follow[purpose] === option} disabled={disabled} onChange={() => choose(purpose, option)} />
-                  {FOLLOW_TEXT[option]}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          {follow[purpose] === "custom" ? (
-            <ChainEditor
-              key={`${purpose}-${epoch}`}
-              name={`${LABEL[purpose]} chain`}
-              initial={custom[purpose]}
-              facts={facts}
-              canManage={canManage}
-              disabled={disabled}
-              reasonFor={reasonFor(custom[purpose], [purpose])}
-              onChange={(items) => {
-                setCustom({ ...custom, [purpose]: items });
-                setCustomTouched({ ...customTouched, [purpose]: true });
-                setReview(null);
-              }}
-            />
-          ) : (
-            <p className="text-sm text-muted-foreground">{follow[purpose] === "main" ? "Uses the Main chain above, or the Default chain while no Main chain is saved." : "Uses the Default chain, in the built-in order."}</p>
-          )}
-        </section>
-      ))}
-
-      <section aria-labelledby="chain-order" className="space-y-2">
-        <h2 id="chain-order" className="text-base font-semibold">
-          Order for each purpose
-        </h2>
-        {PURPOSES.map((purpose) => (
-          <p key={purpose} className="text-sm">
-            <span className="font-medium">{LABEL[purpose]}: </span>
-            {orders[purpose].length ? orders[purpose].map((entry) => entry.name).join(", ") : "No provider answers this purpose."}
-          </p>
-        ))}
-      </section>
-
-      {canManage ? (
-        <div className="flex flex-wrap gap-3">
-          {review ? null : (
-            <Button type="button" onClick={() => setReview({ starting: startingNow() })} disabled={disabled || scopes.length === 0 || emptyList}>
-              Review and save
-            </Button>
-          )}
-          <Button type="button" variant="outline" onClick={discard} disabled={disabled || scopes.length === 0}>
-            Discard changes
-          </Button>
-        </div>
-      ) : null}
-
-      {review ? (
-        <section aria-labelledby="chain-review" className="space-y-3 rounded-lg border border-border p-4">
-          <h2 id="chain-review" className="text-base font-semibold">
-            Review
-          </h2>
-          <p className="text-sm">
-            {scopes.includes("main") || scopes.includes("chat") ? "This needs the verification window. " : "This needs no verification window. "}
-            {review.starting.length ? `Paid models that would start running: ${review.starting.join(", ")}.` : "No paid model would start running."}
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Button type="button" onClick={() => void save(review.starting)} disabled={disabled}>
-              Save chain
-            </Button>
-            <Button type="button" variant="outline" onClick={() => setReview(null)} disabled={disabled}>
-              Back
-            </Button>
+    <div className={formAsideClass}>
+      <div className="min-w-0 space-y-6">
+        <section aria-labelledby="chain-main" className={cn(cardClass, "space-y-5 p-4 s640:p-6")}>
+          <div className="space-y-1">
+            <h2 id="chain-main" className="text-lg font-semibold tracking-tight">
+              Main chain
+            </h2>
+            <p className="text-sm text-muted-foreground">{saved.main ? "Saved. Tried from the top; the next model answers when one fails." : "Default chain (not saved yet). Edit it to start your Main chain."}</p>
           </div>
+          <ChainEditor
+            key={`main-${epoch}`}
+            name="Main chain"
+            initial={main}
+            facts={facts}
+            canManage={canManage}
+            disabled={disabled}
+            reasonFor={reasonFor(main, PURPOSES)}
+            onChange={(items) => {
+              setMain(items);
+              setMainTouched(true);
+              setReview(null);
+            }}
+          />
         </section>
-      ) : null}
 
-      {step.notice}
+        {PURPOSES.map((purpose) => (
+          <section key={purpose} aria-labelledby={`chain-${purpose}`} className={cn(cardClass, "space-y-5 p-4 s640:p-6")}>
+            <h2 id={`chain-${purpose}`} className="text-lg font-semibold tracking-tight">
+              {LABEL[purpose]} chain
+            </h2>
+            <fieldset>
+              <legend className="mb-2 text-sm font-medium">{LABEL[purpose]} uses</legend>
+              <div className="flex flex-wrap gap-1.5 s480:gap-2">
+                {FOLLOW.map((option) => (
+                  <label
+                    key={option}
+                    className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-input px-3 text-sm s480:gap-2.5 s480:px-4 font-medium transition-colors duration-150 hover:border-foreground/50 has-[:checked]:border-foreground has-[:checked]:bg-muted has-[:disabled]:cursor-not-allowed has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background"
+                  >
+                    <input type="radio" name={`${purpose}-follow`} value={option} checked={follow[purpose] === option} disabled={disabled} onChange={() => choose(purpose, option)} className="size-4 accent-[hsl(var(--foreground))] outline-none" />
+                    {FOLLOW_TEXT[option]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {follow[purpose] === "custom" ? (
+              <ChainEditor
+                key={`${purpose}-${epoch}`}
+                name={`${LABEL[purpose]} chain`}
+                initial={custom[purpose]}
+                facts={facts}
+                canManage={canManage}
+                disabled={disabled}
+                reasonFor={reasonFor(custom[purpose], [purpose])}
+                onChange={(items) => {
+                  setCustom({ ...custom, [purpose]: items });
+                  setCustomTouched({ ...customTouched, [purpose]: true });
+                  setReview(null);
+                }}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">{follow[purpose] === "main" ? "Uses the Main chain above, or the Default chain while no Main chain is saved." : "Uses the Default chain, in the built-in order."}</p>
+            )}
+          </section>
+        ))}
+      </div>
+
+      {/* Below 1024px the two cards are items of the outer column, so the save card can stick to the bottom of the screen. */}
+      <div className="contents lg:sticky lg:top-20 lg:block lg:space-y-6 lg:self-start">
+        <section aria-labelledby="chain-order" className={cn(cardClass, "space-y-4 p-4 s640:p-6")}>
+          <h2 id="chain-order" className="text-base font-semibold">
+            Order for each purpose
+          </h2>
+          {PURPOSES.map((purpose) => (
+            <div key={purpose} className="space-y-1.5">
+              <h3 className="text-xs font-medium text-muted-foreground">{LABEL[purpose]}</h3>
+              {orders[purpose].length ? (
+                <ol className="space-y-1 text-sm">
+                  {orders[purpose].map((entry, index) => (
+                    <li key={`${entry.name}-${index}`} className="flex gap-2">
+                      <span aria-hidden="true" className="w-4 shrink-0 tabular-nums text-muted-foreground">
+                        {index + 1}
+                      </span>
+                      <span className="min-w-0 break-words">{entryLabel(entry)}</span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="text-sm">No provider answers this purpose.</p>
+              )}
+            </div>
+          ))}
+        </section>
+
+        {canManage ? (
+          // Pinned to the bottom of a small screen only while there is something to save.
+          <div data-pinned-save={scopes.length > 0 ? "" : undefined} className={cn(cardClass, scopes.length > 0 ? formSaveClass : "p-4 s640:p-6", "space-y-3")}>
+            {review ? (
+              <section aria-labelledby="chain-review" className="space-y-3">
+                <h2 id="chain-review" ref={reviewHeading} tabIndex={-1} className="text-base font-semibold outline-none">
+                  Review
+                </h2>
+                <p className="text-sm">
+                  {scopes.includes("main") || scopes.includes("chat") ? "This needs the verification window. " : "This needs no verification window. "}
+                  {review.starting.length ? `Paid models that would start running: ${review.starting.join(", ")}.` : "No paid model would start running."}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => void save(review.starting)} disabled={disabled} aria-busy={pending || undefined} className={cn(buttonVariants.primary, "flex-1")}>
+                    {pending ? "Saving..." : "Save chain"}
+                  </button>
+                  <button type="button" onClick={back} disabled={disabled} className={buttonVariants.secondary}>
+                    Back
+                  </button>
+                </div>
+              </section>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  {emptyList ? "A list is empty. Add a model to it before you save." : changedNames.length ? `Not saved yet: ${changedNames.join(", ")}.` : "No changes to save."}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button ref={reviewButton} type="button" onClick={() => setReview({ starting: startingNow() })} disabled={disabled || scopes.length === 0 || emptyList} className={cn(buttonVariants.primary, "flex-1")}>
+                    Review and save
+                  </button>
+                  {scopes.length > 0 ? (
+                    <button type="button" onClick={discard} disabled={disabled} className={buttonVariants.secondary}>
+                      Discard changes
+                    </button>
+                  ) : null}
+                </div>
+              </>
+            )}
+            {notice ? <Notice tone="danger" alert>{notice}</Notice> : null}
+            {step.notice ? <Notice tone="danger" alert>{step.notice}</Notice> : null}
+          </div>
+        ) : null}
+      </div>
       {step.dialog}
-
-      {notice ? (
-        <p role="alert" className="text-sm text-destructive">
-          {notice}
-        </p>
-      ) : null}
     </div>
   );
 }

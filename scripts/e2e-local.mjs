@@ -190,7 +190,7 @@ try {
   chatModel = spawn("node", ["scripts/e2e-chat-model.mjs", AI_PORT], { stdio: "inherit" });
   if (serve) {
     // Only what a spec run needs to attach; throwaway values for a loopback server.
-    const keys = ["ADMIN_UNLOCK_PATH", "ADMIN_LOGIN_UNLOCK_SECRET", "E2E_PASSWORD", "E2E_TOTP_SECRET", "CRON_SECRET", "DATABASE_URL", "NEON_WS_PROXY", "AUTH_SECRET"];
+    const keys = ["ADMIN_UNLOCK_PATH", "ADMIN_LOGIN_UNLOCK_SECRET", "E2E_PASSWORD", "E2E_TOTP_SECRET", "CRON_SECRET", "DATABASE_URL", "NEON_WS_PROXY", "AUTH_SECRET", "INTERNAL_SIGNING_SECRET"];
     const lines = keys.map((key) => `${key}='${env[key]}'`);
     lines.push(`E2E_BASE_URL='http://localhost:${APP_PORT}'`);
     writeFileSync(".tmp-e2e/serve.env", `${lines.join("\n")}\n`, { mode: 0o600 });

@@ -208,8 +208,9 @@ const BODY: Record<PanelLoadingVariant, ReactNode> = {
 export default function PanelLoading({ variant = "cards" }: { variant?: PanelLoadingVariant }) {
   return (
     <div role="status" aria-busy="true" className="space-y-6">
-      <span className="sr-only">Loading</span>
       {BODY[variant]}
+      {/* Last, so the spacing between blocks does not push the first one down. */}
+      <span className="sr-only">Loading</span>
     </div>
   );
 }

@@ -70,7 +70,7 @@ export default function EmailRoutingForm({ value, copyRecipients }: { value: Ema
           type="checkbox"
           name="autoReplyEnabled"
           defaultChecked={value.autoReplyEnabled}
-          className="size-4 rounded border-input"
+          className="size-4 shrink-0 rounded border-input"
         />
         Send an automatic reply to contact form submissions
       </label>
@@ -85,7 +85,7 @@ export default function EmailRoutingForm({ value, copyRecipients }: { value: Ema
             defaultChecked={value.authCopyEnabled !== false}
             disabled={copyRecipients === 0}
             aria-describedby="auth-copy-hint"
-            className="mt-0.5 size-4 rounded border-input"
+            className="mt-0.5 size-4 shrink-0 rounded border-input"
           />
           Copy account emails (invitations, new accounts, password resets) to EMAIL_CC
         </label>

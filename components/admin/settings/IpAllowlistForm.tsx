@@ -50,7 +50,7 @@ export default function IpAllowlistForm({
           type="checkbox"
           name="enabled"
           defaultChecked={value.enabled}
-          className="size-4 rounded border-input"
+          className="size-4 shrink-0 rounded border-input"
         />
         Restrict /admin and /api/admin to these addresses
       </label>

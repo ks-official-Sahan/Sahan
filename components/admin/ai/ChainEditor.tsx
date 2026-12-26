@@ -5,7 +5,10 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { ChainFacts, ChainItem } from "@sahan-sac/ai-core/chain";
 import type { Effort } from "@sahan-sac/ai-core/models";
 
-import { Button } from "@/components/admin/ui/button";
+import Icon from "@/components/icons/Icon";
+import MoveButtons from "@/components/admin/ui/MoveButtons";
+import { buttonVariants, fieldClass, fieldCompactClass, iconButtonClass } from "@/components/admin/ui/styles";
+import { cn } from "@/lib/utils";
 
 // One editable list of models in order (ticket #140, reused for the Main list and each custom list,
 // ticket #141). A row is one provider model with its effort. Rows move by drag, by the Up/Down
@@ -107,13 +110,14 @@ export default function ChainEditor({ name, initial, facts, canManage, disabled,
   );
 
   return (
-    <div className="space-y-4">
-      <ol ref={list} aria-label={`Models in order: ${name}`} className="space-y-2">
-        {rows.length === 0 ? <li className="text-sm text-muted-foreground">No models. Add one to save this chain.</li> : null}
+    <div className="space-y-5">
+      <ol ref={list} aria-label={`Models in order: ${name}`} className="divide-y divide-border border-y border-border">
+        {rows.length === 0 ? <li className="py-6 text-sm text-muted-foreground">{canManage ? "No models yet. Add the one to try first." : "No models."}</li> : null}
         {rows.map((row, index) => {
           const itemName = labelOf(row.provider, row.model);
           const model = modelOf(row.provider, row.model);
           const reason = reasonFor(row.provider, row.model);
+          const hasEffort = Boolean(model?.efforts && model.efforts.length > 0);
           return (
             <li
               key={row.key}
@@ -131,44 +135,46 @@ export default function ChainEditor({ name, initial, facts, canManage, disabled,
               }}
               onDragEnd={() => setDragKey(null)}
               onKeyDown={(event) => onRowKey(event, index)}
-              className="space-y-2 rounded-lg border border-border p-3"
+              className={cn("grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 py-3", canManage && !disabled && "cursor-grab", dragKey === row.key && "opacity-50")}
             >
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="w-6 text-sm font-semibold tabular-nums" aria-hidden="true">
-                  {index + 1}
-                </span>
-                <span className="text-sm text-muted-foreground">{facts.providers.find((each) => each.id === row.provider)?.label ?? row.provider}</span>
-                <span className="text-sm font-medium">{itemName}</span>
-                {canManage ? (
-                  <div className="ml-auto flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" size="sm" data-action="up" disabled={disabled || index === 0} onClick={() => move(index, index - 1, "up")} aria-label={`Move ${itemName} up`} className="min-h-6 min-w-6">
-                      Up
-                    </Button>
-                    <Button type="button" variant="outline" size="sm" data-action="down" disabled={disabled || index === rows.length - 1} onClick={() => move(index, index + 1, "down")} aria-label={`Move ${itemName} down`} className="min-h-6 min-w-6">
-                      Down
-                    </Button>
-                    <Button type="button" variant="ghost" size="sm" data-action="remove" disabled={disabled} onClick={() => remove(index)} aria-label={`Remove ${itemName}`} className="min-h-6 min-w-6">
-                      Remove
-                    </Button>
-                  </div>
-                ) : null}
+              <span aria-hidden="true" className={cn("grid size-7 place-items-center rounded-full border text-xs font-semibold tabular-nums", reason ? "border-dashed border-input text-muted-foreground" : "border-border bg-muted")}>
+                {index + 1}
+              </span>
+              <div className="min-w-0">
+                <p className="break-words text-sm font-semibold">{itemName}</p>
+                <p className="text-xs text-muted-foreground">{facts.providers.find((each) => each.id === row.provider)?.label ?? row.provider}</p>
               </div>
-              <div className="flex flex-wrap items-center gap-3 pl-9 text-sm">
-                {model?.efforts && model.efforts.length > 0 ? (
-                  <label className="flex items-center gap-2">
-                    <span>Effort</span>
-                    <select value={row.effort ?? ""} disabled={disabled || !canManage} onChange={(event) => setEffort(index, event.target.value)} aria-label={`Effort for ${itemName}`} className="min-h-6 rounded-md border border-input bg-background px-2">
-                      <option value="">Not set</option>
-                      {model.efforts.map((effort) => (
-                        <option key={effort} value={effort}>
-                          {effort}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ) : null}
-                {reason ? <span className="text-muted-foreground">Skipped, {reason}</span> : null}
-              </div>
+              {canManage ? (
+                <div className="flex">
+                  <MoveButtons name={itemName} first={index === 0} last={index === rows.length - 1} disabled={disabled} onMove={(direction) => move(index, index + (direction === "up" ? -1 : 1), direction)} />
+                  <button type="button" data-action="remove" disabled={disabled} onClick={() => remove(index)} aria-label={`Remove ${itemName}`} title="Remove" className={cn(iconButtonClass, "hover:bg-destructive/10 hover:text-destructive")}>
+                    <Icon name="x" className="size-4" />
+                  </button>
+                </div>
+              ) : null}
+              {hasEffort || reason ? (
+                <div className="col-span-2 col-start-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                  {hasEffort ? (
+                    <label className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">Effort</span>
+                      <select value={row.effort ?? ""} disabled={disabled || !canManage} onChange={(event) => setEffort(index, event.target.value)} aria-label={`Effort for ${itemName}`} className={cn(fieldCompactClass, "[@media(pointer:coarse)]:h-11")}>
+                        <option value="">Not set</option>
+                        {model?.efforts?.map((effort) => (
+                          <option key={effort} value={effort}>
+                            {effort}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
+                  {reason ? (
+                    <p className="flex min-w-0 items-start gap-1.5 text-xs text-warning">
+                      <Icon lucideIconName="MinusCircle" className="mt-px size-3.5 shrink-0" />
+                      <span className="min-w-0">Skipped, {reason}</span>
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
             </li>
           );
         })}
@@ -179,9 +185,9 @@ export default function ChainEditor({ name, initial, facts, canManage, disabled,
 
       {canManage ? (
         <div className="flex flex-wrap items-end gap-3">
-          <label className="flex min-w-0 max-w-full flex-col gap-1 text-sm">
-            <span>Model to add to {name}</span>
-            <select value={adding} onChange={(event) => setAdding(event.target.value)} disabled={disabled} className="min-h-6 max-w-full rounded-md border border-input bg-background px-2">
+          <label className="min-w-0 flex-1 basis-56 text-sm font-medium">
+            Model to add to {name}
+            <select value={adding} onChange={(event) => setAdding(event.target.value)} disabled={disabled} className={cn(fieldClass, "mt-1.5 font-normal")}>
               <option value="">Choose a model</option>
               {addable.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -190,9 +196,10 @@ export default function ChainEditor({ name, initial, facts, canManage, disabled,
               ))}
             </select>
           </label>
-          <Button type="button" variant="outline" onClick={add} disabled={disabled || !adding} aria-label={`Add model to ${name}`}>
+          <button type="button" onClick={add} disabled={disabled || !adding} aria-label={`Add model to ${name}`} className={cn(buttonVariants.small, "h-11")}>
+            <Icon lucideIconName="Plus" className="size-4" />
             Add model
-          </Button>
+          </button>
         </div>
       ) : null}
     </div>

@@ -8,7 +8,7 @@ import { toast } from "@/lib/admin/toast";
 import type { LimitSet, Metric, Period } from "@sahan-sac/ai-core/limits";
 import type { UsedSoFar } from "@/lib/ai/limits-usage";
 import { formatMicros } from "@/lib/ai/activity/model";
-import { buttonVariants, fieldCompactClass } from "@/components/admin/ui/styles";
+import { buttonVariants, fieldCompactClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { useStepUp } from "./use-step-up";
 
 // Usage limits (ticket #142). A provider's limit needs a developer and the MFA window;
@@ -200,32 +200,35 @@ export function ProviderLimits({
   }
 
   return (
-    <form
-      id={`${idPrefix}-form`}
-      className="space-y-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save();
-      }}
-    >
-      <LimitFields idPrefix={idPrefix} draft={draft} onChange={setDraft} used={used} costAvailable={costAvailable} disabled={!canEdit || busy || step.busy} />
-      {canEdit ? (
-        <button type="submit" className={buttonVariants.small} disabled={busy || step.busy}>
-          Save limits
-        </button>
-      ) : (
-        <p className="text-xs text-muted-foreground">Only a developer can change provider limits.</p>
-      )}
-      <p role="status" className="text-xs text-muted-foreground">
-        {notice}
-      </p>
-      {step.notice ? (
-        <p role="alert" className="text-sm text-destructive">
-          {step.notice}
+    <>
+      <form
+        id={`${idPrefix}-form`}
+        className="space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <LimitFields idPrefix={idPrefix} draft={draft} onChange={setDraft} used={used} costAvailable={costAvailable} disabled={!canEdit || busy || step.busy} />
+        {canEdit ? (
+          <button type="submit" className={buttonVariants.small} disabled={busy || step.busy}>
+            Save limits
+          </button>
+        ) : (
+          <p className="text-xs text-muted-foreground">Only a developer can change provider limits.</p>
+        )}
+        <p role="status" className="text-xs text-muted-foreground">
+          {notice}
         </p>
-      ) : null}
+        {step.notice ? (
+          <p role="alert" className="text-sm text-destructive">
+            {step.notice}
+          </p>
+        ) : null}
+      </form>
+      {/* Outside the form: the dialog holds a form of its own. */}
       {step.dialog}
-    </form>
+    </>
   );
 }
 
@@ -273,62 +276,68 @@ export function ModelLimits({ providerId, rows, version, canEdit }: { providerId
 
   return (
     <div className="space-y-4">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[32rem] text-left text-sm">
+      <div className="relative -mx-3 overflow-x-auto">
+        <table className="w-full text-left text-sm">
           <caption className="sr-only">Usage limits of each model of this provider</caption>
           <thead>
-            <tr className="border-b border-border text-muted-foreground">
-              <th scope="col" className="py-2 pr-4 font-semibold">Model</th>
-              <th scope="col" className="py-2 pr-4 font-semibold">Limits</th>
-              {canEdit ? <th scope="col" className="py-2 font-semibold"><span className="sr-only">Actions</span></th> : null}
+            <tr className="border-b border-border">
+              <th scope="col" className={thClass}>Model</th>
+              <th scope="col" className={thClass}>Limits</th>
+              {canEdit ? <th scope="col" className={thClass}><span className="sr-only">Actions</span></th> : null}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-border">
             {rows.map((row) => (
-              <tr key={row.id} className="border-b border-border align-top">
-                <td className="py-3 pr-4">
-                  <div className="font-medium">{row.label}</div>
-                  <div className="font-mono text-xs text-muted-foreground">{row.id}</div>
-                </td>
-                <td className="py-3 pr-4">{limitSummary(row.limits)}</td>
-                {canEdit ? (
-                  <td className="py-3">
-                    {editing === row.id ? null : (
-                      <button
-                        type="button"
-                        className={buttonVariants.small}
-                        onClick={() => {
-                          setEditing(row.id);
-                          setDraft(draftOf(row.limits));
-                          setNotice(null);
-                        }}
-                        disabled={busy}
-                      >
-                        Edit limits for {row.label}
-                      </button>
-                    )}
-                    {editing === row.id && draft ? (
-                      <form
-                        id={`${idPrefix}-${row.id}`}
-                        className="space-y-4"
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          void save(row);
-                        }}
-                      >
-                        <LimitFields idPrefix={`${idPrefix}-${row.id}`} draft={draft} onChange={setDraft} used={row.used} costAvailable={row.costAvailable} cap={row.cap} disabled={busy} />
-                        <div className="flex flex-wrap gap-2">
-                          <button type="submit" className={buttonVariants.small} disabled={busy}>
-                            Save limits
-                          </button>
-                          <button type="button" className={buttonVariants.small} onClick={() => setEditing(null)} disabled={busy}>
-                            Cancel
-                          </button>
-                        </div>
-                      </form>
-                    ) : null}
+              <tr key={row.id}>
+                {editing === row.id && draft ? (
+                  // One cell across the row, so the fields have room on a phone too.
+                  <td colSpan={3} className={`${tdClass} space-y-4`}>
+                    <div className="font-semibold">{row.label}</div>
+                    {row.id === row.label ? null : <div className="break-all font-mono text-xs text-muted-foreground">{row.id}</div>}
+                    <form
+                      id={`${idPrefix}-${row.id}`}
+                      className="space-y-4"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void save(row);
+                      }}
+                    >
+                      <LimitFields idPrefix={`${idPrefix}-${row.id}`} draft={draft} onChange={setDraft} used={row.used} costAvailable={row.costAvailable} cap={row.cap} disabled={busy} />
+                      <div className="flex flex-wrap gap-2">
+                        <button type="submit" className={buttonVariants.small} disabled={busy}>
+                          Save limits
+                        </button>
+                        <button type="button" className={buttonVariants.small} onClick={() => setEditing(null)} disabled={busy}>
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
                   </td>
-                ) : null}
+                ) : (
+                  <>
+                    <td className={tdClass}>
+                      <div className="font-semibold">{row.label}</div>
+                      {row.id === row.label ? null : <div className="break-all font-mono text-xs text-muted-foreground">{row.id}</div>}
+                    </td>
+                    <td className={tdClass}>{limitSummary(row.limits)}</td>
+                    {canEdit ? (
+                      <td className={`${tdClass} text-right`}>
+                        <button
+                          type="button"
+                          className={buttonVariants.small}
+                          onClick={() => {
+                            setEditing(row.id);
+                            setDraft(draftOf(row.limits));
+                            setNotice(null);
+                          }}
+                          disabled={busy}
+                        >
+                          Edit<span className="sr-only"> limits for {row.label}</span>
+                        </button>
+                      </td>
+                    ) : null}
+                  </>
+                )}
               </tr>
             ))}
           </tbody>
