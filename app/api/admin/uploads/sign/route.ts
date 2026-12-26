@@ -19,7 +19,7 @@ import { candidatesFor, isBucket, mediaStorage } from "@/lib/media/storage";
 //   is signed, so Cloudinary itself refuses other types.
 // - S3 / R2: a presigned PUT for a key the server chose, with the type and
 //   exact size signed in, so the bucket refuses any other file.
-// The first account in priority order that is not read-only, not marked
+// The first account that takes new files (lib/media/registry.ts), in order, that is not read-only, not marked
 // full, under its soft cap and not in `skip` wins; the browser passes `skip`
 // when an account it was sent to failed. registerUpload re-checks folder,
 // type and size on the account itself before the asset is recorded.
@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
   const limited = await limit("upload:sign:user", user.id);
   if (!limited.ok) return new NextResponse(null, { status: 429, headers: NO_STORE });
 
-  if (mediaStorage().accounts.length === 0) return refuse(503, "Media uploads are not configured on this server.");
+  if ((await mediaStorage()).uploads.length === 0) return refuse(503, "Media uploads are not configured on this server.");
 
   const search = request.nextUrl.searchParams;
   const name = search.get("name") ?? "";

@@ -17,6 +17,8 @@ export default defineConfig({
     "src/storage.ts",
     "src/bucket.ts",
     "src/sigv4.ts",
+    "src/seal.ts",
+    "src/build-account.ts",
   ],
   format: ["esm"],
   dts: { resolve: false },

@@ -32,7 +32,7 @@ export function trashedFile(entityType: string, data: unknown): TrashedFile | nu
  * snapshot stays and the purge is retried instead of orphaning the file.
  */
 export async function deleteTrashedFile(file: TrashedFile): Promise<void> {
-  const account = findAccount(file.accountId);
+  const account = await findAccount(file.accountId);
   if (!account) throw new Error(`Storage account ${file.accountId} is not configured`);
   if (!(await fileStore(account).remove(file.publicId))) throw new Error(`Storage account ${file.accountId} refused the delete`);
 }
