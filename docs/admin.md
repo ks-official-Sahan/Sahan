@@ -287,7 +287,8 @@ this release.
 
 The media account permissions (seed version 8) are `manageMediaAccounts`
 (developers and super admins) and `revealMediaCredentials` (developers only).
-Neither can be granted to a role.
+Neither can be granted to a role. Run `pnpm db:seed` after deploying this
+release. What each may do is in "Media accounts".
 
 ## Vulnerability reports (security.txt)
 
@@ -1322,46 +1323,341 @@ line on what to do for the common ones:
 - `resend_domain_not_verified`, `resend_validation_error`: the sender in
   `RESEND_SENDER_EMAIL` is on a domain that is not verified in Resend.
 
-## Media storage accounts
+## Media accounts
 
-Uploads can go to several accounts: up to 10 each of Cloudinary, AWS S3 and
-Cloudflare R2. Set them up as numbered `MEDIA_ACCOUNT_<n>_*` slots
-(`.env.example` lists every variable). The single `CLOUDINARY_*` account
-stays first, with the id `cloudinary`.
+A Media account is one place that stores uploads: a Cloudinary cloud, a
+Cloudflare R2 bucket, an AWS S3 bucket, or a bucket on another service that
+speaks S3. You add them on **Media > Accounts** (`/admin/media/accounts`), as
+many as you need, without a deploy.
 
-- **Order.** A new upload goes to the first account, in slot order, that is
-  not read-only, not marked full, and under its soft cap
-  (`MEDIA_ACCOUNT_<n>_CAP_GB`). To change the order, renumber the slots.
-  Never change an `_ID` that already holds files.
-- **Upload chains** (`/admin/media/chain`, developers and super admins) order the
-  accounts added in the panel. Images, documents, videos, AI images and
-  feedback avatars follow the Main upload chain until they get their own list.
-  Once an order is saved, an account in no chain takes no files by itself.
-  When no account in a type's own list can take a file, the upload is refused:
-  the Main upload chain is not used instead. The slot order above applies while
-  no account in the panel can take files.
-- **Choosing an account.** With more than one account, the upload dialog offers
-  "Automatic" and each account by name. A file sent to a chosen account goes
-  there or stops with the reason.
-- **Failover.** When an account is full, rate-limited, down or refusing its
-  keys, the upload moves to the next one. Only a real "full" answer keeps an
-  account out of uploads, for `MEDIA_FULL_TTL_S` (6 hours by default). A file
-  the account itself refuses (wrong type, too big) is not retried elsewhere.
-- **Where each file lives.** Every asset records its account. Serving,
-  deleting and the trash purge go to that account only. Nothing searches
-  other accounts for a file.
-- **Retire an account** with `MEDIA_ACCOUNT_<n>_READ_ONLY=true`. Its files
-  keep working and can still be deleted, and nothing new goes there. Do not
-  remove an account that still holds files: their deletes would fail and stay
-  in the trash for a retry.
-- **Buckets** need a public read URL (`_PUBLIC_URL`, an r2.dev URL or a
-  custom domain) and a CORS rule that allows `PUT` from the site's origin
-  with the `content-type` header. Without that rule, browser uploads fail
-  and move on to the next account.
-- **Checking.** `/admin/settings` lists each account, its order, its cap and
-  whether it answers, and names any slot with a missing or invalid variable.
+The accounts in Vercel's environment variables (`CLOUDINARY_*` and
+`MEDIA_ACCOUNT_<n>_*`) are the **Environment accounts**. They are the fallback:
 
-Design and the reasons behind it: `docs/plan/media-multi-provider.md`.
+- They take new files only while no panel account can: none has passed its
+  connection test, all that did are read-only, or their saved credentials cannot
+  be opened.
+- A panel account that is only full does not bring them back.
+- They always keep serving and deleting the files they hold.
+- They keep their old limits: up to 10 for each service, tried in slot order.
+  `MEDIA_ACCOUNT_<n>_CAP_GB` and `MEDIA_ACCOUNT_<n>_READ_ONLY` still apply.
+
+### Before the first account
+
+1. Set `MEDIA_CREDENTIALS_KEY` in Vercel: 32 or more random characters, and not
+   the same value as `AI_CREDENTIALS_KEY`. Keep a copy in a password manager.
+   Use the same value in every environment that uses the production database.
+   `.env.example` shows how to make one.
+2. Redeploy. A running deployment does not read a changed variable.
+3. Run `pnpm db:seed` once after the release, for the new permissions.
+
+Without the key, panel accounts cannot be saved, tested or revealed. The
+Environment accounts still work.
+
+### Who may do what
+
+| Who | Can |
+| --- | --- |
+| Super admin | See the accounts and their figures. Add, import, test, limit and remove accounts, order the upload chains, sync site files. Replace the full set of credentials. Never sees a saved credential, not even its last characters. |
+| Developer | All of that. Also sees the last 4 characters of each credential, changes one credential at a time, and can reveal one. |
+| Others | The Accounts and Upload chain pages answer 404. The library follows their media permissions. |
+
+Every save, test, limit, import, removal and reveal also needs the 30-minute
+unlock (see "AI setup > Unlock"). Each one is written to the audit log with the
+names of the changed fields, never their values. Neither permission can be
+granted to another role.
+
+### Add an account
+
+1. Prepare the bucket or cloud. The steps for each service are below.
+2. Open Media > Accounts and choose to add an account.
+3. Choose the service. Give the account a name and an id. The id is 1 to 32
+   lowercase letters, digits or dashes, and it is fixed once saved, because
+   every file stores the id of its account.
+4. Fill in the fields of the service and save. The connection test runs by
+   itself.
+
+A new account that passes its first test goes to the end of the Main upload
+chain.
+
+An id is refused when another account has it, or when files still name it.
+
+### Test an account
+
+The test uploads one very small image, reads it from its public address, checks
+that a browser may upload from this site (buckets only) and deletes it. The page
+names the first step that failed:
+
+- **write**: a key, the bucket name, the region or the endpoint is wrong, or the
+  key may not write.
+- **read**: the public address is wrong, or the bucket is not public.
+- **browser**: the CORS rule is missing or names another origin.
+- **delete**: the key may not delete.
+
+An account that fails is still saved, but it takes no files until it passes.
+Changing its settings or credentials runs the test again. Changing only the name
+does not. Changing an address asks for every credential again, so a saved
+credential is never sent to a new address by itself.
+
+After you add an account, a page that is already open may need a full reload
+before it shows files from the new address. If previews from a panel account
+stay blocked, press **Clear cache** once.
+
+### Import an Environment account
+
+Import copies an account from the environment into the panel. The copy has the
+same id, so its files belong to it at once. Its read-only setting and its cap
+are copied too. It is tested like a new account.
+
+Keep the variables in Vercel until you are sure that you will not roll the
+release back (`docs/ai/ROLLBACK.md`, section 9). `pnpm assets:upload` also reads
+`CLOUDINARY_*` from `.env.local`.
+
+### Limit an account
+
+- **Storage cap.** R2 starts at 10 GB, the free storage of the plan. Other
+  services start without one. You can change or clear it. A cleared cap stays
+  cleared.
+- **Credit cap.** Cloudinary only. The first measurement sets it to the credits
+  of the plan, when Cloudinary reports them.
+
+The panel warns from 80% of a cap. From 95% the account counts as full and takes
+no new files. Files that are there keep working.
+
+### Read-only
+
+A read-only account serves and deletes its files and takes no new ones. Use it
+to retire an account.
+
+### Remove an account
+
+Type the name of the account to confirm. The panel refuses while a file, a file
+in the trash or a feedback avatar uses the account, and shows how many. Delete
+those first, and empty them from the trash. A removed account also leaves every
+upload chain. Removing it does not delete anything at the service. If an
+Environment account has the same id, that one takes over.
+
+### Upload chains
+
+**Media > Upload chain** (`/admin/media/chain`) sets the order in which panel
+accounts are tried.
+
+- The **Main upload chain** is for all files. Images, documents, videos, AI
+  images and feedback avatars follow it until they get their own list.
+- Until an order is saved, every usable account takes files, oldest first.
+- Once an order is saved, an account in no chain takes no files by itself.
+- When no account in a type's own list can take a file, the upload is refused.
+  The Main upload chain is not used instead.
+- The page names the account that takes the next file, and says why the others
+  are skipped: read-only, not tested, full, over its cap, or credentials that
+  cannot be opened.
+
+When an account is full, too busy, down or refuses its keys, the upload moves to
+the next one. An account that answered "full" is skipped for `MEDIA_FULL_TTL_S`
+(6 hours by default). A file that the account itself refuses (wrong type, too
+big) is not tried elsewhere.
+
+### Upload files
+
+With more than one account, the upload dialog offers **Automatic** and each
+account by name. Automatic follows the chain. A file sent to a chosen account
+goes there or stops with the reason. It never goes to another account.
+
+| Kind | Types | Largest file |
+| --- | --- | --- |
+| Images | JPG, PNG, WebP, AVIF, GIF | 8 MB |
+| Documents | PDF | 10 MB |
+| Videos | MP4, WebM | 100 MB |
+
+SVG is refused. Audio cannot be uploaded in the panel: the library shows only the
+site's own tracks. The plan of the service may set a lower limit. For a bigger
+video, compress it first or use a video service.
+
+### The library
+
+**Media > Library** (`/admin/media/library`) shows every file and its account.
+Search by text, and filter by account, by kind (images, videos, audio,
+documents) and by origin (uploads or site files). The address keeps the filters,
+so a filtered list can be shared or reloaded.
+
+**Sync site files** (super admins and developers) adds the site's own photos and
+music to the library. See "Site photos on Cloudinary".
+
+Serving, deleting and emptying the trash use the account of the file only.
+Nothing searches other accounts for it.
+
+### Figures
+
+**Media** (`/admin/media`) is the overview: files, storage, recent uploads, the
+health of each account, unused files and images without alt text.
+
+- **Reported by provider** ("Reported by the service" on the overview): what the
+  service itself answered, with the time it was asked. It counts everything in
+  that account, also files that did not come from this site.
+- **Recorded here**: the sizes of the files this panel knows, added up.
+
+The two can differ. The cap uses the larger one. A figure that a service does
+not give shows as not available, never as 0.
+
+| Service | Figures |
+| --- | --- |
+| Cloudinary | Storage, bandwidth, transformations, files and credits, as far as the plan reports them. Without credits, a credit cap cannot work. |
+| R2 | Storage and number of files, by listing the bucket. With an analytics token also storage and operations of the whole Cloudflare account this month. These are not billing figures. Operations near the free limit show a warning only. They do not stop uploads. |
+| S3 and others | Storage and number of files, by listing the bucket. |
+
+The figures are measured once a day and with **Measure now**. A long bucket
+listing goes on in the next run. When a service does not answer, the last
+figures and their time stay. Environment accounts are not measured until you
+import them.
+
+## Set up a storage service
+
+These steps follow each service's own documentation, read on 2026-12-26. Names
+in their dashboards change.
+
+### The CORS rule for buckets
+
+Browsers upload straight to the bucket, so the bucket must allow `PUT` from the
+site. Cloudinary needs no rule. Use the exact origin of the site: `https://`, no
+path and no slash at the end. Add one line for each other address you use the
+admin from.
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://your-site.example"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["content-type"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+### Cloudinary
+
+1. The cloud name is on the Dashboard, under **Product Environment**.
+2. The API key and API secret are in **Settings > API Keys**. Cloudinary may
+   email a code before it shows the secret.
+3. In the form, enter the three values, or one address in the form
+   `cloudinary://key:secret@cloud`.
+
+### Cloudflare R2
+
+1. Create a bucket.
+2. **Access key.** R2 object storage > Overview > Account Details > **Manage**
+   next to API Tokens > **Create Account API token**. Choose **Object Read &
+   Write** and only this bucket. Copy the Access Key ID and the Secret Access
+   Key. The secret is shown once.
+3. **Account ID.** Workers & Pages > Account Details.
+4. **Public address.** Open the bucket > Settings > Custom Domains > **Add**, and
+   connect a domain that is in the same Cloudflare account. For tests only, you
+   can enable the Public Development URL there instead: Cloudflare limits how
+   fast it answers.
+5. **CORS.** Open the bucket > Settings > CORS Policy > **Add CORS policy** >
+   JSON, paste the rule above and save.
+6. **Analytics token (optional).** It adds the storage and operations of the
+   whole Cloudflare account. Account API tokens > **Create Token** > Custom token
+   > **Get started**. Permission: **Account > Account Analytics > Read**, and
+   nothing else. It is shown once.
+
+A bucket with a jurisdiction (such as EU) uses another endpoint. The R2 form does
+not support it.
+
+### AWS S3
+
+1. Create a bucket. Leave dots out of its name: the certificate of the bucket's
+   address does not cover them.
+2. **Public reading.** Everybody on the internet can then read every file, so use
+   a bucket for media only. Bucket > Permissions > **Block public access (bucket
+   settings)** > Edit, and clear "Block all public access". A setting for the
+   whole AWS account can still block it. Then set the bucket policy:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Principal": "*",
+         "Action": "s3:GetObject",
+         "Resource": "arn:aws:s3:::your-bucket/*"
+       }
+     ]
+   }
+   ```
+
+3. **CORS.** Bucket > Permissions > **Cross-origin resource sharing (CORS)** >
+   Edit, paste the rule above and save.
+4. **Access key.** Use an IAM user, never the root user. Give it this policy:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       { "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::your-bucket" },
+       {
+         "Effect": "Allow",
+         "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
+         "Resource": "arn:aws:s3:::your-bucket/*"
+       }
+     ]
+   }
+   ```
+
+   Then IAM > Users > the user > Security credentials > **Create access key** >
+   Other. The secret is shown once.
+5. In the form, leave the endpoint empty. The public address is
+   `https://your-bucket.s3.<region>.amazonaws.com`, or your own domain in front
+   of the bucket.
+
+### Other S3 services
+
+Choose S3 and fill in the **Endpoint**.
+
+**Neon Object Storage**
+
+1. Console > project > branch > Object storage > **Create bucket**. Choose
+   **Public**. It cannot be changed later.
+2. Project settings > Credentials > **Create credential**, with the scopes
+   `storage:read` and `storage:write`. The secret is shown once.
+3. **Connect > Storage** shows the endpoint, the region and the key ID.
+4. The public address is `<endpoint>/<bucket>`.
+5. **CORS.** Buckets made with Neon's own tools start with a rule that allows all
+   origins. A bucket made through the S3 API has none: add one with
+   `PutBucketCors`.
+
+**Supabase Storage**
+
+1. Storage > **New bucket**. The bucket must be public.
+2. Enable the S3 connection in the Storage settings, copy the endpoint and the
+   region from there, and create an access key. Such a key opens every bucket of
+   the project and ignores its row-level security rules.
+3. The public address is
+   `https://<project>.supabase.co/storage/v1/object/public/<bucket>`.
+4. Supabase does not support CORS rules through its S3 API. The browser step of
+   the connection test shows whether uploads work.
+
+## Rotate the media credentials key
+
+`MEDIA_CREDENTIALS_KEY` seals the credentials of panel accounts. The Environment
+accounts do not use it.
+
+1. Keep a copy of the current value in a password manager.
+2. In Vercel, set `MEDIA_CREDENTIALS_KEY_PREVIOUS` to the current value and
+   `MEDIA_CREDENTIALS_KEY` to a new one (32 or more random characters). Do this
+   in **every environment that uses the production database**.
+3. Redeploy every one of them.
+4. A developer unlocks and presses **Re-encrypt** on Media > Accounts.
+5. Check that no account shows credentials that cannot be opened. Then remove
+   `MEDIA_CREDENTIALS_KEY_PREVIOUS` and redeploy.
+
+**When the key is lost,** the saved credentials cannot be opened again. Files keep
+showing, because their public addresses need no key. The accounts take no new
+files, and deleting, testing and measuring fail. While no panel account can be
+opened, the Environment accounts take new files. Set a new key, redeploy, and
+enter the credentials of each account again.
+
+The reasons behind the design: `docs/ai/DECISIONS.md`, "Media accounts", and
+`docs/plan/media-multi-provider.md` for the Environment accounts.
 
 ## Site photos on Cloudinary
 

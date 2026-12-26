@@ -13,7 +13,9 @@ Summary = PR branch name (text after the last `/`), not a reviewed description. 
 
 Not on master yet: group 3 of the resource audit (portfolio 2.3.3) on `fix/audit-group-3`, and portfolio 2.4.0 (scheduler and Neon fallbacks, photos on Cloudinary, npm 1.0.0) on `feat/resilience-and-images`, which contains it.
 
-Also not on master: portfolio 4.0.0 on `feat/settings-and-emails`. Settings redesign, new email layout, sign-in link in the new-device alert, in-app confirm dialogs, Mistral as a paid provider, default limits under each provider's free allowance, paid use and prompt training set from Providers and Chains.
+Portfolio 4.0.0 is on master (PR 196): Settings redesign, new email layout, sign-in link in the new-device alert, in-app confirm dialogs, Mistral as a paid provider, default limits under each provider's free allowance, paid use and prompt training set from Providers and Chains.
+
+Not on master: portfolio 4.1.0 on `feat/media-accounts` (spec #198). Media accounts saved in the panel with sealed credentials and a connection test, Environment accounts as the fallback, upload chains, caps and measured figures, a Media overview, library filters, "Sync site files" and video. One migration that only adds things, `20261226120000_media_accounts`. Commits so far: 2411afe (accounts and registry), 7902f8e (library), 16ddb7f (chains), 5463e22 (account actions and test), 9a03487 (figures and caps), 9985610 (overview).
 
 ## Merged PRs (first-parent master, last 40 merges)
 

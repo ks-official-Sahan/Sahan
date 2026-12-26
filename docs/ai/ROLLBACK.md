@@ -1,6 +1,6 @@
 # Rollback recipes: git, Vercel, database. Read before any revert.
 
-Last updated: 2026-12-22
+Last updated: 2026-12-26
 
 Facts: repo merges PRs with merge commits into `master` (`git log --merges --first-parent master` shows `Merge pull request #NNN`). Production deploys from `master` on Vercel (per project notes). Database restores: `docs/backups.md`.
 
@@ -110,3 +110,25 @@ What changes for the site after a code rollback:
 - Portfolio 4.0.0 adds `dailyNeurons` to Cloudflare's strict limits. An older build refuses a saved AI configuration that has it, because its schema is strict. It is there only after a developer saves Cloudflare's neurons by hand. Before rolling back below 4.0.0, restore a version from before that save (AI, History).
 
 If a rollback is needed on a database that has already been used by the new code, write a new forward migration for any schema change. Do not edit `20261222130000_ai_strict_limits` or `20261222140000_health_state`.
+
+## 9. Media accounts (portfolio 4.1.0): what a rollback does
+
+**Merging to `master` applies the migration to production.** The production build runs `prisma migrate deploy` (`scripts/migrate-on-build.mjs`). Get the owner's approval before the merge, not after.
+
+`20261226120000_media_accounts` only adds things: the tables `media_accounts` and `media_upload_chains`, the enum `MediaOrigin`, the value `AUDIO` on `MediaKind`, and the column `media_assets.origin` with the default `UPLOAD`. It changes and removes nothing. Do not drop any of it on a rollback.
+
+What changes for the site after a code rollback to 4.0.0:
+
+- The old code knows the Environment accounts only. Panel accounts, upload chains and caps stay in the database and are ignored. Rolling forward resumes them.
+- New files go to the Environment accounts again, in slot order. With no `CLOUDINARY_*` and no `MEDIA_ACCOUNT_<n>_*`, uploads are off. **Keep those variables in Vercel until the owner is satisfied.**
+- Files on a panel account keep working for visitors: each file stores its full public address.
+- An imported account keeps its id, so its files can still be deleted while its variables are there. A file on an account that exists only in the panel cannot be deleted: the delete fails and the file stays in the trash for a later try.
+- Previews from panel accounts may be blocked in the admin, because the old content policy does not allow their hosts.
+- Keep `MEDIA_CREDENTIALS_KEY` set. The old code ignores it, and a roll forward needs it.
+
+Two risks when **Sync site files** was used before the rollback:
+
+- The old code does not know site files. It could delete one that nothing uses, and its original on Cloudinary with it. There is no second copy on the site. **Do not delete media in the admin while rolled back.**
+- The old code does not know the kind `AUDIO`, so a library page with a music track on it will probably fail. This follows from how Prisma reads enums and was not tried.
+
+If the data must change for the old code, write a new forward migration. Do not edit `20261226120000_media_accounts`.
