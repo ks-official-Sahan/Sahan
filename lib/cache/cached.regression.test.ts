@@ -51,3 +51,14 @@ test("cached() without DATABASE_URL runs the loader once, outside any cache scop
     assert.equal(calls, 1, "no retry loop without a database");
   });
 });
+
+// Regression: a stalled database connection held the fill until Next's own limit failed the render.
+test("retryUnavailable gives up on a load that never answers, and retries it", async () => {
+  let calls = 0;
+  const load = () => {
+    calls += 1;
+    return calls === 1 ? new Promise<string>(() => {}) : Promise.resolve("ok");
+  };
+  assert.equal(await retryUnavailable(load, 2, 0, 20), "ok");
+  await assert.rejects(retryUnavailable(() => new Promise(() => {}), 2, 0, 20), /cache fill timed out/);
+});

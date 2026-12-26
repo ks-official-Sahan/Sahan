@@ -221,6 +221,17 @@ html {
   scroll-padding-top: 6rem;
 }
 
+/* The open cookie banner lies over the page end: keep focused controls out from
+   under it, and below desktop width add the room the footer links need to scroll clear. */
+html:has(.consent-banner) {
+  scroll-padding-bottom: 21rem;
+}
+@media (max-width: 1023px) {
+  body:has(.consent-banner) {
+    padding-bottom: 7rem;
+  }
+}
+
 @keyframes home-rise {
   from {
     opacity: 0;
@@ -308,6 +319,64 @@ html {
       animation-range: entry 0% entry 25%;
     }
   }
+}
+
+/* Skill drum (components/about/SkillDrum.tsx). Each item turns with its place in the
+   scroller: 0% is the bottom edge, 50% the front, 100% the top. The offsets follow a
+   cylinder (y = R sin a, z = R cos a) so rows bunch up toward the edges, and --ox puts
+   every column's vanishing point on the drum's axis. */
+@keyframes drum-turn {
+  from {
+    opacity: 0.1;
+    transform: perspective(900px) translate3d(0, -56px, -130px) rotateX(-70deg);
+  }
+  12% {
+    opacity: 1;
+  }
+  25% {
+    transform: perspective(900px) translate3d(0, -8px, -36px) rotateX(-35deg);
+  }
+  50% {
+    transform: perspective(900px) translate3d(0, 0, 0) rotateX(0deg);
+  }
+  75% {
+    transform: perspective(900px) translate3d(0, 8px, -36px) rotateX(35deg);
+  }
+  88% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.1;
+    transform: perspective(900px) translate3d(0, 56px, -130px) rotateX(70deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .skill-drum-item {
+      transform-origin: var(--ox) 50%;
+      animation: drum-turn linear both;
+      animation-timeline: view();
+    }
+  }
+}
+@media (max-width: 767px) {
+  .skill-drum-item:nth-child(3n + 1) { --ox: 150%; }
+  .skill-drum-item:nth-child(3n + 2) { --ox: 50%; }
+  .skill-drum-item:nth-child(3n) { --ox: -50%; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .skill-drum-item:nth-child(4n + 1) { --ox: 200%; }
+  .skill-drum-item:nth-child(4n + 2) { --ox: 100%; }
+  .skill-drum-item:nth-child(4n + 3) { --ox: 0%; }
+  .skill-drum-item:nth-child(4n) { --ox: -100%; }
+}
+@media (min-width: 1024px) {
+  .skill-drum-item:nth-child(6n + 1) { --ox: 300%; }
+  .skill-drum-item:nth-child(6n + 2) { --ox: 200%; }
+  .skill-drum-item:nth-child(6n + 3) { --ox: 100%; }
+  .skill-drum-item:nth-child(6n + 4) { --ox: 0%; }
+  .skill-drum-item:nth-child(6n + 5) { --ox: -100%; }
+  .skill-drum-item:nth-child(6n) { --ox: -200%; }
 }
 
 /* About banner atmosphere: an accent glow and a masked grid. */
@@ -1574,6 +1643,12 @@ body {
   .assembly-labels a {
     font-size: 11px;
     line-height: 12px;
+  }
+}
+/* A short box (phones) stacks the labels 24px apart: their tap areas must not overlap. */
+@container (max-height: 300px) {
+  .assembly-labels a {
+    min-height: 24px;
   }
 }
 .assembly-labels a::before {

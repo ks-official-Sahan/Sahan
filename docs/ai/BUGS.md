@@ -6,7 +6,8 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 ## Known open issues
 
-- At width 640px and up, the open cookie banner covers the footer Legal links.
+- The skill cylinder on `/about` needs CSS scroll timelines. Browsers without them show the same grid flat, with the same height and buttons.
+- Portfolio 2.5.0 was checked in Chromium with touch emulation only, not in Safari and not on a real phone.
 - AI release 1 (`feat/ai-core-1`): a provider key added to the environment after the release looks like an existing provider to the prompt-training rule, so chat may use it. Overview warns about it; it is not blocked.
 - AI release 1: the Activity period and view links (`analyticsHref`, `app/admin/(panel)/ai/activity/analytics.tsx`) drop the log filters. The "Older attempts" link drops the period and view.
 - AI release 1: while a provider incident is open, requests still try that provider. This is by design: the incident is shown, and the next success closes it.
@@ -43,6 +44,19 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | uncommitted | nav | With the mobile menu open, the faded header still took taps: the theme buttons did nothing or opened the search palette | The header is `inert` while the menu is open | not checked |
+| 2026-12-25 | uncommitted | nav | The mobile menu stayed open after a link was followed, and after the window grew past 1023px, which left the page unusable | The menu belongs to the path it was opened on, and closes at the desktop width | not checked |
+| 2026-12-25 | uncommitted | home | Only some rows of "Tools I work with" moved, the others wrapped, and play did not restart a row while its button had focus | Every row is one marquee with drag, back, pause and forward (`components/ui/marquee.tsx`) | not checked |
+| 2026-12-25 | uncommitted | works | On the skill rows, a tap on a repeated chip did nothing, because the copies are inert | The marquee passes the tap to the first copy | not checked |
+| 2026-12-25 | uncommitted | about | The skill grid was one column of 200px cards on phones | `SkillDrum`: three to six columns in a fixed-height cylinder; flat with reduced motion | not checked |
+| 2026-12-26 | uncommitted | cache, db | `/about` failed with "`use cache` function took too long during prerendering": a database connection that never opened had no time limit, so the fill waited until Next stopped the render | One try of a database cache fill ends after 10 s and is retried (`retryUnavailable` in `lib/cache/cached.ts`); connecting ends after 10 s (`lib/db/prisma.ts`) | not checked |
+| 2026-12-26 | uncommitted | home | The tool rows stopped under the cursor and ignored a sideways trackpad swipe | Only a held row stops; a sideways wheel moves it (`components/ui/marquee.tsx`) | not checked |
+| 2026-12-26 | uncommitted | admin, sign-in, chat | A second focus ring around all six code cells and around the chat field: plain `outline-none` loses to the site-wide `:focus-visible` rule | `focus-visible:outline-none` on fields that show focus another way | not checked |
+| 2026-12-26 | uncommitted | admin | A sheet inside a `space-y-*` parent opened at the top on phones and 16 px low on desktop | Forced top margin in `components/admin/ui/Sheet.tsx` | not checked |
+| 2026-12-26 | uncommitted | about | With reduced motion, the lower icons of a long skill picker were cut off and could not be reached | The still column scrolls (`components/ui/marquee.tsx`) | not checked |
+| 2026-12-25 | uncommitted | theme | 23 brand colours of skill icons had a contrast under 2:1 in one theme | `lib/skills/brand-color.ts` mixes them to 3:1 | not checked |
+| 2026-12-25 | uncommitted | home | The hero callouts overlapped on narrow phones | Labels keep a distance of 24px | not checked |
+| 2026-12-25 | uncommitted | consent | The open cookie banner covered the footer Legal links | Focused controls scroll clear of the banner, and widths under 1024px get 7rem of room below the page while it is open | not checked |
 | 2026-12-25 | this commit | build | Vercel builds took 3 to 5 minutes: every photo was resized again (27 s) and the type check took 100 s on two cores | Photos are on Cloudinary, so the build makes none; preview builds leave the type check to CI; builds skip test files | no |
 | 2026-12-25 | this commit | build log | Preview builds logged about 200 errors, "DATABASE_URL is not set", although defaults were used on purpose. A Node warning came from the open range `>=24.0.0` | No error is logged when a build has no database; `engines.node` is `24.x` | no |
 | 2026-12-25 | this commit | works page | Structured data put the site address in front of a photo that already had a full address | The photo address is resolved against the site address | not checked |

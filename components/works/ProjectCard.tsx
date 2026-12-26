@@ -157,7 +157,7 @@ const ProjectCard = ({ project, variant = "default", priority = false }: Project
         }}
         className="project-dialog m-auto w-[min(92vw,640px)] rounded-[20px] border border-bBORDERFADE bg-bCARD p-0 text-foreground backdrop:bg-black/60 backdrop:backdrop-blur-sm"
       >
-        <div className="swap-in flex max-h-[85svh] flex-col gap-6 overflow-y-auto p-6 s640:p-8">
+        <div className="swap-in flex max-h-[85svh] flex-col gap-6 overflow-y-auto overscroll-contain p-6 s640:p-8">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2

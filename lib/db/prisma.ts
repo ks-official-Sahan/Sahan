@@ -32,7 +32,8 @@ function createClient(): PrismaClient {
 
   // The schema goes through the adapter option, not the URL (Prisma 7).
   const adapter = new PrismaNeon(
-    { connectionString },
+    // Without a limit a connection that never opens holds its caller forever.
+    { connectionString, connectionTimeoutMillis: 10_000 },
     { schema: runtimeSchema(process.env) }
   );
 

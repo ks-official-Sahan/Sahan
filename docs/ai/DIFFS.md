@@ -13,6 +13,8 @@ Summary = PR branch name (text after the last `/`), not a reviewed description. 
 
 Not on master yet: group 3 of the resource audit (portfolio 2.3.3) on `fix/audit-group-3`, and portfolio 2.4.0 (scheduler and Neon fallbacks, photos on Cloudinary, npm 1.0.0) on `feat/resilience-and-images`, which contains it.
 
+Not committed yet: portfolio 2.5.0 (mobile menu, skill cylinder, toolbox marquees, responsive e2e) on `fix/mobile-a11y-pass`.
+
 ## Merged PRs (first-parent master, last 40 merges)
 
 | Date | Merge hash | PR | Summary (branch) |

@@ -40,6 +40,8 @@ const FOOTPRINT_HALF_HEIGHT = 1.3;
 const VIEW_WIDTH = 8.6;
 const MIN_GAP_OPEN = 0.62;
 const FLOOR = 0.14;
+/** px between callout links, the smallest tap spacing WCAG 2.5.8 allows. */
+const LABEL_GAP = 24;
 // Shortest view that still holds the footprint, four open gaps and a margin.
 const MIN_VIEW_HEIGHT = 2 * FOOTPRINT_HALF_HEIGHT + 4 * MIN_GAP_OPEN * Y_ON_SCREEN + 0.9;
 // The stack sits left of centre, leaving the right third for the callouts.
@@ -205,13 +207,16 @@ export function mountAssembly(wrap: HTMLElement, canvas: HTMLCanvasElement, opti
 
   const point = new Vector3();
   const placeLabels = () => {
+    let above = -Infinity;
     labels.forEach((label, i) => {
       // Anchor on the plate's near-right corner area, so the leader touches the part.
       point.set(W * 0.3, T / 2, -D * 0.3).applyAxisAngle(stack.up, yaw);
       point.y += y[i];
       point.project(camera);
       const px = (point.x * 0.5 + 0.5) * width;
-      const py = (-point.y * 0.5 + 0.5) * height;
+      // On a small phone the parts sit closer than a fingertip: keep the links 24px apart.
+      const py = Math.max((-point.y * 0.5 + 0.5) * height, above + LABEL_GAP * (1 - progress));
+      above = py;
       label.style.transform = `translate3d(0, ${py.toFixed(1)}px, 0) translateY(-50%)`;
       label.style.setProperty("--lead", Math.max(0, labelLeft[i] - px).toFixed(1));
       label.style.opacity = String(clamp(1 - progress * 1.6, 0, 1));
