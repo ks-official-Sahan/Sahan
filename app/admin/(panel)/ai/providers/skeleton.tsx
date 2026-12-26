@@ -1,7 +1,7 @@
 // Mirrors ai/providers/page.tsx: header, the lock bar, the set-up providers, the closed "Not configured" group, then Search.
 import { bar, box, Header, SkeletonPage } from "@/components/admin/ui/Skeleton";
 
-function ProviderRowSkeleton({ facts }: { facts: number }) {
+function ProviderRowSkeleton({ facts, answers = 0 }: { facts: number; answers?: number }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-3 px-4 py-4 s640:px-6 lg:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto]">
       <div className="space-y-2">
@@ -13,6 +13,9 @@ function ProviderRowSkeleton({ facts }: { facts: number }) {
       <div className="col-span-2 space-y-2.5 lg:col-span-1 lg:col-start-2 lg:row-start-1">
         {Array.from({ length: facts }, (_, index) => (
           <div key={index} className={`${bar} h-3.5 w-64 max-w-full`} />
+        ))}
+        {Array.from({ length: answers }, (_, index) => (
+          <div key={index} className={`${bar} h-9 w-72 max-w-full [@media(pointer:coarse)]:h-11`} />
         ))}
         <div className={`${bar} h-4 w-24`} />
       </div>
@@ -29,7 +32,7 @@ export default function ProvidersSkeleton() {
         <div className={`${bar} h-5 w-20`} />
         <div className="divide-y divide-border rounded-2xl border border-border">
           {[0, 1].map((index) => (
-            <ProviderRowSkeleton key={index} facts={3} />
+            <ProviderRowSkeleton key={index} facts={2} answers={2} />
           ))}
         </div>
         <div className={`${box} h-12`} />

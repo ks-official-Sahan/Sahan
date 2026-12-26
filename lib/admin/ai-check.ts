@@ -16,11 +16,11 @@ const ANSWERED = new Set(["truncated", "empty_response", "refused"]);
 function reason(errorClass: string | undefined): string {
   if (!errorClass) return "it failed";
   if (errorClass === "not_configured") return "it is not configured";
-  if (errorClass === "no_provider") return "no provider is configured, or the configured ones are paid and AI_ALLOW_PAID is off";
+  if (errorClass === "no_provider") return "no provider is configured, or the configured ones are paid and paid use is not allowed on Providers";
   if (errorClass === "unknown_provider") return "the provider id is unknown";
   if (errorClass === "timeout" || errorClass === "aborted") return "it timed out";
   if (errorClass === "transport") return "the network request failed";
-  if (errorClass === "paid_model_blocked") return "the configured model is paid and OPENROUTER_ALLOW_PAID_MODELS is off";
+  if (errorClass === "paid_model_blocked") return "the configured model is paid and paid use is not allowed on Providers";
   if (errorClass === "http_401" || errorClass === "http_403") return `the key was refused (HTTP ${errorClass.slice(5)})`;
   if (errorClass === "http_402") return "the account is out of credit (HTTP 402)";
   if (errorClass === "http_429") return "it is rate limited or out of quota (HTTP 429)";

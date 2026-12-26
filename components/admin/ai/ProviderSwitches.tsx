@@ -5,14 +5,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { setProviderEnabledAction } from "@/lib/actions/ai-providers";
-import { linkClass } from "@/components/admin/ui/styles";
+import { fieldCompactClass, linkClass } from "@/components/admin/ui/styles";
 import { switchMessage } from "@/lib/ai/admin/providers-copy";
 import { toast } from "@/lib/admin/toast";
 import ProviderCredential, { type CredentialPanelProps } from "./ProviderCredential";
+import { POLICY_EMPTY, POLICY_LABEL, usePolicyChange, type PolicyAnswer, type PolicyField } from "./use-policy-change";
 import { useStepUp } from "./use-step-up";
 import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
 
-// One switch per provider. Turning one off or on asks first (window.confirm names
+// One switch per provider, and a developer's paid-use and prompt-training answers. A change asks first (the dialog names
 // the provider and what changes), then runs through the MFA window. The saved
 // version travels with each save; a stale one refreshes the page to the newer state.
 
@@ -28,6 +29,8 @@ export interface ProviderRow {
   /** Has its key. One without can still be switched off, so a key added later is not used at once. */
   configured: boolean;
   purposes: Array<{ label: string; text: string }>;
+  /** Paid use and prompt training, where they matter for this provider. `emptyNow`: what applies with no saved answer. */
+  policies: Array<{ field: PolicyField; answer: PolicyAnswer; emptyNow: string }>;
   /** Purposes that would have no provider left if this one were switched off. */
   lastFor: string[];
 }
@@ -45,6 +48,7 @@ export default function ProviderSwitches({
 }) {
   const router = useRouter();
   const step = useStepUp(stepUp);
+  const policy = usePolicyChange(step, version);
   const [busy, setBusy] = useState<string | null>(null);
   // The switch waits for the refreshed page, so it never shows the old state as if it were final.
   const [refreshing, startRefresh] = useTransition();
@@ -83,7 +87,7 @@ export default function ProviderSwitches({
         {rows.map((row) => {
           const id = `${listId}-${row.id}`;
           const blocked = row.developerOnly && !row.credential.canReveal;
-          const disabled = !canManage || busy !== null || refreshing || step.busy || blocked;
+          const disabled = !canManage || busy !== null || refreshing || policy.pending || blocked;
           return (
             <li key={row.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 px-4 py-4 s640:px-6 lg:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto]">
               <div className="min-w-0">
@@ -113,13 +117,42 @@ export default function ProviderSwitches({
                 ) : null}
               </label>
               <div className="col-span-2 min-w-0 space-y-2 lg:col-span-1 lg:col-start-2 lg:row-start-1">
-              <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+              <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
                 {row.purposes.map((purpose) => (
                   <div key={purpose.label} className="contents">
                     <dt className="text-muted-foreground">{purpose.label}</dt>
                     <dd>{purpose.text}</dd>
                   </div>
                 ))}
+                {row.policies.map(({ field, answer, emptyNow }) => {
+                  const empty = `${POLICY_EMPTY[field]} (${emptyNow})`;
+                  return (
+                    <div key={field} className="contents">
+                      <dt className="self-center text-muted-foreground">{POLICY_LABEL[field]}</dt>
+                      <dd>
+                        {row.credential.canReveal ? (
+                          <select
+                            value={answer}
+                            disabled={!canManage || busy !== null || refreshing || policy.pending}
+                            onChange={(event) => void policy.change(row, field, event.target.value as PolicyAnswer)}
+                            aria-label={`${POLICY_LABEL[field]} for ${row.label}`}
+                            className={`${fieldCompactClass} max-w-full [@media(pointer:coarse)]:h-11`}
+                          >
+                            <option value="environment">{empty}</option>
+                            <option value="allowed">Allowed</option>
+                            <option value="blocked">Not allowed</option>
+                          </select>
+                        ) : answer === "environment" ? (
+                          empty
+                        ) : answer === "allowed" ? (
+                          "Allowed"
+                        ) : (
+                          "Not allowed"
+                        )}
+                      </dd>
+                    </div>
+                  );
+                })}
               </dl>
               <details>
                 <summary className="admin-disclosure min-h-9 w-fit pr-2 text-sm [@media(pointer:coarse)]:min-h-11">Credential</summary>
@@ -135,6 +168,11 @@ export default function ProviderSwitches({
       {notice ? (
         <p role="alert" className="px-4 pb-4 text-sm text-destructive s640:px-6">
           {notice}
+        </p>
+      ) : null}
+      {policy.notice ? (
+        <p role="alert" className="px-4 pb-4 text-sm text-destructive s640:px-6">
+          {policy.notice}
         </p>
       ) : null}
       {step.notice ? (

@@ -76,7 +76,7 @@ test.describe("super admin and provider models", () => {
 
   test("reads the Anthropic models with efforts and prices, and cannot edit a price", async ({ page }) => {
     await page.goto("/admin/ai/providers/anthropic");
-    await expect(page.getByRole("heading", { name: "Anthropic (Claude) models", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Anthropic (Claude)", exact: true, level: 1 })).toBeVisible();
     await expect(page.getByRole("table", { name: "Models of this provider with their status, efforts and prices" }).getByRole("row", { name: /Claude Opus 5\.6/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Edit price" })).toHaveCount(0);
   });

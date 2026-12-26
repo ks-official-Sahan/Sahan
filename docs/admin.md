@@ -500,8 +500,17 @@ running, the confirmation names it.
 
 ### Paid use and prompt training
 
-A paid provider joins a chain only when a developer grants it paid use on its
-page. Until that provider has a saved setting, `AI_ALLOW_PAID` still applies.
+A developer sets both answers for each provider. They are on **AI → Providers**
+in the provider's row, and on the provider's own page. **AI → Chains** also
+shows an "Allow" button on a model that is skipped for one of these reasons.
+Each change asks first and needs the MFA window. Other roles see the answers
+but cannot change them.
+
+A saved answer always wins over the environment. `AI_ALLOW_PAID` and
+`OPENROUTER_ALLOW_PAID_MODELS` are only defaults: they apply while the answer is
+"Follow the environment". One exception: a paid OmniRoute route named in the
+environment also needs `OMNIROUTE_ALLOW_PAID` and `AI_ALLOW_PAID`. To use a paid
+route without them, add it to a saved chain.
 
 A provider whose terms may let it train on prompts is blocked for Chat until a
 developer allows it. Providers already answering chat keep doing so after this

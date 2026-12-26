@@ -92,6 +92,14 @@ function ChainCard({ chain }: { chain: OverviewChain }) {
               <li key={`${skip.provider}-${index}`}>
                 <span className="font-medium">{providerLabel(skip.provider) ?? skip.provider}</span>
                 <span className="text-muted-foreground"> · {SKIP_REASON_TEXT[skip.reason]}</span>
+                {skip.reason === "needs_paid_use" || skip.reason === "trains_on_prompts" ? (
+                  <>
+                    {" "}
+                    <Link href={`/admin/ai/providers/${skip.provider}#policy`} className={`${linkClass} inline-block min-h-6`}>
+                      Review<span className="sr-only"> {providerLabel(skip.provider) ?? skip.provider}</span>
+                    </Link>
+                  </>
+                ) : null}
                 {skip.model ? <code className="block break-all font-mono text-xs text-muted-foreground">{skip.model}</code> : null}
                 {skip.detail ? <span className="block text-xs text-muted-foreground">{skip.detail}</span> : null}
               </li>
@@ -259,7 +267,7 @@ async function AiOverviewContent() {
               <ul className="flex flex-wrap gap-x-4 gap-y-1">
                 {waiting.map((provider) => (
                   <li key={provider.id}>
-                    <Link href={`/admin/ai/providers/${provider.id}`} className={`${linkClass} inline-flex min-h-6 items-center`}>
+                    <Link href={`/admin/ai/providers/${provider.id}#policy`} className={`${linkClass} inline-flex min-h-6 items-center`}>
                       {provider.label}
                     </Link>
                   </li>

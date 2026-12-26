@@ -34,6 +34,8 @@ export async function setProviderPolicyAction(input: unknown): Promise<PolicySta
     if (result.ok && result.changed) {
       await invalidate(forAiAvailability());
       revalidatePath(`/admin/ai/providers/${parsed.data.providerId}`);
+      revalidatePath("/admin/ai/providers");
+      revalidatePath("/admin/ai/chains");
       revalidatePath("/admin/ai");
     }
     return result;

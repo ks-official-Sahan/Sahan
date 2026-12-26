@@ -58,6 +58,6 @@ export const SKIP_REASON_TEXT: Record<SkipReason, string> = {
   not_configured: "Not configured",
   unknown_model: "Model not offered now",
   needs_paid_use: "Paid use is not allowed",
-  trains_on_prompts: "Waiting for a developer to allow prompt training",
+  trains_on_prompts: "Prompt training is not allowed",
   limit_reached: "Usage limit reached",
 };

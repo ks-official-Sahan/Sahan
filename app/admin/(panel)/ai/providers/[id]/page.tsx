@@ -5,6 +5,7 @@ import { ModelLimits, ProviderLimits, type ModelLimitRow } from "@/components/ad
 import { StrictLimitsForm, type StrictUsed } from "@/components/admin/ai/StrictLimits";
 import ModelPrices from "@/components/admin/ai/ModelPrices";
 import ProviderPolicy from "@/components/admin/ai/ProviderPolicy";
+import { policyAnswer } from "@/lib/ai/admin/policy";
 import StepUpPanel from "@/components/admin/ai/StepUpPanel";
 import FreshState from "@/components/admin/ui/FreshState";
 import Notice from "@/components/admin/ui/Notice";
@@ -77,11 +78,10 @@ function DefaultLimitNote({ providerId, label }: { providerId: string; label: st
         Default: {found.per === "model" ? "each model stops" : "the free models together stop"} after {amounts} a day (UTC). A daily limit saved below, for {label} or for one model, replaces it for that measure.
       </p>
       <p className="mt-1">
-        {label} gives {found.official} (
-        <a href={found.url} className={`${linkClass} inline-block min-h-6`} rel="noreferrer">
-          its limits page
-        </a>
-        , read {found.checkedAt}).
+        {label} gives {found.official}. <a href={found.url} className={`${linkClass} inline-block min-h-6`} rel="noreferrer">
+          Limits page
+        </a>{" "}
+        (read {found.checkedAt}).
       </p>
     </div>
   );
@@ -103,7 +103,6 @@ async function ProviderModelsContent({ params }: PageProps) {
   const paidUse = paidFor(config, id, envPaid);
   const models = mergeModels({ builtIn: builtInModels(id), live: live.models, changed: changedPrices(config, id), paidUse });
   const saves = config.providers?.[id];
-  const answerOf = (value: boolean | undefined) => (value === undefined ? "environment" : value ? "allowed" : "blocked");
   const terms = trainingTerms(id);
   // What the training answer means now: the same rule chat uses (chatTrainingGate), read with saved decisions.
   const candidate = chainCandidates(credentialed.env, "chat", BUILTIN_ADAPTERS, credentialed.saved).find((each) => each.id === id);
@@ -129,7 +128,7 @@ async function ProviderModelsContent({ params }: PageProps) {
 
   return (
     <div className="space-y-8">
-      <PageHeader back={{ href: "/admin/ai/providers", label: "Providers" }} title={`${label} models`} description="The models this provider offers, their effort choices and prices. Prices are USD per million tokens." />
+      <PageHeader back={{ href: "/admin/ai/providers", label: "Providers" }} title={label} description="Paid use, prompt training, models, prices and limits of this provider." />
 
       {incident ? (
         <section aria-labelledby="provider-incident-title">
@@ -165,15 +164,8 @@ async function ProviderModelsContent({ params }: PageProps) {
           The saved configuration could not be read, so prices cannot be changed here.
         </Notice>
       ) : null}
-      <section aria-labelledby="models-list" className={`${cardClass} space-y-4`}>
-        <h2 id="models-list" className="text-base font-semibold">
-          Models
-        </h2>
-        <p className="text-sm text-muted-foreground">{liveNoteText(id, live)}</p>
-        <ModelPrices providerId={id} models={models} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
-      </section>
       <section aria-labelledby="policy" className={`${cardClass} space-y-4`}>
-        <h2 id="policy" className="text-base font-semibold">
+        <h2 id="policy" className="scroll-mt-24 text-base font-semibold">
           Paid use and prompt training
         </h2>
         <p className="max-w-[70ch] text-sm text-muted-foreground">
@@ -191,9 +183,16 @@ async function ProviderModelsContent({ params }: PageProps) {
         </p>
         {isClaudeKeyProvider(id) ? <p className="text-sm">Claude Opus 5.6 needs 30-day data retention at Anthropic. Check your organization&apos;s retention setting before you use it.</p> : null}
         <div className="grid grid-cols-1 gap-6 s768:grid-cols-2">
-          <ProviderPolicy providerId={id} label={label} field="paidUse" answer={answerOf(saves?.paidUse)} nowText={`paid use is ${paidNow}${saves?.paidUse === undefined ? " (from the environment)" : " (by a developer)"}.`} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
-          <ProviderPolicy providerId={id} label={label} field="promptTraining" answer={answerOf(saves?.promptTraining)} nowText={trainingNow} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
+          <ProviderPolicy providerId={id} label={label} field="paidUse" answer={policyAnswer(saves?.paidUse)} nowText={`paid use is ${paidNow}${saves?.paidUse === undefined ? " (from the environment)" : " (by a developer)"}.`} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
+          <ProviderPolicy providerId={id} label={label} field="promptTraining" answer={policyAnswer(saves?.promptTraining)} nowText={trainingNow} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
         </div>
+      </section>
+      <section aria-labelledby="models-list" className={`${cardClass} space-y-4`}>
+        <h2 id="models-list" className="text-base font-semibold">
+          Models
+        </h2>
+        <p className="text-sm text-muted-foreground">{liveNoteText(id, live)} Prices are USD per million tokens.</p>
+        <ModelPrices providerId={id} models={models} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
       </section>
       <section aria-labelledby="limits" className={`${cardClass} space-y-6`}>
         <div className="space-y-1">

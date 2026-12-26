@@ -108,6 +108,20 @@ export async function signIn(page: Page, email: string, totpSecret?: string): Pr
   await expect(page).toHaveURL(/\/admin\/?$/, { timeout: 30_000 });
 }
 
+/** Enters an authenticator code in the open unlock dialog and waits for the dialog to close. */
+export async function submitUnlockCode(page: Page, totpSecret: string): Promise<void> {
+  const code = page.getByRole("textbox", { name: "Authenticator code" });
+  const refused = page.getByRole("dialog").getByRole("alert").filter({ hasText: "That did not match." });
+  const closed = () => code.waitFor({ state: "hidden", timeout: 15_000 }).then(() => true);
+  // The next 30 s step: the sign-in at setup may already have used this one.
+  await code.fill(totpAt(totpSecret, Date.now() + 30_000));
+  if (await Promise.race([closed(), refused.waitFor({ timeout: 15_000 }).then(() => false)])) return;
+  // A code is single-use and an earlier test used this one: wait for a new step and try once more.
+  await page.waitForTimeout(30_000 - (Date.now() % 30_000) + 500);
+  await code.fill(totpAt(totpSecret, Date.now() + 30_000));
+  await closed();
+}
+
 /** Enters an authenticator code in the open unlock dialog and waits for the window's timer. */
 export async function enterUnlockCode(page: Page, totpSecret: string): Promise<void> {
   const code = page.getByRole("textbox", { name: "Authenticator code" });

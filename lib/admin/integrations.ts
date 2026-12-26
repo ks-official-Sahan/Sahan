@@ -220,7 +220,7 @@ export function checkAiChains(env: AiEnv = getEnv()): IntegrationStatus[] {
     const unknown = statuses.filter((status) => status.state === "unknown").map((status) => status.id);
     const parts = [
       active.length ? `Tries ${active.join(" → ")}, each failure falling through to the next.` : "No provider can answer.",
-      waiting.length ? `Configured but paid, off until AI_ALLOW_PAID=true: ${waiting.join(", ")}.` : "",
+      waiting.length ? `Configured but paid, off until a developer allows paid use on Providers (or AI_ALLOW_PAID=true): ${waiting.join(", ")}.` : "",
       unknown.length ? `Unknown ids in the order: ${unknown.join(", ")}.` : "",
       `Order: AI_PROVIDER_ORDER_${purpose.toUpperCase()} or AI_PROVIDER_ORDER.`,
     ];
