@@ -42,8 +42,8 @@ The registry (`@sahan-sac/ai-core/adapters`) decides which adapters form a chain
 | `@sahan-sac/ai-core/policy` | Prompt-training rules: `TRAINING_TERMS`, `trainingTerms`, `trainingGate` (`ok`, `warning`, `blocked`), `paidFor` |
 | `@sahan-sac/ai-core/credentials` | Saved credential sets: `CREDENTIAL_SPECS`, `credentialFieldsOf`, `applySavedSet` (the set replaces the environment's, never mixed), `checkCredential` (free key check) |
 | `@sahan-sac/ai-core/seal` | Sealing of saved sets: `sealSecretSet`, `openSecretSetWithKeys`, `credentialKeys`, `credentialKeyProblem` (AES-256-GCM, key derived with HKDF, provider id as additional data) |
-| `@sahan-sac/ai-core/limits` | Usage limits: `limitsSchema`, `limitSetSchema`, `METRICS`, `PERIODS`, `LimitHit` |
-| `@sahan-sac/ai-core/strict-limits` | Strict limits: `strictLimitsSchema`, `effectiveStrict`, `strictWindows`, `checkStrictSave`, `VOYAGE_FREE_TOKENS`, `VOYAGE_DEFAULT_TOTAL_TOKENS` |
+| `@sahan-sac/ai-core/limits` | Usage limits: `limitsSchema`, `limitSetSchema`, `defaultLimit`, `METRICS`, `PERIODS`, `LimitHit` |
+| `@sahan-sac/ai-core/strict-limits` | Strict limits: `strictLimitsSchema`, `effectiveStrict`, `strictWindows`, `checkStrictSave`, `VOYAGE_FREE_TOKENS`, `VOYAGE_DEFAULT_TOTAL_TOKENS`, `CLOUDFLARE_FREE_NEURONS`, `CLOUDFLARE_DEFAULT_DAILY_NEURONS`, `neuronsFor` |
 | `@sahan-sac/ai-core/incidents` | Provider incident rules: `countsAsFailure`, `nextHealth`, `applyOutcome`, `purposeDown`, `INCIDENT_AFTER` (3) |
 
 `providers`, `adapters`, `image` and `vertex` reach `server-only` code: use them from server code only.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { checkLimits, describeLimit, formatMetric, hasLimits, limitsSchema, nearLimit, periodWindow, UNKNOWN_LIMIT_TEXT, usedSoFar, type UsageInput, type UsageRow } from "./limits";
+import { checkLimits, describeLimit, formatMetric, hasLimits, limitsSchema, nearLimit, periodWindow, UNKNOWN_LIMIT_TEXT, usedSoFar, type LimitsConfig, type UsageInput, type UsageRow } from "./limits";
 
 const NOW = new Date("2026-12-22T10:00:00Z");
 // costMicros and unpriced are what the recorder stored when each attempt ran (ticket #143).
@@ -155,4 +155,30 @@ test("formats each metric for people", () => {
   assert.equal(formatMetric("tokens", 1200), "1200 tokens");
   assert.equal(formatMetric("cost", 2_500_000), "$2.5000");
   assert.match(UNKNOWN_LIMIT_TEXT, /cannot be checked/);
+});
+
+const day = (providerId: string, model: string, requests: number, tokens = 0): UsageRow => ({ day: "2026-12-26", providerId, model, requests, inputTokens: tokens, outputTokens: 0, costMicros: 0, unpriced: 0 });
+const today = (...rows: UsageRow[]): UsageInput => ({ kind: "rows", now: new Date("2026-12-26T10:00:00Z"), rows });
+
+test("Groq's default: each model on its own, with nothing saved", () => {
+  const check = (usage: UsageInput, limits?: LimitsConfig) => checkLimits({ providerId: "groq", model: "openai/gpt-oss-20b", limits, usage });
+  assert.equal(check(today(day("groq", "openai/gpt-oss-20b", 94), day("groq", "openai/gpt-oss-120b", 500))).status, "ok");
+  const hit = check(today(day("groq", "openai/gpt-oss-20b", 95)));
+  assert.equal(hit.status === "reached" && describeLimit(hit.hit), "Daily requests limit for openai/gpt-oss-20b reached (95 requests used of 95 requests). Resets 2026-12-27 00:00 UTC.");
+  assert.equal(check(today(day("groq", "openai/gpt-oss-20b", 1, 190_000))).status, "reached");
+  // A saved daily limit replaces the default of that measure only, on the provider or on the model.
+  const saved: LimitsConfig[] = [{ providers: { groq: { daily: { requests: 5000 } } } }, { models: { groq: { "openai/gpt-oss-20b": { daily: { requests: 5000 } } } } }];
+  for (const limits of saved) {
+    assert.equal(check(today(day("groq", "openai/gpt-oss-20b", 95)), limits).status, "ok");
+    assert.equal(check(today(day("groq", "openai/gpt-oss-20b", 95, 190_000)), limits).status, "reached");
+  }
+  assert.equal(check(today(day("groq", "openai/gpt-oss-20b", 95)), { providers: { groq: { monthly: { requests: 5000 } } } }).status, "reached");
+});
+
+test("OpenRouter's default: its free models together, and never a paid one", () => {
+  const usage = today(day("openrouter", "a:free", 40), day("openrouter", "b:free", 7), day("openrouter", "paid/model", 900));
+  assert.equal(checkLimits({ providerId: "openrouter", model: "a:free", limits: undefined, usage }).status, "reached");
+  assert.equal(checkLimits({ providerId: "openrouter", model: "paid/model", limits: undefined, usage }).status, "ok");
+  assert.equal(checkLimits({ providerId: "openrouter-2", model: "a:free", limits: undefined, usage }).status, "ok");
+  assert.equal(checkLimits({ providerId: "gemini", model: "g", limits: undefined, usage }).status, "ok");
 });

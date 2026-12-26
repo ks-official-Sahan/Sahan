@@ -1,10 +1,11 @@
-import { hasLimits, periodWindow, usedSoFar, type Metric, type Period, type UsageInput, type UsageRow } from "@sahan-sac/ai-core/limits";
+import { periodWindow, usedSoFar, type Metric, type Period, type UsageInput, type UsageRow } from "@sahan-sac/ai-core/limits";
 import type { AiConfig } from "@sahan-sac/ai-core/config";
 
 import { log } from "@/lib/log";
 
-// The usage the limits are checked against (ticket #142, spec 9). Read only when
-// a limit is set, in one grouped query from the first of the month to today (UTC).
+// The usage the limits are checked against (ticket #142, spec 9), in one grouped query
+// from the first of the month to today (UTC). Read even when no limit is saved: Groq
+// and OpenRouter have a default one (ai-core limits.ts, ticket #194).
 // A failed read never throws: the resolver then skips paid providers that have a
 // limit and lets free ones continue. Only the error's name is logged.
 
@@ -15,7 +16,7 @@ export interface LimitUsageDeps {
 }
 
 export async function usageForLimits(config: AiConfig | null, deps: LimitUsageDeps): Promise<UsageInput | null> {
-  if (!config || !hasLimits(config.limits)) return null;
+  if (!config) return null;
   const { today, monthStart } = periodWindow(deps.now);
   try {
     return { kind: "rows", now: deps.now, rows: await deps.read(monthStart, today) };
@@ -33,7 +34,7 @@ const UNKNOWN_USED: UsedSoFar = {
   monthly: { requests: null, tokens: null, cost: null },
 };
 
-/** Use so far for the rows of one provider (`model` omitted) or one model. Null when no limit set, so nothing was read. */
+/** Use so far for the rows of one provider (`model` omitted) or one model. Null when nothing was read. */
 export function usedBy(usage: UsageInput | null, scope: { providerId: string; model?: string }): UsedSoFar | null {
   if (!usage) return null;
   if (usage.kind === "unreadable") return UNKNOWN_USED;

@@ -1,4 +1,4 @@
-import { aiConfigSchema, chatTrainingGate, type AiConfig, type ChainEntry, type ChainSkip, type SavedSwitches } from "@sahan-sac/ai-core/config";
+import { aiConfigSchema, chatTrainingGate, limitStop, type AiConfig, type ChainEntry, type ChainSkip, type SavedSwitches } from "@sahan-sac/ai-core/config";
 import { imageConfigFromEnv, type ImageConfig } from "@sahan-sac/ai-core/image";
 import { BUILTIN_ADAPTERS, chainCandidates, choosableModels, realProviders, resolvedProviders, withFirst, type ChoiceInput, type ChoiceResult, type ModelChoice } from "@sahan-sac/ai-core/adapters";
 import type { ChainItem } from "@sahan-sac/ai-core/chain";
@@ -85,9 +85,11 @@ export function chooseRuntime(input: RuntimeInput & { first?: ChainItem | null }
 
 function chainRuntime(input: RuntimeInput): AiRuntime {
   const { purpose, read, fetch, savedCredentialIds, usage, live } = input;
+  // Without a saved configuration the built-in rules still hold: prompt training, and the default daily limits.
+  const gate = (env: AiEnv) => gateLimits(gateChat(purpose, env, realProviders(env, purpose, fetch), savedCredentialIds), usage);
   const { saved, env } = basisFor(input);
   if (read.kind === "empty") {
-    const gated = gateChat(purpose, env, realProviders(env, purpose, fetch), input.savedCredentialIds);
+    const gated = gate(env);
     return { source: "environment", version: null, providers: gated.providers, entries: describe(gated.providers, gated.warned), skipped: gated.skipped, image: imageConfigFromEnv(env), switches: {} };
   }
   if (saved) {
@@ -102,7 +104,7 @@ function chainRuntime(input: RuntimeInput): AiRuntime {
       switches: saved.config.switches ?? {},
     };
   }
-  const gated = gateChat(purpose, env, realProviders(env, purpose, fetch), input.savedCredentialIds);
+  const gated = gate(env);
   return { source: "free_only", version: null, providers: gated.providers, entries: describe(gated.providers, gated.warned), skipped: gated.skipped, image: imageConfigFromEnv(env), switches: {} };
 }
 
@@ -132,6 +134,20 @@ function gateChat(
     kept.push(provider);
   }
   return { providers: kept, skipped, warned };
+}
+
+/** Drops each provider whose default daily limit is reached (resolveChain does this for a saved configuration). */
+function gateLimits<T extends { providers: AiProvider[]; skipped: ChainSkip[] }>(gated: T, usage: UsageInput | null | undefined): T {
+  if (!usage) return gated;
+  const skipped = [...gated.skipped];
+  const providers = gated.providers.filter((provider) => {
+    const id = provider.group ?? provider.name;
+    const model = provider.model ?? null;
+    const detail = limitStop({ providerId: id, model, paid: provider.lastResort === true, config: {}, usage });
+    if (detail) skipped.push({ provider: id, model, reason: "limit_reached", detail });
+    return !detail;
+  });
+  return { ...gated, providers, skipped };
 }
 
 function describe(providers: readonly AiProvider[], warned: ReadonlySet<string>): ChainEntry[] {

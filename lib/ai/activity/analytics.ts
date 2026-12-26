@@ -1,4 +1,4 @@
-import { nearLimit, usedSoFar, type LimitsConfig, type Metric, type Period, type UsageInput, type UsageRow } from "@sahan-sac/ai-core/limits";
+import { hasLimits, nearLimit, usedSoFar, type LimitsConfig, type Metric, type Period, type UsageInput, type UsageRow } from "@sahan-sac/ai-core/limits";
 
 import type { AiUsageDayRow } from "@/lib/data/ai-activity";
 import { usageForLimits } from "@/lib/ai/limits-usage";
@@ -169,7 +169,7 @@ export async function loadActivityAnalytics(
   const limits = config.kind === "saved" ? config.limits : undefined;
   const [rows, usage] = await Promise.all([
     deps.read(days[0]!, days.at(-1)!),
-    config.kind === "saved" ? usageForLimits({ limits }, { read: deps.read, now: deps.now }) : Promise.resolve(null),
+    config.kind === "saved" && hasLimits(limits) ? usageForLimits({ limits }, { read: deps.read, now: deps.now }) : Promise.resolve(null),
   ]);
   return { days, rows, meters: usage ? limitMeters(limits, usage) : [] };
 }

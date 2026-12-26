@@ -18,7 +18,7 @@ import { SUBSCRIPTION_TOKEN_REASON, claudeEnvRefusal, isClaudeKeyProvider } from
 import { getEnv } from "@/lib/env";
 import { changedPrices } from "@sahan-sac/ai-core/config";
 import { costAvailable } from "@/lib/ai/admin/limits";
-import { effectiveStrict, strictWindows } from "@sahan-sac/ai-core/strict-limits";
+import { defaultLimit } from "@sahan-sac/ai-core/limits";
 import { strictUsage } from "@/lib/ai/strict/usage";
 import { usageForLimits, usedBy } from "@/lib/ai/limits-usage";
 import { repos } from "@/lib/data";
@@ -57,6 +57,34 @@ function liveNoteText(id: string, note: Awaited<ReturnType<typeof loadLiveModels
     default:
       return `Live model list read ${when}.`;
   }
+}
+
+/** The limit that applies with nothing saved, where it comes from, and how to replace it (ticket #194). */
+function DefaultLimitNote({ providerId, label }: { providerId: string; label: string }) {
+  const found = defaultLimit(providerId);
+  if (!found) {
+    if (providerId !== "gemini" && providerId !== "nvidia") return null;
+    return (
+      <div className="max-w-[75ch] rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm">
+        {label} publishes no figure for its free daily limit, so there is no default here. {providerId === "gemini" ? "AI Studio shows your project's own limits: enter them below." : "Enter one below if you know yours."}
+      </div>
+    );
+  }
+  const amounts = [found.daily.requests && `${found.daily.requests.toLocaleString("en-US")} requests`, found.daily.tokens && `${found.daily.tokens.toLocaleString("en-US")} tokens`].filter(Boolean).join(" or ");
+  return (
+    <div className="max-w-[75ch] rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm">
+      <p>
+        Default: {found.per === "model" ? "each model stops" : "the free models together stop"} after {amounts} a day (UTC). A daily limit saved below, for {label} or for one model, replaces it for that measure.
+      </p>
+      <p className="mt-1">
+        {label} gives {found.official} (
+        <a href={found.url} className={`${linkClass} inline-block min-h-6`} rel="noreferrer">
+          its limits page
+        </a>
+        , read {found.checkedAt}).
+      </p>
+    </div>
+  );
 }
 
 async function ProviderModelsContent({ params }: PageProps) {
@@ -176,6 +204,7 @@ async function ProviderModelsContent({ params }: PageProps) {
             Requests, tokens and estimated cost, daily and monthly. Days and months are UTC. When a limit is reached, the next model takes over. Cost is an estimate: the provider&apos;s invoice is the truth.
           </p>
         </div>
+        <DefaultLimitNote providerId={id} label={label} />
         <div className="space-y-3">
           <h3 className="text-sm font-semibold">{label} as a whole</h3>
           <ProviderLimits

@@ -7,13 +7,13 @@ const NOW = new Date("2026-12-22T10:00:00Z");
 const row = { day: "2026-12-22", providerId: "gemini", model: "g", requests: 1, inputTokens: 2, outputTokens: 3, costMicros: 0, unpriced: 0 };
 const limited = { limits: { providers: { gemini: { daily: { requests: 5 } } } } };
 
-test("no limit set: nothing is read at all", async () => {
+test("no limit saved: still read, for the default limits; an unreadable configuration reads nothing", async () => {
   let reads = 0;
   const usage = await usageForLimits({ providers: { gemini: { enabled: true } } }, { now: NOW, read: async () => (reads++, [row]) });
-  assert.equal(usage, null);
-  assert.equal(reads, 0);
+  assert.equal(usage?.kind, "rows");
+  assert.equal(reads, 1);
   assert.equal(await usageForLimits(null, { now: NOW, read: async () => (reads++, [row]) }), null);
-  assert.equal(reads, 0);
+  assert.equal(reads, 1);
 });
 
 test("a limit set: one grouped read from the first of the month to today", async () => {

@@ -133,3 +133,15 @@ test("answeredBy names the model and says when the choice did not answer", () =>
   const skip = { provider: "groq", model: "x", reason: "off" } as const;
   assert.deepEqual(answeredBy({ ok: false, skip }, { provider: "gemini" }), { model: "gemini", fallback: "unavailable" });
 });
+
+test("nothing saved, or unreadable: a provider at its default daily limit is skipped, with the reason", () => {
+  const env = parseAiEnv(keys);
+  const usage = { kind: "rows" as const, now: new Date("2026-12-26T10:00:00Z"), rows: [{ day: "2026-12-26", providerId: "groq", model: "openai/gpt-oss-20b", requests: 95, inputTokens: 1, outputTokens: 1, costMicros: 0, unpriced: 0 }] };
+  for (const kind of ["empty", "unreadable"] as const) {
+    const runtime = chooseRuntime({ purpose: "chat", env, read: { kind }, lastKnown: null, usage });
+    assert.equal(groups(runtime.providers).includes("groq"), false);
+    const skip = runtime.skipped.find((each) => each.provider === "groq");
+    assert.equal(skip?.reason, "limit_reached");
+    assert.match(skip?.detail ?? "", /95 requests used of 95 requests/);
+  }
+});

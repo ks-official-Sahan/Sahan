@@ -33,7 +33,7 @@ Permission for a Provider to run requests that cost money. Only a developer gran
 _Avoid_: Premium, billing
 
 **Usage limit**:
-The most a Provider, or one of its models, may be used in a period, counted in requests, tokens or estimated cost. Once it is reached, Chains skip that Provider or model until the period ends.
+The most a Provider, or one of its models, may be used in a period, counted in requests, tokens or estimated cost. Once it is reached, Chains skip that Provider or model until the period ends. A few Providers start with a daily one just under their free allowance; a saved limit replaces it.
 _Avoid_: Monthly limit, budget, quota, rate limit
 
 **Strict limit**:
