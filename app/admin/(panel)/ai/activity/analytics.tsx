@@ -52,7 +52,7 @@ function Trend({ id, title, caption, rows, columns, chart }: { id: string; title
         {title}
       </h3>
       {chart ? <div className="px-3 pb-4 pt-4 s640:px-4">{chart}</div> : null}
-      <div className="mt-4 max-h-60 overflow-auto border-t border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" tabIndex={0} role="region" aria-label={`${caption}, scrollable table`}>
+      <div className="mt-4 max-h-60 overflow-auto overscroll-contain border-t border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" tabIndex={0} role="region" aria-label={`${caption}, scrollable table`}>
         <table className="w-full text-left text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead className="sticky top-0 bg-card shadow-[inset_0_-1px_0_hsl(var(--border))]">

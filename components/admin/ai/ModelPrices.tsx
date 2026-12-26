@@ -106,7 +106,7 @@ export default function ModelPrices({
   return (
     <div className="space-y-4">
       {models.length === 0 ? <p className="text-sm text-muted-foreground">No built-in models are recorded for this provider.</p> : null}
-      <div className="relative -mx-3 overflow-x-auto">
+      <div className="relative -mx-3 overflow-x-auto overscroll-x-contain">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">Models of this provider with their status, efforts and prices</caption>
           <thead>

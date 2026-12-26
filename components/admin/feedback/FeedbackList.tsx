@@ -101,7 +101,7 @@ export default function FeedbackList({ rows, total, page, pageSize, tab, q, sort
       </h2>
 
       {/* Status tabs: each shows its count, Pending first because it needs action. */}
-      <div role="group" aria-label="Filter by status" className="no-scrollbar flex max-w-full gap-1 overflow-x-auto rounded-full border border-border bg-card p-1">
+      <div role="group" aria-label="Filter by status" className="no-scrollbar flex max-w-full gap-1 overflow-x-auto overscroll-x-contain rounded-full border border-border bg-card p-1">
         {FEEDBACK_TABS.map((value) => {
           const current = tab === value;
           return (
@@ -124,7 +124,7 @@ export default function FeedbackList({ rows, total, page, pageSize, tab, q, sort
 
       <div className="flex flex-wrap items-center gap-3">
         <input
-          type="search"
+          type="search" enterKeyHint="search"
           aria-label="Search feedback"
           placeholder="Name, email, role or message"
           defaultValue={q}

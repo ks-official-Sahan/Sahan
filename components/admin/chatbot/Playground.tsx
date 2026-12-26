@@ -222,7 +222,7 @@ export default function Playground({
             Ask a question
           </h2>
           {asked.length > 0 ? (
-            <ol tabIndex={0} aria-label="Questions and answers" className="max-h-[32rem] space-y-4 overflow-y-auto rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <ol tabIndex={0} aria-label="Questions and answers" className="max-h-[32rem] space-y-4 overflow-y-auto overscroll-contain rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {asked.map((turn, index) => (
                 <li key={index} className="space-y-2 border-b border-border pb-4 last:border-b-0 last:pb-0">
                   <p className="break-words text-sm font-semibold">{turn.question}</p>

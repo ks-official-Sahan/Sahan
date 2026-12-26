@@ -164,7 +164,7 @@ export default function TextTools({ editor, postId }: { editor: Editor; postId?:
     <div ref={rootRef} role="group" aria-label="AI tools for selected text" className="sticky bottom-2 z-10 rounded-md border border-input bg-card p-3 shadow-[var(--admin-lift)]">
       {suggestion ? (
         <div ref={panelRef} tabIndex={-1} role="group" aria-label="Suggestion" className="mb-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <div className="grid max-h-[40dvh] grid-cols-1 gap-3 overflow-y-auto s640:grid-cols-2">
+          <div className="grid max-h-[40dvh] grid-cols-1 gap-3 overflow-y-auto overscroll-contain s640:grid-cols-2">
             <Passage title="Original" html={suggestion.original} />
             <Passage title="Suggestion" html={suggestion.html} />
           </div>

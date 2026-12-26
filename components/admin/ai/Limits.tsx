@@ -277,7 +277,7 @@ export function ModelLimits({ providerId, rows, version, canEdit }: { providerId
 
   return (
     <div className="space-y-4">
-      <div className="relative -mx-3 overflow-x-auto">
+      <div className="relative -mx-3 overflow-x-auto overscroll-x-contain">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">Usage limits of each model of this provider</caption>
           <thead>

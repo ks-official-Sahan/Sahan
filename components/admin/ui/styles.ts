@@ -33,7 +33,7 @@ export const cardClass = "rounded-2xl border border-border bg-card p-6 text-card
 // Phones get the table at screen width (pages hide secondary columns there); wider screens keep a floor.
 export const tableClass = "w-full text-left text-sm s640:min-w-[40rem]";
 // One frame for every table: a card that scrolls sideways when it must.
-export const tableFrameClass = "relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]";
+export const tableFrameClass = "relative overflow-x-auto overscroll-x-contain rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]";
 /** The same card around a list whose rows carry their own padding and dividers. */
 export const listFrameClass = "overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]";
 /** Rows inside a section card: a quiet outline, no second lift. */

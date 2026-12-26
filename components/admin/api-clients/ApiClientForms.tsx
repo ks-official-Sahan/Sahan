@@ -283,7 +283,7 @@ export function GitHubFeedForm({
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <input
-            type="search"
+            type="search" enterKeyHint="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search repositories"
@@ -304,7 +304,7 @@ export function GitHubFeedForm({
         </div>
       </div>
 
-      <div className={`${tableFrameClass} max-h-[32rem] overflow-y-auto`}>
+      <div className={`${tableFrameClass} max-h-[32rem] overflow-y-auto overscroll-y-contain`}>
         <table className={tableClass}>
           <caption className="sr-only">Repositories and how the feed shows them</caption>
           <thead className="sticky top-0 z-10 border-b border-border bg-muted">

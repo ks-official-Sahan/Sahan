@@ -73,7 +73,7 @@ async function KnowledgePageContent({ searchParams }: PageProps) {
       <form key={knowledgeHref(params)} method="get" className="grid grid-cols-2 items-end gap-4 s768:grid-cols-[minmax(0,1fr)_12rem_10rem_auto]" aria-label="Filter the Knowledge">
         <label className="col-span-2 space-y-1.5 text-sm s768:col-span-1">
           <span className="block font-medium">Search</span>
-          <input type="search" name="q" defaultValue={params.q} maxLength={200} className={fieldClass} />
+          <input type="search" enterKeyHint="search" name="q" defaultValue={params.q} maxLength={200} className={fieldClass} />
         </label>
         <label className="min-w-0 space-y-1.5 text-sm">
           <span className="block font-medium">Kind</span>

@@ -87,7 +87,7 @@ export default function UsersToolbar({ view, roles, total }: { view: UserView; r
         </label>
         <input
           id="users-q"
-          type="search"
+          type="search" enterKeyHint="search"
           name="q"
           value={input}
           onChange={(event) => setSearch((current) => ({ ...current, value: event.target.value }))}

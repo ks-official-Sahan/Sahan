@@ -145,7 +145,7 @@ export default function SourcePicker({
               </label>
               <input
                 id={`${id}-search`}
-                type="search"
+                type="search" enterKeyHint="search"
                 className={cn(fieldClass, "mt-1")}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
@@ -267,7 +267,7 @@ export default function SourcePicker({
                     />
                   ) : (
                   // Focusable, so the keyboard can scroll a long text.
-                  <pre tabIndex={0} aria-label={`Text of ${item.label}`} className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap break-words font-sans text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <pre tabIndex={0} aria-label={`Text of ${item.label}`} className="mt-2 max-h-48 overflow-y-auto overscroll-contain whitespace-pre-wrap break-words font-sans text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     {item.text}
                   </pre>
                   )}

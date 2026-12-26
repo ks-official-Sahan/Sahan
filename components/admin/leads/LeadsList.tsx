@@ -63,7 +63,7 @@ export function LeadsList({ inquiries, total, page, totalPages, status, source, 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3">
         {/* Five choices fit on screen, so they are shown, not hidden in a menu. */}
-        <div role="group" aria-label="Filter by status" className="no-scrollbar flex max-w-full gap-1 overflow-x-auto rounded-full border border-border bg-card p-1">
+        <div role="group" aria-label="Filter by status" className="no-scrollbar flex max-w-full gap-1 overflow-x-auto overscroll-x-contain rounded-full border border-border bg-card p-1">
           {STATUS_FILTERS.map((filter) => {
             const current = (status || "") === filter.value;
             return (
@@ -96,7 +96,7 @@ export function LeadsList({ inquiries, total, page, totalPages, status, source, 
         </button>
 
         <input
-          type="search"
+          type="search" enterKeyHint="search"
           aria-label="Search leads"
           placeholder="Name, email, topic or message"
           defaultValue={search}
