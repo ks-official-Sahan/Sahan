@@ -1109,6 +1109,8 @@ public until a Developer or Super admin approves it.
 
 **GitHub token expiry.** The site reads its `GITHUB_TOKEN` through GitHub's `github-authentication-token-expiration` response header, so the expiry is never typed in by hand. The page shows the date (and the days left, in amber at 7 or fewer). `/api/cron/token-expiry` runs daily at 02:30 UTC and emails the owner (`RESEND_RECIPIENT_EMAILS`) once each at 7 days, 1 day and on the expiry day. Renewing the token with a new expiry starts a fresh set. A token that never expires sends no header and gets no reminders.
 
+**Media account figures.** The same daily job then measures the panel's media accounts, so they need no schedule of their own: Cloudinary's plan figures, and each bucket's listing added up. No request starts later than 22 seconds into the run; a long listing goes on in the next one. When a service does not answer, the last figures and their time stay.
+
 Each client has its own page (**Usage and history**): its key id, requests
 today, in the last 7 days and in the last 30, split into answered, rate
 limited and failed, a per-day table, and what was done to the client (created,
