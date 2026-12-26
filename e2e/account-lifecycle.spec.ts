@@ -1,4 +1,4 @@
-import { openUserSheet, STORAGE_STATE, unlock, waitForHydratedPage } from "./helpers";
+import { acceptConfirm, openUserSheet, STORAGE_STATE, unlock, waitForHydratedPage } from "./helpers";
 import { expect, hydrating, test, type Browser, type Page } from "./test";
 
 // Whole account lifecycles, each across two browsers: the owner, and the new
@@ -32,8 +32,8 @@ async function submitLogin(page: Page, email: string, password: string) {
 async function deleteUser(page: Page, email: string) {
   const dialog = await openUserSheet(page, email);
   await dialog.getByLabel(`Type ${email} to confirm`, { exact: true }).fill(email);
-  page.once("dialog", (confirm) => confirm.accept());
   await dialog.getByRole("button", { name: "Delete user", exact: true }).click();
+  await acceptConfirm(page);
   await toast(page, `${email} was deleted.`);
 }
 
@@ -78,8 +78,8 @@ test("first login: a one-time password forces a new password, and sign out every
 
     // The owner ends every session of this person.
     const dialog = await openUserSheet(page, email);
-    page.once("dialog", (confirm) => confirm.accept());
     await dialog.getByRole("button", { name: "Sign out everywhere", exact: true }).click();
+    await acceptConfirm(page);
     await toast(page, `${email} was signed out of 1 session.`);
 
     // Their next request is no longer signed in: the admin is hidden again.

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "./test";
 
-import { expectAdminNotFound, STORAGE_STATE, waitForHydration } from "./helpers";
+import { acceptConfirm, expectAdminNotFound, STORAGE_STATE, waitForHydration } from "./helpers";
 
 // The audit log, as the owner (SUPER_ADMIN, who holds viewAuditLogs and exportData).
 // The test makes its own user, deletes it, then finds both events in the log.
@@ -46,8 +46,8 @@ test.describe("audit log (owner)", () => {
     }).toPass({ timeout: 20_000 });
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel(`Type ${email} to confirm`, { exact: true }).fill(email);
-    page.once("dialog", (confirm) => confirm.accept());
     await dialog.getByRole("button", { name: "Delete user", exact: true }).click();
+    await acceptConfirm(page);
     await expectAuditRow(page, "user.deleted", email);
   });
 

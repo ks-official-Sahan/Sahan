@@ -5,7 +5,7 @@ import path from "node:path";
 import { expect, test, type Page } from "./test";
 
 import { E2E_ROWS } from "./data";
-import { expectAdminNotFound, STORAGE_STATE } from "./helpers";
+import { acceptConfirm, expectAdminNotFound, STORAGE_STATE } from "./helpers";
 
 test.use({ storageState: STORAGE_STATE.owner });
 
@@ -106,8 +106,8 @@ test("a draft answer can be dismissed", async ({ page }) => {
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page).toHaveURL(/\/admin\/chatbot\/improvements$/, { timeout: 15_000 });
   await page.getByRole("link", { name: `Review: ${question}` }).click();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Dismiss" }).click();
+  await acceptConfirm(page);
   await expect(page).toHaveURL(/\/admin\/chatbot\/improvements$/, { timeout: 15_000 });
   await expect(page.getByRole("link", { name: `Review: ${question}` })).toHaveCount(0);
 });
@@ -183,8 +183,8 @@ test("the owner deletes a conversation, for a data deletion request", async ({ p
   await page.goto("/admin/chatbot/conversations");
   const row = page.getByRole("row").filter({ hasText: `${sessionId.slice(0, 8)}...` }).first();
   await expect(row).toBeVisible();
-  page.once("dialog", (confirm) => confirm.accept());
   await row.getByRole("button", { name: "Delete" }).click();
+  await acceptConfirm(page);
   await expect(page.getByText("Conversation deleted.")).toBeVisible();
   await page.reload();
   await expect(page.getByRole("row").filter({ hasText: `${sessionId.slice(0, 8)}...` })).toHaveCount(0);
@@ -341,8 +341,8 @@ test.describe("the privacy record, as the developer", () => {
     await expect(page.getByText("Deletion is off.")).toBeVisible();
     // A run that failed half-way may have left the record in the shared database.
     if (await page.getByRole("button", { name: "Clear the record" }).isVisible()) {
-      page.once("dialog", (dialog) => dialog.accept());
       await page.getByRole("button", { name: "Clear the record" }).click();
+      await acceptConfirm(page);
     }
     const record = page.getByRole("button", { name: "Record as live" });
     await expect(record).toBeDisabled();
@@ -352,8 +352,8 @@ test.describe("the privacy record, as the developer", () => {
     await expect(page.getByText(/The first deletion removes \d+ conversations?/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Start deletion" })).toBeDisabled();
 
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Clear the record" }).click();
+    await acceptConfirm(page);
     await expect(page.getByText("Privacy wording not recorded as live.")).toBeVisible();
 
     // In this test, not its own: it would race the record above. Without the record both AI uses are off and locked.

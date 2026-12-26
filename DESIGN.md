@@ -324,6 +324,15 @@ Popover fill, 16px radius, 16px padding, max width 384px (`max-w-sm`), 14px medi
 ### Sheet
 Native `<dialog>`, card fill, 1px border, pop shadow, 24px top or left radius (outer edge only). Header: 20px by 24px padding, bottom border. Footer: 16px by 24px, top border. Close: 44px circle (`size-11`). Backdrop: ink at 55% (`hsl(165 30% 4% / 0.55)`) with 3px blur; the command palette skips the blur.
 
+### Confirm dialog
+`components/admin/ui/ConfirmDialog.tsx`, mounted once in the panel layout. Never `window.confirm`, `alert` or `prompt`.
+- `confirmAction(message, label)` for yes or no, `confirmSubmit` on a submit button, `askText` for one line of text, `useLeaveGuard(dirty)` for unsaved changes. `ConfirmSubmitButton` wraps the usual form case.
+- The text up to the first question mark is the title (18px, weight 600); the rest says what follows, 14px muted. The confirming button repeats the action ("Delete post"), never "OK" or "Yes".
+- Destructive actions use the danger button. Cancel is first in the page and has focus first.
+- Phones: a bottom sheet with stacked buttons, clear of the home indicator. From 480px: centred, at most 448px, 16px radius. Reduced motion: a fade only.
+- Closing the tab still shows the browser's own warning. A page cannot replace that one.
+- Typed confirmation (`TypedConfirm`) stays for restores and other changes that are hard to undo.
+
 ### Empty State
 Dot-matrix ground (`.admin-dots`), 16px radius, 1px border, 24px side padding, 56px top and bottom padding, centred. Icon disc 56px, card fill, violet icon. Title 18px weight 600. Description 14px muted, 448px max.
 

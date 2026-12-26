@@ -8,6 +8,7 @@ import { toast } from "@/lib/admin/toast";
 import type { StrictLimits as Limits, StrictKind } from "@sahan-sac/ai-core/strict-limits";
 import { buttonVariants, fieldCompactClass } from "@/components/admin/ui/styles";
 import { useStepUp } from "./use-step-up";
+import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
 
 // Strict limits (ticket #152). A developer saves them after the MFA window and a confirmation; others
 // read them. Used counts start when a strict limit is first set, and say so on the screen.
@@ -96,7 +97,7 @@ export function StrictLimitsForm({
   async function save() {
     const next = limitsFrom(draft);
     if (!next) return setNotice(ERRORS.invalid);
-    if (!window.confirm(`Change the strict limits of ${label}? A request that would pass a limit is not sent.`)) return;
+    if (!(await confirmAction(`Change the strict limits of ${label}? A request that would pass a limit is not sent.`, "Save limits"))) return;
     setBusy(true);
     setNotice(null);
     try {

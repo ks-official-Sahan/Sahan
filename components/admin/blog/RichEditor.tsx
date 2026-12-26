@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 
 import { PreservedBlock } from "./PreservedBlock";
 import TextTools from "./tools/TextTools";
+import { askText } from "@/components/admin/ui/ConfirmDialog";
+import { toast } from "@/lib/admin/toast";
 
 const LibraryImage = Image.extend({
   addAttributes() {
@@ -95,15 +97,15 @@ export default function RichEditor({ value, onChange, className, textTools, post
 
   if (!editor) return null;
 
-  const setLink = () => {
-    const url = window.prompt("Link URL");
+  const setLink = async () => {
+    const url = await askText("Link address", { label: "Address", hint: "An https, mailto or tel link, or a path on this site. Leave it empty to remove the link.", value: String(editor.getAttributes("link").href ?? "") }, "Save link");
     if (url === null) return;
     if (url === "") {
       editor.chain().focus().extendMarkRange("link").unsetLink().run();
       return;
     }
     if (!isSafeHref(url)) {
-      window.alert("That URL is not allowed. Use an https, mailto or tel link, or a path on this site.");
+      toast.error("That URL is not allowed. Use an https, mailto or tel link, or a path on this site.");
       return;
     }
     editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();

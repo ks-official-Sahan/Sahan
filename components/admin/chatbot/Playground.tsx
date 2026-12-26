@@ -15,6 +15,7 @@ import type { PlaygroundAnswer } from "@/lib/chatbot/playground";
 import { costText, HISTORY_TURNS, type RunCost } from "@/lib/chatbot/playground-shared";
 import type { ChatbotConfig } from "@/lib/settings/schema";
 import { cn } from "@/lib/utils";
+import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
 
 export interface SavedQuestion {
   id: string;
@@ -167,8 +168,8 @@ export default function Playground({
     );
   }
 
-  function runTests(items: SavedQuestion[]) {
-    if (!cost || (items.length > 1 && !window.confirm(`Run ${items.length} test questions? ${costText(cost, items.length)}`))) return;
+  async function runTests(items: SavedQuestion[]) {
+    if (!cost || (items.length > 1 && !(await confirmAction(`Run ${items.length} test questions? ${costText(cost, items.length)}`, "Run them")))) return;
     // One run uses one set of settings, whatever is typed meanwhile.
     const used = settings();
     void run(
@@ -182,8 +183,8 @@ export default function Playground({
     );
   }
 
-  function runAttacks() {
-    if (!cost || !window.confirm(`Run the attack set? It costs money. ${costText(cost, attacks.length)}`)) return;
+  async function runAttacks() {
+    if (!cost || !(await confirmAction(`Run the attack set? It costs money. ${costText(cost, attacks.length)}`, "Run the attack set"))) return;
     const used = settings();
     setAttackRuns({});
     void run(

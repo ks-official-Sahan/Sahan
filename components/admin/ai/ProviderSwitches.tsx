@@ -10,6 +10,7 @@ import { switchMessage } from "@/lib/ai/admin/providers-copy";
 import { toast } from "@/lib/admin/toast";
 import ProviderCredential, { type CredentialPanelProps } from "./ProviderCredential";
 import { useStepUp } from "./use-step-up";
+import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
 
 // One switch per provider. Turning one off or on asks first (window.confirm names
 // the provider and what changes), then runs through the MFA window. The saved
@@ -55,7 +56,7 @@ export default function ProviderSwitches({
     const question = enable
       ? `Switch on ${row.label}? From the next request, chains may use it again.`
       : `Switch off ${row.label}? From the next request, no chain uses it.${row.lastFor.length ? ` ${row.lastFor.join(" and ")} would have no provider left, and requests would show as unavailable.` : ""}`;
-    if (!window.confirm(question)) return;
+    if (!(await confirmAction(question, enable ? "Switch on" : "Switch off", !enable))) return;
 
     setBusy(row.id);
     setNotice(null);

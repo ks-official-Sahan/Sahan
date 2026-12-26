@@ -1,5 +1,5 @@
 import { totpAt } from "../packages/auth-kit/src/mfa/totp";
-import { openUserSheet, STORAGE_STATE, unlock } from "./helpers";
+import { acceptConfirm, openUserSheet, STORAGE_STATE, unlock } from "./helpers";
 import { expect, hydrating, test, type Browser, type BrowserContext, type Page } from "./test";
 
 // Second factors, passkeys and sessions on /admin/account, each for a throwaway
@@ -35,8 +35,8 @@ async function submitLogin(page: Page, email: string, password: string) {
 async function deleteUser(page: Page, email: string) {
   const dialog = await openUserSheet(page, email);
   await dialog.getByLabel(`Type ${email} to confirm`, { exact: true }).fill(email);
-  page.once("dialog", (confirm) => confirm.accept());
   await dialog.getByRole("button", { name: "Delete user", exact: true }).click();
+  await acceptConfirm(page);
   await toast(page, `${email} was deleted.`);
 }
 

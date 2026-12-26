@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { expect, test, type Page } from "./test";
 
-import { STORAGE_STATE, waitForHydration } from "./helpers";
+import { acceptConfirm, cancelConfirm, STORAGE_STATE, waitForHydration } from "./helpers";
 
 test.use({ storageState: STORAGE_STATE.owner });
 
@@ -171,12 +171,12 @@ test.describe("owner lead triage", () => {
     const remove = page.getByRole("button", { name: "Delete lead" });
 
     // Cancelling the confirm leaves the lead alone.
-    page.once("dialog", (dialog) => void dialog.dismiss());
     await remove.click();
+    await cancelConfirm(page);
     await expect(page).toHaveURL(new RegExp(`/admin/leads/${leadId}$`));
 
-    page.once("dialog", (dialog) => void dialog.accept());
     await remove.click();
+    await acceptConfirm(page);
     await expect(page.getByText("Inquiry deleted.")).toBeVisible();
     await expect(page).toHaveURL(/\/admin\/leads$/);
 

@@ -3,7 +3,7 @@
 // Uses one unlock per file (a code works once).
 import { expect, test } from "./test";
 
-import { openUnlockWindow, STORAGE_STATE } from "./helpers";
+import { acceptConfirm, openUnlockWindow, STORAGE_STATE } from "./helpers";
 
 const ALL_TIME = "All time";
 
@@ -26,16 +26,16 @@ test.describe("developer", () => {
 
     // Clearing the total is refused, and nothing is saved.
     await totalTokens.fill("");
-    page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: "Save strict limits" }).click();
+    await acceptConfirm(page);
     // Scoped: the toast that the unlock leaves behind is a status too.
     await expect(page.getByRole("region", { name: "Strict limits" }).getByRole("status")).toContainText("Voyage needs an all-time token limit. It cannot be removed.");
 
     // A total within the allowance, with tokens used elsewhere, is saved.
     await totalTokens.fill("150000000");
     await page.getByLabel("Tokens already used elsewhere on this account", { exact: true }).fill("2000000");
-    page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: "Save strict limits" }).click();
+    await acceptConfirm(page);
     await expect(page.getByText("Strict limits saved for Voyage.")).toBeVisible();
     await page.reload();
     await expect(page.getByRole("group", { name: ALL_TIME, exact: true }).getByLabel("Tokens", { exact: true })).toHaveValue("150000000");

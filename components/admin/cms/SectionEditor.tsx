@@ -10,6 +10,7 @@ import { validateValues } from "@/lib/cms/field-model";
 import type { FieldDescriptor } from "@/lib/cms/types";
 import { cn } from "@/lib/utils";
 
+import { confirmSubmit, useLeaveGuard } from "../ui/ConfirmDialog";
 import { buttonVariants, fieldClass } from "../ui/styles";
 import FieldRenderer, { inputId } from "./FieldRenderer";
 
@@ -125,28 +126,7 @@ export default function SectionEditor(props: Props) {
   );
   const busy = saving || publishing || restoring || discarding;
 
-  // A browser prompt when the tab would close with unsaved edits, and a confirm
-  // for links inside the app (the browser prompt never sees those).
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    const leave = (event: MouseEvent) => {
-      const link = (event.target as Element | null)?.closest?.("a[href]");
-      if (!link || link.getAttribute("target") === "_blank" || event.defaultPrevented) return;
-      const url = new URL((link as HTMLAnchorElement).href, window.location.href);
-      if (url.origin !== window.location.origin || url.href === window.location.href) return;
-      if (!window.confirm("You have unsaved changes. Leave without saving?")) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    };
-    window.addEventListener("beforeunload", warn);
-    document.addEventListener("click", leave, true);
-    return () => {
-      window.removeEventListener("beforeunload", warn);
-      document.removeEventListener("click", leave, true);
-    };
-  }, [dirty]);
+  useLeaveGuard(dirty);
 
   function guard(event: FormEvent<HTMLFormElement>) {
     if (problemKeys.length === 0) return;
@@ -264,7 +244,7 @@ export default function SectionEditor(props: Props) {
             disabled={busy || dirty}
             className={cn(buttonVariants.smallDanger, "mt-3")}
             onClick={(event) => {
-              if (!window.confirm("Discard the saved draft? This cannot be undone.")) event.preventDefault();
+              void confirmSubmit(event, "Discard the saved draft? This cannot be undone.", "Discard draft");
             }}
           >
             {discarding ? "Discarding..." : "Discard draft"}
@@ -303,7 +283,7 @@ export default function SectionEditor(props: Props) {
               disabled={busy || dirty}
               className={buttonVariants.smallDanger}
               onClick={(event) => {
-                if (!window.confirm("Replace your draft with this version?")) event.preventDefault();
+                void confirmSubmit(event, "Replace your draft with this version?", "Restore");
               }}
             >
               {restoring ? "Restoring..." : "Restore"}

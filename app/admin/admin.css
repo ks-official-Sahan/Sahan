@@ -334,6 +334,23 @@
     --sheet-from: translateX(100%);
   }
 }
+/* The confirm dialog is a sheet on phones and a small centred panel from 480px. */
+@media (min-width: 480px) {
+  .admin-confirm {
+    --sheet-from: translateY(8px) scale(0.98);
+    opacity: 0;
+    transition-property: transform, opacity, display, overlay;
+  }
+  .admin-confirm[open] {
+    opacity: 1;
+    transition-duration: 180ms;
+  }
+  @starting-style {
+    .admin-confirm[open] {
+      opacity: 0;
+    }
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .admin-sheet {
     --sheet-from: none;

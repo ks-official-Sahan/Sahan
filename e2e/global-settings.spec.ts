@@ -1,4 +1,4 @@
-import { STORAGE_STATE, waitForHydration } from "./helpers";
+import { acceptConfirm, STORAGE_STATE, waitForHydration } from "./helpers";
 import { expect, test, type Page } from "./test";
 
 // Global settings change the live site for every visitor, so this file runs
@@ -119,8 +119,8 @@ test.describe("features as the developer", () => {
     try {
       // Off is the observable case: the chat launcher only renders when the switch is on and AI is configured.
       await chatbot.uncheck();
-      page.once("dialog", (dialog) => void dialog.accept());
       await save().click();
+      await acceptConfirm(page);
       await toast(page, "Chatbot switched off.");
 
       const anon = await browser.newContext(visitor);
@@ -134,8 +134,8 @@ test.describe("features as the developer", () => {
     } finally {
       await openChatbotSettings(page);
       await page.getByLabel(CHATBOT_SWITCH, { exact: true }).setChecked(originalChatbot);
-      page.once("dialog", (dialog) => void dialog.accept());
       await formWith(page, CHATBOT_SWITCH).getByRole("button", { name: "Save switch", exact: true }).click();
+      await acceptConfirm(page);
       await toast(page, `Chatbot switched ${originalChatbot ? "on" : "off"}.`);
     }
   });
@@ -150,8 +150,8 @@ test("at the chatbot's daily limit a visitor sees contact options, and Overview 
   };
   const saveSwitch = async (on: boolean) => {
     await page.getByLabel(CHATBOT_SWITCH, { exact: true }).setChecked(on);
-    page.once("dialog", (dialog) => void dialog.accept());
     await formWith(page, CHATBOT_SWITCH).getByRole("button", { name: "Save switch", exact: true }).click();
+    await acceptConfirm(page);
     await toast(page, `Chatbot switched ${on ? "on" : "off"}.`);
   };
 
@@ -232,8 +232,8 @@ test.describe("as the developer", () => {
   test("clear cache reports success", async ({ page, browser }) => {
     await openSettings(page);
     const clear = page.getByRole("button", { name: "Clear cache", exact: true });
-    page.once("dialog", (dialog) => dialog.accept());
     await clear.click();
+    await acceptConfirm(page);
     await toast(page, "Cache cleared.");
 
     const anon = await browser.newContext(visitor);
@@ -331,8 +331,8 @@ test("a scheduled post stays private until due, then the cron publishes it", asy
   } finally {
     await page.goto(`/admin/blog?q=${encodeURIComponent(title)}`);
     await page.getByLabel(`Select ${title}`).check();
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await acceptConfirm(page);
     await expect(page.getByRole("row").filter({ hasText: title })).toHaveCount(0);
   }
 });

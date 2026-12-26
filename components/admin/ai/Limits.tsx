@@ -10,6 +10,7 @@ import type { UsedSoFar } from "@/lib/ai/limits-usage";
 import { formatMicros } from "@/lib/ai/activity/model";
 import { buttonVariants, fieldCompactClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { useStepUp } from "./use-step-up";
+import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
 
 // Usage limits (ticket #142). A provider's limit needs a developer and the MFA window;
 // a model's limit needs a confirmation. "Used" is what the log shows for today and for
@@ -179,7 +180,7 @@ export function ProviderLimits({
     const next = setFrom(draft);
     if (!next) return setNotice(ERRORS.invalid);
     const removing = Object.keys(next).length === 0;
-    if (!window.confirm(`Change the usage limits of ${label}? ${removing ? "All limits for this provider are removed." : "Requests already running may go over a limit slightly."}`)) return;
+    if (!(await confirmAction(`Change the usage limits of ${label}? ${removing ? "All limits for this provider are removed." : "Requests already running may go over a limit slightly."}`, "Save limits"))) return;
     setBusy(true);
     setNotice(null);
     try {
@@ -254,7 +255,7 @@ export function ModelLimits({ providerId, rows, version, canEdit }: { providerId
     if (!draft) return;
     const next = setFrom(draft);
     if (!next) return setNotice(ERRORS.invalid);
-    if (!window.confirm(`Change the limits of ${row.label} (${row.id})? ${Object.keys(next).length === 0 ? "Its limits are removed." : "Its limit cannot go above the provider's."} Requests already running may go over slightly.`)) return;
+    if (!(await confirmAction(`Change the limits of ${row.label} (${row.id})? ${Object.keys(next).length === 0 ? "Its limits are removed." : "Its limit cannot go above the provider's."} Requests already running may go over slightly.`, "Save limits"))) return;
     setBusy(true);
     setNotice(null);
     try {

@@ -8,6 +8,7 @@ import Icon from "@/components/icons/Icon";
 import type { WritingSectionView } from "@/lib/blog/writing/view";
 import { cn } from "@/lib/utils";
 import { moveSection, OUTLINE_HEADING_MAX, OUTLINE_MAX_SECTIONS, OUTLINE_NOTES_MAX } from "@sahan-sac/blog-kit/outline";
+import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
 
 /** A section on the page. `key` is never reused, so a moved row keeps its identity; `id` is set once it is saved. */
 export interface OutlineRow {
@@ -83,10 +84,10 @@ export default function OutlineEditor({
     setAnnounce(`Section added at position ${rows.length + 1}.`);
   }
 
-  function remove(index: number) {
+  async function remove(index: number) {
     const row = rows[index]!;
     const written = saved.some((section) => section.id === row.id && section.state === "done");
-    if (written && !window.confirm(`Remove "${nameOf(row, index)}"? Its finished text is deleted when you save the Outline.`)) return;
+    if (written && !(await confirmAction(`Remove "${nameOf(row, index)}"? Its finished text is deleted when you save the Outline.`, "Remove"))) return;
     const neighbour = rows[index + 1] ?? rows[index - 1];
     focusAfter.current = neighbour ? { key: neighbour.key, action: "remove" } : "add";
     onChange(rows.filter((each) => each !== row));

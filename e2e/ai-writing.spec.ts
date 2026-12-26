@@ -4,7 +4,7 @@
 // The switch is site-wide: this spec runs in the serial "global" project and puts it back.
 import { expect, hydrating, test, type Page } from "./test";
 
-import { flipBlogSwitch, STORAGE_STATE } from "./helpers";
+import { acceptConfirm, flipBlogSwitch, STORAGE_STATE } from "./helpers";
 
 test.use({ storageState: STORAGE_STATE.owner });
 test.describe.configure({ mode: "serial" });
@@ -110,8 +110,8 @@ test("a writer builds, reorders and saves an Outline, and it is there after a re
   await expect(page.getByLabel("Notes for section 3", { exact: true })).toHaveValue("Keep it short");
 
   // A failed plan says so and changes nothing.
-  page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "Plan it again", exact: true }).click();
+  await acceptConfirm(page);
   await expect(page.getByText("No AI provider returned an Outline.", { exact: true })).toBeVisible();
   expect(await headings(page)).toEqual(["Three", "One", "Two"]);
 });

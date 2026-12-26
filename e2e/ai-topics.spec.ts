@@ -2,7 +2,7 @@
 // The step route is answered here, so no provider is called; the queue itself is the real one.
 import { expect, test, type Page } from "./test";
 
-import { flipBlogSwitch, STORAGE_STATE } from "./helpers";
+import { acceptConfirm, flipBlogSwitch, STORAGE_STATE } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -22,9 +22,9 @@ async function order(page: Page, prefix: string): Promise<string[]> {
 }
 
 async function removeAll(page: Page, prefix: string) {
-  page.on("dialog", (dialog) => void dialog.accept());
   for (const name of await order(page, prefix)) {
     await row(page, `${prefix} ${name}`).getByRole("button", { name: /^Remove/ }).click();
+    await acceptConfirm(page);
     await expect(row(page, `${prefix} ${name}`)).toHaveCount(0);
   }
 }

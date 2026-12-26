@@ -8,6 +8,8 @@ import Icon from "@/components/icons/Icon";
 import { buttonVariants } from "@/components/admin/ui/styles";
 import { deleteMedia, updateMedia } from "@/lib/actions/media";
 import type { MediaKind } from "@/lib/data/media";
+import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
+import { toast } from "@/lib/admin/toast";
 
 export default function MediaDetailsForm({
   mediaId,
@@ -55,7 +57,7 @@ export default function MediaDetailsForm({
   };
 
   const remove = async () => {
-    if (!window.confirm("Delete this media permanently? This cannot be undone.")) return;
+    if (!(await confirmAction("Delete this media permanently? This cannot be undone.", "Delete media"))) return;
     setBusy(true);
     setError(null);
     try {
@@ -64,7 +66,7 @@ export default function MediaDetailsForm({
         setError(result.error || "Could not delete media.");
         return;
       }
-      if (result.warning) window.alert(result.warning);
+      if (result.warning) toast.info(result.warning);
       router.push("/admin/media");
       router.refresh();
     } catch {

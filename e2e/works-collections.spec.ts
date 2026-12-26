@@ -1,17 +1,12 @@
 import { expect, test, type Locator, type Page } from "./test";
 
-import { STORAGE_STATE } from "./helpers";
+import { acceptConfirm, STORAGE_STATE } from "./helpers";
 
 // Works collections beyond the project publish journey (e2e/works.spec.ts):
 // experience entries, service and skill groups, project edit/feature/trash,
 // and the editor role's limits. Every row and name is unique per worker and run.
 
 test.use({ storageState: STORAGE_STATE.owner });
-
-// Next.js native window.confirm used by ConfirmSubmitButton. Must be armed before the click.
-function acceptNextDialog(page: Page) {
-  page.once("dialog", (dialog) => void dialog.accept());
-}
 
 // Navigates and waits until React has hydrated the page and every form is
 // wired. A click on a form that is not yet wired posts nothing: the browser
@@ -96,8 +91,8 @@ test("an experience entry deleted from its edit page moves to the trash", async 
 
   const row = page.getByRole("row").filter({ hasText: company });
   await openEdit(page, row);
-  acceptNextDialog(page);
   await page.getByRole("button", { name: "Delete entry" }).click();
+  await acceptConfirm(page);
   await expect(page).toHaveURL(/\/admin\/works\/experience$/, REDIRECT_TIMEOUT);
   await expect(page.getByRole("row").filter({ hasText: company })).toHaveCount(0);
 
@@ -118,8 +113,8 @@ test("a service group is created, opened and deleted", async ({ page }) => {
   await openEdit(page, row);
   await expect(page).toHaveURL(/\/admin\/works\/services\/[^/]+$/);
 
-  acceptNextDialog(page);
   await page.getByRole("button", { name: "Delete group", exact: true }).click();
+  await acceptConfirm(page);
   await expect(page).toHaveURL(/\/admin\/works\/services$/, REDIRECT_TIMEOUT);
   await expect(page.getByRole("row").filter({ hasText: name })).toHaveCount(0);
 });
@@ -139,8 +134,8 @@ test("a skill group is created, opened and deleted", async ({ page }) => {
   await openEdit(page, row);
   await expect(page).toHaveURL(/\/admin\/works\/skills\/[^/]+$/);
 
-  acceptNextDialog(page);
   await page.getByRole("button", { name: "Delete group", exact: true }).click();
+  await acceptConfirm(page);
   await expect(page).toHaveURL(/\/admin\/works\/skills$/, REDIRECT_TIMEOUT);
   await expect(page.getByRole("row").filter({ hasText: label })).toHaveCount(0);
 });
@@ -195,8 +190,8 @@ test("a project deleted from its edit page moves to the trash", async ({ page })
   await createProject(page, title, slug);
 
   await openEdit(page, page.getByRole("row").filter({ hasText: title }));
-  acceptNextDialog(page);
   await page.getByRole("button", { name: "Delete project" }).click();
+  await acceptConfirm(page);
   await expect(page).toHaveURL(/\/admin\/works\/projects$/, REDIRECT_TIMEOUT);
   await expect(page.getByRole("row").filter({ hasText: title })).toHaveCount(0);
 

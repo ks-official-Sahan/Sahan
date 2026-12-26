@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { setProviderPolicyAction } from "@/lib/actions/ai-policy";
 import { toast } from "@/lib/admin/toast";
 import { useStepUp } from "./use-step-up";
+import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
 
 // Paid use and prompt-training permission for one provider (ticket #139). Each answer
 // asks first, then runs through the MFA window. "Follow the environment" removes the
@@ -55,7 +56,7 @@ export default function ProviderPolicy({
     const value = next === "environment" ? null : next === "allowed";
     const choice = next === "environment" ? EMPTY[field].toLowerCase() : next === "allowed" ? "allow" : "block";
     const question = `${LABEL[field]} for ${label}: ${choice}? ${HELP[field]}`;
-    if (!window.confirm(question)) return;
+    if (!(await confirmAction(question, "Change it"))) return;
     setPending(true);
     setNotice(null);
     try {
