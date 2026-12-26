@@ -12,7 +12,7 @@ interface WorksBehindProps {
   skillGroups?: SkillCategory[] | null;
 }
 
-// Two slow rows drifting in opposite directions. Both pause on hover, both
+// Two slow rows drifting in opposite directions. Both can be dragged or paused, both
 // fall back to wrapped chips for reduced motion.
 const WorksBehind = ({ content, skillGroups }: WorksBehindProps) => {
   const { behind } = content;
@@ -32,37 +32,35 @@ const WorksBehind = ({ content, skillGroups }: WorksBehindProps) => {
       />
 
       <div className="reveal mt-10 flex flex-col gap-8">
-        <div className="flex flex-col gap-3">
-          <h3 className="text-sm font-semibold opacity-70">
-            {behind.capabilitiesLabel}
-          </h3>
-          <ChipMarquee label={behind.capabilitiesLabel} duration={55} minItems={6}>
-            {behind.capabilities.map((item) => (
-              <span
-                key={item}
-                className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-bBORDERFADE bg-bCARD px-4 py-2 text-sm"
-              >
-                {item}
-              </span>
-            ))}
-          </ChipMarquee>
-        </div>
+        <ChipMarquee
+          label={behind.capabilitiesLabel}
+          heading={<h3 className="text-sm font-semibold opacity-70">{behind.capabilitiesLabel}</h3>}
+          className="flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:[&_h3]:col-span-2"
+          duration={55}
+          minItems={3}
+        >
+          {behind.capabilities.map((item) => (
+            <span
+              key={item}
+              className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-bBORDERFADE bg-bCARD px-4 py-2 text-sm"
+            >
+              {item}
+            </span>
+          ))}
+        </ChipMarquee>
 
-        <div className="flex flex-col gap-3">
-          <h3 className="text-sm font-semibold opacity-70">
-            {behind.stackLabel}
-          </h3>
-          <ChipMarquee
-            label={behind.stackLabel}
-            duration={45}
-            reverse
-            minItems={6}
-          >
-            {stack.map((skill) => (
-              <SkillChip key={skill.name} skill={skill} />
-            ))}
-          </ChipMarquee>
-        </div>
+        <ChipMarquee
+          label={behind.stackLabel}
+          heading={<h3 className="text-sm font-semibold opacity-70">{behind.stackLabel}</h3>}
+          className="flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:[&_h3]:col-span-2"
+          duration={45}
+          reverse
+          minItems={3}
+        >
+          {stack.map((skill) => (
+            <SkillChip key={skill.name} skill={skill} />
+          ))}
+        </ChipMarquee>
       </div>
     </HomeSection>
   );

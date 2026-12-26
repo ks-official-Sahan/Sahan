@@ -3,21 +3,10 @@
 import SkillGlyph from "@/components/common/SkillGlyph";
 import TitleBlock from "@/components/common/TitleBlock";
 import Marquee from "@/components/ui/marquee";
+import { skillVars } from "@/lib/skills/brand-color";
 import { cn } from "@/lib/utils";
 import type { Skill } from "@/types/skills";
 import React, { useState } from "react";
-
-// Brand colours are exposed as CSS variables (light + dark) instead of being
-// picked in JS from the current theme. That keeps server and client markup
-// identical (no theme-dependent hydration mismatch) and lets Tailwind's
-// `dark:` variant switch them.
-const skillVars = (skill: Skill) =>
-  ({
-    "--skill-light": skill.baseColor.light,
-    "--skill-dark": skill.baseColor.dark,
-    "--skill-light-tint": `${skill.baseColor.light}2e`,
-    "--skill-dark-tint": `${skill.baseColor.dark}2e`,
-  }) as React.CSSProperties;
 
 const colorClass =
   "text-[color:var(--skill-light)] dark:text-[color:var(--skill-dark)]";

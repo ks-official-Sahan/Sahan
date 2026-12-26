@@ -6,7 +6,8 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 ## Known open issues
 
-- At width 640px and up, the open cookie banner covers the footer Legal links.
+- The skill cylinder on `/about` needs CSS scroll timelines. Browsers without them show the same grid flat, with the same height and buttons.
+- Portfolio 2.5.0 was checked in Chromium with touch emulation only, not in Safari and not on a real phone.
 - AI release 1 (`feat/ai-core-1`): a provider key added to the environment after the release looks like an existing provider to the prompt-training rule, so chat may use it. Overview warns about it; it is not blocked.
 - AI release 1: the Activity period and view links (`analyticsHref`, `app/admin/(panel)/ai/activity/analytics.tsx`) drop the log filters. The "Older attempts" link drops the period and view.
 - AI release 1: while a provider incident is open, requests still try that provider. This is by design: the incident is shown, and the next success closes it.
@@ -47,6 +48,23 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 | 2026-12-26 | 259f3ff | settings | The maintenance end time was shown and saved as if the local time were UTC | Converted both ways in the Settings form | not checked |
 | 2026-12-26 | d68bc6f | admin dialogs | Confirmations used the browser's own dialogs, which look foreign and cannot name the action | `ConfirmDialog.tsx`; no `window.confirm`, `alert` or `prompt` is left | no |
 | 2026-12-26 | a5f4b76 | AI providers | Mistral was listed as free, but its Free mode no longer includes API use | Paid provider in `adapters.ts` and `policy.ts`; needs paid use allowed | no |
+| 2026-12-25 | a05e0c7 | nav | With the mobile menu open, the faded header still took taps: the theme buttons did nothing or opened the search palette | The header is `inert` while the menu is open | not checked |
+| 2026-12-25 | a05e0c7 | nav | The mobile menu stayed open after a link was followed, and after the window grew past 1023px, which left the page unusable | The menu belongs to the path it was opened on, and closes at the desktop width | not checked |
+| 2026-12-25 | a05e0c7 | home | Only some rows of "Tools I work with" moved, the others wrapped, and play did not restart a row while its button had focus | Every row is one marquee with drag, back, pause and forward (`components/ui/marquee.tsx`) | not checked |
+| 2026-12-25 | a05e0c7 | works | On the skill rows, a tap on a repeated chip did nothing, because the copies are inert | The marquee passes the tap to the first copy | not checked |
+| 2026-12-25 | a05e0c7 | about | The skill grid was one column of 200px cards on phones | `SkillDrum`: three to six columns in a fixed-height cylinder; flat with reduced motion | not checked |
+| 2026-12-26 | a05e0c7 | cache, db | `/about` failed with "`use cache` function took too long during prerendering": a database connection that never opened had no time limit, so the fill waited until Next stopped the render | One try of a database cache fill ends after 10 s and is retried (`retryUnavailable` in `lib/cache/cached.ts`); connecting ends after 10 s (`lib/db/prisma.ts`) | not checked |
+| 2026-12-26 | 627b6b2 | home | A mouse press released just outside a tool row before it became a drag left the row stopped and ignoring later drags | The press ends on the window, not on the row (`components/ui/marquee.tsx`) | not checked |
+| 2026-12-26 | 627b6b2 | admin | At 320px the two-factor button on `/admin/account` was wider than its card, and wider than the page with Linux fonts | Its label wraps | not checked |
+| 2026-12-26 | 627b6b2 | theme | Brand colours saved with an opaque alpha part (`#rgbf`, `#rrggbbff`) skipped the contrast fix | `lib/skills/brand-color.ts` drops that part | not checked |
+| 2026-12-26 | 627b6b2 | ci | The E2E workflow uploaded no report or traces: `.tmp-e2e` is a hidden folder, which `upload-artifact` skips | Hidden files on, with the paths named one by one (`.github/workflows/e2e.yml`) | not checked |
+| 2026-12-26 | a05e0c7 | home | The tool rows stopped under the cursor and ignored a sideways trackpad swipe | Only a held row stops; a sideways wheel moves it (`components/ui/marquee.tsx`) | not checked |
+| 2026-12-26 | a05e0c7 | admin, sign-in, chat | A second focus ring around all six code cells and around the chat field: plain `outline-none` loses to the site-wide `:focus-visible` rule | `focus-visible:outline-none` on fields that show focus another way | not checked |
+| 2026-12-26 | a05e0c7 | admin | A sheet inside a `space-y-*` parent opened at the top on phones and 16 px low on desktop | Forced top margin in `components/admin/ui/Sheet.tsx` | not checked |
+| 2026-12-26 | a05e0c7 | about | With reduced motion, the lower icons of a long skill picker were cut off and could not be reached | The still column scrolls (`components/ui/marquee.tsx`) | not checked |
+| 2026-12-25 | a05e0c7 | theme | 23 brand colours of skill icons had a contrast under 2:1 in one theme | `lib/skills/brand-color.ts` mixes them to 3:1 | not checked |
+| 2026-12-25 | a05e0c7 | home | The hero callouts overlapped on narrow phones | Labels keep a distance of 24px | not checked |
+| 2026-12-25 | a05e0c7 | consent | The open cookie banner covered the footer Legal links | Focused controls scroll clear of the banner, and widths under 1024px get 7rem of room below the page while it is open | not checked |
 | 2026-12-25 | uncommitted | strict limits | The confirm dialog sat inside the limits form, so one form was nested in another. Found in the AI pages redesign | The dialog is outside the form (`components/admin/ai/StrictLimits.tsx`) | not checked |
 | 2026-12-25 | uncommitted | provider page | The price and limit tables made the page wider than a phone, and their hidden labels widened it more | Columns fold on phones and the table wrappers are `relative` | not checked |
 | 2026-12-25 | uncommitted | admin skeletons | Every admin skeleton sat 32 px lower than its page, so the content jumped up on load: the hidden "Loading" text came first and took the spacing | The text is last in `SkeletonPage` | not checked |

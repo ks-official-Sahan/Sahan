@@ -1,10 +1,9 @@
 "use client";
 
+import SkillDrum from "@/components/about/SkillDrum";
 import SkillGroupCard from "@/components/about/SkillGroupCard";
 import TabChip from "@/components/about/TabChip";
 import ChipMarquee from "@/components/common/ChipMarquee";
-import SkillGlyph from "@/components/common/SkillGlyph";
-import SkillCard from "@/components/common/SkillCard";
 import SkillChip from "@/components/common/SkillChip";
 import HomeSection from "@/components/home/HomeSection";
 import SectionHeading from "@/components/home/SectionHeading";
@@ -142,21 +141,7 @@ const SkillSection = ({ content, categories: managedCategories }: SkillSectionPr
         }
       />
 
-      {layout === layoutFilter.options[0].id ? categoryView : (
-        <div className="flex flex-wrap justify-center pt-12">
-          {allSkills.map((skill) => (
-            <SkillCard
-              key={skill.name}
-              title={skill.name}
-              icon={<SkillGlyph
-                skill={skill}
-                size={skill.variant === "stroke" ? 40 : 60}
-                className="text-black dark:text-white group-hover/canvas-card:text-white"
-              />}
-            />
-          ))}
-        </div>
-      )}
+      {layout === layoutFilter.options[0].id ? categoryView : <SkillDrum skills={allSkills} />}
     </HomeSection>
   );
 };

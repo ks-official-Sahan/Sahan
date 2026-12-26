@@ -19,7 +19,7 @@ const SideBar = ({ currentPath, title, opened, close }: SideBarProps) => {
   const panelRef = useRef<HTMLDivElement>(null);
   const columnRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const previouslyFocused = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
   const unclip = useRef<number | undefined>(undefined);
 
   // The page follows a swipe: same push math as the CSS, scaled by progress.
@@ -72,16 +72,13 @@ const SideBar = ({ currentPath, title, opened, close }: SideBarProps) => {
     };
   }, [opened]);
 
-  // Move focus into the panel on open; restore it to whatever had focus
-  // before opening (the burger button) on close.
+  // Move focus into the panel on open, back to the menu button on close. By id, not
+  // document.activeElement: Safari does not focus a tapped button, and the header is
+  // already inert when this runs.
   useEffect(() => {
-    if (opened) {
-      previouslyFocused.current = document.activeElement as HTMLElement | null;
-      closeButtonRef.current?.focus();
-    } else {
-      previouslyFocused.current?.focus();
-      previouslyFocused.current = null;
-    }
+    if (opened) closeButtonRef.current?.focus();
+    else if (wasOpen.current) document.querySelector<HTMLElement>('[aria-controls="mobile-nav-drawer"]')?.focus({ preventScroll: true });
+    wasOpen.current = opened;
   }, [opened]);
 
   // Escape closes; Tab is trapped inside the panel while open.
@@ -127,7 +124,11 @@ const SideBar = ({ currentPath, title, opened, close }: SideBarProps) => {
       inert={!opened}
       data-open={opened}
       // Taps on the inert page card fall through to here: tap outside the menu closes it.
-      onClick={(event) => event.target === event.currentTarget && close()}
+      // So does a link to the page already open, which changes no path to close it by.
+      onClick={(event) => {
+        const link = (event.target as Element).closest("a");
+        if (event.target === event.currentTarget || link?.pathname === window.location.pathname) close();
+      }}
       className="site-drawer fixed inset-x-0 top-0 z-[1] h-dvh bg-bBG"
     >
       <div

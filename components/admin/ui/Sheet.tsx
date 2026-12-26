@@ -56,8 +56,9 @@ export default function Sheet({
         if (event.target === event.currentTarget) event.currentTarget.close();
       }}
       className={cn(
-        "m-0 mt-auto max-h-[88dvh] w-full max-w-none overflow-hidden rounded-t-3xl border border-border bg-card p-0 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-foreground shadow-[var(--admin-pop)]",
-        "s768:ml-auto s768:mt-0 s768:h-dvh s768:max-h-none s768:w-[28rem] s768:rounded-none s768:rounded-l-3xl s768:border-y-0 s768:border-r-0 s768:pl-0",
+        // Forced: a parent's space-y-* gives its children a top margin, which lifted the sheet off its edge.
+        "m-0 !mt-auto max-h-[88dvh] w-full max-w-none overflow-hidden rounded-t-3xl border border-border bg-card p-0 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-foreground shadow-[var(--admin-pop)]",
+        "s768:ml-auto s768:!mt-0 s768:h-dvh s768:max-h-none s768:w-[28rem] s768:rounded-none s768:rounded-l-3xl s768:border-y-0 s768:border-r-0 s768:pl-0",
         "admin-sheet open:flex open:flex-col"
       )}
     >

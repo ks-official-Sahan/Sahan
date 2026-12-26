@@ -33,7 +33,7 @@ export function describeError(error: unknown, depth = 0): string {
 export function isDbUnavailable(error: unknown): boolean {
   const code = (error as { code?: unknown } | null)?.code;
   if (code === "P1001" || code === "P1002" || code === "P1008" || code === "P1017" || code === "P2024" || code === "P2028" || code === "DB_RESTING") return true;
-  return /expired transaction|Transaction API error|Can't reach database|timed out|ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up|Connection terminated|exceeded the (?:data transfer |compute time )?quota|\b53000\b|HTTP status 402|server response: 402|endpoint has been disabled/i.test(
+  return /expired transaction|Transaction API error|Can't reach database|timed out|timeout exceeded when trying to connect|ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up|Connection terminated|exceeded the (?:data transfer |compute time )?quota|\b53000\b|HTTP status 402|server response: 402|endpoint has been disabled/i.test(
     describeError(error)
   );
 }

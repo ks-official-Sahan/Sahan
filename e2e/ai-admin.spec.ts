@@ -134,6 +134,23 @@ test.describe("developer with an authenticator app and a passkey", () => {
 
       // The started passkey ended any earlier code ticket: the code form must fetch a new one.
       await expect(passkey).toBeEnabled();
+      // The sixth digit sends the code, so there is no button for it; only the current cell shows focus.
+      const code = page.getByRole("textbox", { name: "Authenticator code" });
+      // The sheet meets its edges: the bottom on a phone, top and bottom on a desktop.
+      const desktop = page.viewportSize()!;
+      const edges = async () => { const box = (await page.getByRole("dialog").boundingBox())!; return [Math.round(box.y), Math.round(box.y + box.height)]; };
+      await expect.poll(edges).toEqual([0, desktop.height]);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect.poll(async () => (await edges())[1]).toBe(844);
+      await page.setViewportSize(desktop);
+      await expect(page.getByRole("dialog").getByRole("button", { name: "Confirm" })).toHaveCount(0);
+      await code.focus();
+      await expect.poll(() => code.evaluate((el) => { const s = getComputedStyle(el); return s.outlineStyle === "none" || s.outlineColor === "rgba(0, 0, 0, 0)"; })).toBe(true);
+      // A refused code empties the field and puts the cursor back in it.
+      await code.fill("000000");
+      await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("That did not match. Try again.");
+      await expect(code).toHaveValue("");
+      await expect(code).toBeFocused();
       await enterUnlockCode(page, secret!);
       await page.getByRole("button", { name: "Lock now" }).click();
 

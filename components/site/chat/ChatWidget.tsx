@@ -296,7 +296,7 @@ export default function ChatWidget({ greeting, suggestedQuestions }: ChatWidgetP
               enterKeyHint="send"
               disabled={isLoading}
               aria-label="Message"
-              className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm outline-none placeholder:opacity-50 disabled:opacity-50"
+              className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm focus-visible:outline-none placeholder:opacity-50 disabled:opacity-50"
             />
             <button
               type="button"

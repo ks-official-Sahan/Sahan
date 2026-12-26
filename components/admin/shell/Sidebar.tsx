@@ -48,7 +48,7 @@ export default function Sidebar({
           )}
         </Link>
       </div>
-      <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain overflow-x-hidden py-4", collapsed ? "px-2" : "px-3")}>
+      <div className={cn("min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain py-4", collapsed ? "px-2" : "px-3")}>
         <Nav sections={sections} collapsed={collapsed} />
       </div>
       <div className={cn("shrink-0 border-t border-border p-2", collapsed && "flex justify-center")}>

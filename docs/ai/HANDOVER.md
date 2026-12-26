@@ -63,7 +63,7 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 ## Mobile feel (2026-12-22)
 
-- `hoverOnlyWhenSupported` is on in `tailwind.config.ts`: every `hover:` class needs a real pointer. Anything shown only on hover needs its own touch rule (see `SkillCard.tsx`).
+- `hoverOnlyWhenSupported` is on in `tailwind.config.ts`: every `hover:` class needs a real pointer. Anything shown only on hover needs its own touch rule.
 - The viewport is `viewport-fit=cover`, `interactive-widget=resizes-content` (`app/layout.tsx`). New elements pinned to the bottom or side pad with `env(safe-area-inset-*)`.
 - `theme-color` follows the theme on screen: `barColors` on `ThemeProvider`. Change it with the page background. The manifest colours match the light theme.
 - Form fields are at least 16 px on touch screens (`style/globals.css`), so iOS does not zoom.
@@ -72,6 +72,16 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 - Chrome's device toolbar clips every cross-origin iframe when the emulated pixel ratio differs from the screen's. A clipped Turnstile there is not a page bug: check on a phone.
 - `.admin-root` safe-area padding is in `:where()`, so a frame's own `px-*` wins. Use `ease-out-strong`, not `ease-[var(--ease-out)]` (ambiguous, dropped by Tailwind).
 - Not checked on a real phone.
+
+## Mobile and responsive pass (2026-12-26, portfolio 3.1.0)
+
+- Merged to master in PR 195. Causes and fixes are in `docs/ai/BUGS.md`.
+- `components/ui/marquee.tsx` is the one marquee. Drag, flick and the buttons move the CSS animation through `currentTime`. Hold it with `data-held`, never `animation.pause()`: after that call it ignores the CSS play state.
+- `components/about/SkillDrum.tsx` is a normal scroller. The cylinder is CSS only (`.skill-drum-item` in `style/globals.css`), with no scroll snap: snapping measures the turned cards and pulls the drum off its start.
+- The rows keep moving under the cursor on purpose. The small pause button stays: WCAG 2.2.2 needs a way to stop content that moves by itself.
+- The AI unlock dialog (`StepUpDialog.tsx`) has no Confirm button: the sixth digit sends the code, and a refused code empties the field. Sign-in and backup restore keep their buttons.
+- Colour skill icons with `skillVars` from `lib/skills/brand-color.ts`, which keeps 3:1 in both themes.
+- `e2e/responsive.spec.ts` checks the routes in its lists (13 public pages, the sign-in screens, 23 admin pages; no work detail page) at six widths for sideways overflow and for covered controls. The covered check sees only controls inside the first screen, not further down the page. Add new routes to its lists.
 
 ## SEO and identity (2026-12-21)
 
