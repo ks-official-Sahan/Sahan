@@ -145,8 +145,7 @@ test("sub-pages follow permissions; a lone visible sub-page drops the sub-list",
       assert.ok(child.href === entry.href || child.href.startsWith(`${entry.href}/`), child.href);
       assert.ok(known.has(child.permission), child.href);
     }
-    // Media's own address opens the Library until it has an Overview (#205).
-    if (entry.children && entry.href !== "/admin/media") assert.equal(entry.children[0].href, entry.href, `${entry.href} lists its own page first`);
+    if (entry.children) assert.equal(entry.children[0].href, entry.href, `${entry.href} lists its own page first`);
   }
   assert.deepEqual(
     item(PERMISSIONS, "/admin/chatbot")?.children?.map((child) => child.label),
@@ -158,6 +157,8 @@ test("sub-pages follow permissions; a lone visible sub-page drops the sub-list",
     ["Overview", "Conversations"]
   );
   assert.equal(item(PERMISSIONS, "/admin/works")?.children?.length, 5);
-  // A lone sub-page at another address is still listed.
-  assert.deepEqual(item(["viewMedia"], "/admin/media")?.children, [{ href: "/admin/media/library", label: "Library", permission: "viewMedia" }]);
+  assert.deepEqual(
+    item(["viewMedia"], "/admin/media")?.children?.map((child) => child.label),
+    ["Overview", "Library"]
+  );
 });

@@ -28,7 +28,7 @@ export interface ChainSaveInput {
 }
 
 export interface ChainTx {
-  /** Every account saved in the panel. */
+  /** Every account saved in the panel, none of which can be removed until this transaction ends. */
   accountIds: () => Promise<string[]>;
   replace: MediaUploadChainRepo["replace"];
   audit: (event: AuditEvent) => Promise<void>;

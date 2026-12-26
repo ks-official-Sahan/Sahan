@@ -13,7 +13,7 @@ export const chainDeps: ChainDeps = {
   transaction: (fn) =>
     withTx((tx) =>
       fn({
-        accountIds: async () => (await tx.mediaAccounts.list()).map((account) => account.id),
+        accountIds: () => tx.mediaAccounts.holdAll(),
         replace: tx.mediaUploadChains.replace,
         audit: (event) => audit(event, tx),
       }),

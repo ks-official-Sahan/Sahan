@@ -58,6 +58,7 @@ export async function updateMedia(
   );
 
   if (result.ok) {
+    revalidatePath("/admin/media");
     revalidatePath("/admin/media/library");
     revalidatePath(`/admin/media/${mediaId}`);
   }
@@ -71,6 +72,7 @@ export async function deleteMedia(mediaId: string): Promise<DeleteMediaResult> {
   const result = await deleteMediaService(mediaId, auth.user);
   if (result.ok) {
     await forgetKept(TAGS.mediaLinks);
+    revalidatePath("/admin/media");
     revalidatePath("/admin/media/library");
     revalidatePath(`/admin/media/${mediaId}`);
   }
@@ -96,6 +98,7 @@ export async function syncSiteFilesAction(input: unknown): Promise<SiteSyncState
     });
     if (result.ok && result.added > 0) {
       forgetUsage();
+      revalidatePath("/admin/media");
       revalidatePath("/admin/media/library");
     }
     return result;

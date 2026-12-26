@@ -9,6 +9,7 @@ import { repos, withTx } from "@/lib/data";
 import { getEnv } from "@/lib/env";
 import { siteOriginsFromEnv } from "@/lib/site/active-url";
 
+import { appendToMainUploadChain } from "../chains";
 import { accountFetch } from "../registry";
 import { testConnection } from "./connection-test";
 import type { AccountDeps } from "./core";
@@ -27,6 +28,7 @@ export function accountDeps(): AccountDeps {
           fn({
             accounts: tx.mediaAccounts,
             chains: tx.mediaUploadChains,
+            joinMainChain: (id, actor) => appendToMainUploadChain(tx, id, actor),
             audit: async (event) => {
               await audit(event as Parameters<typeof audit>[0], tx);
             },

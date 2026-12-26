@@ -49,6 +49,9 @@ export function mediaAccountRepo(client: DbClient): MediaAccountRepo {
     async hold(id) {
       return (await client.$queryRaw<unknown[]>`SELECT id FROM ${table("media_accounts")} WHERE id = ${id} FOR KEY SHARE`).length > 0;
     },
+    async holdAll() {
+      return (await client.$queryRaw<Array<{ id: string }>>`SELECT id FROM ${table("media_accounts")} FOR KEY SHARE`).map((row) => row.id);
+    },
     async lock(id) {
       return (await client.$queryRaw<unknown[]>`SELECT id FROM ${table("media_accounts")} WHERE id = ${id} FOR UPDATE`).length > 0;
     },
