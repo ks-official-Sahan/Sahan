@@ -281,6 +281,13 @@ test("a changed address needs every secret again, also from a developer and also
   assert.equal((await updateAccount({ actor: developer, id: "r2-main", settings: { ...settings, publicUrl: "https://new.example.com/" } }, w.deps)).ok, true, "a trailing slash is the same address");
 });
 
+test("another R2 account id is a changed address", async () => {
+  const w = world();
+  await create(w);
+  const result = await updateAccount({ actor: developer, id: "r2-main", settings: { ...R2, accountId: "c".repeat(32) } }, w.deps);
+  assert.deepEqual(result, { ok: false, error: "secrets_needed", fields: ["accessKeyId", "secretAccessKey"] });
+});
+
 test("an endpoint that appears on an S3 account is a changed address", async () => {
   const w = world();
   const settings = { region: "us-east-1", bucket: "media", publicUrl: "https://cdn.example.com" };

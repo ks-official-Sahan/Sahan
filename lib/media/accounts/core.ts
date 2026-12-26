@@ -327,7 +327,8 @@ export async function updateAccount(
   }
 
   const spec = specOf(row.provider);
-  const addressChanged = spec.some((field) => field.address && addressOf(settings[field.name]) !== addressOf(row.settings?.[field.name]));
+  // An R2 account id is an address too: the bucket's host is built from it.
+  const addressChanged = spec.some((field) => (field.address || field.name === "accountId") && addressOf(settings[field.name]) !== addressOf(row.settings?.[field.name]));
   if (addressChanged) {
     const held = storedFields(row);
     const missing = spec.filter((field) => field.secret && !entered[field.name] && (field.required || held.includes(field.name))).map((field) => field.name);
