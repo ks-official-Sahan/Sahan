@@ -182,7 +182,7 @@ const openRouterAdapter = (id: string, keyVar: "OPENROUTER_API_KEY" | "OPENROUTE
   id,
   label: id === "openrouter" ? "OpenRouter" : "OpenRouter (second key)",
   paidModel: (_env, model) => !model.endsWith(":free"),
-  // Free models only, unless OPENROUTER_ALLOW_PAID_MODELS: the adapter itself refuses a paid model id.
+  // Free models only, unless a developer allowed paid use or, with no saved answer, OPENROUTER_ALLOW_PAID_MODELS: the adapter itself refuses a paid model id.
   paid: () => false,
   missing: (env) => need(env, keyVar),
   create: ({ env, purpose, fetch, override }) =>
@@ -190,8 +190,8 @@ const openRouterAdapter = (id: string, keyVar: "OPENROUTER_API_KEY" | "OPENROUTE
       apiKey: env[keyVar]!,
       model: override?.model ?? textModels(env, purpose).openrouter,
       baseUrl: env.OPENROUTER_BASE_URL,
-      // A saved paid entry already passed the paid rule and was confirmed by name.
-      allowPaidModels: override?.paid === true || env.OPENROUTER_ALLOW_PAID_MODELS,
+      // A saved answer wins, both ways; the environment decides only without one.
+      allowPaidModels: override?.paid ?? env.OPENROUTER_ALLOW_PAID_MODELS,
       fetch,
       name: id,
     }),
@@ -550,7 +550,7 @@ export function resolvedProviders(
   const byId = new Map(adapters.map((adapter) => [adapter.id, adapter]));
   const providers = entries.map((entry, index) => {
     const adapter = byId.get(entry.group)!;
-    const provider = adapter.create({ env, purpose, fetch: fetchImpl, override: { model: entry.model ?? undefined, effort: entry.effort, paid: entry.paid } });
+    const provider = adapter.create({ env, purpose, fetch: fetchImpl, override: { model: entry.model ?? undefined, effort: entry.effort, paid: entry.paid ?? config.providers?.[adapter.id]?.paidUse } });
     return {
       // A saved entry is named provider/model; health and limits still key on the group.
       name: saved ? entry.name : provider.name,
