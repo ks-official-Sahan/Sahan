@@ -23,6 +23,11 @@ test("every bundled skill reads at 3:1 in both themes", () => {
   }
 });
 
-test("anything but plain hex passes through", () => {
-  assert.equal(readableBrand("rebeccapurple", "light"), "rebeccapurple");
+test("an opaque alpha part changes nothing", () => {
+  assert.equal(readableBrand("#FE5F", "light"), readableBrand("#FE5", "light"));
+  assert.equal(readableBrand("#F1E05AFF", "light"), readableBrand("#F1E05A", "light"));
+});
+
+test("anything but opaque hex passes through", () => {
+  for (const color of ["rebeccapurple", "#fe58", "#f1e05a80", "#12345"]) assert.equal(readableBrand(color, "light"), color);
 });

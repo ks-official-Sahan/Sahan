@@ -69,7 +69,7 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 - The rows keep moving under the cursor on purpose. The small pause button stays: WCAG 2.2.2 needs a way to stop content that moves by itself.
 - The AI unlock dialog (`StepUpDialog.tsx`) has no Confirm button: the sixth digit sends the code, and a refused code empties the field. Sign-in and backup restore keep their buttons.
 - Colour skill icons with `skillVars` from `lib/skills/brand-color.ts`, which keeps 3:1 in both themes.
-- `e2e/responsive.spec.ts` checks every public page, the sign-in screens and 23 admin pages at six widths for sideways overflow and covered controls. Add new routes to its lists.
+- `e2e/responsive.spec.ts` checks the routes in its lists (13 public pages, the sign-in screens, 23 admin pages; no work detail page) at six widths for sideways overflow and for covered controls. The covered check sees only controls inside the first screen, not further down the page. Add new routes to its lists.
 
 ## SEO and identity (2026-12-21)
 

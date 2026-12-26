@@ -10,7 +10,9 @@ const MIN_CONTRAST = 3;
 type Rgb = [number, number, number];
 
 function parse(hex: string): Rgb | null {
-  const digits = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(hex.trim())?.[1];
+  // The CMS also takes an alpha part; a fully opaque one (#rgbf, #rrggbbff) says nothing more than the colour.
+  const match = /^#(?:([\da-f]{3})f?|([\da-f]{6})(?:ff)?)$/i.exec(hex.trim());
+  const digits = match?.[1] ?? match?.[2];
   if (!digits) return null;
   const full = digits.length === 3 ? [...digits].map((c) => c + c).join("") : digits;
   return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)) as Rgb;
@@ -31,7 +33,7 @@ export function contrast(a: string, b: string): number {
 /** A brand colour, moved toward black (light theme) or white (dark) only as far as it takes to be seen. */
 export function readableBrand(color: string, theme: keyof typeof SURFACE): string {
   const rgb = parse(color);
-  if (!rgb) return color; // not plain hex (the CMS allows none today): leave it alone
+  if (!rgb) return color; // not an opaque hex colour: leave it alone
   const end = theme === "light" ? 0 : 255;
   for (let step = 0; step <= 20; step++) {
     const mixed = `#${rgb.map((v) => Math.round(v + (end - v) * (step / 20)).toString(16).padStart(2, "0")).join("")}`;

@@ -118,6 +118,9 @@ export default function Marquee({
     swallowClick.current = false;
     hold(true);
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, last: vertical ? event.clientY : event.clientX, at: event.timeStamp, velocity: 0, moving: false };
+    // On the window: a press that has not become a drag is not captured, so it can end outside the track.
+    window.addEventListener("pointerup", onPointerEnd);
+    window.addEventListener("pointercancel", onPointerEnd);
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLElement>) => {
@@ -137,16 +140,19 @@ export default function Marquee({
     moveBy(moved);
   };
 
-  const onPointerEnd = (event: React.PointerEvent) => {
+  // Reads only refs, so the copy a press registered stays right after a render.
+  function onPointerEnd(event: PointerEvent) {
     const press = drag.current;
     if (!press || event.pointerId !== press.id) return;
+    window.removeEventListener("pointerup", onPointerEnd);
+    window.removeEventListener("pointercancel", onPointerEnd);
     drag.current = null;
     swallowClick.current = press.moving;
     // Held still before letting go: no flick.
     const flick = press.moving && event.type === "pointerup" && event.timeStamp - press.at < 60 ? press.velocity * FLICK_MS : 0;
     if (Math.abs(flick) > 4) glide(flick, FLICK_MS);
     else hold(false);
-  };
+  }
 
   // A drag is not a click. And the copies are inert, so a click on one lands on the track
   // behind it: hand it to the same item in the first copy, which is the live one.
@@ -224,8 +230,6 @@ export default function Marquee({
         ref={trackRef}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={onPointerEnd}
-        onPointerCancel={onPointerEnd}
         onClickCapture={onClickCapture}
         onDragStart={(event) => event.preventDefault()}
         className={cn(

@@ -96,7 +96,8 @@ export function MfaFlow({ enabled, email }: { enabled: boolean; email: string })
         }}
       >
         <PasswordField label="Your password" name="password" autoComplete="current-password" required maxLength={128} />
-        <SubmitButton variant={enabled ? "danger" : "secondary"} pendingLabel="Sending code...">
+        {/* The label wraps: on one line it is wider than its card on a 320px screen. */}
+        <SubmitButton variant={enabled ? "danger" : "secondary"} pendingLabel="Sending code..." className="h-auto min-h-12 whitespace-normal py-2">
           {enabled ? "Email me a code to turn it off" : "Email me a code to turn it on"}
         </SubmitButton>
       </ActionForm>

@@ -13,7 +13,7 @@ const PHONE = { width: 390, height: 844 };
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 // Smallest phone, the step where the header gains its button, tablet, laptop, wide screen.
 const WIDTHS = [320, 480, 768, 1024, 1280, 1920] as const;
-const ROUTES = ["/", "/about", "/contact", "/cv", "/feedback", "/privacy", "/cookies", "/terms", "/works", "/updates", `/updates/${E2E_POSTS.published.slug}`] as const;
+const ROUTES = ["/", "/about", "/contact", "/cv", "/feedback", "/privacy", "/privacy/request", "/cookies", "/terms", "/refunds", "/works", "/updates", `/updates/${E2E_POSTS.published.slug}`] as const;
 
 // The AI pages keep their own specs; these are the panel's lists, forms and settings.
 const ADMIN_ROUTES = ["", "/account", "/audit", "/backups", "/blog", "/blog/new", "/chatbot", "/content", "/emails", "/feedback", "/leads", "/media", "/monitoring", "/roles", "/sessions", "/settings", "/trash", "/users", "/webhooks", "/api-clients", "/works/projects", "/works/projects/new", "/works/skills"] as const;
@@ -57,7 +57,11 @@ function pageOverflow(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const width = document.documentElement.clientWidth;
     if (document.documentElement.scrollWidth <= width + 1) return [];
-    const wide = [...document.body.querySelectorAll("*")].filter((el) => el.getBoundingClientRect().right > width + 1).slice(0, 4);
+    const clipped = (el: Element) => {
+      for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) if (getComputedStyle(box).overflowX !== "visible") return true;
+      return false;
+    };
+    const wide = [...document.body.querySelectorAll("*")].filter((el) => el.getBoundingClientRect().right > width + 1 && !clipped(el)).slice(0, 4);
     return [`page is ${document.documentElement.scrollWidth}px wide on ${width}px`, ...wide.map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)}`)];
   });
 }
@@ -211,6 +215,20 @@ test.describe("home toolbox", () => {
     await expect(pause).toBeChecked();
   });
 
+  test("a press released just outside a row lets it go", async ({ page }) => {
+    await page.goto("/");
+    const row = rows(page).first();
+    await row.scrollIntoViewIfNeeded();
+    const copy = row.locator(".animate-marquee").first();
+    const line = (await copy.locator("..").boundingBox())!;
+    await page.mouse.move(line.x + 200, line.y + 2);
+    await page.mouse.down();
+    await expect(copy).toHaveCSS("animation-play-state", "paused");
+    await page.mouse.move(line.x + 200, line.y - 3); // less than a drag, so not captured
+    await page.mouse.up();
+    await expect(copy).toHaveCSS("animation-play-state", "running");
+  });
+
   test("a row keeps drifting under the cursor and follows a sideways wheel, not a vertical one", async ({ page }) => {
     await page.goto("/");
     const row = rows(page).first();
@@ -288,7 +306,12 @@ test.describe("about skill picker, moving the page", () => {
     const box = (await strip(page).boundingBox())!;
     const before = await page.evaluate(() => window.scrollY);
     const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Input.synthesizeScrollGesture", { x: box.x + 20, y: box.y + box.height / 2 + 40, yDistance: -250, gestureSourceType: "touch" });
+    // Step by step: Input.synthesizeScrollGesture moved nothing on the Linux CI runner.
+    const x = box.x + 20;
+    const y = box.y + box.height / 2 + 40;
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let up = 25; up <= 250; up += 25) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - up }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 100);
   });
 
@@ -402,7 +425,8 @@ test.describe("admin, every width", () => {
       await expect(page.locator("main [aria-busy='true']")).toHaveCount(0, { timeout: 15_000 });
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 800 });
-        expect.soft(await pageOverflow(page), `overflow at ${width}px`).toEqual([]);
+        // Polled: the dashboard's panels stream in, so one reading can catch a half-drawn page.
+        await expect.soft.poll(() => pageOverflow(page), { message: `overflow at ${width}px` }).toEqual([]);
         await expect.soft.poll(() => coveredControls(page, "header, main, aside"), { message: `covered at ${width}px` }).toEqual([]);
       }
     });
