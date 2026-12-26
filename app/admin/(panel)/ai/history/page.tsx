@@ -277,7 +277,9 @@ async function AiHistoryContent({ searchParams }: { searchParams: Promise<Query>
                       <p className="mt-0.5 text-xs text-muted-foreground">{REASON[item.reason] ?? item.reason}</p>
                       {/* Columns hidden on small screens are folded in here instead. */}
                       <p className="mt-1.5 text-xs text-muted-foreground s640:hidden">{formatDateTime(item.at)}</p>
-                      <div className="mt-1.5 text-xs text-muted-foreground lg:hidden">{item.who.name ?? item.who.email ?? "Unknown"}</div>
+                      <div className="mt-1.5 text-xs lg:hidden">
+                        <Who who={item.who} />
+                      </div>
                     </td>
                     <td className={`${tdClass} hidden whitespace-nowrap text-muted-foreground s640:table-cell`}>{formatDateTime(item.at)}</td>
                     <td className={`${tdClass} hidden lg:table-cell`}>

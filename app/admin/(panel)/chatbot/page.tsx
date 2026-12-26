@@ -25,14 +25,15 @@ export const metadata: Metadata = {
   robots: "noindex, nofollow, nocache",
 };
 
-// Each needs the permission its page checks: no link to a page the person cannot open.
-const PAGES: { href: string; title: string; note: string; permission: Permission }[] = [
-  { href: "/admin/chatbot/conversations", title: "Conversations", note: "What visitors asked, and what the chatbot answered.", permission: "viewChatHistory" },
-  { href: "/admin/chatbot/knowledge", title: "Knowledge", note: "Everything the chatbot knows and where it came from.", permission: "manageChatbotTraining" },
-  { href: "/admin/chatbot/training", title: "Training Data", note: "Answers written by hand for questions visitors ask.", permission: "manageChatbotTraining" },
-  { href: "/admin/chatbot/improvements", title: "Improvements", note: "Draft answers to approve, edit or dismiss.", permission: "manageChatbotTraining" },
-  { href: "/admin/chatbot/settings", title: "Settings", note: "The switch, how it sounds, its questions and its daily limit.", permission: "manageChatbot" },
-  { href: "/admin/chatbot/playground", title: "Playground", note: "Try a question or new settings before visitors get them.", permission: "manageChatbot" },
+// Each needs one of the permissions its page checks: no link to a page the person cannot open.
+const SETTINGS_PERMISSIONS: Permission[] = ["manageChatbot", "manageSettings"];
+const PAGES: { href: string; title: string; note: string; permissions: Permission[] }[] = [
+  { href: "/admin/chatbot/conversations", title: "Conversations", note: "What visitors asked, and what the chatbot answered.", permissions: ["viewChatHistory"] },
+  { href: "/admin/chatbot/knowledge", title: "Knowledge", note: "Everything the chatbot knows and where it came from.", permissions: ["manageChatbotTraining"] },
+  { href: "/admin/chatbot/training", title: "Training Data", note: "Answers written by hand for questions visitors ask.", permissions: ["manageChatbotTraining"] },
+  { href: "/admin/chatbot/improvements", title: "Improvements", note: "Draft answers to approve, edit or dismiss.", permissions: ["manageChatbotTraining"] },
+  { href: "/admin/chatbot/settings", title: "Settings", note: "The switch, how it sounds, its questions and its daily limit.", permissions: SETTINGS_PERMISSIONS },
+  { href: "/admin/chatbot/playground", title: "Playground", note: "Try a question or new settings before visitors get them.", permissions: ["manageChatbot"] },
 ];
 
 async function ChatbotDashboardContent() {
@@ -49,7 +50,7 @@ async function ChatbotDashboardContent() {
   const on = chatSwitchedOn(runtime, settings);
   const first = runtime.providers[0];
   const limitReached = replies !== null && replies >= dailyReplyLimit;
-  const canManage = hasPermission(user, "manageChatbot");
+  const canOpen = (permissions: Permission[]) => permissions.some((permission) => hasPermission(user, permission));
 
   return (
     <div className="space-y-8">
@@ -59,7 +60,7 @@ async function ChatbotDashboardContent() {
         <Status id="chatbot-state" title="On the public site" figure={on ? "On" : "Off"} tone={on ? "text-success" : undefined}>
           <p>{on ? "Visitors see the chat." : "Visitors do not see the chat."}</p>
         </Status>
-        <Status id="chatbot-provider" title="Answers first" figure={first ? (providerLabel(first.group ?? first.name) ?? first.name) : "Nobody"} tone={first ? undefined : "text-warning"}>
+        <Status id="chatbot-provider" title="First in configured chain" figure={first ? (providerLabel(first.group ?? first.name) ?? first.name) : "Nobody"} tone={first ? undefined : "text-warning"}>
           <p>{runtime.providers.length > 1 ? `${runtime.providers.length - 1} more to try if it fails.` : first ? "Nothing else is tried if it fails." : "No provider is set up."}</p>
         </Status>
         <Status
@@ -84,7 +85,7 @@ async function ChatbotDashboardContent() {
         <Notice tone="warning">
           <p>
             The chatbot is switched off.{" "}
-            {canManage ? (
+            {canOpen(SETTINGS_PERMISSIONS) ? (
               <>
                 Switch it on in{" "}
                 <Link href="/admin/chatbot/settings" className={linkClass}>
@@ -102,7 +103,7 @@ async function ChatbotDashboardContent() {
 
       <nav aria-label="Chatbot pages">
         <ul className={`${listFrameClass} divide-y divide-border`}>
-          {PAGES.filter((page) => hasPermission(user, page.permission)).map((page) => (
+          {PAGES.filter((page) => canOpen(page.permissions)).map((page) => (
             <li key={page.href}>
               <Link
                 href={page.href}

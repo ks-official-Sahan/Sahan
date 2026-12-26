@@ -93,6 +93,9 @@ function GroupRow({ group, view }: { group: GroupSummary; view: AnalyticsView })
         <span className="mt-1 block text-xs font-normal text-muted-foreground lg:hidden">
           {formatAverage(group.avgTokens, count)} tokens per attempt{group.unpriced > 0 ? ` · ${group.unpriced} with an unknown price` : ""}
         </span>
+        <span className="mt-1 block text-xs font-normal text-muted-foreground s1280:hidden">
+          Per day: {count(group.perDay.requests)} attempts, {formatMicros(group.perDay.costMicros)}. Per 30 days: {count(group.perMonth.requests)} attempts, {formatMicros(group.perMonth.costMicros)}.
+        </span>
       </th>
       <td className={`${tdClass} text-right tabular-nums`}>{count(group.requests)}</td>
       <td className={`${tdClass} text-right tabular-nums ${group.failures > 0 ? "font-semibold text-destructive" : ""}`}>{count(group.failures)}</td>

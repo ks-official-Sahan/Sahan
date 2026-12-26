@@ -26,11 +26,11 @@ export default function ConversationsClient({ canDelete = false }: { canDelete?:
   const queryClient = useQueryClient();
   const [offset, setOffset] = useState(0);
   const [filter, setFilter] = useState<ChatSessionFilter | undefined>();
-  const { data: sessions = [], isPlaceholderData, isError } = useAdminChatbotSessions({ limit: CHAT_SESSIONS_PAGE_SIZE, offset, ...(filter ? { filter } : {}) });
+  const { data: sessions = [], isPending, isPlaceholderData, isError } = useAdminChatbotSessions({ limit: CHAT_SESSIONS_PAGE_SIZE, offset, ...(filter ? { filter } : {}) });
 
   // Another filter or page is on its way and the old rows are still shown. The 30 s poll does not count: it must not dim the list.
   const stale = isPlaceholderData;
-  const isEmpty = !stale && !isError && sessions.length === 0;
+  const isEmpty = !isPending && !stale && !isError && sessions.length === 0;
   if (isEmpty && !filter && offset === 0) {
     return <EmptyState title="No conversations yet" description="Visitor chats will appear here once someone uses the chatbot." />;
   }
@@ -67,7 +67,7 @@ export default function ConversationsClient({ canDelete = false }: { canDelete?:
           <EmptyState title="No matching conversations" description="No conversation has a reply like this." />
         )
       ) : (
-        <div className={tableFrameClass} aria-busy={stale}>
+        <div className={tableFrameClass} aria-busy={stale || isPending}>
           <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]", "transition-opacity duration-150", stale && "opacity-60")}>
             <thead className="border-b border-border">
               <tr>

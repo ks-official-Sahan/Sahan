@@ -44,7 +44,7 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 - Branch `feat/ai-pages-redesign`, in a pull request, not on master. AI (overview, providers, chains, activity, history, blog writer, topics), Chatbot (all seven pages) and Settings. No server action, permission or schema changed.
 - Shared parts are new and described in `DESIGN.md`: `StatusBand`, `Notice`, `MoveButtons`, `ProgressBar`, `SettingsLayout`, `.admin-switch`, segmented choice, list card, quiet delete. Use them before writing a new pattern.
-- Each page has its own `skeleton.tsx`. Change the skeleton in the same edit as the page.
+- Each page has its own `skeleton.tsx`. Change the skeleton in the same edit as the page. Two are shared, so check both pages: `TrainingSkeleton` (Training, Improvements) and `ProviderDetailSkeleton` (provider detail, Voyage).
 - Tables fold columns into the first cell on phones. A table wrapper needs `relative`, or `sr-only` text inside it widens the page.
 - Looked at in Brave on 2026-12-26 at about 1456 px: all 14 AI and Chatbot pages dark, five also light. Phone widths were checked in Playwright only. Console errors per page are covered by `e2e/a11y.spec.ts`. The Conversations page lost its "Chatbot" back link, so it matches the other Chatbot pages.
 - The redesign is not checked on a real phone or against real AI providers.
