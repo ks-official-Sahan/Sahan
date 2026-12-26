@@ -28,6 +28,7 @@ export async function setStrictLimits(input: StrictLimitsInput, deps: ProviderSw
   if (!known) return { ok: false, error: "unknown_provider" };
   const parsed = strictLimitsSchema.safeParse(input.limits);
   if (!parsed.success) return { ok: false, error: "invalid" };
+  if (parsed.data.dailyNeurons !== undefined && input.providerId !== "cloudflare") return { ok: false, error: "invalid" };
   const next = cleanStrict(parsed.data);
   const refusal = checkStrictSave(input.providerId, next);
   if (refusal) return { ok: false, error: refusal };
@@ -70,6 +71,7 @@ function cleanStrict(value: StrictLimits): StrictLimits {
     if (Object.keys(clean).length > 0) out[kind] = clean;
   }
   if (value.usedElsewhere !== undefined) out.usedElsewhere = value.usedElsewhere;
+  if (value.dailyNeurons !== undefined) out.dailyNeurons = value.dailyNeurons;
   return out;
 }
 

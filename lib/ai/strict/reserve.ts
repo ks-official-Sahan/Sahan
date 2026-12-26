@@ -1,6 +1,6 @@
 import { aiConfigSchema, type AiConfig } from "@sahan-sac/ai-core/config";
 import type { AiReserve } from "@sahan-sac/ai-core/providers";
-import { ceilingUse, effectiveStrict, strictWindows } from "@sahan-sac/ai-core/strict-limits";
+import { ceilingUse, effectiveStrict, neuronsFor, strictWindows } from "@sahan-sac/ai-core/strict-limits";
 
 import type { AiStrictRepo, StrictReserveWindow } from "@/lib/data/ai-strict";
 import { log } from "@/lib/log";
@@ -10,6 +10,9 @@ import { log } from "@/lib/log";
 // work and runs no query. Refused, or a throw, means the attempt is not sent (the engine moves on).
 // A correction runs after the answer (`schedule`, the request's after()); if it never runs, the
 // reservation stays, which only over-counts.
+
+/** The counter row for a provider's neurons, beside its row for tokens. */
+export const neuronCounter = (providerId: string) => `${providerId}:neurons`;
 
 const NOOP_SETTLE = async () => {};
 
@@ -30,7 +33,7 @@ export function strictReserve(input: StrictReserveInput): AiReserve {
     if (!limits) return { ok: true, settle: NOOP_SETTLE };
     const now = input.now();
     const amount = call.image
-      ? { requests: 1, tokens: 0 }
+      ? { requests: 1, tokens: 0, input: 0, output: 0 }
       : ceilingUse({
           prompt: call.prompt,
           jsonSchema: typeof call.jsonMode === "object" ? call.jsonMode.schema : undefined,
@@ -44,19 +47,27 @@ export function strictReserve(input: StrictReserveInput): AiReserve {
       requestLimit: w.requests,
       tokenLimit: w.tokens,
       offset: w.offset,
+      ...(w.unit === "neurons" ? { other: { counterId: neuronCounter(providerId), amount: neuronsFor(call.model, amount) } } : {}),
     }));
     // An image's size in tokens is unknown: a token limit cannot be checked, so the image is not sent.
     if (call.image && windows.some((w) => w.tokenLimit !== null)) return { ok: false };
     if (windows.length === 0) return { ok: true, settle: NOOP_SETTLE };
-    if (!(await input.repo.reserve(providerId, windows, amount, now))) return { ok: false };
+    if (!(await input.repo.reserve(providerId, windows, { requests: amount.requests, tokens: amount.tokens }, now))) return { ok: false };
     if (call.image) return { ok: true, settle: NOOP_SETTLE };
     return {
       ok: true,
       settle: async (usage) => {
         const delta = usage.inputTokens + usage.outputTokens - amount.tokens;
+        const neurons = neuronsFor(call.model, { input: usage.inputTokens, output: usage.outputTokens }) - neuronsFor(call.model, amount);
         schedule(async () => {
           try {
-            await input.repo.settle(providerId, windows, delta, input.now());
+            const at = input.now();
+            const own = windows.filter((w) => !w.other);
+            const other = windows.filter((w) => w.other);
+            await Promise.all([
+              own.length > 0 && input.repo.settle(providerId, own, delta, at),
+              other.length > 0 && input.repo.settle(neuronCounter(providerId), other, neurons, at),
+            ]);
           } catch (error) {
             log.warn("AI strict limit correction failed", { error: error instanceof Error ? error.name : "unknown" });
           }

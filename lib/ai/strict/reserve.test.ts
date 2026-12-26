@@ -122,3 +122,26 @@ test("a settle that is never run (the request ended first) keeps the reservation
   if (result.ok) await assert.doesNotReject(result.settle({ inputTokens: 1, outputTokens: 1 }));
   assert.equal(settles.length, 0);
 });
+
+// Cloudflare's daily neurons (ticket #193).
+test("Cloudflare with nothing saved reserves neurons in their own counter, and corrects them from the reported use", async () => {
+  const { repo, calls, settles } = fakeRepo();
+  const reserve = strictReserve({ config: null, repo, now: () => NOW });
+  const result = await reserve({ provider: "cloudflare", model: "@cf/openai/gpt-oss-120b", prompt: PROMPT, maxTokens: 10_000 });
+  assert.equal(calls[0].windows.length, 1);
+  const [window] = calls[0].windows;
+  assert.equal(window.kind, "day");
+  assert.equal(window.tokenLimit, 9_500);
+  // 130 bytes in and 10,000 tokens out.
+  assert.deepEqual(window.other, { counterId: "cloudflare:neurons", amount: Math.ceil((130 * 31_818 + 10_000 * 68_182) / 1_000_000) });
+  if (result.ok) await result.settle({ inputTokens: 100, outputTokens: 1_000 });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(settles.find((each) => each.providerId === "cloudflare:neurons"), { providerId: "cloudflare:neurons", delta: Math.ceil((100 * 31_818 + 1_000 * 68_182) / 1_000_000) - window.other!.amount });
+});
+
+test("Cloudflare: a refused or unreachable counter means the request is not sent", async () => {
+  const call = { provider: "cloudflare", model: "@cf/openai/gpt-oss-20b", prompt: PROMPT, maxTokens: 100 };
+  assert.deepEqual(await strictReserve({ config: null, repo: fakeRepo(false).repo, now: () => NOW })(call), { ok: false });
+  const down = { ...fakeRepo().repo, reserve: async () => Promise.reject(new Error("no database")) };
+  await assert.rejects(strictReserve({ config: null, repo: down, now: () => NOW })(call));
+});

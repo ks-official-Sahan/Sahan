@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { setStrictLimitsAction } from "@/lib/actions/ai-strict-limits";
 import { toast } from "@/lib/admin/toast";
-import type { StrictLimits as Limits, StrictKind } from "@sahan-sac/ai-core/strict-limits";
+import { CLOUDFLARE_DEFAULT_DAILY_NEURONS, CLOUDFLARE_FREE_NEURONS, type StrictLimits as Limits, type StrictKind } from "@sahan-sac/ai-core/strict-limits";
 import { buttonVariants, fieldCompactClass } from "@/components/admin/ui/styles";
 import { useStepUp } from "./use-step-up";
 import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
@@ -13,7 +13,7 @@ import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
 // Strict limits (ticket #152). A developer saves them after the MFA window and a confirmation; others
 // read them. Used counts start when a strict limit is first set, and say so on the screen.
 
-export type StrictUsed = Partial<Record<StrictKind, { requests: number; tokens: number }>>;
+export type StrictUsed = Partial<Record<StrictKind, { requests: number; tokens: number }>> & { neurons?: number };
 
 const KINDS: readonly StrictKind[] = ["minute", "day", "month", "total"];
 const KIND_LABEL: Record<StrictKind, string> = { minute: "Per minute", day: "Per day (UTC)", month: "Per month (UTC)", total: "All time" };
@@ -30,11 +30,11 @@ const ERRORS: Record<string, string> = {
   unexpected: "Something went wrong. Please try again.",
 };
 
-type Draft = Record<StrictKind, { requests: string; tokens: string }> & { usedElsewhere: string };
+type Draft = Record<StrictKind, { requests: string; tokens: string }> & { usedElsewhere: string; dailyNeurons: string };
 
 function draftOf(limits: Limits | null): Draft {
   const text = (value: number | undefined) => (value === undefined ? "" : String(value));
-  const draft = { usedElsewhere: text(limits?.usedElsewhere) } as Draft;
+  const draft = { usedElsewhere: text(limits?.usedElsewhere), dailyNeurons: text(limits?.dailyNeurons) } as Draft;
   for (const kind of KINDS) draft[kind] = { requests: text(limits?.[kind]?.requests), tokens: text(limits?.[kind]?.tokens) };
   return draft;
 }
@@ -60,6 +60,9 @@ function limitsFrom(draft: Draft): Limits | null {
   const elsewhere = whole(draft.usedElsewhere, 0);
   if (elsewhere === null) return null;
   if (elsewhere !== undefined) out.usedElsewhere = elsewhere;
+  const neurons = whole(draft.dailyNeurons, 1);
+  if (neurons === null) return null;
+  if (neurons !== undefined) out.dailyNeurons = neurons;
   return out;
 }
 
@@ -90,6 +93,7 @@ export function StrictLimitsForm({
   const router = useRouter();
   const step = useStepUp(stepUp);
   const idPrefix = useId();
+  const neurons = providerId === "cloudflare";
   const [draft, setDraft] = useState<Draft>(() => draftOf(limits));
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -108,7 +112,11 @@ export function StrictLimitsForm({
         return;
       }
       if (result.error === "step_up_cancelled") return;
-      setNotice(ERRORS[result.error] ?? ERRORS.unexpected);
+      setNotice(
+        result.error === "above_allowance" && neurons
+          ? `Enter ${CLOUDFLARE_FREE_NEURONS.toLocaleString("en-US")} neurons or fewer: Cloudflare bills use above that.`
+          : (ERRORS[result.error] ?? ERRORS.unexpected),
+      );
       if (result.error === "stale") router.refresh();
     } catch {
       setNotice(ERRORS.unexpected);
@@ -130,6 +138,30 @@ export function StrictLimitsForm({
         <p className="text-sm">These limits stop requests before they are sent.</p>
         <p className="text-xs text-muted-foreground">Counters start when a strict limit is first set. A backup restore never lowers them.</p>
         {voyage ? <p className="text-xs text-muted-foreground">Until a total is saved, Voyage stops at 180,000,000 tokens (90% of its 200,000,000 free tokens) and does not restart.</p> : null}
+        {neurons ? (
+          <div className="space-y-1">
+            <label htmlFor={`${idPrefix}-neurons`} className="block text-sm font-semibold">
+              Neurons per day (UTC)
+            </label>
+            <input
+              id={`${idPrefix}-neurons`}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              step={1}
+              placeholder={String(CLOUDFLARE_DEFAULT_DAILY_NEURONS)}
+              value={draft.dailyNeurons}
+              disabled={!canEdit || busy || step.busy}
+              aria-describedby={`${idPrefix}-neurons-hint`}
+              onChange={(event) => setDraft({ ...draft, dailyNeurons: event.target.value })}
+              className={`${fieldCompactClass} w-full min-w-0 s640:max-w-xs`}
+            />
+            <p id={`${idPrefix}-neurons-hint`} className="max-w-[70ch] text-xs text-muted-foreground">
+              Used today: {used?.neurons === undefined ? "unknown" : count(used.neurons)} of {count(limits?.dailyNeurons ?? CLOUDFLARE_DEFAULT_DAILY_NEURONS)}. Cloudflare gives {count(CLOUDFLARE_FREE_NEURONS)} neurons a day free and bills more
+              on a Workers Paid plan. Empty means {count(CLOUDFLARE_DEFAULT_DAILY_NEURONS)}. Other apps on the same Cloudflare account are not counted here.
+            </p>
+          </div>
+        ) : null}
         <div className="grid gap-4 s640:grid-cols-2">
           {KINDS.map((kind) => {
             const usedNow = used?.[kind];

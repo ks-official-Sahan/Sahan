@@ -16,16 +16,17 @@ export function aiStrictRepo(client: DbClient): AiStrictRepo {
   return {
     async reserve(providerId, windows, amount, now) {
       const reqAmount = BigInt(amount.requests);
-      const tokAmount = BigInt(amount.tokens);
       try {
         await prisma.$transaction(async (tx) => {
           for (const window of windows) {
             const reqLimit = window.requestLimit === null ? null : BigInt(window.requestLimit);
             const tokLimit = window.tokenLimit === null ? null : BigInt(window.tokenLimit);
             const offset = BigInt(window.offset);
+            const counterId = window.other?.counterId ?? providerId;
+            const tokAmount = BigInt(window.other?.amount ?? amount.tokens);
             const rows = await (tx as DbClient).$queryRaw<Array<{ requests: bigint }>>`
               INSERT INTO ${table("ai_strict_counters")} AS counter ("providerId", "kind", "windowStart", "requests", "tokens", "updatedAt")
-              SELECT ${providerId}, ${window.kind}, ${window.start}::timestamp(3), ${reqAmount}::bigint, ${tokAmount}::bigint, ${now}::timestamp(3)
+              SELECT ${counterId}, ${window.kind}, ${window.start}::timestamp(3), ${reqAmount}::bigint, ${tokAmount}::bigint, ${now}::timestamp(3)
               WHERE (${reqLimit}::bigint IS NULL OR ${reqAmount}::bigint <= ${reqLimit}::bigint)
                 AND (${tokLimit}::bigint IS NULL OR ${tokAmount}::bigint + ${offset}::bigint <= ${tokLimit}::bigint)
               ON CONFLICT ("providerId", "kind", "windowStart") DO UPDATE SET
