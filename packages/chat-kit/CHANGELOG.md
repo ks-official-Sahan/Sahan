@@ -1,5 +1,12 @@
 # @sahan-sac/chat-kit
 
+## 1.1.0
+
+### Patch Changes
+
+- Updated dependencies [7f63d7d]
+  - @sahan-sac/ai-core@1.1.0
+
 ## 1.0.0
 
 ### Major Changes
