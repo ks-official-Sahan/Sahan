@@ -10,7 +10,7 @@ const CONTENT_LISTS = ["posts", "projects", "services", "skills", "experience"] 
 const CRON_PURE_DB = ["audit-prune", "blog-publish", "blog-topics", "session-cleanup"] as const;
 const CRON_ALL = [...CRON_PURE_DB, "backup", "catch-up", "draft-answers", "link-health", "monitors", "sign-in-links"] as const;
 const WEBHOOKS = ["resend", "brevo"] as const;
-const ADMIN_GET = ["ai/sources", "blog", "chatbot/sessions", "email/diagnostics", "export/audit", "export/leads", "media", "uploads/sign"] as const;
+const ADMIN_GET = ["ai/sources", "blog", "chatbot/sessions", "email/diagnostics", "export/audit", "export/leads", "media", "uploads/accounts", "uploads/sign"] as const;
 const ADMIN_AI_POST = ["claims", "cover", "draft", "generate-full", "generate-image", "generate-post", "playground", "seo", "sources/preview", "tools/text", "topics/step"] as const;
 
 test.describe("headless content API", () => {

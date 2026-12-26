@@ -72,11 +72,15 @@ async function main() {
     await db.post.upsert({ where: { slug: post.slug }, update: fields, create: { slug: post.slug, ...fields } });
   }
 
-  const { email, media, lead, training, conversation, draft, product } = E2E_ROWS;
+  const { email, media, lead, training, conversation, draft, product, mediaAccounts } = E2E_ROWS;
   const emailFields = { category: "test", recipient: email.recipient, subject: email.subject, status: "FAILED", errorClass: "not_configured", attempts: [] };
   await db.emailDelivery.upsert({ where: { id: email.id }, update: emailFields, create: { id: email.id, ...emailFields } });
   const mediaFields = { provider: "LOCAL" as const, accountId: "local", url: media.url, publicId: media.id, format: "webp", width: 1200, height: 800, sizeBytes: 1024, title: media.title, alt: media.title, folder: "e2e" };
   await db.mediaAsset.upsert({ where: { id: media.id }, update: mediaFields, create: { id: media.id, ...mediaFields } });
+  for (const { id, name } of mediaAccounts) {
+    const fields = { provider: "cloudinary", name, settings: { cloudName: id }, sealed: "", hints: {} };
+    await db.mediaAccount.upsert({ where: { id }, update: fields, create: { id, ...fields } });
+  }
   const leadFields = { name: lead.name, email: lead.email, topic: "General", message: "A fixture inquiry for the detail page." };
   await db.inquiry.upsert({ where: { id: lead.id }, update: leadFields, create: { id: lead.id, ...leadFields } });
   const trainingFields = { question: training.question, answer: "A fixture answer.", isActive: false };
