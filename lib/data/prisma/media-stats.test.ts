@@ -142,8 +142,8 @@ test("images without alt text counts blank text, and only uploaded images", asyn
 
 test("account health reads safe fields only, and credits only when the service gave a number", async () => {
   const account = { provider: "cloudinary", settings: JSON.stringify({ cloudName: "secret-cloud" }), sealed: "sealed-text", hints: JSON.stringify({ apiKey: "1234" }), testFailedStep: "write", updatedAt: daysAgo(0) };
-  await insert("media_accounts", { ...account, id: "one", name: "Main", readOnly: true, storageCapBytes: 10_000_000_000, creditCap: 25, testedAt: daysAgo(1), testPassed: true, measuredAt: daysAgo(0), measuredBytes: 9_000_000_000, measurement: JSON.stringify({ credits: { used: 21.5, limit: 25 } }), createdAt: daysAgo(2) });
-  await insert("media_accounts", { ...account, id: "two", name: "Second", measurement: JSON.stringify({ credits: { used: null } }), createdAt: daysAgo(1) });
+  await insert("media_accounts", { ...account, id: "one", name: "Main", readOnly: true, storageCapBytes: 10_000_000_000, creditCap: 25, testedAt: daysAgo(1), testPassed: true, measuredAt: daysAgo(0), measuredBytes: 9_000_000_000, measurement: JSON.stringify({ cloudinary: { credits: { used: 21.5, limit: 25 } } }), createdAt: daysAgo(2) });
+  await insert("media_accounts", { ...account, id: "two", name: "Second", measurement: JSON.stringify({ cloudinary: { credits: { used: null } } }), createdAt: daysAgo(1) });
   const [one, two] = await repo.accounts();
   assert.ok(one!.testedAt instanceof Date && one!.measuredAt instanceof Date);
   assert.deepEqual({ ...one, testedAt: null, measuredAt: null }, { id: "one", name: "Main", readOnly: true, storageCapBytes: 10_000_000_000, creditCap: 25, creditsUsed: 21.5, testedAt: null, testPassed: true, measuredAt: null, measuredBytes: 9_000_000_000 });

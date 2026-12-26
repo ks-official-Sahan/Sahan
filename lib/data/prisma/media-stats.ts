@@ -78,7 +78,7 @@ export function mediaStatsRepo(client: DbClient): MediaStatsRepo {
     async accounts() {
       const rows = await client.$queryRaw<Array<Omit<MediaAccountHealthRow, "storageCapBytes" | "measuredBytes"> & { storageCapBytes: Big | null; measuredBytes: Big | null }>>`
         SELECT "id", "name", "readOnly", "storageCapBytes", "creditCap", "testedAt", "testPassed", "measuredAt", "measuredBytes",
-               CASE WHEN jsonb_typeof("measurement" #> '{credits,used}') = 'number' THEN ("measurement" #>> '{credits,used}')::float8 END AS "creditsUsed"
+               CASE WHEN jsonb_typeof("measurement" #> '{cloudinary,credits,used}') = 'number' THEN ("measurement" #>> '{cloudinary,credits,used}')::float8 END AS "creditsUsed"
         FROM ${table("media_accounts")}
         ORDER BY "createdAt", "id"`;
       return rows.map((row) => ({ ...row, storageCapBytes: big(row.storageCapBytes), measuredBytes: big(row.measuredBytes) }));
