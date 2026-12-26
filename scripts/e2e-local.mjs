@@ -101,6 +101,8 @@ const env = {
   CRON_SECRET: secret(),
   // Throwaway: seals the saved provider credentials of this run only (lib/ai/credentials).
   AI_CREDENTIALS_KEY: secret(),
+  // Media accounts can be saved in e2e; nothing real is sealed with this key.
+  MEDIA_CREDENTIALS_KEY: secret(),
   // Throwaway previous key: e2e/fixtures.ts seals one saved credential with it, so Re-encrypt has a row to reseal.
   AI_CREDENTIALS_KEY_PREVIOUS: secret(),
   // The blog AI specs stub every AI route in the browser; the switch itself starts on. No provider key exists here.

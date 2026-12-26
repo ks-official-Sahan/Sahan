@@ -19,7 +19,7 @@ export interface MediaRegistry {
   /**
    * The accounts new files may go to, in order: the panel accounts that passed
    * their test and are not read-only, or the Environment accounts while there is
-   * none. A full panel account still counts, so it does not bring those back.
+   * none (without the ones imported and set to read-only in the panel). A full panel account still counts, so it does not bring those back.
    */
   uploads: MediaAccount[];
   /** What was skipped or wrong: ids, field and variable names, never a value. */
@@ -65,8 +65,21 @@ export function buildRegistry(input: PanelSource & { env: EnvSource }): MediaReg
   // A skipped panel account does not hide the Environment account it was imported from.
   const fromPanel = new Set(panel.map((account) => account.id));
   const fromEnv = storageAccountsFromEnv(input.env);
-  const environment = fromEnv.accounts.filter((account) => !fromPanel.has(account.id)).map((account): MediaAccount => ({ ...account, source: "environment" }));
-  return { accounts: [...panel, ...environment], uploads: uploads.length > 0 ? uploads : environment, problems: [...problems, ...fromEnv.problems] };
+  const environment = fromEnv.accounts.map((account): MediaAccount => ({ ...account, source: "environment" }));
+  // While no panel account takes files, an account imported but not tested yet keeps
+  // taking them with its environment credentials. Read-only is a choice, so it holds for both.
+  const readOnly = new Set(input.rows.filter((row) => row.readOnly).map((row) => row.id));
+  return {
+    accounts: [...panel, ...environment.filter((account) => !fromPanel.has(account.id))],
+    uploads: uploads.length > 0 ? uploads : environment.filter((account) => !readOnly.has(account.id)),
+    problems: [...problems, ...fromEnv.problems],
+  };
+}
+
+/** The account that holds a file: the one that takes new files under this id first, so a file is found with the credentials that stored it. */
+export function accountById(registry: MediaRegistry, id: string): MediaAccount | null {
+  const has = (account: MediaAccount) => account.id === id;
+  return registry.uploads.find(has) ?? registry.accounts.find(has) ?? null;
 }
 
 /** How long one server keeps the accounts it read: another one's change is seen within this time. */
