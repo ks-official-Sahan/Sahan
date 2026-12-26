@@ -9,6 +9,7 @@ import { audit } from "@/lib/admin/audit";
 import type { AuthUser } from "@/lib/auth/dal";
 import { isBuildWithoutDb } from "@/lib/db/state";
 import { errorText, log } from "@/lib/log";
+import { refreshMediaHosts } from "@/lib/media/host-copy";
 import {
   DEFAULT_SETTINGS,
   getSettingDefault,
@@ -212,5 +213,5 @@ export async function syncSettingsToKv(): Promise<void> {
 /** Invalidate every cache tag and repair the KV mirror. Backs the "clear cache" button. */
 export async function clearAllCaches(): Promise<void> {
   await invalidate({ tags: staticTags(), paths: [{ path: "/", type: "layout" }] });
-  await syncSettingsToKv();
+  await Promise.all([syncSettingsToKv(), refreshMediaHosts()]);
 }

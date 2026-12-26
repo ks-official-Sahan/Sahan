@@ -1,4 +1,5 @@
 import { kv, kvBackend } from "@/lib/cache/redis";
+import { parseMediaHosts, type MediaHosts } from "@/lib/media/csp-hosts";
 
 import { validateSetting, type SettingKey, type SettingValueOf } from "./schema";
 
@@ -18,9 +19,17 @@ import { validateSetting, type SettingKey, type SettingValueOf } from "./schema"
 export const KV_MIRRORED_SETTINGS = ["maintenance", "security.ipAllowlist", "database.limits"] as const satisfies readonly SettingKey[];
 export type KvMirroredSetting = (typeof KV_MIRRORED_SETTINGS)[number];
 
+/**
+ * Also mirrored, but not a setting: the hosts of the panel's Media accounts,
+ * for the admin content policy. Written from the accounts (lib/media/host-copy.ts),
+ * so it is not in KV_MIRRORED_SETTINGS.
+ */
+type MirrorKey = KvMirroredSetting | "media.hosts";
+type MirrorValue<K extends MirrorKey> = K extends SettingKey ? SettingValueOf<K> : MediaHosts;
+
 // Maintenance is read on every request, so its memo lives longest; the
 // allowlist is a security control, so it stays short.
-const FRESH_MS: Record<KvMirroredSetting, number> = { maintenance: 30_000, "security.ipAllowlist": 5_000, "database.limits": 30_000 };
+const FRESH_MS: Record<MirrorKey, number> = { maintenance: 30_000, "security.ipAllowlist": 5_000, "database.limits": 30_000, "media.hosts": 30_000 };
 const MAX_STALE_MS = 60_000;
 
 type Entry = {
@@ -36,7 +45,7 @@ type Entry = {
 const store = globalThis as unknown as { sahanKvSettingMemo?: Map<string, Entry> };
 const memo = (store.sahanKvSettingMemo ??= new Map<string, Entry>());
 
-export const kvSettingKey = (key: SettingKey) => `setting:${key}`;
+export const kvSettingKey = (key: SettingKey | MirrorKey) => `setting:${key}`;
 
 /**
  * The stored value, or null when not set or corrupt. Throws when the mirror
@@ -45,14 +54,14 @@ export const kvSettingKey = (key: SettingKey) => `setting:${key}`;
  * keys. Reading either as "not set" would switch maintenance off and empty
  * the allowlist during an outage.
  */
-async function load<K extends KvMirroredSetting>(key: K): Promise<SettingValueOf<K> | null> {
+async function load<K extends MirrorKey>(key: K): Promise<MirrorValue<K> | null> {
   const raw = await kv.get(kvSettingKey(key));
   if (raw === null || raw === undefined) {
     if (kvBackend() === "upstash-degraded") throw new Error("KV degraded");
     return null;
   }
   try {
-    return validateSetting(key, raw);
+    return (key === "media.hosts" ? parseMediaHosts(raw) : validateSetting(key, raw)) as MirrorValue<K> | null;
   } catch {
     return null;
   }
@@ -64,7 +73,7 @@ async function load<K extends KvMirroredSetting>(key: K): Promise<SettingValueOf
  * is kept as the settled value), so an outage never flips the setting; with
  * no value known yet (a cold instance), it reads as "not set".
  */
-function refresh(key: KvMirroredSetting, now: number, previous?: Entry): Promise<unknown> {
+function refresh(key: MirrorKey, now: number, previous?: Entry): Promise<unknown> {
   const entry: Entry = { at: now, value: Promise.resolve(null), settled: previous?.settled };
   entry.value = load(key).then(
     (value) => {
@@ -83,7 +92,7 @@ function refresh(key: KvMirroredSetting, now: number, previous?: Entry): Promise
 }
 
 /** KV-only read with no database fallback: null means "not set", and the caller decides the default. */
-export function readKvSetting<K extends KvMirroredSetting>(key: K, now = Date.now()): Promise<SettingValueOf<K> | null> {
+export function readKvSetting<K extends MirrorKey>(key: K, now = Date.now()): Promise<MirrorValue<K> | null> {
   const hit = memo.get(key);
   // Aged (or never read): start one KV read; later callers share it.
   const entry = !hit || now - hit.at >= FRESH_MS[key] ? (refresh(key, now, hit), memo.get(key)!) : hit;
@@ -91,13 +100,13 @@ export function readKvSetting<K extends KvMirroredSetting>(key: K, now = Date.no
   const settled = entry.settled;
   // The newest read already finished, or an older value is still young enough to serve meanwhile.
   if (settled && (settled.at === entry.at || now - settled.at < MAX_STALE_MS)) {
-    return Promise.resolve(settled.value as SettingValueOf<K> | null);
+    return Promise.resolve(settled.value as MirrorValue<K> | null);
   }
-  return entry.value as Promise<SettingValueOf<K> | null>;
+  return entry.value as Promise<MirrorValue<K> | null>;
 }
 
 /** Writes the mirror with no expiry: an expired key would silently turn maintenance or the allowlist off. */
-export async function writeKvSetting<K extends KvMirroredSetting>(key: K, value: SettingValueOf<K>): Promise<void> {
+export async function writeKvSetting<K extends MirrorKey>(key: K, value: MirrorValue<K>): Promise<void> {
   memo.delete(key);
   await kv.set(kvSettingKey(key), value);
 }
