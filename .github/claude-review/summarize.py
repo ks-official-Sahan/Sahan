@@ -197,7 +197,7 @@ def build(plan: dict, results: dict[str, dict], meta: dict[str, dict], env: dict
     else:
         # A person asking again (comment or manual run) gets a fresh retry budget.
         cont = 0 if env.get("KIND") in ("comment", "manual") else int(state.get("continuations") or 0)
-        # Claude turned every batch away before any work (no access, no quota): an immediate retry gets the same answer.
+        # Claude turned the account away in every batch (no access, no billing): an immediate retry gets the same answer.
         reasons = [str(meta.get(n, {}).get("refused") or "") for n in names]
         refused = reasons[0] if all(reasons) else ""
         do_continue = cont < max_cont and not refused

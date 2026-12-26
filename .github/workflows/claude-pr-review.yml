@@ -296,11 +296,13 @@ jobs:
           fi
           if [ -n "$EXEC" ] && [ -f "$EXEC" ]; then
             jq -s --arg o "$OUTCOME" 'flatten | map(select(.type? == "result")) | last // {}
+              | .api_error_status as $status
               | {outcome: $o, turns: .num_turns, cost: .total_cost_usd, subtype: .subtype,
-                 refused: (if .is_error == true and (.total_cost_usd // 0) == 0
-                           then (.result // "" | tostring | gsub("[^A-Za-z0-9 .,:;/()·-]"; " ") | .[0:300]) else null end)}' "$EXEC" > "$OUT/meta.json" \
+                 refused: (if .is_error == true and ($status == 401 or $status == 402 or $status == 403)
+                           then ([.result, ((.errors // []) | map(tostring) | join(" ")), "HTTP \($status)"]
+                                 | map(select(. != null and . != "")) | first | tostring | gsub("[^A-Za-z0-9 .,:;/()·-]"; " ") | .[0:300]) else null end)}' "$EXEC" > "$OUT/meta.json" \
               || jq -n --arg o "$OUTCOME" '{outcome: $o}' > "$OUT/meta.json"
-            # Claude answered with an error before doing any work (no access, no quota): say why, here and on the PR.
+            # Claude turned the account away (401, 402, 403): say why, here and on the PR. Rate limits and outages stay retryable.
             REFUSED=$(jq -r '.refused // empty' "$OUT/meta.json")
             [ -z "$REFUSED" ] || echo "::error title=Claude refused batch ${{ matrix.batch }}::$REFUSED"
           else
