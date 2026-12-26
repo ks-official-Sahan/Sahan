@@ -1329,6 +1329,10 @@ Cloudflare R2. Set them up as numbered `MEDIA_ACCOUNT_<n>_*` slots
 (`.env.example` lists every variable). The single `CLOUDINARY_*` account
 stays first, with the id `cloudinary`.
 
+- **Overview** (`/admin/media`) shows storage by account and kind, uploads in the
+  last 30 days, unused files, images without alt text, and each account's caps
+  and last test. Figures come from what this admin recorded; files in the trash
+  are not counted.
 - **Order.** A new upload goes to the first account, in slot order, that is
   not read-only, not marked full, and under its soft cap
   (`MEDIA_ACCOUNT_<n>_CAP_GB`). To change the order, renumber the slots.

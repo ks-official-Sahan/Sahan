@@ -82,6 +82,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: "content",
     shortcut: "g m",
     children: [
+      { href: "/admin/media", label: "Overview", permission: "viewMedia" },
       { href: "/admin/media/library", label: "Library", permission: "viewMedia" },
       { href: "/admin/media/chain", label: "Upload chain", permission: "manageMediaAccounts" },
       { href: "/admin/media/accounts", label: "Accounts", permission: "manageMediaAccounts" },

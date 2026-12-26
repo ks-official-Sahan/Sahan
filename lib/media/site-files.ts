@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { CloudinaryAccount, StorageAccount } from "@sahan-sac/media-kit/accounts";
+import type { CloudinaryAccount } from "@sahan-sac/media-kit/accounts";
 import type { CloudinaryAssetPage, CloudinaryListedAsset } from "@sahan-sac/media-kit/cloudinary";
 import { StorageError } from "@sahan-sac/media-kit/storage";
 
@@ -8,6 +8,9 @@ import { audit } from "@/lib/admin/audit";
 import type { withTx } from "@/lib/data";
 import type { NewSiteFile } from "@/lib/data/media";
 import { SITE_ASSETS, SITE_CLOUD } from "@/lib/image-loader.mjs";
+
+import { holdAccount } from "./hold";
+import type { MediaAccount } from "./registry";
 
 // The site's own photos and music (scripts/upload-assets.mjs) as library rows,
 // read from the site/ folder on Cloudinary. One step reads one listing page and
@@ -29,7 +32,7 @@ export type SiteSyncResult =
   | { ok: false; error: "no_account" | "refused" | "unavailable" };
 
 export interface SiteSyncDeps {
-  accounts(): Promise<readonly StorageAccount[]>;
+  accounts(): Promise<readonly MediaAccount[]>;
   /** Ids of the accounts that already hold site files. */
   holders(): Promise<readonly string[]>;
   list(account: CloudinaryAccount, step: SiteSyncStep): Promise<CloudinaryAssetPage>;
@@ -65,7 +68,7 @@ export function siteFileRow(asset: CloudinaryListedAsset, accountId: string): Ne
 
 export async function syncSiteFilesStep(step: SiteSyncStep, actor: { id: string; email: string }, deps: SiteSyncDeps): Promise<SiteSyncResult> {
   const [accounts, holders] = await Promise.all([deps.accounts(), deps.holders()]);
-  const matching = accounts.filter((account): account is CloudinaryAccount => account.provider === "cloudinary" && account.cloudName === SITE_CLOUD);
+  const matching = accounts.filter((account): account is Extract<MediaAccount, { provider: "cloudinary" }> => account.provider === "cloudinary" && account.cloudName === SITE_CLOUD);
   // Two accounts can name the same cloud: stay with the one that has the files, or every file would be listed twice.
   const account = matching.find(({ id }) => holders.includes(id)) ?? matching[0];
   if (!account) return { ok: false, error: "no_account" };
@@ -82,6 +85,7 @@ export async function syncSiteFilesStep(step: SiteSyncStep, actor: { id: string;
     files.length === 0
       ? 0
       : await deps.withTx(async (tx) => {
+          await holdAccount(tx, account);
           const changed = await tx.media.registerSiteFiles(files);
           if (changed > 0) {
             await audit({ action: "media.site_synced", actor, entityType: "MediaAsset", after: { accountId: account.id, type: step.type, added: changed } }, tx);

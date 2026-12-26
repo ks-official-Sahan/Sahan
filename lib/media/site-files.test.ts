@@ -154,3 +154,12 @@ test("a site image may be saved without alt text; an uploaded one may not", asyn
   assert.equal((await updateMediaMetadata(input, actor, deps({ ...siteAsset, origin: "UPLOAD" }))).ok, false);
   assert.deepEqual(saved, [{ alt: "", title: "New title", tags: [] }]);
 });
+
+test("site files are not saved to an account that was removed meanwhile", async () => {
+  const panel = { ...(cloudinary("main", SITE_CLOUD) as object), source: "panel" } as never;
+  const order: string[] = [];
+  const tx = { mediaAccounts: { hold: async () => (order.push("hold"), false) }, media: { registerSiteFiles: async () => order.push("write") } };
+  const { deps } = library({ accounts: async () => [panel], withTx: ((work: (tx: unknown) => unknown) => work(tx)) as never });
+  await assert.rejects(syncSiteFilesStep({ type: "image", cursor: null }, actor, deps), { name: "AccountGoneError" });
+  assert.deepEqual(order, ["hold"]);
+});

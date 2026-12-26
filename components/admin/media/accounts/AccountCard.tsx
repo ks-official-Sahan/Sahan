@@ -67,10 +67,10 @@ export default function AccountCard({ account, usage, canReveal, keyMissing, unr
   }
 
   return (
-    <article aria-labelledby={`account-${id}`} className={cn(cardClass, "space-y-5 p-4 s640:p-6")}>
+    <article aria-labelledby={`saved-account-${id}`} className={cn(cardClass, "space-y-5 p-4 s640:p-6")}>
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h3 id={`account-${id}`} tabIndex={-1} className="min-w-0 text-base font-semibold outline-none [overflow-wrap:anywhere]">
+          <h3 id={`saved-account-${id}`} tabIndex={-1} className="min-w-0 text-base font-semibold outline-none [overflow-wrap:anywhere]">
             {name}
           </h3>
           {readOnly ? <span className={badgeWarningClass}>Read-only</span> : null}

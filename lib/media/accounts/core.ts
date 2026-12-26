@@ -38,6 +38,8 @@ export interface AccountAuditEvent {
 export interface AccountTx {
   accounts: Pick<MediaAccountRepo, "list" | "get" | "create" | "update" | "replaceSealed" | "lock" | "filesOf" | "remove">;
   chains: Pick<MediaUploadChainRepo, "dropAccount">;
+  /** appendToMainUploadChain (lib/media/chains.ts): the end of a saved Main upload chain, unless it is there already. */
+  joinMainChain(id: string, actor: { id: string; email: string; role: string }): Promise<unknown>;
   audit(event: AccountAuditEvent): Promise<void>;
 }
 
@@ -181,8 +183,12 @@ async function unchanged(tx: AccountTx, read: Stored): Promise<"not_found" | "ch
   return now && now.sealed === read.sealed && settingsText(now.settings) === settingsText(read.settings) ? null : "changed";
 }
 
-/** Runs the test and records it, unless the account changed while it ran. */
-async function runTest(actor: AccountActor, row: Stored, account: StorageAccount, deps: AccountDeps): Promise<ConnectionResult | "not_found" | "changed"> {
+/**
+ * Runs the test and records it, unless the account changed while it ran. An
+ * account that now passes and did not before joins the Main upload chain; one
+ * that already passed stays where the chain has it, or out of it.
+ */
+async function runTest(actor: AccountActor, row: Stored, passedBefore: boolean, account: StorageAccount, deps: AccountDeps): Promise<ConnectionResult | "not_found" | "changed"> {
   const result = await deps.test(account);
   const step = result.passed ? null : result.step;
   return deps.store.transaction(async (tx) => {
@@ -190,15 +196,16 @@ async function runTest(actor: AccountActor, row: Stored, account: StorageAccount
     if (stale) return stale;
     await tx.accounts.update(row.id, { testedAt: deps.now?.() ?? new Date(), testPassed: result.passed, testFailedStep: step });
     await tx.audit(event(actor, "media.account.tested", row.id, { meta: { passed: result.passed, ...(step ? { step } : {}) } }));
+    if (result.passed && !passedBefore) await tx.joinMainChain(row.id, actorRef(actor));
     return result;
   });
 }
 
 /** After a save: the account is stored whatever the test says, and a test that cannot be recorded leaves it untested. */
-async function savedAndTested(actor: AccountActor, saved: Stored, account: StorageAccount, deps: AccountDeps): Promise<SavedResult> {
+async function savedAndTested(actor: AccountActor, saved: Stored, passedBefore: boolean, account: StorageAccount, deps: AccountDeps): Promise<SavedResult> {
   const { id } = saved;
   try {
-    const test = await runTest(actor, saved, account, deps);
+    const test = await runTest(actor, saved, passedBefore, account, deps);
     return { ok: true, id, test: typeof test === "string" ? null : test };
   } catch {
     return { ok: true, id, test: null };
@@ -236,7 +243,7 @@ async function store(actor: AccountActor, action: "media.account.created" | "med
     if (error instanceof UniqueViolation) return { ok: false, error: "id_taken" };
     throw error;
   }
-  return savedAndTested(actor, { id, settings, sealed: checked.sealed }, checked.account, deps);
+  return savedAndTested(actor, { id, settings, sealed: checked.sealed }, false, checked.account, deps);
 }
 
 /** Adds an account and tests it. The id is chosen now and never changes: every stored file names its account by it. */
@@ -344,7 +351,7 @@ export async function updateAccount(
     return null;
   });
   if (stale) return { ok: false, error: stale };
-  return savedAndTested(actor, { id, settings, sealed: checked.sealed }, checked.account, deps);
+  return savedAndTested(actor, { id, settings, sealed: checked.sealed }, row.testPassed === true, checked.account, deps);
 }
 
 /** Read-only and the caps. Works without the sealing key. */
@@ -378,7 +385,7 @@ export async function testAccount(input: { actor: AccountActor; id: string }, de
   if (!secrets) return { ok: false, error: "unreadable" };
   const built = buildStorageAccount({ id: row.id, provider: row.provider, settings: row.settings ?? {}, secrets, slot: 0, capBytes: null, readOnly: false });
   if (!built.ok) return { ok: false, error: "invalid_fields", problems: built.problems };
-  const test = await runTest(input.actor, row, built.account, deps);
+  const test = await runTest(input.actor, row, row.testPassed === true, built.account, deps);
   return typeof test === "string" ? { ok: false, error: test } : { ok: true, test };
 }
 

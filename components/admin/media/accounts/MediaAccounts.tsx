@@ -113,7 +113,7 @@ export default function MediaAccounts({ accounts, usage, keys, canReveal, siteOr
     if (busy && !text) return;
     setOpen(null);
     setMessage(text && id ? { where: id, text, bad: false } : null);
-    focusNext.current = id ? `account-${id}` : "add-account";
+    focusNext.current = id ? `saved-account-${id}` : "add-account";
   }
 
   async function reveal(id: string, field: string, label: string) {
@@ -128,7 +128,7 @@ export default function MediaAccounts({ accounts, usage, keys, canReveal, siteOr
     if (!("ok" in result)) return;
     const { test } = result;
     say(id, !test ? "Imported, but the connection test did not finish. Test it again." : test.passed ? "Imported. The connection test passed." : `Imported, but the connection test failed: ${stepText(test.step)}. It stays out of the upload chain until a test passes.`, !test?.passed);
-    focusNext.current = `account-${id}`;
+    focusNext.current = `saved-account-${id}`;
   }
 
   async function reencrypt() {
