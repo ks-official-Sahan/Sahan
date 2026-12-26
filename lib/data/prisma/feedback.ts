@@ -54,7 +54,9 @@ export function feedbackRepo(client: DbClient): FeedbackRepo {
   }
 
   return {
-    async create({ avatar, ...input }) {
+    async create({ avatar: given, ...input }) {
+      const gone = given?.panel && !(await client.mediaAccount.findUnique({ where: { id: given.accountId }, select: { id: true } }));
+      const avatar = gone ? null : given;
       const row = await client.feedback.create({
         data: { ...input, avatarAccountId: avatar?.accountId ?? null, avatarPublicId: avatar?.publicId ?? null, avatarUrl: avatar?.url ?? null },
         include,

@@ -3,7 +3,7 @@ import "server-only";
 import sharp from "sharp";
 import { withFailover } from "@sahan-sac/media-kit/storage";
 
-import type { FeedbackAvatar } from "@/lib/data/feedback";
+import type { FeedbackAvatar, NewFeedbackAvatar } from "@/lib/data/feedback";
 import { fileStore } from "@/lib/media/files";
 import { candidatesFor, findAccount, markFull } from "@/lib/media/storage";
 import { log } from "@/lib/log";
@@ -39,13 +39,13 @@ export async function normalizeAvatar(bytes: Uint8Array): Promise<Buffer | null>
 }
 
 /** Stores a normalized avatar on the first account with room. */
-export async function storeAvatar(webp: Buffer): Promise<FeedbackAvatar> {
+export async function storeAvatar(webp: Buffer): Promise<NewFeedbackAvatar> {
   const { account, value } = await withFailover(
     await candidatesFor(webp.length),
     (target) => fileStore(target).put({ bytes: webp, format: "webp", contentType: "image/webp", folder: FOLDER }),
     { onFull: (target) => markFull(target), onProblem: (message, meta) => log.warn(message, meta) },
   );
-  return { accountId: account.id, publicId: value.publicId, url: value.url };
+  return { accountId: account.id, publicId: value.publicId, url: value.url, panel: account.source === "panel" };
 }
 
 /** Best effort: a file left behind is only wasted space, never a broken page. */

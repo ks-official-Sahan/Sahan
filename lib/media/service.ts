@@ -10,6 +10,7 @@ import { repos, withTx, type Repos } from "@/lib/data";
 import { log } from "@/lib/log";
 import { fileStore } from "@/lib/media/files";
 import { MEDIA_UPLOAD_FOLDER } from "@/lib/media/folder";
+import { AccountGoneError, holdAccount } from "@/lib/media/hold";
 import { candidatesFor, findAccount, forgetUsage, markFull, providerOf } from "@/lib/media/storage";
 import { normalizeTags } from "@/lib/media/tags";
 
@@ -113,6 +114,7 @@ export async function registerUpload(
     // this point, so nothing here can leave an audit row for an upload that
     // did not actually get registered.
     const asset = await withTx(async (tx) => {
+      await holdAccount(tx, account);
       const created = await tx.media.create({
         provider,
         accountId: account.id,
@@ -161,7 +163,7 @@ export async function registerUpload(
       });
       if (deleted === false) log.warn("media register cleanup failed", { accountId: account.id, publicId, error: "The store refused the delete" });
     }
-    return { ok: false, error: "Failed to register uploaded media" };
+    return { ok: false, error: error instanceof AccountGoneError ? "That storage account was removed. Upload the file again." : "Failed to register uploaded media" };
   }
 }
 
@@ -226,6 +228,7 @@ export async function registerGeneratedImage(
   let asset: { id: string; url: string };
   try {
     asset = await withTx(async (tx) => {
+      await holdAccount(tx, account);
       const created = await tx.media.create({
         provider: providerOf(account),
         accountId: account.id,
