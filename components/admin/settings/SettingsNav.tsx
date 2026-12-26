@@ -86,10 +86,10 @@ export default function SettingsNav({ items }: { items: SettingsNavItem[] }) {
                 aria-current={current ? "location" : undefined}
                 onClick={() => setActive(item.id)}
                 className={cn(
-                  "block whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:rounded-md lg:border-0 lg:border-l-2 lg:px-3 lg:py-1.5 lg:text-sm",
+                  "flex min-h-8 items-center whitespace-nowrap rounded-full border px-3.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:rounded-md lg:border-0 lg:px-3 lg:text-sm [@media(pointer:coarse)]:min-h-11",
                   current
-                    ? "border-primary bg-primary text-primary-foreground lg:border-primary lg:bg-muted lg:text-foreground"
-                    : "border-border text-muted-foreground hover:text-foreground lg:border-transparent lg:hover:bg-muted/60"
+                    ? "border-primary bg-primary text-primary-foreground lg:bg-muted lg:font-semibold lg:text-foreground"
+                    : "border-border text-muted-foreground hover:text-foreground lg:hover:bg-muted/60"
                 )}
               >
                 {item.label}

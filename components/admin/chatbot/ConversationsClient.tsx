@@ -8,7 +8,8 @@ import ActionForm, { ConfirmSubmitButton } from "@/components/admin/ui/ActionFor
 import EmptyState from "@/components/admin/ui/EmptyState";
 import { deleteChatSessionAction } from "@/lib/actions/chatbot";
 import { queryKeys } from "@/lib/cache/query-keys";
-import { badgeClass, buttonVariants, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import Notice from "@/components/admin/ui/Notice";
+import { badgeSuccessClass, buttonVariants, linkClass, quietDangerClass, segmentClass, segmentItemClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { useAdminChatbotSessions } from "@/lib/admin/hooks/use-chatbot-sessions";
 import { CHAT_SESSIONS_PAGE_SIZE, type ChatSessionFilter } from "@sahan-sac/chat-kit/session-summaries";
 import { cn } from "@/lib/utils";
@@ -25,16 +26,18 @@ export default function ConversationsClient({ canDelete = false }: { canDelete?:
   const queryClient = useQueryClient();
   const [offset, setOffset] = useState(0);
   const [filter, setFilter] = useState<ChatSessionFilter | undefined>();
-  const { data: sessions = [], isFetching, isError } = useAdminChatbotSessions({ limit: CHAT_SESSIONS_PAGE_SIZE, offset, ...(filter ? { filter } : {}) });
+  const { data: sessions = [], isPlaceholderData, isError } = useAdminChatbotSessions({ limit: CHAT_SESSIONS_PAGE_SIZE, offset, ...(filter ? { filter } : {}) });
 
-  const isEmpty = !isFetching && !isError && sessions.length === 0 && offset === 0;
-  if (isEmpty && !filter) {
+  // Another filter or page is on its way and the old rows are still shown. The 30 s poll does not count: it must not dim the list.
+  const stale = isPlaceholderData;
+  const isEmpty = !stale && !isError && sessions.length === 0;
+  if (isEmpty && !filter && offset === 0) {
     return <EmptyState title="No conversations yet" description="Visitor chats will appear here once someone uses the chatbot." />;
   }
 
   return (
     <div className="space-y-4">
-      <div role="group" aria-label="Filter conversations" className="no-scrollbar flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-border bg-card p-1">
+      <div role="group" aria-label="Filter conversations" className={segmentClass}>
         {FILTERS.map(({ value, label }) => (
           <button
             key={label}
@@ -44,10 +47,7 @@ export default function ConversationsClient({ canDelete = false }: { canDelete?:
               setFilter(value);
               setOffset(0);
             }}
-            className={cn(
-              "h-9 shrink-0 rounded-full px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-11",
-              filter === value ? "bg-muted text-foreground ring-1 ring-inset ring-foreground/25" : "text-muted-foreground hover:bg-muted hover:text-foreground"
-            )}
+            className={segmentItemClass(filter === value)}
           >
             {label}
           </button>
@@ -55,32 +55,33 @@ export default function ConversationsClient({ canDelete = false }: { canDelete?:
       </div>
 
       {isError ? (
-        <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <Notice tone="danger" alert>
           Could not refresh conversations. Showing the last loaded list.
-        </p>
+        </Notice>
       ) : null}
 
       {isEmpty ? (
-        <EmptyState title="No matching conversations" description="No conversation has a reply like this." />
+        offset > 0 ? (
+          <EmptyState title="No older conversations" description="This is the end of the list." />
+        ) : (
+          <EmptyState title="No matching conversations" description="No conversation has a reply like this." />
+        )
       ) : (
-        <div className={tableFrameClass} aria-busy={isFetching}>
-          <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]", isFetching && "opacity-80 transition-opacity")}>
+        <div className={tableFrameClass} aria-busy={stale}>
+          <table className={cn(tableClass, "min-w-0 s640:min-w-[40rem]", "transition-opacity duration-150", stale && "opacity-60")}>
             <thead className="border-b border-border">
               <tr>
                 <th scope="col" className={thClass}>
-                  Session ID
+                  Visitor
                 </th>
                 <th scope="col" className={`${thClass} hidden s640:table-cell`}>
                   Messages
                 </th>
-                <th scope="col" className={thClass}>
-                  Lead Captured
+                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
+                  Lead
                 </th>
                 <th scope="col" className={`${thClass} hidden s640:table-cell`}>
-                  Contact
-                </th>
-                <th scope="col" className={`${thClass} hidden s640:table-cell`}>
-                  Date
+                  Started
                 </th>
                 {canDelete ? (
                   <th scope="col" className={thClass}>
@@ -93,24 +94,22 @@ export default function ConversationsClient({ canDelete = false }: { canDelete?:
               {sessions.map((session) => (
                 <LinkRow key={session.id} href={`/admin/chatbot/conversations/${session.sessionId}`} className="hover:bg-muted/40">
                   <td className={tdClass}>
-                    <Link href={`/admin/chatbot/conversations/${session.sessionId}`} className={`${linkClass} font-mono text-sm`}>
-                      {session.sessionId.slice(0, 8)}...
+                    <Link href={`/admin/chatbot/conversations/${session.sessionId}`} className={cn(linkClass, "inline-block min-h-6 break-all")}>
+                      {session.inquiry?.email || "Anonymous visitor"}
                     </Link>
-                    <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{session.inquiry?.email || "-"} · {formatDateTime(session.createdAt)}</span>
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      <span className="font-mono">{session.sessionId.slice(0, 8)}...</span>
+                      <span className="tabular-nums s640:hidden">{formatDateTime(session.createdAt)}</span>
+                      {session.capturedLead ? <span className={cn(badgeSuccessClass, "s640:hidden")}>Lead</span> : null}
+                    </span>
                   </td>
                   <td className={`${tdClass} tabular-nums hidden s640:table-cell`}>{session.messagesCount}</td>
-                  <td className={tdClass}>
-                    {session.capturedLead ? (
-                      <span className={badgeClass}>Yes</span>
-                    ) : (
-                      <span className="text-muted-foreground">No</span>
-                    )}
-                  </td>
-                  <td className={`${tdClass} hidden s640:table-cell`}>{session.inquiry?.email || "-"}</td>
+                  <td className={`${tdClass} hidden s640:table-cell`}>{session.capturedLead ? <span className={badgeSuccessClass}>Lead</span> : <span className="text-muted-foreground">No</span>}</td>
                   <td className={`${tdClass} tabular-nums text-muted-foreground hidden s640:table-cell`}>{formatDateTime(session.createdAt)}</td>
                   {canDelete ? (
                     <td className={`${tdClass} text-right`}>
                       <ActionForm
+                        className="flex justify-end"
                         action={deleteChatSessionAction}
                         removesItself
                         onResult={(result) => {
@@ -119,7 +118,8 @@ export default function ConversationsClient({ canDelete = false }: { canDelete?:
                       >
                         <input type="hidden" name="sessionId" value={session.sessionId} />
                         <ConfirmSubmitButton
-                          variant="smallDanger"
+                          variant="small"
+                          className={quietDangerClass}
                           pendingLabel="Deleting..."
                           confirmMessage="Delete this conversation and all its messages? This cannot be undone."
                         >
@@ -148,7 +148,7 @@ export default function ConversationsClient({ canDelete = false }: { canDelete?:
           <button
             type="button"
             onClick={() => setOffset(offset + CHAT_SESSIONS_PAGE_SIZE)}
-            disabled={sessions.length < CHAT_SESSIONS_PAGE_SIZE}
+            disabled={stale || sessions.length < CHAT_SESSIONS_PAGE_SIZE}
             className={buttonVariants.small}
           >
             Older

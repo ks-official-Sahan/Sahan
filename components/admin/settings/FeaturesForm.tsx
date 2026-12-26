@@ -13,7 +13,7 @@ export default function FeaturesForm({ value }: { value: Features }) {
           type="checkbox"
           name="readMoreEnabled"
           defaultChecked={value.readMoreEnabled}
-          className="size-4 rounded border-input"
+          className="size-4 shrink-0 rounded border-input"
         />
         Enable &quot;read more&quot; expansion on long content
       </label>

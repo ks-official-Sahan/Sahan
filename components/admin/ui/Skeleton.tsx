@@ -90,8 +90,61 @@ export function SectionHead({ action = true }: { action?: boolean }) {
 export function SkeletonPage({ children, className = "space-y-8" }: { children: ReactNode; className?: string }) {
   return (
     <div role="status" aria-busy="true" className={className}>
-      <span className="sr-only">Loading</span>
       {children}
+      {/* Last, so the spacing between blocks does not push the first one down. */}
+      <span className="sr-only">Loading</span>
+    </div>
+  );
+}
+
+/** Matches components/admin/ui/StatusBand.tsx: three cells, stacked on phones. */
+export function StatusBandSkeleton() {
+  return (
+    <div className="grid grid-cols-1 divide-y divide-border rounded-2xl border border-border s768:grid-cols-3 s768:divide-x s768:divide-y-0">
+      {[0, 1, 2].map((index) => (
+        <div key={index} className="space-y-2.5 px-5 py-4 s640:px-6 s640:py-5">
+          <div className={`${bar} h-3 w-28`} />
+          <div className={`${bar} h-7 w-20`} />
+          <div className={`${bar} h-3 w-44 max-w-full`} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Matches components/admin/settings/SettingsLayout.tsx: the section list, then the sections with this many fields each. */
+export function SettingsSkeleton({ nav, sections }: { nav: number; sections: number[] }) {
+  return (
+    <div className={nav > 1 ? "lg:grid lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-10" : undefined}>
+      {nav > 1 ? (
+        <div className="-mx-4 mb-6 flex gap-1.5 overflow-hidden border-b border-border px-4 py-2 lg:mx-0 lg:mb-0 lg:block lg:space-y-2 lg:border-0 lg:p-0">
+          {Array.from({ length: nav }, (_, index) => (
+            <div key={index} className={`${bar} h-8 w-24 shrink-0 lg:w-full`} />
+          ))}
+        </div>
+      ) : null}
+      <div className="min-w-0 max-w-4xl space-y-8">
+        {sections.map((count, index) => (
+          <section key={index} className="space-y-5 border-t border-border pt-8 first:border-t-0 first:pt-0">
+            <div className="space-y-2">
+              <div className={`${bar} h-5 w-40`} />
+              <div className={`${bar} h-4 w-80 max-w-full`} />
+            </div>
+            {count > 0 ? (
+              <Fields count={count} />
+            ) : (
+              <div className="flex items-start justify-between gap-6">
+                <div className="flex-1 space-y-2">
+                  <div className={`${bar} h-4 w-48 max-w-full`} />
+                  <div className={`${bar} h-3 w-72 max-w-full`} />
+                </div>
+                <div className={`${bar} h-[1.625rem] w-11`} />
+              </div>
+            )}
+            <div className={`${bar} h-9 w-28`} />
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
 
 import { blogSwitchOn } from "@sahan-sac/ai-core/availability";
 
 import AiSwitchForm from "@/components/admin/ai/AiSwitchForm";
 import ScheduleForm from "@/components/admin/blog/topics/ScheduleForm";
 import AiContextForm from "@/components/admin/settings/AiContextForm";
+import SettingsLayout, { type SettingsSection } from "@/components/admin/settings/SettingsLayout";
 import FreshState from "@/components/admin/ui/FreshState";
+import Notice from "@/components/admin/ui/Notice";
 import PageHeader from "@/components/admin/ui/PageHeader";
+import { linkClass } from "@/components/admin/ui/styles";
 import { setBlogSwitchAction } from "@/lib/actions/ai-switches";
 import { blogAvailable } from "@/lib/ai/availability";
 import { loadAiRuntime } from "@/lib/ai/runtime";
@@ -41,10 +44,11 @@ async function BlogWriterContent() {
   ]);
   const on = blogSwitchOn(getEnv(), runtime.switches.blog);
 
-  const sections: (SectionSpec | false | null)[] = [
+  const sections: (SettingsSection | false | null)[] = [
     {
       id: "switch",
       title: "Blog AI assistant",
+      nav: "On or off",
       description: "Whether the assistant shows in the blog editor. Until this is saved, ENABLE_BLOG_AI decides.",
       content: (
         <>
@@ -61,15 +65,17 @@ async function BlogWriterContent() {
             }
           />
           {!blogAvailable(runtime) ? (
-            <p className="mt-3 text-sm text-muted-foreground">
+            <Notice tone="warning" className="mt-5">
+              <p>
               The assistant is not answering right now: it is switched off or no blog provider is set.
               {hasPermission(user, "viewAi") ? (
                 <>
                   {" "}
-                  <Link href="/admin/ai" className="underline underline-offset-4">Open the AI overview</Link>.
+                  <Link href="/admin/ai" className={linkClass}>Open the AI overview</Link>.
                 </>
               ) : null}
-            </p>
+              </p>
+            </Notice>
           ) : null}
         </>
       ),
@@ -77,6 +83,7 @@ async function BlogWriterContent() {
     queue && {
       id: "schedule",
       title: "Topic queue schedule",
+      nav: "Schedule",
       description: "Turns the first waiting topic into a draft each day, and sets what a new topic starts with.",
       content: <ScheduleForm value={queue} configured={qstashConfig(process.env) !== null} />,
     },
@@ -84,42 +91,18 @@ async function BlogWriterContent() {
       aiContext && {
         id: "guidance",
         title: "Writing guidance",
+        nav: "Guidance",
         description: "Standing guidance for blog posts and SEO suggestions, and the voice shared by every AI feature.",
         content: <AiContextForm value={aiContext} form="blog" />,
       },
   ];
-  const visible = sections.filter((section): section is SectionSpec => Boolean(section));
+  const visible = sections.filter((section): section is SettingsSection => Boolean(section));
 
   return (
     <div className="space-y-8">
       <PageHeader title="Blog writer" description="The blog AI assistant: on or off, its daily schedule and the guidance it follows. Every change is audited." />
-      <div className="max-w-4xl space-y-8">
-        {visible.map((section) => (
-          <Section key={section.id} id={section.id} title={section.title} description={section.description}>
-            {section.content}
-          </Section>
-        ))}
-      </div>
+      <SettingsLayout sections={visible} />
     </div>
-  );
-}
-
-interface SectionSpec {
-  id: string;
-  title: string;
-  description: string;
-  content: ReactNode;
-}
-
-function Section({ id, title, description, children }: { id: string; title: string; description: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={`${id}-title`} className="border-t border-border pt-8 first:border-t-0 first:pt-0">
-      <h2 id={`${id}-title`} className="text-base font-semibold">
-        {title}
-      </h2>
-      <p className="mb-6 mt-1 text-sm text-muted-foreground">{description}</p>
-      {children}
-    </section>
   );
 }
 

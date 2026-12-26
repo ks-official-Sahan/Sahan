@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
 
 import { chatbotSwitchOn } from "@sahan-sac/ai-core/availability";
 
@@ -8,7 +8,9 @@ import AiSwitchForm from "@/components/admin/ai/AiSwitchForm";
 import PrivacyApproval from "@/components/admin/chatbot/PrivacyApproval";
 import AiContextForm from "@/components/admin/settings/AiContextForm";
 import ChatbotConfigForm from "@/components/admin/settings/ChatbotConfigForm";
+import SettingsLayout, { type SettingsSection } from "@/components/admin/settings/SettingsLayout";
 import FreshState from "@/components/admin/ui/FreshState";
+import Notice from "@/components/admin/ui/Notice";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { setChatbotSwitchAction } from "@/lib/actions/ai-switches";
 import { loadChatbotSettings } from "@/lib/ai/chatbot-settings";
@@ -64,10 +66,11 @@ async function ChatbotSettingsContent() {
   ]);
   const on = chatbotSwitchOn(getEnv(), runtime.switches.chatbot, settings);
 
-  const sections: (SectionSpec | false | null)[] = [
+  const sections: (SettingsSection | false | null)[] = [
     {
       id: "switch",
       title: "Chatbot on or off",
+      nav: "On or off",
       description: "Whether the chatbot widget shows on the public site and answers visitors. Until this is saved, ENABLE_CHATBOT and the feature flag decide.",
       content: (
         <AiSwitchForm
@@ -86,8 +89,9 @@ async function ChatbotSettingsContent() {
     },
     canConfigure &&
       config && {
-        id: "tone",
+        id: "replies",
         title: "Personality, questions, pages and daily limit",
+        nav: "Behaviour",
         description: "How the chatbot sounds, what it suggests asking, which pages show it, and how many replies the AI may give in a day.",
         content: <ChatbotConfigForm value={config} />,
       },
@@ -95,19 +99,19 @@ async function ChatbotSettingsContent() {
       aiContext && {
         id: "guidance",
         title: "Chatbot guidance",
+        nav: "Guidance",
         description: "Standing guidance for the chatbot: what it should say about availability, rates or projects, and what it must not discuss.",
         content: <AiContextForm value={aiContext} form="chatbot" />,
       },
     aiUses && {
       id: "ai-uses",
       title: "AI help with draft answers",
+      nav: "Draft answers",
       description: "Both are off at first. They need the new privacy wording to be live, and every draft waits for approval on Improvements.",
       content: (
-        <div className="space-y-6">
+        <div className="space-y-8">
           {aiUses.allowed ? null : (
-            <p role="status" className="text-sm">
-              These cannot be switched on until a developer records that the new privacy wording is live.
-            </p>
+            <Notice tone="warning">These cannot be switched on until a developer records that the new privacy wording is live.</Notice>
           )}
           <AiSwitchForm
             action={setWeeklyDraftsAction}
@@ -131,53 +135,27 @@ async function ChatbotSettingsContent() {
     isDeveloper && {
         id: "privacy",
         title: "Conversation deletion and privacy",
+        nav: "Privacy",
         description: "Conversations are deleted 180 days after their last message, except those linked to a lead. This and the AI uses of conversations stay off until the new privacy wording is live.",
         content: privacy ? (
           <PrivacyApproval {...privacy} />
         ) : (
-          <p role="status" className="text-sm">
+          <Notice tone="danger" alert>
             The privacy record could not be read. Reload the page to try again.
-          </p>
+          </Notice>
         ),
       },
   ];
-  const visible = sections.filter((section): section is SectionSpec => Boolean(section));
+  const visible = sections.filter((section): section is SettingsSection => Boolean(section));
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Chatbot settings" description="Switch the chatbot on or off, its personality, questions, pages and daily limit, and its guidance. Every change is audited." />
+      <PageHeader title="Chatbot settings" description="Whether visitors see the chatbot, how it sounds and what it may do. Every change is audited." />
       {!chatAvailable(runtime, settings) ? (
-        <p role="status" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
-          The chatbot will not answer until a chat provider is set up, even when it is switched on.
-        </p>
+        <Notice tone="warning">The chatbot will not answer until a chat provider is set up, even when it is switched on.</Notice>
       ) : null}
-      <div className="max-w-4xl space-y-8">
-        {visible.map((section) => (
-          <Section key={section.id} id={section.id} title={section.title} description={section.description}>
-            {section.content}
-          </Section>
-        ))}
-      </div>
+      <SettingsLayout sections={visible} />
     </div>
-  );
-}
-
-interface SectionSpec {
-  id: string;
-  title: string;
-  description: string;
-  content: ReactNode;
-}
-
-function Section({ id, title, description, children }: { id: string; title: string; description: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={`${id}-title`} className="border-t border-border pt-8 first:border-t-0 first:pt-0">
-      <h2 id={`${id}-title`} className="text-base font-semibold">
-        {title}
-      </h2>
-      <p className="mb-6 mt-1 text-sm text-muted-foreground">{description}</p>
-      {children}
-    </section>
   );
 }
 

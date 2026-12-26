@@ -5,9 +5,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
 
 import ActionForm, { ConfirmSubmitButton } from "@/components/admin/ui/ActionForm";
-import { Button } from "@/components/admin/ui/button";
 import EmptyState from "@/components/admin/ui/EmptyState";
-import { badgeClass, badgeDangerClass, badgeSuccessClass, badgeWarningClass, cardClass, linkClass } from "@/components/admin/ui/styles";
+import MoveButtons from "@/components/admin/ui/MoveButtons";
+import Notice from "@/components/admin/ui/Notice";
+import ProgressBar from "@/components/admin/ui/ProgressBar";
+import { badgeClass, badgeDangerClass, badgeSuccessClass, badgeWarningClass, buttonVariants, cardClass, linkClass, listFrameClass, quietDangerClass } from "@/components/admin/ui/styles";
+import Icon from "@/components/icons/Icon";
 import { deleteTopicAction, moveTopicAction, startTopicAction } from "@/lib/actions/blog-topics";
 import type { TopicView } from "@/lib/blog/topics/view";
 import { cn } from "@/lib/utils";
@@ -44,8 +47,8 @@ async function requestStep(id: string): Promise<StepAnswer> {
 function EditTopic({ topic }: { topic: TopicView }) {
   const [opened, setOpened] = useState(false);
   return (
-    <details className="mt-3" onToggle={(event) => event.currentTarget.open && setOpened(true)}>
-      <summary className="min-h-6 cursor-pointer rounded-sm text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <details className="mt-1" onToggle={(event) => event.currentTarget.open && setOpened(true)}>
+      <summary className="admin-disclosure min-h-9 w-fit pr-2 text-[13px] [@media(pointer:coarse)]:min-h-11">
         Edit<span className="sr-only"> {topic.title}</span>
       </summary>
       {opened ? <TopicForm topic={topic} /> : null}
@@ -159,19 +162,30 @@ export default function TopicsPanel({ topics, available, defaults }: { topics: T
 
   return (
     <div className="space-y-6">
-      <details className={cn(cardClass, "p-4")}>
-        <summary className="min-h-6 cursor-pointer rounded-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Add a topic</summary>
-        <TopicForm defaults={defaults} />
+      {/* Closed, the summary is the page's one primary button; open, that role passes to the form's own. */}
+      <details className="group">
+        <summary
+          className={cn(
+            buttonVariants.primary,
+            "w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden group-open:border group-open:border-input group-open:bg-card group-open:text-foreground group-open:shadow-none"
+          )}
+        >
+          <Icon lucideIconName="Plus" className="size-4 transition-transform duration-150 ease-out-strong group-open:rotate-45 motion-reduce:transition-none" />
+          Add a topic
+        </summary>
+        <div className={cn(cardClass, "mt-4 max-w-4xl pt-2")}>
+          <TopicForm defaults={defaults} />
+        </div>
       </details>
 
       {available ? null : (
-        <p className="text-sm text-muted-foreground">The blog AI assistant is off or has no working provider, so topics cannot be written now. You can still plan the queue.</p>
+        <Notice tone="warning">The blog AI assistant is off or has no working provider, so topics cannot be written now. You can still plan the queue.</Notice>
       )}
 
       {rows.length === 0 ? (
         <EmptyState title="No topics yet" description="Add a subject and write it when you are ready." />
       ) : (
-        <ol ref={list} aria-label="Topics in order" className="space-y-3">
+        <ol ref={list} aria-label="Topics in order" className={cn(listFrameClass, "divide-y divide-border")}>
           {rows.map((topic, index) => {
             const writeLabel = WRITE_LABEL[topic.state];
             const active = running === topic.id;
@@ -191,7 +205,7 @@ export default function TopicsPanel({ topics, available, defaults }: { topics: T
                   move(from, index, from > index ? "up" : "down");
                 }}
                 onKeyDown={(event) => onRowKey(event, index)}
-                className={cn(cardClass, "p-4", dragId === topic.id && "opacity-60")}
+                className={cn("px-4 py-4 transition-colors duration-150 s640:px-5", dragId === topic.id && "bg-muted/60")}
               >
                 <div
                   // Only the heading row drags, so text in the edit form can be selected.
@@ -201,66 +215,71 @@ export default function TopicsPanel({ topics, available, defaults }: { topics: T
                     setDragId(topic.id);
                   }}
                   onDragEnd={() => setDragId(null)}
-                  className="flex cursor-grab flex-wrap items-center gap-3"
+                  className="flex cursor-grab items-start gap-3 active:cursor-grabbing"
                 >
-                  <span className="w-6 text-sm font-semibold tabular-nums" aria-hidden="true">
+                  <span className="mt-1.5 grid size-[1.625rem] shrink-0 place-items-center rounded-full border border-border bg-muted text-xs font-semibold tabular-nums text-muted-foreground" aria-hidden="true">
                     {index + 1}
                   </span>
-                  <h2 className="min-w-0 break-words text-sm font-semibold">{topic.title}</h2>
-                  <span className={STATE[topic.state].badge}>{STATE[topic.state].label}</span>
-                  <div className="ml-auto flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" size="sm" data-action="up" disabled={index === 0} onClick={() => move(index, index - 1, "up")} aria-label={`Move ${topic.title} up`} className="min-h-6 min-w-6">
-                      Up
-                    </Button>
-                    <Button type="button" variant="outline" size="sm" data-action="down" disabled={index === rows.length - 1} onClick={() => move(index, index + 1, "down")} aria-label={`Move ${topic.title} down`} className="min-h-6 min-w-6">
-                      Down
-                    </Button>
+                  <div className="min-w-0 flex-1 pt-2">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                      <h2 className="min-w-0 break-words text-[0.9375rem] font-semibold leading-snug">{topic.title}</h2>
+                      <span className={STATE[topic.state].badge}>{STATE[topic.state].label}</span>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {topic.length}, {topic.tone.toLowerCase()}
+                      {topic.sources.length ? `, ${topic.sources.length} Post ${topic.sources.length === 1 ? "source" : "sources"}` : ""}
+                      {topic.sectionsTotal && topic.state !== "ready" ? `. ${topic.sectionsDone} of ${topic.sectionsTotal} sections written` : ""}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0">
+                    <MoveButtons name={topic.title} first={index === 0} last={index === rows.length - 1} onMove={(direction) => move(index, index + (direction === "up" ? -1 : 1), direction)} />
                   </div>
                 </div>
 
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {topic.length}, {topic.tone.toLowerCase()}
-                  {topic.sources.length ? `, ${topic.sources.length} Post ${topic.sources.length === 1 ? "source" : "sources"}` : ""}
-                  {topic.sectionsTotal && topic.state !== "ready" ? `. ${topic.sectionsDone} of ${topic.sectionsTotal} sections written` : ""}
-                </p>
-                {topic.state === "failed" && topic.error ? <p className="mt-2 break-words text-sm text-destructive">{topic.error}</p> : null}
-                {problem ? (
-                  <p role="alert" className="mt-2 text-sm text-destructive">
-                    {problem}
-                  </p>
-                ) : null}
+                {/* From here on the row lines up with its title, not its number. */}
+                <div className="s640:pl-[2.375rem]">
+                  {topic.sectionsTotal && topic.state !== "ready" ? <ProgressBar done={topic.sectionsDone} total={topic.sectionsTotal} className="mt-3 max-w-sm" /> : null}
+                  {topic.state === "failed" && topic.error ? <p className="mt-2 break-words text-sm text-destructive">{topic.error}</p> : null}
+                  {problem ? (
+                    <p role="alert" className="mt-2 text-sm text-destructive">
+                      {problem}
+                    </p>
+                  ) : null}
 
-                <div className="mt-3 flex flex-wrap items-center gap-3">
-                  {writeLabel ? (
-                    <Button type="button" size="sm" disabled={!available || running !== null} aria-busy={active || undefined} onClick={() => void write(topic)} aria-label={`${active ? "Writing" : writeLabel}: ${topic.title}`} className="min-h-6">
-                      {active ? "Writing..." : writeLabel}
-                    </Button>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {writeLabel ? (
+                      <button type="button" disabled={!available || running !== null} aria-busy={active || undefined} onClick={() => void write(topic)} aria-label={`${active ? "Writing" : writeLabel}: ${topic.title}`} className={buttonVariants.small}>
+                        {active ? <Icon lucideIconName="Loader2" className="size-4 animate-spin motion-reduce:animate-none" /> : null}
+                        {active ? "Writing..." : writeLabel}
+                      </button>
+                    ) : null}
+                    {topic.state === "ready" ? (
+                      topic.postId ? (
+                        <Link href={`/admin/blog/${topic.postId}`} className={cn(linkClass, "inline-flex min-h-9 items-center px-1 text-sm")}>
+                          Review the draft<span className="sr-only">: {topic.title}</span>
+                        </Link>
+                      ) : (
+                        <span className="text-sm text-muted-foreground">The draft was deleted.</span>
+                      )
+                    ) : null}
+                    <ActionForm action={deleteTopicAction} removesItself showMessage={false}>
+                      <input type="hidden" name="id" value={topic.id} />
+                      <ConfirmSubmitButton
+                        variant="small"
+                        className={quietDangerClass}
+                        disabled={active}
+                        pendingLabel="Removing..."
+                        confirmMessage={topic.state === "ready" ? `Remove "${topic.title}" from the queue? Its draft stays.` : `Remove "${topic.title}" and any text written for it?`}
+                      >
+                        Remove<span className="sr-only"> {topic.title}</span>
+                      </ConfirmSubmitButton>
+                    </ActionForm>
+                  </div>
+
+                  {topic.state === "waiting" || topic.state === "failed" ? (
+                    <EditTopic topic={topic} />
                   ) : null}
-                  {topic.state === "ready" ? (
-                    topic.postId ? (
-                      <Link href={`/admin/blog/${topic.postId}`} className={cn(linkClass, "text-sm")}>
-                        Review the draft<span className="sr-only">: {topic.title}</span>
-                      </Link>
-                    ) : (
-                      <span className="text-sm text-muted-foreground">The draft was deleted.</span>
-                    )
-                  ) : null}
-                  <ActionForm action={deleteTopicAction} removesItself showMessage={false}>
-                    <input type="hidden" name="id" value={topic.id} />
-                    <ConfirmSubmitButton
-                      variant="smallDanger"
-                      disabled={active}
-                      pendingLabel="Removing..."
-                      confirmMessage={topic.state === "ready" ? `Remove "${topic.title}" from the queue? Its draft stays.` : `Remove "${topic.title}" and any text written for it?`}
-                    >
-                      Remove<span className="sr-only"> {topic.title}</span>
-                    </ConfirmSubmitButton>
-                  </ActionForm>
                 </div>
-
-                {topic.state === "waiting" || topic.state === "failed" ? (
-                  <EditTopic topic={topic} />
-                ) : null}
               </li>
             );
           })}

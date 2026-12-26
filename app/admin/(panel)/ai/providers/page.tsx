@@ -1,11 +1,12 @@
 import { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import KeyRotation from "@/components/admin/ai/KeyRotation";
 import ProviderSwitches, { type ProviderRow } from "@/components/admin/ai/ProviderSwitches";
 import StepUpPanel from "@/components/admin/ai/StepUpPanel";
+import EmptyState from "@/components/admin/ui/EmptyState";
 import FreshState from "@/components/admin/ui/FreshState";
+import Notice from "@/components/admin/ui/Notice";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { BUILTIN_ADAPTERS } from "@sahan-sac/ai-core/adapters";
 import { providerOn, type AiConfig } from "@sahan-sac/ai-core/config";
@@ -21,7 +22,7 @@ import { lastKnownConfig, readSavedConfig } from "@/lib/ai/runtime";
 import { getEnv } from "@/lib/env";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { stepUpPanelState } from "@/lib/auth/step-up";
-import { cardClass } from "@/components/admin/ui/styles";
+import { cardClass, listFrameClass } from "@/components/admin/ui/styles";
 import ProvidersSkeleton from "./skeleton";
 
 export const metadata: Metadata = {
@@ -139,23 +140,17 @@ async function AiProvidersContent() {
     <div className="space-y-8">
       <PageHeader
         title="Providers"
-        description="Each provider's state, whether it uses paid use, and what each purpose does with it. A provider that is off is skipped by every chain from the next request."
+        description="What each provider does for the blog and the chatbot. A provider that is off is skipped by every chain from the next request."
       />
-
-      <nav aria-label="Provider models" className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-        {BUILTIN_ADAPTERS.filter((adapter) => adapter.id !== "custom").map((adapter) => (
-          <Link key={adapter.id} href={`/admin/ai/providers/${adapter.id}`} className="underline underline-offset-4">
-            {adapter.label} models
-          </Link>
-        ))}
-      </nav>
 
       {stepUp ? <StepUpPanel secondsLeft={stepUp.secondsLeft} factors={stepUp.factors} /> : null}
 
       {keyProblem ? (
-        <p role="alert" className="text-sm text-destructive">
-          {keyProblem === "missing" ? "Saving credentials is off: AI_CREDENTIALS_KEY is not set." : "Saving credentials is off: AI_CREDENTIALS_KEY is shorter than 32 characters."} Credentials from the environment still work.
-        </p>
+        <Notice tone="danger" alert>
+          <p>
+            {keyProblem === "missing" ? "Saving credentials is off: AI_CREDENTIALS_KEY is not set." : "Saving credentials is off: AI_CREDENTIALS_KEY is shorter than 32 characters."} Credentials from the environment still work.
+          </p>
+        </Notice>
       ) : null}
 
       {!keyProblem && (keyStatus.previousSet || keyStatus.unopenable.length > 0 || keyStatus.readFailed) ? (
@@ -176,32 +171,42 @@ async function AiProvidersContent() {
         </section>
       ) : null}
 
-      <section aria-labelledby="providers-list" className={`${cardClass} space-y-4`}>
+      <section aria-labelledby="providers-list" className="space-y-3">
         <h2 id="providers-list" className="text-base font-semibold">
-          Providers
+          Set up{configured.length > 0 ? <span className="font-normal tabular-nums text-muted-foreground"> ({configured.length})</span> : null}
         </h2>
         {!readable ? (
-          <p role="alert" className="text-sm text-destructive">
-            The saved configuration could not be read, so switches are unavailable. Requests use the last known setup or free providers only.
-          </p>
+          <Notice tone="danger" alert>
+            <p>The saved configuration could not be read, so switches are unavailable. Requests use the last known setup or free providers only.</p>
+          </Notice>
         ) : null}
-        <ProviderSwitches rows={configured} {...listProps} />
+        {configured.length > 0 ? (
+          <div className={listFrameClass}>
+            <ProviderSwitches rows={configured} {...listProps} />
+          </div>
+        ) : (
+          <EmptyState title="No provider is set up" description="Open the list below, choose a provider and save its credential. Until then nothing answers." className="py-10" />
+        )}
         {notConfigured.length > 0 ? (
-          <details className="rounded-lg border border-border p-4">
-            <summary className="cursor-pointer text-sm font-semibold">Not configured ({notConfigured.length})</summary>
-            <div className="pt-4">
+          <details className={listFrameClass}>
+            <summary className="admin-disclosure min-h-12 px-4 text-sm s640:px-6">Not configured ({notConfigured.length})</summary>
+            <div className="border-t border-border">
               <ProviderSwitches rows={notConfigured} {...listProps} />
             </div>
           </details>
         ) : null}
       </section>
 
-      <section aria-labelledby="search-list" className={`${cardClass} space-y-4`}>
-        <h2 id="search-list" className="text-base font-semibold">
-          Search
-        </h2>
-        <p className="text-sm text-muted-foreground">Optional. Search providers never answer a prompt and are never part of a chain.</p>
-        <ProviderSwitches rows={searchList} {...listProps} />
+      <section aria-labelledby="search-list" className="space-y-3">
+        <div className="space-y-1">
+          <h2 id="search-list" className="text-base font-semibold">
+            Search
+          </h2>
+          <p className="text-sm text-muted-foreground">Optional. Search providers never answer a prompt and are never part of a chain.</p>
+        </div>
+        <div className={listFrameClass}>
+          <ProviderSwitches rows={searchList} {...listProps} />
+        </div>
       </section>
     </div>
   );

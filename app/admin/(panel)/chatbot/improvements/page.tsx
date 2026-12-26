@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import EmptyState from "@/components/admin/ui/EmptyState";
 import FreshState from "@/components/admin/ui/FreshState";
+import LinkRow from "@/components/admin/ui/LinkRow";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { badgeClass, badgeWarningClass, buttonVariants, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { relativeTime } from "@/lib/admin/format";
@@ -64,9 +65,9 @@ async function ImprovementsPageContent() {
               {drafts.map((draft) => {
                 const origin = `${ORIGINS[draft.origin] ?? draft.origin}${draft.askCount > 0 ? `, asked ${draft.askCount} times` : ""}`;
                 return (
-                  <tr key={draft.id} className="hover:bg-muted/40">
-                    <td className={`${tdClass} max-w-md truncate`}>
-                      {draft.question}
+                  <LinkRow key={draft.id} href={`/admin/chatbot/improvements/${draft.id}`} className="hover:bg-muted/40">
+                    <td className={`${tdClass} max-w-md`}>
+                      <span className="line-clamp-2 break-words font-medium">{draft.question}</span>
                       <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{origin}</span>
                     </td>
                     <td className={`${tdClass} hidden s640:table-cell`}>{origin}</td>
@@ -75,11 +76,11 @@ async function ImprovementsPageContent() {
                       <span className={draft.answer ? badgeClass : badgeWarningClass}>{draft.answer ? "Written" : "Missing"}</span>
                     </td>
                     <td className={`${tdClass} text-right`}>
-                      <Link href={`/admin/chatbot/improvements/${draft.id}`} className={linkClass} aria-label={`Review: ${draft.question}`}>
+                      <Link href={`/admin/chatbot/improvements/${draft.id}`} className={`${linkClass} inline-flex min-h-6 items-center`} aria-label={`Review: ${draft.question}`}>
                         Review
                       </Link>
                     </td>
-                  </tr>
+                  </LinkRow>
                 );
               })}
             </tbody>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
 
 import ClearCacheButton from "@/components/admin/settings/ClearCacheButton";
 import CronManager from "@/components/admin/settings/CronManager";
@@ -13,7 +13,7 @@ import IpAllowlistForm from "@/components/admin/settings/IpAllowlistForm";
 import MaintenanceForm from "@/components/admin/settings/MaintenanceForm";
 import PasskeySignInForm from "@/components/admin/settings/PasskeySignInForm";
 import SeoToolsPanel from "@/components/admin/settings/SeoToolsPanel";
-import SettingsNav from "@/components/admin/settings/SettingsNav";
+import SettingsLayout, { type SettingsSection } from "@/components/admin/settings/SettingsLayout";
 import { getCachedIntegrationHealth } from "@/lib/admin/integrations";
 import { repos } from "@/lib/data";
 import { bypassKeysFromEnv } from "@/lib/admin/maintenance-bypass";
@@ -34,15 +34,6 @@ import SettingsSkeleton from "./skeleton";
 export const metadata: Metadata = {
   title: { absolute: "Settings - Admin" },
 };
-
-interface SectionSpec {
-  id: string;
-  title: string;
-  /** Shorter label for the section navigation. */
-  nav: string;
-  description: string;
-  content: ReactNode;
-}
 
 // Every mutation on this screen requires DEVELOPER-only permissions
 // (manageSettings, manageIpAllowlist, clearSystemCache); manageCron is also
@@ -84,7 +75,7 @@ async function SettingsPageContent() {
 
   const callerIp = clientIp(requestHeaders);
 
-  const sections: (SectionSpec | false | null)[] = [
+  const sections: (SettingsSection | false | null)[] = [
     canManageSettings &&
       features && {
         id: "features",
@@ -212,22 +203,14 @@ async function SettingsPageContent() {
       content: <CronManager canRunCron={canManageCron} canRunAuditPrune={canManageCron && canManageSettings} />,
     },
   ];
-  const visible = sections.filter((section): section is SectionSpec => Boolean(section));
+  const visible = sections.filter((section): section is SettingsSection => Boolean(section));
 
   return (
     <div className="space-y-8">
       <PageHeader title="Settings" description="Site-wide configuration. Each section needs its own permission, and every change is audited." />
 
-      <div className="lg:grid lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-10">
-        <SettingsNav items={visible.map(({ id, nav }) => ({ id, label: nav }))} />
-        <div className="min-w-0 max-w-4xl space-y-8 pb-[54dvh]">
-          {visible.map((section) => (
-            <Section key={section.id} id={section.id} title={section.title} description={section.description}>
-              {section.content}
-            </Section>
-          ))}
-        </div>
-      </div>
+      {/* The space below lets the last short sections reach the line that marks the current one. */}
+      <SettingsLayout sections={visible} className="pb-[54dvh]" />
     </div>
   );
 }
@@ -263,18 +246,6 @@ function HealthSkeleton() {
         <div key={index} className="h-10 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
       ))}
     </div>
-  );
-}
-
-function Section({ id, title, description, children }: { id: string; title: string; description: string; children: ReactNode }) {
-  return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24 border-t border-border pt-8 first:border-t-0 first:pt-0">
-      <h2 id={`${id}-title`} className="text-base font-semibold">
-        {title}
-      </h2>
-      <p className="mb-6 mt-1 text-sm text-muted-foreground">{description}</p>
-      {children}
-    </section>
   );
 }
 

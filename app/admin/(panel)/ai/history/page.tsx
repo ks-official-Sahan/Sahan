@@ -6,8 +6,9 @@ import HistoryRestore from "@/components/admin/ai/HistoryRestore";
 import StepUpPanel from "@/components/admin/ai/StepUpPanel";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import FreshState from "@/components/admin/ui/FreshState";
+import Notice from "@/components/admin/ui/Notice";
 import PageHeader from "@/components/admin/ui/PageHeader";
-import { badgeClass, cardClass, fieldCompactClass, linkClass, buttonVariants, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
+import { badgeClass, cardClass, fieldClass, buttonVariants, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { formatDateTime } from "@/lib/admin/format";
 import { aiConfigSchema, type AiConfig } from "@sahan-sac/ai-core/config";
 import { diffRows, historyItems, parseVersionParam, restorePreview, restoreTypedText, type DiffFacts, type RestoreTarget } from "@/lib/ai/admin/history";
@@ -18,6 +19,7 @@ import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import type { RoleName } from "@/lib/auth/permissions";
 import { stepUpPanelState } from "@/lib/auth/step-up";
 import { repos } from "@/lib/data";
+import { cn } from "@/lib/utils";
 import HistorySkeleton from "./skeleton";
 
 export const metadata: Metadata = {
@@ -36,11 +38,48 @@ async function loadVersion(version: number): Promise<{ ok: true; config: AiConfi
   return parsed.success ? { ok: true, config: parsed.data } : { ok: false, reason: "unreadable" };
 }
 
+/** Two values of each changed setting, side by side. Phones fold the area into the setting's cell. */
+function DiffTable({ caption, rows, before, after }: { caption: string; rows: ReturnType<typeof diffRows>; before: string; after: string }) {
+  return (
+    <div className={tableFrameClass}>
+      <table className={tableClass}>
+        <caption className="sr-only">{caption}</caption>
+        <thead className="border-b border-border bg-muted/40">
+          <tr>
+            <th scope="col" className={`${thClass} hidden s640:table-cell`}>Area</th>
+            <th scope="col" className={thClass}>Setting</th>
+            <th scope="col" className={thClass}>{before}</th>
+            <th scope="col" className={thClass}>{after}</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {rows.map((row, index) => (
+            <tr key={`${row.path}-${index}`}>
+              <td className={`${tdClass} hidden text-muted-foreground s640:table-cell`}>{row.area}</td>
+              <td className={`${tdClass} break-words font-medium`}>
+                {row.label}
+                <span className="mt-0.5 block text-xs font-normal text-muted-foreground s640:hidden">{row.area}</span>
+              </td>
+              <td className={`${tdClass} break-words text-muted-foreground`}>{row.before}</td>
+              <td className={`${tdClass} break-words`}>{row.after}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Who({ who }: { who: { name: string | null; email: string | null; role: string | null } }) {
   return (
     <div className="space-y-0.5">
       <p className="font-medium">{who.name ?? "Unknown"}</p>
-      {who.email ? <p className="break-all text-xs text-muted-foreground">{who.email}</p> : null}
+      {who.email ? (
+        <p className="break-words text-xs text-muted-foreground">
+          {who.email.split("@")[0]}
+          <wbr />@{who.email.split("@").slice(1).join("@")}
+        </p>
+      ) : null}
       {who.role ? <p className="text-xs text-muted-foreground">{who.role}</p> : null}
     </div>
   );
@@ -87,90 +126,18 @@ async function AiHistoryContent({ searchParams }: { searchParams: Promise<Query>
     <div className="space-y-8">
       <PageHeader
         title="AI history"
-        description="The latest 100 changes to the AI setup, newest first. Compare two versions, or restore an earlier one: a restore is a new version, so it can be undone. Days and times are shown in UTC."
+        description="The latest 100 changes to the AI setup, in UTC. A restore is saved as a new version, so it can be undone."
       />
       {stepUp ? <StepUpPanel secondsLeft={stepUp.secondsLeft} factors={stepUp.factors} /> : null}
       {!readable ? (
-        <p role="alert" className="text-sm text-destructive">
+        <Notice tone="danger" alert>
           The saved AI setup could not be read, so nothing can be restored now.
-        </p>
+        </Notice>
       ) : null}
 
-      <section aria-labelledby="compare-heading" className={`${cardClass} space-y-4`}>
-        <h2 id="compare-heading" className="text-lg font-semibold">
-          Compare two versions
-        </h2>
-        <form method="get" action="/admin/ai/history" className="flex flex-wrap items-end gap-3">
-          <div className="space-y-1.5">
-            <label htmlFor="compare-a" className="text-sm font-medium">
-              Version
-            </label>
-            <select id="compare-a" name="a" defaultValue={compareA ?? ""} className={fieldCompactClass}>
-              <option value="">Choose</option>
-              {items.map((item) => (
-                <option key={item.version} value={item.version}>
-                  Version {item.version}, {formatDateTime(item.at)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-1.5">
-            <label htmlFor="compare-b" className="text-sm font-medium">
-              Compared with
-            </label>
-            <select id="compare-b" name="b" defaultValue={compareB ?? ""} className={fieldCompactClass}>
-              <option value="">Choose</option>
-              {items.map((item) => (
-                <option key={item.version} value={item.version}>
-                  Version {item.version}, {formatDateTime(item.at)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <button type="submit" className={buttonVariants.secondary}>
-            Compare
-          </button>
-        </form>
-        {compareA && compareB && compareA === compareB ? <p className="text-sm text-muted-foreground">Choose two different versions.</p> : null}
-        {compareLoaded && (!compareLoaded[0]!.ok || !compareLoaded[1]!.ok) ? (
-          <p role="alert" className="text-sm text-destructive">
-            One of these versions is no longer kept or cannot be read by this release.
-          </p>
-        ) : null}
-        {compareRows ? (
-          compareRows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">These two versions have the same settings.</p>
-          ) : (
-            <div className={tableFrameClass}>
-              <table className={tableClass}>
-                <caption className="sr-only">Differences between version {compareA} and version {compareB}</caption>
-                <thead>
-                  <tr className="border-b border-border">
-                    <th scope="col" className={thClass}>Area</th>
-                    <th scope="col" className={thClass}>Setting</th>
-                    <th scope="col" className={thClass}>Version {compareA}</th>
-                    <th scope="col" className={thClass}>Version {compareB}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {compareRows.map((row, index) => (
-                    <tr key={`${row.path}-${index}`} className="border-b border-border last:border-0">
-                      <td className={tdClass}>{row.area}</td>
-                      <td className={tdClass}>{row.label}</td>
-                      <td className={tdClass}>{row.before}</td>
-                      <td className={tdClass}>{row.after}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )
-        ) : null}
-      </section>
-
       {restoreTarget && canRestore && readable ? (
-        <section aria-labelledby="restore-heading" className={`${cardClass} space-y-4`}>
-          <h2 id="restore-heading" className="text-lg font-semibold">
+        <section aria-labelledby="restore-heading" className={cn(cardClass, "space-y-5 p-4 s640:p-6")}>
+          <h2 id="restore-heading" className="text-lg font-semibold tracking-tight">
             {restoreTarget.kind === "defaults" ? "Restore defaults" : `Restore version ${restoreTarget.version}`}
           </h2>
           {restoreTarget.kind === "version" && !snapshot?.ok ? (
@@ -185,29 +152,7 @@ async function AiHistoryContent({ searchParams }: { searchParams: Promise<Query>
               {preview.rows.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Restoring changes nothing.</p>
               ) : (
-                <div className={tableFrameClass}>
-                  <table className={tableClass}>
-                    <caption className="sr-only">Changes the restore makes</caption>
-                    <thead>
-                      <tr className="border-b border-border">
-                        <th scope="col" className={thClass}>Area</th>
-                        <th scope="col" className={thClass}>Setting</th>
-                        <th scope="col" className={thClass}>Now</th>
-                        <th scope="col" className={thClass}>After restore</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {preview.rows.map((row, index) => (
-                        <tr key={`${row.path}-${index}`} className="border-b border-border last:border-0">
-                          <td className={tdClass}>{row.area}</td>
-                          <td className={tdClass}>{row.label}</td>
-                          <td className={tdClass}>{row.before}</td>
-                          <td className={tdClass}>{row.after}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <DiffTable caption="Changes the restore makes" rows={preview.rows} before="Now" after="After restore" />
               )}
               {preview.kept.length > 0 ? (
                 <p className="text-sm text-muted-foreground">
@@ -237,13 +182,68 @@ async function AiHistoryContent({ searchParams }: { searchParams: Promise<Query>
         </section>
       ) : null}
 
+      {/* One version has nothing to be compared with. An old link with ?a=&b= still shows its answer. */}
+      {items.length > 1 || compareLoaded ? (
+        <section aria-labelledby="compare-heading" className="space-y-4">
+          <div className={cn(cardClass, "p-4 s640:p-6")}>
+            <h2 id="compare-heading" className="text-lg font-semibold tracking-tight">
+              Compare two versions
+            </h2>
+            <form method="get" action="/admin/ai/history" className="mt-4 grid grid-cols-1 items-end gap-4 s640:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+              <div className="min-w-0">
+                <label htmlFor="compare-a" className="text-sm font-medium">
+                  Version
+                </label>
+                <select id="compare-a" name="a" defaultValue={compareA ?? ""} className={`${fieldClass} mt-1.5`}>
+                  <option value="">Choose</option>
+                  {items.map((item) => (
+                    <option key={item.version} value={item.version}>
+                      Version {item.version}, {formatDateTime(item.at)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="min-w-0">
+                <label htmlFor="compare-b" className="text-sm font-medium">
+                  Compared with
+                </label>
+                <select id="compare-b" name="b" defaultValue={compareB ?? ""} className={`${fieldClass} mt-1.5`}>
+                  <option value="">Choose</option>
+                  {items.map((item) => (
+                    <option key={item.version} value={item.version}>
+                      Version {item.version}, {formatDateTime(item.at)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button type="submit" className={cn(buttonVariants.small, "h-11 justify-self-start")}>
+                Compare
+              </button>
+            </form>
+          </div>
+          {compareA && compareB && compareA === compareB ? <p className="text-sm text-muted-foreground">Choose two different versions.</p> : null}
+          {compareLoaded && (!compareLoaded[0]!.ok || !compareLoaded[1]!.ok) ? (
+            <Notice tone="danger" alert>
+              One of these versions is no longer kept or cannot be read by this release.
+            </Notice>
+          ) : null}
+          {compareRows ? (
+            compareRows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">These two versions have the same settings.</p>
+            ) : (
+              <DiffTable caption={`Differences between version ${compareA} and version ${compareB}`} rows={compareRows} before={`Version ${compareA}`} after={`Version ${compareB}`} />
+            )
+          ) : null}
+        </section>
+      ) : null}
+
       <section aria-labelledby="versions-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="versions-heading" className="text-lg font-semibold">
+          <h2 id="versions-heading" className="text-lg font-semibold tracking-tight">
             Versions
           </h2>
           {canRestore && readable ? (
-            <Link href="/admin/ai/history?restore=defaults" className={`${linkClass} inline-flex min-h-6 items-center`}>
+            <Link href="/admin/ai/history?restore=defaults" className={buttonVariants.small}>
               Restore defaults
             </Link>
           ) : null}
@@ -254,34 +254,38 @@ async function AiHistoryContent({ searchParams }: { searchParams: Promise<Query>
           <div className={tableFrameClass}>
             <table className={tableClass}>
               <caption className="sr-only">Saved versions of the AI setup, newest first</caption>
-              <thead>
-                <tr className="border-b border-border">
+              <thead className="border-b border-border bg-muted/40">
+                <tr>
                   <th scope="col" className={thClass}>Version</th>
-                  <th scope="col" className={thClass}>When</th>
-                  <th scope="col" className={thClass}>Who</th>
                   <th scope="col" className={thClass}>What changed</th>
-                  <th scope="col" className={thClass}>Reason</th>
+                  <th scope="col" className={`${thClass} hidden s640:table-cell`}>When</th>
+                  <th scope="col" className={`${thClass} hidden lg:table-cell`}>Who</th>
                   <th scope="col" className={thClass}>
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-border">
                 {items.map((item) => (
-                  <tr key={item.version} className="border-b border-border last:border-0">
+                  <tr key={item.version} className="transition-colors hover:bg-muted/40">
                     <td className={tdClass}>
-                      <span className="font-medium">{item.version}</span>{" "}
-                      {item.version === currentVersion ? <span className={badgeClass}>Current</span> : null}
+                      <span className="block text-base font-semibold tabular-nums s640:inline">{item.version}</span>
+                      {item.version === currentVersion ? <span className={`${badgeClass} mt-1 w-fit s640:ml-2 s640:mt-0`}>Current</span> : null}
                     </td>
-                    <td className={`${tdClass} whitespace-nowrap`}>{formatDateTime(item.at)}</td>
-                    <td className={tdClass}>
+                    <td className={`${tdClass} min-w-0 break-words`}>
+                      <p className="font-medium first-letter:uppercase">{item.summary}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{REASON[item.reason] ?? item.reason}</p>
+                      {/* Columns hidden on small screens are folded in here instead. */}
+                      <p className="mt-1.5 text-xs text-muted-foreground s640:hidden">{formatDateTime(item.at)}</p>
+                      <div className="mt-1.5 text-xs text-muted-foreground lg:hidden">{item.who.name ?? item.who.email ?? "Unknown"}</div>
+                    </td>
+                    <td className={`${tdClass} hidden whitespace-nowrap text-muted-foreground s640:table-cell`}>{formatDateTime(item.at)}</td>
+                    <td className={`${tdClass} hidden lg:table-cell`}>
                       <Who who={item.who} />
                     </td>
-                    <td className={tdClass}>{item.summary}</td>
-                    <td className={tdClass}>{REASON[item.reason] ?? item.reason}</td>
-                    <td className={tdClass}>
+                    <td className={`${tdClass} text-right`}>
                       {canRestore && readable && item.version !== currentVersion ? (
-                        <Link href={`/admin/ai/history?restore=${item.version}`} className={`${linkClass} inline-flex min-h-6 items-center`}>
+                        <Link href={`/admin/ai/history?restore=${item.version}`} className={buttonVariants.small}>
                           Restore<span className="sr-only"> version {item.version}</span>
                         </Link>
                       ) : null}

@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { ModelLimits, ProviderLimits, type ModelLimitRow } from "@/components/admin/ai/Limits";
@@ -8,8 +7,9 @@ import ModelPrices from "@/components/admin/ai/ModelPrices";
 import ProviderPolicy from "@/components/admin/ai/ProviderPolicy";
 import StepUpPanel from "@/components/admin/ai/StepUpPanel";
 import FreshState from "@/components/admin/ui/FreshState";
+import Notice from "@/components/admin/ui/Notice";
 import PageHeader from "@/components/admin/ui/PageHeader";
-import { cardClass } from "@/components/admin/ui/styles";
+import { cardClass, linkClass } from "@/components/admin/ui/styles";
 import { BUILTIN_ADAPTERS } from "@sahan-sac/ai-core/adapters";
 import { builtInModels } from "@sahan-sac/ai-core/catalog";
 import { mergeModels } from "@sahan-sac/ai-core/catalog-merge";
@@ -32,7 +32,7 @@ import { incidentSummary, liveIncidents } from "@/lib/health/view";
 import { readSavedConfig } from "@/lib/ai/runtime";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { stepUpPanelState } from "@/lib/auth/step-up";
-import ProvidersSkeleton from "../skeleton";
+import ProviderDetailSkeleton from "./skeleton";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -101,23 +101,25 @@ async function ProviderModelsContent({ params }: PageProps) {
 
   return (
     <div className="space-y-8">
-      <PageHeader title={`${label} models`} description="The models this provider offers, their effort choices and prices. Prices are USD per million tokens." />
+      <PageHeader back={{ href: "/admin/ai/providers", label: "Providers" }} title={`${label} models`} description="The models this provider offers, their effort choices and prices. Prices are USD per million tokens." />
 
       {incident ? (
-        <section aria-labelledby="provider-incident-title" className={`${cardClass} space-y-2`}>
-          <h2 id="provider-incident-title" className="text-base font-semibold">
-            Open incident
-          </h2>
-          <p role="alert" className="text-sm">
-            {label}: {incidentSummary(incident.startedAt, incident.lastError)}
-          </p>
+        <section aria-labelledby="provider-incident-title">
+          <Notice
+            tone="danger"
+            alert
+            title={
+              <h2 id="provider-incident-title" className="font-semibold">
+                Open incident
+              </h2>
+            }
+          >
+            <p>
+              {label}: {incidentSummary(incident.startedAt, incident.lastError)}
+            </p>
+          </Notice>
         </section>
       ) : null}
-      <p className="text-sm">
-        <Link href="/admin/ai/providers" className="underline underline-offset-4">
-          Back to Providers
-        </Link>
-      </p>
       {isClaudeKeyProvider(id) ? (
         <p className="text-sm text-muted-foreground">
           Keys of one Claude organization share its rate limits, so a second key helps only when it belongs to another organization or when one key is revoked or has its own spend limit.
@@ -125,15 +127,15 @@ async function ProviderModelsContent({ params }: PageProps) {
       ) : null}
       {id === "anthropic-2" ? <p className="text-sm text-muted-foreground">This key always uses api.anthropic.com. ANTHROPIC_BASE_URL does not apply to it.</p> : null}
       {claudeEnvRefusal(id, credentialed.env) ? (
-        <p role="alert" className="text-sm text-destructive">
+        <Notice tone="danger" alert>
           {SUBSCRIPTION_TOKEN_REASON} Not set up until the environment&apos;s credential is replaced.
-        </p>
+        </Notice>
       ) : null}
       {stepUp && canEdit ? <StepUpPanel secondsLeft={stepUp.secondsLeft} factors={stepUp.factors} /> : null}
       {!readable ? (
-        <p role="alert" className="text-sm text-destructive">
+        <Notice tone="danger" alert>
           The saved configuration could not be read, so prices cannot be changed here.
-        </p>
+        </Notice>
       ) : null}
       <section aria-labelledby="models-list" className={`${cardClass} space-y-4`}>
         <h2 id="models-list" className="text-base font-semibold">
@@ -146,13 +148,13 @@ async function ProviderModelsContent({ params }: PageProps) {
         <h2 id="policy" className="text-base font-semibold">
           Paid use and prompt training
         </h2>
-        <p className="text-sm text-muted-foreground">
+        <p className="max-w-[70ch] text-sm text-muted-foreground">
           Terms: {terms.verdict === "no" ? "no training on what we send" : terms.verdict === "may" ? "may train on what we send" : "unknown"}.{" "}
           {terms.note}
           {terms.url ? (
             <>
               {" "}
-              <a href={terms.url} className="underline underline-offset-4" rel="noreferrer">
+              <a href={terms.url} className={`${linkClass} inline-block min-h-6`} rel="noreferrer">
                 Terms page
               </a>{" "}
               (read {terms.checkedAt}).
@@ -160,8 +162,10 @@ async function ProviderModelsContent({ params }: PageProps) {
           ) : null}
         </p>
         {isClaudeKeyProvider(id) ? <p className="text-sm">Claude Opus 5.6 needs 30-day data retention at Anthropic. Check your organization&apos;s retention setting before you use it.</p> : null}
-        <ProviderPolicy providerId={id} label={label} field="paidUse" answer={answerOf(saves?.paidUse)} nowText={`paid use is ${paidNow}${saves?.paidUse === undefined ? " (from the environment)" : " (by a developer)"}.`} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
-        <ProviderPolicy providerId={id} label={label} field="promptTraining" answer={answerOf(saves?.promptTraining)} nowText={trainingNow} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
+        <div className="grid grid-cols-1 gap-6 s768:grid-cols-2">
+          <ProviderPolicy providerId={id} label={label} field="paidUse" answer={answerOf(saves?.paidUse)} nowText={`paid use is ${paidNow}${saves?.paidUse === undefined ? " (from the environment)" : " (by a developer)"}.`} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
+          <ProviderPolicy providerId={id} label={label} field="promptTraining" answer={answerOf(saves?.promptTraining)} nowText={trainingNow} version={version} canEdit={canEdit && readable} stepUp={stepUpProps} />
+        </div>
       </section>
       <section aria-labelledby="limits" className={`${cardClass} space-y-6`}>
         <div className="space-y-1">
@@ -210,7 +214,7 @@ async function ProviderModelsContent({ params }: PageProps) {
 
 export default function ProviderModelsPage(props: PageProps) {
   return (
-    <Suspense fallback={<ProvidersSkeleton />}>
+    <Suspense fallback={<ProviderDetailSkeleton />}>
       <FreshState>
         <ProviderModelsContent {...props} />
       </FreshState>

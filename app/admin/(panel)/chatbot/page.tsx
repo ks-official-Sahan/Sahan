@@ -2,13 +2,22 @@ import { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import FreshState from "@/components/admin/ui/FreshState";
+import Notice from "@/components/admin/ui/Notice";
 import PageHeader from "@/components/admin/ui/PageHeader";
-import { cardClass } from "@/components/admin/ui/styles";
+import { Status, StatusBand } from "@/components/admin/ui/StatusBand";
+import { linkClass, listFrameClass } from "@/components/admin/ui/styles";
+import Icon from "@/components/icons/Icon";
 import { chatSwitchedOn } from "@/lib/ai/availability";
 import { loadChatbotSettings } from "@/lib/ai/chatbot-settings";
+import { providerLabel } from "@/lib/ai/credentials/deps";
 import { loadAiRuntime } from "@/lib/ai/runtime";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
-import FreshState from "@/components/admin/ui/FreshState";
+import { repos } from "@/lib/data";
+import { log } from "@/lib/log";
+import type { Permission } from "@/lib/auth/permissions";
+import { getSetting } from "@/lib/settings/service";
+
 import ChatbotSkeleton from "./skeleton";
 
 export const metadata: Metadata = {
@@ -16,63 +25,102 @@ export const metadata: Metadata = {
   robots: "noindex, nofollow, nocache",
 };
 
-const cardLinkClass = `${cardClass} block transition-colors hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`;
-
-const noticeClass = "rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm";
-const noticeLinkClass = "font-medium underline underline-offset-4";
+// Each needs the permission its page checks: no link to a page the person cannot open.
+const PAGES: { href: string; title: string; note: string; permission: Permission }[] = [
+  { href: "/admin/chatbot/conversations", title: "Conversations", note: "What visitors asked, and what the chatbot answered.", permission: "viewChatHistory" },
+  { href: "/admin/chatbot/knowledge", title: "Knowledge", note: "Everything the chatbot knows and where it came from.", permission: "manageChatbotTraining" },
+  { href: "/admin/chatbot/training", title: "Training Data", note: "Answers written by hand for questions visitors ask.", permission: "manageChatbotTraining" },
+  { href: "/admin/chatbot/improvements", title: "Improvements", note: "Draft answers to approve, edit or dismiss.", permission: "manageChatbotTraining" },
+  { href: "/admin/chatbot/settings", title: "Settings", note: "The switch, how it sounds, its questions and its daily limit.", permission: "manageChatbot" },
+  { href: "/admin/chatbot/playground", title: "Playground", note: "Try a question or new settings before visitors get them.", permission: "manageChatbot" },
+];
 
 async function ChatbotDashboardContent() {
-  // Check permission for viewing chat history
   const user = await requirePermission("viewChatHistory");
-  // SUPER_ADMIN reads chats but cannot train the bot: no link to a page it cannot open.
-  const canTrain = hasPermission(user, "manageChatbotTraining");
-  const [runtime, settings] = await Promise.all([loadAiRuntime("chat"), loadChatbotSettings()]);
+  const [runtime, settings, { dailyReplyLimit }, replies] = await Promise.all([
+    loadAiRuntime("chat"),
+    loadChatbotSettings(),
+    getSetting("chatbot.config"),
+    repos.chatDaily.today(new Date()).catch((error: unknown) => {
+      log.error("chat daily count could not be read", { error: error instanceof Error ? error.name : "unknown" });
+      return null;
+    }),
+  ]);
+  const on = chatSwitchedOn(runtime, settings);
+  const first = runtime.providers[0];
+  const limitReached = replies !== null && replies >= dailyReplyLimit;
+  const canManage = hasPermission(user, "manageChatbot");
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Chatbot" />
+      <PageHeader title="Chatbot" description="Whether it answers visitors now, and everything that shapes its answers." />
 
-      {!chatSwitchedOn(runtime, settings) ? (
-        <p role="status" className={noticeClass}>
-          The chatbot is switched off, so visitors do not see it. Switch it on in{" "}
-          <Link href="/admin/chatbot/settings" className={noticeLinkClass}>
-            Chatbot settings
-          </Link>
-          . Conversations and training data stay available here.
-        </p>
-      ) : runtime.providers.length === 0 ? (
-        <p role="status" className={noticeClass}>
-          No AI provider can answer for the chatbot. Visitors still see the chat, and it shows them the contact options instead of a reply.
-        </p>
+      <StatusBand>
+        <Status id="chatbot-state" title="On the public site" figure={on ? "On" : "Off"} tone={on ? "text-success" : undefined}>
+          <p>{on ? "Visitors see the chat." : "Visitors do not see the chat."}</p>
+        </Status>
+        <Status id="chatbot-provider" title="Answers first" figure={first ? (providerLabel(first.group ?? first.name) ?? first.name) : "Nobody"} tone={first ? undefined : "text-warning"}>
+          <p>{runtime.providers.length > 1 ? `${runtime.providers.length - 1} more to try if it fails.` : first ? "Nothing else is tried if it fails." : "No provider is set up."}</p>
+        </Status>
+        <Status
+          id="chatbot-replies"
+          title="Replies today"
+          tone={limitReached ? "text-warning" : undefined}
+          figure={
+            replies === null ? (
+              "Unknown"
+            ) : (
+              <>
+                {replies.toLocaleString("en")} <span className="text-base text-muted-foreground">of {dailyReplyLimit.toLocaleString("en")}</span>
+              </>
+            )
+          }
+        >
+          <p>{replies === null ? "The count could not be read." : limitReached ? "Limit reached: visitors see the contact options until midnight UTC." : "Starts again at midnight UTC."}</p>
+        </Status>
+      </StatusBand>
+
+      {!on ? (
+        <Notice tone="warning">
+          <p>
+            The chatbot is switched off.{" "}
+            {canManage ? (
+              <>
+                Switch it on in{" "}
+                <Link href="/admin/chatbot/settings" className={linkClass}>
+                  Chatbot settings
+                </Link>
+                .{" "}
+              </>
+            ) : null}
+            Everything below stays available.
+          </p>
+        </Notice>
+      ) : !first ? (
+        <Notice tone="warning">No AI provider can answer for the chatbot. Visitors still see the chat, and it shows them the contact options instead of a reply.</Notice>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-6 s768:grid-cols-2">
-        <Link href="/admin/chatbot/conversations" className={cardLinkClass}>
-          <h2 className="text-base font-medium">Conversations</h2>
-          <p className="mt-1 text-sm text-muted-foreground">View and manage chat sessions from visitors.</p>
-        </Link>
-
-        {canTrain ? (
-          <Link href="/admin/chatbot/knowledge" className={cardLinkClass}>
-            <h2 className="text-base font-medium">Knowledge</h2>
-            <p className="mt-1 text-sm text-muted-foreground">See everything the chatbot knows and where it came from.</p>
-          </Link>
-        ) : null}
-
-        {canTrain ? (
-          <Link href="/admin/chatbot/training" className={cardLinkClass}>
-            <h2 className="text-base font-medium">Training Data</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Create and manage FAQ entries and training examples.</p>
-          </Link>
-        ) : null}
-
-        {canTrain ? (
-          <Link href="/admin/chatbot/improvements" className={cardLinkClass}>
-            <h2 className="text-base font-medium">Improvements</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Approve, edit or dismiss draft answers.</p>
-          </Link>
-        ) : null}
-      </div>
+      <nav aria-label="Chatbot pages">
+        <ul className={`${listFrameClass} divide-y divide-border`}>
+          {PAGES.filter((page) => hasPermission(user, page.permission)).map((page) => (
+            <li key={page.href}>
+              <Link
+                href={page.href}
+                className="group flex min-h-16 items-center gap-4 px-5 py-3.5 transition-colors duration-150 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring s640:px-6"
+              >
+                <span className="grid min-w-0 flex-1 gap-x-6 gap-y-0.5 s768:grid-cols-[11rem_minmax(0,1fr)] s768:items-baseline">
+                  <span className="text-[0.9375rem] font-semibold">{page.title}</span>
+                  <span className="text-sm text-muted-foreground">{page.note}</span>
+                </span>
+                <Icon
+                  lucideIconName="ChevronDown"
+                  className="size-4 shrink-0 -rotate-90 text-muted-foreground transition-[color,translate] duration-150 ease-out-strong group-hover:text-foreground motion-safe:group-hover:translate-x-0.5"
+                />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </div>
   );
 }

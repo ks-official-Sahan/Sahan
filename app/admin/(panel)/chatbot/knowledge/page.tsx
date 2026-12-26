@@ -8,7 +8,7 @@ import ActionForm, { SubmitButton } from "@/components/admin/ui/ActionForm";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
-import { badgeClass, badgeWarningClass, buttonVariants, fieldCompactClass, linkClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeWarningClass, buttonVariants, fieldClass, linkClass, listFrameClass } from "@/components/admin/ui/styles";
 import { refreshKnowledgeAction } from "@/lib/actions/training-sources";
 import { formatDateTime } from "@/lib/admin/format";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
@@ -17,6 +17,7 @@ import { SERVICE_SUMMARY } from "@/lib/chatbot/knowledge/sync";
 import { isChoosableKind, KIND_LABEL } from "@/lib/chatbot/knowledge/tags";
 import { repos } from "@/lib/data";
 import { KNOWLEDGE_KINDS, type KnowledgePartRow } from "@/lib/data/knowledge";
+import { cn } from "@/lib/utils";
 
 import KnowledgeSkeleton from "./skeleton";
 
@@ -57,7 +58,7 @@ async function KnowledgePageContent({ searchParams }: PageProps) {
     <div className="space-y-8">
       <PageHeader
         title="Knowledge"
-        description="Everything the chatbot can use to answer a visitor, part by part. Edits to an original carry over. Add an item from its own list: Works, feedback, posts, repositories and the others."
+        description="Everything the chatbot can use to answer a visitor. Edits to an original carry over; add an item from its own list, such as Works or posts."
         actions={
           <ActionForm action={refreshKnowledgeAction} showMessage={false}>
             <SubmitButton variant="secondary" pendingLabel="Refreshing…">
@@ -69,14 +70,14 @@ async function KnowledgePageContent({ searchParams }: PageProps) {
 
       <VoyagePreparation />
 
-      <form key={knowledgeHref(params)} method="get" className="flex flex-wrap items-end gap-3" aria-label="Filter the Knowledge">
-        <label className="space-y-1 text-sm">
+      <form key={knowledgeHref(params)} method="get" className="grid grid-cols-2 items-end gap-4 s768:grid-cols-[minmax(0,1fr)_12rem_10rem_auto]" aria-label="Filter the Knowledge">
+        <label className="col-span-2 space-y-1.5 text-sm s768:col-span-1">
           <span className="block font-medium">Search</span>
-          <input type="search" name="q" defaultValue={params.q} maxLength={200} className={`${fieldCompactClass} w-full s480:w-64`} />
+          <input type="search" name="q" defaultValue={params.q} maxLength={200} className={fieldClass} />
         </label>
-        <label className="space-y-1 text-sm">
+        <label className="min-w-0 space-y-1.5 text-sm">
           <span className="block font-medium">Kind</span>
-          <select name="kind" defaultValue={params.kind ?? ""} className={fieldCompactClass}>
+          <select name="kind" defaultValue={params.kind ?? ""} className={fieldClass}>
             <option value="">Any</option>
             {KNOWLEDGE_KINDS.map((kind) => (
               <option key={kind} value={kind}>
@@ -85,22 +86,24 @@ async function KnowledgePageContent({ searchParams }: PageProps) {
             ))}
           </select>
         </label>
-        <label className="space-y-1 text-sm">
+        <label className="min-w-0 space-y-1.5 text-sm">
           <span className="block font-medium">State</span>
-          <select name="state" defaultValue={params.state ?? ""} className={fieldCompactClass}>
+          <select name="state" defaultValue={params.state ?? ""} className={fieldClass}>
             <option value="">Any</option>
             <option value="usable">In use</option>
             <option value="blocked">Blocked</option>
           </select>
         </label>
-        <button type="submit" className={buttonVariants.small}>
-          Filter
-        </button>
-        {filtered ? (
-          <Link href={KNOWLEDGE_PATH} className={`${linkClass} py-2 text-sm`}>
-            Clear
-          </Link>
-        ) : null}
+        <div className="col-span-2 flex gap-2 s768:col-span-1">
+          <button type="submit" className={cn(buttonVariants.small, "h-11")}>
+            Filter
+          </button>
+          {filtered ? (
+            <Link href={KNOWLEDGE_PATH} className={cn(buttonVariants.small, "h-11")}>
+              Clear
+            </Link>
+          ) : null}
+        </div>
       </form>
 
       {rows.length === 0 ? (
@@ -116,17 +119,17 @@ async function KnowledgePageContent({ searchParams }: PageProps) {
           }
         />
       ) : (
-        <>
+        <div className="space-y-3">
           <p className="text-sm tabular-nums text-muted-foreground">
             Showing {first} to {first + rows.length - 1} of {total} parts
           </p>
-          <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]">
+          <ul className={`${listFrameClass} divide-y divide-border`}>
             {rows.map((row) => {
               const original = originalOf(row, groupOf);
               return (
-                <li key={row.id} className="space-y-2 px-4 py-4">
+                <li key={row.id} className="space-y-2 px-4 py-4 s640:px-6 s640:py-5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="min-w-0 break-words text-sm font-semibold">
+                    <h2 className="min-w-0 break-words text-[0.9375rem] font-semibold">
                       {row.title}
                       {row.part > 0 ? <span className="font-normal text-muted-foreground"> (part {row.part + 1})</span> : null}
                     </h2>
@@ -138,13 +141,13 @@ async function KnowledgePageContent({ searchParams }: PageProps) {
                   {row.blockedReason !== null ? (
                     <p className="text-sm">Not used in answers. {row.blockedReason}</p>
                   ) : row.text.length <= PREVIEW_LENGTH ? (
-                    <p className="whitespace-pre-line break-words text-sm text-foreground/90">{row.text}</p>
+                    <p className="max-w-[75ch] whitespace-pre-line break-words text-sm text-foreground/90">{row.text}</p>
                   ) : (
-                    <details className="text-sm text-foreground/90">
-                      <summary className="cursor-pointer break-words py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                        {row.text.slice(0, PREVIEW_LENGTH).trimEnd()}… <span className="font-medium text-foreground">Full text</span>
+                    <details className="max-w-[75ch] text-sm text-foreground/90">
+                      <summary className="cursor-pointer list-none break-words rounded-sm [&::-webkit-details-marker]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        {row.text.slice(0, PREVIEW_LENGTH).trimEnd()}… <span className={linkClass}>Full text</span>
                       </summary>
-                      <p className="mt-2 whitespace-pre-line break-words border-l-2 border-border pl-3">{row.text}</p>
+                      <p className="mt-3 whitespace-pre-line break-words rounded-lg bg-muted/50 p-4">{row.text}</p>
                     </details>
                   )}
 
@@ -155,20 +158,20 @@ async function KnowledgePageContent({ searchParams }: PageProps) {
                       </Link>
                     ) : null}
                     {row.url ? (
-                      <a href={row.url} className={`${linkClass} break-all py-1`}>
+                      <a href={row.url} className="min-h-6 break-all rounded-sm py-0.5 text-xs text-muted-foreground underline decoration-foreground/25 underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                         {row.url}
                       </a>
                     ) : null}
                     <span className="text-xs text-muted-foreground">Updated {formatDateTime(row.updatedAt)}</span>
                     {isChoosableKind(row.kind) && !(row.kind === "service" && row.refId === SERVICE_SUMMARY) ? (
-                      <TrainingControl kind={row.kind} refId={row.refId} name={row.title} status={row.blockedReason === null ? "used" : "blocked"} canManage canAdd={false} showTag={false} />
+                      <TrainingControl kind={row.kind} refId={row.refId} name={row.title} status={row.blockedReason === null ? "used" : "blocked"} canManage canAdd={false} showTag={false} className="s640:ml-auto" />
                     ) : null}
                   </div>
                 </li>
               );
             })}
           </ul>
-        </>
+        </div>
       )}
 
       {pages > 1 && rows.length > 0 ? (

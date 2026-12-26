@@ -1,16 +1,17 @@
-import Link from "next/link";
 import { Suspense } from "react";
 
 import VoyagePreparation from "@/components/admin/chatbot/VoyagePreparation";
 import { StrictLimitsForm } from "@/components/admin/ai/StrictLimits";
 import StepUpPanel from "@/components/admin/ai/StepUpPanel";
 import FreshState from "@/components/admin/ui/FreshState";
+import Notice from "@/components/admin/ui/Notice";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { cardClass } from "@/components/admin/ui/styles";
 import { readSavedConfig } from "@/lib/ai/runtime";
 import { strictUsage } from "@/lib/ai/strict/usage";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { stepUpPanelState } from "@/lib/auth/step-up";
+import ProviderDetailSkeleton from "../[id]/skeleton";
 
 // Voyage's detail page (ticket #152). Its credential and on/off switch stay on the Providers list, under Search.
 // Only the strict limits live here: developers change them after the MFA window; others read them.
@@ -31,17 +32,12 @@ async function VoyageContent() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Voyage" description="Voyage makes embeddings and ranks search results. It never answers a prompt." />
-      <p className="text-sm">
-        <Link href="/admin/ai/providers" className="underline underline-offset-4">
-          Back to Providers
-        </Link>
-      </p>
+      <PageHeader back={{ href: "/admin/ai/providers", label: "Providers" }} title="Voyage" description="Voyage makes embeddings and ranks search results. It never answers a prompt." />
       {stepUp && canEdit ? <StepUpPanel secondsLeft={stepUp.secondsLeft} factors={stepUp.factors} /> : null}
       {!readable ? (
-        <p role="alert" className="text-sm text-destructive">
+        <Notice tone="danger" alert>
           The saved configuration could not be read, so strict limits cannot be changed here.
-        </p>
+        </Notice>
       ) : null}
       <VoyagePreparation />
       <section aria-labelledby="strict" className={`${cardClass} space-y-4`}>
@@ -65,7 +61,7 @@ async function VoyageContent() {
 
 export default function VoyagePage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ProviderDetailSkeleton />}>
       <FreshState>
         <VoyageContent />
       </FreshState>
