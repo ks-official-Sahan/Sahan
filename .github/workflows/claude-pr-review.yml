@@ -12,6 +12,7 @@ name: Claude PR review
 #              CLAUDE_REVIEW_MAX_INLINE (default 25) inline comments on lines that are in the diff
 #              (.github/claude-review/summarize.py). Saves progress on the status comment; batches that did not
 #              finish are retried by an automatic follow-up run (up to CLAUDE_REVIEW_MAX_CONTINUATIONS, default 7).
+#              When Claude refuses every batch (no access, no quota), it stops and the status comment says why.
 #
 # State lives in a hidden marker on one status comment (github-actions[bot]): the last fully reviewed commit, and for
 # an unfinished review the files already reviewed (gzip + base64). Scripts are checked out from the default branch,
@@ -294,8 +295,13 @@ jobs:
           fi
           if [ -n "$EXEC" ] && [ -f "$EXEC" ]; then
             jq -s --arg o "$OUTCOME" 'flatten | map(select(.type? == "result")) | last // {}
-              | {outcome: $o, turns: .num_turns, cost: .total_cost_usd, subtype: .subtype}' "$EXEC" > "$OUT/meta.json" \
+              | {outcome: $o, turns: .num_turns, cost: .total_cost_usd, subtype: .subtype,
+                 refused: (if .is_error == true and (.total_cost_usd // 0) == 0
+                           then (.result // "" | tostring | gsub("[^A-Za-z0-9 .,:;/()·-]"; " ") | .[0:300]) else null end)}' "$EXEC" > "$OUT/meta.json" \
               || jq -n --arg o "$OUTCOME" '{outcome: $o}' > "$OUT/meta.json"
+            # Claude answered with an error before doing any work (no access, no quota): say why, here and on the PR.
+            REFUSED=$(jq -r '.refused // empty' "$OUT/meta.json")
+            [ -z "$REFUSED" ] || echo "::error title=Claude refused batch ${{ matrix.batch }}::$REFUSED"
           else
             jq -n --arg o "$OUTCOME" '{outcome: $o}' > "$OUT/meta.json"
           fi

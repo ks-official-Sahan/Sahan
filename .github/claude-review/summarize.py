@@ -173,7 +173,10 @@ def build(plan: dict, results: dict[str, dict], meta: dict[str, dict], env: dict
     else:
         # A person asking again (comment or manual run) gets a fresh retry budget.
         cont = 0 if env.get("KIND") in ("comment", "manual") else int(state.get("continuations") or 0)
-        do_continue = cont < max_cont
+        # Claude turned every batch away before any work (no access, no quota): an immediate retry gets the same answer.
+        reasons = [str(meta.get(n, {}).get("refused") or "") for n in names]
+        refused = reasons[0] if all(reasons) else ""
+        do_continue = cont < max_cont and not refused
         cont += 1 if do_continue else 0
         done = set(plan["done_before"]) | set(reviewed_now)
         new_state = {
@@ -184,6 +187,8 @@ def build(plan: dict, results: dict[str, dict], meta: dict[str, dict], env: dict
         }
         lead = f"⏳ **Partial review** of `{head[:7]}` ([view run]({run_url})): {len(failed)} of {count(len(names), 'batch')} did not finish."
         banner = (f"{lead} Retrying them automatically, round {cont}/{max_cont}." if do_continue
+                  else f"❌ **Claude could not review** `{head[:7]}` ([view run]({run_url})). It answered: \"{refused}\". Not retried; "
+                       "fix the cause, then comment `@claude-code review`. Progress is kept." if refused
                   else f"{lead} Stopped retrying after {max_cont} rounds; comment `@claude-code review` to retry. Progress is kept.")
     if not names:
         banner = (f"✅ **Nothing to review** in `{head[:7]}` ([view run]({run_url})): "
