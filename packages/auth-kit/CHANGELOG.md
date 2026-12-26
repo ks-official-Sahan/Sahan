@@ -2,6 +2,12 @@
 
 All notable changes to this package are documented in this file.
 
+## 0.16.0
+
+### Minor Changes
+
+- 8214aa0: `buildCsp` and `defineAuthKit`'s `csp` take `mediaHosts`, the hosts video and audio may play from (`media-src 'self' blob: ...`). With none given the policy is unchanged.
+
 ## 0.15.2
 
 ### Patch Changes

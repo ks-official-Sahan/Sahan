@@ -1,5 +1,26 @@
 # @sahan-sac/media-kit
 
+## 0.6.0
+
+### Minor Changes
+
+- 8214aa0: Videos, listings and a chosen account.
+  
+  - MP4 and WebM up to 100 MB are the `VIDEO` kind (`MEDIA_CONFIG.videos`). `validateMediaUpload` now accepts them: check the kind yourself where you take images or documents only.
+  - `CloudinaryClient.getAsset` and `deleteAsset` take a resource type, `image` by default. PDFs stay `image`; audio is `video`.
+  - `CloudinaryClient.listAssets` returns one page of the assets under a prefix, with the next cursor.
+  - `uploadToMediaLibrary` takes `accountId`, sent to the sign route as `account`. It then never tries another account.
+  - `RegisterUpload` gets the Cloudinary resource type as an optional fifth argument.
+- 2411afe: Media accounts can be saved by your app, not only set in the environment.
+  
+  - `./build-account`: `ACCOUNT_FIELDS` and `buildStorageAccount` check saved values and build a `StorageAccount` for Cloudinary, R2, AWS S3 or another S3 service. There is no limit on the number of accounts.
+  - `./seal`: AES-256-GCM sealing of the secret fields, with a current and a previous key.
+  - `./accounts` also exports `parseCloudinaryUrl`, `httpsBase`, `ACCOUNT_ID`, `BUCKET_NAME` and `REGION_NAME`.
+  - `uploadCandidates` and `withFailover` return the account type they were given.
+  - `MediaKind` has a new value, `AUDIO`. A `switch` that lists every kind needs a case for it.
+  - `storageAccountsFromEnv` is unchanged, with its limit of 10 accounts per service.
+- 780dc74: New `/usage` subpath: Cloudinary plan usage, bucket storage measured in resumable steps, account-wide R2 storage and operations from Cloudflare's analytics, and cap evaluation (warning from 80%, full from 95%).
+
 ## 0.5.0
 
 ### Minor Changes
