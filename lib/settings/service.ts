@@ -20,7 +20,7 @@ import {
   type SettingValueOf,
   validateSetting,
 } from "./schema";
-import { isKvMirrored, KV_MIRRORED_SETTINGS, writeKvSetting } from "./kv";
+import { isKvMirrored, KV_MIRRORED_SETTINGS, writeKvSetting, type KvMirroredSetting } from "./kv";
 
 // Service layer for settings: read, write, cache and validate. Design:
 // docs/plan/admin-cms-adr.md, section 16. Settings are stored in the database
@@ -185,7 +185,7 @@ export async function updateSetting<K extends SettingKey>(
 async function mirrorSettingToKv<K extends SettingKey>(key: K, value: SettingValue<K>): Promise<void> {
   if (!isKvMirrored(key)) return;
   try {
-    await writeKvSetting(key, value as SettingValueOf<typeof key>);
+    await writeKvSetting<KvMirroredSetting>(key, value as SettingValueOf<KvMirroredSetting>);
   } catch (err) {
     // KV failure is not fatal for the setting save; the proxy's safe default
     // applies until the mirror catches up (documented at the top of this file).

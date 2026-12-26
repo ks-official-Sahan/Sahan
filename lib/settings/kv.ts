@@ -24,8 +24,9 @@ export type KvMirroredSetting = (typeof KV_MIRRORED_SETTINGS)[number];
  * for the admin content policy. Written from the accounts (lib/media/host-copy.ts),
  * so it is not in KV_MIRRORED_SETTINGS.
  */
-type MirrorKey = KvMirroredSetting | "media.hosts";
-type MirrorValue<K extends MirrorKey> = K extends SettingKey ? SettingValueOf<K> : MediaHosts;
+type MirrorValues = { [K in KvMirroredSetting]: SettingValueOf<K> } & { "media.hosts": MediaHosts };
+type MirrorKey = keyof MirrorValues;
+type MirrorValue<K extends MirrorKey> = MirrorValues[K];
 
 // Maintenance is read on every request, so its memo lives longest; the
 // allowlist is a security control, so it stays short.

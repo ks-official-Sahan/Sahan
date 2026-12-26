@@ -115,9 +115,8 @@ function withCsp(request: NextRequest, panelHosts: MediaHosts | null): NextRespo
   const nonce = generateNonce();
   // Monitoring pages frame each Product's live site (sandboxed, https only); every other admin page keeps the short list.
   const frameHosts = cspRegion(request.nextUrl.pathname) === "monitoring" ? [...authKit.csp.frameHosts, "https:"] : authKit.csp.frameHosts;
-  // MEDIA HOSTS: `mediaHosts` is for buildCsp's media-src option (video and audio), pass it here when auth-kit has it.
-  const { imgHosts, connectHosts } = adminHosts(authKit.csp, panelHosts);
-  const csp = buildCsp({ nonce, dev: !PRODUCTION, imgHosts, connectHosts, frameHosts, allowInlineStyles: authKit.csp.allowInlineStyles });
+  // Images, video and audio, and direct uploads: the environment's Media accounts and the panel's.
+  const csp = buildCsp({ nonce, dev: !PRODUCTION, ...adminHosts(authKit.csp, panelHosts), frameHosts, allowInlineStyles: authKit.csp.allowInlineStyles });
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   headers.set("content-security-policy", csp);
