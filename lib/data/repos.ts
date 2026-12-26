@@ -23,6 +23,7 @@ import type { DashboardRepo, MaintenanceRepo } from "./maintenance";
 import type { MonitorRepo } from "./monitoring";
 import type { MediaRepo } from "./media";
 import type { MediaAccountRepo } from "./media-accounts";
+import type { MediaStatsRepo } from "./media-stats";
 import type { MediaUploadChainRepo } from "./media-upload-chains";
 import type { PostRepo, PostRevisionRepo } from "./posts";
 import type { RolePermissionRepo } from "./role-permissions";
@@ -67,6 +68,7 @@ export interface Repos {
   monitors: MonitorRepo;
   media: MediaRepo;
   mediaAccounts: MediaAccountRepo;
+  mediaStats: MediaStatsRepo;
   mediaUploadChains: MediaUploadChainRepo;
   postRevisions: PostRevisionRepo;
   posts: PostRepo;
