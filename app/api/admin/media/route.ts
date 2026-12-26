@@ -3,12 +3,10 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
-import type { MediaKind } from "@/lib/data/media";
 import { log } from "@/lib/log";
-
+import { readLibraryParams } from "@/lib/media/library-params";
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
-const KINDS = new Set<MediaKind>(["IMAGE", "VIDEO", "DOCUMENT"]);
 const DEFAULT_LIMIT = 24;
 const MAX_LIMIT = 60;
 
@@ -41,24 +39,20 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: `limit must be between 1 and ${MAX_LIMIT}.` }, { status: 400, headers: NO_STORE });
   }
 
-  const kindValue = params.get("kind");
-  if (kindValue && !KINDS.has(kindValue as MediaKind)) {
-    return NextResponse.json({ error: "Invalid media kind." }, { status: 400, headers: NO_STORE });
-  }
-  const kind = kindValue ? (kindValue as MediaKind) : undefined;
+  const { params: filters, invalid } = readLibraryParams(params);
+  if (invalid) return NextResponse.json({ error: `Invalid media ${invalid}.` }, { status: 400, headers: NO_STORE });
 
   const after = decodeCursor(params.get("after"));
   if (after === null) return NextResponse.json({ error: "Invalid cursor." }, { status: 400, headers: NO_STORE });
-  const query = (params.get("q") ?? "").trim().slice(0, 100);
 
   try {
-    const rows = await repos.media.listPage({ query: query || undefined, kind, after, take: rawLimit + 1 });
+    const rows = await repos.media.listPage({ query: filters.q || undefined, kind: filters.kind, origin: filters.origin, accountId: filters.account, after, take: rawLimit + 1 });
     const hasMore = rows.length > rawLimit;
     const items = rows.slice(0, rawLimit);
     const last = items.at(-1);
     return NextResponse.json(
       {
-        items: items.map(({ id, url, kind, alt, title, folder, width, height }) => ({
+        items: items.map(({ id, url, kind, alt, title, folder, width, height, provider, accountId }) => ({
           mediaId: id,
           src: url,
           kind,
@@ -67,6 +61,8 @@ export async function GET(request: NextRequest) {
           folder,
           width,
           height,
+          // The site's LOCAL files are on no account.
+          accountId: provider === "LOCAL" ? null : accountId,
         })),
         nextCursor: hasMore && last ? encodeCursor({ id: last.id, createdAt: last.createdAt }) : null,
       },
