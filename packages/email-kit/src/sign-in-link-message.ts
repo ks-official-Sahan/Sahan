@@ -1,4 +1,4 @@
-import { oneLine, renderEmail, type Rendered } from "./layout";
+import { oneLine, renderEmail, type EmailTheme, type Rendered } from "./layout";
 
 /**
  * The email that carries a sign-in link. The link only opens the sign-in page.
@@ -13,6 +13,7 @@ export function signInLinkMessage(input: {
   copy?: boolean;
   /** Sent automatically because the previous link is about to expire. */
   renewal?: boolean;
+  theme?: EmailTheme;
 }): Rendered {
   const name = input.name?.trim() ? oneLine(input.name) : "there";
   const brand = oneLine(input.brand, 80);
@@ -26,13 +27,13 @@ export function signInLinkMessage(input: {
           ? `Hi ${name}, your last sign-in link expires soon, so here is a new one. Use it to open the sign-in page on a new device or browser.`
           : `Hi ${name}, use this link to open the sign-in page on a new device or browser.`,
         "It does not sign you in. Your password is still needed, and a second factor when you have one turned on.",
-        `The link works until ${oneLine(input.validUntil, 80)}.`,
       ],
+      details: [["Works until", oneLine(input.validUntil, 80)]],
       button: { label: "Open the sign-in page", url: input.url },
       footnote: input.renewal
         ? "New links are sent automatically while you keep signing in. After a long break they stop; ask an administrator for one."
         : "If you did not ask for this, you can ignore this email.",
     },
-    { brand: input.brand, copy: input.copy },
+    { brand: input.brand, copy: input.copy, theme: input.theme },
   );
 }

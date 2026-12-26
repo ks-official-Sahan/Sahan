@@ -8,6 +8,7 @@ import { aiUsesNow } from "@/lib/chatbot/improve/switches";
 import { weeklyDrafts, type WeeklyResult } from "@/lib/chatbot/improve/weekly";
 import { repos, withTx } from "@/lib/data";
 import { sendEmail } from "@/lib/email";
+import { draftAnswersReady } from "@/lib/email/templates";
 import { getEnv } from "@/lib/env";
 import { log } from "@/lib/log";
 import { absoluteUrl } from "@/lib/site-url";
@@ -29,10 +30,8 @@ async function announce({ created, returned }: WeeklyResult): Promise<void> {
   try {
     const to = getEnv().RESEND_RECIPIENT_EMAILS ?? [];
     if (to.length === 0) return log.warn("weekly drafts: no RESEND_RECIPIENT_EMAILS set");
-    const link = await absoluteUrl("/admin/chatbot/improvements");
-    const ready = `${total} new draft answer${total === 1 ? " is" : "s are"} waiting for review.`;
-    const note = "The chatbot uses none of them until someone approves it.";
-    const sent = await sendEmail({ to, subject: ready, text: `${ready} ${note}\n\n${link}`, html: `<p>${ready} ${note}</p><p><a href="${link}">Review draft answers</a></p>`, category: "security" });
+    const mail = draftAnswersReady({ count: total, url: await absoluteUrl("/admin/chatbot/improvements") });
+    const sent = await sendEmail({ to, ...mail, category: "security" });
     if (!sent.ok) log.warn("weekly drafts: email not sent");
   } catch (error) {
     log.warn("weekly drafts: email not sent", { error: error instanceof Error ? error.name : "unknown" });

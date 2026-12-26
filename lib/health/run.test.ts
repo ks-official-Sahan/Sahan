@@ -58,8 +58,8 @@ test("a purpose with no working provider is announced once, and its recovery onc
   const down = w.mails.filter((m) => m.subject.startsWith("No AI provider"));
   assert.equal(down.length, 1);
   assert.match(down[0].text, /Blog/);
-  assert.match(down[0].text, /OpenAI: failing, last error timeout/);
-  assert.match(down[0].text, /Groq: failing, last error http_503/);
+  assert.match(down[0].text, /OpenAI: Failing, last error timeout/);
+  assert.match(down[0].text, /Groq: Failing, last error http_503/);
 
   w.incidents.incidents.length = 0;
   await runHealthPass(w.deps);

@@ -66,3 +66,33 @@ test("without a theme the output is unchanged", () => {
     renderEmail("Invite", content, { brand: "Acme", theme: {} }).html
   );
 });
+
+test("code, quote, status and notice are escaped, and reach the text part too", () => {
+  const { html, text } = renderEmail(
+    "x",
+    {
+      preheader: "Pre",
+      heading: "Head",
+      paragraphs: [],
+      status: { label: "Down <1>", tone: "danger" },
+      code: "482913",
+      quote: "one\n<b>two</b>",
+      notice: { text: "Not you? <act>", tone: "warning" },
+    },
+    { brand: "Acme" }
+  );
+  for (const part of ["Down &lt;1&gt;", "482913", "one<br>&lt;b&gt;two&lt;/b&gt;", "Not you? &lt;act&gt;"]) assert.ok(html.includes(part), part);
+  for (const part of ["[Down <1>]", "482913", "one\n<b>two</b>", "Not you? <act>"]) assert.ok(text.includes(part), part);
+});
+
+test("dark mode: a custom accent keeps its button unless a dark accent is given, and a bad one is dropped", () => {
+  const dark = (theme: Parameters<typeof renderEmail>[2]["theme"]) => renderEmail("x", content, { brand: "Acme", theme }).html;
+  assert.doesNotMatch(dark({ accent: "#0f766e" }), /\.e-btn\{/);
+  assert.match(dark({ accent: "#0f766e", accentDark: "#99f6e4" }), /\.e-btn\{background:#99f6e4!important/);
+  assert.doesNotMatch(dark({ accentDark: "red}body{display:none" }), /display:none\}/);
+});
+
+test("the mark is escaped, cut to two letters, and gives way to a logo", () => {
+  assert.ok(renderEmail("x", content, { brand: "Acme", theme: { mark: "<A>" } }).html.includes(">&lt;A</td>"));
+  assert.ok(!renderEmail("x", content, { brand: "Acme", theme: { mark: "Q", logoUrl: "https://cdn.example.com/l.png" } }).html.includes(">Q</td>"));
+});
