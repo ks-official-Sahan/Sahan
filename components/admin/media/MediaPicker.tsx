@@ -244,7 +244,7 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
             <>
               {accounts.length > 1 ? (
                 <label className="block text-sm font-medium">
-                  Storage account
+                  Media account
                   <select value={accountId} onChange={(event) => setAccountId(event.currentTarget.value)} disabled={uploading} className={cn(fieldClass, "mt-1.5 font-normal")}>
                     <option value="">Automatic</option>
                     {accounts.map((account) => (

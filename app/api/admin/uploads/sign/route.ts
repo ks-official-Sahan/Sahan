@@ -89,7 +89,7 @@ export async function GET(request: NextRequest) {
     const candidates = await candidatesFor(type, described ? size : 0, skip);
     account = candidates.find((each) => described || !isBucket(each));
     if (!account) {
-      return refuse(507, skip.length > 0 ? "No other storage account could take this file. Try again later." : `No storage account for ${TYPE_LABEL[type]} can take this file. Ask an administrator to check the upload chain, or to add or free an account.`);
+      return refuse(507, skip.length > 0 ? "No other media account could take this file. Try again later." : `No media account for ${TYPE_LABEL[type]} can take this file. Ask an administrator to check the upload chain, or to add or free an account.`);
     }
   }
 

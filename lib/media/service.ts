@@ -212,7 +212,7 @@ export async function registerGeneratedImage(
     const candidates = await candidatesFor("ai-image", bytes.length);
     if (candidates.length === 0) {
       log.warn("no media account in the AI images upload chain can take a file");
-      return { ok: false, error: "No storage account in the upload chain for AI images can take this file." };
+      return { ok: false, error: "No media account in the upload chain for AI images can take this file." };
     }
     placed = await withFailover(candidates, (account) => fileStore(account).put({ bytes, format, contentType, folder: input.folder }), {
       onFull: (account) => markFull(account),
