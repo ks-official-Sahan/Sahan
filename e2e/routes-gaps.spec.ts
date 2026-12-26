@@ -154,8 +154,12 @@ test.describe("owner admin detail routes", () => {
     await expect(page.getByRole("link", { name: "← Library" })).toHaveAttribute("href", "/admin/media/library");
   });
 
-  test("the Media address opens the Library, marked in the menu", async ({ page }) => {
+  test("the Media overview opens the library, whole or filtered to one kind", async ({ page }) => {
     await page.goto("/admin/media");
+    await expect(page.getByRole("region", { name: "Account health" })).toBeVisible();
+    // e2e/fixtures.ts adds an image, so this kind is never empty here.
+    await expect(page.getByRole("region", { name: "Storage by kind" }).getByRole("link", { name: "Images", exact: true })).toHaveAttribute("href", "/admin/media/library?kind=IMAGE");
+    await page.getByRole("link", { name: "Open the library" }).click();
     await expect(page).toHaveURL(/\/admin\/media\/library$/);
     await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Library", exact: true })).toHaveAttribute("aria-current", "page");
   });
