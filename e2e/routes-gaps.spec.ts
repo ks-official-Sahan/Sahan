@@ -151,7 +151,7 @@ test.describe("owner admin detail routes", () => {
     const href = await first.getAttribute("href");
     await first.click();
     await expect(page).toHaveURL(new RegExp(`${href}$`));
-    await expect(page.getByRole("link", { name: "← Library" })).toHaveAttribute("href", "/admin/media/library");
+    await expect(page.locator("#admin-main").getByRole("link", { name: "Library", exact: true })).toHaveAttribute("href", "/admin/media/library");
   });
 
   test("the Media overview opens the library, whole or filtered to one kind", async ({ page }) => {

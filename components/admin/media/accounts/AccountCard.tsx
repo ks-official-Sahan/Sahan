@@ -117,15 +117,15 @@ export default function AccountCard({ account, usage, canReveal, keyMissing, unr
         </button>
         {keyMissing ? null : (
           <>
-            <button {...button} className={look} aria-label={`Test ${name} again`} onClick={() => void testAgain()}>
+            <button {...button} className={look} aria-label={`Test again: ${name}`} onClick={() => void testAgain()}>
               Test again
             </button>
-            <button {...button} className={look} aria-label={`Measure ${name} now`} onClick={() => void measure()}>
+            <button {...button} className={look} aria-label={`Measure now: ${name}`} onClick={() => void measure()}>
               Measure now
             </button>
           </>
         )}
-        <button {...button} className={look} aria-label={readOnly ? `Let ${name} take new files` : `Make ${name} read-only`} onClick={() => void switchReadOnly()}>
+        <button {...button} className={look} aria-label={`${readOnly ? "Take new files" : "Make read-only"}: ${name}`} onClick={() => void switchReadOnly()}>
           {readOnly ? "Take new files" : "Make read-only"}
         </button>
       </div>

@@ -149,7 +149,7 @@ function ChainCard({ type, title, files, saved, main, facts, applies, save }: Ca
       {changed ? (
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => void submit()} disabled={disabled || ids?.length === 0} aria-busy={disabled || undefined} aria-label={`Save ${name}`} className={buttonVariants.small}>
-            {disabled ? "Saving..." : ids ? "Save order" : "Save"}
+            {disabled ? "Saving..." : "Save"}
           </button>
           {draft ? (
             <button
