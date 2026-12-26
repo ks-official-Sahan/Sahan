@@ -80,6 +80,7 @@ async function main() {
   // Last, once every file is uploaded, checked and listed.
   if (!process.argv.includes("--keep")) for (const { file } of assets) await fs.rm(file);
   console.log(`${TAG} ${assets.length} files on Cloudinary. Commit lib/works/previews.json.`);
+  console.log(`${TAG} Then open Admin > Media > Library and press "Sync site files", so the library lists them.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
