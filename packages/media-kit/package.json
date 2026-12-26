@@ -35,6 +35,7 @@
     "./storage": "./src/storage.ts",
     "./bucket": "./src/bucket.ts",
     "./sigv4": "./src/sigv4.ts",
+    "./usage": "./src/usage.ts",
     "./package.json": "./package.json"
   },
   "types": "./src/index.ts",
@@ -126,6 +127,11 @@
         "types": "./dist/sigv4.d.ts",
         "import": "./dist/sigv4.js",
         "default": "./dist/sigv4.js"
+      },
+      "./usage": {
+        "types": "./dist/usage.d.ts",
+        "import": "./dist/usage.js",
+        "default": "./dist/usage.js"
       },
       "./package.json": "./package.json"
     }
