@@ -1376,9 +1376,15 @@ To add a photo:
    size, adds a preview line to `lib/works/previews.json` and removes the local
    file. When any step fails, all local files stay.
 3. Use the short path in the content, and commit `lib/works/previews.json`.
+4. In Media > Library, press **Sync site files** (super admins and developers).
+   It lists the `site/` folder on Cloudinary and adds what is missing. It is
+   safe to repeat, and it never removes a row. It needs a Media account whose
+   cloud is `SITE_CLOUD`.
 
 Good to know:
 
+- **Site files cannot be deleted in the admin panel.** Their title, alt text and
+  tags can be edited; that changes the library only, not the site.
 - **To change a photo, give it a new name.** Browsers keep a photo under its
   address for a month, so the script refuses a name that is already used.
 - **Never delete the `site/` folder on Cloudinary**, and keep the account. There

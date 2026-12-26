@@ -273,14 +273,16 @@ export async function registerGeneratedImage(
 // Update media metadata (alt, title, tags)
 export async function updateMediaMetadata(
   input: UpdateMediaInput,
-  actor: { id: string; email: string }
+  actor: { id: string; email: string },
+  deps: { find: Repos["media"]["find"]; withTx: typeof withTx } = { find: repos.media.find, withTx }
 ): Promise<{ ok: false; error: string } | { ok: true }> {
-  const asset = await repos.media.find(input.mediaId);
+  const asset = await deps.find(input.mediaId);
 
   if (!asset) return { ok: false, error: "Media not found" };
 
-  // Validate metadata
-  const validation = validateMediaMetadata(input.alt ?? asset.alt, input.title ?? asset.title, asset.kind);
+  // The site's code sets the alt text of its own photos, so here theirs may be empty: only the lengths are checked.
+  const rules = asset.origin === "SITE" ? "DOCUMENT" : asset.kind;
+  const validation = validateMediaMetadata(input.alt ?? asset.alt, input.title ?? asset.title, rules);
   if (!validation.ok) {
     return { ok: false, error: validation.errors?.[0]?.message || "Invalid metadata" };
   }
@@ -291,7 +293,7 @@ export async function updateMediaMetadata(
     tags: asset.tags,
   };
 
-  await withTx(async (tx) => {
+  await deps.withTx(async (tx) => {
     const updated = await tx.media.updateMetadata(input.mediaId, {
       alt: input.alt ?? asset.alt,
       title: input.title ?? asset.title,
@@ -326,8 +328,8 @@ export async function updateMediaMetadata(
  * TRASH_DAYS, and its Cloudinary file is kept until the trash is purged
  * (lib/cron/jobs.ts), so a restore brings back a working asset.
  */
-export async function deleteMedia(mediaId: string, actor: { id: string; email: string }): Promise<DeleteMediaResult> {
-  const outcome = await withTx(async (tx) => {
+export async function deleteMedia(mediaId: string, actor: { id: string; email: string }, runTx: typeof withTx = withTx): Promise<DeleteMediaResult> {
+  const outcome = await runTx(async (tx) => {
     // Lock, check and delete in one transaction. The row lock comes before
     // the usage read: a content save that already inserted its MediaUsage
     // holds a key-share lock, so this waits for it to commit and then sees
@@ -338,6 +340,7 @@ export async function deleteMedia(mediaId: string, actor: { id: string; email: s
     await tx.media.lockForUpdate(mediaId);
     const asset = await tx.media.findWithUsages(mediaId);
     if (!asset) return { kind: "missing" as const };
+    if (asset.origin === "SITE") return { kind: "site" as const };
     if (asset.usages.length > 0) {
       return {
         kind: "in_use" as const,
@@ -368,6 +371,7 @@ export async function deleteMedia(mediaId: string, actor: { id: string; email: s
   });
 
   if (outcome.kind === "missing") return { ok: false, error: "Media not found" };
+  if (outcome.kind === "site") return { ok: false, error: "This is one of the site's own files, and the site refers to it by address. It cannot be deleted." };
   if (outcome.kind === "in_use") {
     return { ok: false, error: "This media is used elsewhere and cannot be deleted", usages: outcome.usages };
   }

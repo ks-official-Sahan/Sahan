@@ -52,7 +52,7 @@ export function mediaRepo(client: DbClient): MediaRepo {
     async lockForUpdate(id) {
       await client.$queryRaw`SELECT id FROM ${table("media_assets")} WHERE id = ${id} FOR UPDATE`;
     },
-    listPage({ query, kind, after, take }) {
+    listPage({ query, kind, origin, accountId, after, take }) {
       // Substring match, so "logo" finds "company logo". Unindexed ILIKE is fine
       // for an admin library of this size: the scan walks the createdAt order
       // and stops at `take` matches. Add a pg_trgm GIN index if it grows large.
@@ -62,6 +62,8 @@ export function mediaRepo(client: DbClient): MediaRepo {
       const tagTerms = trimmed ? [...new Set([...normalizeTags([trimmed]), trimmed])] : [];
       const where: Prisma.MediaAssetWhereInput = {
         ...(kind ? { kind } : {}),
+        ...(origin ? { origin } : {}),
+        ...(accountId ? { accountId, provider: { not: "LOCAL" } } : {}),
         ...(trimmed
           ? {
               OR: [
@@ -108,6 +110,18 @@ export function mediaRepo(client: DbClient): MediaRepo {
         create: input,
         update: {},
       });
+    },
+    async registerSiteFiles(files) {
+      const added = await client.mediaAsset.createMany({ data: files.map((file) => ({ ...file, origin: "SITE" as const })), skipDuplicates: true });
+      const marked = await client.mediaAsset.updateMany({
+        where: { origin: { not: "SITE" }, OR: files.map(({ provider, accountId, publicId }) => ({ provider, accountId, publicId })) },
+        data: { origin: "SITE" },
+      });
+      return added.count + marked.count;
+    },
+    async siteAccountIds() {
+      const rows = await client.mediaAsset.groupBy({ by: ["accountId"], where: { origin: "SITE" } });
+      return rows.map((row) => row.accountId);
     },
     updateMetadata(id, input) {
       return client.mediaAsset.update({ where: { id }, data: input });

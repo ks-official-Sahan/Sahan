@@ -32,7 +32,7 @@ const GONE = "This item is no longer in the trash.";
 /** Where each kind of item is listed in the admin panel. */
 const ADMIN_PATH: Record<TrashEntity, string> = {
   Post: "/admin/blog",
-  MediaAsset: "/admin/media",
+  MediaAsset: "/admin/media/library",
   Project: "/admin/works/projects",
   Experience: "/admin/works/experience",
   Service: "/admin/works/services",
