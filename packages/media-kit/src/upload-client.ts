@@ -1,3 +1,4 @@
+import type { CloudinaryResourceType } from "./cloudinary";
 import { classifyFailure, type FailureKind } from "./storage";
 
 // Browser-side upload into the media library: sign on the server
@@ -9,6 +10,8 @@ import { classifyFailure, type FailureKind } from "./storage";
 // take the file (full, busy, down, or refusing the credentials) the upload
 // asks for the next one, skipping each account it already tried; a file the
 // account itself refuses stops at once, since every account would refuse it.
+// With a chosen account (`accountId`) it never moves on: the file goes there
+// or the upload stops with the reason.
 // Used by the media picker and by the featured-image card's "upload it
 // myself" fallback when a server-side upload of a generated image failed.
 
@@ -19,7 +22,9 @@ export type RegisterUpload = (
   folder: string,
   alt?: string,
   /** The storage account the file went to; omitted means the legacy Cloudinary account. */
-  accountId?: string
+  accountId?: string,
+  /** What Cloudinary filed it as, needed to look a video up; omitted for a bucket. */
+  resourceType?: CloudinaryResourceType
 ) => Promise<{ ok: boolean; error?: string; asset?: { id: string; url: string } }>;
 
 type SignResponse = { ok: true; accountId: string; folder: string } & (
@@ -27,7 +32,7 @@ type SignResponse = { ok: true; accountId: string; folder: string } & (
   | { provider: "s3" | "r2"; key: string; uploadUrl: string; headers: Record<string, string> }
 );
 
-type Sent = { ok: true; publicId: string } | { ok: false; kind: FailureKind; error: string };
+type Sent = { ok: true; publicId: string; resourceType?: CloudinaryResourceType } | { ok: false; kind: FailureKind; error: string };
 
 /** Accounts one upload tries before giving up. */
 const MAX_ACCOUNTS_TRIED = 5;
@@ -55,8 +60,8 @@ async function sendToCloudinary(sign: Extract<SignResponse, { provider: "cloudin
   } catch {
     return { ok: false, kind: "unavailable", error: "The media store did not answer." };
   }
-  const body = (await response.json().catch(() => null)) as { public_id?: string; error?: { message?: string } } | null;
-  if (response.ok && body?.public_id) return { ok: true, publicId: body.public_id };
+  const body = (await response.json().catch(() => null)) as { public_id?: string; resource_type?: CloudinaryResourceType; error?: { message?: string } } | null;
+  if (response.ok && body?.public_id) return { ok: true, publicId: body.public_id, resourceType: body.resource_type };
   const message = body?.error?.message ?? "";
   return { ok: false, kind: classifyFailure("cloudinary", response.status, message), error: message ? `Upload failed: ${message}` : "Upload failed." };
 }
@@ -77,7 +82,7 @@ async function sendToBucket(sign: Extract<SignResponse, { provider: "s3" | "r2" 
 export async function uploadToMediaLibrary(
   file: Blob,
   register: RegisterUpload,
-  options: { fileName?: string; alt?: string } = {}
+  options: { fileName?: string; alt?: string; /** Upload to this account only. */ accountId?: string } = {}
 ): Promise<UploadResult> {
   const fileName = nameFor(file, options.fileName);
   const tried: string[] = [];
@@ -87,6 +92,7 @@ export async function uploadToMediaLibrary(
       const query = new URLSearchParams();
       if (fileName) query.set("name", fileName);
       query.set("size", String(file.size));
+      if (options.accountId) query.set("account", options.accountId);
       if (tried.length > 0) query.set("skip", tried.join(","));
       const signResponse = await fetch(`/api/admin/uploads/sign?${query}`);
       const sign = (await signResponse.json().catch(() => null)) as (SignResponse | { ok: false; error?: string }) | null;
@@ -95,13 +101,16 @@ export async function uploadToMediaLibrary(
         return { ok: false, error: tried.length > 0 ? `${lastError} ${refused ?? ""}`.trim() : (refused ?? "Could not start the upload.") };
       }
 
+      // A server that ignores `account` must not place the file elsewhere silently.
+      if (options.accountId && sign.accountId !== options.accountId) return { ok: false, error: "The chosen storage account could not be used." };
+
       const sent = sign.provider === "cloudinary" ? await sendToCloudinary(sign, file, fileName) : await sendToBucket(sign, file);
       if (sent.ok) {
-        const registered = await register(sent.publicId, sign.folder, options.alt, sign.accountId);
+        const registered = await register(sent.publicId, sign.folder, options.alt, sign.accountId, sent.resourceType);
         if (!registered.ok || !registered.asset) return { ok: false, error: registered.error || "The upload could not be recorded." };
         return { ok: true, mediaId: registered.asset.id, url: registered.asset.url };
       }
-      if (sent.kind === "rejected") return { ok: false, error: sent.error };
+      if (sent.kind === "rejected" || options.accountId) return { ok: false, error: sent.error };
       lastError = sent.error;
       tried.push(sign.accountId);
     }
