@@ -108,6 +108,20 @@ export async function signIn(page: Page, email: string, totpSecret?: string): Pr
   await expect(page).toHaveURL(/\/admin\/?$/, { timeout: 30_000 });
 }
 
+/** Enters an authenticator code in the open unlock dialog and waits for the dialog to close. */
+export async function submitUnlockCode(page: Page, totpSecret: string): Promise<void> {
+  const code = page.getByRole("textbox", { name: "Authenticator code" });
+  const refused = page.getByRole("dialog").getByRole("alert").filter({ hasText: "That did not match." });
+  const closed = () => code.waitFor({ state: "hidden", timeout: 15_000 }).then(() => true);
+  // The next 30 s step: the sign-in at setup may already have used this one.
+  await code.fill(totpAt(totpSecret, Date.now() + 30_000));
+  if (await Promise.race([closed(), refused.waitFor({ timeout: 15_000 }).then(() => false)])) return;
+  // A code is single-use and an earlier test used this one: wait for a new step and try once more.
+  await page.waitForTimeout(30_000 - (Date.now() % 30_000) + 500);
+  await code.fill(totpAt(totpSecret, Date.now() + 30_000));
+  await closed();
+}
+
 /** Enters an authenticator code in the open unlock dialog and waits for the window's timer. */
 export async function enterUnlockCode(page: Page, totpSecret: string): Promise<void> {
   const code = page.getByRole("textbox", { name: "Authenticator code" });
@@ -133,15 +147,30 @@ export async function openUnlockWindow(page: Page, totpSecret: string): Promise<
   await expect(page.getByRole("timer")).toBeVisible();
 }
 
-/** Flips the blog AI switch and saves it (the browser asks to confirm; accepted). */
+/** The admin's confirmation dialog (components/admin/ui/ConfirmDialog.tsx). Call these after the click that opens it. */
+export function confirmDialog(page: Page) {
+  return page.getByRole("alertdialog").filter({ has: page.locator("[data-confirm]") });
+}
+
+export async function acceptConfirm(page: Page) {
+  await confirmDialog(page).locator("[data-confirm]").click();
+  await expect(confirmDialog(page)).toHaveCount(0);
+}
+
+export async function cancelConfirm(page: Page) {
+  await confirmDialog(page).getByRole("button", { name: /^(Cancel|Go back)$/ }).click();
+  await expect(confirmDialog(page)).toHaveCount(0);
+}
+
+/** Flips the blog AI switch and saves it (it asks to confirm; accepted). */
 export async function flipBlogSwitch(page: Page) {
   await page.goto("/admin/ai/blog");
   // By role: while the page streams, a hidden copy of the field also has the label.
   const box = page.getByRole("checkbox", { name: "Blog AI assistant is on", exact: true });
   const before = await box.isChecked();
   await box.setChecked(!before);
-  page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "Save switch", exact: true }).click();
+  await acceptConfirm(page);
   // Wait for the answer: a reload before it cancels the save on a slow machine.
   await expect(page.getByText(`Blog AI switched ${before ? "off" : "on"}.`, { exact: true })).toBeVisible({ timeout: 15_000 });
   await page.reload();

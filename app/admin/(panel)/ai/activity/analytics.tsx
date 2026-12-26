@@ -52,7 +52,7 @@ function Trend({ id, title, caption, rows, columns, chart }: { id: string; title
         {title}
       </h3>
       {chart ? <div className="px-3 pb-4 pt-4 s640:px-4">{chart}</div> : null}
-      <div className="mt-4 max-h-60 overflow-auto border-t border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" tabIndex={0} role="region" aria-label={`${caption}, scrollable table`}>
+      <div className="mt-4 max-h-60 overflow-auto overscroll-contain border-t border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" tabIndex={0} role="region" aria-label={`${caption}, scrollable table`}>
         <table className="w-full text-left text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead className="sticky top-0 bg-card shadow-[inset_0_-1px_0_hsl(var(--border))]">
@@ -92,6 +92,9 @@ function GroupRow({ group, view }: { group: GroupSummary; view: AnalyticsView })
         </span>
         <span className="mt-1 block text-xs font-normal text-muted-foreground lg:hidden">
           {formatAverage(group.avgTokens, count)} tokens per attempt{group.unpriced > 0 ? ` · ${group.unpriced} with an unknown price` : ""}
+        </span>
+        <span className="mt-1 block text-xs font-normal text-muted-foreground s1280:hidden">
+          Per day: {count(group.perDay.requests)} attempts, {formatMicros(group.perDay.costMicros)}. Per 30 days: {count(group.perMonth.requests)} attempts, {formatMicros(group.perMonth.costMicros)}.
         </span>
       </th>
       <td className={`${tdClass} text-right tabular-nums`}>{count(group.requests)}</td>

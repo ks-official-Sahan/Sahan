@@ -3,10 +3,15 @@
 import type { ReactNode } from "react";
 
 import ActionForm, { SubmitButton, useActionResult } from "@/components/admin/ui/ActionForm";
+import Notice from "@/components/admin/ui/Notice";
+import ProgressBar from "@/components/admin/ui/ProgressBar";
 import { badgeDangerClass, badgeSuccessClass, badgeWarningClass, fieldClass } from "@/components/admin/ui/styles";
 import { retrySetAsideWritesAction, updateDatabaseLimitsAction } from "@/lib/actions/settings";
+import { formatDateTime } from "@/lib/admin/format";
 import type { DatabaseLimits, FallbackArea } from "@/lib/settings/schema";
 import { cn } from "@/lib/utils";
+
+import { SaveBar, SwitchRow } from "./SettingsFields";
 
 // Settings, "Database limits": what the Neon free plan has used, when the site
 // starts to spare it, and which parts then work without the database
@@ -63,34 +68,7 @@ const AREAS: { area: FallbackArea; label: string; hint: string }[] = [
 // Rounded down, so a figure never shows a level as reached before the site acts on it.
 const percent = (share: number) => `${Math.floor(share * 100)}%`;
 
-// Fixed format in UTC: the server and the browser must render the same text.
-const utc = (when: number | string) => `${new Date(when).toISOString().slice(0, 16).replace("T", " ")} UTC`;
-
-/** A real checkbox as a switch, 24px. The help sits outside the label so it is not read as part of the name. */
-function Switch({ name, label, hint, on }: { name: string; label: string; hint?: string; on: boolean }) {
-  const id = `limits-${name}`;
-  return (
-    <div>
-      <label htmlFor={id} className="flex min-h-6 cursor-pointer items-center gap-2.5 text-sm font-medium">
-        <input
-          id={id}
-          type="checkbox"
-          role="switch"
-          name={name}
-          defaultChecked={on}
-          aria-describedby={hint ? `${id}-hint` : undefined}
-          className="size-6 shrink-0 cursor-pointer accent-primary"
-        />
-        {label}
-      </label>
-      {hint ? (
-        <p id={`${id}-hint`} className="ml-[2.125rem] mt-1 text-xs text-muted-foreground">
-          {hint}
-        </p>
-      ) : null}
-    </div>
-  );
-}
+const utc = (when: number | string) => formatDateTime(new Date(when));
 
 /** A whole percent with the schema's range, its help and the message the action sent for it. */
 function PercentField({ name, label, hint, value, range }: { name: string; label: string; hint: string; value: number; range: Range }) {
@@ -150,7 +128,7 @@ function UsageLimit({
 }) {
   return (
     <Group legend={legend}>
-      <Switch
+      <SwitchRow
         name={`${name}.enabled`}
         label={`Watch ${legend.toLowerCase()}`}
         hint="Off: this limit never changes how the site works, and its hold at 95% is off as well."
@@ -176,6 +154,19 @@ function UsageLimit({
   );
 }
 
+function Usage({ label, share, note }: { label: string; share: number; note?: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+      <dd className="mt-1 space-y-2 text-xl font-light tabular-nums tracking-tight">
+        {percent(share)}
+        <ProgressBar done={share} total={1} />
+        {note}
+      </dd>
+    </div>
+  );
+}
+
 function Status({
   status,
   queue,
@@ -188,11 +179,12 @@ function Status({
   const level = status ? LEVELS[status.hold ? "hold" : status.level] : null;
   return (
     <div className="space-y-4">
-      <h3 className="text-sm font-semibold">Now</h3>
       {budgetOff ? (
-        <p role="note" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
-          <code className="font-mono text-xs">NEON_BUDGET=off</code> is set, so the site ignores every limit below and always uses the database.
-        </p>
+        <Notice tone="warning">
+          <p>
+            <code className="font-mono text-xs">NEON_BUDGET=off</code> is set, so the site ignores every limit below and always uses the database.
+          </p>
+        </Notice>
       ) : null}
       {!status ? (
         <p className="text-sm text-muted-foreground">The usage could not be read just now. Reload the page to try again.</p>
@@ -205,37 +197,20 @@ function Status({
           </p>
         </div>
       ) : (
-        <dl className="grid gap-x-8 gap-y-3 text-sm s640:grid-cols-2">
-          <div className="s640:col-span-2">
-            <dt className="text-xs font-medium text-muted-foreground">Level</dt>
-            <dd className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              {level ? <span className={level.badge}>{level.label}</span> : null}
-              <span>{level?.text}</span>
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium text-muted-foreground">Compute time used</dt>
-            <dd className="mt-1 tabular-nums">{percent(status.used.compute)}</dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium text-muted-foreground">Data transfer used</dt>
-            <dd className="mt-1 tabular-nums">{percent(status.used.transfer)}</dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium text-muted-foreground">Storage used</dt>
-            <dd className="mt-1 flex flex-wrap items-center gap-2 tabular-nums">
-              {percent(status.used.storage)}
-              {status.storageFull ? <span className={badgeWarningClass}>Above the warning level</span> : null}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium text-muted-foreground">Last reported</dt>
-            <dd className="mt-1 tabular-nums">
-              {utc(status.reportedAt)}
-              {status.periodEnd ? <span className="block text-xs text-muted-foreground">The period ends {utc(status.periodEnd)}.</span> : null}
-            </dd>
-          </div>
-        </dl>
+        <div className="space-y-5 text-sm">
+          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            {level ? <span className={level.badge}>{level.label}</span> : null}
+            <span>{level?.text}</span>
+          </p>
+          <dl className="grid grid-cols-1 gap-x-8 gap-y-4 s640:grid-cols-3">
+            <Usage label="Compute time used" share={status.used.compute} />
+            <Usage label="Data transfer used" share={status.used.transfer} />
+            <Usage label="Storage used" share={status.used.storage} note={status.storageFull ? <span className={badgeWarningClass}>Above the warning level</span> : null} />
+          </dl>
+          <p className="text-xs text-muted-foreground">
+            Last reported {utc(status.reportedAt)}.{status.periodEnd ? ` The period ends ${utc(status.periodEnd)}.` : null}
+          </p>
+        </div>
       )}
 
       {queue ? (
@@ -287,15 +262,17 @@ export default function DatabaseLimitsForm({
   budgetOff: boolean;
 }) {
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <Status status={status} queue={queue} budgetOff={budgetOff} />
 
-      <ActionForm action={updateDatabaseLimitsAction} className="space-y-6">
+      <details className="border-t border-border pt-3">
+        <summary className="admin-disclosure min-h-11 w-fit pr-2 text-sm">Change the limits</summary>
+      <ActionForm action={updateDatabaseLimitsAction} className="space-y-6 pt-3">
         <UsageLimit name="compute" legend="Compute time" value={value.compute} ranges={ranges} />
         <UsageLimit name="transfer" legend="Data transfer" value={value.transfer} ranges={ranges} />
 
         <Group legend="Storage">
-          <Switch
+          <SwitchRow
             name="storage.enabled"
             label="Warn about storage"
             hint="Full storage does not stop the database, so this only warns the developers by email."
@@ -311,7 +288,7 @@ export default function DatabaseLimitsForm({
         </Group>
 
         <Group legend="Pace">
-          <Switch
+          <SwitchRow
             name="pace"
             label="Start saving early when the month is running ahead"
             hint="Once a third of a limit is used, the site starts saving if use is ahead of the days gone by, so the allowance lasts to the end of the period. It never rests the database early."
@@ -324,14 +301,13 @@ export default function DatabaseLimitsForm({
           note="While the database rests, each area that is on works from a queue or a kept copy. Turn one off and that area uses the database directly, even when it should rest."
         >
           {AREAS.map(({ area, label, hint }) => (
-            <Switch key={area} name={`fallbacks.${area}`} label={label} hint={hint} on={value.fallbacks[area]} />
+            <SwitchRow key={area} name={`fallbacks.${area}`} label={label} hint={hint} on={value.fallbacks[area]} />
           ))}
         </Group>
 
-        <SubmitButton variant="secondary" pendingLabel="Saving...">
-          Save database limits
-        </SubmitButton>
+        <SaveBar>Save database limits</SaveBar>
       </ActionForm>
+      </details>
     </div>
   );
 }

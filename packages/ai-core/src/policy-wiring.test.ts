@@ -47,3 +47,17 @@ test("a provider configured by a saved credential starts blocked for chat; the e
   const fromEnv = resolvedProviders(env, "chat", config);
   assert.equal(fromEnv.entries.find((e) => e.group === "gemini")?.warning, "training_unreviewed");
 });
+
+test("a saved paid-use answer for OpenRouter wins over OPENROUTER_ALLOW_PAID_MODELS, both ways", async () => {
+  const blockedBy = async (flag: string, paidUse?: boolean) => {
+    const env = parseAiEnv({ OPENROUTER_API_KEY: "k-openrouter", OPENROUTER_MODEL: "vendor/paid-model", OPENROUTER_ALLOW_PAID_MODELS: flag });
+    const config = aiConfigSchema.parse(paidUse === undefined ? {} : { providers: { openrouter: { paidUse } } });
+    const { providers } = resolvedProviders(env, "blog", config, async () => new Response("{}", { status: 401 }));
+    const outcome = await providers.find((p) => p.group === "openrouter")!.generate({ system: "s", user: "u" } as never, {} as never);
+    return !outcome.ok && outcome.errorClass === "paid_model_blocked";
+  };
+  assert.equal(await blockedBy("true"), false, "no saved answer: the environment allows it");
+  assert.equal(await blockedBy("false"), true, "no saved answer: the environment refuses it");
+  assert.equal(await blockedBy("true", false), true, "the panel refuses it");
+  assert.equal(await blockedBy("false", true), false, "the panel allows it");
+});

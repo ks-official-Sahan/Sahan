@@ -6,6 +6,7 @@ import {
   accountCreated,
   contactAutoReply,
   contactNotify,
+  draftAnswersReady,
   forcedLogout,
   invite,
   mfaCode,
@@ -13,6 +14,8 @@ import {
   newLogin,
   passwordChanged,
   passwordReset,
+  siteAlert,
+  tokenExpiry,
   topicReady,
   type Rendered,
 } from "./index";
@@ -50,6 +53,9 @@ test("every template survives hostile names, and subjects stay on one line", () 
     contactNotify({ name: NAME, email: `a@b.cd${XSS}`, subject: XSS, message: XSS, receivedAt: XSS, adminUrl: URL_OK }),
     contactAutoReply({ name: NAME }),
     topicReady({ title: NAME, url: URL_OK }),
+    draftAnswersReady({ count: 2, url: URL_OK }),
+    tokenExpiry({ daysLeft: 7, expiresAt: XSS }),
+    siteAlert({ title: NAME, lines: [XSS] }),
   ]) {
     assertSafe(rendered);
   }
@@ -116,4 +122,24 @@ test("account emails carry a sign-in link, and their copies carry no link at all
       assert.ok(!body.includes("https://example.com/"), body);
     }
   }
+});
+
+test("a new sign-in alert carries the sign-in link and its end date, and still goes out without one", () => {
+  const url = "https://example.com/s/abc.def";
+  const withLink = newLogin({ when: "now", signIn: { url, validUntil: "9 Jan 2027, 10:00 UTC" } });
+  for (const body of [withLink.html, withLink.text]) {
+    assert.ok(body.includes(url));
+    assert.ok(body.includes("works until 9 Jan 2027, 10:00 UTC"));
+    assert.ok(body.includes("Your password is still needed"));
+  }
+  // The hidden-login gate is off: a plain admin address that never ends.
+  assert.ok(!newLogin({ when: "now", signIn: { url, validUntil: null } }).text.includes("works until"));
+  const without = newLogin({ when: "now" });
+  assert.ok(!without.text.includes("http"));
+  assert.ok(without.text.includes("Not you?"));
+});
+
+test("the token reminder states the real days left", () => {
+  const subject = (daysLeft: number) => tokenExpiry({ daysLeft, expiresAt: "now" }).subject;
+  assert.deepEqual([0, 1, 5].map(subject), ["GitHub token expires today", "GitHub token expires tomorrow", "GitHub token expires in 5 days"]);
 });

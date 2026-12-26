@@ -9,6 +9,12 @@ import type { ProviderSwitchDeps, SaveRow, SwitchActor } from "./providers";
 // again. Like the other config saves, the version and its audit row commit together.
 
 export type PolicyField = "paidUse" | "promptTraining";
+/** The saved answer as the controls show it; "environment" when none is saved. */
+export type PolicyAnswer = "environment" | "allowed" | "blocked";
+
+export function policyAnswer(value: boolean | undefined): PolicyAnswer {
+  return value === undefined ? "environment" : value ? "allowed" : "blocked";
+}
 
 export interface PolicyInput {
   actor: SwitchActor;

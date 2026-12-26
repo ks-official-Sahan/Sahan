@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import Icon from "@/components/icons/Icon";
 import ActionForm, { ConfirmSubmitButton } from "@/components/admin/ui/ActionForm";
 import Notice from "@/components/admin/ui/Notice";
-import { listFrameClass } from "@/components/admin/ui/styles";
+import { insetListClass } from "@/components/admin/ui/styles";
 import TypedConfirm from "@/components/admin/ui/TypedConfirm";
 import { clearWordingLiveAction, recordWordingLiveAction, startDeletionAction } from "@/lib/actions/chatbot-privacy";
 import type { ActionState } from "@/lib/actions/state";
@@ -53,7 +53,7 @@ export default function PrivacyApproval({
 
   return (
     <div className="space-y-6">
-      <ul className={`${listFrameClass} divide-y divide-border text-sm`}>
+      <ul className={`${insetListClass} text-sm`}>
         <State on={wordingLiveAt !== null}>{wordingLiveAt ? `Privacy wording recorded as live on ${day(wordingLiveAt)} (UTC).` : "Privacy wording not recorded as live."}</State>
         <State on={deleting}>{deleting ? `Deletion on since ${day(deletionStartedAt)} (UTC).` : "Deletion is off."}</State>
         <li className="px-4 py-3 text-muted-foreground">

@@ -156,9 +156,11 @@ function withLimit(config: AiConfig, input: Target, set: LimitSet): AiConfig {
     else models[input.providerId] = forProvider;
     limits.models = models;
   }
-  const pruned: LimitsConfig = {};
-  if (Object.keys(limits.providers ?? {}).length > 0) pruned.providers = limits.providers;
-  if (Object.keys(limits.models ?? {}).length > 0) pruned.models = limits.models;
+  const { providers, models, ...others } = limits;
+  // The other keys (the strict limits) are not this save's to change.
+  const pruned: LimitsConfig = { ...others };
+  if (Object.keys(providers ?? {}).length > 0) pruned.providers = providers;
+  if (Object.keys(models ?? {}).length > 0) pruned.models = models;
   const { limits: _previous, ...rest } = config;
   return Object.keys(pruned).length === 0 ? rest : { ...rest, limits: pruned };
 }

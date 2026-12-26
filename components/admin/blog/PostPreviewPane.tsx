@@ -221,7 +221,7 @@ export default function PostPreviewPane({
         </div>
       </div>
 
-      <div ref={viewportRef} className="min-h-0 flex-1 overflow-auto rounded-md border border-input bg-muted/30 p-3">
+      <div ref={viewportRef} className="min-h-0 flex-1 overflow-auto overscroll-contain rounded-md border border-input bg-muted/30 p-3">
         <div
           // The site's own tokens for the chosen theme, whatever the admin's theme is.
           className={cn(theme, "mx-auto overflow-hidden rounded-lg border border-border bg-background text-foreground shadow-sm")}

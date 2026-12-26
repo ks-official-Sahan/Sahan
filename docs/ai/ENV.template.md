@@ -114,7 +114,7 @@ Free by default. Text runs as a chain; the first provider that answers wins. Pai
 | OPENROUTER_API_KEY, OPENROUTER_API_KEY_2, OPENROUTER_ALLOW_PAID_MODELS | Optional, free | OpenRouter text, two keys | openrouter.ai dashboard |
 | NVIDIA_API_KEY | Optional, free | NVIDIA text and FLUX images | NVIDIA API catalog |
 | GROQ_API_KEY | Optional, free | Groq text | console.groq.com |
-| MISTRAL_API_KEY | Optional, free | Mistral text. Free plan may train on prompts; chatbot skips it unless AI_PROVIDER_ORDER_CHAT lists it | Mistral console |
+| MISTRAL_API_KEY | Paid, optional | Mistral text. Needs paid use: its Free mode has no API use. May train on prompts unless opted out; chatbot skips it unless AI_PROVIDER_ORDER_CHAT lists it | Mistral console |
 | CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_API_TOKEN | Optional, free tier | Workers AI text. Token scope: Workers AI read | Cloudflare dashboard |
 | OMNIROUTE_BASE_URL, OMNIROUTE_API_KEY, OMNIROUTE_ALLOW_PAID | Optional | OmniRoute gateway. Free routes only unless paid allowed | Your OmniRoute instance |
 | OPENAI_API_KEY, OPENAI_BASE_URL | Paid, optional | OpenAI text | OpenAI API keys page |

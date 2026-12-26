@@ -74,6 +74,7 @@ async function ChainsContent() {
         defaults={defaults}
         running={running}
         canManage={canManage && readable}
+        canAllow={hasPermission(user, "manageAiProviders")}
         stepUp={stepUpProps}
       />
     </div>

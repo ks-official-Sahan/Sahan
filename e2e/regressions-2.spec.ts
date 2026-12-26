@@ -1,6 +1,6 @@
 import { expect, test } from "./test";
 
-import { STORAGE_STATE, waitForHydration } from "./helpers";
+import { acceptConfirm, STORAGE_STATE, waitForHydration } from "./helpers";
 
 // Regression tests mined from git history (batch 2).
 // Each test names the fixing commit it guards. Admin tests create uniquely named
@@ -81,8 +81,8 @@ test.describe("owner regressions", () => {
     await page.goto(`/admin/blog?q=${encodeURIComponent(title)}`);
     await expect(page.getByLabel("Search posts by title")).toHaveValue(title);
     await page.getByLabel(`Select ${title}`).check();
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await acceptConfirm(page);
     await expect(page.getByRole("row").filter({ hasText: title })).toHaveCount(0);
   });
 });

@@ -77,6 +77,12 @@ at most 90) and cannot be revoked one by one: rotating
 `ADMIN_LOGIN_UNLOCK_SECRET` (or `AUTH_SECRET`) ends every link at once.
 The new-inquiry email's "Open in the admin" button is a sign-in link too.
 
+**The new-device alert carries one as well.** When someone signs in from a
+device the account has not used before, the alert email has a "Sign in" link
+that opens the login page, with the date it stops working. If the link cannot
+be made, the alert still goes out without it. Sending it restarts that
+account's renewal clock (below). A sign-in from a known device sends no alert.
+
 A browser that was signed in during the last 30 days is a known browser: when
 its session expires or is ended, it sees the login page with a notice saying
 so, not the 404. Signing out by hand removes that, and so does rotating
@@ -494,8 +500,17 @@ running, the confirmation names it.
 
 ### Paid use and prompt training
 
-A paid provider joins a chain only when a developer grants it paid use on its
-page. Until that provider has a saved setting, `AI_ALLOW_PAID` still applies.
+A developer sets both answers for each provider. They are on **AI → Providers**
+in the provider's row, and on the provider's own page. **AI → Chains** also
+shows an "Allow" button on a model that is skipped for one of these reasons.
+Each change asks first and needs the MFA window. Other roles see the answers
+but cannot change them.
+
+A saved answer always wins over the environment. `AI_ALLOW_PAID` and
+`OPENROUTER_ALLOW_PAID_MODELS` are only defaults: they apply while the answer is
+"Follow the environment". One exception: a paid OmniRoute route named in the
+environment also needs `OMNIROUTE_ALLOW_PAID` and `AI_ALLOW_PAID`. To use a paid
+route without them, add it to a saved chain.
 
 A provider whose terms may let it train on prompts is blocked for Chat until a
 developer allows it. Providers already answering chat keep doing so after this
@@ -503,6 +518,26 @@ release, with a warning on Overview. A provider added later starts blocked.
 Voyage starts blocked too.
 
 ### Limits and strict limits
+
+Some providers start with a daily limit just under what they give away, so
+nothing has to be set to stay free. Figures were read on 2026-12-26:
+
+| Provider | The provider's free allowance | Limit here with nothing saved |
+|---|---|---|
+| Cloudflare Workers AI | 10,000 neurons a day for the account | 9,500 neurons a day (strict) |
+| Groq | 100 requests and 200,000 tokens a day for each model | 95 requests and 190,000 tokens a day for each model |
+| OpenRouter (both keys) | 50 requests a day over all `:free` models | 47 requests a day over all `:free` models |
+| Voyage | 200 million tokens, once | 180 million tokens in total (strict) |
+| Gemini, NVIDIA | No figure is published | None. Set one on the provider's page |
+
+A saved daily limit replaces the default for that measure only. Days are UTC.
+Only this site's use is counted: if another app uses the same account, set a
+lower limit. A Cloudflare model this site has no rate for is counted at
+Cloudflare's highest rate, so it stops early and never late. Cloudflare's
+neurons can be set lower, or up to 10,000, and cannot be removed.
+
+Mistral is a paid provider since its Free mode stopped including API use. It
+joins a chain only when a developer allows paid use on its page.
 
 Limits cap requests, tokens (input plus output) and estimated cost, per day or
 per month. A developer sets them on a provider. A super admin may also set them

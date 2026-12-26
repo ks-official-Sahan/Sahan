@@ -7,7 +7,9 @@ import { TAGS } from "@/lib/cache/tags";
 import { kv } from "@/lib/cache/redis";
 import { repos, withTx } from "@/lib/data";
 import { getEnv } from "@/lib/env";
+import { formatDateTime } from "@/lib/admin/format";
 import { sendEmail } from "@/lib/email";
+import { tokenExpiry } from "@/lib/email/templates";
 import { daysUntil, reminderDue, type ReminderDay } from "@/lib/github-feed/token-expiry";
 import { getGitHubSnapshot } from "@/lib/github-feed/source";
 import { log } from "@/lib/log";
@@ -28,13 +30,6 @@ const SENDING_SECONDS = 10 * 60;
 // The feed serves a last good copy for up to 7 days. Its expiry may belong to a replaced token, so an old copy sends nothing.
 // Two days, not one: the feed cache may hand a daily job the copy that the previous run refreshed.
 const MAX_SNAPSHOT_AGE_MS = 48 * 60 * 60 * 1000;
-
-/** The subject states the real days left: a catch-up run sends the 7-day reminder with fewer than 7 left. */
-function subjectFor(daysLeft: number): string {
-  if (daysLeft <= 0) return "GitHub token expires today";
-  if (daysLeft === 1) return "GitHub token expires tomorrow";
-  return `GitHub token expires in ${daysLeft} days`;
-}
 
 /** The stored record, read without the cached, default-on-error settings path: a failed read must stop the run, not look like "nothing sent". */
 async function readSent() {
@@ -60,8 +55,7 @@ export async function tokenExpiryJob(): Promise<{ ok: boolean; sent: ReminderDay
     const recipients = getEnv().RESEND_RECIPIENT_EMAILS || [];
     if (recipients.length === 0) return { ok: false, sent: null, error: "no RESEND_RECIPIENT_EMAILS set" };
 
-    const date = `${expiresAt.slice(0, 16).replace("T", " ")} UTC`;
-    const body = `The GITHUB_TOKEN this site uses to read your GitHub data expires on ${date}. After that the GitHub feed and the GitHub section of the about page stop updating. Create a new GitHub token, update the GITHUB_TOKEN environment variable, and redeploy.`;
+    const mail = tokenExpiry({ daysLeft: daysUntil(expiresAt, Date.now()), expiresAt: formatDateTime(expiresAt) });
     // One run at a time per expiry and threshold. A failed send releases the claim, so a retry can send;
     // an accepted send keeps it for 8 days, so a failed save below cannot repeat the mail.
     const claim = `github:token-reminder:${expiresAt}:${due}`;
@@ -73,9 +67,7 @@ export async function tokenExpiryJob(): Promise<{ ok: boolean; sent: ReminderDay
     try {
       result = await sendEmail({
         to: recipients,
-        subject: subjectFor(daysUntil(expiresAt, Date.now())),
-        text: body,
-        html: `<p>${body}</p>`,
+        ...mail,
         category: "security",
       });
     } catch (error) {

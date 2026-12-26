@@ -28,7 +28,10 @@ Transactional email for server apps, framework-agnostic:
   missing, never a secret. **Brevo diagnostics** (`runBrevoDiagnostics`) for
   "accepted but never delivered".
 - **Layout** (`renderEmail(subject, content, { brand, copy })`): one escaped
-  HTML and text layout with a button and a secondary link. `copy: true` makes
+  HTML and text layout, built on tables with inline styles so it holds in
+  Outlook, Gmail and Apple Mail, with dark mode where the client has it. Beside
+  paragraphs, a button and a secondary link it takes `status`, `code`, `quote`,
+  `details` and `notice`; every one is in the text part too. `copy: true` makes
   the redacted version for CC: every link left out, with a note saying why.
   `copyRecipients(cc, exclude)` picks who gets it.
 
@@ -56,7 +59,7 @@ import { createResendProvider } from "@sahan-sac/email-kit/providers/resend"; //
 // SMTP: createSmtpProvider from "@sahan-sac/email-kit/providers/brevo-smtp" (needs `nodemailer`)
 // Any SMTP relay (Mailpit, self-hosted; AUTH optional; TLS required when production is true):
 //   createGenericSmtpProvider({ host, from, production }) from "@sahan-sac/email-kit/providers/smtp"
-// Brand tokens per send: renderEmail(subject, content, { brand, theme: { accent: "#0f766e", canvas, logoUrl } })
+// Brand tokens per send: renderEmail(subject, content, { brand, theme: { accent: "#0f766e", accentDark, canvas, logoUrl, mark } })
 //   (#rrggbb colours and an https logo; invalid values fall back to the neutral layout)
 
 const env = parseEmailEnv(process.env);

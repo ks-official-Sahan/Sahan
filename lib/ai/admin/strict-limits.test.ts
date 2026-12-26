@@ -70,3 +70,13 @@ test("an unchanged value saves nothing", async () => {
   assert.deepEqual(await setStrictLimits({ actor, providerId: "gemini", limits: { minute: { requests: 3 } }, expectedVersion: 2 }, deps), { ok: true, changed: false, version: 2 });
   assert.equal(saved.length, 0);
 });
+
+test("Cloudflare's daily neurons: up to its free allowance, and for no other provider", async () => {
+  const { deps, saved } = fakeDeps();
+  const save = (providerId: string, dailyNeurons: number) => setStrictLimits({ actor, providerId, limits: { dailyNeurons }, expectedVersion: 0 }, deps);
+  assert.deepEqual(await save("cloudflare", 10_001), { ok: false, error: "above_allowance" });
+  assert.deepEqual(await save("groq", 100), { ok: false, error: "invalid" });
+  assert.equal(saved.length, 0);
+  assert.equal((await save("cloudflare", 4_000)).ok, true);
+  assert.deepEqual(saved[0].config.limits, { strict: { cloudflare: { dailyNeurons: 4_000 } } });
+});

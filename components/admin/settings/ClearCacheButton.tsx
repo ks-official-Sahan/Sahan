@@ -6,7 +6,7 @@ import { clearCacheAction } from "@/lib/actions/settings";
 export default function ClearCacheButton() {
   return (
     <ActionForm action={clearCacheAction}>
-      <SubmitButton variant="secondary" pendingLabel="Clearing...">
+      <SubmitButton variant="small" pendingLabel="Clearing...">
         Clear cache
       </SubmitButton>
     </ActionForm>

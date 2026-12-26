@@ -1,6 +1,6 @@
 import { expect, test, type Page, hydrating } from "./test";
 
-import { STORAGE_STATE } from "./helpers";
+import { acceptConfirm, STORAGE_STATE } from "./helpers";
 
 // Blog journey: owner creates a draft, publishes, unpublishes and deletes it.
 // The editor role only checks it can open the editor without a publish control.
@@ -86,8 +86,8 @@ test("owner creates a draft, publishes, unpublishes and deletes it", async ({ pa
   // 4. Delete from the list bulk bar. The control uses window.confirm, so accept it.
   await gotoListFor(page, title);
   await page.getByLabel(`Select ${title}`).check();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await acceptConfirm(page);
   await expect(page.getByRole("row").filter({ hasText: title })).toHaveCount(0);
 });
 

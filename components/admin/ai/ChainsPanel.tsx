@@ -3,17 +3,19 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import type { AiConfig, ChainEntry } from "@sahan-sac/ai-core/config";
+import type { AiConfig, ChainEntry, SkipReason } from "@sahan-sac/ai-core/config";
 import { startingPaid, type ChainFacts, type ChainItem, type ChainPurposes, type PurposeChain } from "@sahan-sac/ai-core/chain";
 import type { TextPurpose } from "@sahan-sac/ai-core/models";
 
 import { saveChainsAction } from "@/lib/actions/ai-chains";
 import { changedScopes, listSkips, PURPOSES, purposeOrder, SKIP_REASON_TEXT, withChains, type ChainsConfig } from "@/lib/ai/admin/chain-preview";
 import { toast } from "@/lib/admin/toast";
+import type { PolicyField } from "@/lib/ai/admin/policy";
 import Notice from "@/components/admin/ui/Notice";
 import { buttonVariants, cardClass, formAsideClass, formSaveClass } from "@/components/admin/ui/styles";
 import { cn } from "@/lib/utils";
 import ChainEditor from "./ChainEditor";
+import { usePolicyChange } from "./use-policy-change";
 import { useStepUp } from "./use-step-up";
 
 // The chains page body (tickets #140, #141). The Main list, and for Blog and Chat a choice:
@@ -45,15 +47,18 @@ export interface ChainsPanelProps {
   /** What each purpose runs now, from the saved configuration. */
   running: Record<TextPurpose, RunningEntry[]>;
   canManage: boolean;
+  /** Developers: may allow paid use and prompt training. */
+  canAllow: boolean;
   stepUp: { factors: { totp: boolean; passkey: boolean }; secondsLeft: number };
 }
 
 /** The follow choice before any edit: a saved one, else Main (chainFor: an unsaved Main means the Default chain). */
 const initialFollow = (saved: ChainsConfig, purpose: TextPurpose): Follow => saved.purposes?.[purpose]?.follow ?? "main";
 
-export default function ChainsPanel({ facts, config, version, saved, starts, defaults, running, canManage, stepUp }: ChainsPanelProps) {
+export default function ChainsPanel({ facts, config, version, saved, starts, defaults, running, canManage, canAllow, stepUp }: ChainsPanelProps) {
   const router = useRouter();
   const step = useStepUp(stepUp);
+  const policy = usePolicyChange(step, version);
   const [epoch, setEpoch] = useState(0);
   const [main, setMain] = useState<ChainItem[]>(saved.main ?? starts.main);
   const [mainTouched, setMainTouched] = useState(false);
@@ -63,7 +68,7 @@ export default function ChainsPanel({ facts, config, version, saved, starts, def
   const [review, setReview] = useState<{ starting: string[] } | null>(null);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const disabled = !canManage || pending || step.busy;
+  const disabled = !canManage || pending || policy.pending;
   // The review takes the place of the button that opened it, so focus goes to its heading, and back to the button after "Back".
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
@@ -107,6 +112,22 @@ export default function ChainsPanel({ facts, config, version, saved, starts, def
         return skip ? [`${LABEL[purpose]}: ${SKIP_REASON_TEXT[skip.reason]}`] : [];
       })
       .join(" · ");
+
+  const FIX: Partial<Record<SkipReason, PolicyField>> = { needs_paid_use: "paidUse", trains_on_prompts: "promptTraining" };
+  const allowProps = (items: ChainItem[], useFor: readonly TextPurpose[]) =>
+    canAllow && canManage
+      ? {
+          fixesFor: (provider: string, model: string) => [
+            ...new Set(
+              useFor.flatMap((purpose) => {
+                const skip = listSkips(facts, draftConfig, items, purpose).find((each) => each.provider === provider && each.model === model);
+                return (skip && FIX[skip.reason]) ?? [];
+              }),
+            ),
+          ],
+          onAllow: (provider: string, field: PolicyField) => policy.change({ id: provider, label: facts.providers.find((each) => each.id === provider)?.label ?? provider }, field, "allowed"),
+        }
+      : {};
 
   function startingNow(): string[] {
     const names = new Set<string>();
@@ -194,6 +215,7 @@ export default function ChainsPanel({ facts, config, version, saved, starts, def
             canManage={canManage}
             disabled={disabled}
             reasonFor={reasonFor(main, PURPOSES)}
+            {...allowProps(main, PURPOSES)}
             onChange={(items) => {
               setMain(items);
               setMainTouched(true);
@@ -230,6 +252,7 @@ export default function ChainsPanel({ facts, config, version, saved, starts, def
                 canManage={canManage}
                 disabled={disabled}
                 reasonFor={reasonFor(custom[purpose], [purpose])}
+                {...allowProps(custom[purpose], [purpose])}
                 onChange={(items) => {
                   setCustom({ ...custom, [purpose]: items });
                   setCustomTouched({ ...customTouched, [purpose]: true });
@@ -309,6 +332,7 @@ export default function ChainsPanel({ facts, config, version, saved, starts, def
               </>
             )}
             {notice ? <Notice tone="danger" alert>{notice}</Notice> : null}
+            {policy.notice ? <Notice tone="danger" alert>{policy.notice}</Notice> : null}
             {step.notice ? <Notice tone="danger" alert>{step.notice}</Notice> : null}
           </div>
         ) : null}

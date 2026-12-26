@@ -33,12 +33,16 @@ Permission for a Provider to run requests that cost money. Only a developer gran
 _Avoid_: Premium, billing
 
 **Usage limit**:
-The most a Provider, or one of its models, may be used in a period, counted in requests, tokens or estimated cost. Once it is reached, Chains skip that Provider or model until the period ends.
+The most a Provider, or one of its models, may be used in a period, counted in requests, tokens or estimated cost. Once it is reached, Chains skip that Provider or model until the period ends. A few Providers start with a daily one just under their free allowance; a saved limit replaces it.
 _Avoid_: Monthly limit, budget, quota, rate limit
 
 **Strict limit**:
-A limit on a Provider's requests or tokens per minute, day, month or in total, that a request can never pass. The largest possible use of a request is reserved before it is sent, and a request that cannot be reserved is not sent.
+A limit on a Provider's requests, tokens or Neurons per minute, day, month or in total, that a request can never pass. The largest possible use of a request is reserved before it is sent, and a request that cannot be reserved is not sent.
 _Avoid_: Hard limit, cap
+
+**Neuron**:
+Cloudflare Workers AI's own unit of use. Each model turns its input and output tokens into Neurons at a fixed rate, and the free allowance is counted in them.
+_Avoid_: Credit, token
 
 **Provider incident**:
 A period during which a Provider keeps failing, from its third failure in a row until its next success.

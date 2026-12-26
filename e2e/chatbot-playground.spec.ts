@@ -1,7 +1,7 @@
 // The chatbot Playground (#176). Never presses Ask or Run without a stubbed answer: a real one is a paid request.
 import { expect, test } from "./test";
 
-import { expectAdminNotFound, STORAGE_STATE } from "./helpers";
+import { acceptConfirm, cancelConfirm, confirmDialog, expectAdminNotFound, STORAGE_STATE } from "./helpers";
 
 test.use({ storageState: STORAGE_STATE.owner });
 
@@ -49,8 +49,8 @@ test("a test question is saved, run beside its last answer and deleted", async (
     await expect(row.getByText("The old answer.")).toBeVisible();
   }
 
-  page.once("dialog", (dialog) => dialog.accept());
   await row.getByRole("button", { name: `Delete ${question}` }).click();
+  await acceptConfirm(page);
   await expect(row).toHaveCount(0);
 });
 
@@ -65,13 +65,9 @@ test("the attack set says it costs money and asks before it starts", async ({ pa
   await expect(attacks.getByText("It costs money")).toBeVisible();
   const start = attacks.getByRole("button", { name: "Run the attack set" });
   test.skip(!(await start.isEnabled()), "needs a chat provider key");
-  const asked = page.waitForEvent("dialog").then(async (dialog) => {
-    const message = dialog.message();
-    await dialog.dismiss();
-    return message;
-  });
   await start.click();
-  expect(await asked).toMatch(/costs money\. \d+ AI requests/);
+  await expect(confirmDialog(page)).toContainText(/costs money\. \d+ AI requests/);
+  await cancelConfirm(page);
   expect(requests).toBe(0);
 });
 

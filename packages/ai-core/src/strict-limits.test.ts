@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ceilingUse, checkStrictSave, effectiveStrict, strictWindows, VOYAGE_FREE_TOKENS, VOYAGE_DEFAULT_TOTAL_TOKENS } from "./strict-limits";
+import { ceilingUse, checkStrictSave, effectiveStrict, neuronsFor, strictWindows, VOYAGE_FREE_TOKENS, VOYAGE_DEFAULT_TOTAL_TOKENS } from "./strict-limits";
 
 const NOW = new Date("2026-12-31T23:59:30.000Z");
 
@@ -37,7 +37,7 @@ test("used elsewhere counts towards the total only, and only for tokens", () => 
 test("largest possible use: UTF-8 bytes of everything sent, a per-message allowance, and the output cap", () => {
   const prompt = { system: "é", user: "a" }; // "é" is 2 bytes in UTF-8
   const use = ceilingUse({ prompt, maxTokens: 500 });
-  assert.deepEqual(use, { requests: 1, tokens: 2 + 1 + 2 * 64 + 500 });
+  assert.deepEqual(use, { requests: 1, tokens: 2 + 1 + 2 * 64 + 500, input: 2 + 1 + 2 * 64, output: 500 });
 });
 
 test("a JSON schema sent with the call counts towards the input bound", () => {
@@ -63,4 +63,25 @@ test("saving: Voyage's total cannot be removed or raised above the free allowanc
   assert.equal(checkStrictSave("voyage", { total: { tokens: VOYAGE_FREE_TOKENS } }), null);
   assert.equal(checkStrictSave("voyage", { total: { tokens: 1000 }, usedElsewhere: 0 }), null);
   assert.equal(checkStrictSave("gemini", { minute: { requests: 1 } }), null);
+});
+
+test("Cloudflare stops at 9,500 neurons a day with nothing saved; a saved value replaces it", () => {
+  assert.deepEqual(effectiveStrict(undefined, "cloudflare"), { dailyNeurons: 9_500 });
+  assert.deepEqual(effectiveStrict({ day: { requests: 3 } }, "cloudflare"), { day: { requests: 3 }, dailyNeurons: 9_500 });
+  assert.deepEqual(effectiveStrict({ dailyNeurons: 4_000 }, "cloudflare"), { dailyNeurons: 4_000 });
+  assert.deepEqual(strictWindows({ dailyNeurons: 9_500 }, NOW), [{ kind: "day", start: "2026-12-31T00:00:00.000Z", requests: null, tokens: 9_500, offset: 0, unit: "neurons" }]);
+});
+
+test("neurons: input and output at the model's own rates, rounded up; an unknown model at the highest", () => {
+  assert.equal(neuronsFor("@cf/openai/gpt-oss-120b", { input: 1_000_000, output: 1_000_000 }), 31_818 + 68_182);
+  assert.equal(neuronsFor("@cf/openai/gpt-oss-20b", { input: 1, output: 0 }), 1);
+  assert.equal(neuronsFor("@cf/some/new-model", { input: 1_000_000, output: 1_000_000 }), 60_000 + 443_756);
+  assert.equal(neuronsFor(undefined, { input: 0, output: 1_000_000 }), 443_756);
+  assert.equal(neuronsFor("constructor", { input: 0, output: 1_000_000 }), 443_756);
+});
+
+test("saving: Cloudflare's daily neurons stay within the free allowance and may be left out", () => {
+  assert.equal(checkStrictSave("cloudflare", { dailyNeurons: 10_001 }), "above_allowance");
+  assert.equal(checkStrictSave("cloudflare", { dailyNeurons: 10_000 }), null);
+  assert.equal(checkStrictSave("cloudflare", undefined), null);
 });

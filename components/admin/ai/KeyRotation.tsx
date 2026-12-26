@@ -6,6 +6,7 @@ import { useState } from "react";
 import { buttonVariants } from "@/components/admin/ui/styles";
 import { reencryptAiCredentialsAction } from "@/lib/actions/ai-credentials";
 import { useStepUp } from "./use-step-up";
+import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
 
 // Encryption key rotation for saved credentials (spec 5.2, ticket #137). Shows whether the
 // previous key can be removed, and for developers runs Re-encrypt. It never shows a key id,
@@ -37,7 +38,7 @@ export default function KeyRotation(props: KeyRotationProps) {
   const [notice, setNotice] = useState<string | null>(null);
 
   async function reencrypt() {
-    if (!window.confirm("Re-encrypt every saved credential with AI_CREDENTIALS_KEY? Each one is resealed in one transaction. Nothing is sent to any provider.")) return;
+    if (!(await confirmAction("Re-encrypt every saved credential with AI_CREDENTIALS_KEY? Each one is resealed in one transaction. Nothing is sent to any provider.", "Re-encrypt"))) return;
     setBusy(true);
     setNotice(null);
     try {

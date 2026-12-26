@@ -17,11 +17,12 @@ const ACTIVE_LINE_PX = 140;
 export interface SettingsNavItem {
   id: string;
   label: string;
+  group?: string;
 }
 
 export default function SettingsNav({ items }: { items: SettingsNavItem[] }) {
   const [active, setActive] = useState(items[0]?.id ?? "");
-  const listRef = useRef<HTMLUListElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     // The current section is the last one whose top has scrolled up past a
@@ -69,35 +70,51 @@ export default function SettingsNav({ items }: { items: SettingsNavItem[] }) {
 
   if (items.length < 2) return null;
 
+  const groups: { name: string | undefined; items: SettingsNavItem[] }[] = [];
+  for (const item of items) {
+    const last = groups.at(-1);
+    if (last && last.name === item.group) last.items.push(item);
+    else groups.push({ name: item.group, items: [item] });
+  }
+
   return (
     <nav
       aria-label="Settings sections"
       className="sticky top-14 z-20 -mx-4 mb-6 border-b border-border bg-background px-4 py-2 lg:top-20 lg:mx-0 lg:mb-0 lg:self-start lg:border-0 lg:bg-transparent lg:p-0"
     >
-      <p className="mb-2 hidden text-xs font-medium text-muted-foreground lg:block">On this page</p>
-      <ul ref={listRef} className="flex gap-1.5 no-scrollbar overflow-x-auto lg:flex-col lg:gap-0.5 lg:overflow-visible">
-        {items.map((item) => {
-          const current = item.id === active;
-          return (
-            <li key={item.id} className="shrink-0">
-              <a
-                href={`#${item.id}`}
-                data-id={item.id}
-                aria-current={current ? "location" : undefined}
-                onClick={() => setActive(item.id)}
-                className={cn(
-                  "flex min-h-8 items-center whitespace-nowrap rounded-full border px-3.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:rounded-md lg:border-0 lg:px-3 lg:text-sm [@media(pointer:coarse)]:min-h-11",
-                  current
-                    ? "border-primary bg-primary text-primary-foreground lg:bg-muted lg:font-semibold lg:text-foreground"
-                    : "border-border text-muted-foreground hover:text-foreground lg:hover:bg-muted/60"
-                )}
-              >
-                {item.label}
-              </a>
-            </li>
-          );
-        })}
-      </ul>
+      {/* The padding keeps the focus ring inside the scroller. */}
+      <div ref={listRef} className="-mx-1 flex gap-1.5 no-scrollbar overflow-x-auto overscroll-x-contain p-1 lg:mx-0 lg:block lg:space-y-5 lg:overflow-visible lg:p-0">
+        {groups.map(({ name, items: entries }, index) => (
+          <div key={name ?? index} className="shrink-0">
+            <p id={`settings-group-${index}`} className="mb-1.5 hidden px-3 text-xs font-medium text-muted-foreground lg:block">
+              {name ?? "On this page"}
+            </p>
+            <ul aria-labelledby={`settings-group-${index}`} className="flex gap-1.5 lg:flex-col lg:gap-0.5">
+              {entries.map((item) => {
+                const current = item.id === active;
+                return (
+                  <li key={item.id} className="shrink-0">
+                    <a
+                      href={`#${item.id}`}
+                      data-id={item.id}
+                      aria-current={current ? "location" : undefined}
+                      onClick={() => setActive(item.id)}
+                      className={cn(
+                        "flex min-h-8 items-center whitespace-nowrap rounded-full border px-3.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:rounded-md lg:border-0 lg:px-3 lg:text-sm [@media(pointer:coarse)]:min-h-11",
+                        current
+                          ? "border-primary bg-primary text-primary-foreground lg:bg-muted lg:font-semibold lg:text-foreground"
+                          : "border-border text-muted-foreground hover:text-foreground lg:hover:bg-muted/60"
+                      )}
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
     </nav>
   );
 }

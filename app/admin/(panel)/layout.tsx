@@ -7,6 +7,7 @@ import { SIDEBAR_COOKIE } from "@/components/admin/shell/sidebar-cookie";
 import PanelLoading from "./loading";
 import AdminShell from "@/components/admin/shell/AdminShell";
 import CspRegionGuard from "@/components/admin/shell/CspRegionGuard";
+import { ConfirmHost } from "@/components/admin/ui/ConfirmDialog";
 import { requireUser } from "@/lib/auth/dal";
 
 // The admin has its own title template and is never indexed. The user is read
@@ -71,6 +72,7 @@ async function Panel({
       collapsed={collapsed}
     >
       <CspRegionGuard />
+      <ConfirmHost />
       {/* The same boundary loading.tsx gives each page, stated here so instant
           validation sees it on every panel route. */}
       <Suspense fallback={<PanelLoading variant="title" />}>{children}</Suspense>

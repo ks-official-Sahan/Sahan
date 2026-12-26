@@ -15,7 +15,7 @@ import { AUDIT_SENSITIVE_KEY, log, redact as redactValue } from "@/lib/log";
 export type { AuditEvent };
 
 /** Where an audit row goes: the repositories (shared, or one transaction's from withTx). */
-export type AuditTarget = Pick<Repos, "audit">;
+export type AuditTarget = Pick<Repos, "audit"> & Partial<Pick<Repos, "users">>;
 
 /** Removes password, token, secret, hash, code and similar values from a payload. */
 export function redact(value: unknown): unknown {
@@ -41,7 +41,7 @@ async function requestContext(): Promise<{ ip?: string; userAgent?: string }> {
   }
 }
 
-export type AuditManyTarget = Pick<Repos, "audit">;
+export type AuditManyTarget = AuditTarget;
 
 function row(event: AuditEvent, context: { ip?: string; userAgent?: string }, actorRole: string | null): AuditRow {
   return {
@@ -69,15 +69,17 @@ function subjectEmail(event: AuditEvent): string | null {
  * The role kept on the row (audit_logs.actorRole), which decides who may read
  * it: the actor's, as the caller passed it or read from the account; for a
  * row with no actor, the role of the account it names by email. A lookup
- * that fails leaves it empty rather than failing the write.
+ * that fails leaves it empty rather than failing the write. Inside a
+ * transaction it reads through that transaction: a second connection cannot see
+ * an account created there, and would wait on a pool of one.
  */
-async function roleOf(event: AuditEvent): Promise<string | null> {
+async function roleOf(event: AuditEvent, users: Pick<Repos, "users">["users"]): Promise<string | null> {
   if (event.actor?.role) return event.actor.role;
   const id = event.actor?.id;
   const email = id ? null : (event.actor?.email?.toLowerCase() ?? subjectEmail(event));
   if (!id && !email) return null;
   try {
-    const user = id ? await repos.users.findRef(id) : await repos.users.findRefByEmail(email!);
+    const user = id ? await users.findRef(id) : await users.findRefByEmail(email!);
     return user?.role ?? null;
   } catch {
     return null;
@@ -90,7 +92,7 @@ async function roleOf(event: AuditEvent): Promise<string | null> {
  * while the database rests (lib/neon/outbox.ts).
  */
 export async function audit(event: AuditEvent, client: AuditTarget = repos, lookUpRole = true): Promise<void> {
-  const [context, actorRole] = await Promise.all([event.ip || event.userAgent ? {} : requestContext(), lookUpRole ? roleOf(event) : (event.actor?.role ?? null)]);
+  const [context, actorRole] = await Promise.all([event.ip || event.userAgent ? {} : requestContext(), lookUpRole ? roleOf(event, client.users ?? repos.users) : (event.actor?.role ?? null)]);
   await client.audit.create(row(event, context, actorRole));
 }
 
@@ -103,7 +105,7 @@ export async function auditMany(events: AuditEvent[], client: AuditManyTarget = 
   if (events.length === 0) return;
   // One read for every actor whose role the caller left out, never one per row.
   const missing = [...new Set(events.filter((event) => !event.actor?.role && event.actor?.id).map((event) => event.actor!.id!))];
-  const [context, found] = await Promise.all([requestContext(), missing.length > 0 ? repos.users.findRefs(missing).catch(() => []) : []]);
+  const [context, found] = await Promise.all([requestContext(), missing.length > 0 ? (client.users ?? repos.users).findRefs(missing).catch(() => []) : []]);
   const roles = new Map(found.map((user) => [user.id, user.role]));
   const rows = events.map((event) => row(event, context, event.actor?.role ?? roles.get(event.actor?.id ?? "") ?? null));
   await client.audit.createMany(rows);

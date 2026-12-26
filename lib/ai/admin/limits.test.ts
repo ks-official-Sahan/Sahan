@@ -123,3 +123,12 @@ test("a lost race on save is reported as stale", async () => {
   const { store } = fakeStore({ version: 2, config: {} }, { save: async () => ({ ok: false, error: "taken" }) });
   assert.deepEqual(await setModelLimits(modelInput(), store), { ok: false, error: "stale" });
 });
+
+test("saving or removing a usage limit keeps the strict limits", async () => {
+  const strict = { voyage: { total: { tokens: 1_000 } } };
+  const store = fakeStore({ version: 2, config: { limits: { providers: { anthropic: DAILY_REQUESTS }, strict } } });
+  await setProviderLimits(providerInput({ limits: {} }), { ...store.store, requireStepUp: async () => ({ ok: true }) });
+  await setModelLimits(modelInput(), store.store);
+  assert.deepEqual(store.saved[0].config.limits, { strict });
+  assert.deepEqual(store.saved[1].config.limits, { providers: { anthropic: DAILY_REQUESTS }, models: { anthropic: { "claude-opus-5-6": DAILY_REQUESTS } }, strict });
+});

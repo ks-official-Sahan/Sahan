@@ -190,6 +190,15 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 - Why: a request that cannot be counted must not be sent. Voyage's allowance is one-time, so it stops at 90% by default and has no monthly reset.
 - Where: `lib/ai/strict/reserve.ts`; `packages/ai-core/src/strict-limits.ts` (`VOYAGE_FREE_TOKENS`, `VOYAGE_DEFAULT_TOTAL_TOKENS`).
 
+**Free providers stop just under their free allowance with nothing saved (portfolio 4.0.0, issues #193 and #194).**
+- Why: Cloudflare bills use above 10,000 neurons a day on a paid Workers plan, so its limit is strict and counted in neurons. Groq and OpenRouter only refuse, so theirs are soft: the chain moves on before the refusal. Gemini and NVIDIA publish no figure, so none was invented.
+- A model with no known rate counts at Cloudflare's highest rate. Too early is safe, too late costs money.
+- Where: `packages/ai-core/src/strict-limits.ts` (`neuronsFor`, `CLOUDFLARE_DEFAULT_DAILY_NEURONS`); `packages/ai-core/src/limits.ts` (`defaultLimit`); `lib/ai/strict/reserve.ts` (`neuronCounter`).
+
+**The admin asks with its own dialog, not the browser's (portfolio 4.0.0, issues #190 and #191).**
+- Why: browser dialogs cannot be styled, name the action or show which choice is destructive. One host in the panel layout keeps every call a single line.
+- Where: `components/admin/ui/ConfirmDialog.tsx`; rules in `DESIGN.md`, "Confirm dialog".
+
 **A provider incident opens at the third failure in a row, and a rate limit never counts.**
 - Why: a used-up free quota (429) is normal. Timeouts, network errors, 5xx and 401, 402, 403, 404 mean the provider or its key is not working.
 - Where: `packages/ai-core/src/incidents.ts` (`INCIDENT_AFTER`, `countsAsFailure`, `applyOutcome`); `lib/health/record.ts` (one transaction per provider); `lib/data/prisma/ai-incidents.ts` (row lock, `FOR UPDATE`).
@@ -287,3 +296,8 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 **The attack set is judged by code, not by a model.**
 - Why: a model that judges can be talked into a pass.
 - Where: `packages/chat-kit/src/attacks.ts`; run it on Chatbot > Playground.
+
+**A saved answer on paid use or prompt training wins; the environment is only the default.**
+- Why: the owner must be able to change it without a deploy. Only a developer can change it, with a fresh authenticator check.
+- Limit: a paid OmniRoute route named in the environment still needs `OMNIROUTE_ALLOW_PAID` and `AI_ALLOW_PAID` in the Default chain.
+- Where: `components/admin/ai/use-policy-change.ts`, `lib/actions/ai-policy.ts`, `packages/ai-core/src/adapters.ts`.

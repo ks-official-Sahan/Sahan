@@ -6,6 +6,7 @@ import Icon from "@/components/icons/Icon";
 import { checkAiProviderAction, type AiCheckState } from "@/lib/actions/integrations";
 import { buttonVariants } from "@/components/admin/ui/styles";
 import { cn } from "@/lib/utils";
+import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
 
 // Manual AI reachability check for one Integration health row. Sends one
 // short prompt (a few tokens) only when pressed; the result shows under the
@@ -20,7 +21,7 @@ export default function AiCheckButton({ id, name }: { id: string; name: string }
       try {
         let next = await checkAiProviderAction(id);
         // A paid check asks first; the server refuses it again unless the confirmation is sent.
-        if (next.needsConfirmation && window.confirm(next.message)) next = await checkAiProviderAction(id, true);
+        if (next.needsConfirmation && (await confirmAction(next.message, "Run the check"))) next = await checkAiProviderAction(id, true);
         setResult(next.needsConfirmation ? null : next);
       } catch {
         setResult({ ok: false, reachable: false, message: "The check could not run. Try again." });

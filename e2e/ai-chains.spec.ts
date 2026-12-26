@@ -4,7 +4,7 @@
 // A manager (no manageAi) gets not found.
 import { expect, hydrating, test, type Locator, type Page } from "./test";
 
-import { expectAdminNotFound, flipBlogSwitch, openUnlockWindow, STORAGE_STATE } from "./helpers";
+import { acceptConfirm, expectAdminNotFound, flipBlogSwitch, openUnlockWindow, STORAGE_STATE, submitUnlockCode } from "./helpers";
 
 // Adds built-in models to a list until it has at least `count` rows. The e2e server has no provider keys.
 async function fillList(page: Page, list: Locator, name: string, count: number) {
@@ -16,6 +16,12 @@ async function fillList(page: Page, list: Locator, name: string, count: number) 
     await page.getByRole("button", { name: `Add model to ${name}`, exact: true }).click();
     await expect(rows).toHaveCount(before + 1);
   }
+}
+
+/** The value of the first OpenRouter model that can still be added to the Main chain. */
+async function openRouterModel(page: Page): Promise<string> {
+  const option = page.getByRole("combobox", { name: "Model to add to Main chain", exact: true }).locator('option[value^="openrouter/"]').first();
+  return (await option.getAttribute("value"))!;
 }
 
 // The review closes only when its own save succeeded; an earlier save's toast can still be on screen.
@@ -146,6 +152,53 @@ test.describe("super admin", () => {
     }).toPass({ timeout: 30_000 });
     await page.reload();
     await expect(list.locator("[data-row]")).toHaveCount(edited);
+  });
+});
+
+// The fixtures' saved OpenRouter credential (a fake key) starts blocked for chat, because its terms may allow training.
+test.describe("developer", () => {
+  test.use({ storageState: STORAGE_STATE.developer });
+
+  test("allows prompt training from a skipped model with the window locked, keeps the unsaved list, then takes it back on Providers", async ({ page }) => {
+    test.slow();
+    const secret = process.env.E2E_TOTP_SECRET;
+    test.skip(!secret, "needs the run's authenticator secret");
+    await page.goto("/admin/ai/chains");
+    await expect(page.getByRole("combobox", { name: "Model to add to Main chain", exact: true })).toBeVisible();
+    const lock = page.getByRole("button", { name: "Lock now" });
+    if (await lock.isVisible()) {
+      await lock.click();
+      await expect(lock).toBeHidden();
+    }
+
+    const list = page.getByRole("list", { name: "Models in order: Main chain", exact: true });
+    // One unsaved row, so the test sees that the change keeps the draft.
+    await fillList(page, list, "Main chain", (await list.locator("[data-row]").count()) + 1);
+    const allow = list.getByRole("button", { name: "Allow prompt training for OpenRouter", exact: true });
+    if ((await allow.count()) === 0) {
+      await page.getByRole("combobox", { name: "Model to add to Main chain", exact: true }).selectOption(await openRouterModel(page));
+      await page.getByRole("button", { name: "Add model to Main chain", exact: true }).click();
+    }
+    const row = list.locator("[data-row]").filter({ has: page.locator("p", { hasText: /^OpenRouter$/ }) }).first();
+    await expect(row).toContainText("Chat: Prompt training is not allowed");
+    const count = await list.locator("[data-row]").count();
+
+    await allow.first().click();
+    await acceptConfirm(page);
+    await submitUnlockCode(page, secret!);
+    await expect(page.getByText("Prompt training saved.")).toBeVisible();
+    await expect(row).not.toContainText("Prompt training is not allowed");
+    await expect(list.locator("[data-row]")).toHaveCount(count);
+
+    // Back to Not decided, from the Providers list.
+    await page.goto("/admin/ai/providers");
+    const training = page.getByRole("combobox", { name: "Prompt training for OpenRouter", exact: true });
+    await expect(training).toHaveValue("allowed");
+    await training.selectOption("environment");
+    await acceptConfirm(page);
+    await expect(page.getByText("Prompt training saved.")).toBeVisible();
+    await expect(training).toHaveValue("environment");
+    await expect(training).toBeEnabled();
   });
 });
 

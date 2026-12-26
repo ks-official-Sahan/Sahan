@@ -9,6 +9,8 @@ export interface StrictReserveWindow {
   tokenLimit: number | null;
   /** Tokens used outside this app, counted before the token limit. Total only. */
   offset: number;
+  /** A limit in another unit (Cloudflare's neurons): its own counter row, and the amount this call takes in that unit. */
+  other?: { counterId: string; amount: number };
 }
 
 export interface AiStrictRepo {

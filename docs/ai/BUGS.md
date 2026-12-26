@@ -1,6 +1,6 @@
 # Bug ledger: hallucinations, edge-case regressions, fixes.
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" column (yes / no / not checked). Hashes must exist in `git log`; write "uncommitted" otherwise.
 
@@ -44,6 +44,10 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-26 | 8acecfe | AI limits | Saving a provider's usage limit silently deleted every saved strict limit | `withLimit` keeps `limits.strict` (`lib/ai/admin/limits.ts`), with a test | not checked |
+| 2026-12-26 | 259f3ff | settings | The maintenance end time was shown and saved as if the local time were UTC | Converted both ways in the Settings form | not checked |
+| 2026-12-26 | d68bc6f | admin dialogs | Confirmations used the browser's own dialogs, which look foreign and cannot name the action | `ConfirmDialog.tsx`; no `window.confirm`, `alert` or `prompt` is left | no |
+| 2026-12-26 | a5f4b76 | AI providers | Mistral was listed as free, but its Free mode no longer includes API use | Paid provider in `adapters.ts` and `policy.ts`; needs paid use allowed | no |
 | 2026-12-25 | a05e0c7 | nav | With the mobile menu open, the faded header still took taps: the theme buttons did nothing or opened the search palette | The header is `inert` while the menu is open | not checked |
 | 2026-12-25 | a05e0c7 | nav | The mobile menu stayed open after a link was followed, and after the window grew past 1023px, which left the page unusable | The menu belongs to the path it was opened on, and closes at the desktop width | not checked |
 | 2026-12-25 | a05e0c7 | home | Only some rows of "Tools I work with" moved, the others wrapped, and play did not restart a row while its button had focus | Every row is one marquee with drag, back, pause and forward (`components/ui/marquee.tsx`) | not checked |
@@ -205,6 +209,9 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 | 2026-12-22 | 3983e22 | seo | Long blog titles were cut mid-phrase; articles credited "Sahan" without the Person `@id` | `documentTitle` drops the name or shortens at a colon; `authorName` maps to the full name | no |
 | 2026-12-22 | 3983e22 | updates | public post showed "(Add an image here ...)" editor prompts left by failed AI images | `dropImagePrompts` in the public post loader | no |
 | 2026-12-22 | uncommitted | cv | Dates and labels on `/cv` were 4.41:1 in the light theme; hidden because CI stopped before the a11y spec | `opacity-60` raised to 70 | no |
+| 2026-12-26 | 4f24f50 | ai | With the AI window locked, changing Paid use or Prompt training did nothing and left the control disabled: the MFA dialog was never rendered | `use-policy-change.ts` with `step.dialog` rendered by each caller | not checked |
+| 2026-12-26 | 12312a7 | ai | `OPENROUTER_ALLOW_PAID_MODELS=true` let a paid model run although a developer had saved "Not allowed" | The saved answer wins; the variable is the default only | not checked |
+| 2026-12-26 | e48402d | audit | `audit()` in a transaction read the actor's role on a second connection: an accepted invitation was logged with no role, and a pool of one waited until the 15 s timeout | The role is read through the same transaction | not checked |
 
 ## Template for new entries
 

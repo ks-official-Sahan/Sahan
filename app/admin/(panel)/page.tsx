@@ -391,7 +391,7 @@ function QuickActions({ user }: { user: AuthUser }) {
   if (actions.length === 0) return null;
   return (
     <nav aria-label="Quick actions">
-      <ul className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 s768:mx-0 s768:flex-wrap s768:px-0">
+      <ul className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 s768:mx-0 s768:flex-wrap s768:px-0">
         {actions.map((action) => (
           <li key={action.href} className="shrink-0">
             <Link href={action.href} prefetch={false} className={`${buttonVariants.small} h-11 gap-2 px-4 text-sm`}>

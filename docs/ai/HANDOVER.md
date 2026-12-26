@@ -42,12 +42,24 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 ## AI pages redesign (portfolio 3.0.0, 2026-12-25)
 
-- Branch `feat/ai-pages-redesign`, in a pull request, not on master. AI (overview, providers, chains, activity, history, blog writer, topics), Chatbot (all seven pages) and Settings. No server action, permission or schema changed.
+- Merged to master in PR 188. AI (overview, providers, chains, activity, history, blog writer, topics), Chatbot (all seven pages) and Settings. No server action, permission or schema changed.
 - Shared parts are new and described in `DESIGN.md`: `StatusBand`, `Notice`, `MoveButtons`, `ProgressBar`, `SettingsLayout`, `.admin-switch`, segmented choice, list card, quiet delete. Use them before writing a new pattern.
-- Each page has its own `skeleton.tsx`. Change the skeleton in the same edit as the page.
+- Each page has its own `skeleton.tsx`. Change the skeleton in the same edit as the page. Two are shared, so check both pages: `TrainingSkeleton` (Training, Improvements) and `ProviderDetailSkeleton` (provider detail, Voyage).
 - Tables fold columns into the first cell on phones. A table wrapper needs `relative`, or `sr-only` text inside it widens the page.
-- Looked at in Brave on 2026-12-26 at about 1456 px: all 14 AI and Chatbot pages dark, five also light. Phone widths were checked in Playwright only. Console errors per page are covered by `e2e/a11y.spec.ts`. The Conversations page lost its "Chatbot" back link, so it matches the other Chatbot pages.
+- Looked at in Brave on 2026-12-26 in one desktop-width window (the exact CSS width was not confirmed): all 14 AI and Chatbot pages dark, five also light. Phone widths were checked in Playwright only. Console errors per page are covered by `e2e/a11y.spec.ts`. The Conversations page lost its "Chatbot" back link, so it matches the other Chatbot pages.
 - The redesign is not checked on a real phone or against real AI providers.
+
+## Settings, emails, dialogs and provider limits (portfolio 4.0.0, 2026-12-26)
+
+- Branch `feat/settings-and-emails`, on top of the redesign (PR 188). Issues: spec #189, tickets #190 to #194.
+- Settings was redesigned: `SettingsLayout`, `SettingsNav`, `SettingsFields`. Chatbot settings and Blog writer use the same layout, so check all three when it changes.
+- The admin asks with `ConfirmDialog` (`DESIGN.md`, "Confirm dialog"). In e2e use `confirmDialog`, `acceptConfirm` and `cancelConfirm` from `e2e/helpers.ts`, after the click.
+- Every email uses the new `renderEmail` layout, including the draft-answers and GitHub-token emails that were built by hand. The new-device alert carries a sign-in link and restarts the renewal clock.
+- Cloudflare, Groq and OpenRouter have daily limits with nothing saved. The figures and their sources are in `docs/admin.md`, "Limits and strict limits". Read them again when a provider changes its plans.
+- Mistral is paid. A developer has to allow paid use for it, or it stays out of every chain.
+- Paid use and prompt training are set in the row on Providers, on the provider's page, or with "Allow" on a skipped model in Chains. All three use `components/admin/ai/use-policy-change.ts`; the caller must render `step.dialog`, or a locked window blocks the change without a word.
+- ai-core and email-kit have changesets (minor). blog-kit and chat-kit move with ai-core.
+- Not checked: a real phone, real Gmail, Outlook and Apple Mail, and real AI providers.
 
 ## Mobile feel (2026-12-22)
 
@@ -63,7 +75,7 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 ## Mobile and responsive pass (2026-12-26, portfolio 3.1.0)
 
-- On `fix/mobile-a11y-pass` (pull request open). Causes and fixes are in `docs/ai/BUGS.md`.
+- Merged to master in PR 195. Causes and fixes are in `docs/ai/BUGS.md`.
 - `components/ui/marquee.tsx` is the one marquee. Drag, flick and the buttons move the CSS animation through `currentTime`. Hold it with `data-held`, never `animation.pause()`: after that call it ignores the CSS play state.
 - `components/about/SkillDrum.tsx` is a normal scroller. The cylinder is CSS only (`.skill-drum-item` in `style/globals.css`), with no scroll snap: snapping measures the turned cards and pulls the drum off its start.
 - The rows keep moving under the cursor on purpose. The small pause button stays: WCAG 2.2.2 needs a way to stop content that moves by itself.

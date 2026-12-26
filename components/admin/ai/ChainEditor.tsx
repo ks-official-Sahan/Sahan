@@ -8,6 +8,7 @@ import type { Effort } from "@sahan-sac/ai-core/models";
 import Icon from "@/components/icons/Icon";
 import MoveButtons from "@/components/admin/ui/MoveButtons";
 import { buttonVariants, fieldClass, fieldCompactClass, iconButtonClass } from "@/components/admin/ui/styles";
+import type { PolicyField } from "@/lib/ai/admin/policy";
 import { cn } from "@/lib/utils";
 
 // One editable list of models in order (ticket #140, reused for the Main list and each custom list,
@@ -26,6 +27,10 @@ export interface ChainEditorProps {
   disabled: boolean;
   /** Words for the skipped entries of this list (the parent computes them from the same resolver). */
   reasonFor: (provider: string, model: string) => string;
+  /** What a developer can allow so the entry is no longer skipped. Empty for anyone else. */
+  fixesFor?: (provider: string, model: string) => PolicyField[];
+  /** Resolves true when it was saved. */
+  onAllow?: (provider: string, field: PolicyField) => Promise<boolean>;
   onChange: (items: ChainItem[]) => void;
 }
 
@@ -33,7 +38,7 @@ function toItems(rows: Row[]): ChainItem[] {
   return rows.map((row) => (row.effort ? { provider: row.provider, model: row.model, effort: row.effort } : { provider: row.provider, model: row.model }));
 }
 
-export default function ChainEditor({ name, initial, facts, canManage, disabled, reasonFor, onChange }: ChainEditorProps) {
+export default function ChainEditor({ name, initial, facts, canManage, disabled, reasonFor, fixesFor, onAllow, onChange }: ChainEditorProps) {
   // Keys are never reused, so a moved row keeps its identity; new rows take the next one.
   const nextKey = useRef(initial.length);
   const [rows, setRows] = useState<Row[]>(() => initial.map((item, key) => ({ key, ...item })));
@@ -122,6 +127,7 @@ export default function ChainEditor({ name, initial, facts, canManage, disabled,
             <li
               key={row.key}
               data-row={row.key}
+              tabIndex={-1}
               draggable={canManage && !disabled}
               onDragStart={() => setDragKey(row.key)}
               onDragOver={(event) => {
@@ -135,7 +141,7 @@ export default function ChainEditor({ name, initial, facts, canManage, disabled,
               }}
               onDragEnd={() => setDragKey(null)}
               onKeyDown={(event) => onRowKey(event, index)}
-              className={cn("grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 py-3", canManage && !disabled && "cursor-grab", dragKey === row.key && "opacity-50")}
+              className={cn("grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 rounded-md py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring", canManage && !disabled && "cursor-grab", dragKey === row.key && "opacity-50")}
             >
               <span aria-hidden="true" className={cn("grid size-7 place-items-center rounded-full border text-xs font-semibold tabular-nums", reason ? "border-dashed border-input text-muted-foreground" : "border-border bg-muted")}>
                 {index + 1}
@@ -173,6 +179,24 @@ export default function ChainEditor({ name, initial, facts, canManage, disabled,
                       <span className="min-w-0">Skipped, {reason}</span>
                     </p>
                   ) : null}
+                  {reason && onAllow
+                    ? (fixesFor?.(row.provider, row.model) ?? []).map((field) => (
+                        <button
+                          key={field}
+                          type="button"
+                          disabled={disabled}
+                          aria-label={`${field === "paidUse" ? "Allow paid use" : "Allow prompt training"} for ${facts.providers.find((each) => each.id === row.provider)?.label ?? row.provider}`}
+                          onClick={async (event) => {
+                            // The button goes away once the entry runs, so focus moves to its row.
+                            const item = event.currentTarget.closest("li");
+                            if (await onAllow(row.provider, field)) item?.focus({ preventScroll: true });
+                          }}
+                          className={buttonVariants.small}
+                        >
+                          {field === "paidUse" ? "Allow paid use" : "Allow prompt training"}
+                        </button>
+                      ))
+                    : null}
                 </div>
               ) : null}
             </li>

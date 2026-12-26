@@ -107,4 +107,6 @@ What changes for the site after a code rollback:
 - Rolling forward again resumes the saved setup, because the configuration rows (`ai_config_versions`) are kept.
 - The strict-limit counters keep counting only while the new code runs. A rollback can therefore let a provider go past a strict limit that the new code would have stopped. Check the provider's own usage before enabling a strict limit again.
 
+- Portfolio 4.0.0 adds `dailyNeurons` to Cloudflare's strict limits. An older build refuses a saved AI configuration that has it, because its schema is strict. It is there only after a developer saves Cloudflare's neurons by hand. Before rolling back below 4.0.0, restore a version from before that save (AI, History).
+
 If a rollback is needed on a database that has already been used by the new code, write a new forward migration for any schema change. Do not edit `20261222130000_ai_strict_limits` or `20261222140000_health_state`.

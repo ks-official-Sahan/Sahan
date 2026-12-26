@@ -5,7 +5,7 @@ import { createHmac } from "node:crypto";
 import { expect, test, type Page } from "./test";
 
 import { E2E_ROWS } from "./data";
-import { expectAdminNotFound, STORAGE_STATE, waitForHydration } from "./helpers";
+import { acceptConfirm, expectAdminNotFound, STORAGE_STATE, waitForHydration } from "./helpers";
 
 test.use({ storageState: STORAGE_STATE.owner });
 
@@ -101,8 +101,8 @@ test.describe("webhooks", () => {
 
     // Delete uses window.confirm.
     // The row's ActionForm unmounts when the endpoint goes, so its toast is not asserted here.
-    page.once("dialog", (dialog) => dialog.accept());
     await row.getByRole("button", { name: "Delete", exact: true }).click();
+    await acceptConfirm(page);
     await expect(page.getByRole("listitem").filter({ hasText: url })).toHaveCount(0);
   });
 });
@@ -195,15 +195,15 @@ test.describe("API clients", () => {
       const answer = await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, valid) });
       expect([200, 503]).toContain(answer.status());
     }
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Stop previous secret now" }).and(visible).click();
+    await acceptConfirm(page);
     await expect(page.getByText(/Previous secret works until/).and(visible)).toHaveCount(0);
     expect((await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, secret) })).status()).toBe(401);
     expect([200, 503]).toContain((await page.request.get("/api/github/v1", { headers: signedFeedHeaders(keyId, newSecret) })).status());
 
     // Revoke lives on the client's page, and lands back on the list without it.
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Revoke", exact: true }).and(visible).click();
+    await acceptConfirm(page);
     await expect(page).toHaveURL(/\/admin\/api-clients$/);
     await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
 
@@ -257,8 +257,8 @@ test.describe("monitoring", () => {
     await page.locator("details").filter({ has: page.getByRole("heading", { name: `E2E monitor ${id}`, exact: true }) }).locator("summary").first().click();
     await expect(page.getByRole("button", { name: `Check now E2E monitor ${id}` })).toBeVisible();
 
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Delete product" }).click();
+    await acceptConfirm(page);
     // Regression: the form unmounted with the product and dropped this toast (ActionForm removesItself).
     await expect(page.getByRole("region", { name: "Notifications" }).getByText("Product deleted.")).toBeVisible();
     // The deleted Product's page is gone, so the button sends the admin back to the dashboard.

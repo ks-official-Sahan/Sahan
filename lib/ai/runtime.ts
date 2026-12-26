@@ -148,7 +148,7 @@ const adminReads: Reads = {
   models: (providerIds) => repos.aiProviderState.modelsFor(providerIds),
 };
 
-/** The month's usage for the limits, read once per render (React cache), and only when a limit is set (limits-usage.ts). */
+/** The month's usage for the limits, read once per render (React cache). */
 export const limitUsage = cache((config: AiConfig) => usageForLimits(config, { read: (from, to) => repos.aiActivity.usageBetween(from, to), now: new Date() }));
 
 /** The cached live lists of these providers, in one read: the chain a purpose uses, where a model no built-in list names is checked against them. */
@@ -161,7 +161,8 @@ async function liveModelsFor(providerIds: readonly string[], reads: Reads): Prom
 async function readRuntimeInput(purpose: TextPurpose, liveFor: (chain: ChainItem[] | null) => readonly string[], reads: Reads = adminReads) {
   const [credentialed, read] = await Promise.all([reads.credentialed(), reads.config()]);
   const config = read.kind === "saved" ? read.saved.config : read.kind === "unreadable" ? (lastKnownConfig()?.config ?? null) : null;
-  const usage = config ? await reads.usage(config) : null;
+  // Nothing saved still has the default limits.
+  const usage = await reads.usage(config ?? {});
   const ids = liveFor(config ? chainFor(config.chains, purpose).items : null);
   const live = ids.length ? await liveModelsFor(ids, reads) : undefined;
   return { config, input: { purpose, env: credentialed.env, read, lastKnown, fetch: guardedFetch(credentialed.savedOrigins), savedCredentialIds: credentialed.saved, usage, live } };

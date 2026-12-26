@@ -1,7 +1,7 @@
 
 import Icon from "@/components/icons/Icon";
 import AiCheckButton from "@/components/admin/settings/AiCheckButton";
-import { listFrameClass } from "@/components/admin/ui/styles";
+import { insetListClass, listFrameClass } from "@/components/admin/ui/styles";
 import type { IntegrationGroup, IntegrationStatus } from "@/lib/admin/integrations";
 import { scheduledText } from "@/lib/health/view";
 import { cn } from "@/lib/utils";
@@ -69,8 +69,6 @@ function Row({ status, scheduled }: { status: IntegrationStatus; scheduled: stri
   );
 }
 
-const listClass = `${listFrameClass} divide-y divide-border`;
-
 /**
  * `scheduled`: each integration's last scheduled check (design section 10), read once from health_state.
  * Leave it out where the schedule does not check these services; the rows then say nothing about it.
@@ -85,6 +83,8 @@ export default function IntegrationHealthPanel({
   scheduled?: Array<{ name: string; failures: number; checkedAt: Date | null }>;
   foldUnconfigured?: boolean;
 }) {
+  // On Settings the lists sit inside a section card, so they take the quiet outline.
+  const listClass = scheduled ? insetListClass : `${listFrameClass} divide-y divide-border`;
   const byName = new Map((scheduled ?? []).map((result) => [result.name, result]));
   const row = (status: IntegrationStatus) => <Row key={status.name} status={status} scheduled={scheduled ? scheduledText(byName.get(status.name)) : null} />;
   const folded = foldUnconfigured ? statuses.filter((status) => !status.configured) : [];
@@ -104,7 +104,7 @@ export default function IntegrationHealthPanel({
       </p>
       {groups.map(({ group, items }) =>
         // One group needs no name of its own: the page's heading already says it.
-        groups.length === 1 ? (
+        groups.length === 1 && !scheduled ? (
           <ul key={group} className={listClass}>
             {items.map(row)}
           </ul>

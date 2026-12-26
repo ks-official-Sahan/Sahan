@@ -10,6 +10,7 @@ import { toast } from "@/lib/admin/toast";
 import type { CredentialView } from "@/lib/ai/credentials/core";
 import { CREDENTIAL_REVEAL_MS, credentialErrorText, isRevealShowing, keyProblemText } from "./credential-copy";
 import { useStepUp } from "./use-step-up";
+import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
 
 // One provider's saved credential (spec 5.3). A super admin sees only that it is
 // configured and where from, and enters the whole set to save. A developer also
@@ -81,7 +82,7 @@ export default function ProviderCredential(props: CredentialPanelProps) {
 
   async function save(acceptFailedCheck: boolean) {
     const filled = Object.fromEntries(Object.entries(values).filter(([, value]) => value.trim() !== ""));
-    if (!acceptFailedCheck && !window.confirm(`Save the ${label} credential? It replaces the environment's credential for this provider from the next request.`)) return;
+    if (!acceptFailedCheck && !(await confirmAction(`Save the ${label} credential? It replaces the environment's credential for this provider from the next request.`, "Save credential"))) return;
     setBusy(true);
     setNotice(null);
     try {

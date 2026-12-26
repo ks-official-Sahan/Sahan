@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "./test";
 
 import { E2E_USERS } from "./data";
-import { expectAdminNotFound, openUserSheet, STORAGE_STATE } from "./helpers";
+import { acceptConfirm, expectAdminNotFound, openUserSheet, STORAGE_STATE } from "./helpers";
 
 // Users, invitations and roles, as the owner (SUPER_ADMIN). Every row is
 // created here with a unique name and removed again by the same test, so
@@ -96,8 +96,8 @@ test.describe("users and roles (owner)", () => {
 
     // Disable, then enable again, checked on the list.
     dialog = await openUserSheet(page, email);
-    page.once("dialog", (confirm) => confirm.accept());
     await dialog.getByRole("button", { name: "Disable and sign out", exact: true }).click();
+    await acceptConfirm(page);
     await expectRowShows(page, email, "Disabled");
 
     // A click can land while the disable still revalidates and be lost:
@@ -112,8 +112,8 @@ test.describe("users and roles (owner)", () => {
     // Delete: the typed email must match before the button submits.
     dialog = await openUserSheet(page, email);
     await dialog.getByLabel(`Type ${email} to confirm`, { exact: true }).fill(email);
-    page.once("dialog", (confirm) => confirm.accept());
     await dialog.getByRole("button", { name: "Delete user", exact: true }).click();
+    await acceptConfirm(page);
     // The removed row is the check.
     await expectNoRow(page, `/admin/users?q=${encodeURIComponent(email)}`, email);
   });
@@ -140,8 +140,8 @@ test.describe("users and roles (owner)", () => {
     // The select is re-keyed to the saved role, so it shows it without a reload.
     await expect(dialog.getByLabel("Role", { exact: true })).toHaveValue("MANAGER");
 
-    page.once("dialog", (confirm) => confirm.accept());
     await dialog.getByRole("button", { name: "Disable and sign out", exact: true }).click();
+    await acceptConfirm(page);
     await expectToast(page, `${roleEmail} is disabled and signed out.`);
 
     await dialog.getByRole("button", { name: "Enable account", exact: true }).click();
@@ -149,8 +149,8 @@ test.describe("users and roles (owner)", () => {
 
     dialog = await openUserSheet(page, roleEmail);
     await dialog.getByLabel(`Type ${roleEmail} to confirm`, { exact: true }).fill(roleEmail);
-    page.once("dialog", (confirm) => confirm.accept());
     await dialog.getByRole("button", { name: "Delete user", exact: true }).click();
+    await acceptConfirm(page);
     await expectToast(page, `${roleEmail} was deleted.`);
     await expect(dialog).toBeHidden();
   });
@@ -168,8 +168,8 @@ test.describe("users and roles (owner)", () => {
     // Checked on the list, not the toast: the form re-renders with the new link, which can drop the toast.
     await expectRowExists(page, "/admin/users", inviteEmail);
     const row = page.getByRole("row").filter({ hasText: inviteEmail });
-    page.once("dialog", (confirm) => confirm.accept());
     await row.getByRole("button", { name: "Cancel", exact: true }).click();
+    await acceptConfirm(page);
     // Checked on the list, not the toast: the row unmounts with the cancel, which drops the toast.
     await expectNoRow(page, "/admin/users", inviteEmail);
   });
@@ -198,8 +198,8 @@ test.describe("users and roles (owner)", () => {
     await page.goto("/admin/users");
     const dialog = await openUserSheet(page, E2E_USERS.editor.email);
     await dialog.getByLabel(`Type ${E2E_USERS.editor.email} to confirm`, { exact: true }).fill("someone-else@e2e.test");
-    page.once("dialog", (confirm) => confirm.accept());
     await dialog.getByRole("button", { name: "Delete user", exact: true }).click();
+    await acceptConfirm(page);
     await expect(dialog.getByText("Does not match.")).toBeVisible();
     // Still there.
     await page.goto("/admin/users");
@@ -232,8 +232,8 @@ test.describe("users and roles (owner)", () => {
     // Delete the role (no users hold it).
     await page.reload();
     const row = page.getByRole("row").filter({ hasText: roleLabel });
-    page.once("dialog", (confirm) => confirm.accept());
     await row.getByRole("button", { name: "Delete", exact: true }).click();
+    await acceptConfirm(page);
     // Regression: the row unmounted with its form and dropped this toast (ActionForm removesItself).
     await expectToast(page, `Deleted ${roleLabel}.`);
     await expectNoRow(page, "/admin/roles", roleLabel);

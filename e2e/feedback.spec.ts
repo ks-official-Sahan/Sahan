@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { expect, test } from "./test";
 
-import { STORAGE_STATE, expectAdminNotFound, waitForHydration } from "./helpers";
+import { acceptConfirm, STORAGE_STATE, expectAdminNotFound, waitForHydration } from "./helpers";
 
 const ROOT = process.cwd();
 
@@ -112,8 +112,8 @@ test.describe("owner moderation", () => {
 
     await page.goto(`/admin/feedback/${id}`);
     await waitForHydration(page, 'input[name="roleLine"]');
-    page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: "Move to Trash" }).click();
+    await acceptConfirm(page);
     await expect(page).toHaveURL(/\/admin\/feedback(\?.*)?$/, { timeout: 15_000 });
     await expect(async () => {
       const res = await page.request.get("/feedback");

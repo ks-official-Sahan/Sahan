@@ -30,6 +30,56 @@ export type Metric = "requests" | "tokens" | "cost";
 export const METRICS: readonly Metric[] = ["requests", "tokens", "cost"];
 export const PERIODS: readonly Period[] = ["daily", "monthly"];
 
+/**
+ * Daily limits that apply with nothing saved, just under what the provider gives away. A soft limit, like a saved
+ * one. A provider that publishes no figure has none here: Gemini shows its limits only in AI Studio, NVIDIA nowhere.
+ */
+export interface DefaultLimit {
+  /** Counted per model, or over all of the provider's `:free` models together. */
+  per: "model" | "free_models";
+  daily: { requests?: number; tokens?: number };
+  /** The provider's own figure, in words, and the page it was read on. */
+  official: string;
+  url: string;
+  checkedAt: string;
+}
+
+const OPENROUTER_DEFAULT: DefaultLimit = {
+  per: "free_models",
+  daily: { requests: 47 },
+  official: "50 requests a day over all free models, for an account with less than 10 credits bought (1,000 a day from 10 credits)",
+  url: "https://openrouter.ai/docs/api/reference/limits",
+  checkedAt: "2026-12-26",
+};
+
+const DEFAULT_LIMITS: Readonly<Record<string, DefaultLimit>> = {
+  groq: {
+    per: "model",
+    daily: { requests: 95, tokens: 190_000 },
+    official: "100 requests and 200,000 tokens a day for each model on the free plan",
+    url: "https://console.groq.com/docs/rate-limits?tab=free",
+    checkedAt: "2026-12-26",
+  },
+  openrouter: OPENROUTER_DEFAULT,
+  "openrouter-2": OPENROUTER_DEFAULT,
+};
+
+export function defaultLimit(providerId: string): DefaultLimit | null {
+  return own(DEFAULT_LIMITS, providerId) ?? null;
+}
+
+/** The daily default left for a model once saved daily limits, on the provider or the model, replaced theirs. */
+function defaultScope(input: { providerId: string; model: string | null; limits: LimitsConfig | undefined }) {
+  const found = defaultLimit(input.providerId);
+  const { model } = input;
+  if (!found || model === null || (found.per === "free_models" && !model.endsWith(":free"))) return null;
+  const saved = [own(input.limits?.providers, input.providerId)?.daily, own(own(input.limits?.models, input.providerId), model)?.daily];
+  const daily = Object.fromEntries(Object.entries(found.daily).filter(([metric]) => saved.every((values) => values?.[metric as Metric] === undefined)));
+  return found.per === "model"
+    ? { scope: "model" as const, subject: model, set: { daily } as LimitSet, match: (r: UsageRow) => r.providerId === input.providerId && r.model === model }
+    : { scope: "provider" as const, subject: `the free models of ${input.providerId}`, set: { daily } as LimitSet, match: (r: UsageRow) => r.providerId === input.providerId && r.model.endsWith(":free") };
+}
+
 export interface UsageRow {
   /** UTC day, YYYY-MM-DD. */
   day: string;
@@ -91,6 +141,7 @@ function own<T>(record: Readonly<Record<string, T>> | undefined, key: string | n
  * Whether a call may go ahead, given its provider and model. Each limit that is set
  * is checked on its own: the provider's (all its rows) and the model's (its rows).
  * So the lower of the two applies, even when the saved model limit is higher.
+ * A provider's built-in daily default counts too, for each measure with no saved daily limit.
  */
 export function checkLimits(input: { providerId: string; model: string | null; limits: LimitsConfig | undefined; usage: UsageInput }): LimitCheck {
   const scopes = [
@@ -101,6 +152,7 @@ export function checkLimits(input: { providerId: string; model: string | null; l
       set: input.model === null ? undefined : own(own(input.limits?.models, input.providerId), input.model),
       match: (r: UsageRow) => r.providerId === input.providerId && r.model === input.model,
     },
+    ...[defaultScope(input)].filter((each) => each !== null),
   ];
   let unknown = false;
   for (const { scope, subject, set, match } of scopes) {

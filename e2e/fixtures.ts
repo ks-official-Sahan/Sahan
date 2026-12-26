@@ -44,11 +44,11 @@ async function main() {
   // One saved credential sealed with the previous key (fake value), so the Re-encrypt flow has a row to reseal.
   const previousKey = process.env.AI_CREDENTIALS_KEY_PREVIOUS;
   if (previousKey) {
-    const sealed = sealSecretSet(previousKey, "mistral", { MISTRAL_API_KEY: "sk-fake-e2e-previous-9999" });
+    const sealed = sealSecretSet(previousKey, "openrouter", { OPENROUTER_API_KEY: "sk-fake-e2e-previous-9999" });
     await db.aiCredential.upsert({
-      where: { providerId: "mistral" },
-      update: { sealed, hints: { MISTRAL_API_KEY: "9999" } },
-      create: { providerId: "mistral", sealed, hints: { MISTRAL_API_KEY: "9999" } },
+      where: { providerId: "openrouter" },
+      update: { sealed, hints: { OPENROUTER_API_KEY: "9999" } },
+      create: { providerId: "openrouter", sealed, hints: { OPENROUTER_API_KEY: "9999" } },
     });
   }
 

@@ -133,6 +133,7 @@ export function modelAboveProvider(limits: AiConfig["limits"]): boolean {
 }
 
 const PERIOD_WORDS: Record<string, string> = { daily: "daily", monthly: "monthly" };
+const STRICT_WORDS: Record<string, string> = { minute: "per minute", day: "per day", month: "per month", total: "all time", usedElsewhere: "tokens used elsewhere", dailyNeurons: "neurons per day" };
 const ON_OFF = (on: boolean) => (on ? "On" : "Off");
 
 function providerName(id: string, facts?: DiffFacts): string {
@@ -187,7 +188,7 @@ function describe(leaf: Leaf, facts?: DiffFacts): Omit<DiffRow, "before" | "afte
     return { area: "Usage limits", label: `${providerName(second, facts)}, ${modelName(second, third!, facts)}, ${PERIOD_WORDS[fourth!] ?? fourth}, ${fifth}`, path: leaf.path.join(".") };
   }
   if (top === "limits" && id === "strict" && second) {
-    return { area: "Strict limits", label: `${providerName(second, facts)}, ${third}, ${fourth}`, path: leaf.path.join(".") };
+    return { area: "Strict limits", label: `${[providerName(second, facts), STRICT_WORDS[third!] ?? third, fourth].filter(Boolean).join(", ")}`, path: leaf.path.join(".") };
   }
   if (top === "prices" && id && second) {
     return { area: "Prices", label: `${providerName(id, facts)}, ${modelName(id, second, facts)}, ${third} (USD per million)`, path: leaf.path.join(".") };

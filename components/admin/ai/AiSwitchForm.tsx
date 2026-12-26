@@ -1,10 +1,8 @@
 "use client";
 
-import { useId } from "react";
-
 import ActionForm, { ConfirmSubmitButton } from "@/components/admin/ui/ActionForm";
+import { SwitchRow } from "@/components/admin/settings/SettingsFields";
 import type { ActionState } from "@/lib/actions/state";
-import { cn } from "@/lib/utils";
 
 type Action = (previous: ActionState, formData: FormData) => Promise<ActionState>;
 
@@ -27,20 +25,9 @@ export default function AiSwitchForm({
   confirmMessage: string;
   hint: string;
 }) {
-  const id = useId();
   return (
     <ActionForm action={action} className="space-y-4">
-      <div className="flex items-start justify-between gap-6">
-        <div className="min-w-0 space-y-1">
-          <label htmlFor={id} className={cn("block text-sm font-semibold", !disabled && "cursor-pointer")}>
-            {label}
-          </label>
-          <p id={`${id}-hint`} className="max-w-[60ch] text-xs text-muted-foreground">
-            {hint}
-          </p>
-        </div>
-        <input id={id} type="checkbox" name="enabled" defaultChecked={checked} disabled={disabled} aria-describedby={`${id}-hint`} className="admin-switch" />
-      </div>
+      <SwitchRow name="enabled" label={label} hint={hint} on={checked} disabled={disabled} />
       {disabled ? null : (
         <ConfirmSubmitButton variant="small" pendingLabel="Saving..." confirmMessage={confirmMessage}>
           Save switch

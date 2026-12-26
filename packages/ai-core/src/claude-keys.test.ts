@@ -275,13 +275,13 @@ test("both Claude entries offer the same models, prices and efforts", () => {
 
 // ─── Single key: nothing else changes (captured before ticket #151 was built) ──────
 
-const BEFORE_ORDER = ["omniroute", "gemini", "groq", "openrouter", "openrouter-2", "nvidia", "mistral", "cloudflare", "openai", "anthropic", "deepseek", "xai", "perplexity", "custom", "vertex"];
+const BEFORE_ORDER = ["omniroute", "gemini", "groq", "openrouter", "openrouter-2", "nvidia", "cloudflare", "mistral", "openai", "anthropic", "deepseek", "xai", "perplexity", "custom", "vertex"];
 
 /** Per configuration and purpose: the chain as it was, and every other provider's state ("id:state"). */
 const BEFORE: Record<string, { plan: Array<[string, string, string | null, boolean | null]>; states: string }> = {
   "claudeOnly.blog": {
     plan: [],
-    states: "omniroute:not_configured gemini:not_configured groq:not_configured openrouter:not_configured openrouter-2:not_configured nvidia:not_configured mistral:not_configured cloudflare:not_configured openai:not_configured anthropic:needs_paid deepseek:not_configured xai:not_configured perplexity:not_configured custom:not_configured vertex:not_configured",
+    states: "omniroute:not_configured gemini:not_configured groq:not_configured openrouter:not_configured openrouter-2:not_configured nvidia:not_configured cloudflare:not_configured mistral:not_configured openai:not_configured anthropic:needs_paid deepseek:not_configured xai:not_configured perplexity:not_configured custom:not_configured vertex:not_configured",
   },
   "claudeOnly.chat": {
     plan: [],
@@ -289,7 +289,7 @@ const BEFORE: Record<string, { plan: Array<[string, string, string | null, boole
   },
   "claudeAndOthers.blog": {
     plan: [["gemini","gemini","gemini-2.5-flash",null],["openrouter","openrouter","nvidia/nemotron-3-super-120b-a12b:free",null],["anthropic","anthropic","claude-sonnet-5-5",true]],
-    states: "omniroute:not_configured gemini:active groq:not_configured openrouter:active openrouter-2:not_configured nvidia:not_configured mistral:not_configured cloudflare:not_configured openai:not_configured anthropic:active deepseek:not_configured xai:not_configured perplexity:not_configured custom:not_configured vertex:not_configured",
+    states: "omniroute:not_configured gemini:active groq:not_configured openrouter:active openrouter-2:not_configured nvidia:not_configured cloudflare:not_configured mistral:not_configured openai:not_configured anthropic:active deepseek:not_configured xai:not_configured perplexity:not_configured custom:not_configured vertex:not_configured",
   },
   "claudeAndOthers.chat": {
     plan: [["gemini","gemini","gemini-3.1-flash-lite",null],["openrouter","openrouter","nvidia/nemotron-3-super-120b-a12b:free",null],["anthropic","anthropic","claude-haiku-4-5-20251001",true]],
@@ -297,7 +297,7 @@ const BEFORE: Record<string, { plan: Array<[string, string, string | null, boole
   },
   "paidClaudeAllowed.blog": {
     plan: [["anthropic","anthropic","claude-opus-5-6",true]],
-    states: "omniroute:not_configured gemini:not_configured groq:not_configured openrouter:not_configured openrouter-2:not_configured nvidia:not_configured mistral:not_configured cloudflare:not_configured openai:not_configured anthropic:active deepseek:not_configured xai:not_configured perplexity:not_configured custom:not_configured vertex:not_configured",
+    states: "omniroute:not_configured gemini:not_configured groq:not_configured openrouter:not_configured openrouter-2:not_configured nvidia:not_configured cloudflare:not_configured mistral:not_configured openai:not_configured anthropic:active deepseek:not_configured xai:not_configured perplexity:not_configured custom:not_configured vertex:not_configured",
   },
   "paidClaudeAllowed.chat": {
     plan: [["anthropic","anthropic","claude-sonnet-5-5",true]],
@@ -305,7 +305,7 @@ const BEFORE: Record<string, { plan: Array<[string, string, string | null, boole
   },
   "none.blog": {
     plan: [],
-    states: "omniroute:not_configured gemini:not_configured groq:not_configured openrouter:not_configured openrouter-2:not_configured nvidia:not_configured mistral:not_configured cloudflare:not_configured openai:not_configured anthropic:not_configured deepseek:not_configured xai:not_configured perplexity:not_configured custom:not_configured vertex:not_configured",
+    states: "omniroute:not_configured gemini:not_configured groq:not_configured openrouter:not_configured openrouter-2:not_configured nvidia:not_configured cloudflare:not_configured mistral:not_configured openai:not_configured anthropic:not_configured deepseek:not_configured xai:not_configured perplexity:not_configured custom:not_configured vertex:not_configured",
   },
   "none.chat": {
     plan: [],

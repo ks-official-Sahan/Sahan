@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 
-/** The state of a feature in one card, up to three cells: stacked on phones, side by side from 768px. */
+/** The state of a feature in one card, up to three cells: stacked on phones, equal columns from 768px. */
 export function StatusBand({ children }: { children: ReactNode }) {
   return (
-    <div className="grid grid-cols-1 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--admin-lift)] s768:grid-cols-3 s768:divide-x s768:divide-y-0">{children}</div>
+    <div className="grid grid-cols-1 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--admin-lift)] s768:auto-cols-fr s768:grid-flow-col s768:grid-cols-none s768:divide-x s768:divide-y-0">{children}</div>
   );
 }
 

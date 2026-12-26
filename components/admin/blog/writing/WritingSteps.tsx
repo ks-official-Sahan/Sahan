@@ -15,6 +15,7 @@ import { isPrivateSourceKind, sourceKey, type PostSourceRef, type SourcesPreview
 import OutlineEditor, { type OutlineRow } from "./OutlineEditor";
 import { seenRefs } from "../sources/selection";
 import SectionWriter, { type SectionWriterProps, type SourcesGate } from "./SectionWriter";
+import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
 
 type Settings = WritingView["settings"];
 
@@ -182,10 +183,10 @@ export default function WritingSteps({
       else router.push(`/admin/blog/${started.postId}`);
     });
 
-  function plan() {
+  async function plan() {
     const written = writing?.sections.filter((section) => section.state === "done").length ?? 0;
     const lost = written ? ` ${written} written ${written === 1 ? "section" : "sections"} will be deleted.` : "";
-    if (rows.length > 0 && !window.confirm(`Replace this Outline with a new one?${lost}`)) return;
+    if (rows.length > 0 && !(await confirmAction(`Replace this Outline with a new one?${lost}`, "Replace it", written > 0))) return;
     void run("plan", async () => {
       let base = writing;
       let openPost: string | null = null;

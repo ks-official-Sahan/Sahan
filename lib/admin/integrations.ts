@@ -174,8 +174,8 @@ const AI_VARS: Record<string, string> = {
   nvidia: "NVIDIA_API_KEY.",
   omniroute: "OMNIROUTE_BASE_URL (your self-hosted OmniRoute gateway, https) and OMNIROUTE_API_KEY (a gateway key from its dashboard). Free only: model auto/best-free, or an OMNIROUTE_MODEL free route (-free, :free). Paid routes need OMNIROUTE_ALLOW_PAID and AI_ALLOW_PAID.",
   groq: "GROQ_API_KEY (free plan, no card).",
-  mistral: "MISTRAL_API_KEY. Free plan may train on prompts, so chat uses it only when AI_PROVIDER_ORDER_CHAT lists it.",
-  cloudflare: "CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_API_TOKEN (Workers AI read). 10,000 free neurons a day.",
+  mistral: "MISTRAL_API_KEY. Paid: its Free mode has no API use. It may train on prompts, so chat uses it only when AI_PROVIDER_ORDER_CHAT lists it.",
+  cloudflare: "CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_API_TOKEN (Workers AI read). 10,000 free neurons a day; this site stops at 9,500.",
   openai: "OPENAI_API_KEY (OPENAI_BASE_URL for a compatible gateway).",
   anthropic: "ANTHROPIC_API_KEY. Subscription tokens (sk-ant-oat…) are refused: use an API key from the Claude Console.",
   "anthropic-2": "ANTHROPIC_API_KEY_2: a second Claude API key, tried after the first. Keys of one Claude organization share its rate limits.",
@@ -220,7 +220,7 @@ export function checkAiChains(env: AiEnv = getEnv()): IntegrationStatus[] {
     const unknown = statuses.filter((status) => status.state === "unknown").map((status) => status.id);
     const parts = [
       active.length ? `Tries ${active.join(" → ")}, each failure falling through to the next.` : "No provider can answer.",
-      waiting.length ? `Configured but paid, off until AI_ALLOW_PAID=true: ${waiting.join(", ")}.` : "",
+      waiting.length ? `Configured but paid, off until a developer allows paid use on Providers (or AI_ALLOW_PAID=true): ${waiting.join(", ")}.` : "",
       unknown.length ? `Unknown ids in the order: ${unknown.join(", ")}.` : "",
       `Order: AI_PROVIDER_ORDER_${purpose.toUpperCase()} or AI_PROVIDER_ORDER.`,
     ];

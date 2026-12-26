@@ -1,5 +1,5 @@
 import { signInLinkMessage } from "@sahan-sac/email-kit";
-import { oneLine, renderEmail as renderLayout, type EmailContent, type Rendered } from "@sahan-sac/email-kit/layout";
+import { oneLine, renderEmail as renderLayout, type EmailContent, type EmailTheme, type Rendered } from "@sahan-sac/email-kit/layout";
 
 import { SiteMetadata } from "@/config/site";
 
@@ -11,7 +11,15 @@ import { SiteMetadata } from "@/config/site";
 export type { Rendered } from "@sahan-sac/email-kit/layout";
 
 const brand = SiteMetadata.title;
-const renderEmail = (subject: string, content: EmailContent, copy = false) => renderLayout(subject, content, { brand, copy });
+// Hex copies of the design tokens: mail has no CSS variables. Button text is white on
+// `accent` and dark on `accentDark`; both pairs are above 4.5:1.
+/** The admin's violet on its mint paper (app/admin/admin.css). */
+const ADMIN_THEME: EmailTheme = { accent: "#5d38f0", accentDark: "#b3a3ff", canvas: "#f3f6f5", mark: "S" };
+/** The public site's red on its paper (style/globals.css), for people who wrote through the site. */
+const SITE_THEME: EmailTheme = { accent: "#ad230e", accentDark: "#ff8f75", canvas: "#e7e7e3", mark: "S" };
+
+const renderEmail = (subject: string, content: EmailContent, copy = false) => renderLayout(subject, content, { brand, copy, theme: ADMIN_THEME });
+const renderVisitorEmail = (subject: string, content: EmailContent) => renderLayout(subject, content, { brand, theme: SITE_THEME });
 
 /** `copy`: the redacted version for EMAIL_CC, with every link left out (lib/email/account-mail.ts). */
 export interface CopyOption {
@@ -39,11 +47,10 @@ export function mfaCode(input: { name?: string | null; code: string; minutes: nu
     preheader: `Your ${brand} admin ${purpose.title}`,
     heading: `Your ${purpose.title}`,
     paragraphs: [
-      `Hi ${who(input.name)}, use this code to ${purpose.use} the ${brand} admin.`,
-      oneLine(input.code, 12),
-      `It works once and expires in ${input.minutes} minutes. Nobody from the site will ask you for it.`,
+      `Hi ${who(input.name)}, use this code to ${purpose.use} the ${brand} admin. It works once and expires in ${input.minutes} minutes.`,
     ],
-    footnote: purpose.footnote,
+    code: oneLine(input.code, 12),
+    notice: { text: `Nobody from the site will ask you for this code. ${purpose.footnote}`, tone: "neutral" },
   });
 }
 
@@ -61,13 +68,24 @@ const deviceRows = (input: SignInDetails): Array<[string, string]> => [
   ["IP address", oneLine(input.ip || "Unknown")],
 ];
 
-export function newLogin(input: SignInDetails): Rendered {
+/** `signIn`: a sign-in link, so the latest of these emails is always a way back to the login page. */
+export function newLogin(input: SignInDetails & { signIn?: { url: string; validUntil?: string | null } }): Rendered {
+  const until = input.signIn?.validUntil ? ` This link works until ${oneLine(input.signIn.validUntil)}.` : "";
   return renderEmail(`New sign-in to the ${brand} admin`, {
-    preheader: "A new device signed in to your account",
-    heading: "New sign-in",
-    paragraphs: [`Hi ${who(input.name)}, your account was just used to sign in.`],
+    preheader: input.signIn ? "A new device signed in. Keep this email: it has your sign-in link." : "A new device signed in to your account",
+    heading: "New sign-in to your account",
+    paragraphs: [`Hi ${who(input.name)}, your account was just used to sign in on a device it has not used before.`],
     details: deviceRows(input),
-    footnote: "If this was not you, change your password and sign out all other sessions from your account page.",
+    notice: { text: "Not you? Change your password now, then sign out all other sessions on your account page.", tone: "warning" },
+    ...(input.signIn
+      ? {
+          button: {
+            label: "Open the sign-in page",
+            url: input.signIn.url,
+            note: `Keep this email to find the sign-in page again. Your password is still needed.${until}`,
+          },
+        }
+      : {}),
   });
 }
 
@@ -77,7 +95,7 @@ export function passwordChanged(input: SignInDetails): Rendered {
     heading: "Password changed",
     paragraphs: [`Hi ${who(input.name)}, the password of your admin account was changed and other sessions were signed out.`],
     details: deviceRows(input),
-    footnote: "If you did not do this, ask the site owner to disable the account.",
+    notice: { text: "Not you? Ask the site owner to disable the account.", tone: "warning" },
   });
 }
 
@@ -88,7 +106,7 @@ export function mfaToggled(input: SignInDetails & { enabled: boolean }): Rendere
     heading: `Two-factor sign-in ${state}`,
     paragraphs: [`Hi ${who(input.name)}, two-factor sign-in was ${state} for your admin account.`],
     details: deviceRows(input),
-    footnote: "If you did not do this, change your password now.",
+    notice: { text: "Not you? Change your password now.", tone: "warning" },
   });
 }
 
@@ -104,9 +122,9 @@ export function forcedLogout(input: {
     heading: "Signed out",
     paragraphs: [
       `Hi ${who(input.name)}, all your sessions were ended${input.by ? ` by ${oneLine(input.by)}` : ""}.`,
-      ...(input.reason ? [`Reason: ${oneLine(input.reason, 200)}`] : []),
       "Sign in again to continue.",
     ],
+    ...(input.reason ? { details: [["Reason", oneLine(input.reason, 200)]] } : {}),
     ...(input.signInUrl ? { button: { label: "Sign in again", url: input.signInUrl } } : {}),
   });
 }
@@ -126,8 +144,11 @@ export function invite(
     preheader: `${oneLine(input.inviterName)} invited you`,
     heading: "You are invited",
     paragraphs: [
-      `Hi ${who(input.name)}, ${oneLine(input.inviterName)} invited you to the ${brand} admin as ${oneLine(input.role)}.`,
-      `Choose your password to accept. The link works once and expires in ${input.expiresHours} hours.`,
+      `Hi ${who(input.name)}, ${oneLine(input.inviterName)} invited you to the ${brand} admin. Choose a password to accept.`,
+    ],
+    details: [
+      ["Your role", oneLine(input.role)],
+      ["The link", `Works once, expires in ${input.expiresHours} hours`],
     ],
     button: { label: "Accept invitation", url: input.url },
     ...signInLater(input.signInUrl),
@@ -143,9 +164,10 @@ export function accountCreated(
     preheader: `${oneLine(input.creatorName)} created your account`,
     heading: "Your account is ready",
     paragraphs: [
-      `Hi ${who(input.name)}, ${oneLine(input.creatorName)} created an account for you in the ${brand} admin as ${oneLine(input.role)}.`,
-      "Sign in with the password they gave you. You choose your own password the first time you sign in.",
+      `Hi ${who(input.name)}, ${oneLine(input.creatorName)} created an account for you in the ${brand} admin.`,
+      "Sign in with the password they gave you. You choose your own the first time.",
     ],
+    details: [["Your role", oneLine(input.role)]],
     button: { label: "Sign in", url: input.signInUrl },
     footnote: "The password is never sent by email. If you were not expecting this, tell the site owner.",
   }, options.copy);
@@ -172,7 +194,7 @@ export function signInLinkMail(
   input: { name?: string | null; url: string; validUntil: string; renewal?: boolean },
   options: CopyOption = {},
 ): Rendered {
-  return signInLinkMessage({ brand, name: input.name, url: input.url, validUntil: input.validUntil, renewal: input.renewal, copy: options.copy });
+  return signInLinkMessage({ brand, name: input.name, url: input.url, validUntil: input.validUntil, renewal: input.renewal, copy: options.copy, theme: ADMIN_THEME });
 }
 
 export function contactNotify(input: {
@@ -185,8 +207,9 @@ export function contactNotify(input: {
 }): Rendered {
   return renderEmail(`New message from ${oneLine(input.name)}`, {
     preheader: oneLine(input.message, 90),
-    heading: "New contact message",
-    paragraphs: [input.message],
+    heading: `New message from ${oneLine(input.name)}`,
+    paragraphs: [],
+    quote: input.message,
     details: [
       ["From", oneLine(input.name)],
       ["Email", oneLine(input.email, 254)],
@@ -194,6 +217,7 @@ export function contactNotify(input: {
       ["Received", oneLine(input.receivedAt)],
     ],
     ...(input.adminUrl ? { button: { label: "Open in the admin", url: input.adminUrl } } : {}),
+    footnote: "Reply to this email to answer them directly.",
   });
 }
 
@@ -216,12 +240,12 @@ export function emailChanged(input: SignInDetails & { newEmail: string }): Rende
     heading: "Email address changed",
     paragraphs: [`Hi ${who(input.name)}, the email on your admin account was changed to ${oneLine(input.newEmail, 254)}.`],
     details: deviceRows(input),
-    footnote: "If you did not do this, ask the site owner to disable the account.",
+    notice: { text: "Not you? Ask the site owner to disable the account.", tone: "warning" },
   });
 }
 
 export function contactAutoReply(input: { name: string }): Rendered {
-  return renderEmail(`Thanks for your message, ${oneLine(input.name, 40)}`, {
+  return renderVisitorEmail(`Thanks for your message, ${oneLine(input.name, 40)}`, {
     preheader: "Your message reached me",
     heading: "Thanks for getting in touch",
     paragraphs: [
@@ -236,8 +260,10 @@ export function contactAutoReply(input: { name: string }): Rendered {
 export function feedbackNotify(input: { name: string; roleLine?: string | null; rating?: number | null; message: string; adminUrl: string }): Rendered {
   return renderEmail(`New feedback from ${oneLine(input.name, 80)}`, {
     preheader: "New Feedback is waiting for approval",
-    heading: "Feedback awaiting approval",
-    paragraphs: [input.message],
+    status: { label: "Waiting for approval", tone: "warning" },
+    heading: `New feedback from ${oneLine(input.name, 80)}`,
+    paragraphs: [],
+    quote: input.message,
     details: [
       ["From", oneLine(input.name)],
       ...(input.roleLine ? [["Role", oneLine(input.roleLine, 200)] as [string, string]] : []),
@@ -250,7 +276,7 @@ export function feedbackNotify(input: { name: string; roleLine?: string | null; 
 
 /** To the writer, on submit. Fixed words and their name only: their message is never echoed back. */
 export function feedbackThanks(input: { name: string }): Rendered {
-  return renderEmail(`Thank you for your feedback, ${oneLine(input.name, 40)}`, {
+  return renderVisitorEmail(`Thank you for your feedback, ${oneLine(input.name, 40)}`, {
     preheader: "Your feedback reached me",
     heading: "Thank you for your feedback",
     paragraphs: [
@@ -264,8 +290,9 @@ export function feedbackThanks(input: { name: string }): Rendered {
 
 /** To the writer, once approved: it is live, with a link to it. */
 export function feedbackApproved(input: { name: string; url: string }): Rendered {
-  return renderEmail(`Your feedback is live, ${oneLine(input.name, 40)}`, {
+  return renderVisitorEmail(`Your feedback is live, ${oneLine(input.name, 40)}`, {
     preheader: "Your feedback is now on the site",
+    status: { label: "Live", tone: "success" },
     heading: "Your feedback is live",
     paragraphs: [
       `Hi ${who(input.name)}, your feedback is now on the site. Thank you again for your kind words and for working with me.`,
@@ -276,16 +303,20 @@ export function feedbackApproved(input: { name: string; url: string }): Rendered
   });
 }
 
+const alertStatus = (down: boolean): NonNullable<EmailContent["status"]> => (down ? { label: "Down", tone: "danger" } : { label: "Recovered", tone: "success" });
+
 /** Uptime alert: a Monitor went DOWN, or recovered. Names the Product, the Monitor and the check's message. */
 export function monitorAlert(input: { state: "down" | "recovered"; product: string; monitor: string; message: string }): Rendered {
   const down = input.state === "down";
   return renderEmail(`${down ? "Down" : "Recovered"}: ${oneLine(input.product, 80)} / ${oneLine(input.monitor, 80)}`, {
-    preheader: down ? "A monitor is failing" : "A monitor is passing again",
-    heading: down ? "Monitor down" : "Monitor recovered",
-    paragraphs: [
-      `Product: ${oneLine(input.product, 200)}`,
-      `Monitor: ${oneLine(input.monitor, 200)}`,
-      `Message: ${oneLine(input.message, 200)}`,
+    preheader: oneLine(input.message, 90),
+    status: alertStatus(down),
+    heading: `${oneLine(input.product, 80)} ${down ? "is failing a check" : "is passing its check again"}`,
+    paragraphs: [],
+    details: [
+      ["Product", oneLine(input.product, 200)],
+      ["Monitor", oneLine(input.monitor, 200)],
+      ["Message", oneLine(input.message, 200)],
     ],
   });
 }
@@ -295,11 +326,15 @@ export function providerAlert(input: { state: "down" | "recovered"; purpose: str
   const down = input.state === "down";
   const purpose = oneLine(input.purpose, 80);
   return renderEmail(`${down ? "No AI provider" : "AI provider back"}: ${purpose}`, {
-    preheader: down ? "A purpose has no working provider" : "A purpose has a working provider again",
+    preheader: down ? `${purpose} has no working provider` : `${purpose} has a working provider again`,
+    status: alertStatus(down),
     heading: down ? "No working AI provider" : "AI provider working again",
-    paragraphs: [
-      `Purpose: ${purpose}`,
-      ...(down ? input.providers.map((p) => `${oneLine(p.name, 80)}: failing${p.errorClass ? `, last error ${oneLine(p.errorClass, 40)}` : ""}`) : []),
+    paragraphs: [],
+    details: [
+      ["Purpose", purpose],
+      ...(down
+        ? input.providers.map((p): [string, string] => [oneLine(p.name, 80), `Failing${p.errorClass ? `, last error ${oneLine(p.errorClass, 40)}` : ""}`])
+        : []),
     ],
   });
 }
@@ -307,10 +342,13 @@ export function providerAlert(input: { state: "down" | "recovered"; purpose: str
 /** Integration health: a check failed three times in a row, or passed again. Name and count only. */
 export function integrationAlert(input: { state: "down" | "recovered"; name: string; failures: number }): Rendered {
   const down = input.state === "down";
-  return renderEmail(`${down ? "Down" : "Recovered"}: ${oneLine(input.name, 80)}`, {
+  const name = oneLine(input.name, 80);
+  return renderEmail(`${down ? "Down" : "Recovered"}: ${name}`, {
     preheader: down ? "An integration is failing its checks" : "An integration is passing its checks again",
-    heading: down ? "Integration down" : "Integration recovered",
-    paragraphs: [`Integration: ${oneLine(input.name, 200)}`, ...(down ? [`Failed checks in a row: ${input.failures}`] : [])],
+    status: alertStatus(down),
+    heading: `${name} ${down ? "is failing its checks" : "is working again"}`,
+    paragraphs: [],
+    details: [["Integration", oneLine(input.name, 200)], ...(down ? [["Failed in a row", String(input.failures)] as [string, string]] : [])],
   });
 }
 
@@ -318,9 +356,36 @@ export function integrationAlert(input: { state: "down" | "recovered"; name: str
 export function topicReady(input: { title: string; url: string }): Rendered {
   return renderEmail(`Draft ready: ${oneLine(input.title, 120)}`, {
     preheader: "A draft from the Topic queue is ready to review",
-    heading: "Draft ready to review",
-    paragraphs: [`"${oneLine(input.title, 200)}" was written from the Topic queue.`, "It is a draft. It stays unpublished until a person publishes it."],
+    status: { label: "Draft", tone: "neutral" },
+    heading: oneLine(input.title, 200),
+    paragraphs: ["This draft was written from the Topic queue. It stays unpublished until a person publishes it."],
     button: { label: "Review the draft", url: input.url },
+  });
+}
+
+/** The weekly Draft answers run. Numbers only: a question may still hold something private. */
+export function draftAnswersReady(input: { count: number; url: string }): Rendered {
+  const ready = `${input.count} new draft answer${input.count === 1 ? " is" : "s are"} waiting for review`;
+  return renderEmail(ready, {
+    preheader: "The chatbot uses none of them until someone approves it",
+    heading: ready,
+    paragraphs: ["They come from questions the chatbot could not answer well. It uses none of them until someone approves it."],
+    button: { label: "Review draft answers", url: input.url },
+  });
+}
+
+/** The GitHub token is close to its end. The subject states the real days left. */
+export function tokenExpiry(input: { daysLeft: number; expiresAt: string }): Rendered {
+  const when = input.daysLeft <= 0 ? "today" : input.daysLeft === 1 ? "tomorrow" : `in ${input.daysLeft} days`;
+  return renderEmail(`GitHub token expires ${when}`, {
+    preheader: "The GitHub feed stops updating after that",
+    status: { label: input.daysLeft <= 1 ? "Urgent" : "Action needed", tone: input.daysLeft <= 1 ? "danger" : "warning" },
+    heading: `Your GitHub token expires ${when}`,
+    paragraphs: [
+      "After that, the GitHub feed and the GitHub section of the about page stop updating.",
+      "Create a new GitHub token, update the GITHUB_TOKEN environment variable, and redeploy.",
+    ],
+    details: [["Expires", oneLine(input.expiresAt)]],
   });
 }
 
@@ -329,15 +394,22 @@ export function limitAlert(input: { provider: string; model: string | null; peri
   const scope = input.model ? `${oneLine(input.provider, 80)} / ${oneLine(input.model, 120)}` : oneLine(input.provider, 80);
   return renderEmail(`Limit at ${input.percent}%: ${scope}`, {
     preheader: "A usage limit is close to its end",
-    heading: "Usage limit at 80% or more",
-    paragraphs: [`Limit: ${scope}`, `Period: ${input.period}, ${oneLine(input.metric, 20)}`, `Used: ${input.percent}% of the limit`],
+    status: input.percent >= 100 ? { label: "Limit reached", tone: "danger" } : { label: "Near the limit", tone: "warning" },
+    heading: `${input.percent}% of a usage limit is used`,
+    paragraphs: [],
+    details: [
+      ["Limit", scope],
+      ["Period", input.period === "daily" ? "Daily" : "Monthly"],
+      ["Counts", oneLine(input.metric, 20)],
+    ],
   });
 }
 
 /** An operational notice for developers: a scheduler, database or plan-limit problem. */
 export function siteAlert(input: { title: string; lines: string[] }): Rendered {
   return renderEmail(oneLine(input.title, 120), {
-    preheader: "The site needs attention",
+    preheader: oneLine(input.lines[0] ?? "The site needs attention", 90),
+    status: { label: "Needs attention", tone: "warning" },
     heading: oneLine(input.title, 120),
     paragraphs: input.lines.map((line) => oneLine(line, 300)),
   });

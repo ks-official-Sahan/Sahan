@@ -262,7 +262,7 @@ export default function SectionWriter(props: SectionWriterProps) {
           {question.kind === "late" ? (
             <>
               <p>{`${question.error} Use the new text for "${headingOf(question.late.sectionId)}"? It replaces what the section says now.`}</p>
-              <p tabIndex={0} role="region" aria-label="The new text" className="max-h-48 overflow-y-auto whitespace-pre-line rounded-md bg-card p-3 text-xs">
+              <p tabIndex={0} role="region" aria-label="The new text" className="max-h-48 overflow-y-auto overscroll-contain whitespace-pre-line rounded-md bg-card p-3 text-xs">
                 {sectionPrint(question.late.html)}
               </p>
               <div className="flex flex-wrap gap-2">

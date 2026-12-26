@@ -2,7 +2,7 @@
 // The step route is answered here, so no provider is called; the queue itself is the real one.
 import { expect, test, type Page } from "./test";
 
-import { flipBlogSwitch, STORAGE_STATE } from "./helpers";
+import { acceptConfirm, flipBlogSwitch, STORAGE_STATE } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -22,9 +22,9 @@ async function order(page: Page, prefix: string): Promise<string[]> {
 }
 
 async function removeAll(page: Page, prefix: string) {
-  page.on("dialog", (dialog) => void dialog.accept());
   for (const name of await order(page, prefix)) {
     await row(page, `${prefix} ${name}`).getByRole("button", { name: /^Remove/ }).click();
+    await acceptConfirm(page);
     await expect(row(page, `${prefix} ${name}`)).toHaveCount(0);
   }
 }
@@ -114,7 +114,8 @@ test.describe("writing", () => {
 test("the post list filters by what the queue wrote", async ({ browser }) => {
   const page = await browser.newPage({ storageState: STORAGE_STATE.editor });
   await page.goto("/admin/blog");
-  await page.getByLabel("Filter by origin", { exact: true }).selectOption("queue");
+  // While the page streams in, React's hidden copy of the list sits beside the shown one for a moment.
+  await page.getByLabel("Filter by origin", { exact: true }).filter({ visible: true }).selectOption("queue");
   await expect(page).toHaveURL(/from=queue/);
   await expect(page.getByRole("link", { name: "E2E published post", exact: true })).toHaveCount(0);
   await page.close();

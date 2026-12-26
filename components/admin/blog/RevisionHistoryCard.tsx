@@ -11,6 +11,7 @@ import type { RevisionListItem } from "@/lib/blog/revision-queries";
 
 import RevisionCompare from "./RevisionCompare";
 import SidebarCard from "./SidebarCard";
+import { confirmSubmit } from "@/components/admin/ui/ConfirmDialog";
 
 // The post's saved versions, newest first (lib/blog/revisions.ts keeps the
 // last 25). Restore buttons submit through their own formAction inside the
@@ -60,7 +61,7 @@ export default function RevisionHistoryCard({
   }, [state]);
 
   const confirmRestore = (event: MouseEvent<HTMLButtonElement>, title: string) => {
-    if (!window.confirm(`Restore "${title}"? The current version stays in History.`)) event.preventDefault();
+    void confirmSubmit(event, `Restore "${title}"? The current version stays in History.`, "Restore");
   };
 
   const handleRestore = (revisionId: string) => (formData: FormData) => {

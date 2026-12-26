@@ -27,6 +27,7 @@ import PublishingCard, { PublishButton } from "./PublishingCard";
 import SeoCard from "./SeoCard";
 import SidebarCard from "./SidebarCard";
 import SuggestionsCard from "./suggestions/SuggestionsCard";
+import { useLeaveGuard } from "@/components/admin/ui/ConfirmDialog";
 
 /** Kept from before the package default ("admin"), so saved drafts still load. */
 const DRAFT_KEY_PREFIX = "sahan-admin";
@@ -288,32 +289,7 @@ export default function BlogEditorForm({
     if (parseDraft(readDraftRaw(newKey))?.slug === createdSlug) clearDraft(newKey);
   }, [createdSlug]);
 
-  // Warn on a hard navigation (refresh/close-tab) while there is something
-  // unsaved to lose.
-  useEffect(() => {
-    if (!dirty && !outlineDirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, outlineDirty]);
-
-  // Warn on an in-app navigation too (clicking a sidebar link, "Back to
-  // posts", etc.): Next's App Router has no imperative "confirm before
-  // navigating" hook, so this listens for a same-page anchor click in the
-  // capture phase and asks first, closing over the same `dirty` state
-  // beforeunload uses. Same-page hash links (PostPreviewPane's table of
-  // contents) just scroll, so they're excluded rather than falsely confirmed.
-  useEffect(() => {
-    const guard = (event: MouseEvent) => {
-      if (!dirty && !outlineDirty) return;
-      const anchor = (event.target as HTMLElement | null)?.closest("a[href]");
-      const href = anchor?.getAttribute("href");
-      if (!href || href.startsWith("#") || anchor?.getAttribute("target") === "_blank") return;
-      if (!window.confirm("You have unsaved changes. Leave this page?")) event.preventDefault();
-    };
-    document.addEventListener("click", guard, true);
-    return () => document.removeEventListener("click", guard, true);
-  }, [dirty, outlineDirty]);
+  useLeaveGuard(dirty || outlineDirty);
 
   // Keyboard shortcuts: Ctrl/Cmd+S saves, Ctrl/Cmd+Shift+P toggles Preview.
   // ActionForm (components/admin/ui/ActionForm.tsx) owns the <form> element

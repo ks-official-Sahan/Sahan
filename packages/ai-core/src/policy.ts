@@ -32,7 +32,7 @@ export const TRAINING_TERMS: Readonly<Record<string, TrainingTerms>> = {
   openrouter: { verdict: "may", url: "https://openrouter.ai/docs/guides/privacy/provider-logging", checkedAt: READ, note: "Some upstream providers may train on prompts; an account setting blocks them and is off by default." },
   "openrouter-2": { verdict: "may", url: "https://openrouter.ai/docs/guides/privacy/provider-logging", checkedAt: READ, note: "As openrouter." },
   nvidia: { verdict: "unknown", url: "https://www.nvidia.com/en-us/agreements/enterprise-software/product-specific-terms-for-ai-products.md", checkedAt: READ, note: "Covers NIM telemetry only; the API Catalog terms were not found." },
-  mistral: { verdict: "may", url: "https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models", checkedAt: READ, note: "Free plan data may train models; pay-as-you-go is not excluded and has an opt-out." },
+  mistral: { verdict: "may", url: "https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models", checkedAt: "2026-12-26", note: "API data may train models unless the account opts out in the Mistral console." },
   cloudflare: { verdict: "no", url: "https://developers.cloudflare.com/workers-ai/platform/data-usage/", checkedAt: READ, note: "No-training commitment covers Workers AI customer content." },
   deepseek: { verdict: "unknown", url: "https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html", checkedAt: READ, note: "The consumer privacy policy allows training; the API data clause was not found." },
   xai: { verdict: "unknown", url: null, checkedAt: READ, note: "The official pages could not be read." },

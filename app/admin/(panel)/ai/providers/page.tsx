@@ -11,9 +11,11 @@ import PageHeader from "@/components/admin/ui/PageHeader";
 import { BUILTIN_ADAPTERS } from "@sahan-sac/ai-core/adapters";
 import { providerOn, type AiConfig } from "@sahan-sac/ai-core/config";
 import { paidAllowed } from "@sahan-sac/ai-core/models";
+import { trainingTerms } from "@sahan-sac/ai-core/policy";
 import { credentialFieldsOf } from "@sahan-sac/ai-core/credentials";
 import type { AiEnv } from "@sahan-sac/ai-core/env";
 import { SKIP_REASON_TEXT, overviewChains, type OverviewChain } from "@/lib/ai/chain-overview";
+import { policyAnswer } from "@/lib/ai/admin/policy";
 import { keyStatusOf } from "@/lib/ai/admin/reencrypt";
 import { credentialView, storedFieldNames } from "@/lib/ai/credentials/core";
 import { providerLabel } from "@/lib/ai/credentials/deps";
@@ -51,13 +53,15 @@ function rowsFor(chains: OverviewChain[], env: AiEnv, config: AiConfig): BaseRow
             : "Not in this chain";
       return { label: PURPOSE_LABEL[chain.purpose], text };
     });
-    // Paid use per provider: a developer's answer, or the environment's when none is saved.
-    const savedPaid = config.providers?.[adapter.id]?.paidUse;
-    if (adapter.paid(env)) {
-      purposes.push({
-        label: "Paid use",
-        text: savedPaid === undefined ? `${paidAllowed(env) ? "Allowed" : "Not allowed"} by the environment` : `${savedPaid ? "Allowed" : "Not allowed"} by a developer`,
-      });
+    const answers = config.providers?.[adapter.id];
+    const policies: ProviderRow["policies"] = [];
+    // Paid use matters where a model can cost money: Gemini's text is free, its images are not.
+    if (adapter.paid(env) || adapter.paidModel || adapter.id === "gemini" || answers?.paidUse !== undefined) {
+      policies.push({ field: "paidUse", answer: policyAnswer(answers?.paidUse), emptyNow: paidAllowed(env) ? "allowed" : "not allowed" });
+    }
+    if (trainingTerms(adapter.id).verdict !== "no" || answers?.promptTraining !== undefined) {
+      const answering = chains.some((chain) => chain.purpose === "chat" && chain.entries.some((entry) => entry.group === adapter.id && entry.warning));
+      policies.push({ field: "promptTraining", answer: policyAnswer(answers?.promptTraining), emptyNow: answering ? "answers chat with a warning" : "not used for chat" });
     }
     // Switching this off would leave a purpose with no provider.
     const lastFor = chains
@@ -71,6 +75,7 @@ function rowsFor(chains: OverviewChain[], env: AiEnv, config: AiConfig): BaseRow
       configured: adapter.missing(env).length === 0,
       developerOnly: false,
       purposes,
+      policies,
       lastFor,
     };
   });
@@ -87,6 +92,7 @@ function searchRows(env: AiEnv, config: AiConfig): BaseRow[] {
       configured: requiredPresent(env, "voyage"),
       developerOnly: true,
       purposes: [{ label: "Search", text: "The chatbot's Knowledge" }],
+      policies: [],
       lastFor: [],
     },
   ];

@@ -8,6 +8,7 @@ import { toast } from "@/lib/admin/toast";
 import Icon from "@/components/icons/Icon";
 import { cn } from "@/lib/utils";
 
+import { confirmSubmit } from "./ConfirmDialog";
 import { buttonVariants, fieldClass, textareaClass, type ButtonVariant } from "./styles";
 
 // One wrapper for every admin form that calls a Server Function. It shows the
@@ -171,22 +172,18 @@ export function SubmitButton({ children, pendingLabel, variant = "primary", clas
 }
 
 /**
- * A SubmitButton that asks for confirmation before the action runs — for
- * delete and other irreversible actions (never a silent one-click). Uses the
- * browser's native confirm dialog: keyboard operable and announced by screen
- * readers without a bespoke dialog component, same pattern already used for
- * the CMS section editor's discard/restore actions (components/admin/cms/SectionEditor.tsx).
+ * A SubmitButton that asks in the admin's own dialog (ConfirmDialog.tsx) before the
+ * action runs, for delete and other actions that cannot be taken back. The dialog's
+ * button repeats this button's words.
  */
-export function ConfirmSubmitButton({ confirmMessage, onClick, ...props }: SubmitButtonProps & { confirmMessage: string }) {
+export function ConfirmSubmitButton({ confirmMessage, ...props }: Omit<SubmitButtonProps, "onClick"> & { confirmMessage: string }) {
   return (
     <SubmitButton
       {...props}
       onClick={(event) => {
-        if (!window.confirm(confirmMessage)) {
-          event.preventDefault();
-          return;
-        }
-        onClick?.(event);
+        // The first child is the label; the second is the hidden pending one.
+        const label = event.currentTarget.firstElementChild?.textContent?.trim() ?? "";
+        void confirmSubmit(event, confirmMessage, label && label.length <= 32 ? label : "Confirm", props.variant?.toLowerCase().includes("danger") || undefined);
       }}
     />
   );

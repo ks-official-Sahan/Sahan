@@ -1,6 +1,6 @@
 # Audit trail: merged PRs and recent commits on master.
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 Source of truth: git. This table is a snapshot generated from `git log`. Regenerate with:
 
@@ -13,7 +13,7 @@ Summary = PR branch name (text after the last `/`), not a reviewed description. 
 
 Not on master yet: group 3 of the resource audit (portfolio 2.3.3) on `fix/audit-group-3`, and portfolio 2.4.0 (scheduler and Neon fallbacks, photos on Cloudinary, npm 1.0.0) on `feat/resilience-and-images`, which contains it.
 
-Also not on master: portfolio 3.1.0 (mobile menu, skill cylinder, movable tool rows, unlock dialog, bounded cache reads, responsive e2e) on `fix/mobile-a11y-pass` (pull request open).
+Also not on master: portfolio 4.0.0 on `feat/settings-and-emails`. Settings redesign, new email layout, sign-in link in the new-device alert, in-app confirm dialogs, Mistral as a paid provider, default limits under each provider's free allowance, paid use and prompt training set from Providers and Chains.
 
 ## Merged PRs (first-parent master, last 40 merges)
 

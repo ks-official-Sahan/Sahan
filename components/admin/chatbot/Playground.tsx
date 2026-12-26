@@ -15,6 +15,7 @@ import type { PlaygroundAnswer } from "@/lib/chatbot/playground";
 import { costText, HISTORY_TURNS, type RunCost } from "@/lib/chatbot/playground-shared";
 import type { ChatbotConfig } from "@/lib/settings/schema";
 import { cn } from "@/lib/utils";
+import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
 
 export interface SavedQuestion {
   id: string;
@@ -167,8 +168,8 @@ export default function Playground({
     );
   }
 
-  function runTests(items: SavedQuestion[]) {
-    if (!cost || (items.length > 1 && !window.confirm(`Run ${items.length} test questions? ${costText(cost, items.length)}`))) return;
+  async function runTests(items: SavedQuestion[]) {
+    if (!cost || (items.length > 1 && !(await confirmAction(`Run ${items.length} test questions? ${costText(cost, items.length)}`, "Run them")))) return;
     // One run uses one set of settings, whatever is typed meanwhile.
     const used = settings();
     void run(
@@ -182,8 +183,8 @@ export default function Playground({
     );
   }
 
-  function runAttacks() {
-    if (!cost || !window.confirm(`Run the attack set? It costs money. ${costText(cost, attacks.length)}`)) return;
+  async function runAttacks() {
+    if (!cost || !(await confirmAction(`Run the attack set? It costs money. ${costText(cost, attacks.length)}`, "Run the attack set"))) return;
     const used = settings();
     setAttackRuns({});
     void run(
@@ -221,7 +222,7 @@ export default function Playground({
             Ask a question
           </h2>
           {asked.length > 0 ? (
-            <ol tabIndex={0} aria-label="Questions and answers" className="max-h-[32rem] space-y-4 overflow-y-auto rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <ol tabIndex={0} aria-label="Questions and answers" className="max-h-[32rem] space-y-4 overflow-y-auto overscroll-contain rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {asked.map((turn, index) => (
                 <li key={index} className="space-y-2 border-b border-border pb-4 last:border-b-0 last:pb-0">
                   <p className="break-words text-sm font-semibold">{turn.question}</p>

@@ -1,7 +1,7 @@
 // AI section of the admin menu, per role, the AI overview (#132) and the Activity log (#133). #146 and #147 extend this file.
 import { expect, test } from "./test";
 
-import { enterUnlockCode, expectAdminNotFound, openUnlockWindow, STORAGE_STATE } from "./helpers";
+import { acceptConfirm, enterUnlockCode, expectAdminNotFound, openUnlockWindow, STORAGE_STATE } from "./helpers";
 
 test.describe("super admin", () => {
   test.use({ storageState: STORAGE_STATE.owner });
@@ -54,15 +54,15 @@ test.describe("super admin", () => {
     await page.getByText(/^Not configured \(/).click();
     const toggle = page.getByRole("switch", { name: "Groq", exact: true });
     await expect(toggle).toBeChecked();
-    page.once("dialog", (dialog) => void dialog.accept());
     await toggle.click();
+    await acceptConfirm(page);
     await expect(toggle).not.toBeChecked();
     await page.reload();
     // A reload closes the group again.
     await page.getByText(/^Not configured \(/).click();
     await expect(toggle).not.toBeChecked();
-    page.once("dialog", (dialog) => void dialog.accept());
     await toggle.click();
+    await acceptConfirm(page);
     await expect(toggle).toBeChecked();
 
     await page.getByRole("button", { name: "Lock now" }).click();
@@ -76,7 +76,7 @@ test.describe("super admin and provider models", () => {
 
   test("reads the Anthropic models with efforts and prices, and cannot edit a price", async ({ page }) => {
     await page.goto("/admin/ai/providers/anthropic");
-    await expect(page.getByRole("heading", { name: "Anthropic (Claude) models", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Anthropic (Claude)", exact: true, level: 1 })).toBeVisible();
     await expect(page.getByRole("table", { name: "Models of this provider with their status, efforts and prices" }).getByRole("row", { name: /Claude Opus 5\.6/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Edit price" })).toHaveCount(0);
   });
@@ -155,7 +155,13 @@ test.describe("developer with an authenticator app and a passkey", () => {
       await page.getByRole("button", { name: "Lock now" }).click();
 
       await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: true });
-      await unlock.click();
+      // The closing sheet still shows its passkey button while it slides away: wait it out, or the loop below takes it for a new one.
+      await expect(passkey).toBeHidden();
+      // The page can still move just after Lock now, so a click may miss the button once.
+      await expect(async () => {
+        if (!(await passkey.isVisible())) await unlock.click({ timeout: 5_000 });
+        await expect(passkey).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 20_000 });
       await passkey.click();
       await expect(timer).toBeVisible({ timeout: 15_000 });
       // The window is stored on the server, not only shown.
@@ -218,7 +224,6 @@ test.describe("developer and saved credentials", () => {
   test("a developer saves, reveals and removes a fake Voyage credential", async ({ page }) => {
     const secret = process.env.E2E_TOTP_SECRET;
     test.skip(!secret, "needs the run's authenticator secret");
-    page.on("dialog", (dialog) => void dialog.accept());
     await page.goto("/admin/ai");
     await openUnlockWindow(page, secret!);
 
@@ -227,6 +232,7 @@ test.describe("developer and saved credentials", () => {
     await search.getByText("Credential", { exact: true }).click();
     await search.getByLabel("API key", { exact: true }).fill(FAKE_VOYAGE_KEY);
     await search.getByRole("button", { name: "Save credential" }).click();
+    await acceptConfirm(page);
     await expect(search.getByText("Saved. Not checked: this provider has no free check here.")).toBeVisible();
 
     await search.getByRole("button", { name: "Reveal API key" }).click();
@@ -242,7 +248,6 @@ test.describe("developer and a refused Claude subscription token", () => {
   test("the second Claude key refuses a subscription token with the reason, and saves nothing", async ({ page }) => {
     const secret = process.env.E2E_TOTP_SECRET;
     test.skip(!secret, "needs the run's authenticator secret");
-    page.on("dialog", (dialog) => void dialog.accept());
     await page.goto("/admin/ai");
     await openUnlockWindow(page, secret!);
 
@@ -252,6 +257,7 @@ test.describe("developer and a refused Claude subscription token", () => {
     await row.getByText("Credential", { exact: true }).click();
     await row.getByLabel("API key", { exact: true }).fill("sk-ant-oat01-E2E-FAKE-subscription-token");
     await row.getByRole("button", { name: "Save credential" }).click();
+    await acceptConfirm(page);
     await expect(row.getByText("Subscription tokens are for Claude's own apps. Use an API key from the Claude Console.")).toBeVisible();
     await expect(row.getByText("Credential: Not configured")).toBeVisible();
   });
@@ -279,7 +285,6 @@ test.describe("developer removes the saved credential", () => {
   test.use({ storageState: STORAGE_STATE.developer });
 
   test("removing needs the provider's name typed, and then nothing is saved for Voyage", async ({ page }) => {
-    page.on("dialog", (dialog) => void dialog.accept());
     await page.goto("/admin/ai/providers");
     const search = page.locator('section[aria-labelledby="search-list"]');
     await search.getByText("Credential", { exact: true }).click();
@@ -293,14 +298,13 @@ test.describe("developer removes the saved credential", () => {
 });
 
 // Key rotation (#137). The run sets a fake AI_CREDENTIALS_KEY_PREVIOUS, and the fixtures seal one saved credential
-// (Mistral) with it, so Re-encrypt has exactly one row to reseal. Other saved credentials use the current key.
+// (OpenRouter) with it, so Re-encrypt has exactly one row to reseal. Other saved credentials use the current key.
 test.describe("developer and key rotation", () => {
   test.use({ storageState: STORAGE_STATE.developer });
 
   test("Re-encrypt reseals the one credential sealed with the previous key, then says the previous key can be removed", async ({ page }) => {
     const secret = process.env.E2E_TOTP_SECRET;
     test.skip(!secret, "needs the run's authenticator secret");
-    page.on("dialog", (dialog) => void dialog.accept());
     await page.goto("/admin/ai");
     await openUnlockWindow(page, secret!);
 
@@ -308,6 +312,7 @@ test.describe("developer and key rotation", () => {
     const rotation = page.locator('section[aria-labelledby="key-rotation"]');
     await expect(rotation.getByText("1 saved credential still uses the previous key.", { exact: false })).toBeVisible();
     await rotation.getByRole("button", { name: "Re-encrypt saved credentials" }).click();
+    await acceptConfirm(page);
     await expect(rotation.getByRole("status")).toContainText("Resealed 1.");
     await expect(rotation.getByText("The previous key can be removed")).toBeVisible();
   });
@@ -338,8 +343,8 @@ test.describe("developer sets prompt training for one provider", () => {
     const training = page.getByLabel("Prompt training", { exact: true });
     await expect(training).toHaveValue("environment");
 
-    page.once("dialog", (dialog) => void dialog.accept());
     await training.selectOption("blocked");
+    await acceptConfirm(page);
     await expect(page.getByText("Prompt training saved.")).toBeVisible();
 
     await page.reload();
@@ -347,8 +352,8 @@ test.describe("developer sets prompt training for one provider", () => {
     await expect(page.getByText("Blocked: chat does not send messages to it.", { exact: false })).toBeVisible();
 
     // Back to Not decided: the saved answer is removed.
-    page.once("dialog", (dialog) => void dialog.accept());
     await page.getByLabel("Prompt training", { exact: true }).selectOption("environment");
+    await acceptConfirm(page);
     await expect(page.getByText("Prompt training saved.")).toBeVisible();
     await page.reload();
     await expect(page.getByLabel("Prompt training", { exact: true })).toHaveValue("environment");
@@ -375,14 +380,14 @@ test.describe("usage limits (#142)", () => {
     const row = page.getByRole("table", { name: "Usage limits of each model of this provider" }).getByRole("row", { name: /gemini-2\.5-flash/ });
     await row.getByRole("button", { name: /Edit limits for/ }).click();
     await row.getByRole("group", { name: "Daily limit" }).getByLabel("Requests", { exact: true }).fill("1000");
-    page.once("dialog", (dialog) => dialog.accept());
     await row.getByRole("button", { name: "Save limits" }).click();
+    await acceptConfirm(page);
     await expect(row).toContainText("Daily 1,000 requests");
 
     await row.getByRole("button", { name: /Edit limits for/ }).click();
     await row.getByRole("group", { name: "Daily limit" }).getByLabel("Requests", { exact: true }).fill("");
-    page.once("dialog", (dialog) => dialog.accept());
     await row.getByRole("button", { name: "Save limits" }).click();
+    await acceptConfirm(page);
     await expect(row).toContainText("No limit");
   });
 

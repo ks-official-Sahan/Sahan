@@ -1,5 +1,6 @@
 import "server-only";
 
+import { formatDateTime } from "@/lib/admin/format";
 import { signInLink } from "@/lib/auth/links";
 import type { InquiryRow } from "@/lib/data/inquiries";
 import { sendEmail } from "@/lib/email";
@@ -24,7 +25,7 @@ export async function notifyOwner(inquiry: InquiryRow, save: Save = saver("forms
     email: inquiry.email,
     subject: inquiry.topic || undefined,
     message: inquiry.message,
-    receivedAt: inquiry.createdAt.toLocaleString(),
+    receivedAt: formatDateTime(inquiry.createdAt),
     // The owner may read this on a device that is not unlocked or signed in.
     adminUrl: (await signInLink(`/admin/leads/${inquiry.id}`)).url,
   });
@@ -53,7 +54,7 @@ export async function mailLeadOnly(lead: Pick<InquiryRow, "name" | "email" | "to
     email: lead.email,
     subject: lead.topic || undefined,
     message: `${lead.message}${lead.phone ? `\n\nPhone: ${lead.phone}` : ""}\n\nThe database was not answering, so this message is not in the admin. Keep this email.`,
-    receivedAt: new Date().toLocaleString(),
+    receivedAt: formatDateTime(new Date()),
   });
   const result = await sendEmail({ to: recipients, subject: template.subject, html: template.html, text: template.text, category: "contact", replyTo: lead.email });
   return result.ok;

@@ -84,6 +84,9 @@ const unknown = (id: string, label = id): BuiltInModel => ({ id, label, efforts:
 
 const freeTier = (id: string, label: string): BuiltInModel => ({ id, label, efforts: NO_EFFORT, price: ZERO, checkedAt: FREE_CHECKED, freeTier: true, note: null });
 
+/** Prices read on Mistral's own pages. */
+const MISTRAL_CHECKED = "2026-12-26";
+
 const CLAUDE_MODELS = Object.keys(CLAUDE_PRICES).map(claude);
 
 const CATALOG: Readonly<Record<string, readonly BuiltInModel[]>> = {
@@ -96,7 +99,11 @@ const CATALOG: Readonly<Record<string, readonly BuiltInModel[]>> = {
   vertex: [{ ...unknown("gemini-2.5-flash", "Gemini 2.5 Flash (Vertex)"), efforts: NO_EFFORT }],
   openai: [unknown("gpt-5-mini"), unknown("gpt-5-nano")],
   groq: [unknown("openai/gpt-oss-120b"), unknown("openai/gpt-oss-20b")],
-  mistral: [unknown("mistral-medium-latest"), unknown("mistral-small-latest")],
+  mistral: [
+    { ...unknown("mistral-large-4-0", "Mistral Large 4"), price: { input: 0.7, output: 2.1 }, checkedAt: MISTRAL_CHECKED },
+    { ...unknown("mistral-small-latest", "Mistral Small 4"), price: { input: 0.15, output: 0.6 }, checkedAt: MISTRAL_CHECKED },
+    unknown("mistral-medium-latest"),
+  ],
   cloudflare: [unknown("@cf/openai/gpt-oss-120b"), unknown("@cf/openai/gpt-oss-20b")],
   deepseek: [unknown("deepseek-chat")],
   xai: [unknown("grok-3-mini")],

@@ -104,7 +104,7 @@ export default function BlogListClient({ canPublish, canDelete, canTrain }: { ca
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <input
-          type="search"
+          type="search" enterKeyHint="search"
           value={searchInput}
           onChange={(event) => setSearch({ q: params.q, value: event.target.value })}
           placeholder="Search title"

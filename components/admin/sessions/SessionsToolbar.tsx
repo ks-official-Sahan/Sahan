@@ -68,7 +68,7 @@ export default function SessionsToolbar({ view, userLabel, shown }: { view: Sess
           </label>
           <input
             id="sessions-q"
-            type="search"
+            type="search" enterKeyHint="search"
             name="q"
             value={input}
             onChange={(event) => setSearch((current) => ({ ...current, value: event.target.value }))}

@@ -288,7 +288,7 @@ Shared base (`buttonBase` in `components/admin/ui/styles.ts`): inline-flex, cent
 A card link (`components/admin/dashboard/StatTile.tsx`) with a label row (14px, muted, weight 600) and an icon disc (36px, muted fill; violet fill when `tone="attention"` and the value is above zero). The number is 40px Light via `RollingNumber`. A caption below (12px, muted) can carry the change, as a semibold figure. The optional trend is a 7.5 by 1.25rem dot-matrix sparkline. Hover: border to foreground at 25%. Pressed: scale 0.985 under `motion-safe`.
 
 ### Status Band
-`StatusBand` with up to three `Status` cells: the state of one feature in one card, stacked on phones and side by side from 768px. Each cell is a named region: 12px label, 24px Light figure, one muted line. Used by the AI and Chatbot overviews.
+`StatusBand` with up to three `Status` cells: the state of one feature in one card, stacked on phones and side by side from 768px. Each cell is a named region: 12px label, 24px Light figure, one muted line. Used by the AI and Chatbot overviews and by Settings.
 
 ### Notice
 `Notice` with `tone="danger"` or `"warning"`: icon and tint carry the tone, the text stays ink. `alert` only for news, not for a standing fact. Never a coloured bar on one side.
@@ -323,6 +323,15 @@ Popover fill, 16px radius, 16px padding, max width 384px (`max-w-sm`), 14px medi
 
 ### Sheet
 Native `<dialog>`, card fill, 1px border, pop shadow, 24px top or left radius (outer edge only). Header: 20px by 24px padding, bottom border. Footer: 16px by 24px, top border. Close: 44px circle (`size-11`). Backdrop: ink at 55% (`hsl(165 30% 4% / 0.55)`) with 3px blur; the command palette skips the blur.
+
+### Confirm dialog
+`components/admin/ui/ConfirmDialog.tsx`, mounted once in the panel layout. Never `window.confirm`, `alert` or `prompt`.
+- `confirmAction(message, label)` for yes or no, `confirmSubmit` on a submit button, `askText` for one line of text, `useLeaveGuard(dirty)` for unsaved changes. `ConfirmSubmitButton` wraps the usual form case.
+- The text up to the first question mark is the title (18px, weight 600); the rest says what follows, 14px muted. The confirming button repeats the action ("Delete post"), never "OK" or "Yes".
+- Destructive actions use the danger button. Cancel is first in the page and has focus first.
+- Phones: a bottom sheet with stacked buttons, clear of the home indicator. From 480px: centred, at most 448px, 16px radius. Reduced motion: a fade only.
+- Closing the tab still shows the browser's own warning. A page cannot replace that one.
+- Typed confirmation (`TypedConfirm`) stays for restores and other changes that are hard to undo.
 
 ### Empty State
 Dot-matrix ground (`.admin-dots`), 16px radius, 1px border, 24px side padding, 56px top and bottom padding, centred. Icon disc 56px, card fill, violet icon. Title 18px weight 600. Description 14px muted, 448px max.

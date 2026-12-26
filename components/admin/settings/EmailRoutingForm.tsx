@@ -1,9 +1,12 @@
 "use client";
 
-import ActionForm, { Field, SubmitButton } from "@/components/admin/ui/ActionForm";
+import ActionForm, { Field } from "@/components/admin/ui/ActionForm";
 import { updateEmailRoutingAction } from "@/lib/actions/settings";
 import type { EmailRouting } from "@/lib/settings/schema";
-import { fieldCompactClass } from "@/components/admin/ui/styles";
+import { fieldClass } from "@/components/admin/ui/styles";
+import { cn } from "@/lib/utils";
+
+import { SaveBar, SwitchRow } from "./SettingsFields";
 
 const PROVIDERS = [
   { value: "brevo-api", label: "Brevo API" },
@@ -14,8 +17,8 @@ const PROVIDERS = [
 function ProviderSelect({ name, label, value, hint }: { name: string; label: string; value: string | undefined; hint: string }) {
   return (
     // The hint sits outside the label: inside, it became part of the select's name.
-    <div className="space-y-1 text-sm">
-      <label htmlFor={name} className="block font-medium">
+    <div>
+      <label htmlFor={name} className="text-sm font-medium">
         {label}
       </label>
       <select
@@ -23,7 +26,7 @@ function ProviderSelect({ name, label, value, hint }: { name: string; label: str
         name={name}
         defaultValue={value ?? "default"}
         aria-describedby={`${name}-hint`}
-        className={`${fieldCompactClass} block w-full`}
+        className={cn(fieldClass, "mt-1.5")}
       >
         <option value="default">Default order</option>
         {PROVIDERS.map((provider) => (
@@ -32,7 +35,7 @@ function ProviderSelect({ name, label, value, hint }: { name: string; label: str
           </option>
         ))}
       </select>
-      <span id={`${name}-hint`} className="block text-xs text-muted-foreground">
+      <span id={`${name}-hint`} className="mt-1 block text-xs text-muted-foreground">
         {hint}
       </span>
     </div>
@@ -42,9 +45,8 @@ function ProviderSelect({ name, label, value, hint }: { name: string; label: str
 /** `copyRecipients`: how many addresses EMAIL_CC holds (the addresses stay on the server). */
 export default function EmailRoutingForm({ value, copyRecipients }: { value: EmailRouting; copyRecipients: number }) {
   return (
-    <ActionForm action={updateEmailRoutingAction} className="space-y-4">
-      <fieldset className="grid gap-4 s640:grid-cols-2">
-        <legend className="mb-2 text-sm font-medium">Sending order</legend>
+    <ActionForm action={updateEmailRoutingAction} className="space-y-5">
+      <div className="grid grid-cols-1 gap-5 s640:grid-cols-2">
         <ProviderSelect
           name="primaryProvider"
           label="Primary provider"
@@ -57,45 +59,31 @@ export default function EmailRoutingForm({ value, copyRecipients }: { value: Ema
           value={value.providerOrder?.[1]}
           hint="Default order: Brevo API, Resend, then Brevo SMTP. Unconfigured providers are skipped."
         />
-      </fieldset>
-      <Field label="Inbox email (optional override)" name="inboxEmail" type="email" defaultValue={value.inboxEmail} />
-      <Field
-        label="Notification email (optional override)"
-        name="notificationEmail"
-        type="email"
-        defaultValue={value.notificationEmail}
+      </div>
+      <div className="grid grid-cols-1 gap-5 s640:grid-cols-2">
+        <Field label="Inbox email (optional override)" name="inboxEmail" type="email" defaultValue={value.inboxEmail} />
+        <Field label="Notification email (optional override)" name="notificationEmail" type="email" defaultValue={value.notificationEmail} />
+      </div>
+      <SwitchRow
+        name="autoReplyEnabled"
+        label="Send an automatic reply to contact form submissions"
+        hint="A short email that says the message arrived."
+        on={value.autoReplyEnabled}
       />
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          name="autoReplyEnabled"
-          defaultChecked={value.autoReplyEnabled}
-          className="size-4 shrink-0 rounded border-input"
-        />
-        Send an automatic reply to contact form submissions
-      </label>
       {/* A disabled box posts nothing; keep the saved choice for when EMAIL_CC is set. */}
       {copyRecipients === 0 && value.authCopyEnabled !== false ? <input type="hidden" name="authCopyEnabled" value="on" /> : null}
-      {/* The hint sits outside the label: inside, it became part of the checkbox's name. */}
-      <div>
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            name="authCopyEnabled"
-            defaultChecked={value.authCopyEnabled !== false}
-            disabled={copyRecipients === 0}
-            aria-describedby="auth-copy-hint"
-            className="mt-0.5 size-4 shrink-0 rounded border-input"
-          />
-          Copy account emails (invitations, new accounts, password resets) to EMAIL_CC
-        </label>
-        <span id="auth-copy-hint" className="ml-6 mt-1 block text-xs text-muted-foreground">
-          {copyRecipients === 0
+      <SwitchRow
+        name="authCopyEnabled"
+        label="Copy account emails (invitations, new accounts, password resets) to EMAIL_CC"
+        hint={
+          copyRecipients === 0
             ? "Set EMAIL_CC to one or more addresses to use this."
-            : `Goes to ${copyRecipients} address${copyRecipients === 1 ? "" : "es"}. The copy never includes the link: only the recipient can use it.`}
-        </span>
-      </div>
-      <SubmitButton variant="secondary" pendingLabel="Saving...">Save email routing</SubmitButton>
+            : `Goes to ${copyRecipients} address${copyRecipients === 1 ? "" : "es"}. The copy never includes the link: only the recipient can use it.`
+        }
+        on={value.authCopyEnabled !== false}
+        disabled={copyRecipients === 0}
+      />
+      <SaveBar>Save email routing</SaveBar>
     </ActionForm>
   );
 }

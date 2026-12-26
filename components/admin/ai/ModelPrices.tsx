@@ -9,6 +9,7 @@ import { toast } from "@/lib/admin/toast";
 import { priceText } from "@/lib/ai/admin/prices-format";
 import { buttonVariants, fieldClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { useStepUp } from "./use-step-up";
+import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
 
 // The model list of one provider with its efforts and prices (#138). Everyone who can
 // see the page reads it; only a developer (canEdit) changes a price, after the MFA
@@ -74,7 +75,7 @@ export default function ModelPrices({
     const change = price
       ? `Change the price of ${model.label} (${model.id}) from ${modelPriceText(model)} to ${priceText(price)} per million tokens? Later cost estimates use the new price. Rows already logged do not change.`
       : `Use the built-in price for ${model.label} (${model.id}) again${model.builtInPrice ? `: ${priceText(model.builtInPrice, model.freeTier)}` : ", which is not recorded: its price becomes unknown"}. Later cost estimates use it. Rows already logged do not change.`;
-    if (!window.confirm(change)) return;
+    if (!(await confirmAction(change, "Save price"))) return;
     setBusy(true);
     setNotice(null);
     try {
@@ -105,7 +106,7 @@ export default function ModelPrices({
   return (
     <div className="space-y-4">
       {models.length === 0 ? <p className="text-sm text-muted-foreground">No built-in models are recorded for this provider.</p> : null}
-      <div className="relative -mx-3 overflow-x-auto">
+      <div className="relative -mx-3 overflow-x-auto overscroll-x-contain">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">Models of this provider with their status, efforts and prices</caption>
           <thead>
