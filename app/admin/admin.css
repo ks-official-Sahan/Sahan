@@ -439,6 +439,75 @@ details[open] > .admin-disclosure::before {
   }
 }
 
+/* Switch: class on a native checkbox that turns a feature on or off, so its role,
+   label, keyboard and form value stay the browser's own. On is ink, not violet
+   (the accent is for actions); the thumb's side carries the state without colour. */
+.admin-switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 2.75rem;
+  height: 1.625rem;
+  margin: 0;
+  cursor: pointer;
+  border: 1px solid hsl(var(--input));
+  border-radius: 9999px;
+  background-color: hsl(var(--background));
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+}
+.admin-switch::before {
+  content: "";
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 9999px;
+  background-color: hsl(var(--muted-foreground));
+  transition: transform 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+/* The hit area reaches 44px under a finger without moving the row. */
+@media (pointer: coarse) {
+  .admin-switch::after {
+    content: "";
+    position: absolute;
+    inset: -0.625rem -0.25rem;
+  }
+}
+.admin-switch:checked {
+  border-color: hsl(var(--foreground));
+  background-color: hsl(var(--foreground));
+}
+.admin-switch:checked::before {
+  transform: translateX(1.125rem);
+  background-color: hsl(var(--background));
+}
+.admin-switch:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+.admin-switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-switch,
+  .admin-switch::before {
+    transition: none;
+  }
+}
+/* Windows high contrast drops the fills that show the state: give the box back. */
+@media (forced-colors: active) {
+  .admin-switch {
+    appearance: auto;
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  .admin-switch::before {
+    display: none;
+  }
+}
+
 /* Mantine fields (media library, picker): same box as fieldClass, so no input
    is a borderless black slab. Modals portal outside .admin-root, hence :root. */
 :root:has(.admin-root) .mantine-Input-input {

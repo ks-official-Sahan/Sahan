@@ -37,7 +37,7 @@ export default function AiCheckButton({ id, name }: { id: string; name: string }
         role="status"
         className={cn(
           result
-            ? "order-last flex basis-full items-start gap-1.5 text-xs " +
+            ? "order-last col-span-full flex basis-full items-start gap-1.5 text-xs " +
                 (result.reachable ? "text-success" : "text-destructive")
             : "sr-only"
         )}

@@ -265,6 +265,15 @@ Shared base (`buttonBase` in `components/admin/ui/styles.ts`): inline-flex, cent
 - **Small danger**: same size, destructive text, border at 50% destructive, hover tint at 10%.
 - **Quick-action pills**: small button at 44px (`h-11`) with 16px side padding, 14px text and a muted icon. Scroll sideways below 768px (`no-scrollbar`).
 
+- **Icon button** (`iconButtonClass`): 36px circle, 44px on a coarse pointer, muted icon, always with an `aria-label`. `MoveButtons` is the Up and Down pair of an ordered list.
+- **Quiet delete** (`quietDangerClass` on `small`): a row's delete is muted until it is pointed at or focused, so a list is not a column of red.
+
+### Switch
+`.admin-switch` on a real checkbox: 44 by 26px, ink when on, muted knob when off. The hit area reaches 44px on a coarse pointer. It says on or off for a feature; a choice among many stays a checkbox. No transition under reduced motion, and the native box comes back in forced colours.
+
+### Segmented choice
+`segmentClass` and `segmentItemClass(current)`: a pill group for a period or a view. The current item is ink, not violet. 32px, 40px on a coarse pointer.
+
 ### Fields
 - **Style**: 44px (`h-11`), 10px radius, 1px `input` border, background fill, 14px text, 14px side padding. Hover: border to foreground at 50%. Placeholder in muted text.
 - **Focus**: border to ring, 2px ring at 40% (`ring-ring/40`). No offset.
@@ -277,6 +286,21 @@ Shared base (`buttonBase` in `components/admin/ui/styles.ts`): inline-flex, cent
 
 ### Stat Tile
 A card link (`components/admin/dashboard/StatTile.tsx`) with a label row (14px, muted, weight 600) and an icon disc (36px, muted fill; violet fill when `tone="attention"` and the value is above zero). The number is 40px Light via `RollingNumber`. A caption below (12px, muted) can carry the change, as a semibold figure. The optional trend is a 7.5 by 1.25rem dot-matrix sparkline. Hover: border to foreground at 25%. Pressed: scale 0.985 under `motion-safe`.
+
+### Status Band
+`StatusBand` with up to three `Status` cells: the state of one feature in one card, stacked on phones and side by side from 768px. Each cell is a named region: 12px label, 24px Light figure, one muted line. Used by the AI and Chatbot overviews.
+
+### Notice
+`Notice` with `tone="danger"` or `"warning"`: icon and tint carry the tone, the text stays ink. `alert` only for news, not for a standing fact. Never a coloured bar on one side.
+
+### Lists
+`listFrameClass`: the table card around rows that are not a table (topics, chains, chatbot destinations). Rows are divided by a line and carry their own padding; never a card inside a card.
+
+### Progress Bar
+`ProgressBar`: 6px, ink on muted, `aria-hidden`. The words beside it say the same.
+
+### Settings page
+`SettingsLayout`: a section list (chip row on small screens, sticky 12rem column from 1024px) beside sections split by a line, at most 896px wide. Used by Settings, Blog writer and Chatbot settings.
 
 ### Badges
 Pill, 1px border, 10px side padding, 2px vertical padding, 12px weight 600.

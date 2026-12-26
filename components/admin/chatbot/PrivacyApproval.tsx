@@ -2,14 +2,27 @@
 
 import { useState, useTransition } from "react";
 
+import Icon from "@/components/icons/Icon";
 import ActionForm, { ConfirmSubmitButton } from "@/components/admin/ui/ActionForm";
+import Notice from "@/components/admin/ui/Notice";
+import { listFrameClass } from "@/components/admin/ui/styles";
 import TypedConfirm from "@/components/admin/ui/TypedConfirm";
 import { clearWordingLiveAction, recordWordingLiveAction, startDeletionAction } from "@/lib/actions/chatbot-privacy";
 import type { ActionState } from "@/lib/actions/state";
 import { toast } from "@/lib/admin/toast";
 import { CONVERSATION_KEEP_DAYS, startDeletionText, WORDING_LIVE_TEXT } from "@/lib/chatbot/privacy-text";
+import { cn } from "@/lib/utils";
 
 const day = (iso: string) => iso.slice(0, 10);
+
+function State({ on, children }: { on: boolean; children: string }) {
+  return (
+    <li className="flex items-center gap-3 px-4 py-3">
+      <Icon lucideIconName={on ? "CircleCheck" : "MinusCircle"} className={cn("size-4 shrink-0", on ? "text-success" : "text-muted-foreground")} />
+      {children}
+    </li>
+  );
+}
 
 /** The developer-only privacy approval: record the wording, start deletion, or clear both (#178). */
 export default function PrivacyApproval({
@@ -40,19 +53,15 @@ export default function PrivacyApproval({
 
   return (
     <div className="space-y-6">
-      <ul className="list-disc space-y-1 pl-5 text-sm">
-        <li>{wordingLiveAt ? `Privacy wording recorded as live on ${day(wordingLiveAt)} (UTC).` : "Privacy wording not recorded as live."}</li>
-        <li>{deleting ? `Deletion on since ${day(deletionStartedAt)} (UTC).` : "Deletion is off."}</li>
-        <li>
-          Conversations past {CONVERSATION_KEEP_DAYS} days and not linked to a lead: {expired}.
+      <ul className={`${listFrameClass} divide-y divide-border text-sm`}>
+        <State on={wordingLiveAt !== null}>{wordingLiveAt ? `Privacy wording recorded as live on ${day(wordingLiveAt)} (UTC).` : "Privacy wording not recorded as live."}</State>
+        <State on={deleting}>{deleting ? `Deletion on since ${day(deletionStartedAt)} (UTC).` : "Deletion is off."}</State>
+        <li className="px-4 py-3 text-muted-foreground">
+          Conversations past {CONVERSATION_KEEP_DAYS} days and not linked to a lead: <span className="font-semibold tabular-nums text-foreground">{expired}</span>.
         </li>
       </ul>
 
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error ? <Notice tone="danger" alert>{error}</Notice> : null}
 
       {!wordingLiveAt ? (
         <TypedConfirm
@@ -83,7 +92,7 @@ export default function PrivacyApproval({
       {wordingLiveAt ? (
         <ActionForm action={clearWordingLiveAction}>
           <ConfirmSubmitButton
-            variant="secondary"
+            variant="small"
             pendingLabel="Clearing..."
             confirmMessage="Clear the privacy record? Deletion, weekly drafting and AI-written lead drafts stop. Conversations already deleted do not come back."
           >

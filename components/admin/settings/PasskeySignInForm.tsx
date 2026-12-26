@@ -9,7 +9,7 @@ export default function PasskeySignInForm({ value }: { value: PasskeySignInSetti
   return (
     <ActionForm action={updatePasskeySignInAction} className="space-y-4">
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" name="enabled" defaultChecked={value.enabled} className="mt-0.5 size-4 rounded border-input" />
+        <input type="checkbox" name="enabled" defaultChecked={value.enabled} className="mt-0.5 size-4 shrink-0 rounded border-input" />
         <span>
           Show &quot;Sign in with a passkey&quot; on the sign-in page
           <span className="mt-1 block text-muted-foreground">

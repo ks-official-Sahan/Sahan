@@ -6,8 +6,8 @@ import { requirePermission } from "@/lib/auth/dal";
 import { listTrainingEntries } from "@/lib/chatbot/training-queries";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import PageHeader from "@/components/admin/ui/PageHeader";
-import { badgeClass, buttonVariants, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
-import { cn } from "@/lib/utils";
+import LinkRow from "@/components/admin/ui/LinkRow";
+import { badgeClass, badgeSuccessClass, buttonVariants, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import FreshState from "@/components/admin/ui/FreshState";
 import TrainingSkeleton from "./skeleton";
 
@@ -25,7 +25,7 @@ async function TrainingPageContent() {
     <div className="space-y-8">
       <PageHeader
         title="Training Data"
-        description="Create FAQ entries and training examples to improve chatbot responses."
+        description="Answers written by hand. The chatbot uses the ones that are in use, highest priority first."
         actions={
           <Link href="/admin/chatbot/training/new" className={buttonVariants.primary}>
             Add Training Entry
@@ -58,7 +58,7 @@ async function TrainingPageContent() {
                   Priority
                 </th>
                 <th scope="col" className={thClass}>
-                  Active
+                  State
                 </th>
                 <th scope="col" className={thClass}>
                   <span className="sr-only">Actions</span>
@@ -67,19 +67,24 @@ async function TrainingPageContent() {
             </thead>
             <tbody className="divide-y divide-border">
               {entries.map((entry) => (
-                <tr key={entry.id} className="hover:bg-muted/40">
-                  <td className={`${tdClass} max-w-md truncate`}>{entry.question}<span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{entry.category} · priority {entry.priority}</span></td>
+                <LinkRow key={entry.id} href={`/admin/chatbot/training/${entry.id}`} className="hover:bg-muted/40">
+                  <td className={`${tdClass} max-w-md`}>
+                    <span className="line-clamp-2 break-words font-medium">{entry.question}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">
+                      {entry.category}, priority {entry.priority}
+                    </span>
+                  </td>
                   <td className={`${tdClass} hidden s640:table-cell`}>{entry.category}</td>
                   <td className={`${tdClass} tabular-nums hidden s640:table-cell`}>{entry.priority}</td>
                   <td className={tdClass}>
-                    <span className={badgeClass}>{entry.isActive ? "Yes" : "No"}</span>
+                    <span className={entry.isActive ? badgeSuccessClass : badgeClass}>{entry.isActive ? "In use" : "Off"}</span>
                   </td>
                   <td className={`${tdClass} text-right`}>
-                    <Link href={`/admin/chatbot/training/${entry.id}`} className={linkClass}>
-                      Edit
+                    <Link href={`/admin/chatbot/training/${entry.id}`} className={`${linkClass} inline-flex min-h-6 items-center`}>
+                      Edit<span className="sr-only">: {entry.question}</span>
                     </Link>
                   </td>
-                </tr>
+                </LinkRow>
               ))}
             </tbody>
           </table>

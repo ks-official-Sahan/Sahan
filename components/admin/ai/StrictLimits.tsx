@@ -117,88 +117,91 @@ export function StrictLimitsForm({
   }
 
   return (
-    <form
-      id={`${idPrefix}-form`}
-      className="space-y-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save();
-      }}
-    >
-      <p className="text-sm">These limits stop requests before they are sent.</p>
-      <p className="text-xs text-muted-foreground">Counters start when a strict limit is first set. A backup restore never lowers them.</p>
-      {voyage ? <p className="text-xs text-muted-foreground">Until a total is saved, Voyage stops at 180,000,000 tokens (90% of its 200,000,000 free tokens) and does not restart.</p> : null}
-      <div className="grid gap-4 s640:grid-cols-2">
-        {KINDS.map((kind) => {
-          const usedNow = used?.[kind];
-          return (
-            <fieldset key={kind} className="space-y-2">
-              <legend className="text-sm font-semibold">{KIND_LABEL[kind]}</legend>
-              {(["requests", "tokens"] as const).map((metric) => {
-                const inputId = `${idPrefix}-${kind}-${metric}`;
-                return (
-                  <div key={metric} className="space-y-1">
-                    <label htmlFor={inputId} className="block text-xs font-semibold">
-                      {metric === "requests" ? "Requests" : "Tokens"}
-                    </label>
-                    <input
-                      id={inputId}
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      step={1}
-                      value={draft[kind][metric]}
-                      disabled={!canEdit || busy || step.busy}
-                      aria-describedby={`${inputId}-hint`}
-                      onChange={(event) => setDraft({ ...draft, [kind]: { ...draft[kind], [metric]: event.target.value } })}
-                      className={`${fieldCompactClass} w-full min-w-0`}
-                    />
-                    <p id={`${inputId}-hint`} className="text-xs text-muted-foreground">
-                      Used: {usedNow ? count(usedNow[metric]) : "none"}
-                    </p>
-                  </div>
-                );
-              })}
-            </fieldset>
-          );
-        })}
-      </div>
-      <div className="space-y-1">
-        <label htmlFor={`${idPrefix}-elsewhere`} className="block text-xs font-semibold">
-          Tokens already used elsewhere on this account
-        </label>
-        <input
-          id={`${idPrefix}-elsewhere`}
-          type="number"
-          inputMode="numeric"
-          min={0}
-          step={1}
-          value={draft.usedElsewhere}
-          disabled={!canEdit || busy || step.busy}
-          aria-describedby={`${idPrefix}-elsewhere-hint`}
-          onChange={(event) => setDraft({ ...draft, usedElsewhere: event.target.value })}
-          className={`${fieldCompactClass} w-full min-w-0`}
-        />
-        <p id={`${idPrefix}-elsewhere-hint`} className="text-xs text-muted-foreground">
-          Counts towards the all-time limit only. Enter 0 if nothing was used before this app.
+    <>
+      <form
+        id={`${idPrefix}-form`}
+        className="space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <p className="text-sm">These limits stop requests before they are sent.</p>
+        <p className="text-xs text-muted-foreground">Counters start when a strict limit is first set. A backup restore never lowers them.</p>
+        {voyage ? <p className="text-xs text-muted-foreground">Until a total is saved, Voyage stops at 180,000,000 tokens (90% of its 200,000,000 free tokens) and does not restart.</p> : null}
+        <div className="grid gap-4 s640:grid-cols-2">
+          {KINDS.map((kind) => {
+            const usedNow = used?.[kind];
+            return (
+              <fieldset key={kind} className="space-y-2">
+                <legend className="text-sm font-semibold">{KIND_LABEL[kind]}</legend>
+                {(["requests", "tokens"] as const).map((metric) => {
+                  const inputId = `${idPrefix}-${kind}-${metric}`;
+                  return (
+                    <div key={metric} className="space-y-1">
+                      <label htmlFor={inputId} className="block text-xs font-semibold">
+                        {metric === "requests" ? "Requests" : "Tokens"}
+                      </label>
+                      <input
+                        id={inputId}
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        step={1}
+                        value={draft[kind][metric]}
+                        disabled={!canEdit || busy || step.busy}
+                        aria-describedby={`${inputId}-hint`}
+                        onChange={(event) => setDraft({ ...draft, [kind]: { ...draft[kind], [metric]: event.target.value } })}
+                        className={`${fieldCompactClass} w-full min-w-0`}
+                      />
+                      <p id={`${inputId}-hint`} className="text-xs text-muted-foreground">
+                        Used: {usedNow ? count(usedNow[metric]) : "none"}
+                      </p>
+                    </div>
+                  );
+                })}
+              </fieldset>
+            );
+          })}
+        </div>
+        <div className="space-y-1">
+          <label htmlFor={`${idPrefix}-elsewhere`} className="block text-xs font-semibold">
+            Tokens already used elsewhere on this account
+          </label>
+          <input
+            id={`${idPrefix}-elsewhere`}
+            type="number"
+            inputMode="numeric"
+            min={0}
+            step={1}
+            value={draft.usedElsewhere}
+            disabled={!canEdit || busy || step.busy}
+            aria-describedby={`${idPrefix}-elsewhere-hint`}
+            onChange={(event) => setDraft({ ...draft, usedElsewhere: event.target.value })}
+            className={`${fieldCompactClass} w-full min-w-0`}
+          />
+          <p id={`${idPrefix}-elsewhere-hint`} className="text-xs text-muted-foreground">
+            Counts towards the all-time limit only. Enter 0 if nothing was used before this app.
+          </p>
+        </div>
+        {canEdit ? (
+          <button type="submit" className={buttonVariants.small} disabled={busy || step.busy}>
+            Save strict limits
+          </button>
+        ) : (
+          <p className="text-xs text-muted-foreground">Only a developer can change strict limits.</p>
+        )}
+        <p role="status" className="text-xs text-muted-foreground">
+          {notice}
         </p>
-      </div>
-      {canEdit ? (
-        <button type="submit" className={buttonVariants.small} disabled={busy || step.busy}>
-          Save strict limits
-        </button>
-      ) : (
-        <p className="text-xs text-muted-foreground">Only a developer can change strict limits.</p>
-      )}
-      <p role="status" className="text-xs text-muted-foreground">
-        {notice}
-      </p>
-      {step.notice ? (
-        <p role="alert" className="text-sm text-destructive">
-          {step.notice}
-        </p>
-      ) : null}
+        {step.notice ? (
+          <p role="alert" className="text-sm text-destructive">
+            {step.notice}
+          </p>
+        ) : null}
+      </form>
+      {/* Outside the form: the dialog holds a form of its own. */}
       {step.dialog}
-    </form>
+    </>
   );
 }

@@ -7,7 +7,7 @@ import { setModelPriceAction } from "@/lib/actions/ai-prices";
 import type { CatalogModel } from "@sahan-sac/ai-core/catalog-merge";
 import { toast } from "@/lib/admin/toast";
 import { priceText } from "@/lib/ai/admin/prices-format";
-import { buttonVariants, fieldCompactClass } from "@/components/admin/ui/styles";
+import { buttonVariants, fieldClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { useStepUp } from "./use-step-up";
 
 // The model list of one provider with its efforts and prices (#138). Everyone who can
@@ -105,80 +105,90 @@ export default function ModelPrices({
   return (
     <div className="space-y-4">
       {models.length === 0 ? <p className="text-sm text-muted-foreground">No built-in models are recorded for this provider.</p> : null}
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[40rem] text-left text-sm">
+      <div className="relative -mx-3 overflow-x-auto">
+        <table className="w-full text-left text-sm">
           <caption className="sr-only">Models of this provider with their status, efforts and prices</caption>
           <thead>
-            <tr className="border-b border-border text-muted-foreground">
-              <th scope="col" className="py-2 pr-4 font-semibold">Model</th>
-              <th scope="col" className="py-2 pr-4 font-semibold">Status</th>
-              <th scope="col" className="py-2 pr-4 font-semibold">Effort</th>
-              <th scope="col" className="py-2 pr-4 font-semibold">Price per million tokens</th>
-              {canEdit ? <th scope="col" className="py-2 font-semibold"><span className="sr-only">Actions</span></th> : null}
+            <tr className="border-b border-border">
+              <th scope="col" className={thClass}>Model</th>
+              <th scope="col" className={`${thClass} hidden s768:table-cell`}>Status</th>
+              <th scope="col" className={`${thClass} hidden s768:table-cell`}>Effort</th>
+              <th scope="col" className={thClass}>Price per million tokens</th>
+              {canEdit ? <th scope="col" className={thClass}><span className="sr-only">Actions</span></th> : null}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-border">
             {models.map((model) => {
               const isEditing = editing === model.id;
               return (
-                <tr key={model.id} className="border-b border-border align-top">
-                  <td className="py-3 pr-4">
-                    <div className="font-medium">{model.label}</div>
-                    <div className="font-mono text-xs text-muted-foreground">{model.id}</div>
-                  </td>
-                  <td className="py-3 pr-4">{STATUS_TEXT[model.status]}</td>
-                  <td className="py-3 pr-4">{effortText(model.efforts)}</td>
-                  <td className="py-3 pr-4">
-                    <div>{modelPriceText(model)}</div>
-                    {sourceText(model) ? <div className="text-xs text-muted-foreground">{sourceText(model)}</div> : null}
-                    {model.note ? <div className="text-xs text-muted-foreground">{model.note}</div> : null}
-                  </td>
-                  {canEdit ? (
-                    <td className="py-3">
-                      {isEditing ? null : (
-                        <div className="flex flex-wrap gap-2">
-                          <button type="button" className={buttonVariants.small} onClick={() => startEditing(model)} disabled={busy}>
-                            Edit price
-                          </button>
-                          {model.priceSource === "changed" ? (
-                            <button type="button" className={buttonVariants.small} onClick={() => save(model, null)} disabled={busy}>
-                              Use built-in price
-                            </button>
-                          ) : null}
-                        </div>
-                      )}
-                      {isEditing ? (
-                        <form
-                          id={`${formId}-${model.id}`}
-                          className="flex flex-wrap items-end gap-3"
-                          onSubmit={(event) => {
-                            event.preventDefault();
-                            const next = { input: Number(input), output: Number(output) };
-                            if (input.trim() === "" || output.trim() === "" || !Number.isFinite(next.input) || !Number.isFinite(next.output) || next.input < 0 || next.output < 0) {
-                              setNotice(ERRORS.invalid);
-                              return;
-                            }
-                            void save(model, next);
-                          }}
-                        >
-                          <label className="space-y-1 text-xs">
-                            <span className="block font-semibold">Input, $ per million tokens</span>
-                            <input className={`${fieldCompactClass} w-32`} type="number" inputMode="decimal" min={0} max={1000} step="0.0001" value={input} onChange={(event) => setInput(event.target.value)} />
-                          </label>
-                          <label className="space-y-1 text-xs">
-                            <span className="block font-semibold">Output, $ per million tokens</span>
-                            <input className={`${fieldCompactClass} w-32`} type="number" inputMode="decimal" min={0} max={1000} step="0.0001" value={output} onChange={(event) => setOutput(event.target.value)} />
-                          </label>
-                          <button type="submit" className={buttonVariants.small} disabled={busy}>
-                            Save price
-                          </button>
-                          <button type="button" className={buttonVariants.small} onClick={() => setEditing(null)} disabled={busy}>
-                            Cancel
-                          </button>
-                        </form>
-                      ) : null}
+                <tr key={model.id}>
+                  {isEditing ? (
+                    // One cell across the row, so the fields have room on a phone too.
+                    <td colSpan={5} className={`${tdClass} space-y-4`}>
+                      <div className="font-semibold">{model.label}</div>
+                      {model.id === model.label ? null : <div className="break-all font-mono text-xs text-muted-foreground">{model.id}</div>}
+                      <form
+                        id={`${formId}-${model.id}`}
+                        className="flex flex-wrap items-end gap-3"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          const next = { input: Number(input), output: Number(output) };
+                          if (input.trim() === "" || output.trim() === "" || !Number.isFinite(next.input) || !Number.isFinite(next.output) || next.input < 0 || next.output < 0) {
+                            setNotice(ERRORS.invalid);
+                            return;
+                          }
+                          void save(model, next);
+                        }}
+                      >
+                        <label className="space-y-1 text-xs">
+                          <span className="block font-semibold">Input, $ per million tokens</span>
+                          <input className={`${fieldClass} w-40`} type="number" inputMode="decimal" min={0} max={1000} step="0.0001" value={input} onChange={(event) => setInput(event.target.value)} />
+                        </label>
+                        <label className="space-y-1 text-xs">
+                          <span className="block font-semibold">Output, $ per million tokens</span>
+                          <input className={`${fieldClass} w-40`} type="number" inputMode="decimal" min={0} max={1000} step="0.0001" value={output} onChange={(event) => setOutput(event.target.value)} />
+                        </label>
+                        <button type="submit" className={buttonVariants.small} disabled={busy}>
+                          Save price
+                        </button>
+                        <button type="button" className={buttonVariants.small} onClick={() => setEditing(null)} disabled={busy}>
+                          Cancel
+                        </button>
+                      </form>
                     </td>
-                  ) : null}
+                  ) : (
+                    <>
+                      <td className={tdClass}>
+                        <div className="font-semibold">{model.label}</div>
+                        {model.id === model.label ? null : <div className="break-all font-mono text-xs text-muted-foreground">{model.id}</div>}
+                        {/* Columns hidden on small screens are folded in here instead. */}
+                        <div className="mt-1 text-xs text-muted-foreground s768:hidden">
+                          {STATUS_TEXT[model.status]}. {effortText(model.efforts)}
+                        </div>
+                      </td>
+                      <td className={`${tdClass} hidden s768:table-cell`}>{STATUS_TEXT[model.status]}</td>
+                      <td className={`${tdClass} hidden s768:table-cell`}>{effortText(model.efforts)}</td>
+                      <td className={tdClass}>
+                        <div className="tabular-nums">{modelPriceText(model)}</div>
+                        {sourceText(model) ? <div className="text-xs text-muted-foreground">{sourceText(model)}</div> : null}
+                        {model.note ? <div className="text-xs text-muted-foreground">{model.note}</div> : null}
+                      </td>
+                      {canEdit ? (
+                        <td className={tdClass}>
+                          <div className="flex flex-wrap justify-end gap-2">
+                            <button type="button" className={buttonVariants.small} onClick={() => startEditing(model)} disabled={busy}>
+                              Edit price
+                            </button>
+                            {model.priceSource === "changed" ? (
+                              <button type="button" className={buttonVariants.small} onClick={() => save(model, null)} disabled={busy}>
+                                Use built-in price
+                              </button>
+                            ) : null}
+                          </div>
+                        </td>
+                      ) : null}
+                    </>
+                  )}
                 </tr>
               );
             })}

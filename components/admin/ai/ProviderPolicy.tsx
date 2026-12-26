@@ -1,5 +1,6 @@
 "use client";
 
+import { fieldClass } from "@/components/admin/ui/styles";
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -75,7 +76,7 @@ export default function ProviderPolicy({
   }
 
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2">
       <label htmlFor={id} className="text-sm font-semibold">
         {LABEL[field]}
       </label>
@@ -86,7 +87,7 @@ export default function ProviderPolicy({
         value={answer}
         disabled={!canEdit || pending || step.busy}
         onChange={(event) => void choose(event.target.value as Answer)}
-        className="min-h-6 rounded-md border border-input bg-background px-2 text-sm"
+        className={fieldClass}
       >
         <option value="environment">{EMPTY[field]}</option>
         <option value="allowed">Allowed</option>
