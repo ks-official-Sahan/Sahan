@@ -1,9 +1,9 @@
 import "server-only";
 
-import type { StorageAccount } from "@sahan-sac/media-kit/accounts";
 import { deleteObject, headObject, newObjectKey, objectPublicUrl, putObject } from "@sahan-sac/media-kit/bucket";
 import { StorageError } from "@sahan-sac/media-kit/storage";
 
+import { accountFetch, type MediaAccount } from "@/lib/media/registry";
 import { cloudinaryFor, isBucket } from "@/lib/media/storage";
 
 // The same three operations on any storage account, so the media service,
@@ -31,20 +31,21 @@ export interface FileStore {
 /** Object keys this app writes: <folder>/<yyyy>/<mm>/<24 hex>.<ext> (media-kit newObjectKey). */
 const OBJECT_KEY = /^((?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+)\/\d{4}\/\d{2}\/[a-f0-9]{24}\.([a-z0-9]{1,10})$/;
 
-export function fileStore(account: StorageAccount): FileStore {
+export function fileStore(account: MediaAccount): FileStore {
   if (isBucket(account)) {
+    const fetchFn = accountFetch(account);
     return {
       async inspect(key) {
         const parts = OBJECT_KEY.exec(key);
         if (!parts) return null;
-        const head = await headObject(account, key);
+        const head = await headObject(account, key, fetchFn);
         if (!head) return null;
         return { url: objectPublicUrl(account, key), format: parts[2], width: null, height: null, bytes: head.bytes, folder: parts[1] };
       },
-      remove: (key) => deleteObject(account, key),
+      remove: (key) => deleteObject(account, key, fetchFn),
       async put({ bytes, format, contentType, folder }) {
         const key = newObjectKey(folder, format);
-        const stored = await putObject(account, key, bytes, contentType);
+        const stored = await putObject(account, key, bytes, contentType, fetchFn);
         return { publicId: key, url: stored.url, format, width: null, height: null, bytes: stored.bytes, folder };
       },
     };

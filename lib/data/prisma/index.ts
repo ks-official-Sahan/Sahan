@@ -26,6 +26,8 @@ import { knowledgeRepo } from "./knowledge";
 import { dashboardRepo, maintenanceRepo } from "./maintenance";
 import { monitorRepo } from "./monitoring";
 import { mediaRepo } from "./media";
+import { mediaAccountRepo } from "./media-accounts";
+import { mediaUploadChainRepo } from "./media-upload-chains";
 import { postRepo, postRevisionRepo } from "./posts";
 import { rolePermissionRepo } from "./role-permissions";
 import { roleRepo } from "./roles";
@@ -67,6 +69,8 @@ export function createRepos(client: DbClient): Repos {
     maintenance: maintenanceRepo(client),
     monitors: monitorRepo(client),
     media: mediaRepo(client),
+    mediaAccounts: mediaAccountRepo(client),
+    mediaUploadChains: mediaUploadChainRepo(client),
     postRevisions: postRevisionRepo(client),
     posts: postRepo(client),
     projects: projectRepo(client),

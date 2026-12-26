@@ -37,6 +37,14 @@ enum MediaKind {
   IMAGE
   VIDEO
   DOCUMENT
+  AUDIO
+}
+
+// UPLOAD: added through the admin. SITE: the site's own photos and music, which
+// its code refers to by address, so they are never deleted from the admin.
+enum MediaOrigin {
+  UPLOAD
+  SITE
 }
 
 enum MediaProvider {
@@ -698,11 +706,13 @@ model PostSlugRedirect {
 model MediaAsset {
   id          String        @id @default(cuid())
   provider    MediaProvider @default(CLOUDINARY)
-  // The storage account holding the file (MEDIA_ACCOUNT_<n>_ID, or
-  // "cloudinary" for the CLOUDINARY_* account). Serving and deleting go to
-  // this account only. Ignored for LOCAL assets.
+  // The Media account holding the file: a media_accounts id, a
+  // MEDIA_ACCOUNT_<n>_ID, or "cloudinary" for the CLOUDINARY_* account. Plain
+  // text, no foreign key: it may name an Environment account. Serving and
+  // deleting go to this account only. Ignored for LOCAL assets.
   accountId   String        @default("cloudinary")
   kind        MediaKind     @default(IMAGE)
+  origin      MediaOrigin   @default(UPLOAD)
   // Absolute delivery URL (Cloudinary, or the bucket's public URL), or a
   // /works/... path for LOCAL assets.
   url         String
@@ -729,6 +739,51 @@ model MediaAsset {
   // The library's keyset order (createdAt desc, id desc).
   @@index([createdAt, id])
   @@map("media_assets")
+}
+
+// A Media account added in the admin panel (packages/media-kit/GLOSSARY.md).
+// `settings` is public (cloud name, endpoint, bucket, public address). `sealed`
+// is AES-256-GCM, field by field (media-kit seal.ts); `hints` holds the last 4
+// characters per field.
+model MediaAccount {
+  id               String    @id
+  // cloudinary | s3 | r2
+  provider         String
+  name             String
+  settings         Json
+  sealed           String    @db.Text
+  hints            Json
+  readOnly         Boolean   @default(false)
+  // Null: no cap.
+  storageCapBytes  BigInt?
+  // Cloudinary credits a month; null: no cap.
+  creditCap        Float?
+  // The last connection test. testPassed is null until one has run.
+  testedAt         DateTime?
+  testPassed       Boolean?
+  testFailedStep   String?
+  // The last figures the service gave, kept when a later try fails.
+  measuredAt       DateTime?
+  measuredBytes    BigInt?
+  measurement      Json?
+  // The latest try: why it gave no figures, or where a long bucket listing goes on.
+  measurementState Json?
+  updatedById      String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@map("media_accounts")
+}
+
+// The ordered Media accounts for one type of upload ("main" is the Main upload
+// chain). A type without a row follows the Main upload chain.
+model MediaUploadChain {
+  type        String   @id
+  accountIds  String[]
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("media_upload_chains")
 }
 
 // Where an asset is used. Maintained by the services on save and read by the

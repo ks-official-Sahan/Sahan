@@ -1,17 +1,20 @@
 import "server-only";
 
-import { storageAccountsFromEnv, type AccountRegistry, type BucketAccount, type CloudinaryAccount, type StorageAccount } from "@sahan-sac/media-kit/accounts";
+import type { CloudinaryAccount, StorageAccount } from "@sahan-sac/media-kit/accounts";
 import { CloudinaryClient } from "@sahan-sac/media-kit/cloudinary";
 import { uploadCandidates } from "@sahan-sac/media-kit/storage";
 
 import { kv } from "@/lib/cache/redis";
 import { repos } from "@/lib/data";
 import type { MediaProvider } from "@/lib/data/media";
+import { getEnv } from "@/lib/env";
 import { log } from "@/lib/log";
 
-// The app's view of its storage accounts (media-kit/accounts): read once per
-// server instance from the environment, with one CloudinaryClient per
-// Cloudinary account. Two pieces of shared state choose where a new upload
+import { registryReader, type MediaAccount, type MediaRegistry } from "./registry";
+
+// The app's view of its Media accounts (registry.ts): the ones saved in the
+// panel and the ones in the environment, kept briefly per server instance and
+// dropped by dropMediaAccounts() after a change. Two pieces of shared state choose where a new upload
 // goes, both cheap to read on every upload:
 // - full marks: one KV key holding { accountId: expiresAt }, set when an
 //   account answers "full" so the next uploads skip it for a while;
@@ -27,37 +30,54 @@ function fullTtlMs(): number {
   return Number.isFinite(seconds) && seconds >= 60 ? seconds * 1000 : 6 * 3_600_000;
 }
 
-let registry: AccountRegistry | null = null;
-const clients = new Map<string, CloudinaryClient>();
+const reader = registryReader({
+  load: async () => {
+    const env = getEnv();
+    return { rows: await repos.mediaAccounts.list(), secret: env.MEDIA_CREDENTIALS_KEY, previousSecret: env.MEDIA_CREDENTIALS_KEY_PREVIOUS };
+  },
+  env: process.env,
+  onUnreadable: (error) => log.warn("media accounts could not be read; using the environment's", { error: error instanceof Error ? error.name : "unknown" }),
+});
 
-/** Every configured account in priority order, plus what was wrong with the env. */
-export function mediaStorage(): AccountRegistry {
-  if (!registry) {
-    registry = storageAccountsFromEnv(process.env);
-    for (const problem of registry.problems) log.warn("media storage env", { problem });
+/** Short enough to see a new account, long enough that a purge of many files reads once. */
+const MISS_MAX_AGE_MS = 2_000;
+
+let loggedProblems = "";
+
+/** Every Media account, the ones new files may go to, and what was wrong. Never throws for a bad account. */
+export async function mediaStorage(maxAgeMs?: number): Promise<MediaRegistry> {
+  const registry = await reader.read(maxAgeMs);
+  // The registry is read again and again; a problem is logged when it changes.
+  const problems = registry.problems.join("\n");
+  if (problems !== loggedProblems) {
+    loggedProblems = problems;
+    for (const problem of registry.problems) log.warn("media storage", { problem });
   }
   return registry;
 }
 
-export function findAccount(id: string): StorageAccount | null {
-  return mediaStorage().accounts.find((account) => account.id === id) ?? null;
+/** Call after any change to a Media account, so this server uses it at once. */
+export function dropMediaAccounts(): void {
+  reader.drop();
 }
 
+export async function findAccount(id: string): Promise<MediaAccount | null> {
+  const find = async (maxAgeMs?: number) => (await mediaStorage(maxAgeMs)).accounts.find((account) => account.id === id) ?? null;
+  // Another server may have just saved it: accept only a fresh copy before giving up.
+  return (await find()) ?? find(MISS_MAX_AGE_MS);
+}
+
+/** A new client each time: it holds nothing but the credentials, so a changed key is used at once. */
 export function cloudinaryFor(account: CloudinaryAccount): CloudinaryClient {
-  let client = clients.get(account.id);
-  if (!client) {
-    client = new CloudinaryClient({
-      cloudName: account.cloudName,
-      apiKey: account.apiKey,
-      apiSecret: account.apiSecret,
-      onWarn: (message, meta) => log.warn(message, { ...(meta ?? {}), accountId: account.id }),
-    });
-    clients.set(account.id, client);
-  }
-  return client;
+  return new CloudinaryClient({
+    cloudName: account.cloudName,
+    apiKey: account.apiKey,
+    apiSecret: account.apiSecret,
+    onWarn: (message, meta) => log.warn(message, { ...(meta ?? {}), accountId: account.id }),
+  });
 }
 
-export function isBucket(account: StorageAccount): account is BucketAccount {
+export function isBucket(account: MediaAccount): account is Exclude<MediaAccount, { provider: "cloudinary" }> {
   return account.provider !== "cloudinary";
 }
 
@@ -110,8 +130,8 @@ export function forgetUsage(): void {
  * Where a new file of `sizeBytes` may go, best first. The usage query runs
  * only when some account has a soft cap.
  */
-export async function candidatesFor(sizeBytes: number, skip: readonly string[] = []): Promise<StorageAccount[]> {
-  const { accounts } = mediaStorage();
+export async function candidatesFor(sizeBytes: number, skip: readonly string[] = []): Promise<MediaAccount[]> {
+  const { uploads: accounts } = await mediaStorage();
   const capped = accounts.some((account) => account.capBytes !== null);
   const [full, used] = await Promise.all([fullAccounts(), capped ? usedBytes().catch(() => new Map<string, number>()) : new Map<string, number>()]);
   return uploadCandidates(accounts, sizeBytes, { full, usedBytes: used, skip: new Set(skip) });

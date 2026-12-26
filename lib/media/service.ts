@@ -60,7 +60,7 @@ export async function registerUpload(
   actor: { id: string; email: string }
 ): Promise<{ ok: false; error: string } | { ok: true; asset: { id: string; url: string } }> {
   const { publicId, folder, alt } = input;
-  const account = findAccount(input.accountId ?? LEGACY_ACCOUNT_ID);
+  const account = await findAccount(input.accountId ?? LEGACY_ACCOUNT_ID);
   if (!account) return { ok: false, error: "That storage account is not configured on this server." };
   const store = fileStore(account);
   const provider = providerOf(account);
