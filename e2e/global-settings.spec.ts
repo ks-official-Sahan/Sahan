@@ -233,7 +233,6 @@ test.describe("as the developer", () => {
     await openSettings(page);
     const clear = page.getByRole("button", { name: "Clear cache", exact: true });
     await clear.click();
-    await acceptConfirm(page);
     await toast(page, "Cache cleared.");
 
     const anon = await browser.newContext(visitor);

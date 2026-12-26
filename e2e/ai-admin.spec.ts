@@ -155,7 +155,11 @@ test.describe("developer with an authenticator app and a passkey", () => {
       await page.getByRole("button", { name: "Lock now" }).click();
 
       await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: true });
-      await unlock.click();
+      // The page can still move just after Lock now, so a click may miss the button once.
+      await expect(async () => {
+        if (!(await passkey.isVisible())) await unlock.click({ timeout: 5_000 });
+        await expect(passkey).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 20_000 });
       await passkey.click();
       await expect(timer).toBeVisible({ timeout: 15_000 });
       // The window is stored on the server, not only shown.
