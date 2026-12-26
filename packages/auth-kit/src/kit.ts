@@ -47,6 +47,8 @@ export interface AuthKitCsp {
   imgHosts: readonly string[];
   /** Extra `connect-src` hosts, e.g. an upload API. */
   connectHosts: readonly string[];
+  /** Extra `media-src` hosts for video and audio. */
+  mediaHosts: readonly string[];
   /** Extra `frame-src` hosts, e.g. a CAPTCHA iframe. */
   frameHosts: readonly string[];
   /** See `CspOptions.allowInlineStyles` in `./security/csp`. Defaults to `true`. */
@@ -181,6 +183,7 @@ export function defineAuthKit<TRole extends string, TPermission extends string>(
     csp: {
       imgHosts: config.csp?.imgHosts ?? [],
       connectHosts: config.csp?.connectHosts ?? [],
+      mediaHosts: config.csp?.mediaHosts ?? [],
       frameHosts: config.csp?.frameHosts ?? [],
       allowInlineStyles: config.csp?.allowInlineStyles ?? true,
     },

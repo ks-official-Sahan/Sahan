@@ -83,6 +83,55 @@ describe("CloudinaryClient", () => {
     assert.equal(onWarn.mock.calls.length, 1);
   });
 
+  it("looks up and deletes a video by its resource type", async () => {
+    const urls: string[] = [];
+    const fetchFn = (async (url: string) => {
+      urls.push(url);
+      return jsonResponse({ public_id: "sahan/clip", deleted: { "sahan/clip": "deleted" } });
+    }) as FetchFn;
+    const client = new CloudinaryClient({ ...CONFIG, fetch: fetchFn });
+    await client.getAsset("sahan/clip", "video");
+    assert.equal(await client.deleteAsset("sahan/clip", "video"), true);
+    await client.deleteAsset("sahan/clip");
+    const base = "https://api.cloudinary.com/v1_1/demo/resources";
+    assert.deepEqual(urls, [
+      `${base}/video/upload/sahan/clip`,
+      `${base}/video/upload?public_ids%5B%5D=sahan%2Fclip`,
+      `${base}/image/upload?public_ids%5B%5D=sahan%2Fclip`,
+    ]);
+  });
+
+  it("listAssets pages through a prefix", async () => {
+    const row = { public_id: "site/song", format: "mp3", bytes: 10, resource_type: "video", secure_url: "https://res.cloudinary.com/demo/video/upload/site/song.mp3", created_at: "2026-01-01T00:00:00Z" };
+    const urls: URL[] = [];
+    const fetchFn = (async (url: string, init?: RequestInit) => {
+      assert(init?.signal instanceof AbortSignal);
+      urls.push(new URL(url));
+      return jsonResponse(urls.length === 1 ? { resources: [row], next_cursor: "c1" } : { resources: [] });
+    }) as FetchFn;
+    const client = new CloudinaryClient({ ...CONFIG, fetch: fetchFn });
+
+    assert.deepEqual(await client.listAssets({ prefix: "site/", resourceType: "video" }), { assets: [row], nextCursor: "c1" });
+    assert.deepEqual(await client.listAssets({ prefix: "site/", cursor: "c1" }), { assets: [], nextCursor: null });
+    assert.deepEqual(
+      urls.map((url) => [url.pathname, Object.fromEntries(url.searchParams)]),
+      [
+        ["/v1_1/demo/resources/video/upload", { prefix: "site/", max_results: "500" }],
+        ["/v1_1/demo/resources/image/upload", { prefix: "site/", max_results: "500", next_cursor: "c1" }],
+      ]
+    );
+  });
+
+  it("listAssets throws on any failure, so an outage never reads as an empty folder", async () => {
+    const listing = (status: number, body: string) =>
+      new CloudinaryClient({ ...CONFIG, fetch: (async () => new Response(body, { status })) as FetchFn }).listAssets({ prefix: "site/" });
+    const kindOf = (kind: string) => (error: unknown) => error instanceof StorageError && error.kind === kind;
+    await assert.rejects(listing(420, ""), kindOf("rate-limited"));
+    await assert.rejects(listing(404, ""), kindOf("unavailable"));
+    await assert.rejects(listing(200, "{}"), kindOf("unavailable"));
+    await assert.rejects(listing(200, "<html>"), kindOf("unavailable"));
+  });
+
   it("uploadBase64 returns null and calls onWarn on non-OK", async () => {
     const onWarn = mock.fn();
     const client = new CloudinaryClient({
@@ -110,6 +159,7 @@ describe("CloudinaryClient", () => {
     const client = new CloudinaryClient({ cloudName: "", apiKey: "", apiSecret: "" });
     await assert.rejects(() => client.getAsset("abc"), /not configured/);
     await assert.rejects(() => client.deleteAsset("abc"), /not configured/);
+    await assert.rejects(() => client.listAssets({ prefix: "site/" }), /not configured/);
     await assert.rejects(() => client.uploadBase64({ dataUri: "data:image/png;base64,AAAA", folder: "sahan" }), /not configured/);
   });
 });

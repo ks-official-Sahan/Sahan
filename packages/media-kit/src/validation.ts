@@ -28,22 +28,22 @@ export function validateMediaUpload(
     return { ok: false, errors };
   }
 
-  // Check if format is in images
+  // Check which kind takes the format
   const isImage = MEDIA_CONFIG.images.formats.includes(format as (typeof MEDIA_CONFIG.images.formats)[number]);
   const isDocument = MEDIA_CONFIG.documents.formats.includes(format as (typeof MEDIA_CONFIG.documents.formats)[number]);
+  const isVideo = MEDIA_CONFIG.videos.formats.includes(format as (typeof MEDIA_CONFIG.videos.formats)[number]);
 
-  if (!isImage && !isDocument) {
+  if (!isImage && !isDocument && !isVideo) {
     errors.push({
       field: "file",
-      message: `File type .${format} is not allowed. Allowed: ${[...MEDIA_CONFIG.images.formats, ...MEDIA_CONFIG.documents.formats].join(", ")}`,
+      message: `File type .${format} is not allowed. Allowed: ${[...MEDIA_CONFIG.images.formats, ...MEDIA_CONFIG.documents.formats, ...MEDIA_CONFIG.videos.formats].join(", ")}`,
     });
   }
 
   // Check file size
-  const maxSize = isImage ? MEDIA_CONFIG.images.maxSizeBytes : MEDIA_CONFIG.documents.maxSizeBytes;
-  const maxSizeMB = isImage ? MEDIA_CONFIG.images.maxSizeMB : MEDIA_CONFIG.documents.maxSizeMB;
+  const { maxSizeBytes, maxSizeMB } = isImage ? MEDIA_CONFIG.images : isVideo ? MEDIA_CONFIG.videos : MEDIA_CONFIG.documents;
 
-  if (sizeBytes > maxSize) {
+  if (sizeBytes > maxSizeBytes) {
     errors.push({
       field: "file",
       message: `File is too large (${(sizeBytes / 1024 / 1024).toFixed(1)} MB). Maximum: ${maxSizeMB} MB`,
