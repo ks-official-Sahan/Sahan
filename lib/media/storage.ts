@@ -9,7 +9,7 @@ import type { MediaProvider } from "@/lib/data/media";
 import { getEnv } from "@/lib/env";
 import { log } from "@/lib/log";
 
-import { registryReader, type MediaAccount, type MediaRegistry } from "./registry";
+import { accountById, registryReader, type MediaAccount, type MediaRegistry } from "./registry";
 import { chainsApply, limitsOf, mayTakeFiles, orderUploads, type UploadChains, type UploadLimit, type UploadLimits, type UploadType } from "./upload-chain";
 
 // The app's view of its Media accounts (registry.ts): the ones saved in the
@@ -78,7 +78,7 @@ function uploadChains(now = Date.now()): Promise<UploadChains> {
 }
 
 export async function findAccount(id: string): Promise<MediaAccount | null> {
-  const find = async (maxAgeMs?: number) => (await mediaStorage(maxAgeMs)).accounts.find((account) => account.id === id) ?? null;
+  const find = async (maxAgeMs?: number) => accountById(await mediaStorage(maxAgeMs), id);
   // Another server may have just saved it: accept only a fresh copy before giving up.
   return (await find()) ?? find(MISS_MAX_AGE_MS);
 }

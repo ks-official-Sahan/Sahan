@@ -312,6 +312,8 @@ export const LIMITS = {
   "reset:email": { windowSeconds: 3600, max: 3, failMode: "closed" },
   "email-change:user": { windowSeconds: 3600, max: 3, failMode: "closed" },
   "upload:sign:user": { windowSeconds: 600, max: 30, failMode: "closed" },
+  // "Measure now". Closed: Cloudinary's Admin API allows 500 calls an hour on the free plan, shared with uploads and deletes.
+  "media:measure:user": { windowSeconds: 3600, max: 30, failMode: "closed" },
   // Admin AI, split by cost so cheap text helpers (SEO, draft, cover prompt)
   // never use up the budget for full posts, which run text + up to 4 images.
   // Closed: every call is paid, so a Redis outage must not lift the cap.

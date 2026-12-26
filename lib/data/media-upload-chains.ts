@@ -21,4 +21,6 @@ export interface MediaUploadChainRepo {
   replace(type: UploadChainType, expected: string[] | null, accountIds: string[] | null, updatedById: string): Promise<boolean>;
   /** Adds the account to the end of a saved chain. False when it is there already, or no chain is saved. */
   append(type: UploadChainType, accountId: string, updatedById: string): Promise<boolean>;
+  /** Takes a removed account out of every chain. A chain left empty goes too, so its type follows the Main upload chain. */
+  dropAccount(accountId: string, updatedById: string): Promise<void>;
 }

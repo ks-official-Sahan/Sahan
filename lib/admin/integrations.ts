@@ -154,7 +154,7 @@ export async function checkMediaAccounts(fetchImpl?: FetchLike, registry?: Media
     accounts.map(async (account): Promise<IntegrationStatus> => {
       const shown = describeAccount(account);
       const cap = shown.capBytes ? `, soft cap ${Math.round(shown.capBytes / 1024 ** 3)} GB` : "";
-      const priority = uploads.indexOf(account) + 1;
+      const priority = uploads.findIndex(({ id }) => id === account.id) + 1;
       const role = shown.readOnly ? "read-only (serves and deletes, takes no uploads)" : priority > 0 ? `upload priority ${priority}` : "serves and deletes its files, takes no uploads now";
       const ping = await pingMediaAccount(account, fetchImpl).catch(() => ({ reachable: false, note: "" }));
       return {
