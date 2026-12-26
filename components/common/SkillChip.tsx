@@ -1,14 +1,7 @@
 import SkillGlyph from "@/components/common/SkillGlyph";
+import { skillVars } from "@/lib/skills/brand-color";
 import type { Skill } from "@/types/skills";
 import React from "react";
-
-// Brand colours are CSS variables (light + dark) so server and client markup
-// match and Tailwind's `dark:` variant does the switching.
-const skillVars = (skill: Skill) =>
-  ({
-    "--skill-light": skill.baseColor.light,
-    "--skill-dark": skill.baseColor.dark,
-  }) as React.CSSProperties;
 
 // One skill as a pill: brand-coloured glyph plus the name. Used inside
 // marquees, so it never shrinks or wraps.

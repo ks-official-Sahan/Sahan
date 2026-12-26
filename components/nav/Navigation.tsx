@@ -23,11 +23,25 @@ const sectionFor = (path: string) => {
 
 const Navigation = () => {
   const [compact, setCompact] = useState(false);
-  const currentPath = sectionFor(usePathname());
+  const pathname = usePathname();
+  const currentPath = sectionFor(pathname);
 
-  const [opened, setOpened] = useState(false);
-  const toggle = useCallback(() => setOpened((value) => !value), []);
-  const close = useCallback(() => setOpened(false), []);
+  // The path the menu was opened on, so arriving anywhere else closes it: the layout
+  // stays mounted across a navigation and would otherwise keep the new page inert.
+  const [openedOn, setOpenedOn] = useState<string | null>(null);
+  const opened = openedOn === pathname;
+  // Forget it on arrival, or going Back would open the menu again.
+  if (openedOn !== null && !opened) setOpenedOn(null);
+  const toggle = useCallback(() => setOpenedOn((value) => (value === pathname ? null : pathname)), [pathname]);
+  const close = useCallback(() => setOpenedOn(null), []);
+
+  // The menu button is gone from 1024px up: do not leave the page inert behind it.
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const onChange = () => desktop.matches && close();
+    desktop.addEventListener("change", onChange);
+    return () => desktop.removeEventListener("change", onChange);
+  }, [close]);
 
   // Large-title pattern: once the page scrolls the header tightens into a
   // solid bar instead of hiding, so navigation never vanishes mid-page.
@@ -61,7 +75,9 @@ const Navigation = () => {
           header is on screen from the first paint rather than after
           hydration; data-compact drives the scrolled bar. Motion is switched
           off under prefers-reduced-motion. */}
-      <header data-compact={compact} className="site-header pointer-events-none fixed top-0 z-[100] w-full">
+      {/* inert, not only faded: the island sets pointer-events itself, so while invisible it
+          still took the taps meant for the drawer's theme switch under it. */}
+      <header data-compact={compact} inert={opened} className="site-header pointer-events-none fixed top-0 z-[100] w-full">
         <WrapperBody>
           <NavBar
             title={Site.siteName}

@@ -294,7 +294,7 @@ export default function CommandPalette({
       ref={dialogRef}
       aria-label="Command palette"
       onClick={(event) => event.target === event.currentTarget && close()}
-      className="command-palette m-0 mx-auto mt-[12vh] w-[min(640px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-border bg-background p-0 text-foreground shadow-[0_24px_64px_-12px_rgba(0,0,0,0.45)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_24px_64px_-12px_rgba(0,0,0,0.8)]"
+      className="command-palette m-0 mx-auto mt-[12dvh] w-[min(640px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-border bg-background p-0 text-foreground shadow-[0_24px_64px_-12px_rgba(0,0,0,0.45)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_24px_64px_-12px_rgba(0,0,0,0.8)]"
     >
       <div className="flex items-center gap-3 border-b border-border px-4 transition-colors focus-within:border-[var(--palette-accent,var(--b-chip-selected))]">
         <Icon lucideIconName="Search" className="size-5 shrink-0 text-muted-foreground" />

@@ -16,8 +16,8 @@ const stackCategories = MySkills.tabs.categories.filter(
 );
 
 // Each row is a category label plus a slow marquee of its tools, alternating
-// direction so the block reads as woven rather than as one long ticker. The
-// marquee stops on hover; reduced-motion visitors get wrapped chips instead.
+// direction so the block reads as woven rather than as one long ticker. Every row
+// can be dragged, stepped or paused; reduced-motion visitors get wrapped chips.
 
 interface ToolboxSectionProps {
   content: PageContent<"home">["home"];
@@ -47,25 +47,20 @@ const ToolboxSection = ({ content: home, skillGroups }: ToolboxSectionProps) => 
 
       <div className="reveal mt-10 divide-y divide-bBORDERFADE overflow-hidden rounded-[16px] border border-bBORDERFADE bg-bCARD">
         {stackCategories.map((category, index) => (
-          <div
+          <ChipMarquee
             key={category.id}
-            className="grid grid-cols-1 items-center gap-3 px-5 py-5 lg:grid-cols-[180px_1fr] lg:gap-8 lg:px-8"
+            label={`${category.category} skills`}
+            heading={<h3 className="text-sm font-semibold opacity-80">{category.category}</h3>}
+            reverse={index % 2 === 1}
+            // Per chip, so a short row drifts at the same pace as a long one.
+            duration={category.skills.length * 3.2}
+            minItems={3}
+            className="grid grid-cols-1 items-center gap-3 px-5 py-4 lg:grid-cols-[180px_minmax(0,1fr)_auto] lg:gap-8 lg:px-8 lg:py-5"
           >
-            <h3 className="text-sm font-semibold opacity-80">
-              {category.category}
-            </h3>
-            <ChipMarquee
-              label={`${category.category} skills`}
-              reverse={index % 2 === 1}
-              duration={28 + (index % 3) * 6}
-              minItems={8}
-              className="min-w-0"
-            >
-              {category.skills.map((skill) => (
-                <SkillChip key={skill.name} skill={skill} />
-              ))}
-            </ChipMarquee>
-          </div>
+            {category.skills.map((skill) => (
+              <SkillChip key={skill.name} skill={skill} />
+            ))}
+          </ChipMarquee>
         ))}
       </div>
     </HomeSection>

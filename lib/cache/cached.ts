@@ -9,7 +9,7 @@ import { log } from "@/lib/log";
 import { databaseResting } from "@/lib/neon/rest";
 import { noteCache } from "@/lib/observability/timing";
 
-import type { Kv } from "./memory";
+import { withTimeout, type Kv } from "./memory";
 import { kv, setShared } from "./redis";
 
 // The only file that wraps Next's cache. Cache Components is on
@@ -39,6 +39,13 @@ export const DEFAULT_REVALIDATE_SECONDS = 86_400;
  * request time a real outage should reach the caller's fallback quickly.
  */
 const fillAttempts = () => (isBuildPhase() ? 4 : 2);
+
+/**
+ * How long one try may take. Next fails the whole render when a "use cache"
+ * fill is still waiting after 54 s, so a stalled database connection must
+ * become an ordinary error (a retry, then the caller's fallback) well before.
+ */
+const FILL_ATTEMPT_MS = 10_000;
 
 /** Upper bound on how long the Redis read-through layer may serve a value. */
 const REDIS_CACHE_CAP_SECONDS = 300;
@@ -191,10 +198,10 @@ function lifeFor(revalidate: number) {
  * connection would otherwise fail a production build. Query errors are
  * thrown at once.
  */
-export async function retryUnavailable<T>(load: () => Promise<T>, attempts = fillAttempts(), waitMs = 500): Promise<T> {
+export async function retryUnavailable<T>(load: () => Promise<T>, attempts = fillAttempts(), waitMs = 500, attemptMs: number | null = FILL_ATTEMPT_MS): Promise<T> {
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await load();
+      return await (attemptMs === null ? load() : withTimeout(load(), attemptMs, "cache fill"));
     } catch (error) {
       if (attempt >= attempts || !isDbUnavailable(error)) throw error;
       // 0.5 s, 1 s, 2 s: long enough for a dropped socket to be replaced.
@@ -210,7 +217,8 @@ async function cachedRun(id: string, args: unknown[]): Promise<unknown> {
   cacheTag(...entry.tags);
   if (entry.revalidate === false) cacheLife("max");
   else cacheLife(lifeFor(entry.revalidate));
-  const load = () => retryUnavailable(() => entry.load(...args));
+  // A live source may make several outside requests, each with its own limit.
+  const load = () => retryUnavailable(() => entry.load(...args), undefined, undefined, entry.live ? null : undefined);
   let value: unknown;
   if (entry.revalidate === false) {
     noteCache("load");

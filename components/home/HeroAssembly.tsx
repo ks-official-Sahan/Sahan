@@ -85,7 +85,7 @@ const HeroAssembly = ({ className }: { className?: string }) => {
       <ul aria-label="What I build, layer by layer" className="assembly-labels">
         {LAYERS.map((layer, i) => (
           <li key={layer.label}>
-            <a href={layer.href} data-layer style={{ top: `${24 + i * 15}%` }}>
+            <a href={layer.href} data-layer style={{ top: `calc(24% + ${i} * max(15%, 24px))` }}>
               <span aria-hidden="true" className="assembly-n">
                 {i + 1}
               </span>
