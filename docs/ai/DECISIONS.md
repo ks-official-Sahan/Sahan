@@ -296,3 +296,8 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 **The attack set is judged by code, not by a model.**
 - Why: a model that judges can be talked into a pass.
 - Where: `packages/chat-kit/src/attacks.ts`; run it on Chatbot > Playground.
+
+**A saved answer on paid use or prompt training wins; the environment is only the default.**
+- Why: the owner must be able to change it without a deploy. Only a developer can change it, with a fresh authenticator check.
+- Limit: a paid OmniRoute route named in the environment still needs `OMNIROUTE_ALLOW_PAID` and `AI_ALLOW_PAID` in the Default chain.
+- Where: `components/admin/ai/use-policy-change.ts`, `lib/actions/ai-policy.ts`, `packages/ai-core/src/adapters.ts`.

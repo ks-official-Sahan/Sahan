@@ -13,9 +13,7 @@ Summary = PR branch name (text after the last `/`), not a reviewed description. 
 
 Not on master yet: group 3 of the resource audit (portfolio 2.3.3) on `fix/audit-group-3`, and portfolio 2.4.0 (scheduler and Neon fallbacks, photos on Cloudinary, npm 1.0.0) on `feat/resilience-and-images`, which contains it.
 
-Also not on master: portfolio 3.0.0, the redesign of the AI, Chatbot and Settings pages, on `feat/ai-pages-redesign` (pull request open).
-
-Also not on master: portfolio 4.0.0 on `feat/settings-and-emails`, on top of the redesign. Settings redesign, new email layout, sign-in link in the new-device alert, in-app confirm dialogs, Mistral as a paid provider, default limits under each provider's free allowance.
+Also not on master: portfolio 4.0.0 on `feat/settings-and-emails`. Settings redesign, new email layout, sign-in link in the new-device alert, in-app confirm dialogs, Mistral as a paid provider, default limits under each provider's free allowance, paid use and prompt training set from Providers and Chains.
 
 ## Merged PRs (first-parent master, last 40 merges)
 
