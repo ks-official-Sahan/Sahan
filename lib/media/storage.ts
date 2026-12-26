@@ -2,7 +2,6 @@ import "server-only";
 
 import type { CloudinaryAccount, StorageAccount } from "@sahan-sac/media-kit/accounts";
 import { CloudinaryClient } from "@sahan-sac/media-kit/cloudinary";
-import { uploadCandidates } from "@sahan-sac/media-kit/storage";
 
 import { kv } from "@/lib/cache/redis";
 import { repos } from "@/lib/data";
@@ -11,6 +10,7 @@ import { getEnv } from "@/lib/env";
 import { log } from "@/lib/log";
 
 import { accountById, registryReader, type MediaAccount, type MediaRegistry } from "./registry";
+import { chainsApply, limitsOf, mayTakeFiles, orderUploads, type UploadChains, type UploadLimit, type UploadLimits, type UploadType } from "./upload-chain";
 
 // The app's view of its Media accounts (registry.ts): the ones saved in the
 // panel and the ones in the environment, kept briefly per server instance and
@@ -56,9 +56,25 @@ export async function mediaStorage(maxAgeMs?: number): Promise<MediaRegistry> {
   return registry;
 }
 
-/** Call after any change to a Media account, so this server uses it at once. */
+/** Call after any change to a Media account or an Upload chain, so this server uses it at once. */
 export function dropMediaAccounts(): void {
   reader.drop();
+  chains = null;
+}
+
+const CHAINS_TTL_MS = 30_000;
+let chains: { at: number; value: Promise<UploadChains> } | null = null;
+
+/** The saved Upload chains, kept as long as the accounts are. Throws when they cannot be read: an upload never guesses another order. */
+function uploadChains(now = Date.now()): Promise<UploadChains> {
+  if (!chains || now - chains.at > CHAINS_TTL_MS) {
+    const value = repos.mediaUploadChains.list().then((rows) => Object.fromEntries(rows.map((row) => [row.type, row.accountIds])) as UploadChains);
+    chains = { at: now, value };
+    value.catch(() => {
+      if (chains?.value === value) chains = null;
+    });
+  }
+  return chains.value;
 }
 
 export async function findAccount(id: string): Promise<MediaAccount | null> {
@@ -126,13 +142,37 @@ export function forgetUsage(): void {
   usage = null;
 }
 
-/**
- * Where a new file of `sizeBytes` may go, best first. The usage query runs
- * only when some account has a soft cap.
- */
-export async function candidatesFor(sizeBytes: number, skip: readonly string[] = []): Promise<MediaAccount[]> {
-  const { uploads: accounts } = await mediaStorage();
+/** Why some accounts cannot take a file of this size. The usage query runs only when one has a soft cap. */
+export async function uploadLimits(accounts: readonly MediaAccount[], sizeBytes: number): Promise<UploadLimits> {
   const capped = accounts.some((account) => account.capBytes !== null);
   const [full, used] = await Promise.all([fullAccounts(), capped ? usedBytes().catch(() => new Map<string, number>()) : new Map<string, number>()]);
-  return uploadCandidates(accounts, sizeBytes, { full, usedBytes: used, skip: new Set(skip) });
+  return limitsOf(accounts, sizeBytes, { full, usedBytes: used });
+}
+
+/**
+ * Where a new file of this type and size may go, best first: the type's Upload
+ * chain (upload-chain.ts) without the accounts that cannot take it. Empty when the
+ * chain has none left; another chain is never used instead.
+ */
+export async function candidatesFor(type: UploadType, sizeBytes: number, skip: readonly string[] = []): Promise<MediaAccount[]> {
+  const { uploads } = await mediaStorage();
+  const ordered = orderUploads(type, uploads, chainsApply(uploads) ? await uploadChains() : {});
+  const limits = await uploadLimits(ordered, sizeBytes);
+  return ordered.filter((account) => mayTakeFiles(account.id, limits) && !skip.includes(account.id));
+}
+
+/** The account a person chose for one file, in a chain or not, or why it cannot take the file. */
+export async function chosenAccount(id: string, sizeBytes: number): Promise<{ account: MediaAccount } | { refused: UploadLimit | "not-available" }> {
+  const find = async (maxAgeMs?: number) => (await mediaStorage(maxAgeMs)).uploads.find((each) => each.id === id);
+  const account = (await find()) ?? (await find(MISS_MAX_AGE_MS));
+  if (!account) return { refused: "not-available" };
+  const limit = (await uploadLimits([account], sizeBytes))[id];
+  return limit ? { refused: limit } : { account };
+}
+
+/** The accounts a person may choose for an upload: id and name, nothing else. An Environment account has no name but its id. */
+export async function uploadChoices(): Promise<Array<{ id: string; name: string }>> {
+  const uploads = (await mediaStorage()).uploads.filter((account) => !account.readOnly);
+  const names = new Map(chainsApply(uploads) ? (await repos.mediaAccounts.list()).map((row) => [row.id, row.name]) : []);
+  return uploads.map(({ id }) => ({ id, name: names.get(id) ?? id }));
 }

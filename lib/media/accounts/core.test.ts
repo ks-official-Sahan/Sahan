@@ -81,6 +81,7 @@ function world(overrides: Partial<AccountDeps> = {}) {
     chains: {
       dropAccount: async (id) => void state.chains.forEach((ids, type) => state.chains.set(type, ids.filter((each) => each !== id))),
     },
+    joinMainChain: async (id) => state.chains.get("main")?.push(id),
     audit: async (event) => {
       if (state.auditFails) throw new Error("no audit");
       state.audit.push(event);
@@ -414,4 +415,21 @@ test("the page sees which fields are saved; hints only for a developer; never th
   assert.equal(JSON.stringify([forOwner, forDeveloper]).includes(row.sealed), false);
   assert.equal("sealed" in forOwner || "hints" in forOwner, false);
   noCanary(forOwner, forDeveloper);
+});
+
+test("an account joins the Main upload chain when it passes, not again while it keeps passing", async () => {
+  const w = world();
+  w.state.chains.set("main", ["other"]);
+  w.state.answer = { passed: false, step: "write" };
+  await create(w);
+  assert.deepEqual(w.state.chains.get("main"), ["other"]);
+  w.state.answer = { passed: true };
+  await testAccount({ actor: owner, id: "r2-main" }, w.deps);
+  assert.deepEqual(w.state.chains.get("main"), ["other", "r2-main"]);
+  // Taken out by hand: a repeated test or new credentials do not put it back.
+  w.state.chains.set("main", ["other"]);
+  await testAccount({ actor: owner, id: "r2-main" }, w.deps);
+  await updateAccount({ actor: owner, id: "r2-main", secrets: { accessKeyId: "AKIANEWNEW", secretAccessKey: `${CANARY}-new` } }, w.deps);
+  assert.equal(w.state.rows.get("r2-main")?.testPassed, true);
+  assert.deepEqual(w.state.chains.get("main"), ["other"]);
 });

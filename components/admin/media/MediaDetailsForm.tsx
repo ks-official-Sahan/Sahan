@@ -7,13 +7,12 @@ import { Textarea, TextInput } from "@mantine/core";
 import Icon from "@/components/icons/Icon";
 import { buttonVariants } from "@/components/admin/ui/styles";
 import { deleteMedia, updateMedia } from "@/lib/actions/media";
-import type { MediaKind } from "@/lib/data/media";
 import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
 import { toast } from "@/lib/admin/toast";
 
 export default function MediaDetailsForm({
   mediaId,
-  kind,
+  altRequired,
   initialAlt,
   initialTitle,
   initialTags,
@@ -21,7 +20,8 @@ export default function MediaDetailsForm({
   canDelete,
 }: {
   mediaId: string;
-  kind: MediaKind;
+  /** An uploaded image needs alt text; other files, and the site's own images, do not. */
+  altRequired: boolean;
   initialAlt: string;
   initialTitle: string;
   initialTags: string[];
@@ -67,7 +67,7 @@ export default function MediaDetailsForm({
         return;
       }
       if (result.warning) toast.info(result.warning);
-      router.push("/admin/media");
+      router.push("/admin/media/library");
       router.refresh();
     } catch {
       setError("Could not delete media. Try again.");
@@ -88,7 +88,7 @@ export default function MediaDetailsForm({
           {message}
         </div>
       ) : null}
-      {kind === "IMAGE" && !initialAlt.trim() ? (
+      {altRequired && !initialAlt.trim() ? (
         <div role="status" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
           <p className="font-semibold">No alt text yet</p>
           <p className="mt-1">Screen readers skip this image until it has alt text. Describe it below and save.</p>
@@ -97,11 +97,11 @@ export default function MediaDetailsForm({
       <form onSubmit={save} className="space-y-4">
         <Textarea
           label="Alt text"
-          description={kind === "IMAGE" ? "Required for images. Describe the image in context." : "Optional description for this file."}
+          description={altRequired ? "Required for images. Describe the image in context." : "Optional description for this file."}
           value={alt}
           onChange={(event) => setAlt(event.currentTarget.value)}
           maxLength={500}
-          required={kind === "IMAGE"}
+          required={altRequired}
           readOnly={!canEdit}
           minRows={3}
         />

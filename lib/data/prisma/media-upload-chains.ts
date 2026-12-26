@@ -7,12 +7,17 @@ export function mediaUploadChainRepo(client: DbClient): MediaUploadChainRepo {
     list() {
       return client.mediaUploadChain.findMany({ where: { type: { in: [...UPLOAD_CHAIN_TYPES] } } }) as Promise<MediaUploadChainRow[]>;
     },
-    async put({ type, accountIds, updatedById }) {
-      const data = { accountIds, updatedById };
-      await client.mediaUploadChain.upsert({ where: { type }, create: { type, ...data }, update: data });
+    async replace(type, expected, accountIds, updatedById) {
+      const { count } =
+        expected === null
+          ? await client.mediaUploadChain.createMany({ data: accountIds ? [{ type, accountIds, updatedById }] : [], skipDuplicates: true })
+          : accountIds === null
+            ? await client.mediaUploadChain.deleteMany({ where: { type, accountIds: { equals: expected } } })
+            : await client.mediaUploadChain.updateMany({ where: { type, accountIds: { equals: expected } }, data: { accountIds, updatedById } });
+      return count > 0;
     },
-    async remove(type) {
-      const { count } = await client.mediaUploadChain.deleteMany({ where: { type } });
+    async append(type, accountId, updatedById) {
+      const { count } = await client.mediaUploadChain.updateMany({ where: { type, NOT: { accountIds: { has: accountId } } }, data: { accountIds: { push: accountId }, updatedById } });
       return count > 0;
     },
     async dropAccount(accountId, updatedById) {

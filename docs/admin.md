@@ -1331,6 +1331,16 @@ stays first, with the id `cloudinary`.
   not read-only, not marked full, and under its soft cap
   (`MEDIA_ACCOUNT_<n>_CAP_GB`). To change the order, renumber the slots.
   Never change an `_ID` that already holds files.
+- **Upload chains** (`/admin/media/chain`, developers and super admins) order the
+  accounts added in the panel. Images, documents, videos, AI images and
+  feedback avatars follow the Main upload chain until they get their own list.
+  Once an order is saved, an account in no chain takes no files by itself.
+  When no account in a type's own list can take a file, the upload is refused:
+  the Main upload chain is not used instead. The slot order above applies while
+  no account in the panel can take files.
+- **Choosing an account.** With more than one account, the upload dialog offers
+  "Automatic" and each account by name. A file sent to a chosen account goes
+  there or stops with the reason.
 - **Failover.** When an account is full, rate-limited, down or refusing its
   keys, the upload moves to the next one. Only a real "full" answer keeps an
   account out of uploads, for `MEDIA_FULL_TTL_S` (6 hours by default). A file
@@ -1366,9 +1376,15 @@ To add a photo:
    size, adds a preview line to `lib/works/previews.json` and removes the local
    file. When any step fails, all local files stay.
 3. Use the short path in the content, and commit `lib/works/previews.json`.
+4. In Media > Library, press **Sync site files** (super admins and developers).
+   It lists the `site/` folder on Cloudinary and adds what is missing. It is
+   safe to repeat, and it never removes a row. It needs a Media account whose
+   cloud is `SITE_CLOUD`.
 
 Good to know:
 
+- **Site files cannot be deleted in the admin panel.** Their title, alt text and
+  tags can be edited; that changes the library only, not the site.
 - **To change a photo, give it a new name.** Browsers keep a photo under its
   address for a month, so the script refuses a name that is already used.
 - **Never delete the `site/` folder on Cloudinary**, and keep the account. There

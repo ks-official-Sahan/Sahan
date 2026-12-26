@@ -82,7 +82,7 @@ export function useStepUp({ factors, secondsLeft }: { factors: Factors; secondsL
     setError(null);
     ticket.forget();
     asker.finish(true);
-    toast.success("AI actions are unlocked for 30 minutes.");
+    toast.success("Sensitive actions are unlocked for 30 minutes.");
   }
 
   function fail(error: string, message?: string, forget = false) {
@@ -135,7 +135,7 @@ export function useStepUp({ factors, secondsLeft }: { factors: Factors; secondsL
       const result = await lockStepUpAction();
       if (!result.ok) return setNotice(messageFor(result.error, (result as { message?: string }).message));
       setClock({ deadline: null, now: Date.now() });
-      toast.success("Locked. Sensitive AI actions ask for a check again.");
+      toast.success("Locked. Sensitive actions ask for a check again.");
     } catch {
       setNotice(messageFor("unexpected"));
     } finally {

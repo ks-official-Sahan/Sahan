@@ -44,7 +44,7 @@ export interface AdminNavItem {
   group: AdminNavGroupId;
   /** Two keys pressed in turn, e.g. "g l" (go to Leads). Unique across nav and commands (nav.test.ts). */
   shortcut?: string;
-  /** Sub-pages listed under the item. The first is the item's own page ("Overview"). */
+  /** Sub-pages listed under the item. The first is the item's own page ("Overview"), when it has one. */
   children?: readonly AdminNavChild[];
 }
 
@@ -74,7 +74,18 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     ],
   },
   { href: "/admin/blog", label: "Blog", icon: "book", permission: "viewBlog", group: "content", shortcut: "g b" },
-  { href: "/admin/media", label: "Media", icon: "camera", permission: "viewMedia", group: "content", shortcut: "g m" },
+  {
+    href: "/admin/media",
+    label: "Media",
+    icon: "camera",
+    permission: "viewMedia",
+    group: "content",
+    shortcut: "g m",
+    children: [
+      { href: "/admin/media/library", label: "Library", permission: "viewMedia" },
+      { href: "/admin/media/chain", label: "Upload chain", permission: "manageMediaAccounts" },
+    ],
+  },
   { href: "/admin/trash", label: "Trash", icon: "trash", permission: ["deleteBlog", "deleteMedia", "publishCollections"], group: "content", shortcut: "g t" },
   { href: "/admin/leads", label: "Leads", icon: "mail-filled", permission: "viewLeads", group: "audience", shortcut: "g l" },
   { href: "/admin/feedback", label: "Feedback", icon: "message-circle", permission: "feedback:read", group: "audience" },
@@ -129,9 +140,9 @@ export function navFor(granted: Iterable<Permission>): AdminNavSection[] {
     ...group,
     items: ADMIN_NAV.filter((item) => item.group === group.id && allows(item.permission, allowed) && (!item.alsoNeeds || allowed.has(item.alsoNeeds))).map((item) => {
       if (!item.children) return item;
-      // A single visible sub-page is just the item itself: drop the sub-list.
+      // A lone sub-page that is the item's own page says nothing new: drop the sub-list.
       const children = item.children.filter((child) => allowed.has(child.permission));
-      return { ...item, children: children.length > 1 ? children : undefined };
+      return { ...item, children: children.some((child) => child.href !== item.href) ? children : undefined };
     }),
   })).filter((section) => section.items.length > 0);
 }

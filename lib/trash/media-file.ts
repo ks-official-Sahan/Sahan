@@ -20,8 +20,10 @@ export function trashedFile(entityType: string, data: unknown): TrashedFile | nu
     return row?.avatarAccountId && row.avatarPublicId ? { accountId: row.avatarAccountId, publicId: row.avatarPublicId } : null;
   }
   if (entityType !== "MediaAsset") return null;
-  const asset = (data as { asset?: { provider?: string; accountId?: string; publicId?: string | null } } | null)?.asset;
+  const asset = (data as { asset?: { provider?: string; accountId?: string; publicId?: string | null; origin?: string } } | null)?.asset;
   if (!asset?.provider || !STORED.has(asset.provider) || !asset.publicId) return null;
+  // The site's code refers to its own files by address: a purge never takes one.
+  if (asset.origin === "SITE") return null;
   // Snapshots taken before accounts existed belong to the legacy Cloudinary account.
   return { accountId: asset.accountId || LEGACY_ACCOUNT_ID, publicId: asset.publicId };
 }

@@ -58,6 +58,8 @@ export interface MediaAccountRepo {
    * do not wait for each other.
    */
   hold(id: string): Promise<boolean>;
+  /** `hold` for every account; their ids. For the transaction that saves an Upload chain, so it never names a removed account. */
+  holdAll(): Promise<string[]>;
   /**
    * For the transaction that removes the account: waits for every hold, then
    * keeps new ones out. False when there is no such account. Count its files

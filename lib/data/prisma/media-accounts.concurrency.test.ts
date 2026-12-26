@@ -125,6 +125,20 @@ test("uploads do not wait for each other, or for an account being edited", { ski
   await Promise.all([first.commit(), second.commit(), edit.commit()]);
 });
 
+test("an Upload chain being saved never names an account that is being removed", { skip }, async () => {
+  await account("a");
+  await account("b");
+  const removal = await begin();
+  await removal.accounts.lock("a");
+  const save = await begin();
+  const ids = save.accounts.holdAll();
+  assert.equal(await blocked(ids), true);
+  await removal.pg.query("DELETE FROM media_accounts WHERE id = 'a'");
+  await removal.commit();
+  assert.deepEqual(await ids, ["b"]);
+  await save.commit();
+});
+
 test("forty uploads against one removal: never a file without its account", { skip }, async () => {
   for (let round = 0; round < 10; round += 1) {
     await pool.query("TRUNCATE media_assets, media_accounts");

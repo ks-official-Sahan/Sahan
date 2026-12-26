@@ -13,7 +13,7 @@ export default function MediaDetailSkeleton() {
           <div className="rounded-2xl border border-border p-6">
             <div className={`${bar} h-5 w-24`} />
             <div className="mt-4 divide-y divide-border">
-              {Array.from({ length: 6 }, (_, index) => (
+              {Array.from({ length: 8 }, (_, index) => (
                 <div key={index} className="flex items-center justify-between gap-4 py-2.5">
                   <div className={`${bar} h-4 w-20`} />
                   <div className={`${bar} h-4 w-32`} />
