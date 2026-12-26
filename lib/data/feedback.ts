@@ -16,6 +16,9 @@ export interface FeedbackAvatar {
   url: string;
 }
 
+/** A newly stored avatar. `panel`: its account was added in the panel, so it may be removed before the row is saved. */
+export type NewFeedbackAvatar = FeedbackAvatar & { panel?: boolean };
+
 export interface FeedbackRow {
   id: string;
   name: string;
@@ -65,7 +68,7 @@ export type NewFeedback = Pick<
   FeedbackRow,
   "name" | "email" | "roleLine" | "message" | "rating" | "serviceGroupId" | "status" | "spamScore" | "ipHash" | "userAgent" | "notifyStatus" | "thanksStatus" | "rejectedAt"
 > & {
-  avatar: FeedbackAvatar | null;
+  avatar: NewFeedbackAvatar | null;
   /** Made by the caller when the write may wait in the queue (lib/neon/outbox). */
   id?: string;
   createdAt?: Date;
@@ -89,6 +92,10 @@ export interface FeedbackListQuery {
 export type FeedbackMove = "up" | "down" | "top";
 
 export interface FeedbackRepo {
+  /**
+   * An avatar on a panel account is kept only while that account exists; save
+   * mediaAccounts.hold with it, in one transaction (lib/feedback/service.ts).
+   */
   create(input: NewFeedback): Promise<FeedbackRow>;
   /** True when this email already sent this exact message since `since`. */
   hasRecentDuplicate(input: { email: string; message: string; since: Date }): Promise<boolean>;

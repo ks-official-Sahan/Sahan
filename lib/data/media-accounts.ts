@@ -34,6 +34,14 @@ export type NewMediaAccount = Pick<MediaAccountRow, "id" | "provider" | "name" |
 /** The id and the service never change: every stored file names its account. */
 export type MediaAccountPatch = Partial<Omit<MediaAccountRow, "id" | "provider" | "createdAt" | "updatedAt">>;
 
+/** What still names an account, so it cannot be removed. */
+export interface AccountFiles {
+  files: number;
+  /** Media files and Feedback avatars in the trash. */
+  trashed: number;
+  avatars: number;
+}
+
 export interface MediaAccountRepo {
   /** Oldest first. */
   list(): Promise<MediaAccountRow[]>;
@@ -44,6 +52,20 @@ export interface MediaAccountRepo {
   update(id: string, patch: MediaAccountPatch): Promise<boolean>;
   /** Replaces only the sealed text, and only while it still equals `expected`. True when written. */
   replaceSealed(id: string, expected: string, sealed: string): Promise<boolean>;
+  /**
+   * For the transaction that saves a file: keeps the account from being removed
+   * until it ends. False when the panel has no such account (any more). Holds
+   * do not wait for each other.
+   */
+  hold(id: string): Promise<boolean>;
+  /**
+   * For the transaction that removes the account: waits for every hold, then
+   * keeps new ones out. False when there is no such account. Count its files
+   * after this, not before.
+   */
+  lock(id: string): Promise<boolean>;
+  /** Counted in one statement, so a file on its way to or from the trash is never missed. */
+  filesOf(id: string): Promise<AccountFiles>;
   /** True when an account was removed. Its files are not checked here. */
   remove(id: string): Promise<boolean>;
 }

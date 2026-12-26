@@ -105,3 +105,12 @@ test("Feedback that could not be stored or queued is an error, and the retry is 
   await assert.rejects(submitFeedback(DATA, META, NOW, f.deps), /quota/);
   assert.deepEqual(f.emails, []);
 });
+
+test("an avatar on a panel account is saved together with a hold on that account", async () => {
+  const f = fakes("up");
+  const outcome = await submitFeedback(DATA, { ...META, avatar: { ...META.avatar, panel: true } }, NOW, f.deps);
+  await f.settle();
+  assert.deepEqual(f.names(f.stored).slice(0, 2), ["mediaAccounts.hold", "feedback.create"]);
+  assert.equal(part(f.stored[0], 2), "acc");
+  assert.equal(outcome.kind === "created" && outcome.feedback.serviceName, "Web apps", "the outcome is the stored row, not the hold");
+});

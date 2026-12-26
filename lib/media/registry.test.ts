@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { sealSecretSet } from "@sahan-sac/media-kit/seal";
 
-import { accountFetch, buildRegistry, registryReader, type PanelAccount } from "./registry";
+import { accountById, accountFetch, buildRegistry, registryReader, type PanelAccount } from "./registry";
 
 const KEY = "k".repeat(40);
 const OTHER_KEY = "z".repeat(40);
@@ -61,12 +61,27 @@ test("an imported account replaces the environment account of the same id", () =
   assert.deepEqual(ids(registry.uploads), ["cloudinary"]);
 });
 
-test("one id is one account: an imported account that failed its test or is read-only takes no files as its environment twin either", () => {
-  for (const change of [{ testPassed: false }, { readOnly: true }]) {
-    const registry = build([row("cloudinary", change)]);
-    assert.deepEqual(registry.accounts.map((account) => [account.id, account.source]), [["cloudinary", "panel"], ["env-second", "environment"]]);
-    assert.deepEqual(ids(registry.uploads), ["env-second"]);
-  }
+test("an imported account that has not passed its test leaves its files to its environment twin, a read-only one does not", () => {
+  const uploads = (change: Partial<PanelAccount>, key?: string) => build([row("cloudinary", change, key)]).uploads.map((account) => [account.id, account.source]);
+  const twin = ["cloudinary", "environment"];
+  const second = ["env-second", "environment"];
+  assert.deepEqual(uploads({ testPassed: false }), [twin, second]);
+  assert.deepEqual(uploads({ testPassed: null }), [twin, second]);
+  assert.deepEqual(uploads({ readOnly: true }), [second]);
+  assert.deepEqual(uploads({ readOnly: true, testPassed: null }), [second]);
+  assert.deepEqual(uploads({ readOnly: true }, OTHER_KEY), [second], "also when its saved credentials do not open");
+});
+
+test("one id is one account in the list that serves files: the panel's", () => {
+  const { accounts } = build([row("cloudinary", { testPassed: false })]);
+  assert.deepEqual(accounts.map((account) => [account.id, account.source]), [["cloudinary", "panel"], ["env-second", "environment"]]);
+});
+
+test("a file taken by the environment twin is looked up with the twin's credentials", () => {
+  assert.equal(accountById(build([row("cloudinary", { testPassed: false })]), "cloudinary")?.source, "environment");
+  assert.equal(accountById(build([row("cloudinary", { readOnly: true })]), "cloudinary")?.source, "panel");
+  assert.equal(accountById(build([row("cloudinary", { testPassed: false }), row("panel-a")]), "cloudinary")?.source, "panel", "a usable panel account: the twin takes nothing");
+  assert.equal(accountById(build([]), "gone"), null);
 });
 
 test("an account whose credentials do not open is a named problem, and the environment stands", () => {
