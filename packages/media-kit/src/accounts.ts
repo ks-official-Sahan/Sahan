@@ -1,6 +1,7 @@
-// Storage accounts: up to 10 each of Cloudinary, AWS S3 and Cloudflare R2,
+// Environment accounts: up to 10 each of Cloudinary, AWS S3 and Cloudflare R2,
 // in one priority order. Read from numbered env slots so secrets stay in the
-// environment, never in the database:
+// environment. Accounts an app saves itself are built by build-account.ts, with
+// no limit on their number:
 //
 //   MEDIA_ACCOUNT_<n>_ID         stable id, recorded on every asset (a-z 0-9 -)
 //   MEDIA_ACCOUNT_<n>_PROVIDER   cloudinary | s3 | r2
@@ -60,9 +61,10 @@ export const MAX_ACCOUNTS_PER_PROVIDER = 10;
 export const MAX_SLOTS = 30;
 export const LEGACY_ACCOUNT_ID = "cloudinary";
 
-const ID = /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
-const BUCKET = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
-const REGION = /^[a-z0-9-]{2,32}$/;
+/** What an account id looks like: 1-32 lowercase letters, digits or dashes. */
+export const ACCOUNT_ID = /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
+export const BUCKET_NAME = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
+export const REGION_NAME = /^[a-z0-9-]{2,32}$/;
 
 export type EnvSource = Record<string, string | undefined>;
 
@@ -78,7 +80,8 @@ const read = (env: EnvSource, name: string) => {
   return value ? value : undefined;
 };
 
-function httpsBase(raw: string | undefined): string | null {
+/** An https address without a trailing slash, query or login; null for anything else. */
+export function httpsBase(raw: string | undefined): string | null {
   if (!raw) return null;
   try {
     const url = new URL(raw);
@@ -90,7 +93,7 @@ function httpsBase(raw: string | undefined): string | null {
 }
 
 /** cloudinary://<key>:<secret>@<cloud>, the format Cloudinary's dashboard copies. */
-function parseCloudinaryUrl(raw: string): { cloudName: string; apiKey: string; apiSecret: string } | null {
+export function parseCloudinaryUrl(raw: string): { cloudName: string; apiKey: string; apiSecret: string } | null {
   try {
     const url = new URL(raw);
     if (url.protocol !== "cloudinary:" || !url.hostname || !url.username || !url.password) return null;
@@ -116,7 +119,7 @@ function slotAccount(env: EnvSource, slot: number, problems: string[]): StorageA
   const id = read(env, `${prefix}_ID`);
   const provider = read(env, `${prefix}_PROVIDER`)?.toLowerCase();
   if (!id && !provider) return null;
-  if (!id || !ID.test(id)) {
+  if (!id || !ACCOUNT_ID.test(id)) {
     problems.push(`${prefix}_ID must be 1-32 lowercase letters, digits or dashes; slot skipped`);
     return null;
   }
@@ -150,15 +153,15 @@ function slotAccount(env: EnvSource, slot: number, problems: string[]): StorageA
     } else {
       region = read(env, `${prefix}_REGION`);
       const custom = read(env, `${prefix}_ENDPOINT`);
-      endpoint = custom ? httpsBase(custom) : region && REGION.test(region) ? `https://s3.${region}.amazonaws.com` : null;
-      if (!region || !REGION.test(region)) problems.push(`${prefix}_REGION must be an AWS region such as us-east-1`);
+      endpoint = custom ? httpsBase(custom) : region && REGION_NAME.test(region) ? `https://s3.${region}.amazonaws.com` : null;
+      if (!region || !REGION_NAME.test(region)) problems.push(`${prefix}_REGION must be an AWS region such as us-east-1`);
       if (custom && !endpoint) problems.push(`${prefix}_ENDPOINT must be an https URL`);
     }
-    const bucketOk = Boolean(bucket && BUCKET.test(bucket));
+    const bucketOk = Boolean(bucket && BUCKET_NAME.test(bucket));
     if (!bucketOk) problems.push(`${prefix}_BUCKET must be a valid bucket name`);
     if (!accessKeyId || !secretAccessKey) problems.push(`${prefix} needs ${prefix}_ACCESS_KEY_ID and ${prefix}_SECRET_ACCESS_KEY`);
     if (!publicUrl) problems.push(`${prefix}_PUBLIC_URL must be the https base URL the files are served from`);
-    if (!bucketOk || !bucket || !accessKeyId || !secretAccessKey || !publicUrl || !endpoint || !region || !REGION.test(region)) {
+    if (!bucketOk || !bucket || !accessKeyId || !secretAccessKey || !publicUrl || !endpoint || !region || !REGION_NAME.test(region)) {
       problems.push(`${prefix} (${provider}) slot skipped`);
       return null;
     }

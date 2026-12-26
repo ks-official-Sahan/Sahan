@@ -19,6 +19,8 @@ Headless and framework-agnostic: no Prisma, no database access, no Next.js APIs.
 | `@sahan-sac/media-kit/storage` | `classifyFailure`, `StorageError`, `uploadCandidates`, `withFailover` |
 | `@sahan-sac/media-kit/bucket` | `presignBucketUpload`, `headObject`, `putObject`, `deleteObject`, `newObjectKey`, `objectPublicUrl` (S3 and R2 over `fetch`) |
 | `@sahan-sac/media-kit/sigv4` | `signS3Request`, `presignS3Url` (AWS Signature Version 4, no SDK) |
+| `@sahan-sac/media-kit/build-account` | `ACCOUNT_FIELDS` (settings and secret fields per service), `buildStorageAccount(input)`: a `StorageAccount` from values your app saved, or the problem of each field, never its value |
+| `@sahan-sac/media-kit/seal` | Sealing of saved secret fields: `sealSecretSet`, `openSecretSet`, `credentialKeys`, `credentialKeyProblem` (AES-256-GCM, key derived with HKDF, account id and field as additional data) |
 
 `cloudinary` imports `server-only` (it makes network calls with a secret): use it from server code only. `config`, `validation`, `signature` and `delivery` are pure and import nothing app-specific — `validation` and `config` are safe in the browser, so the media picker can validate a file before it uploads. `upload-client` runs in the browser.
 
@@ -40,7 +42,7 @@ const schema = z.object({ ...mediaEnvSchema.shape, DATABASE_URL: z.string() });
 
 ## Several storage accounts
 
-Up to 10 accounts each of Cloudinary, AWS S3 and Cloudflare R2, read from numbered env slots. The slot number is the priority; the id is stable and is what each stored asset records, so reordering slots never re-points an old file.
+Up to 10 accounts each of Cloudinary, AWS S3 and Cloudflare R2, read from numbered env slots. Accounts your app saves itself have no limit: build each with `buildStorageAccount`. The slot number is the priority; the id is stable and is what each stored asset records, so reordering slots never re-points an old file.
 
 | Variable | Meaning |
 | --- | --- |

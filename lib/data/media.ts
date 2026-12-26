@@ -1,12 +1,15 @@
-export type MediaKind = "IMAGE" | "VIDEO" | "DOCUMENT";
+export type MediaKind = "IMAGE" | "VIDEO" | "DOCUMENT" | "AUDIO";
+/** SITE: the site's own photos and music, which its code refers to by address. */
+export type MediaOrigin = "UPLOAD" | "SITE";
 export type MediaProvider = "LOCAL" | "CLOUDINARY" | "S3" | "R2";
 
 export interface MediaAssetRow {
   id: string;
   provider: MediaProvider;
-  /** Storage account holding the file (MEDIA_ACCOUNT_<n>_ID, or "cloudinary"). */
+  /** Media account holding the file: a panel account's id, a MEDIA_ACCOUNT_<n>_ID, or "cloudinary". */
   accountId: string;
   kind: MediaKind;
+  origin: MediaOrigin;
   /** Absolute delivery URL (Cloudinary or a bucket's public URL), or a /works/... path for LOCAL assets. */
   url: string;
   publicId: string | null;

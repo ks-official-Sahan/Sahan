@@ -285,6 +285,10 @@ The AI permissions (seed version 7) are `viewAi`, `manageAi` and
 Managers and editors hold none of the three. Run `pnpm db:seed` after deploying
 this release.
 
+The media account permissions (seed version 8) are `manageMediaAccounts`
+(developers and super admins) and `revealMediaCredentials` (developers only).
+Neither can be granted to a role.
+
 ## Vulnerability reports (security.txt)
 
 `/.well-known/security.txt` (RFC 9116, `app/.well-known/security.txt/route.ts`)

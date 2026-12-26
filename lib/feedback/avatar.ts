@@ -50,7 +50,7 @@ export async function storeAvatar(webp: Buffer): Promise<FeedbackAvatar> {
 
 /** Best effort: a file left behind is only wasted space, never a broken page. */
 export async function removeAvatar(avatar: Pick<FeedbackAvatar, "accountId" | "publicId">): Promise<void> {
-  const account = findAccount(avatar.accountId);
+  const account = await findAccount(avatar.accountId);
   if (!account) return;
   try {
     await fileStore(account).remove(avatar.publicId);
