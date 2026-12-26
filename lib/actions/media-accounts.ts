@@ -64,7 +64,8 @@ async function applied<T extends { ok: boolean }>(result: T): Promise<WithHosts<
   if (!result.ok) return result as WithHosts<T>;
   dropMediaAccounts();
   const hostsChanged = await refreshMediaHosts();
-  revalidatePath("/admin/media", "layout");
+  // With the route group: a "layout" path matches the route files, not the URL.
+  revalidatePath("/admin/(panel)/media", "layout");
   revalidatePath("/admin/settings");
   return { ...result, hostsChanged } as unknown as WithHosts<T>;
 }
