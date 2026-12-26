@@ -55,6 +55,8 @@ const objectOf = (names: readonly string[]) =>
 
 /** The rows that may hold the file, by place. Coarse: the matcher decides on the values. */
 async function candidates(client: DbClient, file: FileLocation, lock: boolean): Promise<Array<{ place: Place; rows: Row[] }>> {
+  // Every text contains the empty one, so every row would be read and locked.
+  if (!file.publicId) throw new Error("The file has no public id");
   const searches = PLACES.map((place, index) => {
     const found = columnsOf(place).map((name) => Prisma.sql`strpos(${column(name)}::text, needle.in_address) > 0 OR strpos(${column(name)}::text, needle.in_file_id) > 0`);
     return Prisma.sql`SELECT ${index}::int AS place, ${keyOf(place)} AS id FROM ${table(place.table)}, needle WHERE ${Prisma.join(found, " OR ")}`;

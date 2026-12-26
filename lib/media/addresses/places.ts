@@ -18,7 +18,6 @@ export interface Place {
 }
 
 export const PLACES: readonly Place[] = [
-  { model: "MediaAsset", table: "media_assets", columns: { url: "text" }, file: { accountId: "accountId", publicId: "publicId", url: "url", provider: "provider" } },
   {
     model: "Post",
     table: "posts",
@@ -48,6 +47,8 @@ export const PLACES: readonly Place[] = [
   { model: "User", table: "users", columns: { image: "text", bio: "text" } },
   { model: "Inquiry", table: "inquiries", columns: { notes: "text" } },
   { model: "Product", table: "monitor_products", columns: { notes: "text" } },
+  // Last: a post or project save locks its own row before the library row, so a switch does too.
+  { model: "MediaAsset", table: "media_assets", columns: { url: "text" }, file: { accountId: "accountId", publicId: "publicId", url: "url", provider: "provider" } },
 ];
 
 /** Fields that hold no address of ours, grouped by why. Names are separated by spaces. */

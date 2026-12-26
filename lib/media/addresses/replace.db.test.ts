@@ -108,8 +108,8 @@ test("a library file and a feedback avatar change account, id and address togeth
   const changed = await replace();
 
   assert.deepEqual(changed, [
-    { entity: "MediaAsset", id: "m", refresh: {} },
     { entity: "Feedback", id: "f", refresh: {} },
+    { entity: "MediaAsset", id: "m", refresh: {} },
     // Its row did not change, but its page shows the moved file.
     { entity: "Post", id: "p", refresh: { slug: "with-cover", status: "PUBLISHED" } },
   ]);
@@ -177,4 +177,5 @@ test("an address is only ever a value: SQL in one is not run, and markup is refu
   assert.deepEqual(await replace(odd).catch(() => "refused"), "refused");
   assert.equal(await used({ ...OLD, publicId: "x');DROP TABLE posts;--" }), false);
   await assert.rejects(replace(OLD, { ...NEW, url: 'https://a.example/x.png"><script>' }), /address/);
+  await assert.rejects(replace({ ...OLD, publicId: "" }), /public id/);
 });
