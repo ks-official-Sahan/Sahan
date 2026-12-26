@@ -1,6 +1,6 @@
 # @sahan-sac/media-kit
 
-The media layer (Cloudinary, AWS S3 and Cloudflare R2) shared by the app's admin media library: config and format/size rules, HMAC signing for `/media` delivery URLs and Cloudinary uploads, delivery URL transforms, a browser upload client, and a typed `CloudinaryClient` for the Admin API.
+The media layer (Cloudinary, AWS S3, Cloudflare R2 and other S3 services) shared by the app's admin media library: config and format/size rules, HMAC signing for `/media` delivery URLs and Cloudinary uploads, delivery URL transforms, a browser upload client, and a typed `CloudinaryClient` for the Admin API.
 
 Headless and framework-agnostic: no Prisma, no database access, no Next.js APIs. Everything takes a parsed env or config object; only `mediaEnvFromProcess()` reads `process.env`. The DB-backed service (`MediaAsset` rows, audit trail) stays in the app at `lib/media/service.ts`.
 
@@ -9,20 +9,21 @@ Headless and framework-agnostic: no Prisma, no database access, no Next.js APIs.
 | Import | What |
 | --- | --- |
 | `@sahan-sac/media-kit/env` | `mediaEnvSchema` (zod), `parseMediaEnv(source)`, `mediaEnvFromProcess()`, `MediaEnv` |
-| `@sahan-sac/media-kit/config` | `MEDIA_CONFIG` (formats, size limits, allowed widths and qualities; the upload folder is your app's own constant), `MediaKind`, `getMediaKind`, `validateMediaFormat`, `getMaxSizeBytes` |
+| `@sahan-sac/media-kit/config` | `MEDIA_CONFIG` (formats and size limits of images, PDFs and MP4 or WebM videos, allowed widths and qualities; the upload folder is your app's own constant), `MediaKind`, `getMediaKind`, `validateMediaFormat`, `getMaxSizeBytes` |
 | `@sahan-sac/media-kit/validation` | `validateMediaUpload`, `validateMediaMetadata`, `isAllowedWidth`, `isAllowedQuality` |
 | `@sahan-sac/media-kit/signature` | `signMediaUrl`, `verifyMediaSignature`, `signCloudinaryUpload` |
 | `@sahan-sac/media-kit/delivery` | `cloudinaryImageUrl`, `cloudinarySrcSet` |
 | `@sahan-sac/media-kit/cloudinary` | `CloudinaryClient` (`getAsset` and `deleteAsset` take a resource type, `image` by default; `listAssets` pages through a prefix), `cloudinaryConfigFromEnv`, `CloudinaryAsset`, `CloudinaryListedAsset`, `CloudinaryResourceType`, `UploadBase64Result` |
 | `@sahan-sac/media-kit/upload-client` | `uploadToMediaLibrary`, `base64ToBlob`, `RegisterUpload` |
-| `@sahan-sac/media-kit/accounts` | `storageAccountsFromEnv(env)`, `describeAccount`, `deliveryHosts`, `StorageAccount` (Cloudinary, S3 and R2 accounts in priority order) |
+| `@sahan-sac/media-kit/accounts` | `storageAccountsFromEnv(env)`, `describeAccount`, `deliveryHosts`, `uploadOrigins` (where browsers send files, for a content policy), `StorageAccount` (Cloudinary, S3 and R2 accounts in priority order) |
 | `@sahan-sac/media-kit/storage` | `classifyFailure`, `StorageError`, `uploadCandidates`, `withFailover` |
 | `@sahan-sac/media-kit/bucket` | `presignBucketUpload`, `headObject`, `putObject`, `deleteObject`, `newObjectKey`, `objectPublicUrl` (S3 and R2 over `fetch`) |
 | `@sahan-sac/media-kit/sigv4` | `signS3Request`, `presignS3Url` (AWS Signature Version 4, no SDK) |
 | `@sahan-sac/media-kit/build-account` | `ACCOUNT_FIELDS` (settings and secret fields per service), `buildStorageAccount(input)`: a `StorageAccount` from values your app saved, or the problem of each field, never its value |
 | `@sahan-sac/media-kit/seal` | Sealing of saved secret fields: `sealSecretSet`, `openSecretSet`, `credentialKeys`, `credentialKeyProblem` (AES-256-GCM, key derived with HKDF, account id and field as additional data) |
+| `@sahan-sac/media-kit/usage` | `fetchCloudinaryUsage`, `measureBucketStep` (adds up a bucket's listing in steps that can be resumed), `fetchR2AccountUsage` (storage and operations of a whole Cloudflare account), `defaultCaps`, `evaluateCaps` (warning from 80%, full from 95%) |
 
-`cloudinary` imports `server-only` (it makes network calls with a secret): use it from server code only. `config`, `validation`, `signature` and `delivery` are pure and import nothing app-specific — `validation` and `config` are safe in the browser, so the media picker can validate a file before it uploads. `upload-client` runs in the browser.
+`cloudinary` imports `server-only` (it makes network calls with a secret): use it from server code only. `usage`, `seal`, `bucket` and `sigv4` take secrets too: keep them on the server. `config`, `validation`, `signature` and `delivery` are pure and import nothing app-specific — `validation` and `config` are safe in the browser, so the media picker can validate a file before it uploads. `upload-client` runs in the browser.
 
 ## Environment
 

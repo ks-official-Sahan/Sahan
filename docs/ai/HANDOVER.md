@@ -51,7 +51,7 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 ## Settings, emails, dialogs and provider limits (portfolio 4.0.0, 2026-12-26)
 
-- Branch `feat/settings-and-emails`, on top of the redesign (PR 188). Issues: spec #189, tickets #190 to #194.
+- Merged to master as PR 196. Issues: spec #189, tickets #190 to #194.
 - Settings was redesigned: `SettingsLayout`, `SettingsNav`, `SettingsFields`. Chatbot settings and Blog writer use the same layout, so check all three when it changes.
 - The admin asks with `ConfirmDialog` (`DESIGN.md`, "Confirm dialog"). In e2e use `confirmDialog`, `acceptConfirm` and `cancelConfirm` from `e2e/helpers.ts`, after the click.
 - Every email uses the new `renderEmail` layout, including the draft-answers and GitHub-token emails that were built by hand. The new-device alert carries a sign-in link and restarts the renewal clock.
@@ -60,6 +60,19 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 - Paid use and prompt training are set in the row on Providers, on the provider's page, or with "Allow" on a skipped model in Chains. All three use `components/admin/ai/use-policy-change.ts`; the caller must render `step.dialog`, or a locked window blocks the change without a word.
 - ai-core and email-kit have changesets (minor). blog-kit and chat-kit move with ai-core.
 - Not checked: a real phone, real Gmail, Outlook and Apple Mail, and real AI providers.
+
+## Media accounts (portfolio 4.1.0, 2026-12-26)
+
+- Branch `feat/media-accounts`, not merged. Spec #198, tickets #200 to #206. Operator guide: `docs/admin.md`, "Media accounts" and "Set up a storage service". Terms: `packages/media-kit/GLOSSARY.md`.
+- One migration, `20261226120000_media_accounts`. It only adds things. Merging to master applies it to production, so the owner approves first. Read `docs/ai/ROLLBACK.md`, section 9.
+- The owner has to set `MEDIA_CREDENTIALS_KEY` in every environment that uses the production database, redeploy, and run `pnpm db:seed` (seed version 8).
+- Media is now four pages: Overview, Library, Upload chain and Accounts. The old address `/admin/media` shows the Overview.
+- `lib/media/registry.ts` decides which accounts exist and which take files. Never read `MEDIA_ACCOUNT_*` or the table anywhere else.
+- Every transaction that saves a file calls `holdAccount` first. Without it an account can be removed under the file.
+- Measuring runs inside `/api/cron/token-expiry`. It adds no schedule.
+- After "Sync site files" the site's photos are in the library. They cannot be deleted there.
+- media-kit and auth-kit have changesets (minor).
+- Not checked: a real R2, S3, Neon or Supabase bucket, Cloudflare's analytics with a real token, and a real phone. The setup steps were read in each service's documentation, not tried.
 
 ## Mobile feel (2026-12-22)
 

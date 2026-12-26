@@ -223,3 +223,35 @@ sequenceDiagram
     end
   end
 ```
+
+## 8. Media upload
+
+```mermaid
+sequenceDiagram
+  participant U as Upload dialog (browser)
+  participant S as GET /api/admin/uploads/sign
+  participant R as Media registry and Upload chains (lib/media/)
+  participant P as Storage service
+  participant A as registerUpload (Server Action)
+  participant DB as Postgres
+
+  U->>S: file name, size, chosen account or none, accounts to skip
+  S->>S: uploadMedia permission, origin, rate limit, type and size
+  S->>R: accounts for this type
+  Note over R: panel accounts that passed their test, in the order of the type's chain, else the Main chain<br/>no usable panel account: the Environment accounts, in slot order
+  R-->>S: first account that is not full, read-only or over its cap
+  alt none, or the chosen account cannot take it
+    S-->>U: refused, with the reason
+  else
+    S-->>U: signature or presigned PUT for that account
+    U->>P: the file, straight from the browser
+    alt full, too busy, down or keys refused
+      U->>S: ask again, skipping this account (never when the account was chosen)
+    else stored
+      U->>A: account, id, folder
+      A->>P: check type and size with the service
+      A->>DB: one transaction: hold the account, save the asset and its audit row
+      A-->>U: saved
+    end
+  end
+```

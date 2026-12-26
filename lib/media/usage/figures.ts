@@ -102,3 +102,16 @@ export function isFullForUpload(input: { row?: CapsRow | null; capBytes: number 
     : evaluateCaps({ recordedBytes, measuredBytes: null, capBytes, creditsUsed: null, creditCap: null, newFileBytes: sizeBytes });
   return verdict.state === "full";
 }
+
+/** The accounts at a cap for a file of this size, as limits (upload-chain.ts). */
+export function overCapAccounts(
+  accounts: ReadonlyArray<{ id: string; source: "panel" | "environment"; capBytes: number | null }>,
+  rows: ReadonlyMap<string, CapsRow>,
+  usedBytes: ReadonlyMap<string, number>,
+  sizeBytes: number,
+): Record<string, "over-cap"> {
+  const full = accounts.filter(({ id, source, capBytes }) =>
+    isFullForUpload({ row: source === "panel" ? rows.get(id) : null, capBytes, recordedBytes: usedBytes.get(id) ?? 0, sizeBytes }),
+  );
+  return Object.fromEntries(full.map(({ id }) => [id, "over-cap" as const]));
+}

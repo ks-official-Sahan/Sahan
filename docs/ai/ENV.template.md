@@ -2,7 +2,7 @@
 
 Purpose: explain every env variable the app reads, what it does, where to get it, and how to rotate it. Names only. Never paste real values into this repo.
 
-Last updated: 2026-12-22
+Last updated: 2026-12-26
 
 Sources: `lib/env.ts` (Zod schema), `lib/env-rules.ts` (production rules), `.env.example` (names and comments), `docs/admin.md` (rotation), `docs/backups.md`, `docs/deploy-docker.md`, and `grep -rhoE "process\.env\.[A-Z0-9_]+"` over app, lib, proxy.ts, scripts, packages. Package schemas (`packages/*/src/env.ts`) were not read line by line. Their defaults below come from `.env.example` comments.
 
@@ -90,14 +90,16 @@ Sources: `lib/env.ts` (Zod schema), `lib/env-rules.ts` (production rules), `.env
 
 ## Media (Cloudinary, S3, R2)
 
+Media accounts are added in the admin panel (Media > Accounts). `CLOUDINARY_*` and `MEDIA_ACCOUNT_<n>_*` are the fallback, the Environment accounts: they take new files only while no panel account can, and always serve and delete the files they hold.
+
 | NAME | Required in prod? | What it does | Where to get | Rotate |
 |---|---|---|---|---|
-| CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, CLOUDINARY_URL | Yes if Cloudinary is first account | Upload and delivery for the first media account. `pnpm assets:upload` also uses it, from `.env.local` | Cloudinary dashboard, API environment variable | Regenerate secret. CLOUDINARY_URL must match |
-| MEDIA_CREDENTIALS_KEY | Yes before saving media accounts on the site | Seals media account credentials saved in the admin panel (AES-256-GCM). At least 32 characters, not the same value as AI_CREDENTIALS_KEY. Unset or short: saving is off, environment accounts still work. Shared by every environment that uses the production database. Lose it and saved credentials must be entered again | Generate random (see .env.example); keep a copy in a password manager | Move the old value to MEDIA_CREDENTIALS_KEY_PREVIOUS first |
-| MEDIA_CREDENTIALS_KEY_PREVIOUS | No, only while rotating | The key before the last change, tried second. Same length rule | Previous value of MEDIA_CREDENTIALS_KEY | n/a |
-| MEDIA_ACCOUNT_<n>_* (n = 1-10) | No | Extra Cloudinary, S3 or R2 accounts: ID, PROVIDER, keys, BUCKET, PUBLIC_URL, CAP_GB, READ_ONLY | Each provider console | Per provider |
+| CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, CLOUDINARY_URL | Yes, until a panel account has passed its test | Fallback: the first Environment account (id `cloudinary`). `pnpm assets:upload` also uses it, from `.env.local` | Cloudinary dashboard, API environment variable | Regenerate secret. CLOUDINARY_URL must match |
+| MEDIA_CREDENTIALS_KEY | Yes before saving media accounts on the site | Seals media account credentials saved in the admin panel (AES-256-GCM). 32 or more random characters, not the same value as AI_CREDENTIALS_KEY. Unset or short: saving is off, environment accounts still work. Shared by every environment that uses the production database. Lose it and the saved credentials cannot be opened: files still show, but those accounts take no new files and cannot delete until their credentials are entered again | Generate random (see .env.example); keep a copy in a password manager | Move the old value to MEDIA_CREDENTIALS_KEY_PREVIOUS, set the new one, redeploy every environment, press Re-encrypt. Steps: `docs/admin.md`, "Rotate the media credentials key" |
+| MEDIA_CREDENTIALS_KEY_PREVIOUS | No, only while rotating | The key before the last change, tried second. Same length rule | Previous value of MEDIA_CREDENTIALS_KEY | Remove after Re-encrypt |
+| MEDIA_ACCOUNT_<n>_* (n = 1-10) | No | Fallback: more Environment accounts (Cloudinary, S3 or R2): ID, PROVIDER, keys, BUCKET, PUBLIC_URL, CAP_GB, READ_ONLY | Each provider console | Per provider |
 | MEDIA_SIGNING_SECRET | No (32+ if set) | Signs /media/* URLs | Generate random | Breaks externally saved media links |
-| MEDIA_FULL_TTL_S | No | Read directly by code: lifetime of signed full-size media URLs | Default in media-kit env | Edit |
+| MEDIA_FULL_TTL_S | No | Read directly by code: seconds an account that answered "full" is skipped | Default 21600 (6 hours) | Edit |
 
 ## AI providers
 

@@ -254,6 +254,19 @@ test("replacing credentials: a super admin enters the full set, a developer may 
   noCanary(partly, w.state.audit);
 });
 
+test("figures of the old bucket go when the account points at another one, and stay for a new credential", async () => {
+  const w = world();
+  await create(w);
+  const figures = { measuredBytes: 9, measuredAt: NOW, measurement: {}, measurementState: {} };
+  const change = async (input: { settings?: Record<string, string>; secrets?: Record<string, string> }) => {
+    w.state.rows.set("r2-main", { ...w.state.rows.get("r2-main")!, ...figures });
+    assert.equal((await updateAccount({ actor: developer, id: "r2-main", ...input }, w.deps)).ok, true);
+    return w.state.rows.get("r2-main")!.measuredBytes;
+  };
+  assert.equal(await change({ secrets: { ...KEYS, accessKeyId: "fake-access-id-2" } }), 9);
+  assert.equal(await change({ settings: { ...R2, bucket: "media-2" } }), null);
+});
+
 test("a changed address needs every secret again, also from a developer and also the optional one", async () => {
   const w = world();
   await create(w, { secrets: { ...KEYS, analyticsToken: "fake-analytics-token" } });
