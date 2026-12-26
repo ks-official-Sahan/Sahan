@@ -114,7 +114,8 @@ test.describe("writing", () => {
 test("the post list filters by what the queue wrote", async ({ browser }) => {
   const page = await browser.newPage({ storageState: STORAGE_STATE.editor });
   await page.goto("/admin/blog");
-  await page.getByLabel("Filter by origin", { exact: true }).selectOption("queue");
+  // While the page streams in, React's hidden copy of the list sits beside the shown one for a moment.
+  await page.getByLabel("Filter by origin", { exact: true }).filter({ visible: true }).selectOption("queue");
   await expect(page).toHaveURL(/from=queue/);
   await expect(page.getByRole("link", { name: "E2E published post", exact: true })).toHaveCount(0);
   await page.close();

@@ -155,6 +155,8 @@ test.describe("developer with an authenticator app and a passkey", () => {
       await page.getByRole("button", { name: "Lock now" }).click();
 
       await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: true });
+      // The closing sheet still shows its passkey button while it slides away: wait it out, or the loop below takes it for a new one.
+      await expect(passkey).toBeHidden();
       // The page can still move just after Lock now, so a click may miss the button once.
       await expect(async () => {
         if (!(await passkey.isVisible())) await unlock.click({ timeout: 5_000 });
