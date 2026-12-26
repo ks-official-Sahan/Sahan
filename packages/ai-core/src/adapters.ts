@@ -76,7 +76,6 @@ export const FREE_TEXT_MODELS = {
   // OmniRoute's own alias: its "best free" combo, which only routes to free providers.
   omniroute: { blog: "auto/best-free", chat: "auto/best-free" },
   groq: { blog: "openai/gpt-oss-120b", chat: "openai/gpt-oss-20b" },
-  mistral: { blog: "mistral-medium-latest", chat: "mistral-small-latest" },
   cloudflare: { blog: "@cf/openai/gpt-oss-120b", chat: "@cf/openai/gpt-oss-20b" },
 } as const satisfies Record<string, Record<TextPurpose, string>>;
 
@@ -85,6 +84,7 @@ export const FREE_TEXT_MODELS = {
  * provider's *_MODEL variable rather than relying on these.
  */
 export const PAID_TEXT_MODELS = {
+  mistral: { blog: "mistral-large-4-0", chat: "mistral-small-latest" },
   openai: { blog: "gpt-5-mini", chat: "gpt-5-nano" },
   anthropic: { blog: "claude-sonnet-5-5", chat: "claude-haiku-4-5-20251001" },
   deepseek: { blog: "deepseek-chat", chat: "deepseek-chat" },
@@ -100,11 +100,13 @@ function compatibleAdapter(spec: {
   keyVar: keyof AiEnv;
   baseUrl: string;
   baseUrlVar?: keyof AiEnv;
+  defaultPurposes?: readonly TextPurpose[];
 }): ProviderAdapter {
   return {
     id: spec.id,
     label: spec.label,
     paid: () => true,
+    defaultPurposes: spec.defaultPurposes,
     missing: (env) => need(env, spec.keyVar),
     create: ({ env, purpose, fetch, override }) =>
       openAiCompatibleProvider({
@@ -255,23 +257,6 @@ export const BUILTIN_ADAPTERS: readonly ProviderAdapter[] = [
       }),
   },
   {
-    id: "mistral",
-    label: "Mistral",
-    paid: () => false,
-    // The free plan may train on prompts: keep visitors' chat text out unless
-    // the operator lists it in AI_PROVIDER_ORDER_CHAT.
-    defaultPurposes: ["blog"],
-    missing: (env) => need(env, "MISTRAL_API_KEY"),
-    create: ({ env, purpose, fetch, override }) =>
-      openAiCompatibleProvider({
-        name: "mistral",
-        apiKey: env.MISTRAL_API_KEY!,
-        baseUrl: "https://api.mistral.ai/v1",
-        model: override?.model ?? modelFor(env, "MISTRAL", purpose, FREE_TEXT_MODELS.mistral),
-        fetch,
-      }),
-  },
-  {
     id: "cloudflare",
     label: "Cloudflare Workers AI",
     paid: () => false,
@@ -285,6 +270,9 @@ export const BUILTIN_ADAPTERS: readonly ProviderAdapter[] = [
         fetch,
       }),
   },
+  // Paid since Mistral's Free mode stopped covering the API. Its terms still allow training without an opt-out, so
+  // visitors' chat text stays out unless the operator lists it in AI_PROVIDER_ORDER_CHAT.
+  compatibleAdapter({ id: "mistral", label: "Mistral", envPrefix: "MISTRAL", keyVar: "MISTRAL_API_KEY", baseUrl: "https://api.mistral.ai/v1", defaultPurposes: ["blog"] }),
   compatibleAdapter({ id: "openai", label: "OpenAI", envPrefix: "OPENAI", keyVar: "OPENAI_API_KEY", baseUrl: "https://api.openai.com/v1", baseUrlVar: "OPENAI_BASE_URL" }),
   // Two Claude keys (ticket #151): each its own entry, group and cooldown; they share the model choice, not the address.
   claudeAdapter("anthropic", "ANTHROPIC_API_KEY", "Anthropic (Claude)", true),

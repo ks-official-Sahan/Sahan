@@ -65,7 +65,7 @@ test("a choice that no longer passes is skipped with its reason, and the chain i
   for (const [first, reason] of [
     [{ provider: "groq", model: "openai/gpt-oss-120b" }, "off"],
     [claude, "needs_paid_use"],
-    [{ provider: "mistral", model: "mistral-medium-latest" }, "not_configured"],
+    [{ provider: "mistral", model: "mistral-large-4-0" }, "not_configured"],
     [{ provider: "gemini", model: "made-up" }, "unknown_model"],
     [{ provider: "nobody", model: "m" }, "not_configured"],
   ] as const) {

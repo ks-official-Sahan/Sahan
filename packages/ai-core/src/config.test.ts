@@ -6,7 +6,7 @@ import { aiConfigSchema, resolveChain, type ChainCandidate } from "./config";
 const candidates: ChainCandidate[] = [
   { id: "gemini", paid: false, missing: [], name: "gemini", model: "g-model" },
   { id: "anthropic", paid: true, missing: [], name: "anthropic", model: "a-model" },
-  { id: "mistral", paid: false, missing: ["MISTRAL_API_KEY"], name: null, model: null },
+  { id: "nvidia", paid: false, missing: ["NVIDIA_API_KEY"], name: null, model: null },
   { id: "groq", paid: false, missing: [], name: "groq", model: "q-model" },
 ];
 
@@ -14,7 +14,7 @@ test("absent switches mean on: every configured free provider enters in built-in
   const { entries, skipped } = resolveChain({ candidates, config: {}, paidAllowed: true });
   assert.deepEqual(entries.map((e) => e.group), ["gemini", "groq", "anthropic"]);
   assert.deepEqual(entries[0], { name: "gemini", group: "gemini", model: "g-model" });
-  assert.deepEqual(skipped, [{ provider: "mistral", model: null, reason: "not_configured" }]);
+  assert.deepEqual(skipped, [{ provider: "nvidia", model: null, reason: "not_configured" }]);
 });
 
 test("a switched-off provider is skipped with reason off, even when configured", () => {

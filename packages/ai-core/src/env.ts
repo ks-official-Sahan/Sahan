@@ -62,10 +62,10 @@ export const aiEnvSchema = z.object({
   // Lets an OmniRoute model override name a paid route; AI_ALLOW_PAID must be
   // on as well. Off: only free routes (`-free`, `:free`) are ever sent.
   OMNIROUTE_ALLOW_PAID: flag,
-  // More free tiers (./adapters). Groq: free plan, no card. Mistral: free
-  // Experiment plan, which may train on prompts, so it joins the chat chain
-  // only when AI_PROVIDER_ORDER_CHAT lists it. Cloudflare Workers AI: 10,000
-  // free neurons a day; needs the account id and a Workers AI token.
+  // More free tiers (./adapters). Groq: free plan, no card. Cloudflare
+  // Workers AI: 10,000 free neurons a day; needs the account id and a Workers
+  // AI token. Mistral is paid (its Free mode has no API use) and may train on
+  // prompts, so it joins the chat chain only when AI_PROVIDER_ORDER_CHAT lists it.
   GROQ_API_KEY: text,
   GROQ_MODEL: text,
   BLOG_GROQ_MODEL: text,

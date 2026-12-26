@@ -20,7 +20,7 @@ test("every default text model of every provider is in the built-in catalogue", 
 });
 
 test("a built-in entry without a recorded price has no price and no date", () => {
-  for (const provider of ["openai", "groq", "mistral", "deepseek", "xai", "perplexity", "cloudflare", "omniroute"]) {
+  for (const provider of ["openai", "groq", "deepseek", "xai", "perplexity", "cloudflare", "omniroute"]) {
     for (const model of builtInModels(provider)) assert.equal(model.price, null, `${provider}/${model.id}`);
   }
 });

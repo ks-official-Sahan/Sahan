@@ -1,5 +1,5 @@
 // Writing a post in steps: the Outline (ticket #154) and its sections (#155). The blog AI card needs the blog AI switch and a usable
-// provider; the fixtures' saved Mistral credential is a fake one, so the card shows but no real call could
+// provider; the fixtures' saved OpenRouter credential is a fake one, so the card shows but no real call could
 // work. Every AI request of the page is answered here by page.route, so none reaches the server or a provider.
 // The switch is site-wide: this spec runs in the serial "global" project and puts it back.
 import { expect, hydrating, test, type Page } from "./test";

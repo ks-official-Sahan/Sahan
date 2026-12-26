@@ -64,7 +64,7 @@ const schema = z.object({ ...aiEnvSchema.shape, DATABASE_URL: z.string() });
 | --- | --- | --- |
 | `ENABLE_BLOG_AI` | `false` | **Deprecated.** Read only until the blog AI switch is saved in the admin (Blog writer). After that the saved switch decides, and this variable does nothing. Blog AI also needs a blog text provider |
 | `ENABLE_CHATBOT` | `true` | **Deprecated.** Read only until the chatbot switch is saved in the admin (Chatbot settings). After that the saved switch decides. `false`/`0`/`no`/`off` turns it off. The chatbot also needs a chat text provider |
-| `AI_ALLOW_PAID` | `false` | Lets paid providers join the chains: OpenAI, Anthropic, DeepSeek, xAI, Perplexity, the custom endpoint (unless `AI_CUSTOM_FREE`), Vertex text and images, Gemini images |
+| `AI_ALLOW_PAID` | `false` | Lets paid providers join the chains: OpenAI, Anthropic, Mistral, DeepSeek, xAI, Perplexity, the custom endpoint (unless `AI_CUSTOM_FREE`), Vertex text and images, Gemini images |
 | `AI_PROVIDER_ORDER`, `AI_PROVIDER_ORDER_BLOG`, `AI_PROVIDER_ORDER_CHAT` | built-in order | Comma-separated adapter ids; only the listed ones run, in that order |
 | `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `OPENROUTER_API_KEY_2`, `NVIDIA_API_KEY` | unset | Free text providers; `NVIDIA_API_KEY` is also the free image provider |
 | `OPENROUTER_BASE_URL`, `OPENROUTER_ALLOW_PAID_MODELS` | OpenRouter API, `false` | OpenRouter settings |

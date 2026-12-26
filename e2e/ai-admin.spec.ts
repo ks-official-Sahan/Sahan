@@ -275,7 +275,7 @@ test.describe("developer removes the saved credential", () => {
 });
 
 // Key rotation (#137). The run sets a fake AI_CREDENTIALS_KEY_PREVIOUS, and the fixtures seal one saved credential
-// (Mistral) with it, so Re-encrypt has exactly one row to reseal. Other saved credentials use the current key.
+// (OpenRouter) with it, so Re-encrypt has exactly one row to reseal. Other saved credentials use the current key.
 test.describe("developer and key rotation", () => {
   test.use({ storageState: STORAGE_STATE.developer });
 
