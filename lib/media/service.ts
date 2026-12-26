@@ -176,7 +176,7 @@ export interface RegisterGeneratedImageInput {
 
 /**
  * Stores an AI-generated image (already in memory, never a browser file) on
- * the first storage account that takes it, moving on past full or failing
+ * the first account of the AI images' Upload chain that takes it, moving on past full or failing
  * accounts, and registers it as a MediaAsset the same way registerUpload()
  * does for a browser upload, so a generated image is a real, reusable media
  * asset with required alt text, not a one-off URL the post alone knows
@@ -209,7 +209,12 @@ export async function registerGeneratedImage(
 
   let placed;
   try {
-    placed = await withFailover(await candidatesFor(bytes.length), (account) => fileStore(account).put({ bytes, format, contentType, folder: input.folder }), {
+    const candidates = await candidatesFor("ai-image", bytes.length);
+    if (candidates.length === 0) {
+      log.warn("no media account in the AI images upload chain can take a file");
+      return { ok: false, error: "No media account in the upload chain for AI images can take this file." };
+    }
+    placed = await withFailover(candidates, (account) => fileStore(account).put({ bytes, format, contentType, folder: input.folder }), {
       onFull: (account) => markFull(account),
       onProblem: (message, meta) => log.warn(message, meta),
     });

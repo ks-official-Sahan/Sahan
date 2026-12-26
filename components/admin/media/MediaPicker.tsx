@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal, Stack, TextInput } from "@mantine/core";
 
 import { MEDIA_CONFIG } from "@sahan-sac/media-kit/config";
@@ -8,7 +8,7 @@ import { uploadToMediaLibrary } from "@sahan-sac/media-kit/upload-client";
 
 import Icon from "@/components/icons/Icon";
 import { useMediaPages } from "@/components/admin/media/use-media-pages";
-import { buttonVariants } from "@/components/admin/ui/styles";
+import { buttonVariants, fieldClass } from "@/components/admin/ui/styles";
 import { registerUpload } from "@/lib/actions/media";
 import { photoUrl } from "@/lib/image-loader.mjs";
 import { cn } from "@/lib/utils";
@@ -51,6 +51,9 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
   const [selected, setSelected] = useState<MediaItem | null>(null);
   const [uploading, setUploading] = useState(false);
   const [actionError, setError] = useState<string | null>(null);
+  // The accounts this upload may be sent to, and the chosen one; "" is Automatic.
+  const [accounts, setAccounts] = useState<Array<{ id: string; name: string }>>([]);
+  const [accountId, setAccountId] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const maxSizeMB = kind === "IMAGE" ? MEDIA_CONFIG.images.maxSizeMB : MEDIA_CONFIG.documents.maxSizeMB;
@@ -64,6 +67,17 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
   const { items, nextCursor, loading, loadingMore, loadMore } = pages;
   const error = actionError ?? pages.error;
 
+  useEffect(() => {
+    if (!opened || mode !== "upload") return;
+    const controller = new AbortController();
+    fetch("/api/admin/uploads/accounts", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => (response.ok ? ((await response.json()) as { accounts: Array<{ id: string; name: string }> }).accounts : []))
+      .then(setAccounts)
+      // Without the names the upload still works: it stays Automatic.
+      .catch(() => {});
+    return () => controller.abort();
+  }, [opened, mode]);
+
   // Every way out of the modal (cancel, choose, upload) resets it, so the next
   // open never starts with a stale search, selection or alt text.
   const close = useCallback(() => {
@@ -72,6 +86,7 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
     setSearch("");
     setAlt("");
     setSelected(null);
+    setAccountId("");
     setError(null);
   }, [uploadOnly]);
 
@@ -108,6 +123,7 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
         const uploaded = await uploadToMediaLibrary(file, registerUpload, {
           fileName: file.name,
           ...(altRequired ? { alt: alt.trim() } : {}),
+          ...(accountId ? { accountId } : {}),
         });
         if (!uploaded.ok) {
           setError(uploaded.error);
@@ -120,7 +136,7 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
         if (fileInputRef.current) fileInputRef.current.value = "";
       }
     },
-    [alt, altRequired, close, maxSizeMB, onSelect]
+    [accountId, alt, altRequired, close, maxSizeMB, onSelect]
   );
 
   return (
@@ -226,6 +242,22 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
             </>
           ) : (
             <>
+              {accounts.length > 1 ? (
+                <label className="block text-sm font-medium">
+                  Media account
+                  <select value={accountId} onChange={(event) => setAccountId(event.currentTarget.value)} disabled={uploading} className={cn(fieldClass, "mt-1.5 font-normal")}>
+                    <option value="">Automatic</option>
+                    {accounts.map((account) => (
+                      <option key={account.id} value={account.id}>
+                        {account.name}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="mt-1.5 block text-xs font-normal text-muted-foreground">
+                    {accountId ? "The file goes to this account, or the upload stops with the reason." : "The first account with room takes the file."}
+                  </span>
+                </label>
+              ) : null}
               <input
                 ref={fileInputRef}
                 type="file"

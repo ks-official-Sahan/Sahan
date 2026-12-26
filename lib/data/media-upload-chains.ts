@@ -13,7 +13,12 @@ export interface MediaUploadChainRow {
 
 export interface MediaUploadChainRepo {
   list(): Promise<MediaUploadChainRow[]>;
-  put(chain: Omit<MediaUploadChainRow, "updatedAt">): Promise<void>;
-  /** The type follows the Main upload chain again. True when it had a chain of its own. */
-  remove(type: UploadChainType): Promise<boolean>;
+  /**
+   * Saves the type's chain, or removes it (`accountIds: null`: the type follows the
+   * Main upload chain again). Only while it still equals `expected` (null: no chain),
+   * in one statement, so a change made meanwhile is never overwritten. True when written.
+   */
+  replace(type: UploadChainType, expected: string[] | null, accountIds: string[] | null, updatedById: string): Promise<boolean>;
+  /** Adds the account to the end of a saved chain. False when it is there already, or no chain is saved. */
+  append(type: UploadChainType, accountId: string, updatedById: string): Promise<boolean>;
 }

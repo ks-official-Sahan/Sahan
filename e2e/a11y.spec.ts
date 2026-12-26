@@ -52,6 +52,7 @@ const ADMIN_ROUTES = [
   "/admin/content",
   "/admin/emails",
   "/admin/leads",
+  "/admin/media/chain",
   "/admin/media/library",
   "/admin/monitoring",
   "/admin/roles",
