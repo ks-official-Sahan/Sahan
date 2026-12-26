@@ -32,7 +32,7 @@ const GONE = "This item is no longer in the trash.";
 /** Where each kind of item is listed in the admin panel. */
 const ADMIN_PATH: Record<TrashEntity, string> = {
   Post: "/admin/blog",
-  MediaAsset: "/admin/media",
+  MediaAsset: "/admin/media/library",
   Project: "/admin/works/projects",
   Experience: "/admin/works/experience",
   Service: "/admin/works/services",
@@ -126,6 +126,7 @@ export async function restoreTrashAction(_previous: ActionState, formData: FormD
     await invalidatePublic(item);
     revalidatePath(TRASH_PATH);
     revalidatePath(ADMIN_PATH[item.entityType]);
+    if (item.entityType === "MediaAsset") revalidatePath("/admin/media");
     return done(`${TRASH_LABEL[item.entityType]} restored.`);
   } catch (error) {
     if (error instanceof UniqueViolation) {

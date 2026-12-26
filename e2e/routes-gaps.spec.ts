@@ -144,14 +144,46 @@ test.describe("owner admin detail routes", () => {
   });
 
   test("media detail opens the first listed asset", async ({ page }) => {
-    await page.goto("/admin/media");
-    const first = page.locator('a[href^="/admin/media/"]').first();
+    await page.goto("/admin/media/library");
+    const first = page.locator('#admin-main a[href^="/admin/media/"]').first();
     // e2e/fixtures.ts adds a row, so the list is never empty here.
     await expect(first).toBeVisible();
     const href = await first.getAttribute("href");
     await first.click();
     await expect(page).toHaveURL(new RegExp(`${href}$`));
-    await expect(page.getByRole("link", { name: "Media", exact: true }).last()).toHaveAttribute("href", "/admin/media");
+    await expect(page.locator("#admin-main").getByRole("link", { name: "Library", exact: true })).toHaveAttribute("href", "/admin/media/library");
+  });
+
+  test("the Media overview opens the library, whole or filtered to one kind", async ({ page }) => {
+    await page.goto("/admin/media");
+    await expect(page.getByRole("region", { name: "Account health" })).toBeVisible();
+    // e2e/fixtures.ts adds an image, so this kind is never empty here.
+    await expect(page.getByRole("region", { name: "Storage by kind" }).getByRole("link", { name: "Images", exact: true })).toHaveAttribute("href", "/admin/media/library?kind=IMAGE");
+    await page.getByRole("link", { name: "Open the library" }).click();
+    await expect(page).toHaveURL(/\/admin\/media\/library$/);
+    await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Library", exact: true })).toHaveAttribute("aria-current", "page");
+  });
+
+  test("library filters live in the address and come back with Back", async ({ page }) => {
+    await page.goto("/admin/media/library?kind=AUDIO&origin=SITE");
+    await expect(page.getByRole("textbox", { name: "Kind" })).toHaveValue("Audio");
+    await expect(page.getByRole("textbox", { name: "Origin" })).toHaveValue("Site files");
+    await expect(page.getByRole("heading", { name: "No media matches these filters" })).toBeVisible();
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await expect(page).toHaveURL(/\/admin\/media\/library$/);
+    await expect(page.locator('#admin-main a[href^="/admin/media/"]').first()).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/kind=AUDIO&origin=SITE$/);
+    await expect(page.getByRole("textbox", { name: "Kind" })).toHaveValue("Audio");
+    // The search field follows Back too.
+    await page.goto("/admin/media/library");
+    await page.getByRole("textbox", { name: "Search media" }).fill("nothing has this name");
+    await expect(page).toHaveURL(/q=nothing/);
+    await expect(page.getByRole("heading", { name: "No media matches these filters" })).toBeVisible();
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await expect(page.getByRole("textbox", { name: "Search media" })).toHaveValue("");
+    await page.goBack();
+    await expect(page.getByRole("textbox", { name: "Search media" })).toHaveValue("nothing has this name");
   });
 });
 

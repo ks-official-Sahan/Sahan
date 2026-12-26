@@ -157,4 +157,8 @@ test("sub-pages follow permissions; a lone visible sub-page drops the sub-list",
     ["Overview", "Conversations"]
   );
   assert.equal(item(PERMISSIONS, "/admin/works")?.children?.length, 5);
+  assert.deepEqual(
+    item(["viewMedia"], "/admin/media")?.children?.map((child) => child.label),
+    ["Overview", "Library"]
+  );
 });

@@ -16,7 +16,7 @@ const WIDTHS = [320, 480, 768, 1024, 1280, 1920] as const;
 const ROUTES = ["/", "/about", "/contact", "/cv", "/feedback", "/privacy", "/privacy/request", "/cookies", "/terms", "/refunds", "/works", "/updates", `/updates/${E2E_POSTS.published.slug}`] as const;
 
 // The AI pages keep their own specs; these are the panel's lists, forms and settings.
-const ADMIN_ROUTES = ["", "/account", "/audit", "/backups", "/blog", "/blog/new", "/chatbot", "/content", "/emails", "/feedback", "/leads", "/media", "/monitoring", "/roles", "/sessions", "/settings", "/trash", "/users", "/webhooks", "/api-clients", "/works/projects", "/works/projects/new", "/works/skills"] as const;
+const ADMIN_ROUTES = ["", "/account", "/audit", "/backups", "/blog", "/blog/new", "/chatbot", "/content", "/emails", "/feedback", "/leads", "/media/accounts", "/media/chain", "/media", "/media/library", "/monitoring", "/roles", "/sessions", "/settings", "/trash", "/users", "/webhooks", "/api-clients", "/works/projects", "/works/projects/new", "/works/skills"] as const;
 
 /**
  * Visible controls whose centre is covered by something that is not theirs. `root` limits the

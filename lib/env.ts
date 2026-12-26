@@ -92,6 +92,10 @@ const schema = z.object({
   AI_CREDENTIALS_KEY: text,
   // The key before the last rotation: tried second, until Re-encrypt has resealed every saved credential (ticket #137).
   AI_CREDENTIALS_KEY_PREVIOUS: text,
+  // Seals saved Media account credentials (lib/media/storage.ts). Its own key, so a leak of one does not open both sets.
+  MEDIA_CREDENTIALS_KEY: text,
+  // The key before the last rotation, tried second.
+  MEDIA_CREDENTIALS_KEY_PREVIOUS: text,
 
   // SEO: IndexNow ping and Bing Webmaster diagnostics
   INDEXNOW_KEY: text,

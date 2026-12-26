@@ -78,6 +78,9 @@ export const PERMISSIONS = [
   "viewMedia",
   "uploadMedia",
   "deleteMedia",
+  // Media accounts (spec #198): seed version 8
+  "manageMediaAccounts",
+  "revealMediaCredentials",
   // Leads
   "viewLeads",
   "manageLeads",
@@ -162,6 +165,8 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   viewMedia: { group: "Media", label: "View media", description: "See the media library and use the picker." },
   uploadMedia: { group: "Media", label: "Upload media", description: "Upload files and edit alt text and tags." },
   deleteMedia: { group: "Media", label: "Delete media", description: "Delete media assets." },
+  manageMediaAccounts: { group: "Media", label: "Manage media accounts", description: "Add, change, test and remove media accounts, and order the upload chains. Developers and super admins only." },
+  revealMediaCredentials: { group: "Media", label: "Reveal media credentials", description: "See a saved media account credential. Developers only." },
   viewLeads: { group: "Leads", label: "View leads", description: "See contact inquiries." },
   "feedback:read": { group: "Leads", label: "View feedback", description: "See Feedback sent from the site, including the writer's email." },
   "feedback:approve": { group: "Leads", label: "Moderate feedback", description: "Approve, reject, feature, order and delete Feedback. Developers and super admins only." },
@@ -197,7 +202,7 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
 
 /** Permissions no role edited in the matrix can hold. Only the roles fixed in code (DEVELOPER, SUPER_ADMIN) may. */
 // feedback:approve and restoreBackups are held only by the fixed roles (DEVELOPER, SUPER_ADMIN): no matrix edit grants them.
-export const NEVER_GRANTABLE: readonly Permission[] = ["managePermissions", "feedback:approve", "restoreBackups", "manageAi", "manageAiProviders"];
+export const NEVER_GRANTABLE: readonly Permission[] = ["managePermissions", "feedback:approve", "restoreBackups", "manageAi", "manageAiProviders", "manageMediaAccounts", "revealMediaCredentials"];
 
 /** What a SUPER_ADMIN may never do: the operations kept for developers. */
 const SUPER_ADMIN_EXCLUDED: ReadonlySet<Permission> = new Set<Permission>([
@@ -206,6 +211,7 @@ const SUPER_ADMIN_EXCLUDED: ReadonlySet<Permission> = new Set<Permission>([
   "viewSecurityStatus",
   "manageIpAllowlist",
   "manageAiProviders",
+  "revealMediaCredentials",
 ]);
 
 /**
@@ -222,6 +228,8 @@ const MANAGER_DENIED: ReadonlySet<Permission> = new Set<Permission>([
   "viewAi",
   "manageAi",
   "manageAiProviders",
+  "manageMediaAccounts",
+  "revealMediaCredentials",
   "deleteUser",
   "monitoring:read",
   "monitoring:write",
@@ -243,7 +251,7 @@ export const DEFAULT_GRANTS: Record<"MANAGER" | "EDITOR", readonly Permission[]>
 };
 
 /** Bump when a release adds permissions, and record them in PERMISSION_ADDED_IN. */
-export const RBAC_SEED_VERSION = 7;
+export const RBAC_SEED_VERSION = 8;
 
 /**
  * Seed version in which a permission first existed. Permissions missing from
@@ -264,6 +272,8 @@ export const PERMISSION_ADDED_IN: Partial<Record<Permission, number>> = {
   viewAi: 7,
   manageAi: 7,
   manageAiProviders: 7,
+  manageMediaAccounts: 8,
+  revealMediaCredentials: 8,
 };
 
 /**
@@ -302,6 +312,8 @@ export const LIMITS = {
   "reset:email": { windowSeconds: 3600, max: 3, failMode: "closed" },
   "email-change:user": { windowSeconds: 3600, max: 3, failMode: "closed" },
   "upload:sign:user": { windowSeconds: 600, max: 30, failMode: "closed" },
+  // "Measure now". Closed: Cloudinary's Admin API allows 500 calls an hour on the free plan, shared with uploads and deletes.
+  "media:measure:user": { windowSeconds: 3600, max: 30, failMode: "closed" },
   // Admin AI, split by cost so cheap text helpers (SEO, draft, cover prompt)
   // never use up the budget for full posts, which run text + up to 4 images.
   // Closed: every call is paid, so a Redis outage must not lift the cap.

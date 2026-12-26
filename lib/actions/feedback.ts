@@ -12,6 +12,7 @@ import { syncKnowledge } from "@/lib/chatbot/knowledge/sync";
 import { repos, withTx } from "@/lib/data";
 import type { FeedbackMove, FeedbackRow } from "@/lib/data/feedback";
 import { normalizeAvatar, removeAvatar, storeAvatar } from "@/lib/feedback/avatar";
+import { holdAccount } from "@/lib/media/hold";
 import { sendApproved } from "@/lib/feedback/notify";
 import { log } from "@/lib/log";
 
@@ -169,6 +170,7 @@ export async function updateFeedbackAvatarAction(_previous: ActionState, formDat
   }
   try {
     const result = await withTx(async (tx) => {
+      if (next) await holdAccount(tx, { id: next.accountId, source: next.panel ? "panel" : "environment" });
       const swapped = await tx.feedback.setAvatar(id, next);
       if (swapped) await auditMany([{ action: replacing ? "feedback.avatar-replace" : "feedback.avatar-remove", actor: auth.user, entityType: "Feedback", entityId: id }], tx);
       return swapped;

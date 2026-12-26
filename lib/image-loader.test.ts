@@ -11,6 +11,7 @@ test("a site photo comes from Cloudinary, at the smallest listed width at or abo
   assert.equal(loader({ src: "/works/meto.webp", width: 640 }), at("w_768", "works/meto"));
   assert.equal(loader({ src: "/me/sahan-close-up.webp", width: 128 }), at("w_128", "me/sahan-close-up"));
   assert.equal(loader({ src: "/works/a.JPG", width: 3840 }), at("w_1920", "works/a"));
+  assert.equal(photoUrl(`${SITE_ASSETS}image/upload/v1/site/works/meto`, 480), at("w_768", "works/meto"));
   assert.equal(photoUrl(`${SITE_ASSETS}image/upload/v1/site/:dir/:name`, 1920), at("w_1920", ":dir/:name"));
 });
 

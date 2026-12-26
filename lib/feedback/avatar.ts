@@ -3,7 +3,7 @@ import "server-only";
 import sharp from "sharp";
 import { withFailover } from "@sahan-sac/media-kit/storage";
 
-import type { FeedbackAvatar } from "@/lib/data/feedback";
+import type { FeedbackAvatar, NewFeedbackAvatar } from "@/lib/data/feedback";
 import { fileStore } from "@/lib/media/files";
 import { candidatesFor, findAccount, markFull } from "@/lib/media/storage";
 import { log } from "@/lib/log";
@@ -38,22 +38,22 @@ export async function normalizeAvatar(bytes: Uint8Array): Promise<Buffer | null>
   }
 }
 
-/** Stores a normalized avatar on the first account with room. */
-export async function storeAvatar(webp: Buffer): Promise<FeedbackAvatar> {
+/** Stores a normalized avatar on the first account with room in the avatars' Upload chain. */
+export async function storeAvatar(webp: Buffer): Promise<NewFeedbackAvatar> {
   const { account, value } = await withFailover(
-    await candidatesFor(webp.length),
+    await candidatesFor("avatar", webp.length),
     (target) => fileStore(target).put({ bytes: webp, format: "webp", contentType: "image/webp", folder: FOLDER }),
     { onFull: (target) => markFull(target), onProblem: (message, meta) => log.warn(message, meta) },
   );
-  return { accountId: account.id, publicId: value.publicId, url: value.url };
+  return { accountId: account.id, publicId: value.publicId, url: value.url, panel: account.source === "panel" };
 }
 
 /** Best effort: a file left behind is only wasted space, never a broken page. */
 export async function removeAvatar(avatar: Pick<FeedbackAvatar, "accountId" | "publicId">): Promise<void> {
-  const account = findAccount(avatar.accountId);
+  const account = await findAccount(avatar.accountId);
   if (!account) return;
   try {
-    await fileStore(account).remove(avatar.publicId);
+    await fileStore(account).remove(avatar.publicId, "image");
   } catch (error) {
     log.warn("feedback avatar remove failed", { publicId: avatar.publicId, error: error instanceof Error ? error.message : String(error) });
   }

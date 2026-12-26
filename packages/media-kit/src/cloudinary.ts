@@ -42,6 +42,18 @@ export interface CloudinaryAsset {
   created_at: string;
 }
 
+/** How Cloudinary files an asset: PDFs are `image`, audio is `video`. */
+export type CloudinaryResourceType = "image" | "video";
+
+/** One row of a listing. Cloudinary leaves the folder out of it. */
+export type CloudinaryListedAsset = Omit<CloudinaryAsset, "folder"> & { resource_type: CloudinaryResourceType };
+
+export interface CloudinaryAssetPage {
+  assets: CloudinaryListedAsset[];
+  /** Pass as `cursor` for the next page; null on the last one. */
+  nextCursor: string | null;
+}
+
 export interface UploadBase64Result {
   public_id: string;
   format: string;
@@ -58,6 +70,8 @@ export type FetchFn = typeof fetch;
 // until the platform kills it at 60 s.
 const ADMIN_API_TIMEOUT_MS = 10_000;
 const UPLOAD_TIMEOUT_MS = 20_000;
+// The most Cloudinary returns in one listing.
+const LIST_PAGE_SIZE = "500";
 
 export class CloudinaryClient {
   private apiKey: string;
@@ -79,17 +93,33 @@ export class CloudinaryClient {
     return `Basic ${credentials}`;
   }
 
-  // Fetch asset metadata (Admin API: GET resources/image/upload/<public_id>).
+  // Fetch asset metadata (Admin API: GET resources/<resource type>/upload/<public_id>).
   // The delivery type segment is required: without it Cloudinary reads the
   // first folder of the public id as the type and answers 404.
   // Null only when Cloudinary says the asset does not exist (404). Any other
   // failure throws a StorageError, so an outage never reads as a missing file.
-  async getAsset(publicId: string): Promise<CloudinaryAsset | null> {
+  async getAsset(publicId: string, resourceType: CloudinaryResourceType = "image"): Promise<CloudinaryAsset | null> {
+    return this.read<CloudinaryAsset>(`${resourceType}/upload/${publicId.split("/").map(encodeURIComponent).join("/")}`);
+  }
+
+  // One page of the assets whose public id starts with `prefix` (Admin API:
+  // GET resources/<resource type>/upload). Any failure throws a StorageError,
+  // so an outage never reads as an empty folder.
+  async listAssets(input: { prefix: string; resourceType?: CloudinaryResourceType; cursor?: string }): Promise<CloudinaryAssetPage> {
+    const query = new URLSearchParams({ prefix: input.prefix, max_results: LIST_PAGE_SIZE });
+    if (input.cursor) query.set("next_cursor", input.cursor);
+    const page = await this.read<{ resources?: CloudinaryListedAsset[]; next_cursor?: string }>(`${input.resourceType ?? "image"}/upload?${query}`);
+    if (!Array.isArray(page?.resources)) throw new StorageError("unavailable", "cloudinary listing was not readable");
+    return { assets: page.resources, nextCursor: page.next_cursor ?? null };
+  }
+
+  /** GET below `resources/`: null only for a 404, a StorageError for any other failure. */
+  private async read<T>(path: string): Promise<T | null> {
     if (!this.apiKey || !this.apiSecret || !this.cloudName) {
       throw new Error("Cloudinary credentials not configured");
     }
 
-    const url = `https://api.cloudinary.com/v1_1/${this.cloudName}/resources/image/upload/${publicId.split("/").map(encodeURIComponent).join("/")}`;
+    const url = `https://api.cloudinary.com/v1_1/${this.cloudName}/resources/${path}`;
     try {
       const response = await this.fetchFn(url, {
         method: "GET",
@@ -104,23 +134,24 @@ export class CloudinaryClient {
         const body = await response.text().catch(() => "");
         throw new StorageError(classifyFailure("cloudinary", response.status, body), `cloudinary lookup failed with ${response.status}`, { status: response.status });
       }
-      return (await response.json()) as CloudinaryAsset;
+      return (await response.json()) as T;
     } catch (error) {
       if (error instanceof StorageError) throw error;
       throw new StorageError("unavailable", "cloudinary did not answer", { cause: error });
     }
   }
 
-  // Delete asset from Cloudinary (Admin API: DELETE resources/image/upload).
-  // True when it is gone, including when it was already gone.
-  async deleteAsset(publicId: string): Promise<boolean> {
+  // Delete asset from Cloudinary (Admin API: DELETE resources/<resource type>/upload).
+  // True when it is gone, including when it was already gone. The wrong
+  // resource type also reads as already gone, and leaves the file there.
+  async deleteAsset(publicId: string, resourceType: CloudinaryResourceType = "image"): Promise<boolean> {
     if (!this.apiKey || !this.apiSecret || !this.cloudName) {
       throw new Error("Cloudinary credentials not configured");
     }
 
     try {
       const query = new URLSearchParams({ "public_ids[]": publicId });
-      const url = `https://api.cloudinary.com/v1_1/${this.cloudName}/resources/image/upload?${query}`;
+      const url = `https://api.cloudinary.com/v1_1/${this.cloudName}/resources/${resourceType}/upload?${query}`;
       const response = await this.fetchFn(url, {
         method: "DELETE",
         headers: { Authorization: this.authHeader() },

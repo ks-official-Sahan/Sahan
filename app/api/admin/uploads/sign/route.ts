@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { newObjectKey, presignBucketUpload } from "@sahan-sac/media-kit/bucket";
-import { contentTypeFor, MEDIA_CONFIG } from "@sahan-sac/media-kit/config";
+import { contentTypeFor, getMaxSizeBytes, getMediaKind, MEDIA_CONFIG } from "@sahan-sac/media-kit/config";
 import { signCloudinaryUpload } from "@sahan-sac/media-kit/signature";
 import { validateMediaUpload } from "@sahan-sac/media-kit/validation";
 
@@ -9,20 +9,24 @@ import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { checkOrigin } from "@/lib/security/check-origin";
 import { limit } from "@/lib/cache/ratelimit";
 import { MEDIA_UPLOAD_FOLDER } from "@/lib/media/folder";
-import { candidatesFor, isBucket, mediaStorage } from "@/lib/media/storage";
+import { candidatesFor, chosenAccount, isBucket, mediaStorage } from "@/lib/media/storage";
+import { uploadTypeOf, type UploadType } from "@/lib/media/upload-chain";
 
-// GET /api/admin/uploads/sign?name=<file name>&size=<bytes>&skip=<id,id>
+// GET /api/admin/uploads/sign?name=<file name>&size=<bytes>&skip=<id,id>&account=<id>
 // Picks the storage account for one browser upload and returns what the
 // browser needs to send the file straight there (media-kit/upload-client):
 // - Cloudinary: signed params. `params` is exactly what was signed and must
 //   be sent as-is, plus `file`, `api_key` and `signature`; allowed_formats
-//   is signed, so Cloudinary itself refuses other types.
+//   is signed, so Cloudinary itself refuses other types. It names the video
+//   formats only for a file described as a video, whose chain was used.
 // - S3 / R2: a presigned PUT for a key the server chose, with the type and
 //   exact size signed in, so the bucket refuses any other file.
-// The first account in priority order that is not read-only, not marked
-// full, under its soft cap and not in `skip` wins; the browser passes `skip`
-// when an account it was sent to failed. registerUpload re-checks folder,
-// type and size on the account itself before the asset is recorded.
+// The first account in the file type's Upload chain (lib/media/upload-chain.ts)
+// that is not read-only, not marked full, under its soft cap and not in `skip`
+// wins; the browser passes `skip` when an account it was sent to failed. With
+// `account` (the person chose one) only that account is used, or the upload is
+// refused with the reason: it never goes elsewhere. registerUpload re-checks
+// folder, type and size on the account itself before the asset is recorded.
 // Requires uploadMedia permission and passes origin checks.
 
 
@@ -32,6 +36,15 @@ const forbidden = () => new NextResponse(null, { status: 403, headers: NO_STORE 
 const refuse = (status: number, error: string) => NextResponse.json({ ok: false, error }, { status, headers: NO_STORE });
 
 const MAX_SKIP = 32;
+
+const TYPE_LABEL: Record<UploadType, string> = { image: "images", document: "documents", video: "videos", "ai-image": "AI images", avatar: "avatars" };
+
+const REFUSED = {
+  full: [507, "The account you chose is full. Choose another one, or Automatic."],
+  "over-cap": [507, "This file does not fit under the storage cap of the account you chose. Choose another one, or Automatic."],
+  "read-only": [409, "The account you chose takes no new files. Choose another one, or Automatic."],
+  "not-available": [409, "The account you chose takes no new files. Choose another one, or Automatic."],
+} as const;
 
 export async function GET(request: NextRequest) {
   const user = await getOptionalUser();
@@ -44,7 +57,7 @@ export async function GET(request: NextRequest) {
   const limited = await limit("upload:sign:user", user.id);
   if (!limited.ok) return new NextResponse(null, { status: 429, headers: NO_STORE });
 
-  if (mediaStorage().accounts.length === 0) return refuse(503, "Media uploads are not configured on this server.");
+  if ((await mediaStorage()).uploads.length === 0) return refuse(503, "Media uploads are not configured on this server.");
 
   const search = request.nextUrl.searchParams;
   const name = search.get("name") ?? "";
@@ -61,10 +74,26 @@ export async function GET(request: NextRequest) {
     format = name.toLowerCase().split(".").pop() ?? null;
   }
 
-  const candidates = (await candidatesFor(described ? size : 0, skip)).filter((account) => described || !isBucket(account));
-  const account = candidates[0];
-  if (!account) {
-    return refuse(507, skip.length > 0 ? "No other storage account could take this file. Try again later." : "Media storage is full. Add or free a storage account.");
+  const kind = format ? getMediaKind(format) : "IMAGE";
+
+  const chosen = search.get("account");
+  let account;
+  if (chosen) {
+    if (!described) return refuse(400, "The file name and size are needed to use the account you chose.");
+    const found = await chosenAccount(chosen, size);
+    if ("refused" in found) {
+      const [status, message] = REFUSED[found.refused];
+      return refuse(status, message);
+    }
+    account = found.account;
+  } else {
+    // A file that was not described may be of any type; images are the usual one.
+    const type = format ? uploadTypeOf(format) : "image";
+    const candidates = await candidatesFor(type, described ? size : 0, skip);
+    account = candidates.find((each) => described || !isBucket(each));
+    if (!account) {
+      return refuse(507, skip.length > 0 ? "No other media account could take this file. Try again later." : `No media account for ${TYPE_LABEL[type]} can take this file. Ask an administrator to check the upload chain, or to add or free an account.`);
+    }
   }
 
   if (isBucket(account)) {
@@ -81,7 +110,7 @@ export async function GET(request: NextRequest) {
         uploadUrl: upload.url,
         headers: upload.headers,
         folder: MEDIA_UPLOAD_FOLDER,
-        maxSizeBytes: MEDIA_CONFIG.images.maxSizeBytes,
+        maxSizeBytes: getMaxSizeBytes(kind),
       },
       { headers: NO_STORE }
     );
@@ -89,7 +118,7 @@ export async function GET(request: NextRequest) {
 
   const params = {
     folder: MEDIA_UPLOAD_FOLDER,
-    allowed_formats: [...MEDIA_CONFIG.images.formats, ...MEDIA_CONFIG.documents.formats].join(","),
+    allowed_formats: (kind === "VIDEO" ? MEDIA_CONFIG.videos.formats : [...MEDIA_CONFIG.images.formats, ...MEDIA_CONFIG.documents.formats]).join(","),
     timestamp: String(Math.floor(Date.now() / 1000)),
   };
   return NextResponse.json(
@@ -104,7 +133,7 @@ export async function GET(request: NextRequest) {
       params,
       signature: signCloudinaryUpload(params, account.apiSecret),
       folder: MEDIA_UPLOAD_FOLDER,
-      maxSizeBytes: MEDIA_CONFIG.images.maxSizeBytes,
+      maxSizeBytes: getMaxSizeBytes(kind),
     },
     { headers: NO_STORE }
   );

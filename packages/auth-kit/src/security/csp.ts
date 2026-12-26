@@ -16,6 +16,8 @@ export interface CspOptions {
   imgHosts?: readonly string[];
   /** Extra `connect-src` hosts, e.g. an upload API. `'self'` is always included. */
   connectHosts?: readonly string[];
+  /** `media-src` hosts for video and audio, next to `'self' blob:`. Unset: no `media-src` (falls back to `default-src 'self'`). */
+  mediaHosts?: readonly string[];
   /** `frame-src` hosts, e.g. a CAPTCHA iframe. Unset: no `frame-src` (falls back to `default-src 'self'`). */
   frameHosts?: readonly string[];
   /**
@@ -31,7 +33,7 @@ export interface CspOptions {
   allowInlineStyles?: boolean;
 }
 
-export function buildCsp({ nonce, dev = false, imgHosts = [], connectHosts = [], frameHosts = [], allowInlineStyles = true }: CspOptions): string {
+export function buildCsp({ nonce, dev = false, imgHosts = [], connectHosts = [], mediaHosts = [], frameHosts = [], allowInlineStyles = true }: CspOptions): string {
   const script = ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'"];
   if (dev) script.push("'unsafe-eval'");
 
@@ -48,6 +50,7 @@ export function buildCsp({ nonce, dev = false, imgHosts = [], connectHosts = [],
     `img-src ${img.join(" ")}`,
     "font-src 'self' data:",
     `connect-src ${connect.join(" ")}`,
+    ...(mediaHosts.length ? [`media-src 'self' blob: ${mediaHosts.join(" ")}`] : []),
     ...(frameHosts.length ? [`frame-src ${frameHosts.join(" ")}`] : []),
     "object-src 'none'",
     "frame-ancestors 'none'",

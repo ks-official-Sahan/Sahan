@@ -1,17 +1,21 @@
 import "server-only";
 
-import { storageAccountsFromEnv, type AccountRegistry, type BucketAccount, type CloudinaryAccount, type StorageAccount } from "@sahan-sac/media-kit/accounts";
+import type { CloudinaryAccount, StorageAccount } from "@sahan-sac/media-kit/accounts";
 import { CloudinaryClient } from "@sahan-sac/media-kit/cloudinary";
-import { uploadCandidates } from "@sahan-sac/media-kit/storage";
 
 import { kv } from "@/lib/cache/redis";
 import { repos } from "@/lib/data";
 import type { MediaProvider } from "@/lib/data/media";
+import { getEnv } from "@/lib/env";
 import { log } from "@/lib/log";
 
-// The app's view of its storage accounts (media-kit/accounts): read once per
-// server instance from the environment, with one CloudinaryClient per
-// Cloudinary account. Two pieces of shared state choose where a new upload
+import { accountById, registryReader, type MediaAccount, type MediaRegistry } from "./registry";
+import { chainsApply, limitsOf, mayTakeFiles, orderUploads, type UploadChains, type UploadLimit, type UploadLimits, type UploadType } from "./upload-chain";
+import { overCapAccounts, type CapsRow } from "./usage/figures";
+
+// The app's view of its Media accounts (registry.ts): the ones saved in the
+// panel and the ones in the environment, kept briefly per server instance and
+// dropped by dropMediaAccounts() after a change. Two pieces of shared state choose where a new upload
 // goes, both cheap to read on every upload:
 // - full marks: one KV key holding { accountId: expiresAt }, set when an
 //   account answers "full" so the next uploads skip it for a while;
@@ -27,37 +31,75 @@ function fullTtlMs(): number {
   return Number.isFinite(seconds) && seconds >= 60 ? seconds * 1000 : 6 * 3_600_000;
 }
 
-let registry: AccountRegistry | null = null;
-const clients = new Map<string, CloudinaryClient>();
+/** The rows behind the kept registry: the caps count their measured figures. */
+let panelRows = new Map<string, CapsRow>();
 
-/** Every configured account in priority order, plus what was wrong with the env. */
-export function mediaStorage(): AccountRegistry {
-  if (!registry) {
-    registry = storageAccountsFromEnv(process.env);
-    for (const problem of registry.problems) log.warn("media storage env", { problem });
+const reader = registryReader({
+  load: async () => {
+    const env = getEnv();
+    const rows = await repos.mediaAccounts.list();
+    panelRows = new Map(rows.map((row) => [row.id, row]));
+    return { rows, secret: env.MEDIA_CREDENTIALS_KEY, previousSecret: env.MEDIA_CREDENTIALS_KEY_PREVIOUS };
+  },
+  env: process.env,
+  onUnreadable: (error) => log.warn("media accounts could not be read; using the environment's", { error: error instanceof Error ? error.name : "unknown" }),
+});
+
+/** Short enough to see a new account, long enough that a purge of many files reads once. */
+const MISS_MAX_AGE_MS = 2_000;
+
+let loggedProblems = "";
+
+/** Every Media account, the ones new files may go to, and what was wrong. Never throws for a bad account. */
+export async function mediaStorage(maxAgeMs?: number): Promise<MediaRegistry> {
+  const registry = await reader.read(maxAgeMs);
+  // The registry is read again and again; a problem is logged when it changes.
+  const problems = registry.problems.join("\n");
+  if (problems !== loggedProblems) {
+    loggedProblems = problems;
+    for (const problem of registry.problems) log.warn("media storage", { problem });
   }
   return registry;
 }
 
-export function findAccount(id: string): StorageAccount | null {
-  return mediaStorage().accounts.find((account) => account.id === id) ?? null;
+/** Call after any change to a Media account or an Upload chain, so this server uses it at once. */
+export function dropMediaAccounts(): void {
+  reader.drop();
+  chains = null;
 }
 
-export function cloudinaryFor(account: CloudinaryAccount): CloudinaryClient {
-  let client = clients.get(account.id);
-  if (!client) {
-    client = new CloudinaryClient({
-      cloudName: account.cloudName,
-      apiKey: account.apiKey,
-      apiSecret: account.apiSecret,
-      onWarn: (message, meta) => log.warn(message, { ...(meta ?? {}), accountId: account.id }),
+const CHAINS_TTL_MS = 30_000;
+let chains: { at: number; value: Promise<UploadChains> } | null = null;
+
+/** The saved Upload chains, kept as long as the accounts are. Throws when they cannot be read: an upload never guesses another order. */
+function uploadChains(now = Date.now()): Promise<UploadChains> {
+  if (!chains || now - chains.at > CHAINS_TTL_MS) {
+    const value = repos.mediaUploadChains.list().then((rows) => Object.fromEntries(rows.map((row) => [row.type, row.accountIds])) as UploadChains);
+    chains = { at: now, value };
+    value.catch(() => {
+      if (chains?.value === value) chains = null;
     });
-    clients.set(account.id, client);
   }
-  return client;
+  return chains.value;
 }
 
-export function isBucket(account: StorageAccount): account is BucketAccount {
+export async function findAccount(id: string): Promise<MediaAccount | null> {
+  const find = async (maxAgeMs?: number) => accountById(await mediaStorage(maxAgeMs), id);
+  // Another server may have just saved it: accept only a fresh copy before giving up.
+  return (await find()) ?? find(MISS_MAX_AGE_MS);
+}
+
+/** A new client each time: it holds nothing but the credentials, so a changed key is used at once. */
+export function cloudinaryFor(account: CloudinaryAccount): CloudinaryClient {
+  return new CloudinaryClient({
+    cloudName: account.cloudName,
+    apiKey: account.apiKey,
+    apiSecret: account.apiSecret,
+    onWarn: (message, meta) => log.warn(message, { ...(meta ?? {}), accountId: account.id }),
+  });
+}
+
+export function isBucket(account: MediaAccount): account is Exclude<MediaAccount, { provider: "cloudinary" }> {
   return account.provider !== "cloudinary";
 }
 
@@ -106,13 +148,37 @@ export function forgetUsage(): void {
   usage = null;
 }
 
-/**
- * Where a new file of `sizeBytes` may go, best first. The usage query runs
- * only when some account has a soft cap.
- */
-export async function candidatesFor(sizeBytes: number, skip: readonly string[] = []): Promise<StorageAccount[]> {
-  const { accounts } = mediaStorage();
+/** Why some accounts cannot take a file of this size. The usage query runs only when one has a soft cap. */
+export async function uploadLimits(accounts: readonly MediaAccount[], sizeBytes: number): Promise<UploadLimits> {
   const capped = accounts.some((account) => account.capBytes !== null);
   const [full, used] = await Promise.all([fullAccounts(), capped ? usedBytes().catch(() => new Map<string, number>()) : new Map<string, number>()]);
-  return uploadCandidates(accounts, sizeBytes, { full, usedBytes: used, skip: new Set(skip) });
+  return { ...overCapAccounts(accounts, panelRows, used, sizeBytes), ...limitsOf(accounts, sizeBytes, { full, usedBytes: used }) };
+}
+
+/**
+ * Where a new file of this type and size may go, best first: the type's Upload
+ * chain (upload-chain.ts) without the accounts that cannot take it. Empty when the
+ * chain has none left; another chain is never used instead.
+ */
+export async function candidatesFor(type: UploadType, sizeBytes: number, skip: readonly string[] = []): Promise<MediaAccount[]> {
+  const { uploads } = await mediaStorage();
+  const ordered = orderUploads(type, uploads, chainsApply(uploads) ? await uploadChains() : {});
+  const limits = await uploadLimits(ordered, sizeBytes);
+  return ordered.filter((account) => mayTakeFiles(account.id, limits) && !skip.includes(account.id));
+}
+
+/** The account a person chose for one file, in a chain or not, or why it cannot take the file. */
+export async function chosenAccount(id: string, sizeBytes: number): Promise<{ account: MediaAccount } | { refused: UploadLimit | "not-available" }> {
+  const find = async (maxAgeMs?: number) => (await mediaStorage(maxAgeMs)).uploads.find((each) => each.id === id);
+  const account = (await find()) ?? (await find(MISS_MAX_AGE_MS));
+  if (!account) return { refused: "not-available" };
+  const limit = (await uploadLimits([account], sizeBytes))[id];
+  return limit ? { refused: limit } : { account };
+}
+
+/** The accounts a person may choose for an upload: id and name, nothing else. An Environment account has no name but its id. */
+export async function uploadChoices(): Promise<Array<{ id: string; name: string }>> {
+  const uploads = (await mediaStorage()).uploads.filter((account) => !account.readOnly);
+  const names = new Map(chainsApply(uploads) ? (await repos.mediaAccounts.list()).map((row) => [row.id, row.name]) : []);
+  return uploads.map(({ id }) => ({ id, name: names.get(id) ?? id }));
 }

@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { limit } from "@/lib/cache/ratelimit";
 import { TAGS } from "@/lib/cache/tags";
 import { repos } from "@/lib/data";
-import type { FeedbackAvatar } from "@/lib/data/feedback";
+import type { NewFeedbackAvatar } from "@/lib/data/feedback";
 import { getEnv } from "@/lib/env";
 import { AVATAR_MAX_BYTES, normalizeAvatar, removeAvatar, storeAvatar } from "@/lib/feedback/avatar";
 import { feedbackFormSchema, fieldErrors } from "@/lib/feedback/schema";
@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
   const groupId = data.serviceGroupId;
   if (groupId && !(await kept("forms", ["service-group", groupId], [TAGS.collection("services")], () => repos.serviceGroups.find(groupId)))) data.serviceGroupId = null;
 
-  let avatar: FeedbackAvatar | null = null;
+  let avatar: NewFeedbackAvatar | null = null;
   const file = form.get("avatar");
   if (file instanceof File && file.size > 0) {
     const webp = await normalizeAvatar(new Uint8Array(await file.arrayBuffer()));

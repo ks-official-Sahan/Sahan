@@ -9,6 +9,7 @@ import { audit } from "@/lib/admin/audit";
 import type { AuthUser } from "@/lib/auth/dal";
 import { isBuildWithoutDb } from "@/lib/db/state";
 import { errorText, log } from "@/lib/log";
+import { refreshMediaHosts } from "@/lib/media/host-copy";
 import {
   DEFAULT_SETTINGS,
   getSettingDefault,
@@ -19,7 +20,7 @@ import {
   type SettingValueOf,
   validateSetting,
 } from "./schema";
-import { isKvMirrored, KV_MIRRORED_SETTINGS, writeKvSetting } from "./kv";
+import { isKvMirrored, KV_MIRRORED_SETTINGS, writeKvSetting, type KvMirroredSetting } from "./kv";
 
 // Service layer for settings: read, write, cache and validate. Design:
 // docs/plan/admin-cms-adr.md, section 16. Settings are stored in the database
@@ -184,7 +185,7 @@ export async function updateSetting<K extends SettingKey>(
 async function mirrorSettingToKv<K extends SettingKey>(key: K, value: SettingValue<K>): Promise<void> {
   if (!isKvMirrored(key)) return;
   try {
-    await writeKvSetting(key, value as SettingValueOf<typeof key>);
+    await writeKvSetting<KvMirroredSetting>(key, value as SettingValueOf<KvMirroredSetting>);
   } catch (err) {
     // KV failure is not fatal for the setting save; the proxy's safe default
     // applies until the mirror catches up (documented at the top of this file).
@@ -212,5 +213,5 @@ export async function syncSettingsToKv(): Promise<void> {
 /** Invalidate every cache tag and repair the KV mirror. Backs the "clear cache" button. */
 export async function clearAllCaches(): Promise<void> {
   await invalidate({ tags: staticTags(), paths: [{ path: "/", type: "layout" }] });
-  await syncSettingsToKv();
+  await Promise.all([syncSettingsToKv(), refreshMediaHosts()]);
 }

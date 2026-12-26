@@ -93,5 +93,5 @@ test("packRows widens the last widget of a short row", () => {
 test("quick actions follow permissions and stay at six or fewer", () => {
   assert.equal(quickActionsFor(viewer("DEVELOPER", PERMISSIONS)).length, 6);
   const editor = quickActionsFor(viewer("EDITOR", DEFAULT_GRANTS.EDITOR)).map((action) => action.href);
-  assert.deepEqual(editor, ["/admin/blog/new", "/admin/media", "/admin/content", "/admin/works"]);
+  assert.deepEqual(editor, ["/admin/blog/new", "/admin/media/library", "/admin/content", "/admin/works"]);
 });
