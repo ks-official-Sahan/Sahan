@@ -180,6 +180,8 @@ async function checkTabOrder(page: Page, presses: number, within?: string): Prom
 async function settle(page: Page): Promise<void> {
   await page.bringToFront();
   await expect(page.locator("main [aria-busy='true']")).toHaveCount(0, { timeout: 15_000 });
+  // Not every skeleton is aria-busy (the dashboard's cards): React's boundary markers say what is still to come.
+  await expect(page.locator('template[id^="B:"]')).toHaveCount(0, { timeout: 15_000 });
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   // Contrast is judged at rest: end entrance fades, and drop scroll-driven reveals (whose
   // progress depends on where the page happens to be scrolled) back to their visible default.
