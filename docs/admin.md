@@ -1340,6 +1340,14 @@ stays first, with the id `cloudinary`.
   When no account in a type's own list can take a file, the upload is refused:
   the Main upload chain is not used instead. The slot order above applies while
   no account in the panel can take files.
+- **Accounts** (`/admin/media/accounts`, developers and super admins) adds,
+  tests, edits, pauses and removes accounts without a deploy, with no limit on
+  their number. It needs `MEDIA_CREDENTIALS_KEY`; without it saving is off and
+  the environment's accounts keep working. A save runs a connection test, and an
+  account that did not pass takes no new files. Buckets need a CORS rule that
+  allows PUT from the site. **Import** copies an environment account under the
+  same id. An account that holds files cannot be removed: make it read-only.
+  Only developers can reveal a saved value or re-encrypt after a key change.
 - **Choosing an account.** With more than one account, the upload dialog offers
   "Automatic" and each account by name. A file sent to a chosen account goes
   there or stops with the reason.
