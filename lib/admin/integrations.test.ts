@@ -5,6 +5,9 @@ import { resetEnvCache } from "@/lib/env";
 
 import { describeAiCheck } from "./ai-check";
 import { checkAiChains, checkAiProviders, checkBrevo, checkMediaAccounts, checkResend } from "./integrations";
+import { buildRegistry } from "@/lib/media/registry";
+
+const fromEnv = (env: Record<string, string>) => buildRegistry({ rows: [], secret: undefined, env });
 
 // Fake fetch: no network call, no secret ever leaves the process. Each check
 // is exercised for "not configured", "configured and reachable" and
@@ -103,7 +106,7 @@ describe("integration health checks", () => {
   });
 
   test("media: the legacy Cloudinary account needs all three env vars", async () => {
-    const rows = await checkMediaAccounts(okFetch, { CLOUDINARY_CLOUD_NAME: "demo", CLOUDINARY_API_KEY: "key" });
+    const rows = await checkMediaAccounts(okFetch, fromEnv({ CLOUDINARY_CLOUD_NAME: "demo", CLOUDINARY_API_KEY: "key" }));
     assert.equal(rows.length, 1);
     assert.equal(rows[0].configured, false);
     assert.equal(rows[0].reachable, null);
@@ -116,7 +119,7 @@ describe("integration health checks", () => {
       // A write-only R2 key: valid, but may not list the bucket.
       return url.includes("cloudflarestorage") ? new Response("<Error><Code>AccessDenied</Code></Error>", { status: 403 }) : okFetch();
     };
-    const rows = await checkMediaAccounts(fetchSpy, {
+    const rows = await checkMediaAccounts(fetchSpy, fromEnv({
       CLOUDINARY_CLOUD_NAME: "demo",
       CLOUDINARY_API_KEY: "key",
       CLOUDINARY_API_SECRET: "secret",
@@ -130,7 +133,7 @@ describe("integration health checks", () => {
       MEDIA_ACCOUNT_2_ID: "broken",
       MEDIA_ACCOUNT_2_PROVIDER: "s3",
       MEDIA_ACCOUNT_2_SECRET_ACCESS_KEY: "never-shown",
-    });
+    }));
     assert.deepEqual(
       rows.map((row) => [row.name, row.configured, row.reachable]),
       [

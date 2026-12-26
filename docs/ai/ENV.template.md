@@ -93,6 +93,8 @@ Sources: `lib/env.ts` (Zod schema), `lib/env-rules.ts` (production rules), `.env
 | NAME | Required in prod? | What it does | Where to get | Rotate |
 |---|---|---|---|---|
 | CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, CLOUDINARY_URL | Yes if Cloudinary is first account | Upload and delivery for the first media account. `pnpm assets:upload` also uses it, from `.env.local` | Cloudinary dashboard, API environment variable | Regenerate secret. CLOUDINARY_URL must match |
+| MEDIA_CREDENTIALS_KEY | Yes before saving media accounts on the site | Seals media account credentials saved in the admin panel (AES-256-GCM). At least 32 characters, not the same value as AI_CREDENTIALS_KEY. Unset or short: saving is off, environment accounts still work. Shared by every environment that uses the production database. Lose it and saved credentials must be entered again | Generate random (see .env.example); keep a copy in a password manager | Move the old value to MEDIA_CREDENTIALS_KEY_PREVIOUS first |
+| MEDIA_CREDENTIALS_KEY_PREVIOUS | No, only while rotating | The key before the last change, tried second. Same length rule | Previous value of MEDIA_CREDENTIALS_KEY | n/a |
 | MEDIA_ACCOUNT_<n>_* (n = 1-10) | No | Extra Cloudinary, S3 or R2 accounts: ID, PROVIDER, keys, BUCKET, PUBLIC_URL, CAP_GB, READ_ONLY | Each provider console | Per provider |
 | MEDIA_SIGNING_SECRET | No (32+ if set) | Signs /media/* URLs | Generate random | Breaks externally saved media links |
 | MEDIA_FULL_TTL_S | No | Read directly by code: lifetime of signed full-size media URLs | Default in media-kit env | Edit |

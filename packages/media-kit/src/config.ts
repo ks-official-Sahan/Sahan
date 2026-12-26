@@ -4,7 +4,7 @@
 
 // Mirrors prisma/schema.prisma's `enum MediaKind` exactly, so an app value
 // assigned to or from the Prisma-generated type typechecks without a cast.
-export type MediaKind = "IMAGE" | "VIDEO" | "DOCUMENT";
+export type MediaKind = "IMAGE" | "VIDEO" | "DOCUMENT" | "AUDIO";
 
 const IMAGE_FORMATS = ["jpg", "jpeg", "png", "webp", "avif", "gif"] as const;
 const DOCUMENT_FORMATS = ["pdf"] as const;

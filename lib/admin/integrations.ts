@@ -2,13 +2,15 @@ import "server-only";
 
 import { BUILTIN_ADAPTERS, providerStatuses } from "@sahan-sac/ai-core/adapters";
 import type { AiEnv } from "@sahan-sac/ai-core/env";
-import { describeAccount, storageAccountsFromEnv, type EnvSource, type StorageAccount } from "@sahan-sac/media-kit/accounts";
+import { describeAccount } from "@sahan-sac/media-kit/accounts";
 import { probeBucket, type BucketProbe } from "@sahan-sac/media-kit/bucket";
 
 import { repos } from "@/lib/data";
 import { getEnv } from "@/lib/env";
 import { kvBackend, pingRedis } from "@/lib/cache/redis";
 import { log } from "@/lib/log";
+import { accountFetch, type MediaAccount, type MediaRegistry } from "@/lib/media/registry";
+import { mediaStorage } from "@/lib/media/storage";
 import { checkIndexNowKeyFile } from "@/lib/seo/indexnow";
 
 // Integration health for the settings screen: configured yes/no, plus a
@@ -126,33 +128,35 @@ const PROBE_NOTES: Record<BucketProbe, string> = {
   unavailable: " Last check: no answer.",
 };
 
-async function pingMediaAccount(fetchImpl: FetchLike, account: StorageAccount): Promise<{ reachable: boolean; note: string }> {
+async function pingMediaAccount(account: MediaAccount, fetchImpl?: FetchLike): Promise<{ reachable: boolean; note: string }> {
+  const reach = accountFetch(account, fetchImpl as typeof fetch | undefined);
   if (account.provider === "cloudinary") {
     const auth = Buffer.from(`${account.apiKey}:${account.apiSecret}`).toString("base64");
-    const reachable = await pingUrl(fetchImpl, `https://api.cloudinary.com/v1_1/${account.cloudName}/resources/image?max_results=1`, {
+    const reachable = await pingUrl(reach, `https://api.cloudinary.com/v1_1/${account.cloudName}/resources/image?max_results=1`, {
       headers: { Authorization: `Basic ${auth}` },
     });
     return { reachable, note: "" };
   }
   // A one-key listing of the bucket, raced against the ping timeout.
   const timeout = new Promise<BucketProbe>((resolve) => setTimeout(() => resolve("unavailable"), PING_TIMEOUT_MS));
-  const probe = await Promise.race([probeBucket(account, fetchImpl as typeof fetch), timeout]);
+  const probe = await Promise.race([probeBucket(account, reach), timeout]);
   return { reachable: probe === "ok" || probe === "no-list-permission", note: PROBE_NOTES[probe] };
 }
 
 /**
- * One row per media storage account, in upload priority order, each pinged
- * with its own credentials, plus one row naming any misconfigured slots
- * (variable names only, never values).
+ * One row per Media account, each pinged with its own credentials, plus one
+ * row naming what is misconfigured (ids, field and variable names only, never
+ * values).
  */
-export async function checkMediaAccounts(fetchImpl: FetchLike = fetch, env: EnvSource = process.env): Promise<IntegrationStatus[]> {
-  const { accounts, problems } = storageAccountsFromEnv(env);
+export async function checkMediaAccounts(fetchImpl?: FetchLike, registry?: MediaRegistry): Promise<IntegrationStatus[]> {
+  const { accounts, uploads, problems } = registry ?? (await mediaStorage());
   const rows = await Promise.all(
     accounts.map(async (account): Promise<IntegrationStatus> => {
       const shown = describeAccount(account);
       const cap = shown.capBytes ? `, soft cap ${Math.round(shown.capBytes / 1024 ** 3)} GB` : "";
-      const role = shown.readOnly ? "read-only (serves and deletes, takes no uploads)" : `upload priority ${accounts.indexOf(account) + 1}`;
-      const ping = await pingMediaAccount(fetchImpl, account).catch(() => ({ reachable: false, note: "" }));
+      const priority = uploads.indexOf(account) + 1;
+      const role = shown.readOnly ? "read-only (serves and deletes, takes no uploads)" : priority > 0 ? `upload priority ${priority}` : "serves and deletes its files, takes no uploads now";
+      const ping = await pingMediaAccount(account, fetchImpl).catch(() => ({ reachable: false, note: "" }));
       return {
         name: `Media: ${shown.id}`,
         group: "Media",
@@ -245,7 +249,7 @@ export async function checkIndexNow(): Promise<IntegrationStatus> {
  * a thrown error) never hides the others. `fetchImpl` is injectable for
  * tests; production callers omit it and get the global fetch.
  */
-export async function getIntegrationHealth(fetchImpl: FetchLike = fetch): Promise<IntegrationStatus[]> {
+export async function getIntegrationHealth(fetchImpl?: FetchLike): Promise<IntegrationStatus[]> {
   const checks = [
     checkDatabase(),
     checkRedis(),

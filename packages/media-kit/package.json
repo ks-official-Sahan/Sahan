@@ -35,6 +35,8 @@
     "./storage": "./src/storage.ts",
     "./bucket": "./src/bucket.ts",
     "./sigv4": "./src/sigv4.ts",
+    "./seal": "./src/seal.ts",
+    "./build-account": "./src/build-account.ts",
     "./package.json": "./package.json"
   },
   "types": "./src/index.ts",
@@ -126,6 +128,16 @@
         "types": "./dist/sigv4.d.ts",
         "import": "./dist/sigv4.js",
         "default": "./dist/sigv4.js"
+      },
+      "./seal": {
+        "types": "./dist/seal.d.ts",
+        "import": "./dist/seal.js",
+        "default": "./dist/seal.js"
+      },
+      "./build-account": {
+        "types": "./dist/build-account.d.ts",
+        "import": "./dist/build-account.js",
+        "default": "./dist/build-account.js"
       },
       "./package.json": "./package.json"
     }

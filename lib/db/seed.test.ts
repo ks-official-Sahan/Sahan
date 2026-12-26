@@ -247,6 +247,16 @@ test("version 7 adds the AI permissions to no editable role; only the fixed role
   assert.deepEqual(settings.get("rbac.seedVersion"), { version: RBAC_SEED_VERSION });
 });
 
+test("version 8 adds the media account permissions to no editable role", async () => {
+  const { db, grants, settings } = fakeDb();
+  settings.set("rbac.seedVersion", { version: 7 });
+  grants.push({ role: "MANAGER", permission: "viewMedia" }, { role: "EDITOR", permission: "viewMedia" });
+
+  assert.equal((await seedRolePermissions(db)).inserted, 0);
+  assert.equal(grants.some((grant) => grant.permission === "manageMediaAccounts" || grant.permission === "revealMediaCredentials"), false);
+  assert.deepEqual(settings.get("rbac.seedVersion"), { version: RBAC_SEED_VERSION });
+});
+
 test("seeded permissions are always real catalogue keys", async () => {
   const { db, grants } = fakeDb();
   await seedRolePermissions(db);

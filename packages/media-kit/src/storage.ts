@@ -64,7 +64,7 @@ export interface CandidateState {
  * read-only, not marked full, not skipped, and under the soft cap with the
  * file added. The input order (slot priority) is kept.
  */
-export function uploadCandidates(accounts: readonly StorageAccount[], sizeBytes: number, state: CandidateState = {}): StorageAccount[] {
+export function uploadCandidates<A extends StorageAccount>(accounts: readonly A[], sizeBytes: number, state: CandidateState = {}): A[] {
   return accounts.filter((account) => {
     if (account.readOnly || state.full?.has(account.id) || state.skip?.has(account.id)) return false;
     if (account.capBytes === null) return true;
@@ -85,11 +85,11 @@ export interface FailoverHooks {
  * for each (kinds only, no secrets). The attempt should use a key it chose
  * itself, so a retry elsewhere never overwrites anything.
  */
-export async function withFailover<T>(
-  candidates: readonly StorageAccount[],
-  attempt: (account: StorageAccount) => Promise<T>,
+export async function withFailover<T, A extends StorageAccount = StorageAccount>(
+  candidates: readonly A[],
+  attempt: (account: A) => Promise<T>,
   hooks: FailoverHooks = {}
-): Promise<{ account: StorageAccount; value: T }> {
+): Promise<{ account: A; value: T }> {
   if (candidates.length === 0) throw new StorageError("quota", "No storage account can take this file: all are full, read-only or over their cap.");
   const tried: string[] = [];
   for (const account of candidates) {
