@@ -131,7 +131,7 @@ describe("feedbackPruneJob", () => {
 
 describe("trashedFile for Feedback", () => {
   it("returns the avatar file of a trashed Feedback, or null without one", () => {
-    assert.deepEqual(trashedFile("Feedback", { row: { avatarAccountId: "acc", avatarPublicId: "feedback/x" } }), { accountId: "acc", publicId: "feedback/x" });
+    assert.deepEqual(trashedFile("Feedback", { row: { avatarAccountId: "acc", avatarPublicId: "feedback/x" } }), { accountId: "acc", publicId: "feedback/x", resourceType: "image" });
     assert.equal(trashedFile("Feedback", { row: { avatarAccountId: null, avatarPublicId: null } }), null);
     assert.equal(trashedFile("Feedback", null), null);
   });

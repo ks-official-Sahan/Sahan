@@ -7,6 +7,7 @@ import { UniqueViolation } from "@/lib/data/errors";
 import type { AccountFiles, MediaAccountPatch, MediaAccountRepo, MediaAccountRow } from "@/lib/data/media-accounts";
 import type { MediaUploadChainRepo } from "@/lib/data/media-upload-chains";
 
+import { targetOf } from "../usage/figures";
 import type { ConnectionResult, ConnectionStep } from "./connection-test";
 
 // Media accounts added in the panel (spec #198, ticket #200). Pure apart from
@@ -342,6 +343,8 @@ export async function updateAccount(
   if (!checked.ok) return checked;
 
   const patch: MediaAccountPatch = { name, settings, sealed: checked.sealed, hints: checked.hints, updatedById: actor.id, testedAt: null, testPassed: null, testFailedStep: null };
+  // Figures of another cloud or bucket say nothing about this one.
+  if (targetOf(settings) !== targetOf(row.settings)) Object.assign(patch, { measuredBytes: null, measuredAt: null, measurement: null, measurementState: null } satisfies MediaAccountPatch);
   const changedSettings = [...new Set([...Object.keys(settings), ...Object.keys(row.settings ?? {})])].filter((field) => settings[field] !== row.settings?.[field]);
   const stale = await deps.store.transaction(async (tx) => {
     const problem = await unchanged(tx, row);

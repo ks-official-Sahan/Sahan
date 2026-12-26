@@ -155,7 +155,7 @@ function AccountRow({ account }: { account: AccountHealth }) {
   const test = account.test ? TEST[account.test] : null;
   const facts: Array<[string, string]> = [
     ["Recorded here", account.recordedBytes === null ? "Not available" : formatBytes(account.recordedBytes)],
-    ["Reported by the service", account.measuredBytes === null ? "Not measured" : `${formatBytes(account.measuredBytes)}${account.measuredAt ? `, ${formatDateTime(account.measuredAt)}` : ""}`],
+    ["Reported by provider", account.measuredBytes === null ? "Not measured" : `${formatBytes(account.measuredBytes)}${account.measuredAt ? `, ${formatDateTime(account.measuredAt)}` : ""}`],
     ["Last connection test", account.source === "environment" ? "Not tested here" : formatDateTime(account.testedAt)],
   ];
   return (

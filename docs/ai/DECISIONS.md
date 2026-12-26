@@ -301,3 +301,30 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 - Why: the owner must be able to change it without a deploy. Only a developer can change it, with a fresh authenticator check.
 - Limit: a paid OmniRoute route named in the environment still needs `OMNIROUTE_ALLOW_PAID` and `AI_ALLOW_PAID` in the Default chain.
 - Where: `components/admin/ai/use-policy-change.ts`, `lib/actions/ai-policy.ts`, `packages/ai-core/src/adapters.ts`.
+
+## Media accounts (portfolio 4.1.0)
+
+**Accounts are saved in the panel, and the environment is only the fallback.**
+- Why: adding storage must not need a deploy, and an account that failed its test must never stop uploads. A full panel account does not bring the environment back, because the owner chose where files go.
+- Alternatives rejected: environment only (a deploy for every account, 10 for each service); copying the environment into the database by itself (credentials would move without anyone asking).
+- Where: `lib/media/registry.ts`.
+
+**Credentials are sealed with their own key, and only a developer can reveal one.**
+- Why: a leak of the AI key must not open storage, and the other way round. The account id and the field are part of the seal, so a value cannot be moved to another account.
+- Where: `packages/media-kit/src/seal.ts`, `lib/media/accounts/core.ts`.
+
+**An account takes files only after a real test.**
+- Why: a wrong CORS rule or a private bucket shows only when a file is written and read. The test writes, reads, asks as a browser, and deletes.
+- Where: `lib/media/accounts/connection-test.ts`.
+
+**A type's own Upload chain never falls back to the Main one.**
+- Why: a person who gave videos their own accounts does not want them elsewhere without being told. The upload is refused with the reason.
+- Where: `lib/media/upload-chain.ts`.
+
+**An account that still holds files cannot be removed.**
+- Why: nothing else could delete those files. The upload and the removal wait for each other, so no file is saved to an account that is going away.
+- Where: `lib/media/hold.ts`, `lib/media/accounts/core.ts`.
+
+**Figures from the service and figures from the database are shown apart.**
+- Why: a service also counts files this site did not put there. A cap uses the larger one, and a figure nobody gave is "not available", never 0.
+- Where: `lib/media/usage/`, `packages/media-kit/src/usage.ts`.

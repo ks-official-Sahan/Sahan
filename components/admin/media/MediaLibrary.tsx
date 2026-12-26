@@ -128,6 +128,7 @@ export default function MediaLibrary({ accounts, canUpload, canSync }: { account
           {canUpload ? (
             <>
               <MediaPicker kind="IMAGE" uploadOnly onSelect={refresh} />
+              <MediaPicker kind="VIDEO" uploadOnly onSelect={refresh} />
               <MediaPicker kind="DOCUMENT" uploadOnly onSelect={refresh} />
             </>
           ) : null}

@@ -140,7 +140,7 @@ test("a site file is refused by the delete service: no trash, no delete, no audi
 
 test("purging a trashed site file never reaches its stored file", () => {
   assert.equal(trashedFile("MediaAsset", { asset: siteAsset }), null);
-  assert.deepEqual(trashedFile("MediaAsset", { asset: { ...siteAsset, origin: "UPLOAD", publicId: "sahan/a" } }), { accountId: "main", publicId: "sahan/a" });
+  assert.deepEqual(trashedFile("MediaAsset", { asset: { ...siteAsset, origin: "UPLOAD", publicId: "sahan/a" } }), { accountId: "main", publicId: "sahan/a", resourceType: "image" });
 });
 
 test("a site image may be saved without alt text; an uploaded one may not", async () => {

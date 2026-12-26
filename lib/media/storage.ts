@@ -11,6 +11,7 @@ import { log } from "@/lib/log";
 
 import { accountById, registryReader, type MediaAccount, type MediaRegistry } from "./registry";
 import { chainsApply, limitsOf, mayTakeFiles, orderUploads, type UploadChains, type UploadLimit, type UploadLimits, type UploadType } from "./upload-chain";
+import { overCapAccounts, type CapsRow } from "./usage/figures";
 
 // The app's view of its Media accounts (registry.ts): the ones saved in the
 // panel and the ones in the environment, kept briefly per server instance and
@@ -30,10 +31,15 @@ function fullTtlMs(): number {
   return Number.isFinite(seconds) && seconds >= 60 ? seconds * 1000 : 6 * 3_600_000;
 }
 
+/** The rows behind the kept registry: the caps count their measured figures. */
+let panelRows = new Map<string, CapsRow>();
+
 const reader = registryReader({
   load: async () => {
     const env = getEnv();
-    return { rows: await repos.mediaAccounts.list(), secret: env.MEDIA_CREDENTIALS_KEY, previousSecret: env.MEDIA_CREDENTIALS_KEY_PREVIOUS };
+    const rows = await repos.mediaAccounts.list();
+    panelRows = new Map(rows.map((row) => [row.id, row]));
+    return { rows, secret: env.MEDIA_CREDENTIALS_KEY, previousSecret: env.MEDIA_CREDENTIALS_KEY_PREVIOUS };
   },
   env: process.env,
   onUnreadable: (error) => log.warn("media accounts could not be read; using the environment's", { error: error instanceof Error ? error.name : "unknown" }),
@@ -146,7 +152,7 @@ export function forgetUsage(): void {
 export async function uploadLimits(accounts: readonly MediaAccount[], sizeBytes: number): Promise<UploadLimits> {
   const capped = accounts.some((account) => account.capBytes !== null);
   const [full, used] = await Promise.all([fullAccounts(), capped ? usedBytes().catch(() => new Map<string, number>()) : new Map<string, number>()]);
-  return limitsOf(accounts, sizeBytes, { full, usedBytes: used });
+  return { ...overCapAccounts(accounts, panelRows, used, sizeBytes), ...limitsOf(accounts, sizeBytes, { full, usedBytes: used }) };
 }
 
 /**

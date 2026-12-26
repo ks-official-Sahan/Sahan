@@ -53,7 +53,7 @@ export async function removeAvatar(avatar: Pick<FeedbackAvatar, "accountId" | "p
   const account = await findAccount(avatar.accountId);
   if (!account) return;
   try {
-    await fileStore(account).remove(avatar.publicId);
+    await fileStore(account).remove(avatar.publicId, "image");
   } catch (error) {
     log.warn("feedback avatar remove failed", { publicId: avatar.publicId, error: error instanceof Error ? error.message : String(error) });
   }

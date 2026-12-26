@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { isFullForUpload, targetOf, type Measurement } from "./figures";
+import { isFullForUpload, overCapAccounts, targetOf, type Measurement } from "./figures";
 import { usageView, type UsageRow } from "./view";
 
 const GB = 1000 ** 3;
@@ -136,4 +136,19 @@ test("figures of a cloud or bucket the account no longer points at are not shown
   const [account] = view([moved]);
   assert.equal(account!.measured.value, null);
   assert.equal(account!.state, "ok");
+});
+
+test("uploads skip an account from 95% of a cap, by the larger of recorded and measured storage", () => {
+  const account = (id: string, source: "panel" | "environment" = "panel") => ({ id, source, capBytes: 100 });
+  const accounts = [account("recorded"), account("measured"), account("room"), account("credits"), account("env", "environment")];
+  const rows = new Map(
+    [
+      row("s3", { extra: { id: "recorded", storageCapBytes: 100 } }),
+      row("s3", { extra: { id: "measured", storageCapBytes: 100, measuredBytes: 96 }, measurement: {} }),
+      row("s3", { extra: { id: "room", storageCapBytes: 100, measuredBytes: 50 }, measurement: {} }),
+      row("cloudinary", { extra: { id: "credits", creditCap: 20 }, measurement: { cloudinary: plan } }),
+    ].map((each) => [each.id, each]),
+  );
+  const used = new Map([["recorded", 96], ["measured", 1], ["room", 50], ["env", 96]]);
+  assert.deepEqual(Object.keys(overCapAccounts(accounts, rows, used, 1)).sort(), ["credits", "env", "measured", "recorded"]);
 });

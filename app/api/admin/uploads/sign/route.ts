@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { newObjectKey, presignBucketUpload } from "@sahan-sac/media-kit/bucket";
-import { contentTypeFor, MEDIA_CONFIG } from "@sahan-sac/media-kit/config";
+import { contentTypeFor, getMaxSizeBytes, getMediaKind, MEDIA_CONFIG } from "@sahan-sac/media-kit/config";
 import { signCloudinaryUpload } from "@sahan-sac/media-kit/signature";
 import { validateMediaUpload } from "@sahan-sac/media-kit/validation";
 
@@ -17,7 +17,8 @@ import { uploadTypeOf, type UploadType } from "@/lib/media/upload-chain";
 // browser needs to send the file straight there (media-kit/upload-client):
 // - Cloudinary: signed params. `params` is exactly what was signed and must
 //   be sent as-is, plus `file`, `api_key` and `signature`; allowed_formats
-//   is signed, so Cloudinary itself refuses other types.
+//   is signed, so Cloudinary itself refuses other types. It names the video
+//   formats only for a file described as a video, whose chain was used.
 // - S3 / R2: a presigned PUT for a key the server chose, with the type and
 //   exact size signed in, so the bucket refuses any other file.
 // The first account in the file type's Upload chain (lib/media/upload-chain.ts)
@@ -73,6 +74,8 @@ export async function GET(request: NextRequest) {
     format = name.toLowerCase().split(".").pop() ?? null;
   }
 
+  const kind = format ? getMediaKind(format) : "IMAGE";
+
   const chosen = search.get("account");
   let account;
   if (chosen) {
@@ -107,7 +110,7 @@ export async function GET(request: NextRequest) {
         uploadUrl: upload.url,
         headers: upload.headers,
         folder: MEDIA_UPLOAD_FOLDER,
-        maxSizeBytes: MEDIA_CONFIG.images.maxSizeBytes,
+        maxSizeBytes: getMaxSizeBytes(kind),
       },
       { headers: NO_STORE }
     );
@@ -115,7 +118,7 @@ export async function GET(request: NextRequest) {
 
   const params = {
     folder: MEDIA_UPLOAD_FOLDER,
-    allowed_formats: [...MEDIA_CONFIG.images.formats, ...MEDIA_CONFIG.documents.formats].join(","),
+    allowed_formats: (kind === "VIDEO" ? MEDIA_CONFIG.videos.formats : [...MEDIA_CONFIG.images.formats, ...MEDIA_CONFIG.documents.formats]).join(","),
     timestamp: String(Math.floor(Date.now() / 1000)),
   };
   return NextResponse.json(
@@ -130,7 +133,7 @@ export async function GET(request: NextRequest) {
       params,
       signature: signCloudinaryUpload(params, account.apiSecret),
       folder: MEDIA_UPLOAD_FOLDER,
-      maxSizeBytes: MEDIA_CONFIG.images.maxSizeBytes,
+      maxSizeBytes: getMaxSizeBytes(kind),
     },
     { headers: NO_STORE }
   );
