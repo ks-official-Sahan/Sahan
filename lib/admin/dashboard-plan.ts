@@ -184,7 +184,7 @@ export interface QuickAction {
 
 const QUICK_ACTIONS: QuickAction[] = [
   { href: "/admin/blog/new", label: "Write a post", icon: "pen", permission: "editBlog" },
-  { href: "/admin/media", label: "Upload media", icon: "upload", permission: "uploadMedia" },
+  { href: "/admin/media/library", label: "Upload media", icon: "upload", permission: "uploadMedia" },
   { href: "/admin/content", label: "Edit pages", icon: "file-description", permission: "editPages" },
   { href: "/admin/works", label: "Update works", icon: "stack-3", permission: "editCollections" },
   { href: "/admin/leads?status=NEW", label: "Answer inquiries", icon: "mail-filled", permission: "viewLeads" },

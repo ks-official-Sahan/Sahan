@@ -62,8 +62,8 @@ async function MediaOverviewContent() {
           </FigureStrip>
           {accountsPanel}
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-            <StoragePanel id="media-by-account" title="Storage by account" shares={storage?.byAccount ?? null} />
-            <StoragePanel id="media-by-kind" title="Storage by kind" shares={storage?.byKind ?? null} />
+            <StoragePanel id="media-by-account" title="Storage by account" filter="account" shares={storage?.byAccount ?? null} />
+            <StoragePanel id="media-by-kind" title="Storage by kind" filter="kind" shares={storage?.byKind ?? null} />
           </div>
           <UploadsPanel uploads={uploads} />
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">

@@ -36,8 +36,8 @@ function Quiet({ children }: { children: ReactNode }) {
   return <p className="border-t border-border px-5 py-4 text-sm text-muted-foreground s640:px-6">{children}</p>;
 }
 
-/** Ranked bars in one colour, longest first. */
-export function StoragePanel({ id, title, shares }: { id: string; title: string; shares: Share[] | null }) {
+/** Ranked bars in one colour, longest first. Each name opens the library filtered to it. */
+export function StoragePanel({ id, title, filter, shares }: { id: string; title: string; filter: "account" | "kind"; shares: Share[] | null }) {
   return (
     <Panel id={id} title={title} note="Recorded here." data={shares}>
       {(rows) => (
@@ -45,7 +45,13 @@ export function StoragePanel({ id, title, shares }: { id: string; title: string;
           {rows.map((share) => (
             <li key={share.key} className="space-y-2 px-5 py-3.5 s640:px-6">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 text-sm">
-                <span className="min-w-0 break-words font-semibold [overflow-wrap:anywhere]">{share.name}</span>
+                {share.key ? (
+                  <Link href={`${LIBRARY}?${new URLSearchParams({ [filter]: share.key })}`} prefetch={false} className={`${textLink} min-w-0 [overflow-wrap:anywhere]`}>
+                    {share.name}
+                  </Link>
+                ) : (
+                  <span className="font-semibold">{share.name}</span>
+                )}
                 <span className="text-xs tabular-nums text-muted-foreground">{share.text}</span>
               </div>
               <ProgressBar done={share.bytes} total={rows[0]!.bytes} />

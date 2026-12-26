@@ -41,7 +41,7 @@ set -a; . .tmp-e2e/serve.env; set +a; pnpm exec playwright test <spec> --project
 
 Rules:
 - Pass only specs covering changed routes or components (example: `e2e/consent.spec.ts`).
-- `--project=chromium` ignores the `global-settings`, `content`, `auth-flows`, `ai-admin`, `ai-chains`, `ai-history`, `ai-strict-limits`, `ai-writing`, `ai-topics` and `ai-topic-schedule` specs (`playwright.config.ts`): they change shared state, so they run alone. Use `--no-deps --project=global`.
+- `--project=chromium` ignores the `global-settings`, `content`, `auth-flows`, `ai-admin`, `ai-chains`, `ai-history`, `ai-strict-limits`, `ai-writing`, `ai-topics`, `ai-topic-schedule` and `media-chain` specs (`playwright.config.ts`): they change shared state, so they run alone. Use `--no-deps --project=global`.
 - Touch targets: `e2e/a11y.spec.ts` asserts mobile targets are 24x24 px or spaced (WCAG 2.5.8). Run it when UI changes.
 - `e2e:local` fails if `.tmp-e2e/server.log` has errors from the run. A green test alone is not enough.
 - Route coverage: `pnpm e2e:coverage` fails when an app route (`page`/`route` file) is not requested by any spec. Run it when a route is added.

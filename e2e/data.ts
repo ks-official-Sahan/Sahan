@@ -38,5 +38,10 @@ export const E2E_ROWS = {
   conversation: { sessionId: "e2econversation" },
   draft: { id: "e2edraftanswer", question: "E2E fixture draft question?" },
   // Disabled, with a plain-http target: the cron never checks it and it has no live preview.
+  // Saved but never tested, so they take no files and the server keeps its environment accounts.
+  mediaAccounts: [
+    { id: "e2e-account-one", name: "E2E account one" },
+    { id: "e2e-account-two", name: "E2E account two" },
+  ],
   product: { id: "e2eproduct", name: "E2E Fixture Product", slug: "e2e-fixture-product", monitorId: "e2emonitor", monitorName: "E2E fixture monitor" },
 } as const;

@@ -49,7 +49,7 @@ export default function StepUpDialog({
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Confirm it is you" description="This unlocks sensitive AI actions for 30 minutes.">
+    <Sheet open={open} onClose={onClose} title="Confirm it is you" description="This unlocks sensitive actions for 30 minutes.">
       <div ref={firstRef}>
         {none ? (
           <p className="text-sm">

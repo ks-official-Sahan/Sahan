@@ -9,9 +9,10 @@ import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { checkOrigin } from "@/lib/security/check-origin";
 import { limit } from "@/lib/cache/ratelimit";
 import { MEDIA_UPLOAD_FOLDER } from "@/lib/media/folder";
-import { candidatesFor, isBucket, mediaStorage } from "@/lib/media/storage";
+import { candidatesFor, chosenAccount, isBucket, mediaStorage } from "@/lib/media/storage";
+import { uploadTypeOf, type UploadType } from "@/lib/media/upload-chain";
 
-// GET /api/admin/uploads/sign?name=<file name>&size=<bytes>&skip=<id,id>
+// GET /api/admin/uploads/sign?name=<file name>&size=<bytes>&skip=<id,id>&account=<id>
 // Picks the storage account for one browser upload and returns what the
 // browser needs to send the file straight there (media-kit/upload-client):
 // - Cloudinary: signed params. `params` is exactly what was signed and must
@@ -19,10 +20,12 @@ import { candidatesFor, isBucket, mediaStorage } from "@/lib/media/storage";
 //   is signed, so Cloudinary itself refuses other types.
 // - S3 / R2: a presigned PUT for a key the server chose, with the type and
 //   exact size signed in, so the bucket refuses any other file.
-// The first account that takes new files (lib/media/registry.ts), in order, that is not read-only, not marked
-// full, under its soft cap and not in `skip` wins; the browser passes `skip`
-// when an account it was sent to failed. registerUpload re-checks folder,
-// type and size on the account itself before the asset is recorded.
+// The first account in the file type's Upload chain (lib/media/upload-chain.ts)
+// that is not read-only, not marked full, under its soft cap and not in `skip`
+// wins; the browser passes `skip` when an account it was sent to failed. With
+// `account` (the person chose one) only that account is used, or the upload is
+// refused with the reason: it never goes elsewhere. registerUpload re-checks
+// folder, type and size on the account itself before the asset is recorded.
 // Requires uploadMedia permission and passes origin checks.
 
 
@@ -32,6 +35,15 @@ const forbidden = () => new NextResponse(null, { status: 403, headers: NO_STORE 
 const refuse = (status: number, error: string) => NextResponse.json({ ok: false, error }, { status, headers: NO_STORE });
 
 const MAX_SKIP = 32;
+
+const TYPE_LABEL: Record<UploadType, string> = { image: "images", document: "documents", video: "videos", "ai-image": "AI images", avatar: "avatars" };
+
+const REFUSED = {
+  full: [507, "The account you chose is full. Choose another one, or Automatic."],
+  "over-cap": [507, "This file does not fit under the storage cap of the account you chose. Choose another one, or Automatic."],
+  "read-only": [409, "The account you chose takes no new files. Choose another one, or Automatic."],
+  "not-available": [409, "The account you chose takes no new files. Choose another one, or Automatic."],
+} as const;
 
 export async function GET(request: NextRequest) {
   const user = await getOptionalUser();
@@ -61,10 +73,24 @@ export async function GET(request: NextRequest) {
     format = name.toLowerCase().split(".").pop() ?? null;
   }
 
-  const candidates = (await candidatesFor(described ? size : 0, skip)).filter((account) => described || !isBucket(account));
-  const account = candidates[0];
-  if (!account) {
-    return refuse(507, skip.length > 0 ? "No other storage account could take this file. Try again later." : "Media storage is full. Add or free a storage account.");
+  const chosen = search.get("account");
+  let account;
+  if (chosen) {
+    if (!described) return refuse(400, "The file name and size are needed to use the account you chose.");
+    const found = await chosenAccount(chosen, size);
+    if ("refused" in found) {
+      const [status, message] = REFUSED[found.refused];
+      return refuse(status, message);
+    }
+    account = found.account;
+  } else {
+    // A file that was not described may be of any type; images are the usual one.
+    const type = format ? uploadTypeOf(format) : "image";
+    const candidates = await candidatesFor(type, described ? size : 0, skip);
+    account = candidates.find((each) => described || !isBucket(each));
+    if (!account) {
+      return refuse(507, skip.length > 0 ? "No other media account could take this file. Try again later." : `No media account for ${TYPE_LABEL[type]} can take this file. Ask an administrator to check the upload chain, or to add or free an account.`);
+    }
   }
 
   if (isBucket(account)) {

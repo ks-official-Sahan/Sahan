@@ -38,10 +38,10 @@ export async function normalizeAvatar(bytes: Uint8Array): Promise<Buffer | null>
   }
 }
 
-/** Stores a normalized avatar on the first account with room. */
+/** Stores a normalized avatar on the first account with room in the avatars' Upload chain. */
 export async function storeAvatar(webp: Buffer): Promise<FeedbackAvatar> {
   const { account, value } = await withFailover(
-    await candidatesFor(webp.length),
+    await candidatesFor("avatar", webp.length),
     (target) => fileStore(target).put({ bytes: webp, format: "webp", contentType: "image/webp", folder: FOLDER }),
     { onFull: (target) => markFull(target), onProblem: (message, meta) => log.warn(message, meta) },
   );

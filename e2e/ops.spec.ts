@@ -38,7 +38,8 @@ async function openDetails(page: Page, summaryText: string) {
 }
 
 const OPS_PAGES: Array<{ path: string; title: string; asHeading: boolean }> = [
-  { path: "/admin/media", title: "Media", asHeading: true },
+  { path: "/admin/media", title: "Media overview", asHeading: true },
+  { path: "/admin/media/library", title: "Library", asHeading: true },
   { path: "/admin/trash", title: "Trash", asHeading: true },
   { path: "/admin/settings", title: "Settings", asHeading: true },
   { path: "/admin/webhooks", title: "Webhooks", asHeading: true },

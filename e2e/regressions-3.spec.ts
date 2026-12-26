@@ -31,7 +31,7 @@ test.describe("admin pages with Mantine-backed pickers", () => {
   test("the media library renders without a Mantine provider error", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
-    await page.goto("/admin/media");
+    await page.goto("/admin/media/library");
     await page.waitForLoadState("networkidle");
     await expect(page.getByText(/Something went wrong|Application error/)).toHaveCount(0);
     expect(errors.filter((message) => /MantineProvider/.test(message))).toEqual([]);

@@ -3,6 +3,8 @@ import { evaluateCaps } from "@sahan-sac/media-kit/usage";
 import type { MediaKind } from "@/lib/data/media";
 import type { MediaAccountHealthRow, MediaFileList, MediaStatFile, MediaStatsRepo, MediaStorageGroup } from "@/lib/data/media-stats";
 
+import { KIND_LABEL } from "./library-params";
+
 // The Media overview's figures and the words for them. Pure apart from the
 // reads handed to loadMediaOverview. No type here has a field for a
 // credential, a hint, an address or a service's error: the page is open to
@@ -12,7 +14,6 @@ export const UPLOAD_DAYS = 30;
 const LIST_SIZE = 8;
 
 const KIND_TEXT: Record<MediaKind, string> = { IMAGE: "Images", VIDEO: "Videos", DOCUMENT: "Documents", AUDIO: "Audio" };
-const KIND_ONE: Record<MediaKind, string> = { IMAGE: "Image", VIDEO: "Video", DOCUMENT: "Document", AUDIO: "Audio" };
 const SITE_STORE = "Stored with the site";
 
 const UNITS = ["bytes", "KB", "MB", "GB", "TB"];
@@ -44,6 +45,7 @@ export interface EnvironmentAccount {
 }
 
 export interface Share {
+  /** The account id or the kind, as the library's filter takes it; empty for files stored with the site. */
   key: string;
   name: string;
   files: number;
@@ -159,7 +161,7 @@ export function fileName(file: Pick<MediaStatFile, "id" | "title" | "publicId" |
 
 /** The kind and the place of a listed file. */
 export function fileNote(file: Pick<MediaStatFile, "kind" | "accountId">, names: Record<string, string>): string {
-  return `${KIND_ONE[file.kind]} · ${file.accountId === null ? SITE_STORE : (names[file.accountId] ?? file.accountId)}`;
+  return `${KIND_LABEL[file.kind]} · ${file.accountId === null ? SITE_STORE : (names[file.accountId] ?? file.accountId)}`;
 }
 
 /** Reads every part at once. One that fails is null and reported by name; the rest stand. */
