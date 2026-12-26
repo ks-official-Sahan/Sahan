@@ -102,7 +102,7 @@ export async function uploadToMediaLibrary(
       }
 
       // A server that ignores `account` must not place the file elsewhere silently.
-      if (options.accountId && sign.accountId !== options.accountId) return { ok: false, error: "The chosen storage account could not be used." };
+      if (options.accountId && sign.accountId !== options.accountId) return { ok: false, error: "The chosen media account could not be used." };
 
       const sent = sign.provider === "cloudinary" ? await sendToCloudinary(sign, file, fileName) : await sendToBucket(sign, file);
       if (sent.ok) {

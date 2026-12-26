@@ -29,7 +29,8 @@ export async function measureMediaAccountAction(input: unknown): Promise<Measure
     const { id, email, role } = auth.user;
     const result = await measureAccount({ id: parsed.data.id, actor: { id, email, role }, budgetMs: BUDGET_MS }, measureDeps());
     dropMediaAccounts();
-    revalidatePath("/admin/media", "layout");
+    // With the route group: a "layout" path matches the route files, not the URL.
+    revalidatePath("/admin/(panel)/media", "layout");
     return { ok: true, result };
   } catch (error) {
     log.error("measuring a media account failed", { error: error instanceof Error ? error.name : "unknown" });

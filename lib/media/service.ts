@@ -166,7 +166,7 @@ export async function registerUpload(
       });
       if (deleted === false) log.warn("media register cleanup failed", { accountId: account.id, publicId, error: "The store refused the delete" });
     }
-    return { ok: false, error: error instanceof AccountGoneError ? "That storage account was removed. Upload the file again." : "Failed to register uploaded media" };
+    return { ok: false, error: error instanceof AccountGoneError ? "That media account was removed. Upload the file again." : "Failed to register uploaded media" };
   }
 }
 

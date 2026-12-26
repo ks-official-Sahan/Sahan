@@ -34,7 +34,10 @@ export async function registerUpload(
   }
 
   const result = await registerUploadService({ publicId, folder, alt, accountId, resourceType }, auth.user);
-  if (result.ok) revalidatePath("/admin/media/library");
+  if (result.ok) {
+    revalidatePath("/admin/media");
+    revalidatePath("/admin/media/library");
+  }
   return result;
 }
 

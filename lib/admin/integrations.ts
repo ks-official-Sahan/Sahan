@@ -9,6 +9,7 @@ import { repos } from "@/lib/data";
 import { getEnv } from "@/lib/env";
 import { kvBackend, pingRedis } from "@/lib/cache/redis";
 import { log } from "@/lib/log";
+import { formatBytes } from "@/lib/media/overview";
 import { accountFetch, type MediaAccount, type MediaRegistry } from "@/lib/media/registry";
 import { mediaStorage } from "@/lib/media/storage";
 import { checkIndexNowKeyFile } from "@/lib/seo/indexnow";
@@ -153,7 +154,7 @@ export async function checkMediaAccounts(fetchImpl?: FetchLike, registry?: Media
   const rows = await Promise.all(
     accounts.map(async (account): Promise<IntegrationStatus> => {
       const shown = describeAccount(account);
-      const cap = shown.capBytes ? `, soft cap ${Math.round(shown.capBytes / 1024 ** 3)} GB` : "";
+      const cap = shown.capBytes ? `, soft cap ${formatBytes(shown.capBytes)}` : "";
       const priority = uploads.findIndex(({ id }) => id === account.id) + 1;
       const role = shown.readOnly ? "read-only (serves and deletes, takes no uploads)" : priority > 0 ? `upload priority ${priority}` : "serves and deletes its files, takes no uploads now";
       const ping = await pingMediaAccount(account, fetchImpl).catch(() => ({ reachable: false, note: "" }));

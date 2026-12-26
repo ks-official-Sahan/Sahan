@@ -126,6 +126,7 @@ export async function restoreTrashAction(_previous: ActionState, formData: FormD
     await invalidatePublic(item);
     revalidatePath(TRASH_PATH);
     revalidatePath(ADMIN_PATH[item.entityType]);
+    if (item.entityType === "MediaAsset") revalidatePath("/admin/media");
     return done(`${TRASH_LABEL[item.entityType]} restored.`);
   } catch (error) {
     if (error instanceof UniqueViolation) {

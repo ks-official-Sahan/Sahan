@@ -1,7 +1,5 @@
 import "server-only";
 
-import { storageAccountsFromEnv } from "@sahan-sac/media-kit/accounts";
-
 import { audit } from "@/lib/admin/audit";
 import { repos, withTx } from "@/lib/data";
 import { getEnv } from "@/lib/env";
@@ -9,10 +7,8 @@ import { log } from "@/lib/log";
 import { accountFetch } from "@/lib/media/registry";
 
 import { measureAccounts, type MeasureDeps, type MeasuredAccounts } from "./measure";
-import { usageView, type AccountUsage } from "./view";
 
-// The real dependencies of the measuring (measure.ts) and of the pages' figures
-// (view.ts). The key is read from the environment here and passed down.
+// The real dependencies of the measuring (measure.ts). The key is read from the environment here and passed down.
 
 export function measureDeps(): MeasureDeps {
   const env = getEnv();
@@ -48,10 +44,4 @@ export async function measureDaily(deadline: number): Promise<MeasuredAccounts |
     log.error("media accounts not measured", { error: error instanceof Error ? error.name : "unknown" });
     return null;
   }
-}
-
-/** Every Media account's figures for the pages, from the database only: two queries, and no service is asked. */
-export async function readMediaUsage(): Promise<AccountUsage[]> {
-  const [rows, recorded] = await Promise.all([repos.mediaAccounts.list(), repos.media.bytesByAccount()]);
-  return usageView({ rows, environment: storageAccountsFromEnv(process.env).accounts, recorded });
 }
