@@ -2,22 +2,21 @@
 
 import { useRef } from "react";
 
-import ActionForm, { Field, SubmitButton } from "@/components/admin/ui/ActionForm";
-import { textareaClass } from "@/components/admin/ui/styles";
+import ActionForm, { Field } from "@/components/admin/ui/ActionForm";
+import Notice from "@/components/admin/ui/Notice";
+import { insetListClass, textareaClass } from "@/components/admin/ui/styles";
 import { updateIpAllowlistAction } from "@/lib/actions/settings";
+import { formatDateTime } from "@/lib/admin/format";
 import type { IpAllowlist } from "@/lib/settings/schema";
 import { UNKNOWN_IP } from "@/lib/security/ip";
 import { cn } from "@/lib/utils";
+
+import { SaveBar, SwitchRow } from "./SettingsFields";
 
 export interface KnownIp {
   ip: string;
   lastSeenAt: string | Date;
   userEmail: string;
-}
-
-function formatWhen(when: string | Date): string {
-  const date = new Date(when);
-  return `${date.toLocaleDateString()} ${date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
 }
 
 export default function IpAllowlistForm({
@@ -40,20 +39,28 @@ export default function IpAllowlistForm({
     const lines = el.value.split("\n").map((line) => line.trim()).filter(Boolean);
     if (lines.includes(ip)) return;
     el.value = [...lines, ip].join("\n");
+    // Set from code, so say it changed: SaveBar listens for this.
+    el.dispatchEvent(new Event("input", { bubbles: true }));
     el.focus();
   }
 
   return (
-    <ActionForm action={updateIpAllowlistAction} className="space-y-4">
-      <label className="flex items-center gap-2 text-sm font-medium">
-        <input
-          type="checkbox"
-          name="enabled"
-          defaultChecked={value.enabled}
-          className="size-4 shrink-0 rounded border-input"
-        />
-        Restrict /admin and /api/admin to these addresses
-      </label>
+    <ActionForm action={updateIpAllowlistAction} className="space-y-5">
+      <SwitchRow
+        name="enabled"
+        label="Restrict /admin and /api/admin to these addresses"
+        hint="Everyone else gets a page that does not exist. An enabled list that leaves out your own address is refused, so you cannot lock yourself out."
+        on={value.enabled}
+      />
+
+      {callerIp === UNKNOWN_IP ? (
+        <Notice tone="warning">
+          <p>
+            The list is not enforced here: this deployment cannot tell which address a request comes from. Deploy on Vercel, or set{" "}
+            <code className="break-all font-mono text-xs">TRUSTED_PROXY_HOPS</code> behind your own proxy.
+          </p>
+        </Notice>
+      ) : null}
 
       <div>
         <label htmlFor="ips" className="text-sm font-medium">
@@ -63,49 +70,48 @@ export default function IpAllowlistForm({
           ref={textareaRef}
           id="ips"
           name="ips"
-          rows={6}
+          rows={5}
           defaultValue={value.ips.join("\n")}
           placeholder={"203.0.113.4\n2001:db8::/32"}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-describedby={callerIp === UNKNOWN_IP ? undefined : "ips-hint"}
           className={cn(textareaClass, "mt-1.5 font-mono text-xs")}
         />
+        {callerIp === UNKNOWN_IP ? null : (
+          <p id="ips-hint" className="mt-1 text-xs text-muted-foreground">
+            You are on <span className="break-all font-mono text-foreground">{callerIp}</span>.
+          </p>
+        )}
       </div>
 
-      {knownIps.length > 0 && (
-        <div>
-          <p className="text-sm font-medium">Recently seen (from real sign-ins)</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Click one to add it above. Only addresses a session actually resolved — never{" "}
-            <span className="font-mono">{UNKNOWN_IP}</span>.
-          </p>
-          <ul className="mt-2 flex flex-col gap-1">
+      {knownIps.length > 0 ? (
+        <details>
+          <summary className="admin-disclosure min-h-11 w-fit pr-2 text-sm">Add from recent sign-ins ({knownIps.length})</summary>
+          <ul className={cn(insetListClass, "mt-2")}>
             {knownIps.map((known) => (
               <li key={known.ip}>
                 <button
                   type="button"
                   onClick={() => addIp(known.ip)}
-                  className="flex w-full items-center justify-between gap-3 rounded-md border border-input px-3 py-1.5 text-left text-xs hover:bg-accent"
+                  aria-label={`Add ${known.ip}, last used by ${known.userEmail}`}
+                  className="flex min-h-11 w-full flex-col justify-center gap-x-4 gap-y-0.5 px-4 py-2 text-left text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-muted s640:flex-row s640:items-center s640:justify-between"
                 >
-                  <span className="font-mono">{known.ip}</span>
-                  <span className="text-muted-foreground">
-                    {known.userEmail} &middot; {formatWhen(known.lastSeenAt)}
+                  <span className="break-all font-mono font-medium">{known.ip}</span>
+                  <span className="min-w-0 break-words text-muted-foreground s640:text-right">
+                    {known.userEmail}, {formatDateTime(known.lastSeenAt)}
                   </span>
                 </button>
               </li>
             ))}
           </ul>
-        </div>
-      )}
-
-      <p className="text-xs text-muted-foreground">
-        Your current request looks like it comes from <span className="font-mono">{callerIp}</span>.
-        {callerIp === UNKNOWN_IP
-          ? " This deployment cannot identify caller IPs (set TRUSTED_PROXY_HOPS behind your own reverse proxy, or deploy on Vercel), so turning the allowlist on will not be enforced for anyone until it can be."
-          : " Saving an enabled list that does not include it is refused, so you cannot lock yourself out by accident."}
-      </p>
+        </details>
+      ) : null}
 
       <Field label="Note (optional)" name="description" defaultValue={value.description} />
 
-      <SubmitButton variant="secondary" pendingLabel="Saving...">Save IP allowlist</SubmitButton>
+      <SaveBar>Save IP allowlist</SaveBar>
     </ActionForm>
   );
 }

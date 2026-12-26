@@ -1,8 +1,28 @@
 "use client";
 
-import ActionForm, { Field, SubmitButton } from "@/components/admin/ui/ActionForm";
+import ActionForm, { Field, useActionResult } from "@/components/admin/ui/ActionForm";
+import LocalDateTimeField from "@/components/admin/ui/LocalDateTimeField";
+import Notice from "@/components/admin/ui/Notice";
+import { fieldClass } from "@/components/admin/ui/styles";
 import type { Maintenance } from "@/lib/settings/schema";
 import { updateMaintenanceAction } from "@/lib/actions/settings";
+import { cn } from "@/lib/utils";
+
+import { SaveBar, SwitchRow } from "./SettingsFields";
+
+function EndTime({ value }: { value: string | undefined }) {
+  const message = useActionResult().fieldErrors?.estimatedEndTime;
+  return (
+    <div>
+      <label htmlFor="maintenance-end" className="text-sm font-medium">
+        Estimated end time (optional)
+      </label>
+      <LocalDateTimeField id="maintenance-end" name="estimatedEndTime" defaultValue={value} className={cn(fieldClass, "mt-1.5 s480:max-w-64")} />
+      <p className="mt-1 text-xs text-muted-foreground">In your own time zone.</p>
+      {message ? <p className="mt-1 text-xs text-destructive">{message}</p> : null}
+    </div>
+  );
+}
 
 export default function MaintenanceForm({
   value,
@@ -12,39 +32,31 @@ export default function MaintenanceForm({
   bypassConfigured: boolean;
 }) {
   return (
-    <ActionForm action={updateMaintenanceAction} className="space-y-4">
-      <label className="flex items-center gap-2 text-sm font-medium">
-        <input
-          type="checkbox"
-          name="enabled"
-          defaultChecked={value.enabled}
-          className="size-4 shrink-0 rounded border-input"
-        />
-        Put the public site into maintenance mode
-      </label>
+    <ActionForm action={updateMaintenanceAction} className="space-y-5">
+      <SwitchRow
+        name="enabled"
+        label="Put the public site into maintenance mode"
+        hint="Every visitor sees the message below instead of the site. /admin, /api/admin and /api/cron keep working."
+        on={value.enabled}
+      />
 
       <Field label="Message shown to visitors" name="reason" multiline defaultValue={value.reason} />
-
-      <Field
-        label="Estimated end time (optional)"
-        name="estimatedEndTime"
-        type="datetime-local"
-        defaultValue={value.estimatedEndTime ? value.estimatedEndTime.slice(0, 16) : undefined}
-      />
+      <EndTime value={value.estimatedEndTime} />
 
       {bypassConfigured ? (
         <p className="text-xs text-muted-foreground">
-          <code className="font-mono text-xs">MAINTENANCE_BYPASS_SECRET</code> is set. Open any URL once with <code className="font-mono text-xs">?bypass-secret=&lt;the secret&gt;</code> to get a two hour bypass cookie for the real site, the same way the hidden admin unlock link works.
+          To see the real site during maintenance, open any URL once with <code className="break-all font-mono text-xs">?bypass-secret=&lt;the secret&gt;</code>. The secret is{" "}
+          <code className="break-all font-mono text-xs">MAINTENANCE_BYPASS_SECRET</code>, and the pass lasts two hours.
         </p>
       ) : (
-        <p role="note" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
-          <code className="font-mono text-xs">MAINTENANCE_BYPASS_SECRET</code> is not set, so there is no way to preview the live site while maintenance is on except from /admin itself.
-        </p>
+        <Notice tone="warning">
+          <p>
+            You cannot see the public site while maintenance is on: <code className="break-all font-mono text-xs">MAINTENANCE_BYPASS_SECRET</code> is not set.
+          </p>
+        </Notice>
       )}
 
-      <p className="text-xs text-muted-foreground">/admin, /api/admin and /api/cron keep working while maintenance is on.</p>
-
-      <SubmitButton variant="secondary" pendingLabel="Saving...">Save maintenance mode</SubmitButton>
+      <SaveBar>Save maintenance mode</SaveBar>
     </ActionForm>
   );
 }

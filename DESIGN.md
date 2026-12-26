@@ -288,7 +288,7 @@ Shared base (`buttonBase` in `components/admin/ui/styles.ts`): inline-flex, cent
 A card link (`components/admin/dashboard/StatTile.tsx`) with a label row (14px, muted, weight 600) and an icon disc (36px, muted fill; violet fill when `tone="attention"` and the value is above zero). The number is 40px Light via `RollingNumber`. A caption below (12px, muted) can carry the change, as a semibold figure. The optional trend is a 7.5 by 1.25rem dot-matrix sparkline. Hover: border to foreground at 25%. Pressed: scale 0.985 under `motion-safe`.
 
 ### Status Band
-`StatusBand` with up to three `Status` cells: the state of one feature in one card, stacked on phones and side by side from 768px. Each cell is a named region: 12px label, 24px Light figure, one muted line. Used by the AI and Chatbot overviews.
+`StatusBand` with up to three `Status` cells: the state of one feature in one card, stacked on phones and side by side from 768px. Each cell is a named region: 12px label, 24px Light figure, one muted line. Used by the AI and Chatbot overviews and by Settings.
 
 ### Notice
 `Notice` with `tone="danger"` or `"warning"`: icon and tint carry the tone, the text stays ink. `alert` only for news, not for a standing fact. Never a coloured bar on one side.

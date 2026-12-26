@@ -1,11 +1,12 @@
-import { Header, SettingsSkeleton as Sections, SkeletonPage } from "@/components/admin/ui/Skeleton";
+import { Header, SettingsSkeleton as Sections, SkeletonPage, StatusBandSkeleton } from "@/components/admin/ui/Skeleton";
 
-/** Mirrors settings/page.tsx: the section list, then the stacked sections. */
+/** Mirrors settings/page.tsx: the status band, the section list, then a card per section. */
 export default function SettingsSkeleton() {
   return (
     <SkeletonPage>
       <Header />
-      <Sections nav={9} sections={[2, 3, 4]} />
+      <StatusBandSkeleton />
+      <Sections nav={11} sections={[2, 0, 0]} />
     </SkeletonPage>
   );
 }

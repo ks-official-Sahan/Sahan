@@ -36,6 +36,8 @@ export const tableClass = "w-full text-left text-sm s640:min-w-[40rem]";
 export const tableFrameClass = "relative overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]";
 /** The same card around a list whose rows carry their own padding and dividers. */
 export const listFrameClass = "overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]";
+/** Rows inside a section card: a quiet outline, no second lift. */
+export const insetListClass = "divide-y divide-border overflow-hidden rounded-xl border border-border";
 /**
  * A table's selection box. `block` drops the inline baseline gap, which pushed
  * the box below its row's text; a body cell adds `mt-0.5` so the 16px box

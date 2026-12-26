@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -23,11 +24,13 @@ import { getKnownIps } from "@/lib/auth/session-store";
 import { getEnv } from "@/lib/env";
 import { outboxSizes } from "@/lib/neon/outbox";
 import { budgetOff, readNeonState } from "@/lib/neon/rest";
-import { clientIp } from "@/lib/security/ip";
+import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
 import { isIndexNowConfigured } from "@/lib/seo/indexnow";
 import { LIMIT_RANGE } from "@/lib/settings/schema";
 import { getSetting } from "@/lib/settings/service";
 import PageHeader from "@/components/admin/ui/PageHeader";
+import { insetListClass, linkClass } from "@/components/admin/ui/styles";
+import { Status, StatusBand } from "@/components/admin/ui/StatusBand";
 import FreshState from "@/components/admin/ui/FreshState";
 import SettingsSkeleton from "./skeleton";
 
@@ -77,27 +80,44 @@ async function SettingsPageContent() {
 
   const sections: (SettingsSection | false | null)[] = [
     canManageSettings &&
-      features && {
-        id: "features",
-        title: "Feature flags",
-        nav: "Features",
-        description: "Control which features are active on the public site.",
-        content: <FeaturesForm value={features} />,
-      },
-    canManageSettings &&
       maintenance && {
         id: "maintenance",
+        group: "Public site",
         title: "Maintenance mode",
         nav: "Maintenance",
-        description: "Put the public site into maintenance while /admin, /api/admin and /api/cron keep working.",
+        description: "Close the public site for a while and tell visitors when to come back.",
         content: <MaintenanceForm value={maintenance} bypassConfigured={bypassKeysFromEnv() !== null} />,
       },
+    canManageSettings &&
+      features && {
+        id: "features",
+        group: "Public site",
+        title: "Feature flags",
+        nav: "Features",
+        description: "What the public site shows.",
+        content: <FeaturesForm value={features} />,
+      },
+    // Moved (#146): the anchors stay, so an old link to #chatbot or #ai-context lands here and goes on.
+    (canConfigureChatbot || canManageSettings) && {
+      id: "ai",
+      group: "Public site",
+      title: "AI and chatbot",
+      nav: "AI and chatbot",
+      description: "These settings have their own pages.",
+      content: (
+        <ul className={`${insetListClass} text-sm`}>
+          <MovedRow id="chatbot" href="/admin/chatbot/settings" title="Chatbot settings" text="On or off, tone, greeting and what it may say" />
+          {canManageSettings ? <MovedRow id="ai-context" href="/admin/ai/blog" title="Blog writer" text="The blog assistant, its schedule, and the guidance every AI feature follows" /> : null}
+        </ul>
+      ),
+    },
     canManageAllowlist &&
       ipAllowlist && {
         id: "ip-allowlist",
+        group: "Access",
         title: "Admin IP allowlist",
         nav: "IP allowlist",
-        description: "Restrict /admin and /api/admin to specific addresses.",
+        description: "Let only known addresses reach the admin.",
         content: (
           <IpAllowlistForm
             value={ipAllowlist}
@@ -109,47 +129,29 @@ async function SettingsPageContent() {
     canSwitchPasskeySignIn &&
       passkeySignIn && {
         id: "passkey-sign-in",
+        group: "Access",
         title: "Passkey sign-in",
         nav: "Passkey sign-in",
         description: "Let accounts sign in with a passkey alone, without the password or a second step.",
         content: <PasskeySignInForm value={passkeySignIn} />,
       },
-    // Moved (#146): these notes link to the new pages. The anchors stay, so an old link lands here and goes on.
-    canConfigureChatbot && {
-      id: "chatbot",
-      title: "Chatbot",
-      nav: "Chatbot",
-      description: "The chatbot's on/off switch, tone, greeting and guidance moved.",
-      content: <MovedNote href="/admin/chatbot/settings" text="Open Chatbot settings" />,
-    },
-    canManageSettings && {
-      id: "ai-context",
-      title: "AI context",
-      nav: "AI context",
-      description: "Guidance for the AI features moved.",
-      content: (
-        <MovedNote
-          href="/admin/ai/blog"
-          text="Open Blog writer for the blog, SEO and shared guidance"
-          second={{ href: "/admin/chatbot/settings", text: "Open Chatbot settings for the chatbot's guidance" }}
-        />
-      ),
-    },
     canManageSettings &&
       emailRouting && {
         id: "email-routing",
+        group: "Email",
         title: "Email routing",
         nav: "Email routing",
-        description: "Override where contact form notifications and replies go.",
+        description: "Which service sends, and where contact form messages go.",
         content: <EmailRoutingForm value={emailRouting} copyRecipients={getEnv().EMAIL_CC.length} />,
       },
     canManageSettings &&
       databaseLimits && {
         id: "database-limits",
+        group: "System",
         title: "Database limits",
         nav: "Database limits",
         description:
-          "The free database plan allows a set amount of compute time and data transfer each month. Choose when the site starts to spare it, and what keeps working while the database rests.",
+          "The free plan allows a set amount of compute time and data transfer each month. The site spares the database before it runs out.",
         content: (
           <DatabaseLimitsForm
             value={databaseLimits}
@@ -169,81 +171,109 @@ async function SettingsPageContent() {
           />
         ),
       },
+    canClearCache && {
+      id: "cache",
+      group: "System",
+      title: "Cache",
+      nav: "Cache",
+      description: "Rebuild every cached page and refresh the maintenance and allowlist copies. The next visits are slower for a moment.",
+      content: <ClearCacheButton />,
+    },
+    canManageSettings && {
+      id: "seo-tools",
+      group: "System",
+      title: "SEO tools",
+      nav: "SEO tools",
+      description: "Rebuild what search engines and AI tools read, without waiting for the next change.",
+      content: <SeoToolsPanel indexNowConfigured={isIndexNowConfigured()} />,
+    },
+    canManageCron && {
+      id: "scheduled-jobs",
+      group: "System",
+      title: "Scheduled jobs",
+      nav: "Scheduled jobs",
+      description: "Run a daily job now instead of waiting for it.",
+      content: <CronManager canRunCron={canManageCron} canRunAuditPrune={canManageCron && canManageSettings} />,
+    },
     canManageSettings &&
       canViewSecurity && {
       id: "integrations",
+      group: "System",
       title: "Integration health",
       nav: "Integrations",
-      description: "Configured status and a live check for each external service. No secret is ever shown. AI provider health is on the AI overview.",
+      description: "Each outside service, whether it is set up and whether it answers. Secrets are never shown. AI providers are on the AI overview.",
       content: (
         <Suspense fallback={<HealthSkeleton />}>
           <IntegrationHealth />
         </Suspense>
       ),
     },
-    canManageSettings && {
-      id: "seo-tools",
-      title: "SEO tools",
-      nav: "SEO tools",
-      description: "Regenerate llms.txt, revalidate the sitemap, and ping IndexNow (Bing + indexnow.org) with every public URL.",
-      content: <SeoToolsPanel indexNowConfigured={isIndexNowConfigured()} />,
-    },
-    canClearCache && {
-      id: "cache",
-      title: "Cache",
-      nav: "Cache",
-      description: "Invalidate every cache tag and re-sync the maintenance and allowlist mirrors read by the proxy.",
-      content: <ClearCacheButton />,
-    },
-    canManageCron && {
-      id: "scheduled-jobs",
-      title: "Scheduled jobs",
-      nav: "Scheduled jobs",
-      description: "Run a cron job now instead of waiting for its daily schedule.",
-      content: <CronManager canRunCron={canManageCron} canRunAuditPrune={canManageCron && canManageSettings} />,
-    },
   ];
   const visible = sections.filter((section): section is SettingsSection => Boolean(section));
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Settings" description="Site-wide configuration. Each section needs its own permission, and every change is audited." />
+      <PageHeader title="Settings" description="How the site, sign-in, email and database work. Each section saves on its own, and every change is audited." />
 
-      {/* The space below lets the last short sections reach the line that marks the current one. */}
-      <SettingsLayout sections={visible} className="pb-[54dvh]" />
+      {maintenance || ipAllowlist ? (
+        <StatusBand>
+          {maintenance ? (
+            <Status id="settings-site" title="Public site" figure={maintenance.enabled ? "In maintenance" : "Live"} tone={maintenance.enabled ? "text-warning" : undefined}>
+              {maintenance.enabled ? "Visitors see the maintenance message." : "Visitors see every page."}
+            </Status>
+          ) : null}
+          {ipAllowlist ? (
+            <Status id="settings-access" title="Admin access" figure={ipAllowlist.enabled ? "Listed addresses" : "Any address"}>
+              {!ipAllowlist.enabled
+                ? "The IP allowlist is off."
+                : callerIp === UNKNOWN_IP
+                  ? "The allowlist is on, but cannot be enforced here."
+                  : `${ipAllowlist.ips.length} on the allowlist.`}
+            </Status>
+          ) : null}
+          {databaseLimits ? <DatabaseCell state={neonState} /> : null}
+        </StatusBand>
+      ) : null}
+
+      <SettingsLayout sections={visible} />
     </div>
   );
 }
 
-function MovedNote({ href, text, second }: { href: string; text: string; second?: { href: string; text: string } }) {
+const DATABASE_LEVELS = { normal: "Normal", save: "Saving", stop: "Resting" } as const;
+
+function DatabaseCell({ state }: { state: Awaited<ReturnType<typeof readNeonState>> | null }) {
+  const calm = !state || (state.level === "normal" && !state.hold);
+  const used = state?.report ? `${Math.floor(Math.max(state.used.compute, state.used.transfer) * 100)}% of the month's allowance used.` : "No usage reported yet.";
   return (
-    <p className="space-y-2 text-sm">
-      <a href={href} className="inline-flex min-h-6 items-center font-medium underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        {text}
-      </a>
-      {second ? (
-        <>
-          <br />
-          <a href={second.href} className="inline-flex min-h-6 items-center font-medium underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            {second.text}
-          </a>
-        </>
-      ) : null}
-    </p>
+    <Status id="settings-database" title="Database" figure={!state ? "Unknown" : state.hold ? "On hold" : DATABASE_LEVELS[state.level]} tone={calm ? undefined : "text-warning"}>
+      {state ? used : "The usage could not be read just now."}
+    </Status>
+  );
+}
+
+function MovedRow({ id, href, title, text }: { id: string; href: string; title: string; text: string }) {
+  return (
+    <li id={id} className="scroll-mt-40 space-y-0.5 px-4 py-3.5">
+      <Link href={href} className={`${linkClass} inline-flex min-h-6 items-center`}>
+        {title}
+      </Link>
+      <p className="text-xs text-muted-foreground">{text}</p>
+    </li>
   );
 }
 
 async function IntegrationHealth() {
   // One read of the scheduled results, beside the cached live statuses (#144).
   const [statuses, scheduled] = await Promise.all([getCachedIntegrationHealth(), repos.healthState.integrationResults()]);
-  return <IntegrationHealthPanel statuses={statuses} scheduled={scheduled} />;
+  return <IntegrationHealthPanel statuses={statuses} scheduled={scheduled} foldUnconfigured />;
 }
 
 function HealthSkeleton() {
   return (
     <div aria-busy="true" aria-label="Checking integrations" className="space-y-2">
       {Array.from({ length: 5 }, (_, index) => (
-        <div key={index} className="h-10 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
+        <div key={index} className="admin-skeleton h-12 rounded-xl" />
       ))}
     </div>
   );
