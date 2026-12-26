@@ -1,6 +1,7 @@
 import "server-only";
 
 import { LEGACY_ACCOUNT_ID } from "@sahan-sac/media-kit/accounts";
+import type { CloudinaryResourceType } from "@sahan-sac/media-kit/cloudinary";
 import { contentTypeFor, getMediaKind } from "@sahan-sac/media-kit/config";
 import { withFailover } from "@sahan-sac/media-kit/storage";
 import { validateMediaUpload, validateMediaMetadata } from "@sahan-sac/media-kit/validation";
@@ -29,6 +30,8 @@ export interface RegisterUploadInput {
   alt?: string;
   /** The storage account the browser uploaded to; omitted means the legacy Cloudinary account. */
   accountId?: string;
+  /** How Cloudinary filed it; omitted means an image. */
+  resourceType?: CloudinaryResourceType;
 }
 
 export interface UpdateMediaInput {
@@ -60,7 +63,7 @@ export async function registerUpload(
   input: RegisterUploadInput,
   actor: { id: string; email: string }
 ): Promise<{ ok: false; error: string } | { ok: true; asset: { id: string; url: string } }> {
-  const { publicId, folder, alt } = input;
+  const { publicId, folder, alt, resourceType = "image" } = input;
   const account = await findAccount(input.accountId ?? LEGACY_ACCOUNT_ID);
   if (!account) return { ok: false, error: "That storage account is not configured on this server." };
   const store = fileStore(account);
@@ -72,7 +75,7 @@ export async function registerUpload(
   const discard = async (error: string) => {
     const owned = await repos.media.existsByPublicId(provider, account.id, publicId).catch(() => true);
     if (!owned) {
-      await store.remove(publicId).catch((cleanupError: unknown) => log.warn("media register cleanup failed", { accountId: account.id, publicId, error: String(cleanupError) }));
+      await store.remove(publicId, resourceType).catch((cleanupError: unknown) => log.warn("media register cleanup failed", { accountId: account.id, publicId, error: String(cleanupError) }));
     }
     return { ok: false as const, error };
   };
@@ -80,7 +83,7 @@ export async function registerUpload(
   try {
     let stored;
     try {
-      stored = await store.inspect(publicId);
+      stored = await store.inspect(publicId, resourceType);
     } catch (error) {
       log.error("media register: the store did not confirm the file", { accountId: account.id, publicId, error: error instanceof Error ? error.message : String(error) });
       const message = "The media store did not answer, so the file was not added. Upload it again in a minute.";
@@ -125,7 +128,7 @@ export async function registerUpload(
         width: stored.width,
         height: stored.height,
         sizeBytes: stored.bytes,
-        alt: alt || (mediaKind === "IMAGE" ? "" : null), // Empty string for image, null for document
+        alt: alt || (mediaKind === "IMAGE" ? "" : null), // Empty string for image, null for the other kinds
         folder,
         createdById: actor.id,
       });
@@ -157,7 +160,7 @@ export async function registerUpload(
       (error as { code?: unknown } | null)?.code === "P2002" ||
       (await repos.media.existsByPublicId(provider, account.id, publicId).catch(() => true));
     if (!owned) {
-      const deleted = await store.remove(publicId).catch((cleanupError: unknown) => {
+      const deleted = await store.remove(publicId, resourceType).catch((cleanupError: unknown) => {
         log.warn("media register cleanup failed", { accountId: account.id, publicId, error: String(cleanupError) });
         return null;
       });
@@ -265,7 +268,7 @@ export async function registerGeneratedImage(
     });
   } catch (error) {
     log.error("register generated image failed", { error: error instanceof Error ? error.message : String(error) });
-    await fileStore(account).remove(stored.publicId).catch(() => false);
+    await fileStore(account).remove(stored.publicId, "image").catch(() => false);
     return { ok: false, error: "The image uploaded but could not be saved to the media library." };
   }
 

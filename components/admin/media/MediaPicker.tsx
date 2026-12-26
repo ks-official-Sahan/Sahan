@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal, Stack, TextInput } from "@mantine/core";
 
-import { MEDIA_CONFIG } from "@sahan-sac/media-kit/config";
+import { MEDIA_CONFIG, validateMediaFormat } from "@sahan-sac/media-kit/config";
 import { uploadToMediaLibrary } from "@sahan-sac/media-kit/upload-client";
 
 import Icon from "@/components/icons/Icon";
@@ -21,7 +21,8 @@ export interface MediaPickerResult {
 
 interface MediaPickerProps {
   onSelect: (result: MediaPickerResult) => void;
-  kind?: "IMAGE" | "DOCUMENT";
+  /** VIDEO is for the library's `uploadOnly` button: a video has no place in content yet. */
+  kind?: "IMAGE" | "DOCUMENT" | "VIDEO";
   required?: boolean;
   /** Button text, when "Choose image" does not say what the pick does. */
   label?: string;
@@ -41,6 +42,8 @@ interface MediaItem extends MediaPickerResult {
   height: number | null;
 }
 
+const LIMITS = { IMAGE: MEDIA_CONFIG.images, DOCUMENT: MEDIA_CONFIG.documents, VIDEO: MEDIA_CONFIG.videos } as const;
+
 // Modal component for choosing or uploading media. Search and pagination stay
 // server-side, so the browser never downloads the full library to filter it.
 export function MediaPicker({ onSelect, kind = "IMAGE", required = false, uploadOnly = false, label }: MediaPickerProps) {
@@ -56,8 +59,7 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
   const [accountId, setAccountId] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const maxSizeMB = kind === "IMAGE" ? MEDIA_CONFIG.images.maxSizeMB : MEDIA_CONFIG.documents.maxSizeMB;
-  const formats = kind === "IMAGE" ? MEDIA_CONFIG.images.formats : MEDIA_CONFIG.documents.formats;
+  const { maxSizeMB, formats } = LIMITS[kind];
   const altRequired = kind === "IMAGE" || required;
 
   const pages = useMediaPages<MediaItem>(
@@ -106,6 +108,11 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
     async (event: React.ChangeEvent<HTMLInputElement>) => {
       const file = event.currentTarget.files?.[0];
       if (!file) return;
+      if (!validateMediaFormat(file.name.split(".").pop() ?? "", kind)) {
+        setError(`This file type cannot be uploaded here. Use ${formats.join(", ")}.`);
+        event.currentTarget.value = "";
+        return;
+      }
       if (file.size > maxSizeMB * 1024 * 1024) {
         setError(`This file is larger than ${maxSizeMB} MB.`);
         event.currentTarget.value = "";
@@ -136,7 +143,7 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
         if (fileInputRef.current) fileInputRef.current.value = "";
       }
     },
-    [accountId, alt, altRequired, close, maxSizeMB, onSelect]
+    [accountId, alt, altRequired, close, formats, kind, maxSizeMB, onSelect]
   );
 
   return (
@@ -267,7 +274,7 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
                 aria-label={`Upload ${kind.toLowerCase()}`}
               />
               <p className="text-xs text-muted-foreground">Formats: {formats.join(", ")} • Max {maxSizeMB} MB</p>
-              {uploading ? <p role="status" aria-live="polite" className="text-sm">Uploading…</p> : null}
+              {uploading ? <p role="status" aria-live="polite" className="text-sm">{kind === "VIDEO" ? "Uploading… A large video can take a few minutes. Keep this page open." : "Uploading…"}</p> : null}
             </>
           )}
         </Stack>

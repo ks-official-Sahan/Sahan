@@ -33,6 +33,8 @@ async function MediaDetailPageContent({ params }: { params: Promise<{ id: string
   const siteFile = asset.origin === "SITE";
   const canDelete = !siteFile && asset.usages.length === 0 && hasPermission(user, "deleteMedia");
 
+  const title = asset.title || asset.publicId || "Media";
+
   const facts: Array<[string, ReactNode]> = [
     ["Kind", <span key="kind" className={badgeClass}>{KIND_LABEL[asset.kind]}</span>],
     ["Account", asset.provider === "LOCAL" ? "On this site" : (accounts.find((account) => account.id === asset.accountId)?.name ?? asset.accountId)],
@@ -47,7 +49,7 @@ async function MediaDetailPageContent({ params }: { params: Promise<{ id: string
   return (
     <div className="space-y-8">
       <PageHeader
-        title={asset.title || asset.publicId || "Media"}
+        title={title}
         back={{ href: "/admin/media/library", label: "Library" }}
       />
 
@@ -61,6 +63,14 @@ async function MediaDetailPageContent({ params }: { params: Promise<{ id: string
                 alt={asset.alt || asset.title || asset.publicId || "Uploaded image"}
                 className="max-h-[28rem] w-full bg-muted/40 object-contain"
               />
+            </div>
+          ) : asset.kind === "VIDEO" ? (
+            <div className={`${cardClass} overflow-hidden p-0`}>
+              <video controls playsInline preload="metadata" src={asset.url} aria-label={title} className="aspect-video w-full bg-muted/40" />
+            </div>
+          ) : asset.kind === "AUDIO" ? (
+            <div className={cardClass}>
+              <audio controls preload="metadata" src={asset.url} aria-label={title} className="w-full" />
             </div>
           ) : asset.kind !== "IMAGE" ? (
             <div className={`${cardClass} overflow-hidden p-0`}>
