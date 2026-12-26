@@ -13,7 +13,7 @@ Headless and framework-agnostic: no Prisma, no database access, no Next.js APIs.
 | `@sahan-sac/media-kit/validation` | `validateMediaUpload`, `validateMediaMetadata`, `isAllowedWidth`, `isAllowedQuality` |
 | `@sahan-sac/media-kit/signature` | `signMediaUrl`, `verifyMediaSignature`, `signCloudinaryUpload` |
 | `@sahan-sac/media-kit/delivery` | `cloudinaryImageUrl`, `cloudinarySrcSet` |
-| `@sahan-sac/media-kit/cloudinary` | `CloudinaryClient`, `cloudinaryConfigFromEnv`, `CloudinaryAsset`, `UploadBase64Result` |
+| `@sahan-sac/media-kit/cloudinary` | `CloudinaryClient` (`getAsset` and `deleteAsset` take a resource type, `image` by default; `listAssets` pages through a prefix), `cloudinaryConfigFromEnv`, `CloudinaryAsset`, `CloudinaryListedAsset`, `CloudinaryResourceType`, `UploadBase64Result` |
 | `@sahan-sac/media-kit/upload-client` | `uploadToMediaLibrary`, `base64ToBlob`, `RegisterUpload` |
 | `@sahan-sac/media-kit/accounts` | `storageAccountsFromEnv(env)`, `describeAccount`, `deliveryHosts`, `StorageAccount` (Cloudinary, S3 and R2 accounts in priority order) |
 | `@sahan-sac/media-kit/storage` | `classifyFailure`, `StorageError`, `uploadCandidates`, `withFailover` |
@@ -93,4 +93,4 @@ export const cloudinary = config
 
 `CloudinaryClient` takes its credentials and an optional `onWarn` as constructor arguments instead of reading `env` or a shared logger — this keeps the package unit-testable without a live secret, and lets an app plug in its own logger. Secrets are never logged; only status codes and truncated error text reach `onWarn`.
 
-`uploadToMediaLibrary(file, register, options)` takes a `register` callback — the app wires this to its own "record this upload" Server Action (folder/type/size re-validation and the `MediaAsset` row stay app-side).
+`uploadToMediaLibrary(file, register, options)` takes a `register` callback — the app wires this to its own "record this upload" Server Action (folder/type/size re-validation and the `MediaAsset` row stay app-side). Pass `accountId` to upload to that account only: it is sent to the sign route as `account`, and the upload stops with the reason instead of trying another. For a Cloudinary upload `register` also gets the resource type; check it on the server, then pass it to `getAsset`.

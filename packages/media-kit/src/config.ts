@@ -8,6 +8,7 @@ export type MediaKind = "IMAGE" | "VIDEO" | "DOCUMENT";
 
 const IMAGE_FORMATS = ["jpg", "jpeg", "png", "webp", "avif", "gif"] as const;
 const DOCUMENT_FORMATS = ["pdf"] as const;
+const VIDEO_FORMATS = ["mp4", "webm"] as const;
 
 export const MEDIA_CONFIG = {
   images: {
@@ -19,6 +20,11 @@ export const MEDIA_CONFIG = {
     formats: DOCUMENT_FORMATS,
     maxSizeMB: 10,
     maxSizeBytes: 10 * 1024 * 1024,
+  },
+  videos: {
+    formats: VIDEO_FORMATS,
+    maxSizeMB: 100,
+    maxSizeBytes: 100 * 1024 * 1024,
   },
   // Allowed widths for signed /media delivery
   allowedWidths: [200, 400, 600, 800, 1000, 1200, 1600] as const,
@@ -34,6 +40,8 @@ const CONTENT_TYPES: Record<string, string> = {
   avif: "image/avif",
   gif: "image/gif",
   pdf: "application/pdf",
+  mp4: "video/mp4",
+  webm: "video/webm",
 };
 
 /**
@@ -49,6 +57,7 @@ export function getMediaKind(format: string): MediaKind {
   const lower = format.toLowerCase();
   if (IMAGE_FORMATS.includes(lower as (typeof IMAGE_FORMATS)[number])) return "IMAGE";
   if (DOCUMENT_FORMATS.includes(lower as (typeof DOCUMENT_FORMATS)[number])) return "DOCUMENT";
+  if (VIDEO_FORMATS.includes(lower as (typeof VIDEO_FORMATS)[number])) return "VIDEO";
   throw new Error(`Unsupported format: ${format}`);
 }
 
@@ -56,9 +65,11 @@ export function validateMediaFormat(format: string, kind: MediaKind): boolean {
   const lower = format.toLowerCase();
   if (kind === "IMAGE") return IMAGE_FORMATS.includes(lower as (typeof IMAGE_FORMATS)[number]);
   if (kind === "DOCUMENT") return DOCUMENT_FORMATS.includes(lower as (typeof DOCUMENT_FORMATS)[number]);
+  if (kind === "VIDEO") return VIDEO_FORMATS.includes(lower as (typeof VIDEO_FORMATS)[number]);
   return false;
 }
 
 export function getMaxSizeBytes(kind: MediaKind): number {
+  if (kind === "VIDEO") return MEDIA_CONFIG.videos.maxSizeBytes;
   return kind === "IMAGE" ? MEDIA_CONFIG.images.maxSizeBytes : MEDIA_CONFIG.documents.maxSizeBytes;
 }
