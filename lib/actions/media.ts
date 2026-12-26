@@ -24,15 +24,16 @@ export async function registerUpload(
   publicId: string,
   folder: string,
   alt?: string,
-  accountId?: string
+  accountId?: string,
+  resourceType?: "image" | "video"
 ): Promise<{ ok: boolean; error?: string; asset?: { id: string; url: string } }> {
   const auth = await authorizeAction("uploadMedia");
   if (!auth.ok) return { ok: false, error: auth.error };
-  if (typeof publicId !== "string" || typeof folder !== "string" || (accountId !== undefined && typeof accountId !== "string")) {
+  if (typeof publicId !== "string" || typeof folder !== "string" || (accountId !== undefined && typeof accountId !== "string") || (resourceType !== undefined && resourceType !== "image" && resourceType !== "video")) {
     return { ok: false, error: "The upload details were not readable." };
   }
 
-  const result = await registerUploadService({ publicId, folder, alt, accountId }, auth.user);
+  const result = await registerUploadService({ publicId, folder, alt, accountId, resourceType }, auth.user);
   if (result.ok) revalidatePath("/admin/media/library");
   return result;
 }

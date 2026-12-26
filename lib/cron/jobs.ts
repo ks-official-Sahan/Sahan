@@ -233,7 +233,7 @@ export async function feedbackPruneJob(
     const deleted = await client.feedback.delete(expired.map((row) => row.id));
     // Files after rows: a failed file delete leaves only an orphan file, never a broken row.
     await Promise.all(
-      deleted.flatMap((row) => (row.avatarAccountId && row.avatarPublicId ? [deleteFile({ accountId: row.avatarAccountId, publicId: row.avatarPublicId }).catch(() => undefined)] : []))
+      deleted.flatMap((row) => (row.avatarAccountId && row.avatarPublicId ? [deleteFile({ accountId: row.avatarAccountId, publicId: row.avatarPublicId, resourceType: "image" }).catch(() => undefined)] : []))
     );
     return { deleted: deleted.length };
   } catch (error) {

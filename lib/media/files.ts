@@ -1,8 +1,10 @@
 import "server-only";
 
 import { deleteObject, headObject, newObjectKey, objectPublicUrl, putObject } from "@sahan-sac/media-kit/bucket";
+import type { CloudinaryResourceType } from "@sahan-sac/media-kit/cloudinary";
 import { StorageError } from "@sahan-sac/media-kit/storage";
 
+import type { MediaKind } from "@/lib/data/media";
 import { accountFetch, type MediaAccount } from "@/lib/media/registry";
 import { cloudinaryFor, isBucket } from "@/lib/media/storage";
 
@@ -11,7 +13,10 @@ import { cloudinaryFor, isBucket } from "@/lib/media/storage";
 // - inspect: what is really stored under a public id (Cloudinary) or object
 //   key (S3/R2), read from the account itself, never from the browser;
 // - remove: delete it (true when gone, including already gone);
-// - put: store bytes the server already holds, under a fresh id.
+// - put: store image bytes the server already holds, under a fresh id.
+// Cloudinary keeps images and videos apart, so a lookup and a delete name the
+// resource type. A delete with the wrong one answers "already gone" and leaves
+// the file there. A bucket ignores it.
 
 export interface StoredFile {
   url: string;
@@ -22,9 +27,14 @@ export interface StoredFile {
   folder: string;
 }
 
+/** How Cloudinary files a kind: a PDF is an image, audio is a video. */
+export function resourceTypeOf(kind: MediaKind): CloudinaryResourceType {
+  return kind === "VIDEO" || kind === "AUDIO" ? "video" : "image";
+}
+
 export interface FileStore {
-  inspect(publicId: string): Promise<StoredFile | null>;
-  remove(publicId: string): Promise<boolean>;
+  inspect(publicId: string, resourceType: CloudinaryResourceType): Promise<StoredFile | null>;
+  remove(publicId: string, resourceType: CloudinaryResourceType): Promise<boolean>;
   put(input: { bytes: Uint8Array; format: string; contentType: string; folder: string }): Promise<StoredFile & { publicId: string }>;
 }
 
@@ -53,11 +63,11 @@ export function fileStore(account: MediaAccount): FileStore {
 
   const client = cloudinaryFor(account);
   return {
-    async inspect(publicId) {
-      const asset = await client.getAsset(publicId);
+    async inspect(publicId, resourceType) {
+      const asset = await client.getAsset(publicId, resourceType);
       return asset ? { url: asset.secure_url, format: asset.format, width: asset.width ?? null, height: asset.height ?? null, bytes: asset.bytes, folder: asset.folder } : null;
     },
-    remove: (publicId) => client.deleteAsset(publicId),
+    remove: (publicId, resourceType) => client.deleteAsset(publicId, resourceType),
     async put({ bytes, contentType, folder }) {
       const uploaded = await client.uploadBase64({ dataUri: `data:${contentType};base64,${Buffer.from(bytes).toString("base64")}`, folder });
       // The client reports no reason, so this moves on without marking the account full.
