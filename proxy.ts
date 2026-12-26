@@ -46,6 +46,7 @@ import { deriveShareKey } from "@/lib/blog/share-link";
 import { limit } from "@/lib/cache/ratelimit";
 import { log } from "@/lib/log";
 import { maintenancePageHtml, retryAfterSeconds, type MaintenanceNotice } from "@/lib/admin/maintenance-page";
+import { adminHosts, type MediaHosts } from "@/lib/media/csp-hosts";
 import { readKvSetting } from "@/lib/settings/kv";
 import { splitList } from "@/lib/env-rules";
 import { siteOriginsFromEnv } from "@/lib/site/active-url";
@@ -110,11 +111,12 @@ function maintenancePage(notice: MaintenanceNotice | null, now: number): NextRes
 }
 
 /** Nonce CSP for one admin request; Next reads the nonce from the request header. */
-function withCsp(request: NextRequest): NextResponse {
+function withCsp(request: NextRequest, panelHosts: MediaHosts | null): NextResponse {
   const nonce = generateNonce();
   // Monitoring pages frame each Product's live site (sandboxed, https only); every other admin page keeps the short list.
   const frameHosts = cspRegion(request.nextUrl.pathname) === "monitoring" ? [...authKit.csp.frameHosts, "https:"] : authKit.csp.frameHosts;
-  const csp = buildCsp({ nonce, dev: !PRODUCTION, imgHosts: authKit.csp.imgHosts, connectHosts: authKit.csp.connectHosts, frameHosts, allowInlineStyles: authKit.csp.allowInlineStyles });
+  // Images, video and audio, and direct uploads: the environment's Media accounts and the panel's.
+  const csp = buildCsp({ nonce, dev: !PRODUCTION, ...adminHosts(authKit.csp, panelHosts), frameHosts, allowInlineStyles: authKit.csp.allowInlineStyles });
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   headers.set("content-security-policy", csp);
@@ -401,8 +403,11 @@ export async function proxy(request: NextRequest) {
   // that one case keeps the allowlist a real filter for identified callers
   // while never turning into a silent full lockout. This is logged loudly so
   // the gap is visible in production logs, and documented in the settings UI.
+  // The Media account hosts for the content policy are read with it, so both share one trip to KV.
+  let panelHosts: MediaHosts | null = null;
   if (adminPage || adminApi) {
-    const allowlist = await getIpAllowlist();
+    const [allowlist, hosts] = await Promise.all([getIpAllowlist(), readKvSetting("media.hosts")]);
+    panelHosts = hosts;
     if (allowlist.length > 0) {
       const callerIp = ip(request);
       if (callerIp === UNKNOWN_IP) {
@@ -457,13 +462,13 @@ export async function proxy(request: NextRequest) {
     (pathname === SET_PASSWORD_PATH || pathname === CONFIRM_EMAIL_PATH) &&
     verifyTokenTag(searchParams.get("token"), process.env.AUTH_SECRET)
   ) {
-    return withCsp(request);
+    return withCsp(request, panelHosts);
   }
 
   // 4c. Optimistic session check (lib/auth/session-cookie.ts); the DAL makes the real one.
   const signedIn = await hasSessionCookie(request);
 
-  if (adminApi) return signedIn ? withCsp(request) : locked(request);
+  if (adminApi) return signedIn ? withCsp(request, panelHosts) : locked(request);
 
   // A known browser (one that held a live session in the last 30 days) sees the login page
   // as an unlocked one does, so an ended session lands on the form and its notice, not the 404.
@@ -485,7 +490,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // 6. Headers for an allowed admin request.
-  return withCsp(request);
+  return withCsp(request, panelHosts);
 }
 
 export const config = {

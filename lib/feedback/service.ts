@@ -6,7 +6,7 @@ import { after } from "next/server";
 
 import { kv, kvBackend } from "@/lib/cache/redis";
 import { repos } from "@/lib/data";
-import type { FeedbackAvatar, FeedbackRow, NewFeedback } from "@/lib/data/feedback";
+import type { FeedbackRow, NewFeedback, NewFeedbackAvatar } from "@/lib/data/feedback";
 import { alreadySent, sentKey } from "@/lib/inquiries/duplicate";
 import { scoreSpam, SPAM_THRESHOLD } from "@/lib/inquiries/spam";
 import { log } from "@/lib/log";
@@ -40,7 +40,7 @@ export type SubmitOutcome = { kind: "created"; feedback: FeedbackRow } | { kind:
  */
 export async function submitFeedback(
   data: FeedbackFormData,
-  meta: { ipHash: string | null; userAgent: string | null; avatar: FeedbackAvatar | null },
+  meta: { ipHash: string | null; userAgent: string | null; avatar: NewFeedbackAvatar | null },
   now = new Date(),
   deps: SubmitFeedbackDeps = liveDeps,
 ): Promise<SubmitOutcome> {
@@ -73,7 +73,9 @@ export async function submitFeedback(
   const save = deps.saver("forms");
   let saved: unknown[] | null;
   try {
-    saved = await save(["feedback", "create", input]);
+    // The hold and the row commit together, so the avatar's account cannot be removed in between.
+    // Applied from the queue after a removal, the row is saved without the avatar.
+    saved = meta.avatar?.panel ? await save(["mediaAccounts", "hold", meta.avatar.accountId], ["feedback", "create", input]) : await save(["feedback", "create", input]);
   } catch (error) {
     // A retry must not be answered as a duplicate of a post that was never stored.
     await deps.kv.del(sent).catch(() => 0);
@@ -83,7 +85,7 @@ export async function submitFeedback(
 
   const { avatar, ...row } = input;
   // Queued: the row as the database will hold it. The emails use nothing the database adds.
-  const feedback: FeedbackRow = (saved?.[0] as FeedbackRow | undefined) ?? {
+  const feedback: FeedbackRow = (saved?.at(-1) as FeedbackRow | undefined) ?? {
     ...row,
     serviceName: null,
     avatarAccountId: avatar?.accountId ?? null,
