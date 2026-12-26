@@ -10,7 +10,7 @@ import type { MediaProvider } from "@/lib/data/media";
 import { getEnv } from "@/lib/env";
 import { log } from "@/lib/log";
 
-import { registryReader, type MediaAccount, type MediaRegistry } from "./registry";
+import { accountById, registryReader, type MediaAccount, type MediaRegistry } from "./registry";
 
 // The app's view of its Media accounts (registry.ts): the ones saved in the
 // panel and the ones in the environment, kept briefly per server instance and
@@ -62,7 +62,7 @@ export function dropMediaAccounts(): void {
 }
 
 export async function findAccount(id: string): Promise<MediaAccount | null> {
-  const find = async (maxAgeMs?: number) => (await mediaStorage(maxAgeMs)).accounts.find((account) => account.id === id) ?? null;
+  const find = async (maxAgeMs?: number) => accountById(await mediaStorage(maxAgeMs), id);
   // Another server may have just saved it: accept only a fresh copy before giving up.
   return (await find()) ?? find(MISS_MAX_AGE_MS);
 }

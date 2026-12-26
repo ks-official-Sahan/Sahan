@@ -1,8 +1,10 @@
 import { Prisma, type MediaAccount } from "@prisma/client";
+import { LEGACY_ACCOUNT_ID } from "@sahan-sac/media-kit/accounts";
 
-import type { MediaAccountPatch, MediaAccountRepo, MediaAccountRow } from "../media-accounts";
+import type { AccountFiles, MediaAccountPatch, MediaAccountRepo, MediaAccountRow } from "../media-accounts";
 import type { DbClient } from "./client";
 import { translateUnique } from "./errors";
+import { table } from "./raw";
 
 const toRow = (row: MediaAccount): MediaAccountRow => ({
   ...row,
@@ -43,6 +45,23 @@ export function mediaAccountRepo(client: DbClient): MediaAccountRepo {
     async replaceSealed(id, expected, sealed) {
       const { count } = await client.mediaAccount.updateMany({ where: { id, sealed: expected }, data: { sealed } });
       return count > 0;
+    },
+    async hold(id) {
+      return (await client.$queryRaw<unknown[]>`SELECT id FROM ${table("media_accounts")} WHERE id = ${id} FOR KEY SHARE`).length > 0;
+    },
+    async lock(id) {
+      return (await client.$queryRaw<unknown[]>`SELECT id FROM ${table("media_accounts")} WHERE id = ${id} FOR UPDATE`).length > 0;
+    },
+    async filesOf(id) {
+      // Trash snapshots: lib/trash/media-file.ts. One without an account id is from before accounts existed.
+      const [counts] = await client.$queryRaw<AccountFiles[]>`
+        SELECT
+          (SELECT count(*)::int FROM ${table("media_assets")} WHERE "accountId" = ${id} AND provider <> 'LOCAL') AS files,
+          (SELECT count(*)::int FROM ${table("trash_items")}
+            WHERE ("entityType" = 'MediaAsset' AND data->'asset'->>'provider' <> 'LOCAL' AND coalesce(nullif(data->'asset'->>'accountId', ''), ${LEGACY_ACCOUNT_ID}) = ${id})
+               OR ("entityType" = 'Feedback' AND data->'row'->>'avatarAccountId' = ${id})) AS trashed,
+          (SELECT count(*)::int FROM ${table("feedback")} WHERE "avatarAccountId" = ${id}) AS avatars`;
+      return counts;
     },
     async remove(id) {
       const { count } = await client.mediaAccount.deleteMany({ where: { id } });
