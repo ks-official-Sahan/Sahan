@@ -16,4 +16,6 @@ export interface MediaUploadChainRepo {
   put(chain: Omit<MediaUploadChainRow, "updatedAt">): Promise<void>;
   /** The type follows the Main upload chain again. True when it had a chain of its own. */
   remove(type: UploadChainType): Promise<boolean>;
+  /** Takes a removed account out of every chain. A chain left empty goes too, so its type follows the Main upload chain. */
+  dropAccount(accountId: string, updatedById: string): Promise<void>;
 }
