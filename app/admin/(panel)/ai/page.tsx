@@ -271,7 +271,7 @@ async function AiOverviewContent() {
           {noBackup.length > 0 ? (
             <Notice tone="warning" title={<h3 className="font-semibold">{noBackup.join(" and ")}: only one provider can answer</h3>}>
               <p>
-                If it fails, nothing else is tried. Add a second one on{" "}
+                If it fails, no other provider is tried. Add a second one on{" "}
                 <Link href="/admin/ai/chains" className={linkClass}>
                   Chains
                 </Link>

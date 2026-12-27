@@ -36,13 +36,16 @@ export default function MovePanel({ title, selection, targets, note, run, onClos
   const [to, setTo] = useState<string | null>(null);
   // An answer counts only for the files and the account it was asked for.
   const [answer, setAnswer] = useState<{ asked: string; plan?: MovePlan; error?: string } | null>(null);
+  // Kept apart from the plan: a selection that changes and changes back must still show it.
+  const [failure, setFailure] = useState<{ asked: string; error: string } | null>(null);
   const [sending, setSending] = useState(false);
   const [leaving, startLeaving] = useTransition();
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<Element | null>(null);
   const starting = sending || leaving;
   const asked = JSON.stringify({ selection, toAccountId: to });
-  const { plan = null, error = null } = answer?.asked === asked ? answer : {};
+  const { plan = null, error: planError = null } = answer?.asked === asked ? answer : {};
+  const error = failure?.asked === asked ? failure.error : planError;
 
   useEffect(() => {
     opener.current ??= document.activeElement;
@@ -68,10 +71,10 @@ export default function MovePanel({ title, selection, targets, note, run, onClos
   async function start() {
     if (!to || !ready || starting) return;
     setSending(true);
+    setFailure(null);
     const result = await run(() => startMediaMoveAction({ selection, toAccountId: to })).catch(() => ({ ok: false as const, error: "unexpected" }));
     if (result.ok && "id" in result) startLeaving(() => router.push(`/admin/media/moves/${result.id}`));
-    // Kept only while its files and account are still the chosen ones.
-    else setAnswer((now) => (now?.asked === asked ? { ...now, error: moveRefusal(result) } : now));
+    else setFailure({ asked, error: moveRefusal(result) });
     setSending(false);
   }
 

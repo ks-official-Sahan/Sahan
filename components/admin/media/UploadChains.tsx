@@ -70,6 +70,8 @@ function ChainCard({ type, title, files, saved, main, facts, applies, save }: Ca
   const changed = !same(ids, saved);
   const disabled = saving || refreshing;
   const { next } = explainChain(ids ?? main, facts);
+  // What the server does now, whatever the unsaved edit says. Not once the edit is saved and only the page is behind.
+  const refusedUntilSaved = draft !== null && same(draft.base, saved) && next !== null && explainChain(saved ?? main, facts).next === null;
   const nameOf = (id: string) => facts.accounts.find((account) => account.id === id)?.name ?? id;
 
   const edit = (value: Ids) => {
@@ -147,6 +149,11 @@ function ChainCard({ type, title, files, saved, main, facts, applies, save }: Ca
           <p>
             No account in this chain can take a file now, so new {files} are refused.{!isMain ? " The Main upload chain is not used in its place." : ""}
           </p>
+        </Notice>
+      ) : null}
+      {applies && refusedUntilSaved ? (
+        <Notice tone="warning">
+          <p>New {files} are refused until you save this change: no account in the saved chain can take one now.</p>
         </Notice>
       ) : null}
 

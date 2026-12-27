@@ -18,7 +18,7 @@ const label = (day: string) => dayLabel.format(new Date(`${day}T00:00:00Z`));
 
 type Row = { day: string } & Record<string, number | string | undefined>;
 
-export default function TrendChart({ days, series: shown }: { days: Row[]; series: TrendSeries[] }) {
+export default function TrendChart({ days, series: shown, decimals = false }: { days: Row[]; series: TrendSeries[]; /** For amounts below 1, such as costs. Counts stay whole. */ decimals?: boolean }) {
   return (
     <div className="h-64 w-full">
       <ResponsiveContainer width="100%" height="100%">
@@ -40,7 +40,7 @@ export default function TrendChart({ days, series: shown }: { days: Row[]; serie
             minTickGap={24}
             tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }}
           />
-          <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+          <YAxis allowDecimals={decimals} tickLine={false} axisLine={false} width={decimals ? 64 : 40} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
           <Tooltip
             labelFormatter={(value) => label(String(value))}
             contentStyle={{

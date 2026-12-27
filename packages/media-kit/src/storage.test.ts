@@ -274,7 +274,11 @@ test("a file is streamed in and out of a bucket with its exact length, over a re
     for await (const chunk of req) body += chunk;
     seen.push({ method: req.method, length: req.headers["content-length"], chunked: req.headers["transfer-encoding"], type: req.headers["content-type"], signed: req.headers.authorization?.startsWith("AWS4-HMAC-SHA256"), encoding: req.headers["accept-encoding"], body });
     if (req.url?.endsWith("/missing.mp4")) return res.writeHead(404).end();
-    if (req.url?.endsWith("/packed.svg")) return res.writeHead(200, { "content-encoding": "gzip" }).end(gzipSync("stored bytes"));
+    if (req.url?.endsWith("/packed.svg")) {
+      const packed = gzipSync("stored bytes");
+      return res.writeHead(200, { "content-encoding": "gzip", "content-length": packed.length }).end(packed);
+    }
+    if (req.url?.endsWith("/plain.svg")) return res.writeHead(200, { "content-encoding": "identity", "content-length": 12 }).end("stored bytes");
     res.end(req.method === "GET" ? "stored bytes" : "");
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -295,6 +299,11 @@ test("a file is streamed in and out of a bucket with its exact length, over a re
     const packed = await openObject(account, "sahan/packed.svg", signal);
     assert.equal(packed?.bytes, null);
     assert.equal(await new Response(packed!.body).text(), "stored bytes");
+
+    // "identity" means not packed, so the length is the file's own.
+    const plain = await openObject(account, "sahan/plain.svg", signal);
+    assert.equal(plain?.bytes, 12);
+    assert.equal(await new Response(plain!.body).text(), "stored bytes");
 
     const broken = new ReadableStream<Uint8Array>({ start: (controller) => controller.error(new Error("source broke")) });
     await assert.rejects(putObjectStream(account, { key: "sahan/b.mp4", body: broken, bytes: 7, contentType: "video/mp4", signal }), (error) => error instanceof StorageError && error.kind === "unavailable");

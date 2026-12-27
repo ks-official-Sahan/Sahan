@@ -269,7 +269,7 @@ export default function ActivityAnalytics({
             { head: "Estimated cost", cell: (row) => formatMicros(row.costMicros) },
             { head: "Unknown price", cell: (row) => count(row.unpriced) },
           ]}
-          chart={chart.some((day) => day.cost > 0) ? <TrendChartLazy days={chart} series={[{ key: "cost", label: "Estimated cost, $", color: "hsl(var(--chart-2))" }]} /> : null}
+          chart={chart.some((day) => day.cost > 0) ? <TrendChartLazy decimals days={chart} series={[{ key: "cost", label: "Estimated cost, $", color: "hsl(var(--chart-2))" }]} /> : null}
         />
       </div>
     </section>

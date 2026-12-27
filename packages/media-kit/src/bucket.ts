@@ -224,7 +224,8 @@ export async function openObject(
   if (!response.ok) return fail(account, response, "GET");
   if (!response.body) throw new StorageError("unavailable", `${account.id} sent no body`, { accountId: account.id });
   // Sent compressed all the same: fetch unpacks the body, so the length is not the body's.
-  const length = response.headers.has("content-encoding") ? null : response.headers.get("content-length");
+  const encoding = response.headers.get("content-encoding")?.trim().toLowerCase() || "identity";
+  const length = encoding !== "identity" ? null : response.headers.get("content-length");
   return { body: response.body as ReadableStream<Uint8Array>, bytes: length === null ? null : Number(length) };
 }
 
