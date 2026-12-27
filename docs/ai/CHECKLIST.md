@@ -21,7 +21,7 @@ Sources: `package.json` scripts, `.github/workflows/*.yml`, `scripts/e2e-local.m
 
 - All: `pnpm test` = `node --conditions=react-server --import tsx --test "lib/**/*.test.ts"`.
 - With coverage: `pnpm test:coverage`. It fails under 88% of lines, 88% of branches or 74% of functions, and writes `.tmp-e2e/lcov.info`; `node scripts/coverage-summary.mjs` prints it by folder. Only files that a unit test loads are counted: most of `lib/actions/*` and part of `lib/data/*` are covered by the e2e suite alone.
-- A fixed bug gets a `*.regression.test.ts` next to the code. `lib/admin/admin-gate.regression.test.ts` fails when a Server Action or an `/api/admin` route does not check the caller first.
+- A fixed bug gets a `*.regression.test.ts` next to the code. `lib/admin/admin-gate.regression.test.ts` fails when a Server Action or an `/api/admin` route does not check the caller first. `lib/security/rules.regression.test.ts` fails when a cron route has no secret check, a webhook does not verify its sender, another path skips the cross-site check, a public route reads a body without a limit, a shared form limit is counted before Turnstile, a screen uses `confirm`, `alert` or `prompt`, or a secret is compared with `===`.
 - One file: `node --conditions=react-server --import tsx --test lib/<path>.test.ts`.
 - Packages, only if `packages/*` changed: `pnpm --filter "./packages/<name>" run test`. CI runs this on Node 20 and 22.
 
