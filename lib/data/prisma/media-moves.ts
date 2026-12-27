@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { LEGACY_ACCOUNT_ID } from "@sahan-sac/media-kit/accounts";
 
+import { isAddressUsed, replaceAddress } from "@/lib/media/addresses/replace";
+
 import type { ClaimedItem, MediaMoveItemRow, MediaMoveRepo, MediaMoveRow, MovableFile, MoveCount, MoveItemPatch } from "../media-moves";
 import type { DbClient } from "./client";
 import { table } from "./raw";
@@ -43,16 +45,18 @@ export function mediaMoveRepo(client: DbClient): MediaMoveRepo {
   const claim = (pick: Prisma.Sql, { token, now, until }: { token: string; now: Date; until: Date }) =>
     one(Prisma.sql`UPDATE ${items} AS i SET "claimToken" = ${token}, "claimedUntil" = ${at(until)}, "updatedAt" = ${at(now)}
       FROM ${moves} AS m WHERE m.id = i."moveId" AND i.id = (${pick} LIMIT 1 FOR UPDATE OF c SKIP LOCKED) RETURNING i.*, m."toAccountId"`);
+  /** Uploads as files that can move. */
+  const uploads = (where: Prisma.Sql) => Prisma.sql`
+        SELECT 'MediaAsset' AS "entityType", id AS "entityId", coalesce(nullif(title, ''), nullif(alt, ''), "publicId") AS label,
+          CASE WHEN kind::text IN ('VIDEO', 'AUDIO') THEN 'video' ELSE 'image' END AS "resourceType", format, folder, "sizeBytes",
+          provider::text AS "fromProvider", "accountId" AS "fromAccountId", "publicId" AS "fromPublicId", url AS "fromUrl"
+        FROM ${table("media_assets")} WHERE ${where} AND provider <> 'LOCAL' AND origin <> 'SITE' AND "publicId" IS NOT NULL`;
   const free = (now: Date) => Prisma.sql`(c."claimedUntil" IS NULL OR c."claimedUntil" < ${at(now)})`;
 
   return {
     async filesOn(accountId) {
       // Trash snapshots: lib/trash/media-file.ts. One without an account id is from before accounts existed.
-      return client.$queryRaw<MovableFile[]>(Prisma.sql`
-        SELECT 'MediaAsset' AS "entityType", id AS "entityId", coalesce(nullif(title, ''), nullif(alt, ''), "publicId") AS label,
-          CASE WHEN kind::text IN ('VIDEO', 'AUDIO') THEN 'video' ELSE 'image' END AS "resourceType", format, folder, "sizeBytes",
-          provider::text AS "fromProvider", "accountId" AS "fromAccountId", "publicId" AS "fromPublicId", url AS "fromUrl"
-        FROM ${table("media_assets")} WHERE "accountId" = ${accountId} AND provider <> 'LOCAL' AND origin <> 'SITE' AND "publicId" IS NOT NULL
+      return client.$queryRaw<MovableFile[]>(Prisma.sql`${uploads(Prisma.sql`"accountId" = ${accountId}`)}
         UNION ALL
         SELECT 'Feedback', id, name, 'image', 'webp', 'feedback', 0,
           CASE WHEN "avatarUrl" LIKE 'https://res.cloudinary.com/%' THEN 'CLOUDINARY' ELSE 'R2' END, "avatarAccountId", "avatarPublicId", "avatarUrl"
@@ -73,6 +77,13 @@ export function mediaMoveRepo(client: DbClient): MediaMoveRepo {
         Prisma.sql`SELECT count(*)::int AS files FROM ${table("media_assets")} WHERE "accountId" = ${accountId} AND provider <> 'LOCAL' AND origin = 'SITE'`
       );
       return row.files;
+    },
+    async chosen(mediaIds) {
+      if (mediaIds.length === 0) return { files: [], siteFiles: 0 };
+      const ids = Prisma.sql`id IN (${Prisma.join([...mediaIds])})`;
+      const files = await client.$queryRaw<MovableFile[]>(uploads(ids));
+      const [site] = await client.$queryRaw<Array<{ files: number }>>(Prisma.sql`SELECT count(*)::int AS files FROM ${table("media_assets")} WHERE ${ids} AND origin = 'SITE'`);
+      return { files, siteFiles: site.files };
     },
     async create({ id, fromAccountId, toAccountId, createdById }) {
       const now = at(new Date());
@@ -157,5 +168,7 @@ export function mediaMoveRepo(client: DbClient): MediaMoveRepo {
         SELECT "fromUrl" AS "from", "toUrl" AS "to" FROM ${items} WHERE "switchedAt" > ${at(since)} AND state IN ('switched', 'done') AND strpos(${text}, "fromPublicId") > 0
         UNION ALL
         SELECT "toUrl", "fromUrl" FROM ${items} WHERE "switchedAt" > ${at(since)} AND state = 'undone' AND strpos(${text}, "toPublicId") > 0`),
+    replaceAddress: (from, to) => replaceAddress(client, from, to),
+    isAddressUsed: (file) => isAddressUsed(client, file),
   };
 }

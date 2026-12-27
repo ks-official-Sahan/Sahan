@@ -4,7 +4,7 @@ import { credentialKeyId, credentialKeyProblem, credentialKeys, openSecretSet, s
 import { defaultCaps } from "@sahan-sac/media-kit/usage";
 
 import { UniqueViolation } from "@/lib/data/errors";
-import type { AccountFiles, MediaAccountPatch, MediaAccountRepo, MediaAccountRow } from "@/lib/data/media-accounts";
+import { holdsFiles, type AccountFiles, type MediaAccountPatch, type MediaAccountRepo, type MediaAccountRow } from "@/lib/data/media-accounts";
 import type { MediaUploadChainRepo } from "@/lib/data/media-upload-chains";
 
 import { targetOf } from "../usage/figures";
@@ -233,7 +233,7 @@ async function store(actor: AccountActor, action: "media.account.created" | "med
       // Its files would resolve to an account that does not hold them.
       if (action === "media.account.created") {
         const left = await tx.accounts.filesOf(id);
-        if (left.files + left.trashed + left.avatars > 0) return left;
+        if (holdsFiles(left)) return left;
       }
       await tx.accounts.create({ id, provider, name, settings, sealed: checked.sealed, hints: checked.hints, updatedById: actor.id, ...limits });
       await tx.audit(event(actor, action, id, { after: limits, meta: { provider, fields: [...Object.keys(settings), ...Object.keys(secrets)].sort() } }));
@@ -426,7 +426,7 @@ export async function removeAccount(input: { actor: AccountActor; id: string; ty
     if (!row) return { ok: false, error: "not_found" };
     if (input.typedName.trim() !== row.name) return { ok: false, error: "typed_mismatch" };
     const files = await tx.accounts.filesOf(id);
-    if (files.files + files.trashed + files.avatars > 0) return { ok: false, error: "in_use", files };
+    if (holdsFiles(files)) return { ok: false, error: "in_use", files };
     await tx.chains.dropAccount(id, actor.id);
     await tx.accounts.remove(id);
     await tx.audit(event(actor, "media.account.removed", id, { meta: { provider: row.provider, fields: storedFields(row) } }));

@@ -1,3 +1,5 @@
+import type { ChangedEntity, FileLocation } from "@/lib/media/addresses/replace";
+
 import type { MediaProvider } from "./media";
 
 // Moving files between Media accounts (tables media_moves and media_move_items,
@@ -77,6 +79,8 @@ export interface MediaMoveRepo {
   /** Every upload, Feedback avatar and trashed file on an account. Site files are left out. */
   filesOn(accountId: string): Promise<MovableFile[]>;
   siteFilesOn(accountId: string): Promise<number>;
+  /** The uploads with these media ids, and how many of the ids are site files. */
+  chosen(mediaIds: readonly string[]): Promise<{ files: MovableFile[]; siteFiles: number }>;
   create(move: Pick<MediaMoveRow, "id" | "fromAccountId" | "toAccountId" | "createdById">): Promise<void>;
   /** Adds the files that no open item has. Returns how many were added. */
   addItems(moveId: string, files: readonly MovableFile[]): Promise<number>;
@@ -106,4 +110,7 @@ export interface MediaMoveRepo {
   stalled(before: Date): Promise<string[]>;
   /** The old and new address of every file moved since `since` whose old id is in the text. */
   corrections(text: string, since: Date): Promise<Array<{ from: string; to: string }>>;
+  /** replaceAddress (lib/media/addresses/replace.ts). Only inside a transaction. */
+  replaceAddress(from: FileLocation, to: FileLocation): Promise<ChangedEntity[]>;
+  isAddressUsed(file: FileLocation): Promise<boolean>;
 }

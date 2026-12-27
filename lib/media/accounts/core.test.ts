@@ -29,7 +29,7 @@ const KEY = "k".repeat(40);
 const OLD_KEY = "o".repeat(40);
 const CANARY = "CANARY-secret-9876";
 const NOW = new Date("2026-12-26T12:00:00Z");
-const NONE: AccountFiles = { files: 0, trashed: 0, avatars: 0 };
+const NONE: AccountFiles = { files: 0, trashed: 0, avatars: 0, moving: 0 };
 
 const developer: AccountActor = { id: "u-dev", email: "dev@e2e.test", role: "DEVELOPER", sid: "s1", canReveal: true };
 const owner: AccountActor = { id: "u-owner", email: "owner@e2e.test", role: "SUPER_ADMIN", sid: "s2", canReveal: false };
@@ -163,7 +163,7 @@ test("the id: valid, free in the panel, not an environment account's, and not na
   const invalid = await create(w, { id: "Not An Id" });
   assert.deepEqual(!invalid.ok && invalid.error === "invalid_fields" && invalid.problems.map((problem) => problem.field), ["id"]);
   assert.deepEqual(await create(w, { id: "cloudinary" }), { ok: false, error: "environment_id" });
-  for (const files of [{ ...NONE, files: 1 }, { ...NONE, trashed: 1 }, { ...NONE, avatars: 1 }]) {
+  for (const files of [{ ...NONE, files: 1 }, { ...NONE, trashed: 1 }, { ...NONE, avatars: 1 }, { ...NONE, moving: 1 }]) {
     w.state.files.set("r2-main", files);
     assert.deepEqual(await create(w), { ok: false, error: "in_use", files });
   }
@@ -356,7 +356,7 @@ test("a removal is refused while files, trash or avatars are on the account, wit
   w.state.order.length = 0;
   const remove = (typedName = "Main bucket") => removeAccount({ actor: owner, id: "r2-main", typedName }, w.deps);
   assert.deepEqual(await remove("main bucket"), { ok: false, error: "typed_mismatch" });
-  for (const files of [{ ...NONE, files: 3 }, { ...NONE, trashed: 2 }, { ...NONE, avatars: 1 }]) {
+  for (const files of [{ ...NONE, files: 3 }, { ...NONE, trashed: 2 }, { ...NONE, avatars: 1 }, { ...NONE, moving: 1 }]) {
     w.state.files.set("r2-main", files);
     assert.deepEqual(await remove(), { ok: false, error: "in_use", files });
   }
@@ -381,7 +381,7 @@ test("a failed audit row undoes the change", async () => {
 
 test("an environment account is imported under its id, also while its files name that id", async () => {
   const w = world();
-  w.state.files.set("cloudinary", { files: 9, trashed: 1, avatars: 0 });
+  w.state.files.set("cloudinary", { files: 9, trashed: 1, avatars: 0, moving: 0 });
   const result = await importAccount({ actor: owner, id: "cloudinary", name: "Old cloud" }, w.deps);
   assert.deepEqual(result, { ok: true, id: "cloudinary", test: { passed: true } });
   assert.deepEqual([w.state.rows.get("cloudinary")?.settings, opened(w, "cloudinary")], [{ cloudName: "env-cloud" }, { apiKey: "123456789", apiSecret: CANARY }]);

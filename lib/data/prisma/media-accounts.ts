@@ -63,7 +63,10 @@ export function mediaAccountRepo(client: DbClient): MediaAccountRepo {
           (SELECT count(*)::int FROM ${table("trash_items")}
             WHERE ("entityType" = 'MediaAsset' AND data->'asset'->>'provider' <> 'LOCAL' AND coalesce(nullif(data->'asset'->>'accountId', ''), ${LEGACY_ACCOUNT_ID}) = ${id})
                OR ("entityType" = 'Feedback' AND data->'row'->>'avatarAccountId' = ${id})) AS trashed,
-          (SELECT count(*)::int FROM ${table("feedback")} WHERE "avatarAccountId" = ${id}) AS avatars`;
+          (SELECT count(*)::int FROM ${table("feedback")} WHERE "avatarAccountId" = ${id}) AS avatars,
+          (SELECT count(*)::int FROM ${table("media_move_items")} AS i JOIN ${table("media_moves")} AS m ON m.id = i."moveId"
+            WHERE (i."fromAccountId" = ${id} AND i.state IN ('waiting', 'copied', 'switched'))
+               OR (m."toAccountId" = ${id} AND (i.state IN ('waiting', 'copied') OR (i.state IN ('failed', 'undone') AND i."cleanAfter" IS NOT NULL)))) AS moving`;
       return counts;
     },
     async remove(id) {
