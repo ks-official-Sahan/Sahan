@@ -40,7 +40,12 @@ export interface AccountFiles {
   /** Media files and Feedback avatars in the trash. */
   trashed: number;
   avatars: number;
+  /** Files being moved from or to the account, and copies on it that a move has not deleted yet. */
+  moving: number;
 }
+
+/** Whether anything still needs the account. */
+export const holdsFiles = ({ files, trashed, avatars, moving }: AccountFiles) => files + trashed + avatars + moving > 0;
 
 export interface MediaAccountRepo {
   /** Oldest first. */

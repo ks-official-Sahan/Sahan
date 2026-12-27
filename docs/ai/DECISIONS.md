@@ -328,3 +328,18 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 **Figures from the service and figures from the database are shown apart.**
 - Why: a service also counts files this site did not put there. A cap uses the larger one, and a figure nobody gave is "not available", never 0.
 - Where: `lib/media/usage/`, `packages/media-kit/src/usage.ts`.
+
+## Moving files between Media accounts (portfolio 4.2.0)
+
+**The address changes in one transaction, only after the copy was read back.**
+- Why: addresses are saved inside live content. A visitor must see the old file or the new one, never a missing one.
+- Alternatives rejected: a redirect or proxy for every file (a request to the site for each image); changing addresses when a page is read (every reader would have to know about moves).
+- Where: `lib/media/move/core.ts`, `lib/media/addresses/`.
+
+**The old copy stays for 7 days and is checked once more before it is deleted.**
+- Why: cached pages, open editors and an undo still need it.
+- Where: `cleanUp` in `lib/media/move/core.ts`.
+
+**Emptying a panel account makes it read-only in the same transaction that lists its files.**
+- Why: a file uploaded during the move would be left behind, and the account could never be removed.
+- Where: `startMove` in `lib/media/move/plan.ts`.

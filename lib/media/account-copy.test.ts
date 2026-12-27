@@ -28,5 +28,5 @@ test("an id made from a name is valid", () => {
 
 test("a refusal names its fields and its counts", () => {
   assert.deepEqual(refusalText({ ok: false, error: "secrets_needed", fields: ["apiKey"] }).fields, { apiKey: "Enter this again: the address changed." });
-  assert.equal(refusalText({ ok: false, error: "in_use", files: { files: 2, trashed: 1, avatars: 0 } }).text, "This account id is in use by 2 files, 1 file in the trash.");
+  assert.equal(refusalText({ ok: false, error: "in_use", files: { files: 2, trashed: 1, avatars: 0, moving: 0 } }).text, "This account id is in use by 2 files, 1 file in the trash.");
 });

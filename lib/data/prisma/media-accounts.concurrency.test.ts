@@ -57,12 +57,13 @@ before(async () => {
   const { Pool } = require("pg") as { Pool: new (config: { connectionString: string; max: number; options: string }) => typeof pool };
   pool = new Pool({ connectionString: URL_, max: 10, options: "-c search_path=sahan" });
   await pool.query('CREATE SCHEMA IF NOT EXISTS "sahan"').catch(() => undefined);
-  await pool.query(`DROP TABLE IF EXISTS media_assets, trash_items, feedback, media_accounts, media_upload_chains`);
+  await pool.query(`DROP TABLE IF EXISTS media_assets, trash_items, feedback, media_accounts, media_upload_chains, media_move_items, media_moves`);
   await pool.query(`DROP TYPE IF EXISTS "MediaKind", "MediaProvider", "FeedbackStatus"`);
   await pool.query(`CREATE TYPE "MediaKind" AS ENUM ('IMAGE'); CREATE TYPE "MediaProvider" AS ENUM ('CLOUDINARY', 'LOCAL', 'S3', 'R2'); CREATE TYPE "FeedbackStatus" AS ENUM ('PENDING')`);
   const init = migration("0_init");
   const accounts = migration("20261226120000_media_accounts");
-  const tables = [createTable(init, "media_assets"), createTable(init, "trash_items"), createTable(migration("20261219160000_feedback"), "feedback"), createTable(accounts, "media_accounts"), createTable(accounts, "media_upload_chains")];
+  const moves = migration("20261227120000_media_moves");
+  const tables = [createTable(init, "media_assets"), createTable(init, "trash_items"), createTable(migration("20261219160000_feedback"), "feedback"), createTable(accounts, "media_accounts"), createTable(accounts, "media_upload_chains"), createTable(moves, "media_moves"), createTable(moves, "media_move_items")];
   for (const table of tables) await pool.query(table);
 });
 
@@ -85,9 +86,9 @@ test("an account's files, trashed files and avatars are counted, and nothing els
   await trash("t5", "Post", { post: { title: "a" } });
   await pool.query(`INSERT INTO feedback (id, name, email, message, "avatarAccountId", "updatedAt") VALUES ('f1', 'n', 'e', 'm', 'a', now()), ('f2', 'n', 'e', 'm', NULL, now())`);
   const repo = mediaAccountRepo(client(pool));
-  assert.deepEqual(await repo.filesOf("a"), { files: 1, trashed: 2, avatars: 1 });
-  assert.deepEqual(await repo.filesOf("cloudinary"), { files: 0, trashed: 1, avatars: 0 });
-  assert.deepEqual(await repo.filesOf("none"), { files: 0, trashed: 0, avatars: 0 });
+  assert.deepEqual(await repo.filesOf("a"), { files: 1, trashed: 2, avatars: 1, moving: 0 });
+  assert.deepEqual(await repo.filesOf("cloudinary"), { files: 0, trashed: 1, avatars: 0, moving: 0 });
+  assert.deepEqual(await repo.filesOf("none"), { files: 0, trashed: 0, avatars: 0, moving: 0 });
 });
 
 test("an upload being saved holds its account: the removal waits, then counts the new file", { skip }, async () => {
@@ -100,7 +101,7 @@ test("an upload being saved holds its account: the removal waits, then counts th
   await file(upload.pg, "m1", "a");
   await upload.commit();
   assert.equal(await locked, true);
-  assert.deepEqual(await removal.accounts.filesOf("a"), { files: 1, trashed: 0, avatars: 0 });
+  assert.deepEqual(await removal.accounts.filesOf("a"), { files: 1, trashed: 0, avatars: 0, moving: 0 });
   await removal.rollback();
 });
 

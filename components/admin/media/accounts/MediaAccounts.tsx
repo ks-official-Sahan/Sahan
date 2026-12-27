@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { keyProblemText, refusalText, SERVICES, serviceOf, stepText, type Refused } from "./account-copy";
 import AccountCard from "./AccountCard";
 import AccountForm from "./AccountForm";
+import MovePanel from "../moves/MovePanel";
 import StorageFigures from "./StorageFigures";
 
 // The Accounts page (#200): the accounts saved in the panel, then the ones in
@@ -51,6 +52,8 @@ export default function MediaAccounts({ accounts, usage, keys, canReveal, siteOr
   const [open, setOpen] = useState<"add" | { edit: string } | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The account whose files are about to move away. */
+  const [emptying, setEmptying] = useState<string | null>(null);
   const [reload, setReload] = useState(false);
   const [revealed, setRevealed] = useState<{ id: string; field: string; value: string } | null>(null);
   // The element that gets focus as soon as it is on the page: a new card comes with the refresh.
@@ -105,8 +108,16 @@ export default function MediaAccounts({ accounts, usage, keys, canReveal, siteOr
     if (busy) return;
     setMessage(null);
     setRevealed(null);
+    setEmptying(null);
     setOpen(next);
     focusNext.current = "account-form";
+  }
+
+  /** One form at a time: opening this over an open one would lose what was typed. */
+  function empty(id: string) {
+    if (open) return say(id, "Save or close the open form first.", true);
+    setMessage(null);
+    setEmptying(id);
   }
 
   function closeForm(id: string | null, text?: string) {
@@ -152,6 +163,9 @@ export default function MediaAccounts({ accounts, usage, keys, canReveal, siteOr
   const keyMissing = keys.keyProblem !== null;
   const inPanel = new Set(accounts.map((account) => account.id));
   const environment = usage.filter((each) => each.origin === "environment" && !inPanel.has(each.id));
+  const targets = [...accounts.map(({ id, name }) => ({ id, name })), ...environment.map(({ id }) => ({ id, name: id }))];
+  const emptyPanel = (id: string, name: string, note: string) =>
+    emptying === id ? <MovePanel title={`Empty ${name}`} selection={{ accountId: id }} targets={targets.filter((each) => each.id !== id)} note={note} run={step.run} onClose={() => setEmptying(null)} /> : null;
   const form = { canReveal, keyMissing, siteOrigin, busy, act, say: (text: string) => setMessage({ where: "", text, bad: true }), onClose: closeForm };
 
   return (
@@ -160,7 +174,7 @@ export default function MediaAccounts({ accounts, usage, keys, canReveal, siteOr
         title="Accounts"
         description="Where files are stored. Add as many accounts as you need; the upload chain decides which one takes a new file."
         actions={
-          open === "add" || keyMissing ? null : (
+          open === "add" || emptying || keyMissing ? null : (
             <button type="button" id="add-account" onClick={() => show("add")} aria-disabled={busy || undefined} className={cn(buttonVariants.primary, busy && "opacity-60")}>
               Add account
             </button>
@@ -244,6 +258,7 @@ export default function MediaAccounts({ accounts, usage, keys, canReveal, siteOr
                     setMessage(null);
                   }}
                   onEdit={() => show({ edit: account.id })}
+                  onEmpty={() => empty(account.id)}
                   onRemoved={(text) => {
                     say("page", text);
                     focusNext.current = "saved-accounts";
@@ -252,6 +267,7 @@ export default function MediaAccounts({ accounts, usage, keys, canReveal, siteOr
                   say={(text, bad) => say(account.id, text, bad)}
                 />
               )}
+              {emptyPanel(account.id, account.name, "The account becomes read-only at the start, so no new file lands on it. Files in the trash and feedback avatars move too. It can be removed once the old copies are deleted, 7 days after the last file moved.")}
               {messageAt(account.id)}
             </div>
           ))
@@ -276,14 +292,20 @@ export default function MediaAccounts({ accounts, usage, keys, canReveal, siteOr
                     </h3>
                     <p className="text-sm text-muted-foreground">{account.provider === "s3" ? "AWS S3 or S3-compatible" : SERVICES[serviceOf(account.provider, null)].label}</p>
                   </div>
-                  {keyMissing ? null : (
-                    <button type="button" onClick={() => void importAccount(account.id)} aria-disabled={busy || undefined} aria-label={`Import ${account.id}`} className={cn(buttonVariants.small, busy && "opacity-60")}>
-                      Import
+                  <div className="flex flex-wrap gap-2">
+                    {keyMissing ? null : (
+                      <button type="button" onClick={() => void importAccount(account.id)} aria-disabled={busy || undefined} aria-label={`Import ${account.id}`} className={cn(buttonVariants.small, busy && "opacity-60")}>
+                        Import
+                      </button>
+                    )}
+                    <button type="button" onClick={() => empty(account.id)} aria-label={`Empty account: ${account.id}`} className={buttonVariants.small}>
+                      Empty account
                     </button>
-                  )}
+                  </div>
                 </div>
                 <StorageFigures usage={account} />
               </article>
+              {emptyPanel(account.id, account.id, "Files in the trash and feedback avatars move too. This account is set in hosting, so it can still take new files while no saved account can.")}
               {messageAt(account.id)}
             </div>
           ))}

@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 
 import { deliveryHosts, deliveryPatterns, describeAccount, LEGACY_ACCOUNT_ID, storageAccountsFromEnv, uploadOrigins, type BucketAccount, type StorageAccount } from "./accounts";
-import { deleteObject, getObject, headObject, listObjects, newObjectKey, objectApiUrl, objectPublicUrl, parseObjectListing, presignBucketUpload, probeBucket, putObject } from "./bucket";
+import { deleteObject, getObject, headObject, listObjects, newObjectKey, objectApiUrl, objectPublicUrl, openObject, parseObjectListing, presignBucketUpload, probeBucket, putObject, putObjectStream } from "./bucket";
 import { classifyFailure, StorageError, uploadCandidates, withFailover } from "./storage";
 
 const R2_ACCOUNT_ID = "0123456789abcdef0123456789abcdef";
@@ -262,4 +264,35 @@ test("getObject: bytes on 200, null on 404, a classified StorageError otherwise"
   assert.deepEqual(await getObject(r2, "backups/x", fakeFetch), new Uint8Array([7, 8, 9]));
   assert.equal(await getObject(r2, "backups/missing", fakeFetch), null);
   await assert.rejects(getObject(r2, "backups/broken", fakeFetch), (error: unknown) => error instanceof StorageError);
+});
+
+test("a file is streamed in and out of a bucket with its exact length, over a real connection", async () => {
+  const seen: Array<Record<string, unknown>> = [];
+  const server = createServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    seen.push({ method: req.method, length: req.headers["content-length"], chunked: req.headers["transfer-encoding"], type: req.headers["content-type"], signed: req.headers.authorization?.startsWith("AWS4-HMAC-SHA256"), encoding: req.headers["accept-encoding"], body });
+    if (req.url?.endsWith("/missing.mp4")) return res.writeHead(404).end();
+    res.end(req.method === "GET" ? "stored bytes" : "");
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const account = { ...(storageAccountsFromEnv(env).accounts[2] as BucketAccount), endpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+  const signal = AbortSignal.timeout(10_000);
+  try {
+    const put = await putObjectStream(account, { key: "sahan/a.mp4", body: new Blob(["one ", "two"]).stream(), bytes: 7, contentType: "video/mp4", signal });
+    assert.equal(put.url, "https://media.example.com/sahan/a.mp4");
+    assert.deepEqual(seen[0], { method: "PUT", length: "7", chunked: undefined, type: "video/mp4", signed: true, encoding: seen[0].encoding, body: "one two" });
+
+    const got = await openObject(account, "sahan/a.mp4", signal);
+    assert.equal(got?.bytes, 12);
+    assert.equal(await new Response(got!.body).text(), "stored bytes");
+    assert.equal(seen[1].encoding, "identity");
+    assert.equal(await openObject(account, "sahan/missing.mp4", signal), null);
+
+    const broken = new ReadableStream<Uint8Array>({ start: (controller) => controller.error(new Error("source broke")) });
+    await assert.rejects(putObjectStream(account, { key: "sahan/b.mp4", body: broken, bytes: 7, contentType: "video/mp4", signal }), (error) => error instanceof StorageError && error.kind === "unavailable");
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
 });

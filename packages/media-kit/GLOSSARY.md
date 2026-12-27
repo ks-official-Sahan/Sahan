@@ -31,3 +31,11 @@ _Avoid_: Actual usage, real size
 **Read-only account**:
 A Media account that serves and deletes its files but takes no new ones.
 _Avoid_: Disabled, archived, retired
+
+**Move**:
+Taking files from one Media account to another. Every saved address of a file changes with it, and the old copy is kept for a time so that it can be undone.
+_Avoid_: Migration, transfer, sync
+
+**Old copy**:
+The file as it still exists on the Media account it was moved from, until it is deleted.
+_Avoid_: Backup, original

@@ -33,6 +33,8 @@ export const E2E_POSTS = {
 export const E2E_ROWS = {
   email: { id: "e2eemaildelivery", subject: "E2E delivery", recipient: "someone@e2e.test" },
   media: { id: "e2emediaasset", title: "E2E media asset", url: "/works/ceylonmoss.webp" },
+  /** On an account, so it can be selected for a move. */
+  storedMedia: { id: "e2estoredmedia", title: "E2E stored file" },
   lead: { id: "e2elead", name: "E2E Fixture Lead", email: "lead@e2e.test" },
   training: { id: "e2etrainingentry", question: "E2E fixture question?" },
   conversation: { sessionId: "e2econversation" },
@@ -43,5 +45,7 @@ export const E2E_ROWS = {
     { id: "e2e-account-one", name: "E2E account one" },
     { id: "e2e-account-two", name: "E2E account two" },
   ],
+  // Paused, so nothing works on it: one file failed, one can be put back.
+  mediaMove: { id: "e2emediamove", failed: "E2E failed file", reason: "E2E reason", moved: "E2E moved file" },
   product: { id: "e2eproduct", name: "E2E Fixture Product", slug: "e2e-fixture-product", monitorId: "e2emonitor", monitorName: "E2E fixture monitor" },
 } as const;

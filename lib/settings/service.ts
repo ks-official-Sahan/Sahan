@@ -10,6 +10,7 @@ import type { AuthUser } from "@/lib/auth/dal";
 import { isBuildWithoutDb } from "@/lib/db/state";
 import { errorText, log } from "@/lib/log";
 import { refreshMediaHosts } from "@/lib/media/host-copy";
+import { correctLateSave } from "@/lib/media/move/late-saves";
 import {
   DEFAULT_SETTINGS,
   getSettingDefault,
@@ -144,7 +145,7 @@ export async function updateSetting<K extends SettingKey>(
   actor: Pick<AuthUser, "id" | "email"> & Partial<Pick<AuthUser, "role">>
 ): Promise<void> {
   const schema = getSettingSchema(key);
-  const validated = schema.parse(value) as SettingValue<K>;
+  const validated = schema.parse(await correctLateSave(value)) as SettingValue<K>;
   const before = await readSettingRaw(key);
 
   try {

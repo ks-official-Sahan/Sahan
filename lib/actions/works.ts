@@ -15,6 +15,7 @@ import { projectImageSchema, projectLinkSchema } from "@/lib/collections/project
 import { MAX_PROJECT_GALLERY, projectMediaRefs } from "@/lib/collections/project-media";
 import { decodeJsonFields } from "@/lib/forms/array-fields";
 import { log } from "@/lib/log";
+import { correctLateSave } from "@/lib/media/move/late-saves";
 import { parseSubmittedUpdatedAt } from "@sahan-sac/blog-kit/concurrency";
 import { isValidSlug, SLUG_MAX_LENGTH } from "@sahan-sac/blog-kit/slug";
 
@@ -122,7 +123,7 @@ export async function createProjectAction(
   const decoded = decodeJsonFields(payload, ["links", "platforms", "tech", "image", "gallery"]);
   if (!decoded.ok) return fail(decoded.error);
 
-  const parsed = createProjectSchema.safeParse(payload);
+  const parsed = createProjectSchema.safeParse(await correctLateSave(payload));
   if (!parsed.success) return fail("Some fields need attention.", fieldErrorsFrom(parsed.error.issues));
   const staleField = await staleProjectImageField(parsed.data.image, parsed.data.gallery);
   if (staleField) return fail("Some fields need attention.", { [staleField]: STALE_IMAGE_MESSAGE });
@@ -195,7 +196,7 @@ export async function updateProjectAction(
   if (!decoded.ok) return fail(decoded.error);
 
   const schema = createProjectSchema.omit({ slug: true });
-  const parsed = schema.safeParse(payload);
+  const parsed = schema.safeParse(await correctLateSave(payload));
   if (!parsed.success) return fail("Some fields need attention.", fieldErrorsFrom(parsed.error.issues));
   const staleField = await staleProjectImageField(parsed.data.image, parsed.data.gallery);
   if (staleField) return fail("Some fields need attention.", { [staleField]: STALE_IMAGE_MESSAGE });
@@ -488,7 +489,7 @@ export async function createExperienceAction(
   // "Current role" — every submission with it checked would fail validation.
   payload.current = payload.current === "true";
 
-  const parsed = createExperienceSchema.safeParse(payload);
+  const parsed = createExperienceSchema.safeParse(await correctLateSave(payload));
   if (!parsed.success) return fail("Some fields need attention.", fieldErrorsFrom(parsed.error.issues));
 
   try {
@@ -546,7 +547,7 @@ export async function updateExperienceAction(
   payload.current = payload.current === "true";
 
   const schema = createExperienceSchema;
-  const parsed = schema.safeParse(payload);
+  const parsed = schema.safeParse(await correctLateSave(payload));
   if (!parsed.success) return fail("Some fields need attention.", fieldErrorsFrom(parsed.error.issues));
 
   try {
@@ -851,7 +852,7 @@ export async function createServiceAction(_previous: ActionState, formData: Form
   const auth = await authorizeAction("editCollections");
   if (!auth.ok) return fail(auth.error);
 
-  const parsed = createServiceSchema.safeParse(Object.fromEntries(formData.entries()));
+  const parsed = createServiceSchema.safeParse(await correctLateSave(Object.fromEntries(formData.entries())));
   if (!parsed.success) return fail("Invalid fields.", fieldErrorsFrom(parsed.error.issues));
 
   try {
@@ -898,7 +899,7 @@ export async function updateServiceAction(_previous: ActionState, formData: Form
   const id = String(formData.get("id") ?? "");
   if (!id) return fail("Service ID is required.");
 
-  const parsed = updateServiceSchema.safeParse(Object.fromEntries(formData.entries()));
+  const parsed = updateServiceSchema.safeParse(await correctLateSave(Object.fromEntries(formData.entries())));
   if (!parsed.success) return fail("Some fields need attention.", fieldErrorsFrom(parsed.error.issues));
 
   try {

@@ -57,6 +57,23 @@ describe("pinnedFetch", () => {
     await assert.rejects(pinnedFetch(local, `${origin}/echo`, { signal: AbortSignal.abort() }), { name: "AbortError" });
   });
 
+  test("sends a stream of a stated length as it is, and a stream that breaks fails the request", async () => {
+    const send = (body: ReadableStream<Uint8Array>, length: number) =>
+      pinnedFetch(local, `${origin}/echo`, { method: "PUT", headers: { "content-length": String(length) }, body, duplex: "half" } as RequestInit);
+    const seen = (await (await send(new Blob(["one ", "two"]).stream(), 7)).json()) as Record<string, string>;
+    assert.equal(seen.body, "one two");
+    assert.equal(seen.length, "7");
+    let sent = false;
+    const broken = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent) return controller.error(new Error("source broke"));
+        sent = true;
+        controller.enqueue(new Uint8Array(3));
+      },
+    });
+    await assert.rejects(send(broken, 7), /source broke/);
+  });
+
   test("streams the body, and an abort during it reaches the reader", async () => {
     const controller = new AbortController();
     const reader = (await pinnedFetch(local, `${origin}/stream`, { signal: controller.signal })).body!.getReader();

@@ -9,6 +9,7 @@ import { done, fail, fieldErrorsFrom } from "@/lib/actions/state";
 import { audit, auditMany } from "@/lib/admin/audit";
 import { hasPermission } from "@/lib/auth/dal";
 import { invalidate } from "@/lib/cache/invalidate";
+import { correctLateSave } from "@/lib/media/move/late-saves";
 import { notePostDue } from "@/lib/monitoring/deps";
 import { forPost, forPostList, mergePlans } from "@/lib/cache/plan";
 import { syncKnowledge } from "@/lib/chatbot/knowledge/sync";
@@ -91,7 +92,7 @@ export async function createPostAction(_previous: ActionState, formData: FormDat
   const auth = await authorizeAction("editBlog");
   if (!auth.ok) return fail(auth.error);
 
-  const parsed = postInputSchema.safeParse(payloadFrom(formData));
+  const parsed = postInputSchema.safeParse(await correctLateSave(payloadFrom(formData)));
   if (!parsed.success) return fail("Some fields need attention.", fieldErrorsFrom(parsed.error.issues));
 
   if (await slugTaken(parsed.data.slug)) {
@@ -195,7 +196,7 @@ export async function updatePostAction(_previous: ActionState, formData: FormDat
     return fail("Missing version info. Reload the page and try again.");
   }
 
-  const parsed = postInputSchema.safeParse(payloadFrom(formData));
+  const parsed = postInputSchema.safeParse(await correctLateSave(payloadFrom(formData)));
   if (!parsed.success) return fail("Some fields need attention.", fieldErrorsFrom(parsed.error.issues));
 
   try {

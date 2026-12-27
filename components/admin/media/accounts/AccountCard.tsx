@@ -34,12 +34,13 @@ export interface AccountCardProps {
   onReveal: (field: string, label: string) => void;
   onHide: () => void;
   onEdit: () => void;
+  onEmpty: () => void;
   onRemoved: (text: string) => void;
   act: Act;
   say: (text: string, bad?: boolean) => void;
 }
 
-export default function AccountCard({ account, usage, canReveal, keyMissing, unreadable, busy, revealed, onReveal, onHide, onEdit, onRemoved, act, say }: AccountCardProps) {
+export default function AccountCard({ account, usage, canReveal, keyMissing, unreadable, busy, revealed, onReveal, onHide, onEdit, onEmpty, onRemoved, act, say }: AccountCardProps) {
   const { id, name, provider, settings, readOnly, testPassed, testedAt, testFailedStep, secrets } = account;
   const place = settings?.cloudName ?? settings?.bucket;
   const button = { type: "button" as const, "aria-disabled": busy || undefined };
@@ -127,6 +128,9 @@ export default function AccountCard({ account, usage, canReveal, keyMissing, unr
         )}
         <button {...button} className={look} aria-label={`${readOnly ? "Take new files" : "Make read-only"}: ${name}`} onClick={() => void switchReadOnly()}>
           {readOnly ? "Take new files" : "Make read-only"}
+        </button>
+        <button {...button} className={look} aria-label={`Empty account: ${name}`} onClick={onEmpty}>
+          Empty account
         </button>
       </div>
 

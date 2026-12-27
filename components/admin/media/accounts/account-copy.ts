@@ -117,8 +117,8 @@ export function refusalText(failure: MediaAccountRefusal | { ok: false; error: "
     case "key_unavailable":
       return { text: keyProblemText(failure.reason) };
     case "in_use": {
-      const { files, trashed, avatars } = failure.files;
-      const held = [...count(files, "file", "files"), ...count(trashed, "file in the trash", "files in the trash"), ...count(avatars, "feedback avatar", "feedback avatars")].join(", ");
+      const { files, trashed, avatars, moving } = failure.files;
+      const held = [...count(files, "file", "files"), ...count(trashed, "file in the trash", "files in the trash"), ...count(avatars, "feedback avatar", "feedback avatars"), ...count(moving, "file of a move that is not finished or cleaned up", "files of moves that are not finished or cleaned up")].join(", ");
       return { text: `This account id is in use by ${held}.` };
     }
     default:
