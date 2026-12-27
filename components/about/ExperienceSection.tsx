@@ -76,11 +76,13 @@ const ExperienceSection = ({ content, entries }: ExperienceSectionProps) => {
               <div className="text-sm opacity-70">{entry.location}</div>
             )}
 
-            <ul className="max-w-[70ch] list-disc space-y-1.5 pl-5 text-[15px] leading-relaxed opacity-80">
-              {entry.highlights.map((highlight, index) => (
-                <li key={index}>{highlight}</li>
-              ))}
-            </ul>
+            {entry.highlights.length > 0 && (
+              <ul className="max-w-[70ch] list-disc space-y-1.5 pl-5 text-[15px] leading-relaxed opacity-80">
+                {entry.highlights.map((highlight, index) => (
+                  <li key={index}>{highlight}</li>
+                ))}
+              </ul>
+            )}
           </div>
         </li>
       ))}

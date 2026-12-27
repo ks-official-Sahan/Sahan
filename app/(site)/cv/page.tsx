@@ -165,11 +165,13 @@ export default async function CvPage() {
                   <p className="text-sm opacity-70">
                     {[typeLabels[entry.type] ?? entry.type, entry.location].filter(Boolean).join(" · ")}
                   </p>
-                  <ul className="mt-2 list-disc space-y-1 pl-5 text-[15px] leading-relaxed opacity-85">
-                    {entry.highlights.map((highlight, index) => (
-                      <li key={index}>{highlight}</li>
-                    ))}
-                  </ul>
+                  {entry.highlights.length > 0 && (
+                    <ul className="mt-2 list-disc space-y-1 pl-5 text-[15px] leading-relaxed opacity-85">
+                      {entry.highlights.map((highlight, index) => (
+                        <li key={index}>{highlight}</li>
+                      ))}
+                    </ul>
+                  )}
                 </li>
               ))}
             </ol>
