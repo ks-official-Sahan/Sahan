@@ -2,7 +2,7 @@
 
 Purpose: give a new chat session the state it needs in one read. Update at the end of each session.
 
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 ## What this repo is
 
@@ -63,16 +63,25 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 ## Media accounts (portfolio 4.1.0, 2026-12-26)
 
-- Branch `feat/media-accounts`, not merged. Spec #198, tickets #200 to #206. Operator guide: `docs/admin.md`, "Media accounts" and "Set up a storage service". Terms: `packages/media-kit/GLOSSARY.md`.
-- One migration, `20261226120000_media_accounts`. It only adds things. Merging to master applies it to production, so the owner approves first. Read `docs/ai/ROLLBACK.md`, section 9.
+- Merged to master in PR 211. Spec #198, tickets #200 to #206. Operator guide: `docs/admin.md`, "Media accounts" and "Set up a storage service". Terms: `packages/media-kit/GLOSSARY.md`.
+- One migration, `20261226120000_media_accounts`. It only adds things. Read `docs/ai/ROLLBACK.md`, section 9.
 - The owner has to set `MEDIA_CREDENTIALS_KEY` in every environment that uses the production database, redeploy, and run `pnpm db:seed` (seed version 8).
-- Media is now four pages: Overview, Library, Upload chain and Accounts. The old address `/admin/media` shows the Overview.
+- Media is now five pages: Overview, Library, Upload chain, Accounts and Moves (4.2.0). The old address `/admin/media` shows the Overview.
 - `lib/media/registry.ts` decides which accounts exist and which take files. Never read `MEDIA_ACCOUNT_*` or the table anywhere else.
 - Every transaction that saves a file calls `holdAccount` first. Without it an account can be removed under the file.
 - Measuring runs inside `/api/cron/token-expiry`. It adds no schedule.
 - After "Sync site files" the site's photos are in the library. They cannot be deleted there.
 - media-kit and auth-kit have changesets (minor).
 - Not checked: a real R2, S3, Neon or Supabase bucket, Cloudflare's analytics with a real token, and a real phone. The setup steps were read in each service's documentation, not tried.
+
+## Moving files between Media accounts (portfolio 4.2.0, 2026-12-27)
+
+- Branch `feat/media-move`, not merged. Spec #199, tickets #207 to #210. Operator guide: `docs/admin.md`, "Move files to another account".
+- One migration, `20261227120000_media_moves`. It only adds two tables. Merging to master applies it to production, so the owner approves first. Read `docs/ai/ROLLBACK.md`, section 10.
+- `lib/media/move/core.ts` is the whole move and has no Next or Prisma in it. `deps.ts` connects it, `steps.ts` runs it in the background, `plan.ts` starts and steers it.
+- `lib/media/addresses/places.ts` names every column that can hold a file address. A new column must be added there, or a test fails and moved files break in it.
+- An action that saves content with file addresses passes its raw input through `correctLateSave` before it validates.
+- Not checked: a move between two real services. `lib/media/move/move.db.test.ts` runs it on a real Postgres with fake accounts. Try one image and one video first.
 
 ## Mobile feel (2026-12-22)
 

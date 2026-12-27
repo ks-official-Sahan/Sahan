@@ -132,3 +132,12 @@ Two risks when **Sync site files** was used before the rollback:
 - The old code does not know the kind `AUDIO`, so a library page with a music track on it will probably fail. This follows from how Prisma reads enums and was not tried.
 
 If the data must change for the old code, write a new forward migration. Do not edit `20261226120000_media_accounts`.
+
+## 10. Moving files (portfolio 4.2.0): what a rollback does
+
+`20261227120000_media_moves` only adds the tables `media_moves` and `media_move_items`. Do not drop them on a rollback.
+
+- Files that moved keep working: their saved addresses are the new ones, and 4.1.0 reads them as usual.
+- A running move stops. Files that have not switched stay where they were. Rolling forward resumes it.
+- Old copies are no longer deleted and use storage until the roll forward.
+- **Do not remove a Media account while rolled back.** 4.1.0 does not know that a move still needs it, and its old copies could then never be deleted by the site.

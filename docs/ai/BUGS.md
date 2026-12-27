@@ -1,6 +1,6 @@
 # Bug ledger: hallucinations, edge-case regressions, fixes.
 
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" column (yes / no / not checked). Hashes must exist in `git log`; write "uncommitted" otherwise.
 
@@ -11,6 +11,9 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 - Portfolio 4.1.0: a page that was open before an account was added keeps its old content policy. Previews from the new address show after a full reload.
 - Portfolio 4.1.0: Cloudflare's R2 analytics cover the whole Cloudflare account and are not billing figures. Operations near the free limit show a warning only.
 - Portfolio 4.1.0: whether a browser may upload to a Supabase bucket is not documented by Supabase. The connection test shows it.
+- Portfolio 4.2.0: each moved file searches all saved content for its address once. This is fine for hundreds of files. For many thousands, search once for a group of files.
+- Portfolio 4.2.0: restoring a backup from before a move brings back addresses whose old copies may be deleted. Make a backup after a large move.
+- Portfolio 4.2.0: without QStash, a move goes on only while its page is open, and once a day.
 - The skill cylinder on `/about` needs CSS scroll timelines. Browsers without them show the same grid flat, with the same height and buttons.
 - Portfolio 2.5.0 was checked in Chromium with touch emulation only, not in Safari and not on a real phone.
 - AI release 1 (`feat/ai-core-1`): a provider key added to the environment after the release looks like an existing provider to the prompt-training rule, so chat may use it. Overview warns about it; it is not blocked.

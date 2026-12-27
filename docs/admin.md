@@ -1112,6 +1112,8 @@ public until a Developer or Super admin approves it.
 
 **Media account figures.** The same daily job then measures the panel's media accounts, so they need no schedule of their own: Cloudinary's plan figures, and each bucket's listing added up. No request starts later than 22 seconds into the run; a long listing goes on in the next one. When a service does not answer, the last figures and their time stay.
 
+**Media moves.** Last, the same daily job starts moves that stopped and deletes old copies whose 7 days are over. The work runs in `/api/cron/media-moves/step`, in steps of less than a minute, through QStash. Without QStash a step runs after the page's own request, and the open page of a move keeps it going.
+
 Each client has its own page (**Usage and history**): its key id, requests
 today, in the last 7 days and in the last 30, split into answered, rate
 limited and failed, a per-day table, and what was done to the client (created,
@@ -1431,8 +1433,9 @@ to retire an account.
 ### Remove an account
 
 Type the name of the account to confirm. The panel refuses while a file, a file
-in the trash or a feedback avatar uses the account, and shows how many. Delete
-those first, and empty them from the trash. A removed account also leaves every
+in the trash or a feedback avatar uses the account, or while a move still needs
+it, and shows how many. Move the files away first (see "Move files to another
+account"), or delete them and empty the trash. A removed account also leaves every
 upload chain. Removing it does not delete anything at the service. If an
 Environment account has the same id, that one takes over.
 
@@ -1455,6 +1458,61 @@ When an account is full, too busy, down or refuses its keys, the upload moves to
 the next one. An account that answered "full" is skipped for `MEDIA_FULL_TTL_S`
 (6 hours by default). A file that the account itself refuses (wrong type, too
 big) is not tried elsewhere.
+
+### Move files to another account
+
+Developers and super admins can move files. Starting, pausing, cancelling and
+undoing a move need the unlock (authenticator code or passkey).
+
+- **Chosen files.** In Media > Library, press **Select files to move**, tick up to
+  200 files, then **Move to account**.
+- **A whole account.** On Media > Accounts, press **Empty account**. Files in the
+  trash and feedback avatars move too. A panel account becomes read-only at the
+  start. An Environment account cannot be made read-only here, so it can still
+  take new files.
+
+Before the start the panel shows how many files would move, their size, whether
+they fit, and what stays. Site files always stay, because the site's code points
+to their addresses.
+
+**Images that leave Cloudinary for a bucket are no longer resized.** Visitors then
+download the full size. The panel says how many images this is about.
+
+What happens to each file:
+
+1. It is copied to the new account, and the copy is read back and compared.
+2. The file and every saved address of it change together: posts and their
+   revisions, page sections, works, feedback, settings, profiles and the trash.
+3. The public pages that show it are refreshed.
+4. The old copy is deleted after 7 days.
+
+If anything fails before step 2, the file stays as it was and the new copy is
+removed.
+
+**Media > Moves** (`/admin/media/moves`) lists the latest moves. The page of a
+move shows its progress. You can close it: the move goes on in the background.
+
+- **Pause** and **Resume**. A file that is being copied is finished first.
+- **Try failed files again**. Each failed file is listed with its reason.
+- **Cancel move**. Files that moved already stay on the new account.
+- **Put back** undoes one file while its old copy exists.
+
+A move pauses by itself, with the reason, when the new account cannot take more
+files. It waits while the database rests ("Neon free limits") and goes on by
+itself.
+
+**Remove an emptied account** after the old copies are deleted, 7 days after its
+last file moved. Until then the panel refuses. An old copy that something still
+uses is kept a day longer and checked again.
+
+Know this before a large move:
+
+- An editor that was open during a move may still send the old address. It is
+  corrected when it is saved.
+- A database backup from before a move holds the old addresses. After 7 days those
+  copies are gone, so make a new backup after a large move.
+- Links to a file on other websites are not changed. They stop working when the
+  old copy is deleted.
 
 ### Upload files
 
