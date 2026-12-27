@@ -12,6 +12,7 @@ import { syncKnowledge } from "@/lib/chatbot/knowledge/sync";
 import { privateTrainingErrors, trainingFacts, trainingTextChanged } from "@/lib/chatbot/training";
 import { repos, withTx } from "@/lib/data";
 import { log } from "@/lib/log";
+import { correctLateSave } from "@/lib/media/move/late-saves";
 
 // Chatbot training data CRUD. Every mutation goes through authorizeAction()
 // (not requirePermission directly) so the mustChangePassword gate applies the
@@ -40,7 +41,7 @@ export async function createTrainingEntry(_previous: ActionState, formData: Form
   const auth = await authorizeAction("manageChatbotTraining");
   if (!auth.ok) return fail(auth.error);
 
-  const parsed = trainingFormSchema.safeParse(formValues(formData));
+  const parsed = trainingFormSchema.safeParse(await correctLateSave(formValues(formData)));
   if (!parsed.success) return fail("Check the form.", fieldErrorsFrom(parsed.error.issues));
   const found = privateTrainingErrors(parsed.data);
   if (found) return fail("Not saved. Remove the private detail first.", found);
@@ -86,7 +87,7 @@ export async function updateTrainingEntry(_previous: ActionState, formData: Form
   const id = String(formData.get("id") ?? "");
   if (!id) return fail("Training entry ID is required.");
 
-  const parsed = trainingFormSchema.safeParse(formValues(formData));
+  const parsed = trainingFormSchema.safeParse(await correctLateSave(formValues(formData)));
   if (!parsed.success) return fail("Check the form.", fieldErrorsFrom(parsed.error.issues));
   const found = privateTrainingErrors(parsed.data);
   if (found) return fail("Not saved. Remove the private detail first.", found);

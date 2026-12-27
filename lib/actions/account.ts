@@ -25,6 +25,7 @@ import { sendEmail } from "@/lib/email";
 import { sendAccountEmail } from "@/lib/email/account-mail";
 import { emailChangeVerify, mfaToggled, passwordChanged, signInLinkMail, type Rendered } from "@/lib/email/templates";
 import { getEnv } from "@/lib/env";
+import { correctLateSave } from "@/lib/media/move/late-saves";
 import { requestDetails } from "@/lib/security/request-device";
 
 // The signed-in user's own account. A user whose password was set by someone else
@@ -58,7 +59,7 @@ export async function updateProfile(_previous: ActionState, formData: FormData):
       name: z.string().trim().min(1, "Enter your name.").max(80, "Use at most 80 characters."),
       bio: z.string().trim().max(500, "Use at most 500 characters."),
     })
-    .safeParse(formValues(formData));
+    .safeParse(await correctLateSave(formValues(formData)));
   if (!parsed.success) return fail("Check the form.", fieldErrorsFrom(parsed.error.issues));
 
   try {

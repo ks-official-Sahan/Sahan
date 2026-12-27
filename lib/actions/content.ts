@@ -11,6 +11,7 @@ import { isPageSlug } from "@/lib/cache/tags";
 import { getDefinition } from "@/lib/cms/registry";
 import { discardDraft, restoreVersion, saveAndPublish, saveDraft, type Failure } from "@/lib/cms/service";
 import type { SectionDefinition } from "@/lib/cms/types";
+import { correctLateSave } from "@/lib/media/move/late-saves";
 
 // The four changes an editor makes to a section. Each one authorizes first (a
 // Server Function is a public endpoint), finds the section in the registry,
@@ -84,7 +85,7 @@ export async function saveDraftAction(_previous: ContentActionState, formData: F
   const result = await saveDraft({
     page: allowed.definition.page,
     key: allowed.definition.key,
-    data: payload.data,
+    data: await correctLateSave(payload.data),
     base: baseOf(formData),
     actor: allowed.user,
   });
@@ -113,7 +114,7 @@ export async function publishAction(_previous: ContentActionState, formData: For
   const published = await saveAndPublish({
     page: definition.page,
     key: definition.key,
-    data: payload.data,
+    data: await correctLateSave(payload.data),
     base: baseOf(formData),
     note: String(formData.get("note") ?? "").slice(0, 200),
     actor: user,
