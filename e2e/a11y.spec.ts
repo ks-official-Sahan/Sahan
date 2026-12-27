@@ -78,6 +78,7 @@ const ADMIN_ROUTES = [
   `/admin/leads/${E2E_ROWS.lead.id}`,
   `/admin/chatbot/conversations/${E2E_ROWS.conversation.sessionId}`,
   `/admin/media/${E2E_ROWS.media.id}`,
+  `/admin/media/moves/${E2E_ROWS.mediaMove.id}`,
   `/admin/monitoring/${E2E_ROWS.product.id}`,
 ] as const;
 

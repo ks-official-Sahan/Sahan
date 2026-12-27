@@ -122,6 +122,67 @@ async function AiHistoryContent({ searchParams }: { searchParams: Promise<Query>
       ? restorePreview(currentConfig, restoreTarget.kind === "defaults" ? null : snapshotConfig, (permission) => hasPermission(user, permission as never), diffFacts)
       : null;
 
+  // With one author for every version, the name is said once above the list instead of on each row.
+  const whoKey = (who: (typeof items)[number]["who"]) => `${who.name}|${who.email}|${who.role}`;
+  const soleAuthor = items.length > 1 && new Set(items.map((item) => whoKey(item.who))).size === 1 ? items[0]!.who : null;
+
+  // One version has nothing to be compared with. An old link with ?a=&b= still shows its answer.
+  const compareAsked = compareA !== null && compareB !== null;
+  const compare =
+    items.length > 1 || compareLoaded ? (
+      <section aria-labelledby="compare-heading" className="space-y-4">
+        <div className={cn(cardClass, "p-4 s640:p-6")}>
+          <h2 id="compare-heading" className="text-lg font-semibold tracking-tight">
+            Compare two versions
+          </h2>
+          <form method="get" action="/admin/ai/history" className="mt-4 grid grid-cols-1 items-end gap-4 s640:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <div className="min-w-0">
+              <label htmlFor="compare-a" className="text-sm font-medium">
+                Version
+              </label>
+              <select id="compare-a" name="a" defaultValue={compareA ?? ""} className={`${fieldClass} mt-1.5`}>
+                <option value="">Choose</option>
+                {items.map((item) => (
+                  <option key={item.version} value={item.version}>
+                    Version {item.version}, {formatDateTime(item.at)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="min-w-0">
+              <label htmlFor="compare-b" className="text-sm font-medium">
+                Compared with
+              </label>
+              <select id="compare-b" name="b" defaultValue={compareB ?? ""} className={`${fieldClass} mt-1.5`}>
+                <option value="">Choose</option>
+                {items.map((item) => (
+                  <option key={item.version} value={item.version}>
+                    Version {item.version}, {formatDateTime(item.at)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button type="submit" className={cn(buttonVariants.small, "h-11 justify-self-start")}>
+              Compare
+            </button>
+          </form>
+        </div>
+        {compareA && compareB && compareA === compareB ? <p className="text-sm text-muted-foreground">Choose two different versions.</p> : null}
+        {compareLoaded && (!compareLoaded[0]!.ok || !compareLoaded[1]!.ok) ? (
+          <Notice tone="danger" alert>
+            One of these versions is no longer kept or cannot be read by this release.
+          </Notice>
+        ) : null}
+        {compareRows ? (
+          compareRows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">These two versions have the same settings.</p>
+          ) : (
+            <DiffTable caption={`Differences between version ${compareA} and version ${compareB}`} rows={compareRows} before={`Version ${compareA}`} after={`Version ${compareB}`} />
+          )
+        ) : null}
+      </section>
+    ) : null;
+
   return (
     <div className="space-y-8">
       <PageHeader
@@ -182,66 +243,20 @@ async function AiHistoryContent({ searchParams }: { searchParams: Promise<Query>
         </section>
       ) : null}
 
-      {/* One version has nothing to be compared with. An old link with ?a=&b= still shows its answer. */}
-      {items.length > 1 || compareLoaded ? (
-        <section aria-labelledby="compare-heading" className="space-y-4">
-          <div className={cn(cardClass, "p-4 s640:p-6")}>
-            <h2 id="compare-heading" className="text-lg font-semibold tracking-tight">
-              Compare two versions
-            </h2>
-            <form method="get" action="/admin/ai/history" className="mt-4 grid grid-cols-1 items-end gap-4 s640:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-              <div className="min-w-0">
-                <label htmlFor="compare-a" className="text-sm font-medium">
-                  Version
-                </label>
-                <select id="compare-a" name="a" defaultValue={compareA ?? ""} className={`${fieldClass} mt-1.5`}>
-                  <option value="">Choose</option>
-                  {items.map((item) => (
-                    <option key={item.version} value={item.version}>
-                      Version {item.version}, {formatDateTime(item.at)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="min-w-0">
-                <label htmlFor="compare-b" className="text-sm font-medium">
-                  Compared with
-                </label>
-                <select id="compare-b" name="b" defaultValue={compareB ?? ""} className={`${fieldClass} mt-1.5`}>
-                  <option value="">Choose</option>
-                  {items.map((item) => (
-                    <option key={item.version} value={item.version}>
-                      Version {item.version}, {formatDateTime(item.at)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <button type="submit" className={cn(buttonVariants.small, "h-11 justify-self-start")}>
-                Compare
-              </button>
-            </form>
-          </div>
-          {compareA && compareB && compareA === compareB ? <p className="text-sm text-muted-foreground">Choose two different versions.</p> : null}
-          {compareLoaded && (!compareLoaded[0]!.ok || !compareLoaded[1]!.ok) ? (
-            <Notice tone="danger" alert>
-              One of these versions is no longer kept or cannot be read by this release.
-            </Notice>
-          ) : null}
-          {compareRows ? (
-            compareRows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">These two versions have the same settings.</p>
-            ) : (
-              <DiffTable caption={`Differences between version ${compareA} and version ${compareB}`} rows={compareRows} before={`Version ${compareA}`} after={`Version ${compareB}`} />
-            )
-          ) : null}
-        </section>
-      ) : null}
+      {compareAsked ? compare : null}
 
       <section aria-labelledby="versions-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="versions-heading" className="text-lg font-semibold tracking-tight">
-            Versions
-          </h2>
+          <div className="min-w-0 space-y-1">
+            <h2 id="versions-heading" className="text-lg font-semibold tracking-tight">
+              Versions
+            </h2>
+            {soleAuthor ? (
+              <p className="break-words text-sm text-muted-foreground">
+                All by {[soleAuthor.name ?? "Unknown", soleAuthor.email, soleAuthor.role].filter(Boolean).join(", ")}
+              </p>
+            ) : null}
+          </div>
           {canRestore && readable ? (
             <Link href="/admin/ai/history?restore=defaults" className={buttonVariants.small}>
               Restore defaults
@@ -259,7 +274,7 @@ async function AiHistoryContent({ searchParams }: { searchParams: Promise<Query>
                   <th scope="col" className={thClass}>Version</th>
                   <th scope="col" className={thClass}>What changed</th>
                   <th scope="col" className={`${thClass} hidden s640:table-cell`}>When</th>
-                  <th scope="col" className={`${thClass} hidden lg:table-cell`}>Who</th>
+                  {soleAuthor ? null : <th scope="col" className={`${thClass} hidden lg:table-cell`}>Who</th>}
                   <th scope="col" className={thClass}>
                     <span className="sr-only">Actions</span>
                   </th>
@@ -277,14 +292,18 @@ async function AiHistoryContent({ searchParams }: { searchParams: Promise<Query>
                       <p className="mt-0.5 text-xs text-muted-foreground">{REASON[item.reason] ?? item.reason}</p>
                       {/* Columns hidden on small screens are folded in here instead. */}
                       <p className="mt-1.5 text-xs text-muted-foreground s640:hidden">{formatDateTime(item.at)}</p>
-                      <div className="mt-1.5 text-xs lg:hidden">
-                        <Who who={item.who} />
-                      </div>
+                      {soleAuthor ? null : (
+                        <div className="mt-1.5 text-xs lg:hidden">
+                          <Who who={item.who} />
+                        </div>
+                      )}
                     </td>
                     <td className={`${tdClass} hidden whitespace-nowrap text-muted-foreground s640:table-cell`}>{formatDateTime(item.at)}</td>
-                    <td className={`${tdClass} hidden lg:table-cell`}>
-                      <Who who={item.who} />
-                    </td>
+                    {soleAuthor ? null : (
+                      <td className={`${tdClass} hidden lg:table-cell`}>
+                        <Who who={item.who} />
+                      </td>
+                    )}
                     <td className={`${tdClass} text-right`}>
                       {canRestore && readable && item.version !== currentVersion ? (
                         <Link href={`/admin/ai/history?restore=${item.version}`} className={buttonVariants.small}>
@@ -299,6 +318,8 @@ async function AiHistoryContent({ searchParams }: { searchParams: Promise<Query>
           </div>
         )}
       </section>
+
+      {compareAsked ? null : compare}
     </div>
   );
 }

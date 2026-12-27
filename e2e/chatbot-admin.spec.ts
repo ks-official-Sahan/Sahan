@@ -5,7 +5,7 @@ import path from "node:path";
 import { expect, test, type Page } from "./test";
 
 import { E2E_ROWS } from "./data";
-import { acceptConfirm, expectAdminNotFound, STORAGE_STATE } from "./helpers";
+import { ENV_FILE, acceptConfirm, expectAdminNotFound, STORAGE_STATE } from "./helpers";
 
 test.use({ storageState: STORAGE_STATE.owner });
 
@@ -121,7 +121,7 @@ function seedApprovedFeedback(name: string): string {
   `;
   const out = execFileSync(
     process.execPath,
-    ["--env-file-if-exists=.env.local", "--conditions=react-server", "--import", "tsx", "--input-type=module", "-e", script],
+    [...ENV_FILE, "--conditions=react-server", "--import", "tsx", "--input-type=module", "-e", script],
     { encoding: "utf8" }
   );
   return out.slice(out.lastIndexOf("ID:") + 3).trim();
@@ -171,7 +171,7 @@ function seedChatSession(sessionId: string) {
   `;
   execFileSync(
     process.execPath,
-    ["--env-file-if-exists=.env.local", "--conditions=react-server", "--import", "tsx", "--input-type=module", "-e", script],
+    [...ENV_FILE, "--conditions=react-server", "--import", "tsx", "--input-type=module", "-e", script],
     { cwd: process.cwd(), env: process.env },
   );
 }
@@ -248,7 +248,7 @@ function seedRatedReply(sessionId: string) {
   `;
   const output = execFileSync(
     process.execPath,
-    ["--env-file-if-exists=.env.local", "--conditions=react-server", "--import", "tsx", "--input-type=module", "-e", script],
+    [...ENV_FILE, "--conditions=react-server", "--import", "tsx", "--input-type=module", "-e", script],
     { cwd: process.cwd(), env: process.env, encoding: "utf8" },
   );
   return JSON.parse(output.slice(output.indexOf("SEED") + 4)) as Record<"ownerCookie" | "otherCookie" | "replyId" | "questionId" | "bareId", string> | null;

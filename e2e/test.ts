@@ -1,3 +1,5 @@
+import { randomInt } from "node:crypto";
+
 import { test as base, type Page } from "@playwright/test";
 
 import { CONSENT_COOKIE } from "../lib/consent";
@@ -28,6 +30,9 @@ export function hydrating(page: Page): Page {
 
 /** The suite's `test`. Import `test`/`expect` from here, not "@playwright/test". */
 export const test = base.extend({
+  // One visitor address per test, as the proxy in front of the site would send it (TRUSTED_PROXY_HOPS=1 in
+  // scripts/e2e-local.mjs): each test gets its own sign-in and unlock limits. 198.18.0.0/15 is reserved for tests.
+  extraHTTPHeaders: async ({}, provide) => provide({ "x-forwarded-for": `198.18.${randomInt(256)}.${randomInt(1, 255)}` }),
   // A stored choice keeps the cookie banner from covering other specs' clicks.
   // e2e/consent.spec.ts clears it to test the banner itself.
   context: async ({ context, baseURL }, provide) => {

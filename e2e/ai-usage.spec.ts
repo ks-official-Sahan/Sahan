@@ -30,6 +30,8 @@ test.describe("super admin: usage analytics", () => {
 
   test("each chart has a table with the same days, zero days included, in UTC", async ({ page }) => {
     await page.goto("/admin/ai/activity?period=7");
+    await page.getByText("Numbers by day: Attempts per day", { exact: true }).click();
+    await page.getByText("Numbers by day: Estimated cost per day", { exact: true }).click();
     const attempts = page.getByRole("table", { name: "Attempts per day, last 7 days" });
     await expect(attempts).toBeVisible();
     // Seven days, oldest first, each with a row even when nothing was used.

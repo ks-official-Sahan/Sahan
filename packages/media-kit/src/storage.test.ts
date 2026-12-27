@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
+import { gzipSync } from "node:zlib";
 
 import { deliveryHosts, deliveryPatterns, describeAccount, LEGACY_ACCOUNT_ID, storageAccountsFromEnv, uploadOrigins, type BucketAccount, type StorageAccount } from "./accounts";
 import { deleteObject, getObject, headObject, listObjects, newObjectKey, objectApiUrl, objectPublicUrl, openObject, parseObjectListing, presignBucketUpload, probeBucket, putObject, putObjectStream } from "./bucket";
@@ -273,6 +274,7 @@ test("a file is streamed in and out of a bucket with its exact length, over a re
     for await (const chunk of req) body += chunk;
     seen.push({ method: req.method, length: req.headers["content-length"], chunked: req.headers["transfer-encoding"], type: req.headers["content-type"], signed: req.headers.authorization?.startsWith("AWS4-HMAC-SHA256"), encoding: req.headers["accept-encoding"], body });
     if (req.url?.endsWith("/missing.mp4")) return res.writeHead(404).end();
+    if (req.url?.endsWith("/packed.svg")) return res.writeHead(200, { "content-encoding": "gzip" }).end(gzipSync("stored bytes"));
     res.end(req.method === "GET" ? "stored bytes" : "");
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -288,6 +290,11 @@ test("a file is streamed in and out of a bucket with its exact length, over a re
     assert.equal(await new Response(got!.body).text(), "stored bytes");
     assert.equal(seen[1].encoding, "identity");
     assert.equal(await openObject(account, "sahan/missing.mp4", signal), null);
+
+    // fetch unpacks it, so the packed length would be wrong.
+    const packed = await openObject(account, "sahan/packed.svg", signal);
+    assert.equal(packed?.bytes, null);
+    assert.equal(await new Response(packed!.body).text(), "stored bytes");
 
     const broken = new ReadableStream<Uint8Array>({ start: (controller) => controller.error(new Error("source broke")) });
     await assert.rejects(putObjectStream(account, { key: "sahan/b.mp4", body: broken, bytes: 7, contentType: "video/mp4", signal }), (error) => error instanceof StorageError && error.kind === "unavailable");

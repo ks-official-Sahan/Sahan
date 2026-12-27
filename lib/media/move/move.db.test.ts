@@ -346,6 +346,42 @@ test("an old address saved late is corrected before the old copy is deleted", as
   assert.deepEqual(audits, ["media.file.moved a", "media.file.address_corrected a"]);
 });
 
+test("an address saved late follows the file through a second move", async () => {
+  await addFile("a");
+  await start();
+  await runMove("m1", deps());
+  const first = await item();
+  // Moved on: its copy on two went away, and it is on one again under a new name.
+  await pg.exec(`UPDATE media_move_items SET "cleanAfter" = NULL`);
+  await repo().create({ id: "m2", fromAccountId: "two", toAccountId: "one", createdById: "u1" });
+  await repo().addItems("m2", await repo().filesOn("two"));
+  clock += 1000;
+  assert.equal(await runMove("m2", deps()), "finished");
+  const now = (await asset()).url;
+  assert.notEqual(now, first.toUrl);
+  await insert(pg, "posts", { id: "post-late", slug: "post-late", contentHtml: `<p><img src="${first.fromUrl}" alt="x" /></p>` });
+  await pg.query(`UPDATE media_move_items SET "cleanAfter" = $1 WHERE id = $2`, [new Date(clock - 1000).toISOString(), first.id]);
+  await cleanUp(clock + 1000, deps());
+  assert.ok((await html("late")).includes(now));
+});
+
+test("a retry leaves a file that another move has moved since", async () => {
+  await addFile("a");
+  await start();
+  await pg.exec(`UPDATE media_move_items SET state = 'failed', "openKey" = NULL`);
+  await start(undefined, "m2");
+  assert.equal(await runMove("m2", deps()), "finished");
+  assert.equal(await repo().retryFailed("m1"), 0);
+});
+
+test("a file is in flight only while a run holds it", async () => {
+  await addFile("a");
+  await start();
+  assert.equal(await repo().inFlight("m1"), false);
+  await repo().claimNext("m1", { token: "t", now: new Date(), until: new Date(Date.now() + 60_000) });
+  assert.equal(await repo().inFlight("m1"), true);
+});
+
 test("an old copy that cannot be deleted is tried again a day later", async () => {
   await addFile("a");
   await start();

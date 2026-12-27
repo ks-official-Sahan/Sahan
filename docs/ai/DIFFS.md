@@ -11,7 +11,7 @@ git log --no-merges -n 60 --format='%h|%ad|%s' --date=short
 
 Summary = PR branch name (text after the last `/`), not a reviewed description. Read the PR for detail.
 
-Not on master yet: group 3 of the resource audit (portfolio 2.3.3) on `fix/audit-group-3`, and portfolio 2.4.0 (scheduler and Neon fallbacks, photos on Cloudinary, npm 1.0.0) on `feat/resilience-and-images`, which contains it.
+Not on master yet: Portfolio 4.3.0 (review fixes, e2e noise, AI and Media pages) on `fix/media-review-e2e-noise`; group 3 of the resource audit (portfolio 2.3.3) on `fix/audit-group-3`, and portfolio 2.4.0 (scheduler and Neon fallbacks, photos on Cloudinary, npm 1.0.0) on `feat/resilience-and-images`, which contains it.
 
 Portfolio 4.0.0 is on master (PR 196): Settings redesign, new email layout, sign-in link in the new-device alert, in-app confirm dialogs, Mistral as a paid provider, default limits under each provider's free allowance, paid use and prompt training set from Providers and Chains.
 

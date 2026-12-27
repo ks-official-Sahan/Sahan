@@ -41,7 +41,7 @@ async function MediaOverviewContent() {
         title="Media overview"
         description="What the library holds, where it is stored, and what needs a look. Files in the trash are not counted."
         actions={
-          <Link href="/admin/media/library" className={buttonVariants.small}>
+          <Link href="/admin/media/library" className={buttonVariants.secondary}>
             Open the library
           </Link>
         }
@@ -65,7 +65,8 @@ async function MediaOverviewContent() {
             <StoragePanel id="media-by-account" title="Storage by account" filter="account" shares={storage?.byAccount ?? null} />
             <StoragePanel id="media-by-kind" title="Storage by kind" filter="kind" shares={storage?.byKind ?? null} />
           </div>
-          <UploadsPanel uploads={uploads} />
+          {/* The figure above already says when there were none. */}
+          {uploads?.total === 0 ? null : <UploadsPanel uploads={uploads} />}
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
             <FilesPanel
               id="media-unused"
@@ -75,6 +76,9 @@ async function MediaOverviewContent() {
               list={unused}
               names={names}
             />
+            <FilesPanel id="media-largest" title="Largest files" note="Recorded here, the site's own files included." empty="No files yet." list={largest && { files: largest }} names={names} />
+          </div>
+          {withoutAlt?.total === 0 ? null : (
             <FilesPanel
               id="media-without-alt"
               title="Images without alt text"
@@ -83,8 +87,7 @@ async function MediaOverviewContent() {
               list={withoutAlt}
               names={names}
             />
-            <FilesPanel id="media-largest" title="Largest files" note="Recorded here, the site's own files included." empty="No files yet." list={largest && { files: largest }} names={names} />
-          </div>
+          )}
         </>
       )}
     </div>

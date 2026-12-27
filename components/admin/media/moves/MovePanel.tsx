@@ -70,7 +70,8 @@ export default function MovePanel({ title, selection, targets, note, run, onClos
     setSending(true);
     const result = await run(() => startMediaMoveAction({ selection, toAccountId: to })).catch(() => ({ ok: false as const, error: "unexpected" }));
     if (result.ok && "id" in result) startLeaving(() => router.push(`/admin/media/moves/${result.id}`));
-    else setAnswer({ asked, plan: plan ?? undefined, error: moveRefusal(result) });
+    // Kept only while its files and account are still the chosen ones.
+    else setAnswer((now) => (now?.asked === asked ? { ...now, error: moveRefusal(result) } : now));
     setSending(false);
   }
 

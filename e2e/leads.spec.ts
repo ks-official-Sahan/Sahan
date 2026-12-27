@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { expect, test, type Page } from "./test";
 
-import { acceptConfirm, cancelConfirm, STORAGE_STATE, waitForHydration } from "./helpers";
+import { ENV_FILE, acceptConfirm, cancelConfirm, STORAGE_STATE, waitForHydration } from "./helpers";
 
 test.use({ storageState: STORAGE_STATE.owner });
 
@@ -22,7 +22,7 @@ function seedLead(fields: { name: string; email: string; message: string; topic?
   `;
   const out = execFileSync(
     process.execPath,
-    ["--env-file-if-exists=.env.local", "--conditions=react-server", "--import", "tsx", "--input-type=module", "-e", script],
+    [...ENV_FILE, "--conditions=react-server", "--import", "tsx", "--input-type=module", "-e", script],
     { cwd: ROOT, env: process.env, encoding: "utf8" },
   );
   return out.trim().split("\n").pop() as string;

@@ -8,11 +8,13 @@ import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { badgeClass, badgeDangerClass, badgeSuccessClass, badgeWarningClass, buttonVariants, fieldClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { analyticsDays, loadActivityAnalytics } from "@/lib/ai/activity/analytics";
-import { activityCursor, activityHref, ACTIVITY_PAGE_SIZE, AI_PURPOSES, AI_RESULTS, costLabel, parseActivityQuery } from "@/lib/ai/activity/model";
+import { activityCursor, activityHref, ACTIVITY_PAGE_SIZE, AI_PURPOSES, AI_RESULTS, costLabel, formatMs, parseActivityQuery, purposeLabel } from "@/lib/ai/activity/model";
+import { providerLabel } from "@/lib/ai/credentials/deps";
 import { readSavedConfig } from "@/lib/ai/runtime";
 import { requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import { cn } from "@/lib/utils";
+import { BUILTIN_ADAPTERS } from "@sahan-sac/ai-core/adapters";
 import { formatDateTime } from "@/lib/admin/format";
 import type { AiRequestView } from "@/lib/data/ai-activity";
 
@@ -63,6 +65,9 @@ async function AiActivityContent({ searchParams }: { searchParams: Promise<Recor
   const last = page[page.length - 1];
   const nextHref = hasMore && last ? activityHref(filter, activityCursor(last)) : null;
   const filtered = Object.keys(filter).length > 0;
+  const providerIds = BUILTIN_ADAPTERS.map((adapter) => adapter.id as string);
+  // A provider from an old link stays selectable, so the form never hides an active filter.
+  if (filter.providerId && !providerIds.includes(filter.providerId)) providerIds.push(filter.providerId);
 
   return (
     <div className="space-y-8">
@@ -100,7 +105,12 @@ async function AiActivityContent({ searchParams }: { searchParams: Promise<Recor
           <input type="hidden" name="view" value={view} />
           <div>
             <label htmlFor="provider" className="text-sm font-medium">Provider</label>
-            <input id="provider" name="provider" defaultValue={filter.providerId} maxLength={40} placeholder="anthropic" className={`${fieldClass} mt-1.5`} />
+            <select id="provider" name="provider" defaultValue={filter.providerId ?? ""} className={`${fieldClass} mt-1.5`}>
+              <option value="">All providers</option>
+              {providerIds.map((id) => (
+                <option key={id} value={id}>{providerLabel(id) ?? id}</option>
+              ))}
+            </select>
           </div>
           <div>
             <label htmlFor="model" className="text-sm font-medium">Model</label>
@@ -111,7 +121,7 @@ async function AiActivityContent({ searchParams }: { searchParams: Promise<Recor
             <select id="purpose" name="purpose" defaultValue={filter.purpose ?? ""} className={`${fieldClass} mt-1.5`}>
               <option value="">All purposes</option>
               {AI_PURPOSES.map((purpose) => (
-                <option key={purpose} value={purpose}>{purpose}</option>
+                <option key={purpose} value={purpose}>{purposeLabel(purpose)}</option>
               ))}
             </select>
           </div>
@@ -156,16 +166,16 @@ async function AiActivityContent({ searchParams }: { searchParams: Promise<Recor
                 {page.map((row) => (
                   <tr key={row.id} className="transition-colors hover:bg-muted/40">
                     <td className={`${tdClass} hidden whitespace-nowrap text-xs s640:table-cell`}>{formatDateTime(row.createdAt)}</td>
-                    <td className={`${tdClass} hidden s640:table-cell`}><span className={badgeClass}>{row.purpose}</span></td>
+                    <td className={`${tdClass} hidden s640:table-cell`}><span className={badgeClass}>{purposeLabel(row.purpose)}</span></td>
                     <td className={tdClass}>
-                      <div className="text-sm font-semibold">{row.providerId}</div>
+                      <div className="text-sm font-semibold">{providerLabel(row.providerId) ?? row.providerId}</div>
                       {row.model ? <code className="font-mono text-xs text-muted-foreground">{row.model}</code> : <span className="text-xs text-muted-foreground">Model unknown</span>}
                       {/* Columns hidden on small screens are folded under the provider instead. */}
                       <div className="mt-1 text-xs text-muted-foreground s640:hidden">
-                        {formatDateTime(row.createdAt)} · {row.purpose}
+                        {formatDateTime(row.createdAt)} · {purposeLabel(row.purpose)}
                       </div>
                       <div className="mt-1 text-xs text-muted-foreground s640:hidden">
-                        {row.effort ?? "No effort"} · {row.ms} ms
+                        {row.effort ?? "No effort"} · {formatMs(row.ms)}
                       </div>
                       <div className="mt-1 text-xs text-muted-foreground lg:hidden">
                         <Tokens row={row} /> · {costLabel(row.costMicros)}
@@ -173,7 +183,7 @@ async function AiActivityContent({ searchParams }: { searchParams: Promise<Recor
                     </td>
                     <td className={`${tdClass} hidden s640:table-cell text-sm`}>{row.effort ?? <span className="text-muted-foreground">None</span>}</td>
                     <td className={`${tdClass} hidden lg:table-cell`}><Tokens row={row} /></td>
-                    <td className={`${tdClass} hidden s640:table-cell text-sm whitespace-nowrap`}>{row.ms} ms</td>
+                    <td className={`${tdClass} hidden s640:table-cell text-sm whitespace-nowrap`}>{formatMs(row.ms)}</td>
                     <td className={tdClass}><ResultBadge row={row} /></td>
                     <td className={`${tdClass} hidden lg:table-cell text-sm`}>{costLabel(row.costMicros)}</td>
                   </tr>

@@ -320,7 +320,7 @@ export default function ChainsPanel({ facts, config, version, saved, starts, def
                   {emptyList ? "A list is empty. Add a model to it before you save." : changedNames.length ? `Not saved yet: ${changedNames.join(", ")}.` : "No changes to save."}
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  <button ref={reviewButton} type="button" onClick={() => setReview({ starting: startingNow() })} disabled={disabled || scopes.length === 0 || emptyList} className={cn(buttonVariants.primary, "flex-1")}>
+                  <button ref={reviewButton} type="button" onClick={() => setReview({ starting: startingNow() })} disabled={disabled || scopes.length === 0 || emptyList} className={cn(scopes.length > 0 ? buttonVariants.primary : buttonVariants.secondary, "flex-1")}>
                     Review and save
                   </button>
                   {scopes.length > 0 ? (

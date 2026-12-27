@@ -47,11 +47,12 @@ async function MoveContent({ params, searchParams }: PageProps) {
   const pages = Math.max(1, Math.ceil(Math.max(totalsOf(counts).failed, undoable) / SHOWN));
   const page = Math.min(pages, Math.max(1, Number.parseInt((await searchParams).page ?? "1", 10) || 1));
   const skip = (page - 1) * SHOWN;
-  const [failed, moved, accounts, resting, stepUp] = await Promise.all([
+  const [failed, moved, accounts, resting, inFlight, stepUp] = await Promise.all([
     repos.mediaMoves.items(id, ["failed"], SHOWN, skip),
     repos.mediaMoves.items(id, ["switched"], SHOWN, skip),
     mediaAccountOptions(),
     movesRest(),
+    repos.mediaMoves.inFlight(id),
     stepUpPanelState(user),
   ]);
   const nameOf = (accountId: string) => accounts.find((account) => account.id === accountId)?.name ?? accountId;
@@ -64,7 +65,7 @@ async function MoveContent({ params, searchParams }: PageProps) {
         back={{ href: "/admin/media/moves", label: "Moves" }}
         meta={<span className={STATE_BADGE[move.state]}>{STATE_LABEL[move.state]}</span>}
       />
-      <MoveProgress move={{ id, state: move.state, note: move.note, counts, resting }} failed={failed.map(fileOf)} moved={moved.map(fileOf)} stepUp={stepUp} />
+      <MoveProgress move={{ id, state: move.state, note: move.note, counts, resting, inFlight }} failed={failed.map(fileOf)} moved={moved.map(fileOf)} stepUp={stepUp} />
       {pages > 1 ? (
         <nav aria-label="Pages of files" className="flex flex-wrap items-center gap-3 text-sm">
           {page > 1 ? (

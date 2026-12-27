@@ -14,9 +14,16 @@ function ProviderRowSkeleton({ facts, answers = 0 }: { facts: number; answers?: 
         {Array.from({ length: facts }, (_, index) => (
           <div key={index} className={`${bar} h-3.5 w-64 max-w-full`} />
         ))}
-        {Array.from({ length: answers }, (_, index) => (
-          <div key={index} className={`${bar} h-9 w-72 max-w-full [@media(pointer:coarse)]:h-11`} />
-        ))}
+        {answers > 0 ? (
+          <div className="grid max-w-2xl grid-cols-1 gap-x-4 gap-y-3 s640:grid-cols-2">
+            {Array.from({ length: answers }, (_, index) => (
+              <div key={index} className="space-y-2">
+                <div className={`${bar} h-3 w-24`} />
+                <div className="admin-skeleton h-9 rounded-md [@media(pointer:coarse)]:h-11" />
+              </div>
+            ))}
+          </div>
+        ) : null}
         <div className={`${bar} h-4 w-24`} />
       </div>
     </div>

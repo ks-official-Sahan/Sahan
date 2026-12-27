@@ -6,6 +6,7 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 ## Known open issues
 
+- `next dev` prints the arguments of Server Actions in the terminal, so a credential typed into a local admin form shows there. Production does not. `logging.serverFunctions: false` in `next.config.ts` would stop it.
 - Portfolio 4.1.0: a rollback to 4.0.0 after "Sync site files" can delete a site photo's only original, and the library may fail on music rows. See `docs/ai/ROLLBACK.md`, section 9.
 - Portfolio 4.1.0: a server keeps the list of Media accounts for up to 30 seconds, so another server may use an old setting for that long.
 - Portfolio 4.1.0: a page that was open before an account was added keeps its old content policy. Previews from the new address show after a full reload.
@@ -15,7 +16,8 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 - Portfolio 4.2.0: restoring a backup from before a move brings back addresses whose old copies may be deleted. Make a backup after a large move.
 - Portfolio 4.2.0: without QStash, a move that has to wait (a file to try again, or a resting database) goes on only while its page is open, and once a day.
 - Portfolio 4.2.0: a file purged from the trash in the same second as its move switches can leave its new copy on the new account. Nothing on the site uses it; delete it at the service.
-- Portfolio 4.2.0: an old address saved late in blog topics, draft answers, leads or monitoring notes is corrected by the clean-up after 7 days, not at the save.
+- Portfolio 4.2.0: an old address saved late in blog topics, draft answers, leads or monitoring notes is corrected by the clean-up after 7 days, not at the save. Saved after that clean-up, it stays broken until someone corrects it.
+- Portfolio 4.2.0: a file whose upload began before "Empty account" and ended after it stays on that account. The account cannot be removed while it holds a file; empty it again.
 - The skill cylinder on `/about` needs CSS scroll timelines. Browsers without them show the same grid flat, with the same height and buttons.
 - Portfolio 2.5.0 was checked in Chromium with touch emulation only, not in Safari and not on a real phone.
 - AI release 1 (`feat/ai-core-1`): a provider key added to the environment after the release looks like an existing provider to the prompt-training rule, so chat may use it. Overview warns about it; it is not blocked.

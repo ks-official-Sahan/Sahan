@@ -66,7 +66,8 @@ export default function UploadChainList({ name, ids, facts, disabled, onChange }
 
   function add() {
     if (!adding) return;
-    focusAfter.current = { id: null, action: "add" };
+    // The picker goes away with the last account to add: focus stays on the new row then.
+    focusAfter.current = addable.length > 1 ? { id: null, action: "add" } : { id: adding, action: "remove" };
     onChange([...ids, adding]);
     setAnnounce(`${nameOf(adding)} added at position ${ids.length + 1} of ${ids.length + 1}.`);
     setAdding("");
@@ -103,12 +104,12 @@ export default function UploadChainList({ name, ids, facts, disabled, onChange }
       <p role="status" aria-live="polite" className="sr-only">
         {announce}
       </p>
-      {/* Stays when every account is in the list, so focus is not lost after the last add. */}
+      {addable.length > 0 ? (
       <div className="flex flex-wrap items-end gap-3">
         <label className="min-w-0 flex-1 basis-56 text-sm font-medium">
           Account to add to {name}
           <select value={adding} onChange={(event) => setAdding(event.target.value)} disabled={disabled} className={cn(fieldClass, "mt-1.5 font-normal")}>
-            <option value="">{addable.length > 0 ? "Choose an account" : "Every account is in the list"}</option>
+            <option value="">Choose an account</option>
             {addable.map((account) => (
               <option key={account.id} value={account.id}>
                 {account.name}
@@ -121,6 +122,7 @@ export default function UploadChainList({ name, ids, facts, disabled, onChange }
           Add account
         </button>
       </div>
+      ) : null}
     </div>
   );
 }

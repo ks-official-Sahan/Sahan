@@ -1,6 +1,6 @@
 // Mirrors the Media library: title and description, a search field with
 // account, kind and origin filters, the upload buttons, then a tile grid (2 columns on mobile, 5 from 1280px).
-import { bar, Header, SkeletonPage } from "@/components/admin/ui/Skeleton";
+import { bar, Header, SkeletonPage, TilesSkeleton } from "@/components/admin/ui/Skeleton";
 
 export default function LibrarySkeleton() {
   return (
@@ -20,20 +20,10 @@ export default function LibrarySkeleton() {
       </div>
       <div className="flex flex-wrap gap-2">
         <div className="admin-skeleton h-9 w-32 rounded-full" />
+        <div className="admin-skeleton h-9 w-32 rounded-full" />
         <div className="admin-skeleton h-9 w-40 rounded-full" />
       </div>
-      <div className="grid grid-cols-2 gap-4 s640:grid-cols-3 lg:grid-cols-4 [@media(min-width:1280px)]:grid-cols-5">
-        {Array.from({ length: 10 }, (_, index) => (
-          <div key={index} className="overflow-hidden rounded-xl border border-border bg-card">
-            <div className="admin-skeleton aspect-[4/3]" />
-            <div className="space-y-2 p-3">
-              <div className={`${bar} h-4 w-3/4`} />
-              <div className={`${bar} h-3 w-1/2`} />
-              <div className={`${bar} h-3 w-1/3`} />
-            </div>
-          </div>
-        ))}
-      </div>
+      <TilesSkeleton />
     </SkeletonPage>
   );
 }

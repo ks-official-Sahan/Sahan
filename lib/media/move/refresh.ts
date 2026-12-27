@@ -1,6 +1,6 @@
 import type { KnowledgeKind } from "@/lib/data/knowledge";
 import { forCollection, forContentPublish, forFeedback, forPost, forSettings, forTraining, mergePlans, type InvalidationPlan } from "@/lib/cache/plan";
-import { isPageSlug } from "@/lib/cache/tags";
+import { isPageSlug, TAGS } from "@/lib/cache/tags";
 import type { ChangedEntity } from "@/lib/data/media-moves";
 
 // What to refresh after a file's address changed (places.ts names every place). Pure.
@@ -40,7 +40,7 @@ export function planFor(changed: readonly ChangedEntity[], consumersOf: (page: s
         case "ChatTrainingEntry":
           return [forTraining()];
         case "Setting":
-          return [forSettings()];
+          return [forSettings(), { tags: [TAGS.settings], paths: [] }];
         default:
           return [];
       }

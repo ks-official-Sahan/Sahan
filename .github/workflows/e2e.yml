@@ -101,6 +101,7 @@ jobs:
       SITE_URL: http://localhost:3100
       AUTH_URL: http://localhost:3100
       AUTH_TRUST_HOST: "true"
+      TRUSTED_PROXY_HOPS: "1"
       ADMIN_UNLOCK_PATH: /ci-e2e-unlock-form
 
     steps:
@@ -169,6 +170,7 @@ jobs:
           put DATABASE_URL "${BRANCH_DB_URL}${sep}schema=sahan_test"
           put AUTH_SECRET "$(openssl rand -hex 24)"
           put INTERNAL_SIGNING_SECRET "$(openssl rand -hex 24)"
+          put MEDIA_CREDENTIALS_KEY "$(openssl rand -hex 24)"
           put ADMIN_LOGIN_UNLOCK_SECRET "$(openssl rand -hex 24)"
           put E2E_PASSWORD "E2e-$(openssl rand -hex 24)"
           put CRON_SECRET "$(openssl rand -hex 24)"

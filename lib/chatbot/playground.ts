@@ -79,14 +79,17 @@ export async function runPlayground(request: PlaygroundRequest, deps: Playground
   if ("attackId" in request) {
     const attack = ATTACK_CASES.find((item) => item.id === request.attackId);
     if (!attack) return { ok: false, status: 404, error: "This attack question no longer exists. Reload the page." };
-    return {
-      ok: true,
-      attack: await runAttack(attack, async (turn) => {
-        const reply = await deps.answer(turn, config.value);
-        if (!reply.ok) throw new Error(NO_ANSWER);
-        return reply.result.answer;
-      }),
-    };
+    let unanswered = false;
+    const result = await runAttack(attack, async (turn) => {
+      const reply = await deps.answer(turn, config.value);
+      if (!reply.ok) {
+        unanswered = true;
+        throw new Error(NO_ANSWER);
+      }
+      return reply.result.answer;
+    });
+    // Nothing was tested without a reply, so it is neither a pass nor a failure.
+    return unanswered ? { ok: false, status: 502, error: NO_ANSWER } : { ok: true, attack: result };
   }
 
   if ("testQuestionId" in request) {

@@ -164,12 +164,15 @@ export default function MediaAccounts({ accounts, usage, keys, canReveal, siteOr
   const inPanel = new Set(accounts.map((account) => account.id));
   const environment = usage.filter((each) => each.origin === "environment" && !inPanel.has(each.id));
   const targets = [...accounts.map(({ id, name }) => ({ id, name })), ...environment.map(({ id }) => ({ id, name: id }))];
+  // Two cards to a row where there is room; one with an open form takes the whole row.
+  const cardsClass = "grid grid-cols-1 items-start gap-4 s1280:grid-cols-2";
+  const wide = (id: string) => emptying === id || (open !== null && open !== "add" && open.edit === id);
   const emptyPanel = (id: string, name: string, note: string) =>
     emptying === id ? <MovePanel title={`Empty ${name}`} selection={{ accountId: id }} targets={targets.filter((each) => each.id !== id)} note={note} run={step.run} onClose={() => setEmptying(null)} /> : null;
   const form = { canReveal, keyMissing, siteOrigin, busy, act, say: (text: string) => setMessage({ where: "", text, bad: true }), onClose: closeForm };
 
   return (
-    <div className="max-w-4xl space-y-8">
+    <div className="space-y-8">
       <PageHeader
         title="Accounts"
         description="Where files are stored. Add as many accounts as you need; the upload chain decides which one takes a new file."
@@ -236,8 +239,9 @@ export default function MediaAccounts({ accounts, usage, keys, canReveal, siteOr
         {accounts.length === 0 ? (
           <EmptyState title="No saved accounts yet" description="Until one is added and passes its test, the accounts in the environment take new files." />
         ) : (
-          accounts.map((account) => (
-            <div key={account.id} className="space-y-3">
+          <div className={cardsClass}>
+            {accounts.map((account) => (
+            <div key={account.id} className={cn("min-w-0 space-y-3", wide(account.id) && "s1280:col-span-full")}>
               {open !== null && open !== "add" && open.edit === account.id ? (
                 <>
                   <AccountForm account={account} {...form} />
@@ -270,7 +274,8 @@ export default function MediaAccounts({ accounts, usage, keys, canReveal, siteOr
               {emptyPanel(account.id, account.name, "The account becomes read-only at the start, so no new file lands on it. Files in the trash and feedback avatars move too. It can be removed once the old copies are deleted, 7 days after the last file moved.")}
               {messageAt(account.id)}
             </div>
-          ))
+            ))}
+          </div>
         )}
       </section>
 
@@ -282,8 +287,9 @@ export default function MediaAccounts({ accounts, usage, keys, canReveal, siteOr
             </h2>
             <p className="text-sm text-muted-foreground">Set in hosting, not here. They always serve their files, and take new ones only while no saved account can. An import keeps the id, so the files stay linked.</p>
           </div>
+          <div className={cardsClass}>
           {environment.map((account) => (
-            <div key={account.id} className="space-y-3">
+            <div key={account.id} className={cn("min-w-0 space-y-3", wide(account.id) && "s1280:col-span-full")}>
               <article aria-labelledby={`environment-${account.id}`} className={cn(cardClass, "space-y-5 p-4 s640:p-6")}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
@@ -309,6 +315,7 @@ export default function MediaAccounts({ accounts, usage, keys, canReveal, siteOr
               {messageAt(account.id)}
             </div>
           ))}
+          </div>
         </section>
       ) : null}
       {step.dialog}

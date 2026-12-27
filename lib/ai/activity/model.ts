@@ -12,6 +12,29 @@ import type { AiRequestRowInput, AiUsageTotalInput } from "@/lib/data/ai-activit
 export const AI_PURPOSES = ["chat", "chat-playground", "chat-drafts", "blog", "seo", "image", "blog-steps", "blog-tools", "blog-queue"] as const;
 export type AiPurpose = (typeof AI_PURPOSES)[number];
 
+const PURPOSE_LABELS: Readonly<Record<AiPurpose, string>> = {
+  chat: "Chat",
+  "chat-playground": "Chat playground",
+  "chat-drafts": "Chat drafts",
+  blog: "Blog",
+  seo: "SEO",
+  image: "Image",
+  "blog-steps": "Blog steps",
+  "blog-tools": "Blog tools",
+  "blog-queue": "Blog queue",
+};
+
+/** A purpose for display. An old row can hold a purpose that is no longer used: it shows as saved. */
+export function purposeLabel(purpose: string): string {
+  return (PURPOSE_LABELS as Record<string, string | undefined>)[purpose] ?? purpose;
+}
+
+/** A duration for display: whole milliseconds under a second, else seconds with one decimal. */
+export function formatMs(ms: number): string {
+  const whole = Math.round(ms);
+  return whole < 1000 ? `${whole} ms` : `${(whole / 1000).toFixed(1)} s`;
+}
+
 export const AI_RESULTS = ["ok", "failed", "cancelled"] as const;
 export type AiLogResult = (typeof AI_RESULTS)[number];
 

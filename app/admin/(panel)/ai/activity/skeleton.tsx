@@ -37,6 +37,7 @@ export default function ActivitySkeleton() {
             <div key={index} className="rounded-2xl border border-border p-5 s640:p-6">
               <div className={`${bar} h-5 w-40`} />
               <div className="admin-skeleton mt-5 h-60 rounded-md" />
+              <div className={`${bar} mt-5 h-4 w-32`} />
             </div>
           ))}
         </div>

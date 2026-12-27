@@ -1,4 +1,4 @@
-// Mirrors media/chain/page.tsx: header, the Main upload chain's list, then a card for each type.
+// Mirrors media/chain/page.tsx: header, the Main upload chain's list, then one row for each type.
 import { bar, Header, SkeletonPage } from "@/components/admin/ui/Skeleton";
 
 const card = "rounded-2xl border border-border p-4 s640:p-6 space-y-5";
@@ -19,18 +19,25 @@ export default function UploadChainSkeleton() {
               </div>
             ))}
           </div>
-          <div className="admin-skeleton h-11 rounded-md" />
         </div>
-        {[0, 1, 2, 3, 4].map((index) => (
-          <div key={index} className={card}>
-            <div className={`${bar} h-6 w-28`} />
-            <div className="flex flex-wrap gap-2">
-              <div className={`${bar} h-11 w-64 max-w-full`} />
-              <div className={`${bar} h-11 w-32`} />
-            </div>
-            <div className={`${bar} h-4 w-56 max-w-full`} />
+        <div className="space-y-3">
+          <div className={`${bar} h-6 w-28`} />
+          <div className={`${bar} h-4 w-80 max-w-full`} />
+          <div className="divide-y divide-border rounded-2xl border border-border">
+            {[0, 1, 2, 3, 4].map((index) => (
+              <div key={index} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-4 s640:px-6">
+                <div className="space-y-2">
+                  <div className={`${bar} h-5 w-28`} />
+                  <div className={`${bar} h-4 w-56 max-w-full`} />
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <div className={`${bar} h-11 w-64 max-w-full`} />
+                  <div className={`${bar} h-11 w-32`} />
+                </div>
+              </div>
+            ))}
           </div>
-        ))}
+        </div>
       </div>
     </SkeletonPage>
   );

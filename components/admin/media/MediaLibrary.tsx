@@ -12,12 +12,14 @@ import MoveChosen, { type StepUpState } from "@/components/admin/media/moves/Mov
 import SyncSiteFiles from "@/components/admin/media/SyncSiteFiles";
 import { useMediaPages } from "@/components/admin/media/use-media-pages";
 import EmptyState from "@/components/admin/ui/EmptyState";
-import { buttonVariants, tableCheckClass } from "@/components/admin/ui/styles";
+import { TilesSkeleton } from "@/components/admin/ui/Skeleton";
+import { buttonVariants, tableCheckClass, tileGridClass } from "@/components/admin/ui/styles";
 import type { MediaKind, MediaOrigin } from "@/lib/data/media";
 import { MAX_CHOSEN } from "@/lib/data/media-moves";
 import { photoUrl } from "@/lib/image-loader.mjs";
 import type { AccountOption } from "@/lib/media/account-options";
 import { KIND_LABEL, librarySearch, ORIGIN_LABEL, readLibraryParams, type LibraryParams } from "@/lib/media/library-params";
+import { cn } from "@/lib/utils";
 
 interface MediaItem {
   mediaId: string;
@@ -30,6 +32,9 @@ interface MediaItem {
   height: number | null;
   accountId: string | null;
 }
+
+/** What to call a file: its title, or the last part of its address. */
+const nameOf = (asset: MediaItem) => asset.title?.trim() || asset.src.split(/[?#]/)[0]!.split("/").pop() || asset.mediaId;
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -131,7 +136,7 @@ export default function MediaLibrary({ accounts, canUpload, canSync, moveStepUp 
         <div className="flex flex-wrap items-center gap-2">
           {canUpload ? (
             <>
-              <MediaPicker kind="IMAGE" uploadOnly onSelect={refresh} />
+              <MediaPicker kind="IMAGE" uploadOnly primary onSelect={refresh} />
               <MediaPicker kind="VIDEO" uploadOnly onSelect={refresh} />
               <MediaPicker kind="DOCUMENT" uploadOnly onSelect={refresh} />
             </>
@@ -151,11 +156,10 @@ export default function MediaLibrary({ accounts, canUpload, canSync, moveStepUp 
           {error}
         </div>
       ) : null}
-      {loading ? (
-        <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
-          Loading media…
-        </p>
-      ) : null}
+      <p aria-live="polite" className={items.length > 0 && !loading ? "text-sm tabular-nums text-muted-foreground" : "sr-only"}>
+        {loading ? "Loading media…" : items.length > 0 ? `${items.length} file${items.length === 1 ? "" : "s"} shown${nextCursor ? ", more below" : ""}.` : ""}
+      </p>
+      {loading && items.length === 0 ? <TilesSkeleton /> : null}
 
       {!loading && !error && items.length === 0 ? (
         <EmptyState
@@ -171,7 +175,8 @@ export default function MediaLibrary({ accounts, canUpload, canSync, moveStepUp 
         />
       ) : (
         <div
-          className="grid grid-cols-2 gap-4 s640:grid-cols-3 lg:grid-cols-4 [@media(min-width:1280px)]:grid-cols-5"
+          // The old results stay, dimmed, until the new ones arrive.
+          className={cn(tileGridClass, "transition-opacity duration-150", loading && "opacity-50")}
           aria-busy={loading}
         >
           {items.map((asset) => (
@@ -187,7 +192,7 @@ export default function MediaLibrary({ accounts, canUpload, canSync, moveStepUp 
                   <FileTile kind={asset.kind} className="aspect-[4/3]" />
                 )}
                 <span className="block space-y-1 p-3">
-                  <span className="block truncate text-sm font-medium">{asset.title || asset.mediaId}</span>
+                  <span className="block truncate text-sm font-medium">{nameOf(asset)}</span>
                   <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
                     <span className="truncate">{asset.folder}</span>
                     <span className="shrink-0">{asset.width && asset.height ? `${asset.width} × ${asset.height}` : KIND_LABEL[asset.kind]}</span>
@@ -203,7 +208,7 @@ export default function MediaLibrary({ accounts, canUpload, canSync, moveStepUp 
                   <input
                     type="checkbox"
                     className={tableCheckClass}
-                    aria-label={`Select ${asset.title || asset.mediaId}`}
+                    aria-label={`Select ${nameOf(asset)}`}
                     checked={picked.includes(asset.mediaId)}
                     disabled={picked.length >= MAX_CHOSEN && !picked.includes(asset.mediaId)}
                     onChange={(event) => {
@@ -221,7 +226,7 @@ export default function MediaLibrary({ accounts, canUpload, canSync, moveStepUp 
       {nextCursor ? (
         <div className="flex justify-center">
           <button type="button" className={buttonVariants.secondary} onClick={() => void loadMore()} disabled={loadingMore}>
-            {loadingMore ? "Loading..." : "Load more"}
+            {loadingMore ? "Loading…" : "Load more"}
           </button>
         </div>
       ) : null}
