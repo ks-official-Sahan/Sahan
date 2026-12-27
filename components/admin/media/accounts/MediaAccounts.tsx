@@ -108,8 +108,16 @@ export default function MediaAccounts({ accounts, usage, keys, canReveal, siteOr
     if (busy) return;
     setMessage(null);
     setRevealed(null);
+    setEmptying(null);
     setOpen(next);
     focusNext.current = "account-form";
+  }
+
+  /** One form at a time: opening this over an open one would lose what was typed. */
+  function empty(id: string) {
+    if (open) return say(id, "Save or close the open form first.", true);
+    setMessage(null);
+    setEmptying(id);
   }
 
   function closeForm(id: string | null, text?: string) {
@@ -166,7 +174,7 @@ export default function MediaAccounts({ accounts, usage, keys, canReveal, siteOr
         title="Accounts"
         description="Where files are stored. Add as many accounts as you need; the upload chain decides which one takes a new file."
         actions={
-          open === "add" || keyMissing ? null : (
+          open === "add" || emptying || keyMissing ? null : (
             <button type="button" id="add-account" onClick={() => show("add")} aria-disabled={busy || undefined} className={cn(buttonVariants.primary, busy && "opacity-60")}>
               Add account
             </button>
@@ -250,7 +258,7 @@ export default function MediaAccounts({ accounts, usage, keys, canReveal, siteOr
                     setMessage(null);
                   }}
                   onEdit={() => show({ edit: account.id })}
-                  onEmpty={() => setEmptying(account.id)}
+                  onEmpty={() => empty(account.id)}
                   onRemoved={(text) => {
                     say("page", text);
                     focusNext.current = "saved-accounts";
@@ -290,7 +298,7 @@ export default function MediaAccounts({ accounts, usage, keys, canReveal, siteOr
                         Import
                       </button>
                     )}
-                    <button type="button" onClick={() => setEmptying(account.id)} aria-label={`Empty ${account.id}`} className={buttonVariants.small}>
+                    <button type="button" onClick={() => empty(account.id)} aria-label={`Empty ${account.id}`} className={buttonVariants.small}>
                       Empty account
                     </button>
                   </div>

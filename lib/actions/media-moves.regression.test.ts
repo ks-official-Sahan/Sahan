@@ -22,6 +22,6 @@ test("an undo needs the unlock window before the file changes", () => {
 });
 
 test("every save that can hold a file address corrects moved files before it validates", () => {
-  const saves: Record<string, number> = { "./blog.ts": 2, "./content.ts": 2, "./works.ts": 6, "./chatbot.ts": 2, "./account.ts": 1 };
+  const saves: Record<string, number> = { "./blog.ts": 2, "./content.ts": 2, "./works.ts": 6, "./chatbot.ts": 2, "./account.ts": 1, "../settings/service.ts": 1 };
   for (const [path, count] of Object.entries(saves)) assert.equal(read(path).split("await correctLateSave(").length - 1, count, path);
 });

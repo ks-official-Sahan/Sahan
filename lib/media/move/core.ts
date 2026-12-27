@@ -4,9 +4,8 @@ import { newObjectKey } from "@sahan-sac/media-kit/bucket";
 import { StorageError } from "@sahan-sac/media-kit/storage";
 
 import type { MediaProvider } from "@/lib/data/media";
-import type { ClaimedItem, MediaMoveRepo, MoveItemPatch } from "@/lib/data/media-moves";
+import type { ChangedEntity, ClaimedItem, FileLocation, MediaMoveRepo, MoveItemPatch } from "@/lib/data/media-moves";
 
-import type { ChangedEntity, FileLocation } from "../addresses/replace";
 import { AccountGoneError } from "../hold";
 import type { MediaAccount } from "../registry";
 import type { MoveFiles } from "./copy";
@@ -26,9 +25,13 @@ const HARD_STOP_MS = 50_000;
 /** Longer than a run can last, so a claim is only taken over from a run that died. */
 const CLAIM_MS = 90_000;
 const MAX_ATTEMPTS = 3;
+/** After a try that failed for a passing reason, times the tries so far. */
+const BACK_OFF_MS = 30_000;
+/** An upload cut off by us may still end at the service: its copy is deleted after this. */
+const LATE_COPY_MS = 3_600_000;
 
 export interface MoveAuditEvent {
-  action: "media.file.moved" | "media.file.move_undone";
+  action: "media.file.moved" | "media.file.move_undone" | "media.file.address_corrected";
   /** Null for the background run: `meta.startedBy` names who started the move. */
   actor: { id: string; email: string; role: string } | null;
   entityType: string;
@@ -37,10 +40,10 @@ export interface MoveAuditEvent {
 }
 
 export interface MoveTx {
-  moves: Pick<MediaMoveRepo, "lockClaimed" | "update">;
+  moves: Pick<MediaMoveRepo, "lockClaimed" | "update" | "finish">;
   /** holdAccount (../hold.ts). */
   hold(account: MediaAccount): Promise<void>;
-  /** replaceAddress (../addresses/replace.ts), then the Knowledge of what changed. */
+  /** replaceAddress (lib/data/prisma/media-addresses.ts), then the Knowledge of what changed. */
   replace(from: FileLocation, to: FileLocation): Promise<ChangedEntity[]>;
   isUsed(file: FileLocation): Promise<boolean>;
   audit(event: MoveAuditEvent): Promise<void>;
@@ -64,8 +67,8 @@ export interface MoveDeps {
   onProblem(info: Record<string, unknown>): void;
 }
 
-/** `more`: call again. `idle`: nothing to do, or another run has the last files. */
-export type RunOutcome = "more" | "idle" | "paused" | "finished" | "resting";
+/** `more`: call again. `waiting`: call again in a while, another run has the last files or they failed a moment ago. */
+export type RunOutcome = "more" | "waiting" | "idle" | "paused" | "finished" | "resting";
 
 /** Rolls the switch back: the claim was lost, or nothing names the file any more. */
 class LostClaim extends Error {}
@@ -92,6 +95,16 @@ function newPublicId(account: MediaAccount, item: ClaimedItem): string {
 
 /** Works on a move until the time is up. Safe to call twice at once: each file is claimed. */
 export async function runMove(moveId: string, deps: MoveDeps): Promise<RunOutcome> {
+  // Refreshed together at the end: each refresh also tells webhooks and search engines.
+  const changed: ChangedEntity[] = [];
+  try {
+    return await runFiles(moveId, changed, deps);
+  } finally {
+    if (changed.length > 0) await deps.refresh(changed);
+  }
+}
+
+async function runFiles(moveId: string, changed: ChangedEntity[], deps: MoveDeps): Promise<RunOutcome> {
   const started = deps.now();
   while (deps.now() - started < START_WITHIN_MS) {
     if (await deps.resting()) return "resting";
@@ -100,7 +113,7 @@ export async function runMove(moveId: string, deps: MoveDeps): Promise<RunOutcom
     const item = await deps.moves.claimNext(moveId, { token, now: new Date(now), until: new Date(now + CLAIM_MS) });
     if (!item) return settle(moveId, deps);
     const signal = AbortSignal.timeout(Math.max(1_000, started + HARD_STOP_MS - now));
-    const note = await step(item, token, signal, deps);
+    const note = await step(item, token, signal, changed, deps);
     if (note) {
       await deps.moves.setState(moveId, ["running"], "paused", note);
       return "paused";
@@ -114,18 +127,18 @@ async function settle(moveId: string, deps: MoveDeps): Promise<RunOutcome> {
   const move = await deps.moves.get(moveId);
   if (!move) return "idle";
   if (move.state === "finished") await deps.moves.dropWaiting(moveId, new Date(deps.now()));
-  if (move.state !== "running") return "idle";
+  if (move.state === "paused") return "idle";
   const open = (await deps.moves.counts([moveId])).some(({ state, files }) => (state === "waiting" || state === "copied") && files > 0);
-  if (open) return "idle";
-  await deps.moves.setState(moveId, ["running"], "finished");
-  return "finished";
+  if (open) return "waiting";
+  // False when a retry came first: its files wait again.
+  return move.state === "finished" || (await deps.transaction((tx) => tx.moves.finish(moveId))) ? "finished" : "more";
 }
 
 /** One step of one file. Returns why the whole move must pause, or null. */
-async function step(item: ClaimedItem, token: string, signal: AbortSignal, deps: MoveDeps): Promise<string | null> {
+async function step(item: ClaimedItem, token: string, signal: AbortSignal, changed: ChangedEntity[], deps: MoveDeps): Promise<string | null> {
   try {
     if (item.state === "waiting") await copyStep(item, token, signal, deps);
-    else await switchStep(item, token, signal, deps);
+    else changed.push(...(await switchStep(item, token, signal, deps)));
     return null;
   } catch (error) {
     if (error instanceof LostClaim) return null;
@@ -140,21 +153,22 @@ async function step(item: ClaimedItem, token: string, signal: AbortSignal, deps:
     // The account did not answer, the time ran out, or the database was busy: again later, a few times.
     deps.onProblem({ itemId: item.id, step: item.state, error: error instanceof StorageError ? `${error.kind}: ${error.message}` : error instanceof Error ? error.name : "unknown" });
     const attempts = item.attempts + 1;
-    if (attempts >= MAX_ATTEMPTS) await fail({ ...item, attempts }, token, error instanceof StorageError ? `${error.message}.` : "It could not be moved after several tries.", deps);
-    else await deps.moves.update(item.id, token, { ...RELEASED, attempts });
+    if (attempts >= MAX_ATTEMPTS) await fail({ ...item, attempts }, token, error instanceof StorageError ? `${error.message}.` : "It could not be moved after several tries.", deps, LATE_COPY_MS);
+    else await deps.moves.update(item.id, token, { claimToken: null, claimedUntil: new Date(deps.now() + attempts * BACK_OFF_MS), attempts });
     return null;
   }
 }
 
 /** The file stays where it was, and the new copy goes. When it cannot be deleted now, the clean-up does it. */
-async function fail(item: ClaimedItem, token: string, error: string, deps: MoveDeps): Promise<void> {
+async function fail(item: ClaimedItem, token: string, error: string, deps: MoveDeps, againAfter = 0): Promise<void> {
   const { toPublicId } = (await deps.transaction((tx) => tx.moves.lockClaimed(item.id, token))) ?? {};
-  let left = false;
+  let left = againAfter > 0 && Boolean(toPublicId);
   if (toPublicId) {
     const account = await deps.account(item.toAccountId);
-    left = !(account && (await deps.files.remove({ account, publicId: toPublicId, resourceType: item.resourceType }).catch(() => false)));
+    const removed = account && (await deps.files.remove({ account, publicId: toPublicId, resourceType: item.resourceType }).catch(() => false));
+    left ||= !removed;
   }
-  await deps.moves.update(item.id, token, { ...RELEASED, state: "failed", error, attempts: item.attempts, openKey: null, cleanAfter: left ? new Date(deps.now()) : null });
+  await deps.moves.update(item.id, token, { ...RELEASED, state: "failed", error, attempts: item.attempts, openKey: null, cleanAfter: left ? new Date(deps.now() + againAfter) : null });
 }
 
 async function targetFor(item: ClaimedItem, deps: MoveDeps): Promise<MediaAccount> {
@@ -188,7 +202,7 @@ async function copyStep(item: ClaimedItem, token: string, signal: AbortSignal, d
   await deps.moves.update(item.id, token, { ...RELEASED, state: "copied", toPublicId: copied.publicId, toUrl: copied.url, sha256: copied.sha256, sizeBytes: copied.bytes });
 }
 
-async function switchStep(item: ClaimedItem, token: string, signal: AbortSignal, deps: MoveDeps): Promise<void> {
+async function switchStep(item: ClaimedItem, token: string, signal: AbortSignal, deps: MoveDeps): Promise<ChangedEntity[]> {
   const target = await deps.account(item.toAccountId);
   if (!target) throw new MustPause(`${item.toAccountId} is not set up any more.`);
   const from = fromOf(item);
@@ -197,25 +211,23 @@ async function switchStep(item: ClaimedItem, token: string, signal: AbortSignal,
   if (!stored || stored.bytes !== item.sizeBytes || stored.sha256 !== item.sha256) {
     if (item.attempts + 1 >= MAX_ATTEMPTS) throw new CannotMove("The copy is not the same as the file.");
     await deps.moves.update(item.id, token, { ...RELEASED, state: "waiting", attempts: item.attempts + 1 });
-    return;
+    return [];
   }
-  const move = await deps.moves.get(item.moveId);
   const now = deps.now();
-  const changed = await deps
+  return deps
     .transaction(async (tx) => {
       await tx.hold(target);
       if (!(await tx.moves.lockClaimed(item.id, token))) throw new LostClaim();
       const rows = await tx.replace(from, to);
       if (rows.length === 0) throw new FileGone("The file was deleted before it could be moved.");
       await tx.moves.update(item.id, token, { ...RELEASED, state: "switched", error: null, openKey: null, switchedAt: new Date(now), cleanAfter: new Date(now + KEEP_MS) });
-      await tx.audit({ action: "media.file.moved", actor: null, entityType: item.entityType, entityId: item.entityId, meta: { from: from.accountId, to: to.accountId, moveId: item.moveId, startedBy: move?.createdById ?? null } });
+      await tx.audit({ action: "media.file.moved", actor: null, entityType: item.entityType, entityId: item.entityId, meta: { from: from.accountId, to: to.accountId, moveId: item.moveId, startedBy: item.startedBy } });
       return rows;
     })
     .catch((error: unknown) => {
       if (error instanceof AccountGoneError) throw new MustPause(`${target.id} was removed.`);
       throw error;
     });
-  await deps.refresh(changed);
 }
 
 export type UndoFailure = "not_found" | "copy_missing" | "changed";
@@ -293,6 +305,7 @@ async function cleanItem(item: ClaimedItem, token: string, deps: MoveDeps): Prom
     const { changed, used } = await deps.transaction(async (tx) => {
       if (!(await tx.moves.lockClaimed(item.id, token))) throw new LostClaim();
       const rows = await tx.replace(gone, stays);
+      if (rows.length > 0) await tx.audit({ action: "media.file.address_corrected", actor: null, entityType: item.entityType, entityId: item.entityId, meta: { from: gone.accountId, to: stays.accountId, moveId: item.moveId, startedBy: item.startedBy } });
       return { changed: rows, used: await tx.isUsed(gone) };
     });
     if (changed.length > 0) await deps.refresh(changed);

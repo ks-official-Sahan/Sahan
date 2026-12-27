@@ -8,11 +8,11 @@ import { TAGS } from "@/lib/cache/tags";
 import { syncKnowledge } from "@/lib/chatbot/knowledge/sync";
 import { getDefinition } from "@/lib/cms/registry";
 import { repos, withTx } from "@/lib/data";
+import type { ChangedEntity } from "@/lib/data/media-moves";
 import { log } from "@/lib/log";
 import { forgetKept } from "@/lib/neon/kept";
 import { databaseOnHold, databaseResting } from "@/lib/neon/rest";
 
-import type { ChangedEntity } from "../addresses/replace";
 import { fileStore } from "../files";
 import { holdAccount } from "../hold";
 import { accountFetch } from "../registry";

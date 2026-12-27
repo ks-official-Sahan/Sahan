@@ -3,11 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { progressText, STATE_LABEL, totalsOf } from "@/components/admin/media/moves/move-copy";
+import { progressText, STATE_BADGE, STATE_LABEL, totalsOf } from "@/components/admin/media/moves/move-copy";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
-import { badgeClass, linkClass, listFrameClass } from "@/components/admin/ui/styles";
+import { linkClass, listFrameClass } from "@/components/admin/ui/styles";
 import { formatDateTime } from "@/lib/admin/format";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
@@ -56,7 +56,7 @@ async function MovesContent() {
                   {formatDateTime(move.createdAt)}. {progressText(totalsOf(counts.filter((count) => count.moveId === move.id)))}.
                 </p>
               </div>
-              <span className={badgeClass}>{STATE_LABEL[move.state]}</span>
+              <span className={STATE_BADGE[move.state]}>{STATE_LABEL[move.state]}</span>
             </li>
           ))}
         </ul>

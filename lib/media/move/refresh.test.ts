@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { forContentPublish, forPost } from "@/lib/cache/plan";
-import type { ChangedEntity } from "../addresses/replace";
+import type { ChangedEntity } from "@/lib/data/media-moves";
 import { changedKnowledge, planFor } from "./refresh";
 
 process.env.DATABASE_URL ??= "postgresql://user:pass@localhost:5432/test";

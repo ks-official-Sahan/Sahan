@@ -8,6 +8,7 @@ import { audit } from "@/lib/admin/audit";
 import type { AuthUser } from "@/lib/auth/dal";
 import { requireStepUp } from "@/lib/auth/step-up";
 import { repos, withTx } from "@/lib/data";
+import { MAX_CHOSEN } from "@/lib/data/media-moves";
 import { log } from "@/lib/log";
 import { holdAccount } from "@/lib/media/hold";
 import { undoItem } from "@/lib/media/move/core";
@@ -19,8 +20,6 @@ import { dropMediaAccounts, findAccount } from "@/lib/media/storage";
 // Moving files between Media accounts (spec #199). Each action checks its
 // permission first; what changes something then needs the MFA window
 // (lib/media/move/plan.ts). The work itself runs in the background (steps.ts).
-
-const MAX_CHOSEN = 200;
 
 const id = z.string().trim().min(1).max(80);
 const selection = z.union([
@@ -105,7 +104,8 @@ export async function steerMediaMoveAction(input: unknown) {
     const result = await steerMove({ actor: actorOf(auth.user), ...parsed.data }, deps());
     if (result.ok) {
       changed();
-      if (parsed.data.command === "resume" || parsed.data.command === "retry") await kick({ moveId: parsed.data.id });
+      // Also after a cancel: it settles a file that is being copied.
+      if (parsed.data.command !== "pause") await kick({ moveId: parsed.data.id });
     }
     return result;
   });
@@ -136,7 +136,8 @@ export async function mediaMoveProgressAction(input: unknown) {
   return run("reading a media move", async () => {
     const [move, counts, resting] = await Promise.all([repos.mediaMoves.get(parsed.data.id), repos.mediaMoves.counts([parsed.data.id]), movesRest()]);
     if (!move) return refuse("invalid");
-    if (move.state === "running" && !resting) await reviveStalled(move.id);
+    const open = counts.some(({ state, files }) => (state === "waiting" || state === "copied") && files > 0);
+    if (!resting && move.state !== "paused" && (open || move.state === "running")) await reviveStalled(move.id);
     return { ok: true as const, state: move.state, note: move.note, counts, resting };
   });
 }

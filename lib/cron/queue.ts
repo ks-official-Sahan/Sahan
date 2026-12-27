@@ -15,6 +15,7 @@ export interface QueueMessage {
   retries: number;
   /** Drops a second copy of the same message: QStash keeps ids for 10 minutes. */
   deduplicationId?: string;
+  delaySeconds?: number;
 }
 
 /** Null when QStash cannot be used. */
@@ -26,7 +27,7 @@ export function queueConfig(env: Record<string, string | undefined>): QueueConfi
 }
 
 /** Throws when QStash did not take the message. */
-export async function sendMessage({ path, body, retries, deduplicationId }: QueueMessage, origin: string, config: QueueConfig, fetchImpl: typeof fetch = fetch): Promise<void> {
+export async function sendMessage({ path, body, retries, deduplicationId, delaySeconds }: QueueMessage, origin: string, config: QueueConfig, fetchImpl: typeof fetch = fetch): Promise<void> {
   const response = await fetchImpl(`${config.url}/v2/publish/${origin}${path}`, {
     method: "POST",
     headers: {
@@ -35,6 +36,7 @@ export async function sendMessage({ path, body, retries, deduplicationId }: Queu
       "Upstash-Method": "POST",
       "Upstash-Retries": String(retries),
       ...(deduplicationId ? { "Upstash-Deduplication-Id": deduplicationId } : {}),
+      ...(delaySeconds ? { "Upstash-Delay": `${delaySeconds}s` } : {}),
       "Upstash-Forward-Authorization": `Bearer ${config.cronSecret}`,
     },
     body: JSON.stringify(body),

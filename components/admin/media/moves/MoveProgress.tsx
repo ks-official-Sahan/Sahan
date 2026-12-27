@@ -1,13 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { StepUpRun } from "@/components/admin/ai/run-with-step-up";
 import { useStepUp } from "@/components/admin/ai/use-step-up";
 import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
 import Notice from "@/components/admin/ui/Notice";
 import ProgressBar from "@/components/admin/ui/ProgressBar";
+import { toast } from "@/lib/admin/toast";
 import { buttonVariants, cardClass, insetListClass } from "@/components/admin/ui/styles";
 import { mediaMoveProgressAction, steerMediaMoveAction, undoMediaMoveItemAction } from "@/lib/actions/media-moves";
 import type { MoveCount, MoveState } from "@/lib/data/media-moves";
@@ -43,11 +44,13 @@ const DONE: Record<SteerCommand, string> = {
   cancel: "Cancelled. Files that moved already stay on the new account.",
 };
 
-export default function MoveProgress({ move, failed, moved, shown, stepUp }: { move: MoveView; failed: MoveFile[]; moved: MoveFile[]; /** The most rows a list has. */ shown: number; stepUp: StepUpState }) {
+export default function MoveProgress({ move, failed, moved, stepUp }: { move: MoveView; failed: MoveFile[]; moved: MoveFile[]; stepUp: StepUpState }) {
   const router = useRouter();
   const step = useStepUp(stepUp);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const progress = useRef<HTMLHeadingElement>(null);
+  const undoable = useRef<HTMLHeadingElement>(null);
   const totals = totalsOf(move.counts);
   const current = JSON.stringify([move.state, move.note, move.counts, move.resting]);
   // A cancelled move still finishes the file that is being copied.
@@ -72,33 +75,36 @@ export default function MoveProgress({ move, failed, moved, shown, stepUp }: { m
     return () => window.clearInterval(timer);
   }, [working, move.id, current, router]);
 
-  async function act(action: () => Promise<StepUpRun & { reason?: string }>, done: string) {
-    if (busy) return;
+  async function act(action: () => Promise<StepUpRun & { reason?: string }>, done: string, focus: HTMLElement | null) {
     setBusy(true);
-    setMessage(null);
+    setRefusal(null);
     try {
       const result = await step.run(action);
-      setMessage(result.ok ? { text: done, bad: false } : { text: moveRefusal(result), bad: true });
+      if (result.ok) {
+        toast.success(done);
+        // The pressed button goes away with the refresh.
+        focus?.focus({ preventScroll: true });
+      } else setRefusal(moveRefusal(result));
       router.refresh();
     } catch {
-      setMessage({ text: moveRefusal({}), bad: true });
+      setRefusal(moveRefusal({}));
     } finally {
       setBusy(false);
     }
   }
 
-  const steer = (command: SteerCommand) => act(() => steerMediaMoveAction({ id: move.id, command }), DONE[command]);
+  const steer = (command: SteerCommand) => act(() => steerMediaMoveAction({ id: move.id, command }), DONE[command], progress.current);
 
   async function cancel() {
     if (await confirmAction("Cancel this move? Files that have not moved stay where they are. Files that moved already stay on the new account.", "Cancel move", true)) await steer("cancel");
   }
 
   async function undo(file: MoveFile) {
-    if (await confirmAction(`Put "${file.label}" back? Every page that uses it gets the old address again.`, "Put back")) await act(() => undoMediaMoveItemAction({ id: file.id }), `${file.label} is back on its old account.`);
+    if (await confirmAction(`Put "${file.label}" back? Every page that uses it gets the old address again.`, "Put back")) await act(() => undoMediaMoveItemAction({ id: file.id }), `${file.label} is back on its old account.`, moved.length > 1 ? undoable.current : progress.current);
   }
 
   const button = (label: string, onClick: () => void, look: string = buttonVariants.small) => (
-    <button type="button" className={cn(look, busy && "opacity-60")} aria-disabled={busy || undefined} onClick={onClick}>
+    <button type="button" className={cn(look, busy && "opacity-60")} aria-disabled={busy || undefined} onClick={() => busy || onClick()}>
       {label}
     </button>
   );
@@ -106,7 +112,7 @@ export default function MoveProgress({ move, failed, moved, shown, stepUp }: { m
   return (
     <div className="space-y-8">
       <section aria-labelledby="move-progress" className={cn(cardClass, "space-y-4 p-4 s640:p-6")}>
-        <h2 id="move-progress" className="text-base font-semibold">
+        <h2 id="move-progress" ref={progress} tabIndex={-1} className="text-base font-semibold outline-none">
           Progress
         </h2>
         <div className="space-y-2">
@@ -129,16 +135,10 @@ export default function MoveProgress({ move, failed, moved, shown, stepUp }: { m
           {totals.failed > 0 ? button("Try failed files again", () => void steer("retry")) : null}
           {move.state !== "finished" ? button("Cancel move", () => void cancel(), buttonVariants.smallDanger) : null}
         </div>
-        {message ? (
-          message.bad ? (
-            <Notice tone="danger" alert>
-              <p>{message.text}</p>
-            </Notice>
-          ) : (
-            <p role="status" className="text-sm font-medium">
-              {message.text}
-            </p>
-          )
+        {refusal ? (
+          <Notice tone="danger" alert>
+            <p>{refusal}</p>
+          </Notice>
         ) : null}
       </section>
 
@@ -147,7 +147,7 @@ export default function MoveProgress({ move, failed, moved, shown, stepUp }: { m
           <h2 id="move-failed" className="text-base font-semibold">
             Failed files
           </h2>
-          <p className="text-sm text-muted-foreground">They are where they were.{failed.length === shown ? ` The first ${shown} are listed.` : ""}</p>
+          <p className="text-sm text-muted-foreground">They are where they were.</p>
           <ul className={cn(insetListClass, "bg-card")}>
             {failed.map((file) => (
               <li key={file.id} className="space-y-1 px-4 py-3 text-sm">
@@ -161,10 +161,10 @@ export default function MoveProgress({ move, failed, moved, shown, stepUp }: { m
 
       {moved.length > 0 ? (
         <section aria-labelledby="move-undo" className="space-y-3">
-          <h2 id="move-undo" className="text-base font-semibold">
+          <h2 id="move-undo" ref={undoable} tabIndex={-1} className="text-base font-semibold outline-none">
             Can be put back
           </h2>
-          <p className="text-sm text-muted-foreground">The old copy of these files still exists.{moved.length === shown ? ` The first ${shown} are listed.` : ""}</p>
+          <p className="text-sm text-muted-foreground">The old copy of these files still exists.</p>
           <ul className={cn(insetListClass, "bg-card")}>
             {moved.map((file) => (
               <li key={file.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
@@ -172,7 +172,7 @@ export default function MoveProgress({ move, failed, moved, shown, stepUp }: { m
                   <p className="font-medium [overflow-wrap:anywhere]">{file.label}</p>
                   {file.until ? <p className="text-muted-foreground">Until {file.until}</p> : null}
                 </div>
-                <button type="button" className={cn(buttonVariants.small, busy && "opacity-60")} aria-disabled={busy || undefined} aria-label={`Put back ${file.label}`} onClick={() => void undo(file)}>
+                <button type="button" className={cn(buttonVariants.small, busy && "opacity-60")} aria-disabled={busy || undefined} aria-label={`Put back ${file.label}`} onClick={() => busy || void undo(file)}>
                   Put back
                 </button>
               </li>

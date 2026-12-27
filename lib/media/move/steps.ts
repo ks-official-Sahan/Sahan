@@ -24,18 +24,35 @@ export type MoveMessage = z.infer<typeof moveMessageSchema>;
 const STALLED_MS = 2 * 60_000;
 const CLEAN_FOR_MS = 25_000;
 
-/** Asks for one run. Without QStash it runs after the current response. Never throws. */
-export async function kick(message: MoveMessage): Promise<void> {
+/** Longer than a claim, so a file held by a run that died is free again. */
+const WAIT_SECONDS = 120;
+/** How often a waiting move looks whether the database still rests. */
+const REST_SECONDS = 3_600;
+
+/**
+ * Asks for one run. Without QStash the live site calls itself, so each run has
+ * its own 60 s; anywhere else it runs after the current response. Only QStash
+ * can wait: without it a delayed run is left to the open page and the daily
+ * sweep. Never throws.
+ */
+export async function kick(message: MoveMessage, delaySeconds = 0): Promise<void> {
   try {
     const config = queueConfig(process.env);
+    if (!config && delaySeconds) return;
+    const cronSecret = process.env.CRON_SECRET?.trim();
+    if (!config && cronSecret && process.env.VERCEL_ENV === "production") {
+      await callDirectly({ path: MOVE_STEP_PATH, body: message }, await liveSiteUrl(), cronSecret);
+      return;
+    }
     if (!config) {
       after(() => runMoveMessage(message).catch((error: unknown) => log.error("media move run failed", { ...message, error: String(error) })));
       return;
     }
     const origin = await liveSiteUrl();
     try {
-      await sendMessage({ path: MOVE_STEP_PATH, body: message, retries: 2 }, origin, config);
+      await sendMessage({ path: MOVE_STEP_PATH, body: message, retries: 2, delaySeconds }, origin, config);
     } catch (error) {
+      if (delaySeconds) throw error;
       log.warn("QStash did not take a media move, starting it directly", { ...message, error: String(error) });
       await callDirectly({ path: MOVE_STEP_PATH, body: message }, origin, config.cronSecret);
     }
@@ -55,6 +72,8 @@ export async function runMoveMessage({ moveId }: MoveMessage): Promise<RunOutcom
   if (moveId) {
     const outcome = await runMove(moveId, deps);
     if (outcome === "more") await kick({ moveId });
+    if (outcome === "waiting") await kick({ moveId }, WAIT_SECONDS);
+    if (outcome === "resting") await kick({ moveId }, REST_SECONDS);
     return outcome;
   }
   if (await deps.resting()) return "resting";

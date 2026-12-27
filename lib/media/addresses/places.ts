@@ -41,7 +41,7 @@ export const PLACES: readonly Place[] = [
   { model: "Feedback", table: "feedback", columns: { avatarUrl: "text" }, file: { accountId: "avatarAccountId", publicId: "avatarPublicId", url: "avatarUrl" } },
   { model: "ChatTrainingEntry", table: "chat_training_entries", columns: { answer: "text" } },
   { model: "DraftAnswer", table: "draft_answers", columns: { answer: "text" } },
-  // Whole deleted rows. replace.ts also changes the account and id its files are purged by.
+  // Whole deleted rows. lib/data/prisma/media-addresses.ts also changes the account and id its files are purged by.
   { model: "TrashItem", table: "trash_items", columns: { data: "json" }, refresh: ["entityType", "entityId"] },
   { model: "Setting", table: "settings", key: "key", columns: { value: "json" } },
   { model: "User", table: "users", columns: { image: "text", bio: "text" } },

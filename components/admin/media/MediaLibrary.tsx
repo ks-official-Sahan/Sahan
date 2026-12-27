@@ -8,12 +8,13 @@ import { Select, TextInput } from "@mantine/core";
 import Icon from "@/components/icons/Icon";
 import FileTile from "@/components/admin/media/FileTile";
 import { MediaPicker } from "@/components/admin/media/MediaPicker";
-import MoveChosen, { MAX_CHOSEN, type StepUpState } from "@/components/admin/media/moves/MoveChosen";
+import MoveChosen, { type StepUpState } from "@/components/admin/media/moves/MoveChosen";
 import SyncSiteFiles from "@/components/admin/media/SyncSiteFiles";
 import { useMediaPages } from "@/components/admin/media/use-media-pages";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import { buttonVariants, tableCheckClass } from "@/components/admin/ui/styles";
 import type { MediaKind, MediaOrigin } from "@/lib/data/media";
+import { MAX_CHOSEN } from "@/lib/data/media-moves";
 import { photoUrl } from "@/lib/image-loader.mjs";
 import type { AccountOption } from "@/lib/media/account-options";
 import { KIND_LABEL, librarySearch, ORIGIN_LABEL, readLibraryParams, type LibraryParams } from "@/lib/media/library-params";
@@ -136,14 +137,14 @@ export default function MediaLibrary({ accounts, canUpload, canSync, moveStepUp 
             </>
           ) : null}
           {canSync ? <SyncSiteFiles onSynced={refresh} /> : null}
-          {moveStepUp && picked === null ? (
-            <button type="button" className={buttonVariants.small} onClick={() => setPicked([])}>
-              Select files to move
+          {moveStepUp ? (
+            <button type="button" className={buttonVariants.small} onClick={() => setPicked(picked ? null : [])}>
+              {picked ? "Stop selecting" : "Select files to move"}
             </button>
           ) : null}
         </div>
       ) : null}
-      {moveStepUp && picked ? <MoveChosen chosen={picked} accounts={accounts} stepUp={moveStepUp} onDone={() => setPicked(null)} /> : null}
+      {moveStepUp && picked ? <MoveChosen chosen={picked} accounts={accounts} stepUp={moveStepUp} /> : null}
 
       {error ? (
         <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">

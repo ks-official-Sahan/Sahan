@@ -3,10 +3,9 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { LEGACY_ACCOUNT_ID } from "@sahan-sac/media-kit/accounts";
 
-import { isAddressUsed, replaceAddress } from "@/lib/media/addresses/replace";
-
 import type { ClaimedItem, MediaMoveItemRow, MediaMoveRepo, MediaMoveRow, MovableFile, MoveCount, MoveItemPatch } from "../media-moves";
 import type { DbClient } from "./client";
+import { isAddressUsed, replaceAddress } from "./media-addresses";
 import { table } from "./raw";
 
 // Raw SQL throughout: claims need SKIP LOCKED, and media-moves.db.test.ts runs
@@ -44,7 +43,7 @@ export function mediaMoveRepo(client: DbClient): MediaMoveRepo {
   /** Claims the first row `pick` finds. A row another run is looking at is skipped, not waited for. */
   const claim = (pick: Prisma.Sql, { token, now, until }: { token: string; now: Date; until: Date }) =>
     one(Prisma.sql`UPDATE ${items} AS i SET "claimToken" = ${token}, "claimedUntil" = ${at(until)}, "updatedAt" = ${at(now)}
-      FROM ${moves} AS m WHERE m.id = i."moveId" AND i.id = (${pick} LIMIT 1 FOR UPDATE OF c SKIP LOCKED) RETURNING i.*, m."toAccountId"`);
+      FROM ${moves} AS m WHERE m.id = i."moveId" AND i.id = (${pick} LIMIT 1 FOR UPDATE OF c SKIP LOCKED) RETURNING i.*, m."toAccountId", m."createdById" AS "startedBy"`);
   /** Uploads as files that can move. */
   const uploads = (where: Prisma.Sql) => Prisma.sql`
         SELECT 'MediaAsset' AS "entityType", id AS "entityId", coalesce(nullif(title, ''), nullif(alt, ''), "publicId") AS label,
@@ -112,12 +111,19 @@ export function mediaMoveRepo(client: DbClient): MediaMoveRepo {
         Prisma.sql`SELECT "moveId", state, count(*)::int AS files, sum("sizeBytes")::float8 AS bytes FROM ${items} WHERE "moveId" IN (${Prisma.join([...moveIds])}) GROUP BY "moveId", state`
       );
     },
-    async items(moveId, states, take) {
-      return client.$queryRaw<MediaMoveItemRow[]>(Prisma.sql`SELECT * FROM ${items} WHERE "moveId" = ${moveId} AND state IN (${Prisma.join([...states])}) ORDER BY "createdAt", id LIMIT ${take}`);
+    async items(moveId, states, take, skip = 0) {
+      return client.$queryRaw<MediaMoveItemRow[]>(Prisma.sql`SELECT * FROM ${items} WHERE "moveId" = ${moveId} AND state IN (${Prisma.join([...states])}) ORDER BY label, id LIMIT ${take} OFFSET ${skip}`);
     },
-    item: (id) => one(Prisma.sql`SELECT i.*, m."toAccountId" FROM ${items} AS i JOIN ${moves} AS m ON m.id = i."moveId" WHERE i.id = ${id}`),
+    item: (id) => one(Prisma.sql`SELECT i.*, m."toAccountId", m."createdById" AS "startedBy" FROM ${items} AS i JOIN ${moves} AS m ON m.id = i."moveId" WHERE i.id = ${id}`),
     async setState(id, from, to, note = null) {
       const count = await client.$executeRaw(Prisma.sql`UPDATE ${moves} SET state = ${to}, note = ${note}, "updatedAt" = ${at(new Date())} WHERE id = ${id} AND state IN (${Prisma.join([...from])})`);
+      return count > 0;
+    },
+    async finish(id) {
+      // Two statements: the second sees what a retry committed while the first waited for it.
+      await client.$queryRaw(Prisma.sql`SELECT id FROM ${moves} WHERE id = ${id} FOR UPDATE`);
+      const count = await client.$executeRaw(Prisma.sql`UPDATE ${moves} SET state = 'finished', note = NULL, "updatedAt" = ${at(new Date())}
+        WHERE id = ${id} AND state = 'running' AND NOT EXISTS (SELECT 1 FROM ${items} AS i WHERE i."moveId" = ${id} AND i.state IN ('waiting', 'copied'))`);
       return count > 0;
     },
     // A file already copied first: it only needs its switch.
@@ -129,7 +135,7 @@ export function mediaMoveRepo(client: DbClient): MediaMoveRepo {
     claimSwitched: (id, input) => claim(Prisma.sql`SELECT c.id FROM ${items} AS c WHERE c.id = ${id} AND c.state = 'switched' AND ${free(input.now)}`, input),
     claimCleanUp: (input) => claim(Prisma.sql`SELECT c.id FROM ${items} AS c WHERE c."cleanAfter" <= ${at(input.now)} AND c.state IN ('switched', 'failed', 'undone') AND ${free(input.now)} ORDER BY c."cleanAfter", c.id`, input),
     lockClaimed: (id, token) =>
-      one(Prisma.sql`SELECT i.*, m."toAccountId" FROM ${items} AS i JOIN ${moves} AS m ON m.id = i."moveId" WHERE i.id = ${id} AND i."claimToken" = ${token} FOR UPDATE OF i`),
+      one(Prisma.sql`SELECT i.*, m."toAccountId", m."createdById" AS "startedBy" FROM ${items} AS i JOIN ${moves} AS m ON m.id = i."moveId" WHERE i.id = ${id} AND i."claimToken" = ${token} FOR UPDATE OF i`),
     async update(id, token, patch) {
       const set = Object.entries(patch).map(([name, value]) => {
         const type = PATCHES[name as keyof MoveItemPatch];
@@ -140,6 +146,7 @@ export function mediaMoveRepo(client: DbClient): MediaMoveRepo {
       return count > 0;
     },
     async retryFailed(moveId) {
+      await client.$queryRaw(Prisma.sql`SELECT id FROM ${moves} WHERE id = ${moveId} FOR UPDATE`);
       const failed = await client.$queryRaw<MediaMoveItemRow[]>(Prisma.sql`SELECT * FROM ${items} WHERE "moveId" = ${moveId} AND state = 'failed' AND ("claimedUntil" IS NULL OR "claimedUntil" < ${at(new Date())}) ORDER BY id FOR UPDATE`);
       if (failed.length === 0) return 0;
       const taken = new Set(
@@ -154,7 +161,7 @@ export function mediaMoveRepo(client: DbClient): MediaMoveRepo {
     async dropWaiting(moveId, now) {
       return client.$executeRaw(Prisma.sql`
         UPDATE ${items} AS i SET state = 'failed', error = 'The move was cancelled before this file.', "openKey" = NULL, "cleanAfter" = CASE WHEN i."toPublicId" IS NULL THEN NULL ELSE ${at(now)} END, "updatedAt" = ${at(now)}
-        WHERE i.id IN (SELECT c.id FROM ${items} AS c WHERE c."moveId" = ${moveId} AND c.state IN ('waiting', 'copied') AND ${free(now)} FOR UPDATE)`);
+        WHERE i.id IN (SELECT c.id FROM ${items} AS c WHERE c."moveId" = ${moveId} AND c.state IN ('waiting', 'copied') AND (c."claimToken" IS NULL OR ${free(now)}) FOR UPDATE)`);
     },
     async stalled(before) {
       const rows = await client.$queryRaw<Array<{ id: string }>>(Prisma.sql`

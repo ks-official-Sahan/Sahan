@@ -13,7 +13,9 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 - Portfolio 4.1.0: whether a browser may upload to a Supabase bucket is not documented by Supabase. The connection test shows it.
 - Portfolio 4.2.0: each moved file searches all saved content for its address once. This is fine for hundreds of files. For many thousands, search once for a group of files.
 - Portfolio 4.2.0: restoring a backup from before a move brings back addresses whose old copies may be deleted. Make a backup after a large move.
-- Portfolio 4.2.0: without QStash, a move goes on only while its page is open, and once a day.
+- Portfolio 4.2.0: without QStash, a move that has to wait (a file to try again, or a resting database) goes on only while its page is open, and once a day.
+- Portfolio 4.2.0: a file purged from the trash in the same second as its move switches can leave its new copy on the new account. Nothing on the site uses it; delete it at the service.
+- Portfolio 4.2.0: an old address saved late in blog topics, draft answers, leads or monitoring notes is corrected by the clean-up after 7 days, not at the save.
 - The skill cylinder on `/about` needs CSS scroll timelines. Browsers without them show the same grid flat, with the same height and buttons.
 - Portfolio 2.5.0 was checked in Chromium with touch emulation only, not in Safari and not on a real phone.
 - AI release 1 (`feat/ai-core-1`): a provider key added to the environment after the release looks like an existing provider to the prompt-training rule, so chat may use it. Overview warns about it; it is not blocked.

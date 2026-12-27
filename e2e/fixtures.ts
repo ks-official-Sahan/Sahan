@@ -72,7 +72,7 @@ async function main() {
     await db.post.upsert({ where: { slug: post.slug }, update: fields, create: { slug: post.slug, ...fields } });
   }
 
-  const { email, media, lead, training, conversation, draft, product, mediaAccounts, mediaMove } = E2E_ROWS;
+  const { email, media, storedMedia, lead, training, conversation, draft, product, mediaAccounts, mediaMove } = E2E_ROWS;
   const emailFields = { category: "test", recipient: email.recipient, subject: email.subject, status: "FAILED", errorClass: "not_configured", attempts: [] };
   await db.emailDelivery.upsert({ where: { id: email.id }, update: emailFields, create: { id: email.id, ...emailFields } });
   const mediaFields = { provider: "LOCAL" as const, accountId: "local", url: media.url, publicId: media.id, format: "webp", width: 1200, height: 800, sizeBytes: 1024, title: media.title, alt: media.title, folder: "e2e" };
@@ -94,6 +94,9 @@ async function main() {
     };
     await db.mediaMoveItem.upsert({ where: { id }, update: fields, create: { id, ...fields } });
   }
+  const storedUrl = `https://res.cloudinary.com/${mediaAccounts[0].id}/raw/upload/v1/${storedMedia.id}.pdf`;
+  const storedFields = { provider: "CLOUDINARY" as const, accountId: mediaAccounts[0].id, url: storedUrl, publicId: storedMedia.id, kind: "DOCUMENT" as const, format: "pdf", sizeBytes: 1024, title: storedMedia.title, folder: "e2e" };
+  await db.mediaAsset.upsert({ where: { id: storedMedia.id }, update: storedFields, create: { id: storedMedia.id, ...storedFields } });
   const leadFields = { name: lead.name, email: lead.email, topic: "General", message: "A fixture inquiry for the detail page." };
   await db.inquiry.upsert({ where: { id: lead.id }, update: leadFields, create: { id: lead.id, ...leadFields } });
   const trainingFields = { question: training.question, answer: "A fixture answer.", isActive: false };

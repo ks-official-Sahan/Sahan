@@ -6,10 +6,10 @@ import type { PGlite } from "@electric-sql/pglite";
 import { StorageError } from "@sahan-sac/media-kit/storage";
 
 import type { MovableFile } from "@/lib/data/media-moves";
+import { isAddressUsed, replaceAddress } from "@/lib/data/prisma/media-addresses";
 import { mediaMoveRepo } from "@/lib/data/prisma/media-moves";
 
 import { PLACES } from "../addresses/places";
-import { isAddressUsed, replaceAddress } from "../addresses/replace";
 import { clientOn, insert, openTestDb } from "../addresses/test-db";
 import { AccountGoneError } from "../hold";
 import type { MediaAccount } from "../registry";
@@ -96,6 +96,15 @@ async function start(pick: (file: MovableFile) => boolean = () => true, id = "m1
   return repo().addItems(id, (await repo().filesOn("one")).filter(pick));
 }
 
+/** Runs a move to its end, as the delayed messages do. */
+async function finishMove() {
+  for (let turn = 0; turn < 5; turn++) {
+    if ((await runMove("m1", deps())) !== "waiting") return;
+    clock += 120_000;
+  }
+  assert.fail("the move never ended");
+}
+
 const item = async (entityId = "a") => (await pg.query<Record<string, any>>(`SELECT * FROM media_move_items WHERE "entityId" = $1 ORDER BY "createdAt" DESC LIMIT 1`, [entityId])).rows[0];
 const asset = async (id = "a") => (await pg.query<Record<string, any>>(`SELECT * FROM media_assets WHERE id = $1`, [id])).rows[0];
 const html = async (id = "a") => (await pg.query<{ contentHtml: string }>(`SELECT "contentHtml" FROM posts WHERE id = $1`, [`post-${id}`])).rows[0].contentHtml;
@@ -144,7 +153,8 @@ test("a failure at any point before the switch leaves the file as it was, and th
     await addFile("a");
     await start();
     faults = fault;
-    assert.equal(await runMove("m1", deps()), "finished", name);
+    await finishMove();
+    assert.equal((await repo().get("m1"))?.state, "finished", name);
     assert.equal((await item()).state, "failed", name);
     assert.ok((await item()).error, name);
     assert.equal((await asset()).accountId, "one", name);
@@ -172,9 +182,10 @@ test("a new copy that cannot be deleted is deleted by the clean-up", async () =>
   await addFile("a");
   await start();
   faults = { replace: () => { throw new Error("deadlock"); }, remove: () => false };
-  await runMove("m1", deps());
+  await finishMove();
   assert.equal(onTwo().length, 1);
   faults = {};
+  clock += 3_600_000 + 1000;
   assert.deepEqual(await cleanUp(clock + 1000, deps()), { removed: 1, kept: 0 });
   assert.deepEqual([...stored.keys()], ["one/sahan/a"]);
 });
@@ -249,6 +260,43 @@ test("a cancelled move leaves the files that wait, and a retry moves the failed 
   assert.equal(await repo().retryFailed("m1"), 0);
 });
 
+test("a file that failed for a passing reason waits before the next try, and the move does not end without it", async () => {
+  await addFile("a");
+  await start();
+  faults.copy = () => { throw new StorageError("unavailable", "two did not answer"); };
+  assert.equal(await runMove("m1", deps()), "waiting");
+  assert.equal(await runMove("m1", deps()), "waiting");
+  assert.equal((await item()).attempts, 1);
+  assert.equal(await repo().finish("m1"), false);
+  faults = {};
+  clock += 120_000;
+  assert.equal(await runMove("m1", deps()), "finished");
+  assert.equal((await asset()).accountId, "two");
+});
+
+test("a copy that ended after we stopped waiting is deleted an hour later", async () => {
+  await addFile("a");
+  await start();
+  faults.copy = () => { throw new StorageError("unavailable", "two did not answer"); };
+  await finishMove();
+  const { toPublicId } = await item();
+  stored.set(`two/${toPublicId}`, "late");
+  faults = {};
+  clock += 3_600_000 + 1000;
+  await cleanUp(clock + 1000, deps());
+  assert.deepEqual([...stored.keys()], ["one/sahan/a"]);
+});
+
+test("the pages are refreshed once per run, with everything that changed", async () => {
+  await addFile("a");
+  await addFile("b");
+  await start();
+  const calls: string[][] = [];
+  await runMove("m1", { ...deps(), refresh: async (changed) => void calls.push(changed.map(({ id }) => id).sort()) });
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].includes("post-a") && calls[0].includes("post-b"));
+});
+
 test("a retry leaves a file that another move has taken", async () => {
   await addFile("a");
   await start();
@@ -295,6 +343,7 @@ test("an old address saved late is corrected before the old copy is deleted", as
   clock += KEEP_MS + 1000;
   assert.deepEqual(await cleanUp(clock + 1000, deps()), { removed: 1, kept: 0 });
   assert.ok((await html("late")).includes((await asset()).url));
+  assert.deepEqual(audits, ["media.file.moved a", "media.file.address_corrected a"]);
 });
 
 test("an old copy that cannot be deleted is tried again a day later", async () => {

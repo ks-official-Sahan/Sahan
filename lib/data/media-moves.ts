@@ -1,9 +1,25 @@
-import type { ChangedEntity, FileLocation } from "@/lib/media/addresses/replace";
-
 import type { MediaProvider } from "./media";
 
 // Moving files between Media accounts (tables media_moves and media_move_items,
 // spec #199). lib/media/move/core.ts decides; this only stores.
+
+/** The most files one start takes from the Library. */
+export const MAX_CHOSEN = 200;
+
+/** Where one file is stored. */
+export interface FileLocation {
+  provider: MediaProvider;
+  accountId: string;
+  publicId: string;
+  url: string;
+}
+
+/** Something whose stored or shown address changed, with what names its pages (Place.refresh). */
+export interface ChangedEntity {
+  entity: string;
+  id: string;
+  refresh: Record<string, string | null>;
+}
 
 export type MoveState = "running" | "paused" | "finished";
 /** waiting -> copied -> switched -> done (the old copy is deleted), or failed, or undone. */
@@ -72,8 +88,8 @@ export interface Claim {
   until: Date;
 }
 
-/** An item with the account it goes to. */
-export type ClaimedItem = MediaMoveItemRow & { toAccountId: string };
+/** An item with the account it goes to and who started the move. */
+export type ClaimedItem = MediaMoveItemRow & { toAccountId: string; startedBy: string | null };
 
 export interface MediaMoveRepo {
   /** Every upload, Feedback avatar and trashed file on an account. Site files are left out. */
@@ -88,10 +104,13 @@ export interface MediaMoveRepo {
   /** Newest first. */
   list(take: number): Promise<MediaMoveRow[]>;
   counts(moveIds: readonly string[]): Promise<MoveCount[]>;
-  items(moveId: string, states: readonly MoveItemState[], take: number): Promise<MediaMoveItemRow[]>;
+  /** By name. */
+  items(moveId: string, states: readonly MoveItemState[], take: number, skip?: number): Promise<MediaMoveItemRow[]>;
   item(id: string): Promise<ClaimedItem | null>;
   /** Changes the state from one of `from`. True when it did. */
   setState(id: string, from: readonly MoveState[], to: MoveState, note?: string | null): Promise<boolean>;
+  /** Ends a running move with no file left to move. Only inside a transaction: a retry waits for it. */
+  finish(id: string): Promise<boolean>;
   /** Takes the next waiting or copied file of a running move that no run holds. */
   claimNext(moveId: string, claim: Claim): Promise<ClaimedItem | null>;
   /** Takes one switched item for an undo. */
@@ -110,7 +129,7 @@ export interface MediaMoveRepo {
   stalled(before: Date): Promise<string[]>;
   /** The old and new address of every file moved since `since` whose old id is in the text. */
   corrections(text: string, since: Date): Promise<Array<{ from: string; to: string }>>;
-  /** replaceAddress (lib/media/addresses/replace.ts). Only inside a transaction. */
+  /** Changes the address everywhere it is saved (prisma/media-addresses.ts). Only inside a transaction. */
   replaceAddress(from: FileLocation, to: FileLocation): Promise<ChangedEntity[]>;
   isAddressUsed(file: FileLocation): Promise<boolean>;
 }

@@ -1,8 +1,10 @@
+import { badgeClass, badgeSuccessClass, badgeWarningClass } from "@/components/admin/ui/styles";
 import type { MoveCount, MoveItemState, MoveState } from "@/lib/data/media-moves";
 
 // The words and sums of the Moves pages.
 
 export const STATE_LABEL: Record<MoveState, string> = { running: "Running", paused: "Paused", finished: "Finished" };
+export const STATE_BADGE: Record<MoveState, string> = { running: badgeClass, paused: badgeWarningClass, finished: badgeSuccessClass };
 
 export interface MoveTotals {
   files: number;
@@ -28,8 +30,8 @@ export function totalsOf(counts: readonly MoveCount[]): MoveTotals {
 
 export const filesText = (count: number) => `${count.toLocaleString("en-US")} ${count === 1 ? "file" : "files"}`;
 
-export function progressText({ files, moved, failed, undone }: MoveTotals): string {
-  return [`${moved.toLocaleString("en-US")} of ${filesText(files)} moved`, failed ? `${failed} failed` : "", undone ? `${undone} undone` : ""].filter(Boolean).join(", ");
+export function progressText({ files, moved, failed, undone, left }: MoveTotals): string {
+  return [`${moved.toLocaleString("en-US")} of ${filesText(files)} moved`, left ? `${left.toLocaleString("en-US")} waiting` : "", failed ? `${failed} failed` : "", undone ? `${undone} undone` : ""].filter(Boolean).join(", ");
 }
 
 const REFUSED: Record<string, string> = {

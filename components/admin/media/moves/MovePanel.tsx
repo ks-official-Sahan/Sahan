@@ -2,7 +2,7 @@
 
 import { Select } from "@mantine/core";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import type { StepUpRun } from "@/components/admin/ai/run-with-step-up";
 import { sizeText } from "@/components/admin/media/accounts/account-copy";
@@ -27,52 +27,65 @@ export interface MovePanelProps {
   onClose: () => void;
 }
 
-/** Choose the account, see what the move would do, then start it. A new selection needs a new `key`. */
+/** Waits for the last of several quick ticks. */
+const PLAN_DELAY_MS = 250;
+
+/** Choose the account, see what the move would do, then start it. Takes the focus, and gives it back on Cancel. */
 export default function MovePanel({ title, selection, targets, note, run, onClose }: MovePanelProps) {
   const router = useRouter();
   const [to, setTo] = useState<string | null>(null);
-  const [plan, setPlan] = useState<MovePlan | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [starting, setStarting] = useState(false);
-  // Only the answer for the last chosen account counts.
-  const asked = useRef(0);
+  // An answer counts only for the files and the account it was asked for.
+  const [answer, setAnswer] = useState<{ asked: string; plan?: MovePlan; error?: string } | null>(null);
+  const [sending, setSending] = useState(false);
+  const [leaving, startLeaving] = useTransition();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const opener = useRef<Element | null>(null);
+  const starting = sending || leaving;
+  const asked = JSON.stringify({ selection, toAccountId: to });
+  const { plan = null, error = null } = answer?.asked === asked ? answer : {};
 
-  async function choose(id: string | null) {
-    const turn = ++asked.current;
-    setTo(id);
-    setPlan(null);
-    setError(null);
-    if (!id) return;
-    try {
-      const result = await planMediaMoveAction({ selection, toAccountId: id });
-      if (turn !== asked.current) return;
-      if ("plan" in result) setPlan(result.plan);
-      else setError(moveRefusal(result));
-    } catch {
-      if (turn === asked.current) setError(moveRefusal({}));
-    }
-  }
+  useEffect(() => {
+    opener.current ??= document.activeElement;
+    heading.current?.focus();
+  }, []);
 
-  async function start() {
-    if (!to || starting) return;
-    setStarting(true);
-    setError(null);
-    try {
-      const result = await run(() => startMediaMoveAction({ selection, toAccountId: to }));
-      if (result.ok && "id" in result) return router.push(`/admin/media/moves/${result.id}`);
-      setError(moveRefusal(result));
-    } catch {
-      setError(moveRefusal({}));
-    }
-    setStarting(false);
-  }
+  useEffect(() => {
+    const input = JSON.parse(asked) as { toAccountId: string | null };
+    if (!input.toAccountId) return;
+    let current = true;
+    const timer = window.setTimeout(async () => {
+      const result = await planMediaMoveAction(input).catch(() => ({}));
+      if (current) setAnswer("plan" in result ? { asked, plan: result.plan } : { asked, error: moveRefusal(result) });
+    }, PLAN_DELAY_MS);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [asked]);
 
   const ready = plan !== null && plan.files > 0 && !plan.refused;
 
+  async function start() {
+    if (!to || !ready || starting) return;
+    setSending(true);
+    const result = await run(() => startMediaMoveAction({ selection, toAccountId: to })).catch(() => ({ ok: false as const, error: "unexpected" }));
+    if (result.ok && "id" in result) startLeaving(() => router.push(`/admin/media/moves/${result.id}`));
+    else setAnswer({ asked, plan: plan ?? undefined, error: moveRefusal(result) });
+    setSending(false);
+  }
+
+  function close() {
+    if (starting) return;
+    onClose();
+    if (opener.current instanceof HTMLElement) opener.current.focus();
+  }
+
   return (
     <section aria-label={title} className={cn(cardClass, "space-y-4 p-4 s640:p-6")}>
-      <h2 className="text-base font-semibold">{title}</h2>
-      <Select label="Move to" placeholder="Choose an account" value={to} onChange={(id) => void choose(id)} data={targets.map(({ id, name }) => ({ value: id, label: name }))} allowDeselect={false} disabled={starting} className="max-w-sm" />
+      <h2 ref={heading} tabIndex={-1} className="text-base font-semibold outline-none">
+        {title}
+      </h2>
+      <Select label="Move to" placeholder="Choose an account" value={to} onChange={setTo} data={targets.map(({ id, name }) => ({ value: id, label: name }))} allowDeselect={false} disabled={starting} className="max-w-sm" />
       <div role="status" className="space-y-2 text-sm">
         {to && !plan && !error ? <p className="text-muted-foreground">Counting the files…</p> : null}
         {plan ? (
@@ -101,10 +114,10 @@ export default function MovePanel({ title, selection, targets, note, run, onClos
         </Notice>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={buttonVariants.primary} disabled={!ready || starting} onClick={() => void start()}>
+        <button type="button" className={cn(buttonVariants.primary, (!ready || starting) && "opacity-60")} aria-disabled={!ready || starting || undefined} onClick={() => void start()}>
           {starting ? "Starting…" : "Start moving"}
         </button>
-        <button type="button" className={buttonVariants.secondary} disabled={starting} onClick={onClose}>
+        <button type="button" className={cn(buttonVariants.secondary, starting && "opacity-60")} aria-disabled={starting || undefined} onClick={close}>
           Cancel
         </button>
       </div>

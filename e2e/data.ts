@@ -33,6 +33,8 @@ export const E2E_POSTS = {
 export const E2E_ROWS = {
   email: { id: "e2eemaildelivery", subject: "E2E delivery", recipient: "someone@e2e.test" },
   media: { id: "e2emediaasset", title: "E2E media asset", url: "/works/ceylonmoss.webp" },
+  /** On an account, so it can be selected for a move. */
+  storedMedia: { id: "e2estoredmedia", title: "E2E stored file" },
   lead: { id: "e2elead", name: "E2E Fixture Lead", email: "lead@e2e.test" },
   training: { id: "e2etrainingentry", question: "E2E fixture question?" },
   conversation: { sessionId: "e2econversation" },

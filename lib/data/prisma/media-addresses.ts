@@ -4,12 +4,12 @@ import { LEGACY_ACCOUNT_ID } from "@sahan-sac/media-kit/accounts";
 import { Prisma } from "@prisma/client";
 
 import { sanitizeRich } from "@/lib/cms/rich-text";
-import type { MediaProvider } from "@/lib/data/media";
-import type { DbClient } from "@/lib/data/prisma/client";
-import { table } from "@/lib/data/prisma/raw";
+import { addressNeedle, addressSwapper, mapStrings, usesAddress } from "@/lib/media/addresses/match";
+import { type Place, PLACES } from "@/lib/media/addresses/places";
 
-import { addressNeedle, addressSwapper, mapStrings, usesAddress } from "./match";
-import { type Place, PLACES } from "./places";
+import type { ChangedEntity, FileLocation } from "../media-moves";
+import type { DbClient } from "./client";
+import { table } from "./raw";
 
 // Replaces one file's address in every place that stores it, inside the
 // caller's transaction: one search over all places, then at most one read and
@@ -17,21 +17,6 @@ import { type Place, PLACES } from "./places";
 // an editor opened before the change can still save (see correctAddresses).
 // shortcut: the search reads every text in full, about one pass over the content
 // tables per file; add trigram indexes when that takes more than a second.
-
-/** Where one file is stored. */
-export interface FileLocation {
-  provider: MediaProvider;
-  accountId: string;
-  publicId: string;
-  url: string;
-}
-
-/** Something whose stored or shown address changed, with what names its pages (Place.refresh). */
-export interface ChangedEntity {
-  entity: string;
-  id: string;
-  refresh: Record<string, string | null>;
-}
 
 type Values = Record<string, unknown>;
 interface Row {

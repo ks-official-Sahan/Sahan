@@ -1,8 +1,7 @@
 import type { KnowledgeKind } from "@/lib/data/knowledge";
 import { forCollection, forContentPublish, forFeedback, forPost, forSettings, forTraining, mergePlans, type InvalidationPlan } from "@/lib/cache/plan";
 import { isPageSlug } from "@/lib/cache/tags";
-
-import type { ChangedEntity } from "../addresses/replace";
+import type { ChangedEntity } from "@/lib/data/media-moves";
 
 // What to refresh after a file's address changed (places.ts names every place). Pure.
 

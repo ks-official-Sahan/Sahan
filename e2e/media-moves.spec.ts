@@ -17,7 +17,7 @@ test.describe("super admin", () => {
     await page.goto(PATH);
     await page.getByRole("link", { name: `${one.name} to ${two.name}`, exact: true }).click();
     await expect(page.getByRole("heading", { name: `${one.name} to ${two.name}`, level: 1 })).toBeVisible();
-    await expect(page.getByText("1 of 2 files moved, 1 failed")).toBeVisible();
+    await expect(page.getByText("1 of 2 files moved, 1 failed", { exact: true })).toBeVisible();
     await expect(page.getByRole("listitem").filter({ hasText: move.failed })).toContainText(move.reason);
     await expect(page.getByRole("button", { name: `Put back ${move.moved}`, exact: true })).toBeVisible();
     for (const name of ["Resume", "Try failed files again", "Cancel move"]) await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
@@ -36,10 +36,10 @@ test.describe("super admin", () => {
   });
 
   test("selects files in the Library", async ({ page }) => {
-    await page.goto(`/admin/media/library?q=${encodeURIComponent(E2E_ROWS.media.title)}`);
+    await page.goto(`/admin/media/library?q=${encodeURIComponent(E2E_ROWS.storedMedia.title)}`);
     await page.getByRole("button", { name: "Select files to move" }).click();
     await expect(page.getByRole("button", { name: "Move to account" })).toBeDisabled();
-    await page.getByRole("checkbox", { name: `Select ${E2E_ROWS.media.title}`, exact: true }).check();
+    await page.getByRole("checkbox", { name: `Select ${E2E_ROWS.storedMedia.title}`, exact: true }).check();
     await expect(page.getByText("1 file selected")).toBeVisible();
     await page.getByRole("button", { name: "Move to account" }).click();
     await expect(page.getByRole("region", { name: "Move 1 file", exact: true })).toBeVisible();

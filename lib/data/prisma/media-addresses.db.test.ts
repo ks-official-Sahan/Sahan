@@ -3,9 +3,11 @@ import { after, before, beforeEach, test } from "node:test";
 
 import type { PGlite } from "@electric-sql/pglite";
 
-import { PLACES } from "./places";
-import { type FileLocation, isAddressUsed, replaceAddress } from "./replace";
-import { clientOn as clientFor, insert as insertInto, openTestDb, TIME } from "./test-db";
+import type { FileLocation } from "@/lib/data/media-moves";
+import { PLACES } from "@/lib/media/addresses/places";
+import { clientOn as clientFor, insert as insertInto, openTestDb, TIME } from "@/lib/media/addresses/test-db";
+
+import { isAddressUsed, replaceAddress } from "./media-addresses";
 
 const CLOUD = "https://res.cloudinary.com/one/image/upload";
 const OLD: FileLocation = { provider: "CLOUDINARY", accountId: "one", publicId: "sahan/old", url: `${CLOUD}/v1/sahan/old.png` };

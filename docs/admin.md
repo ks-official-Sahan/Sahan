@@ -1112,7 +1112,7 @@ public until a Developer or Super admin approves it.
 
 **Media account figures.** The same daily job then measures the panel's media accounts, so they need no schedule of their own: Cloudinary's plan figures, and each bucket's listing added up. No request starts later than 22 seconds into the run; a long listing goes on in the next one. When a service does not answer, the last figures and their time stay.
 
-**Media moves.** Last, the same daily job starts moves that stopped and deletes old copies whose 7 days are over. The work runs in `/api/cron/media-moves/step`, in steps of less than a minute, through QStash. Without QStash a step runs after the page's own request, and the open page of a move keeps it going.
+**Media moves.** Last, the same daily job starts moves that stopped and deletes old copies whose 7 days are over. The work runs in `/api/cron/media-moves/step`, in steps of less than a minute, through QStash. A file that failed for a passing reason, and a move that waits because the database rests, go on through a delayed QStash message. Without QStash the live site calls itself for the next step, and only the waiting is lost: then the open page of the move or the daily job goes on with it.
 
 Each client has its own page (**Usage and history**): its key id, requests
 today, in the last 7 days and in the last 30, split into answered, rate
