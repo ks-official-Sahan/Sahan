@@ -8,10 +8,16 @@ import { expect, test } from "./test";
 
 import type { Page } from "@playwright/test";
 
+// Two messages only WebKit logs, and neither is a fault of the page: a link prefetch cancelled by the next
+// navigation ("due to access control checks"), and the https Turnstile frame reaching the plain-http test origin.
+const WEBKIT_NOISE = /due to access control checks|Blocked a frame with origin "https:\/\/challenges\.cloudflare\.com"/;
+
 /** Opens a page and checks what every page owes: 200, a heading, a title, no script error, no missing build file. */
 async function opens(page: Page, path: string) {
   const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", (error) => {
+    if (!WEBKIT_NOISE.test(error.message)) errors.push(error.message);
+  });
   // A build file that is not there means the deployment and its pages do not match.
   page.on("response", (response) => {
     if (response.status() >= 400 && new URL(response.url()).pathname.startsWith("/_next/static/")) errors.push(`${response.status()} ${response.url()}`);
