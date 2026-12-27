@@ -27,6 +27,7 @@ import { dashboardRepo, maintenanceRepo } from "./maintenance";
 import { monitorRepo } from "./monitoring";
 import { mediaRepo } from "./media";
 import { mediaAccountRepo } from "./media-accounts";
+import { mediaMoveRepo } from "./media-moves";
 import { mediaStatsRepo } from "./media-stats";
 import { mediaUploadChainRepo } from "./media-upload-chains";
 import { postRepo, postRevisionRepo } from "./posts";
@@ -71,6 +72,7 @@ export function createRepos(client: DbClient): Repos {
     monitors: monitorRepo(client),
     media: mediaRepo(client),
     mediaAccounts: mediaAccountRepo(client),
+    mediaMoves: mediaMoveRepo(client),
     mediaStats: mediaStatsRepo(client),
     mediaUploadChains: mediaUploadChainRepo(client),
     postRevisions: postRevisionRepo(client),

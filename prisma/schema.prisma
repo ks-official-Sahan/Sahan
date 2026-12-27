@@ -786,6 +786,75 @@ model MediaUploadChain {
   @@map("media_upload_chains")
 }
 
+// One request to move files to another Media account (spec #199): chosen files,
+// or every file of `fromAccountId`. Account ids are plain text, like
+// MediaAsset.accountId.
+model MediaMove {
+  id            String   @id
+  // Null: files chosen in the library.
+  fromAccountId String?
+  toAccountId   String
+  // running | paused | finished
+  state         String   @default("running")
+  // Why it stopped by itself, for a person to read.
+  note          String?
+  createdById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  items MediaMoveItem[]
+
+  @@index([createdAt])
+  @@map("media_moves")
+}
+
+// One file of a move. waiting -> copied -> switched -> done, or failed, or
+// undone. The row outlives the old copy: a late save of an old address is
+// corrected from it. fromUrl and toUrl are the record of both addresses, so a
+// later move never changes them.
+model MediaMoveItem {
+  id            String        @id
+  moveId        String
+  move          MediaMove     @relation(fields: [moveId], references: [id], onDelete: Cascade)
+  // What owns the file, to name it in a list: MediaAsset, Feedback or TrashItem.
+  entityType    String
+  entityId      String
+  label         String
+  // image | video, as Cloudinary files it.
+  resourceType  String
+  format        String
+  folder        String
+  // 0 until the copy when it was never recorded (a Feedback avatar).
+  sizeBytes     Int
+  fromProvider  MediaProvider
+  fromAccountId String
+  fromPublicId  String
+  fromUrl       String
+  // Saved before the copy starts, so a copy cut off half way can be removed.
+  toPublicId    String?
+  toUrl         String?
+  sha256        String?
+  state         String        @default("waiting")
+  error         String?
+  attempts      Int           @default(0)
+  // The file, while its item is waiting or copied: two moves of one file never overlap.
+  openKey       String?       @unique
+  // Held by one run at a time.
+  claimToken    String?
+  claimedUntil  DateTime?
+  // The last time saved addresses changed: the switch, or the undo.
+  switchedAt    DateTime?
+  // When the copy nothing uses any more is deleted: the old one, or after an undo the new one.
+  cleanAfter    DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([moveId, state])
+  @@index([cleanAfter])
+  @@index([switchedAt])
+  @@map("media_move_items")
+}
+
 // Where an asset is used. Maintained by the services on save and read by the
 // "in use" warning before a delete.
 model MediaUsage {

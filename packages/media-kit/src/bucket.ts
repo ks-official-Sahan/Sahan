@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import { bucketApiBase, type BucketAccount } from "./accounts";
-import { presignS3Url, signS3Request } from "./sigv4";
+import { presignS3Url, signS3Request, UNSIGNED_PAYLOAD } from "./sigv4";
 import { classifyFailure, StorageError } from "./storage";
 
 // Object operations on an S3 or R2 bucket over plain fetch, signed with
@@ -45,9 +45,9 @@ export function newObjectKey(folder: string, extension: string, now = new Date()
   return `${safeFolder}/${now.getUTCFullYear()}/${month}/${randomBytes(12).toString("hex")}.${ext}`;
 }
 
-async function call(account: BucketAccount, url: string, init: RequestInit, fetchFn: FetchFn): Promise<Response> {
+async function call(account: BucketAccount, url: string, init: RequestInit, fetchFn: FetchFn, signal = AbortSignal.timeout(TIMEOUT_MS)): Promise<Response> {
   try {
-    return await fetchFn(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    return await fetchFn(url, { ...init, signal });
   } catch (error) {
     throw new StorageError("unavailable", `${account.id} did not answer`, { accountId: account.id, cause: error });
   }
@@ -201,4 +201,53 @@ export async function getObject(account: BucketAccount, key: string, fetchFn: Fe
   if (response.status === 404) return null;
   if (!response.ok) return fail(account, response, "GET");
   return new Uint8Array(await response.arrayBuffer());
+}
+
+/**
+ * An object as a stream, or null when it is not there: for a file too large to
+ * hold in memory. `signal` bounds the whole read, the body included.
+ */
+export async function openObject(
+  account: BucketAccount,
+  key: string,
+  signal: AbortSignal,
+  fetchFn: FetchFn = fetch
+): Promise<{ body: ReadableStream<Uint8Array>; bytes: number | null } | null> {
+  const url = objectApiUrl(account, key);
+  // Identity: the length must be the file's own, not a compressed copy's.
+  const headers = { ...signS3Request({ method: "GET", url, credentials: credentials(account), scope: scope(account) }), "accept-encoding": "identity" };
+  const response = await call(account, url, { method: "GET", headers }, fetchFn, signal);
+  if (response.status === 404) {
+    await response.body?.cancel().catch(() => undefined);
+    return null;
+  }
+  if (!response.ok) return fail(account, response, "GET");
+  if (!response.body) throw new StorageError("unavailable", `${account.id} sent no body`, { accountId: account.id });
+  const length = response.headers.get("content-length");
+  return { body: response.body as ReadableStream<Uint8Array>, bytes: length === null ? null : Number(length) };
+}
+
+/**
+ * Stores a stream of exactly `bytes` bytes under `key`. The body is not signed
+ * (its hash is only known at the end), so compare what was stored afterwards.
+ */
+export async function putObjectStream(
+  account: BucketAccount,
+  input: { key: string; body: ReadableStream<Uint8Array>; bytes: number; contentType: string; signal: AbortSignal },
+  fetchFn: FetchFn = fetch
+): Promise<{ url: string }> {
+  const url = objectApiUrl(account, input.key);
+  const headers = signS3Request({
+    method: "PUT",
+    url,
+    headers: { "content-type": input.contentType, "content-length": String(input.bytes) },
+    payloadHash: UNSIGNED_PAYLOAD,
+    credentials: credentials(account),
+    scope: scope(account),
+  });
+  const init = { method: "PUT", headers, body: input.body, duplex: "half" } as RequestInit;
+  const response = await call(account, url, init, fetchFn, input.signal);
+  if (!response.ok) return fail(account, response, "PUT");
+  await response.body?.cancel().catch(() => undefined);
+  return { url: objectPublicUrl(account, input.key) };
 }

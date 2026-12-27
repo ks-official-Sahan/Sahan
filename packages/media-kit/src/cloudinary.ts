@@ -170,6 +170,28 @@ export class CloudinaryClient {
     }
   }
 
+  // Cloudinary reads the file from `url` itself, so nothing passes through this
+  // server. `publicId` is the full id, folder included. Any failure throws a
+  // StorageError, so a caller can tell a full account from a refused file.
+  async uploadFromUrl(input: { url: string; publicId: string; resourceType: CloudinaryResourceType; signal: AbortSignal }): Promise<UploadBase64Result> {
+    if (!this.apiKey || !this.apiSecret || !this.cloudName) {
+      throw new Error("Cloudinary credentials not configured");
+    }
+    const params = { public_id: input.publicId, timestamp: Math.floor(Date.now() / 1000).toString() };
+    const body = new URLSearchParams({ ...params, file: input.url, api_key: this.apiKey, signature: signCloudinaryUpload(params, this.apiSecret) });
+    try {
+      const response = await this.fetchFn(`https://api.cloudinary.com/v1_1/${this.cloudName}/${input.resourceType}/upload`, { method: "POST", body, signal: input.signal });
+      if (!response.ok) {
+        const text = await response.text().catch(() => "");
+        throw new StorageError(classifyFailure("cloudinary", response.status, text), `cloudinary upload failed with ${response.status}`, { status: response.status });
+      }
+      return (await response.json()) as UploadBase64Result;
+    } catch (error) {
+      if (error instanceof StorageError) throw error;
+      throw new StorageError("unavailable", "cloudinary did not answer", { cause: error });
+    }
+  }
+
   // Server-side upload for AI-generated images (lib/media/service.ts's
   // registerGeneratedImage): the admin never sees the bytes and there is no
   // browser file input, so this bypasses the unsigned-widget flow that

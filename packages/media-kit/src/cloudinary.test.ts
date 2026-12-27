@@ -162,4 +162,18 @@ describe("CloudinaryClient", () => {
     await assert.rejects(() => client.listAssets({ prefix: "site/" }), /not configured/);
     await assert.rejects(() => client.uploadBase64({ dataUri: "data:image/png;base64,AAAA", folder: "sahan" }), /not configured/);
   });
+
+  it("uploadFromUrl hands Cloudinary the address and says why it failed", async () => {
+    const calls: Array<{ url: string; body: URLSearchParams }> = [];
+    const answers = [new Response(JSON.stringify({ public_id: "sahan/aa", secure_url: "https://res.cloudinary.com/demo/video/upload/v1/sahan/aa.mp4" })), new Response("Invalid video file", { status: 400 })];
+    const client = new CloudinaryClient({ ...CONFIG, fetch: (async (url: string, init: RequestInit) => (calls.push({ url, body: init.body as URLSearchParams }), answers.shift()!)) as unknown as FetchFn });
+    const input = { url: "https://media.example.com/a.mp4", publicId: "sahan/aa", resourceType: "video" as const, signal: AbortSignal.timeout(1000) };
+    assert.equal((await client.uploadFromUrl(input)).public_id, "sahan/aa");
+    assert.equal(calls[0].url, "https://api.cloudinary.com/v1_1/demo/video/upload");
+    assert.equal(calls[0].body.get("file"), input.url);
+    assert.equal(calls[0].body.get("public_id"), "sahan/aa");
+    assert.ok(calls[0].body.get("signature"));
+    assert.ok(!calls[0].body.toString().includes(CONFIG.apiSecret));
+    await assert.rejects(client.uploadFromUrl(input), (error) => error instanceof StorageError && error.kind === "rejected");
+  });
 });

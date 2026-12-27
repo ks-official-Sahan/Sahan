@@ -26,7 +26,9 @@ export async function pinnedFetch(addresses: string[], input: string | URL | Req
   signal?.throwIfAborted();
   // Request turns every body and header form fetch accepts into plain bytes and headers.
   const outgoing = new Request(input, { ...init, signal: null });
-  const body = outgoing.body ? Buffer.from(await outgoing.arrayBuffer()) : null;
+  // A stream whose length the caller states is sent as it arrives: it may be too large to hold.
+  const stream = init.body instanceof ReadableStream && outgoing.headers.has("content-length") ? Readable.fromWeb(outgoing.body as Parameters<typeof Readable.fromWeb>[0]) : null;
+  const body = outgoing.body && !stream ? Buffer.from(await outgoing.arrayBuffer()) : null;
   signal?.throwIfAborted();
   const headers = Object.fromEntries(outgoing.headers);
   headers["accept-encoding"] ??= "identity";
@@ -70,6 +72,8 @@ export async function pinnedFetch(addresses: string[], input: string | URL | Req
     signal?.addEventListener("abort", abort, { once: true });
     request.once("close", () => signal?.removeEventListener("abort", abort));
     request.once("error", reject);
-    request.end(body ?? undefined);
+    // pipeline destroys the request when the stream fails, so a cut-off body never looks complete.
+    if (stream) pipeline(stream, request, (error) => error && reject(error));
+    else request.end(body ?? undefined);
   });
 }
