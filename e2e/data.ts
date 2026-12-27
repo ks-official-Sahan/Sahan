@@ -43,5 +43,7 @@ export const E2E_ROWS = {
     { id: "e2e-account-one", name: "E2E account one" },
     { id: "e2e-account-two", name: "E2E account two" },
   ],
+  // Paused, so nothing works on it: one file failed, one can be put back.
+  mediaMove: { id: "e2emediamove", failed: "E2E failed file", reason: "E2E reason", moved: "E2E moved file" },
   product: { id: "e2eproduct", name: "E2E Fixture Product", slug: "e2e-fixture-product", monitorId: "e2emonitor", monitorName: "E2E fixture monitor" },
 } as const;

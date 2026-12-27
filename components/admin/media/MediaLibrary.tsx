@@ -8,10 +8,11 @@ import { Select, TextInput } from "@mantine/core";
 import Icon from "@/components/icons/Icon";
 import FileTile from "@/components/admin/media/FileTile";
 import { MediaPicker } from "@/components/admin/media/MediaPicker";
+import MoveChosen, { MAX_CHOSEN, type StepUpState } from "@/components/admin/media/moves/MoveChosen";
 import SyncSiteFiles from "@/components/admin/media/SyncSiteFiles";
 import { useMediaPages } from "@/components/admin/media/use-media-pages";
 import EmptyState from "@/components/admin/ui/EmptyState";
-import { buttonVariants } from "@/components/admin/ui/styles";
+import { buttonVariants, tableCheckClass } from "@/components/admin/ui/styles";
 import type { MediaKind, MediaOrigin } from "@/lib/data/media";
 import { photoUrl } from "@/lib/image-loader.mjs";
 import type { AccountOption } from "@/lib/media/account-options";
@@ -54,10 +55,12 @@ function navigate(params: LibraryParams, mode: "push" | "replace") {
   else window.history.replaceState(null, "", url);
 }
 
-export default function MediaLibrary({ accounts, canUpload, canSync }: { accounts: AccountOption[]; canUpload: boolean; canSync: boolean }) {
+export default function MediaLibrary({ accounts, canUpload, canSync, moveStepUp }: { accounts: AccountOption[]; canUpload: boolean; canSync: boolean; /** Null when this person cannot move files. */ moveStepUp: StepUpState | null }) {
   const searchParams = useSearchParams();
   const params = useMemo(() => readLibraryParams(searchParams).params, [searchParams]);
   const [refreshKey, setRefreshKey] = useState(0);
+  // The files to move, or null while nothing is being selected. It outlives a change of filters.
+  const [picked, setPicked] = useState<string[] | null>(null);
   // `seen` is the address's search the field last answered to, `sent` one this
   // page is putting there itself. A search that arrives any other way (Back,
   // Forward) fills the field; its own never overwrites what was typed since.
@@ -123,7 +126,7 @@ export default function MediaLibrary({ accounts, canUpload, canSync }: { account
         <Select label="Kind" value={params.kind ?? ANY} onChange={(value) => filter({ kind: chosen(value) as MediaKind | undefined })} data={KINDS} allowDeselect={false} className={filterClass} />
         <Select label="Origin" value={params.origin ?? ANY} onChange={(value) => filter({ origin: chosen(value) as MediaOrigin | undefined })} data={ORIGINS} allowDeselect={false} className={filterClass} />
       </div>
-      {canUpload || canSync ? (
+      {canUpload || canSync || moveStepUp ? (
         <div className="flex flex-wrap items-center gap-2">
           {canUpload ? (
             <>
@@ -133,8 +136,14 @@ export default function MediaLibrary({ accounts, canUpload, canSync }: { account
             </>
           ) : null}
           {canSync ? <SyncSiteFiles onSynced={refresh} /> : null}
+          {moveStepUp && picked === null ? (
+            <button type="button" className={buttonVariants.small} onClick={() => setPicked([])}>
+              Select files to move
+            </button>
+          ) : null}
         </div>
       ) : null}
+      {moveStepUp && picked ? <MoveChosen chosen={picked} accounts={accounts} stepUp={moveStepUp} onDone={() => setPicked(null)} /> : null}
 
       {error ? (
         <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -165,29 +174,45 @@ export default function MediaLibrary({ accounts, canUpload, canSync }: { account
           aria-busy={loading}
         >
           {items.map((asset) => (
-            <Link
-              key={asset.mediaId}
-              href={`/admin/media/${asset.mediaId}`}
-              className="group overflow-hidden rounded-xl border border-border bg-card transition-colors duration-150 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {asset.kind === "IMAGE" ? (
-                // eslint-disable-next-line @next/next/no-img-element -- admin thumbnail of a Cloudinary/LOCAL asset
-                <img src={photoUrl(asset.src, 480)} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
-              ) : (
-                <FileTile kind={asset.kind} className="aspect-[4/3]" />
-              )}
-              <span className="block space-y-1 p-3">
-                <span className="block truncate text-sm font-medium">{asset.title || asset.mediaId}</span>
-                <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
-                  <span className="truncate">{asset.folder}</span>
-                  <span className="shrink-0">{asset.width && asset.height ? `${asset.width} × ${asset.height}` : KIND_LABEL[asset.kind]}</span>
+            <div key={asset.mediaId} className="relative grid">
+              <Link
+                href={`/admin/media/${asset.mediaId}`}
+                className="group overflow-hidden rounded-xl border border-border bg-card transition-colors duration-150 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {asset.kind === "IMAGE" ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- admin thumbnail of a Cloudinary/LOCAL asset
+                  <img src={photoUrl(asset.src, 480)} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
+                ) : (
+                  <FileTile kind={asset.kind} className="aspect-[4/3]" />
+                )}
+                <span className="block space-y-1 p-3">
+                  <span className="block truncate text-sm font-medium">{asset.title || asset.mediaId}</span>
+                  <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
+                    <span className="truncate">{asset.folder}</span>
+                    <span className="shrink-0">{asset.width && asset.height ? `${asset.width} × ${asset.height}` : KIND_LABEL[asset.kind]}</span>
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    <span className="sr-only">Account: </span>
+                    {asset.accountId ? (names.get(asset.accountId) ?? asset.accountId) : "On this site"}
+                  </span>
                 </span>
-                <span className="block truncate text-xs text-muted-foreground">
-                  <span className="sr-only">Account: </span>
-                  {asset.accountId ? (names.get(asset.accountId) ?? asset.accountId) : "On this site"}
-                </span>
-              </span>
-            </Link>
+              </Link>
+              {picked && asset.accountId ? (
+                <label className="absolute left-2 top-2 grid size-11 cursor-pointer place-items-center rounded-lg border border-border bg-card">
+                  <input
+                    type="checkbox"
+                    className={tableCheckClass}
+                    aria-label={`Select ${asset.title || asset.mediaId}`}
+                    checked={picked.includes(asset.mediaId)}
+                    disabled={picked.length >= MAX_CHOSEN && !picked.includes(asset.mediaId)}
+                    onChange={(event) => {
+                      const on = event.currentTarget.checked;
+                      setPicked((current) => [...(current ?? []).filter((each) => each !== asset.mediaId), ...(on ? [asset.mediaId] : [])]);
+                    }}
+                  />
+                </label>
+              ) : null}
+            </div>
           ))}
         </div>
       )}

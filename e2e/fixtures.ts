@@ -72,7 +72,7 @@ async function main() {
     await db.post.upsert({ where: { slug: post.slug }, update: fields, create: { slug: post.slug, ...fields } });
   }
 
-  const { email, media, lead, training, conversation, draft, product, mediaAccounts } = E2E_ROWS;
+  const { email, media, lead, training, conversation, draft, product, mediaAccounts, mediaMove } = E2E_ROWS;
   const emailFields = { category: "test", recipient: email.recipient, subject: email.subject, status: "FAILED", errorClass: "not_configured", attempts: [] };
   await db.emailDelivery.upsert({ where: { id: email.id }, update: emailFields, create: { id: email.id, ...emailFields } });
   const mediaFields = { provider: "LOCAL" as const, accountId: "local", url: media.url, publicId: media.id, format: "webp", width: 1200, height: 800, sizeBytes: 1024, title: media.title, alt: media.title, folder: "e2e" };
@@ -80,6 +80,19 @@ async function main() {
   for (const { id, name } of mediaAccounts) {
     const fields = { provider: "cloudinary", name, settings: { cloudName: id }, sealed: "", hints: {} };
     await db.mediaAccount.upsert({ where: { id }, update: fields, create: { id, ...fields } });
+  }
+  const moveFields = { fromAccountId: mediaAccounts[0].id, toAccountId: mediaAccounts[1].id, state: "paused", note: null };
+  await db.mediaMove.upsert({ where: { id: mediaMove.id }, update: moveFields, create: { id: mediaMove.id, ...moveFields } });
+  const moveItems = [
+    { id: "e2emovefailed", label: mediaMove.failed, state: "failed", error: mediaMove.reason, switchedAt: null, cleanAfter: null },
+    { id: "e2emovemoved", label: mediaMove.moved, state: "switched", error: null, switchedAt: new Date(), cleanAfter: new Date(Date.now() + 7 * 24 * hour) },
+  ];
+  for (const { id, ...item } of moveItems) {
+    const fields = {
+      ...item, moveId: mediaMove.id, entityType: "MediaAsset", entityId: id, resourceType: "image", format: "png", folder: "e2e", sizeBytes: 1024,
+      fromProvider: "CLOUDINARY" as const, fromAccountId: mediaAccounts[0].id, fromPublicId: id, fromUrl: `https://res.cloudinary.com/e2e-account-one/image/upload/v1/${id}.png`,
+    };
+    await db.mediaMoveItem.upsert({ where: { id }, update: fields, create: { id, ...fields } });
   }
   const leadFields = { name: lead.name, email: lead.email, topic: "General", message: "A fixture inquiry for the detail page." };
   await db.inquiry.upsert({ where: { id: lead.id }, update: leadFields, create: { id: lead.id, ...leadFields } });
