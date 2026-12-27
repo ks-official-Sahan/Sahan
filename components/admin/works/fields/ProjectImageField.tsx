@@ -1,5 +1,6 @@
 "use client";
 
+import Thumb from "@/components/admin/media/Thumb";
 import { MediaPicker } from "@/components/admin/media/MediaPicker";
 import { useActionResult } from "@/components/admin/ui/ActionForm";
 import { buttonVariants, fieldClass } from "@/components/admin/ui/styles";
@@ -39,8 +40,7 @@ export default function ProjectImageField({
 
       <div className="mt-1.5 flex min-h-[140px] items-center justify-center overflow-hidden rounded-md border border-dashed border-border bg-muted/30">
         {image?.src ? (
-          // eslint-disable-next-line @next/next/no-img-element -- admin preview of a Cloudinary/LOCAL asset
-          <img src={image.src} alt={image.alt || ""} className="h-full max-h-[200px] w-full object-cover" />
+          <Thumb src={image.src} alt={image.alt || ""} className="h-full max-h-[200px] w-full object-cover" />
         ) : (
           <span className="text-sm text-muted-foreground">No image selected</span>
         )}

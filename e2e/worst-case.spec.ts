@@ -166,6 +166,16 @@ if (DATASETS.includes("worst")) {
   test.describe("long values stay readable and usable", () => {
     test.use({ extraHTTPHeaders: { "x-break-data": "worst" } });
 
+    test("a library file that does not load shows a tile that says so", async ({ page }) => {
+      await page.goto("/admin/media/library");
+      const tiles = page.getByRole("main").getByTitle("Image did not load");
+      await expect(async () => {
+        // The pictures are lazy, so reach the end of the list first.
+        await page.getByRole("main").getByRole("link").last().scrollIntoViewIfNeeded();
+        expect(await tiles.count()).toBeGreaterThan(0);
+      }).toPass({ timeout: 15_000 });
+    });
+
     for (const width of WIDTHS) {
       test(`a long owner name leaves Sign out on screen at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });

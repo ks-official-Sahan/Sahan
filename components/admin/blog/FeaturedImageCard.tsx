@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { base64ToBlob, uploadToMediaLibrary } from "@sahan-sac/media-kit/upload-client";
 
+import Thumb from "@/components/admin/media/Thumb";
 import { buttonVariants, fieldClass } from "@/components/admin/ui/styles";
 import { MediaPicker } from "@/components/admin/media/MediaPicker";
 import { registerUpload } from "@/lib/actions/media";
@@ -107,8 +108,7 @@ export default function FeaturedImageCard({
             <span className="absolute left-2 top-2 rounded bg-warning px-1.5 py-0.5 text-xs font-semibold text-background">Not saved</span>
           </>
         ) : src ? (
-          // eslint-disable-next-line @next/next/no-img-element -- admin preview of a Cloudinary/LOCAL asset
-          <img src={src} alt={alt || ""} className="h-full w-full object-cover" />
+          <Thumb src={src} alt={alt || ""} className="h-full w-full object-cover" />
         ) : (
           <span className="text-sm text-muted-foreground">No image selected</span>
         )}

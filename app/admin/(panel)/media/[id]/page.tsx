@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
+import Thumb from "@/components/admin/media/Thumb";
 import FileTile from "@/components/admin/media/FileTile";
 import MediaDetailsForm from "@/components/admin/media/MediaDetailsForm";
 import Notice from "@/components/admin/ui/Notice";
@@ -58,11 +59,10 @@ async function MediaDetailPageContent({ params }: { params: Promise<{ id: string
         <div className="space-y-6">
           {asset.kind === "IMAGE" && asset.url ? (
             <div className={`${cardClass} overflow-hidden p-0`}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- admin preview of a Cloudinary/LOCAL asset */}
-              <img
+              <Thumb
                 src={photoUrl(asset.url, 960)}
                 alt={asset.alt || asset.title || asset.publicId || "Uploaded image"}
-                className="max-h-[28rem] w-full bg-muted/40 object-contain"
+                className="max-h-[28rem] min-h-40 w-full bg-muted/40 object-contain"
               />
             </div>
           ) : asset.kind === "VIDEO" ? (

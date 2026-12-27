@@ -2,6 +2,7 @@
 
 import { useId, useLayoutEffect, useRef, useState } from "react";
 
+import Thumb from "@/components/admin/media/Thumb";
 import { MediaPicker } from "@/components/admin/media/MediaPicker";
 import { useActionResult } from "@/components/admin/ui/ActionForm";
 import { buttonVariants, fieldClass } from "@/components/admin/ui/styles";
@@ -86,9 +87,7 @@ export default function ProjectGalleryField({
             const label = image.alt || `image ${index + 1}`;
             return (
               <li key={keys[index]} data-row={index} className="flex flex-wrap items-start gap-3 rounded-xl border border-border p-3">
-                {/* Admin-only preview of a media-library URL; next/image would need every upload host allowlisted. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={image.src} alt="" className="h-20 w-32 shrink-0 rounded-lg border border-border bg-muted/40 object-cover" />
+                <Thumb src={image.src} className="h-20 w-32 shrink-0 rounded-lg border border-border bg-muted/40 object-cover" />
                 <div className="min-w-48 flex-1">
                   <label htmlFor={`${rowId}-alt`} className="text-xs font-medium text-muted-foreground">
                     Alt text

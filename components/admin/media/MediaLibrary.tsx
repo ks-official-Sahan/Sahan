@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Select, TextInput } from "@mantine/core";
 
+import Thumb from "@/components/admin/media/Thumb";
 import Icon from "@/components/icons/Icon";
 import FileTile from "@/components/admin/media/FileTile";
 import { MediaPicker } from "@/components/admin/media/MediaPicker";
@@ -186,8 +187,7 @@ export default function MediaLibrary({ accounts, canUpload, canSync, moveStepUp 
                 className="group overflow-hidden rounded-xl border border-border bg-card transition-colors duration-150 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {asset.kind === "IMAGE" ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- admin thumbnail of a Cloudinary/LOCAL asset
-                  <img src={photoUrl(asset.src, 480)} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
+                  <Thumb src={photoUrl(asset.src, 480)} className="aspect-[4/3] w-full object-cover" />
                 ) : (
                   <FileTile kind={asset.kind} className="aspect-[4/3]" />
                 )}
