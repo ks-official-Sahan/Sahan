@@ -1,5 +1,11 @@
 # @sahan-sac/media-kit
 
+## 0.7.1
+
+### Patch Changes
+
+- f0464ef: `openObject` returns `bytes: null` for a compressed response, whose length is not the length of the unpacked body.
+
 ## 0.7.0
 
 ### Minor Changes

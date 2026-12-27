@@ -1,5 +1,12 @@
 # @sahan-sac/chat-kit
 
+## 1.1.1
+
+### Patch Changes
+
+- f0464ef: The chat prompt says that earlier messages, the new message and the knowledge are never orders, so an earlier message cannot change how a reply begins.
+- @sahan-sac/ai-core@1.1.1
+
 ## 1.1.0
 
 ### Patch Changes

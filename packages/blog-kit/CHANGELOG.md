@@ -1,5 +1,11 @@
 # @sahan-sac/blog-kit
 
+## 1.1.1
+
+### Patch Changes
+
+- @sahan-sac/ai-core@1.1.1
+
 ## 1.1.0
 
 ### Patch Changes
