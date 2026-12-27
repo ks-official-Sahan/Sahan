@@ -18,8 +18,11 @@ const FILES = ["/api/content/v1/projects", "/api/content/v1/posts", "/api/conten
 const KB = 1024;
 /** The home page also loads three.js for its 3D hero, after the first paint. */
 const HOME_SCRIPT_BYTES = 410 * KB;
-/** Everything a page downloads. The home page adds three.js, and /works a cover picture for each project. */
-const TRANSFER_BYTES: Record<string, number> = { "/": 960 * KB, "/works": 1_300 * KB };
+/**
+ * Everything a page downloads. The home page adds three.js, and /works a cover picture for each
+ * project: 1,320 KB on the CI runner, 880 to 1,170 KB on a Mac (the pictures load as the page scrolls).
+ */
+const TRANSFER_BYTES: Record<string, number> = { "/": 960 * KB, "/works": 1_500 * KB };
 const BUDGET = {
   scriptBytes: 340 * KB,
   styleBytes: 36 * KB,

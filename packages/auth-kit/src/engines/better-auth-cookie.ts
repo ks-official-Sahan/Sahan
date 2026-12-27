@@ -13,7 +13,8 @@ const HMAC = { name: "HMAC", hash: "SHA-256" } as const;
  * of the token, as Better Auth signs its cookies (better-call's signCookieValue). `verify`
  * compares in constant time.
  */
-async function signedBy(value: string, key: Promise<CryptoKey>): Promise<boolean> {
+// The key's type is inferred: a consumer without the DOM library has no global `CryptoKey` name.
+async function signedBy(value: string, key: ReturnType<typeof crypto.subtle.importKey>): Promise<boolean> {
   try {
     // A NextRequest gives the decoded value; a plain cookie header still has `%3D` for `=`.
     const raw = value.includes("%") ? decodeURIComponent(value) : value;
