@@ -94,3 +94,17 @@ test("timing token", async (t) => {
     assert.ok(verified, "Token should verify just before expiry");
   });
 });
+
+// The real functions, at the edges of the age window (found by scripts/mutation-check.mjs:
+// the tests above check a copy of the logic, so these lines had no test).
+test("verifyToken accepts a token exactly at each edge of the age window and refuses one past it", async () => {
+  const { issueToken, verifyToken } = await import("./token");
+  const key = "edge-secret";
+  const token = issueToken(key);
+  const iat = JSON.parse(Buffer.from(token.split(".")[0], "base64url").toString()).iat as number;
+  assert.equal(verifyToken(token, key, iat + MIN_AGE_MS - 1), null);
+  assert.equal(verifyToken(token, key, iat + MIN_AGE_MS)?.iat, iat);
+  assert.equal(verifyToken(token, key, iat + MAX_AGE_MS)?.iat, iat);
+  assert.equal(verifyToken(token, key, iat + MAX_AGE_MS + 1), null);
+  assert.equal(verifyToken(token, "other-secret", iat + MIN_AGE_MS), null);
+});

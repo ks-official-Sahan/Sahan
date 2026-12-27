@@ -12,6 +12,8 @@
     "typecheck": "tsc --noEmit",
     "assets:upload": "node --env-file=.env.local scripts/upload-assets.mjs",
     "verify:packages": "node scripts/verify-package-artifacts.mjs",
+    "test:mutation": "node scripts/mutation-check.mjs",
+    "test:lighthouse": "node scripts/lighthouse-check.mjs",
     "postinstall": "prisma generate",
     "test": "node --conditions=react-server --import tsx --test \"lib/**/*.test.ts\"",
     "test:coverage": "mkdir -p .tmp-e2e && node --conditions=react-server --import tsx --test --experimental-test-coverage --test-coverage-include=\"lib/**/*.ts\" --test-coverage-exclude=\"**/*.test.ts\" --test-coverage-lines=88 --test-coverage-branches=88 --test-coverage-functions=74 --test-reporter=lcov --test-reporter-destination=.tmp-e2e/lcov.info --test-reporter=spec --test-reporter-destination=stdout \"lib/**/*.test.ts\"",

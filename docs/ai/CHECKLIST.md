@@ -60,6 +60,21 @@ Rules:
 | `performance` | the smoke checks, then page budgets (sizes, requests, first byte, largest paint, blocking time, layout shift, a slow phone, compression and caching) and load: two bursts, a flood of unknown addresses, a ramp to 100 visitors and a steady 3,000 requests (`e2e/performance.spec.ts`). Results go to the job summary | `E2E_SUITE=performance pnpm e2e:local` |
 | `worst-case` | every page with long, missing, single and very many values (`e2e/worst-case.spec.ts`) | `pnpm e2e:worst` |
 | `smoke` | read-only checks, safe on the live site: every public page, the first project and post, header navigation, feeds and text files, the content API, the form token, headers, the hidden admin, cron secrets (`e2e/smoke.spec.ts`) | `E2E_SUITE=smoke E2E_BASE_URL=<site> pnpm e2e` |
+| `browsers` | the smoke checks again in Firefox, WebKit and as two phones (Pixel 7, iPhone 15). Firefox and WebKit do not install on macOS 13: CI runs them | `E2E_SUITE=browsers pnpm e2e:local -- --project=phone-chrome` |
+| `visual` | a picture of nine public pages at desktop and phone width against the last accepted one (`e2e/visual.spec.ts`). Pictures live in `.tmp-e2e/visual`, not in git | `E2E_SUITE=visual pnpm e2e:local -- --update-snapshots`, change the code, then without the flag |
+| `chaos` | the database goes away under the running site and comes back (`e2e/chaos.spec.ts`). Needs the Docker database | `E2E_SUITE=chaos pnpm e2e:local` |
+
+Other checks outside Playwright's default run:
+
+| Check | What it does | Command |
+| --- | --- | --- |
+| Content API contract | pins the fields and types of `/api/content/v1/*` (`e2e/content-contract.spec.ts`, in `functional`). A removed, renamed or retyped field fails; a new field must be added to the spec | `pnpm e2e:local -- content-contract` |
+| Fuzz | seeded random input for the sanitizer, callback URL, CSV cells, form token, SSRF guard and body reader (`lib/security/fuzz.test.ts`, in `pnpm test`) | `FUZZ_SEED=7 FUZZ_RUNS=20000 node --conditions=react-server --import tsx --test lib/security/fuzz.test.ts` |
+| Migration rules | names sort by date; a destructive statement needs a `-- data-loss:` note; a new required column needs a default (`lib/db/migrations.regression.test.ts`). Applying every migration and the drift check stay in `pnpm e2e:local` | `pnpm test` |
+| Mutation | breaks six security files one operator at a time and reports what no test notices (`scripts/mutation-check.mjs`). Floor 80% | `pnpm test:mutation` |
+| Soak and stress | the same load for minutes, then rising load until it fails (`e2e/performance.spec.ts`) | `E2E_SUITE=performance E2E_SOAK_MINUTES=20 pnpm e2e:local -- --project=performance -g "soak\|stress"` |
+| Lighthouse | accessibility, best practices and SEO at or above 95 on five pages (`scripts/lighthouse-check.mjs`) | `pnpm test:lighthouse http://localhost:3100` against `pnpm e2e:local -- --serve` |
+| Secret scan | gitleaks over every commit, accepted findings in `.gitleaks.toml` | `docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact -c /repo/.gitleaks.toml` |
 
 A new page belongs in the route list of `e2e/worst-case.spec.ts`. A new public section that lists saved content uses `SectionEmpty` when the list is empty, and its title belongs in the `EMPTY` list of the same file. The local servers never call GitHub: `scripts/e2e-offline.mjs` answers for it.
 
@@ -85,9 +100,11 @@ Check each in the diff with file and line. Any miss blocks approval.
 ## 6. CI jobs on a PR (names from workflows)
 
 - `ci.yml`: "Unit & regression tests" (`test:coverage`, with a table by folder in the job summary). "Lint, Type Check & Build" (lint, type check, `verify:packages`, example apps, build). "Package runtime compatibility (Node 20/22)".
-- `e2e.yml`: eight jobs at the same time (functional in two shards, site-wide settings, accessibility in two shards, security probes, smoke and performance, worst case). The first functional shard also runs the route-coverage check. "End-to-end (Playwright, Neon)" (skipped without `NEON_API_KEY`; runs `pnpm e2e`).
-- `security.yml`: "Dependency audit" (`pnpm audit --prod --audit-level=high`) and CodeQL (`javascript-typescript`, `actions`), on each push and pull request and every Monday.
-- `smoke.yml`: the smoke checks against the live site after each production deployment, or by hand.
+- `e2e.yml`: ten jobs at the same time (functional in two shards, site-wide settings, accessibility in two shards, security probes, smoke and performance, other browsers and phones, database outage, worst case). The first functional shard also runs the route-coverage check. "End-to-end (Playwright, Neon)" (skipped without `NEON_API_KEY`; runs `pnpm e2e`).
+- `security.yml`: "Dependency audit" (`pnpm audit --prod --audit-level=high`), CodeQL (`javascript-typescript`, `actions`) and "Secret scan" (gitleaks, every commit), on each push and pull request and every Monday.
+- `visual.yml`: "Visual regression". A push to the default branch takes the accepted pictures (kept in the Actions cache); a pull request compares against them. A wanted change fails once: read the difference in the report artifact, then merge.
+- `deep.yml`: weekly and by hand, never on a push. Lighthouse, an OWASP ZAP baseline scan (`.zap/rules.tsv`), 20 minutes of soak plus stress, and the mutation check.
+- `smoke.yml`: the smoke checks against the live site after each production deployment, every six hours, or by hand.
 - `nextjs-cache.yml`: "Build and Cache Next.js" (`pnpm run build`, on pull requests).
 - `docker.yml`: "Docker" (build, manifest/sign/scan with Trivy, VPS deploy job).
 - `claude-pr-review.yml` ("Claude PR review"), `claude.yml` ("Claude").

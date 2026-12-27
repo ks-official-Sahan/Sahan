@@ -1,0 +1,122 @@
+name: Deep checks
+
+# The slow checks, weekly and on request (Actions > Deep checks > Run workflow), never on a
+# push: each takes minutes to an hour and none belongs in the way of a merge.
+#   - Lighthouse scores on the main pages (scripts/lighthouse-check.mjs)
+#   - OWASP ZAP baseline: a passive scan of the running build (.zap/rules.tsv)
+#   - Soak and stress load (e2e/performance.spec.ts, E2E_SOAK_MINUTES)
+#   - Mutation check of the security code (scripts/mutation-check.mjs)
+# All run against a build made here with a throwaway database, never production. No secrets.
+on:
+  schedule:
+    - cron: "23 2 * * 0"
+  workflow_dispatch:
+
+concurrency:
+  group: sahan-web-deep
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  running-build:
+    name: Lighthouse, ZAP, soak and stress
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CI: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.25.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: "pnpm"
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      # The e2e build and database, left serving on port 3100 for the steps below.
+      - name: Build and serve
+        run: |
+          mkdir -p .tmp-e2e
+          nohup pnpm e2e:local --serve > .tmp-e2e/serve.out 2>&1 &
+          for i in $(seq 1 180); do
+            if [ -f .tmp-e2e/serve.env ] && curl -fsS http://localhost:3100/api/health > /dev/null; then exit 0; fi
+            sleep 5
+          done
+          tail -n 60 .tmp-e2e/serve.out
+          exit 1
+
+      - name: Lighthouse
+        run: node scripts/lighthouse-check.mjs http://localhost:3100
+
+      # Passive: it reads the pages a spider finds and sends no attack. Image pinned by digest.
+      - name: OWASP ZAP baseline
+        if: always()
+        run: |
+          mkdir -p .tmp-e2e/zap && chmod 777 .tmp-e2e/zap && cp .zap/rules.tsv .tmp-e2e/zap/
+          docker run --rm --network host -v "$PWD/.tmp-e2e/zap:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
+            zap-baseline.py -t http://localhost:3100 -m 3 -c rules.tsv -r zap.html -w zap.md
+          cat .tmp-e2e/zap/zap.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Soak and stress
+        if: always()
+        run: |
+          set -a; . .tmp-e2e/serve.env; set +a
+          E2E_SUITE=performance E2E_SOAK_MINUTES=20 pnpm exec playwright test --project=performance --no-deps -g "soak|stress"
+
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deep-checks
+          path: |
+            .tmp-e2e/lighthouse
+            .tmp-e2e/zap/zap.html
+            .tmp-e2e/report
+            .tmp-e2e/server.log
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: ignore
+
+  mutation:
+    name: Mutation check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.25.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: "pnpm"
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Break the security code, one line at a time
+        run: |
+          node scripts/mutation-check.mjs | tee mutation.txt
+          { echo '```'; tail -n 30 mutation.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

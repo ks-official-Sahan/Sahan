@@ -125,10 +125,14 @@ async function load(request: APIRequestContext, name: string, pick: (index: numb
     while (next < total) {
       const path = pick(next++);
       const start = performance.now();
-      const response = await request.get(path);
+      // A dropped connection is a failed request, not a crashed test.
+      const response = await request.get(path).catch((error: Error) => error);
       times.push(performance.now() - start);
-      if (response.status() !== expected) failed.push(`${path} ${response.status()}`);
-      await response.dispose();
+      if (response instanceof Error) failed.push(`${path} ${response.message.split("\n")[0]}`);
+      else {
+        if (response.status() !== expected) failed.push(`${path} ${response.status()}`);
+        await response.dispose();
+      }
     }
   };
   const start = performance.now();
@@ -191,5 +195,47 @@ test.describe("load", () => {
     const [first, last] = [p95(steady.times.slice(0, third)), p95(steady.times.slice(-third))];
     note(`steady: p95 ${Math.round(first)} ms in the first third, ${Math.round(last)} ms in the last`);
     expect(last).toBeLessThan(first * 2 + 100);
+  });
+});
+
+/**
+ * Long and heavy runs, off unless asked for: E2E_SOAK_MINUTES=20 runs them (the weekly
+ * workflow, .github/workflows/deep.yml). Soak looks for a server that slows down or
+ * starts failing with time (a leak); stress looks for the load at which it stops coping.
+ */
+const SOAK_MINUTES = Number(process.env.E2E_SOAK_MINUTES || 0);
+
+test.describe("soak and stress", () => {
+  test.skip(SOAK_MINUTES <= 0, "set E2E_SOAK_MINUTES to run");
+  test.describe.configure({ timeout: (SOAK_MINUTES + 10) * 60_000 });
+
+  test("soak: the same load for minutes on end stays as fast as it started", async ({ request }) => {
+    const p95s: number[] = [];
+    const end = Date.now() + SOAK_MINUTES * 60_000;
+    for (let round = 1; Date.now() < end; round++) {
+      const result = await load(request, `soak round ${round}`, from([...PAGES, ...FILES]), 10, 1_000);
+      expect(result.failed, `round ${round}`).toEqual([]);
+      p95s.push(result.p95);
+    }
+    note(`soak: ${p95s.length} rounds in ${SOAK_MINUTES} min, p95 ${p95s[0]} ms first, ${p95s.at(-1)} ms last, ${Math.max(...p95s)} ms worst`);
+    expect(p95s.at(-1)!).toBeLessThan(p95s[0] * 2 + 100);
+  });
+
+  test("stress: more and more visitors until it fails, then it recovers", async ({ request }) => {
+    let limit = "none found up to 800 visitors";
+    for (const visitors of [100, 200, 400, 800]) {
+      const result = await load(request, `stress ${visitors}`, from(PAGES), visitors, visitors * 5);
+      // The first level is the ramp test's top level, which must hold.
+      if (visitors === 100) expect(result.failed).toEqual([]);
+      if (result.failed.length > 0 || result.p95 > 10_000) {
+        limit = `${visitors} visitors (${result.failed.length} failed, p95 ${result.p95} ms)`;
+        break;
+      }
+    }
+    note(`stress: first level that did not cope: ${limit}`);
+    await expect.poll(async () => (await request.get("/api/health")).status(), { timeout: 30_000 }).toBe(200);
+    const after = await load(request, "pages after the stress", from(PAGES), 5, 50);
+    expect(after.failed).toEqual([]);
+    expect(after.p95).toBeLessThan(1_000);
   });
 });

@@ -7,7 +7,17 @@ import {
   contactAutoReply,
   contactNotify,
   draftAnswersReady,
+  emailChangeVerify,
+  emailChanged,
+  feedbackApproved,
+  feedbackNotify,
+  feedbackThanks,
   forcedLogout,
+  integrationAlert,
+  limitAlert,
+  monitorAlert,
+  providerAlert,
+  signInLinkMail,
   invite,
   mfaCode,
   mfaToggled,
@@ -142,4 +152,32 @@ test("a new sign-in alert carries the sign-in link and its end date, and still g
 test("the token reminder states the real days left", () => {
   const subject = (daysLeft: number) => tokenExpiry({ daysLeft, expiresAt: "now" }).subject;
   assert.deepEqual([0, 1, 5].map(subject), ["GitHub token expires today", "GitHub token expires tomorrow", "GitHub token expires in 5 days"]);
+});
+
+test("the templates added later are safe too, and every link in an email is a full web address", () => {
+  const device = { name: NAME, ip: XSS, browser: XSS, os: XSS, when: XSS };
+  const all = [
+    accountCreated({ name: NAME, creatorName: NAME, role: XSS, signInUrl: URL_OK }),
+    signInLinkMail({ name: NAME, url: URL_OK, validUntil: XSS }),
+    emailChangeVerify({ name: NAME, url: URL_OK, expiresMinutes: 30 }),
+    emailChanged({ ...device, newEmail: `a@b.cd${XSS}` }),
+    feedbackNotify({ name: NAME, roleLine: XSS, rating: 5, message: XSS, adminUrl: URL_OK }),
+    feedbackThanks({ name: NAME }),
+    feedbackApproved({ name: NAME, url: URL_OK }),
+    monitorAlert({ state: "down", product: XSS, monitor: NAME, message: XSS }),
+    providerAlert({ state: "down", purpose: XSS, providers: [{ name: NAME, errorClass: XSS }] }),
+    integrationAlert({ state: "recovered", name: NAME, failures: 3 }),
+    limitAlert({ provider: NAME, model: XSS, period: "daily", metric: XSS, percent: 90 }),
+    invite({ name: NAME, inviterName: NAME, role: XSS, url: URL_OK, expiresHours: 48 }),
+    passwordReset({ name: NAME, url: URL_OK, expiresMinutes: 30 }),
+    topicReady({ title: NAME, url: URL_OK }),
+  ];
+  for (const rendered of all) {
+    assertSafe(rendered);
+    // A mail client has no page to resolve a relative link against, and must never run a script link.
+    for (const [, target] of rendered.html.matchAll(/<a\b[^>]*\bhref="([^"]*)"/gi)) {
+      assert.match(target, /^(https:\/\/|http:\/\/|mailto:)/, `link is not a full address: ${target}`);
+    }
+    assert.equal(/<(script|iframe|form|object|embed)\b/i.test(rendered.html), false, "markup a mail client blocks");
+  }
 });

@@ -1,0 +1,16 @@
+# Secret scan settings (.github/workflows/security.yml, job "Secret scan").
+# The default rules, minus what the first full-history run flagged and a person checked:
+# made-up values in tests, and the names of environment variables.
+title = "sahan"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Test files hold made-up keys, passwords and PEM headers"
+paths = ['''\.test\.ts$''']
+
+[[allowlists]]
+description = "The name of a variable is not its value"
+regexTarget = "line"
+regexes = ['''ANTHROPIC_API_KEY_2''']

@@ -208,7 +208,8 @@ try {
     exitCode = runLive("playwright", "pnpm", ["exec", "playwright", "test", ...playwrightArgs]);
     // A test can pass while the server behind it failed (an error after the
     // response, a broken cron step). Any error the app logged fails the run.
-    const errors = existsSync(SERVER_LOG) ? serverErrors(readFileSync(SERVER_LOG, "utf8")) : [];
+    // The chaos suite stops the database on purpose: the errors that follow are the test.
+    const errors = existsSync(SERVER_LOG) && process.env.E2E_SUITE !== "chaos" ? serverErrors(readFileSync(SERVER_LOG, "utf8")) : [];
     if (errors.length > 0) {
       console.error(`\nThe server logged ${errors.length} error(s) during the run (${SERVER_LOG}):\n${errors.slice(0, 20).join("\n")}`);
       exitCode = 1;

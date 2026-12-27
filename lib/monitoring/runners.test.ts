@@ -400,3 +400,9 @@ describe("parseMonitorConfig", () => {
     assert.equal(parseMonitorConfig("GITHUB_ACTIONS", { repo: "a b/c", workflow: "ci.yml" }).ok, false);
   });
 });
+
+test("assertHttpUrl refuses a URL that carries a user name or a password, either one alone", () => {
+  assert.throws(() => assertHttpUrl("https://user@example.com/"), UnsafeTargetError);
+  assert.throws(() => assertHttpUrl("https://:secret@example.com/"), UnsafeTargetError);
+  assert.equal(assertHttpUrl("https://example.com/a").hostname, "example.com");
+});

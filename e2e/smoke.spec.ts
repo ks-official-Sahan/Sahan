@@ -44,7 +44,14 @@ for (const list of ["/works", "/updates"]) {
 test("a link in the header changes the page without a reload", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => ((window as unknown as { smokeMark: boolean }).smokeMark = true));
-  await page.locator('header a[href="/works"]').first().click();
+  // A phone has the links in a drawer (the "browsers" suite runs this spec as two phones).
+  const menu = page.getByRole("button", { name: "Open navigation" });
+  if (await menu.isVisible()) {
+    await menu.click();
+    await page.locator('#mobile-nav-drawer a[href="/works"]').first().click();
+  } else {
+    await page.locator('header a[href="/works"]').first().click();
+  }
   await expect(page).toHaveURL(/\/works$/);
   await expect(page.locator("h1").first()).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { smokeMark?: boolean }).smokeMark)).toBe(true);

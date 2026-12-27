@@ -63,6 +63,17 @@ jobs:
             id: performance
             name: Smoke & performance budgets
             run: pnpm e2e:local
+          # The read-only smoke checks in Firefox, WebKit and as two phones (playwright.config.ts).
+          - suite: browsers
+            id: browsers
+            name: Other browsers and phones
+            run: pnpm e2e:local
+            browsers: chromium firefox webkit
+          # The database goes away under the running site, then comes back (e2e/chaos.spec.ts).
+          - suite: chaos
+            id: chaos
+            name: Database outage
+            run: pnpm e2e:local
           # Long, single, missing and 1,284 values on every page (e2e/worst-case.spec.ts).
           - suite: worst-case
             id: worst-case
@@ -99,7 +110,7 @@ jobs:
         run: pnpm e2e:coverage
 
       - name: Install Playwright browser
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps ${{ matrix.browsers || 'chromium' }}
 
       - name: Run the suite
         run: ${{ matrix.run }}
