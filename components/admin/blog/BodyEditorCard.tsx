@@ -62,7 +62,7 @@ export default function BodyEditorCard({
           Body
         </h2>
         <span className="text-xs text-muted-foreground" aria-live="polite">
-          {words.toLocaleString()} words · {minutes} min read
+          {words.toLocaleString("en")} words · {minutes} min read
         </span>
 
         <div className="ml-auto flex items-center gap-2">

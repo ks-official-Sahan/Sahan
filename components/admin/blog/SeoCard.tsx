@@ -132,7 +132,7 @@ export default function SeoCard({
       <div className="mt-4 rounded-md border border-border bg-background p-3">
         <p className="mb-2 text-xs font-medium text-muted-foreground">Google search preview</p>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">
             {siteUrl.slice(0, 1).toUpperCase()}
           </span>
           <span className="truncate">

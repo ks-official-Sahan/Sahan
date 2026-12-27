@@ -14,9 +14,9 @@ export function FigureStrip({ children, className }: { children: ReactNode; clas
 
 export function Figure({ label, children, tone }: { label: string; children: ReactNode; tone?: string }) {
   return (
-    <div className="min-w-0 px-5 py-4">
+    <div className="min-w-0 px-4 py-4 s480:px-5">
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className={cn("mt-1.5 text-2xl font-light tabular-nums tracking-tight", tone)}>{children}</dd>
+      <dd className={cn("mt-1.5 text-xl font-light tabular-nums tracking-tight [overflow-wrap:anywhere] s480:text-2xl", tone)}>{children}</dd>
     </div>
   );
 }

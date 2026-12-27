@@ -1,4 +1,5 @@
 import Icon, { type IconSpec } from "@/components/icons/Icon";
+import { initialsOf } from "@/lib/initials";
 import { cn } from "@/lib/utils";
 import type {
   Project,
@@ -71,14 +72,9 @@ const statusIcons: Partial<Record<ProjectStatus, IconSpec>> = {
 const seed = (slug: string) =>
   [...slug].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 101, 7);
 
+// The first two words, as before a colon: a title has no surname to jump to.
 const monogram = (title: string) =>
-  title
-    .replace(/:.*$/, "")
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word[0])
-    .join("")
-    .toUpperCase();
+  initialsOf(title.replace(/:.*$/, "").trim().split(/\s+/).slice(0, 2).join(" "));
 
 export const StatusBadge = ({
   status,
@@ -107,8 +103,8 @@ export const StatusBadge = ({
 };
 
 // Real screenshots and mockups win when present.
-// Without one, the tile falls back to a designed placeholder: a monogram, a
-// glow that starts from a per-project corner, and the platforms it ships on.
+// Without one, or when it does not load, the tile falls back to a designed
+// placeholder: a monogram, a glow that starts from a per-project corner, and the platforms it ships on.
 const ProjectPreview = ({
   project,
   className,
@@ -128,6 +124,36 @@ const ProjectPreview = ({
   } as React.CSSProperties;
   const image = project.image;
   const contain = image?.fit === "contain";
+  const placeholder = (
+    <>
+      <div aria-hidden="true" className="absolute inset-0" style={glow} />
+      <div
+        aria-hidden="true"
+        className="hero-grid absolute inset-0 opacity-70"
+      />
+
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 flex items-center justify-center text-[length:clamp(3rem,2rem+4vw,5.5rem)] font-semibold tracking-[-0.04em] text-bICON"
+      >
+        {monogram(project.title)}
+      </span>
+
+      <div className="absolute bottom-3 left-3 flex items-center gap-1.5">
+        {[...new Set(project.platforms?.map((p) => platformIcons[p]))].map(
+          (icon, index) => (
+            <span
+              key={index}
+              aria-hidden="true"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-bBORDERFADE bg-bFCARD"
+            >
+              <Icon {...icon} size={15} />
+            </span>
+          )
+        )}
+      </div>
+    </>
+  );
 
   return (
     <div
@@ -146,6 +172,7 @@ const ProjectPreview = ({
           src={image.src}
           alt={image.alt}
           preview={image.preview}
+          fallback={placeholder}
           fill
           sizes={sizes}
           // Next 16 deprecates `priority`; eager + high fetch priority is
@@ -159,34 +186,7 @@ const ProjectPreview = ({
           style={contain ? { objectFit: "contain" } : { objectPosition: image.position }}
         />
       ) : (
-        <>
-          <div aria-hidden="true" className="absolute inset-0" style={glow} />
-          <div
-            aria-hidden="true"
-            className="hero-grid absolute inset-0 opacity-70"
-          />
-
-          <span
-            aria-hidden="true"
-            className="absolute inset-0 flex items-center justify-center text-[length:clamp(3rem,2rem+4vw,5.5rem)] font-semibold tracking-[-0.04em] text-bICON"
-          >
-            {monogram(project.title)}
-          </span>
-
-          <div className="absolute bottom-3 left-3 flex items-center gap-1.5">
-            {[...new Set(project.platforms?.map((p) => platformIcons[p]))].map(
-              (icon, index) => (
-                <span
-                  key={index}
-                  aria-hidden="true"
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-bBORDERFADE bg-bFCARD"
-                >
-                  <Icon {...icon} size={15} />
-                </span>
-              )
-            )}
-          </div>
-        </>
+        placeholder
       )}
 
       <StatusBadge

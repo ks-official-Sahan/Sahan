@@ -372,10 +372,10 @@ test.describe("operations as the developer", () => {
     await openSettings(page);
 
     await runNow(page, "blog-publish").click();
-    await toast(page, /^blog-publish ran: \d+ row\(s\) affected\.$/);
+    await toast(page, /^blog-publish ran: \d+ rows? affected\.$/);
 
     await runNow(page, "session-cleanup").click();
-    await toast(page, /^session-cleanup ran: \d+ row\(s\) affected\.$/);
+    await toast(page, /^session-cleanup ran: \d+ rows? affected\.$/);
 
     // sign-in-links emails real links and audit-prune deletes rows past retention; neither runs against the shared fixtures.
 

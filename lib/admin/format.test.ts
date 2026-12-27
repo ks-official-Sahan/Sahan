@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { formatDateTime, relativeTime } from "./format";
+import { countText, formatDateTime, relativeTime } from "./format";
 
 describe("formatDateTime", () => {
   it("prints UTC", () => assert.equal(formatDateTime(new Date("2026-09-21T14:05:00Z")), "21 Sep 2026, 14:05 UTC"));
@@ -23,4 +23,12 @@ describe("relativeTime", () => {
     assert.equal(relativeTime(ago(30 * 86400_000), now), "22 Aug 2026, 12:00 UTC");
   });
   it("says Never for null", () => assert.equal(relativeTime(null, now), "Never"));
+});
+
+describe("countText", () => {
+  it("agrees with the count and groups thousands", () => {
+    assert.equal(countText(1, "inquiry", "inquiries"), "1 inquiry");
+    assert.equal(countText(0, "inquiry", "inquiries"), "0 inquiries");
+    assert.equal(countText(1284, "row"), "1,284 rows");
+  });
 });

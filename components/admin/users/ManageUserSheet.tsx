@@ -11,6 +11,7 @@ import { changeRole, deleteUser, sendReset, sendUserSignInLink, setDisabled } fr
 import { forceLogoutUser } from "@/lib/actions/sessions";
 import { ROLE_LABEL } from "@/lib/admin/roles";
 import type { RoleName } from "@/lib/auth/permissions";
+import { initialsOf } from "@/lib/initials";
 
 import UserFactorsSection from "./UserFactorsSection";
 import { RoleSelect } from "./UserForms";
@@ -48,13 +49,8 @@ export interface UserRowView {
   };
 }
 
-export const initials = (row: Pick<UserRowView, "name" | "email">) =>
-  (row.name?.trim() || row.email)
-    .split(/[\s@._-]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
+/** From the name, or from the part of the address before the @. */
+export const initials = (row: Pick<UserRowView, "name" | "email">) => initialsOf(row.name?.trim() || row.email.split("@")[0].replace(/[._-]+/g, " "));
 
 function Section({ icon, title, children, tone }: { icon: ReactNode; title: string; children: ReactNode; tone?: "danger" }) {
   return (

@@ -1088,15 +1088,20 @@ select:not([multiple]):not([size]) {
 /* Button primitives (docs/plan/redesign-ux-2026-12-adr.md, decision 2).
    48px tall, 24px side padding, pill, one icon 10px from the label. Light
    comes from above: a lit top edge and a shadow that falls down; on dark the
-   shadow becomes a glow. Press answers on pointer-down and springs back. */
+   shadow becomes a glow. Press answers on pointer-down and springs back.
+   A label stays on one line until it is wider than its container, then wraps. */
 @layer components {
   .btn {
-    @apply inline-flex min-h-12 select-none items-center justify-center gap-2.5 whitespace-nowrap rounded-full px-6 text-[17px] font-semibold leading-none outline-offset-4;
+    @apply inline-flex min-h-12 max-w-full shrink-0 select-none items-center justify-center gap-2.5 rounded-full px-6 py-2 text-center text-[17px] font-semibold leading-tight outline-offset-4;
+    overflow-wrap: anywhere;
     transition:
       transform 320ms var(--ease-spring),
       box-shadow 200ms var(--ease-out),
       background-color 200ms var(--ease-out),
       border-color 200ms var(--ease-out);
+  }
+  .btn > svg {
+    flex-shrink: 0;
   }
   .btn:active {
     transform: scale(0.97);

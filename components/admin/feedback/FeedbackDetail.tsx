@@ -74,7 +74,7 @@ function FeedbackDetail({ row, canModerate }: FeedbackDetailProps) {
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">Service</dt>
-                  <dd className="font-medium">{row.serviceName ?? "Not given"}</dd>
+                  <dd className="font-medium [overflow-wrap:anywhere]">{row.serviceName ?? "Not given"}</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">Rating</dt>
@@ -100,7 +100,7 @@ function FeedbackDetail({ row, canModerate }: FeedbackDetailProps) {
               Message
             </h2>
             {/* Plain text only: the writer's words are never rendered as HTML. */}
-            <p className="whitespace-pre-wrap text-[0.9375rem] leading-relaxed">{row.message}</p>
+            <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-[0.9375rem] leading-relaxed">{row.message}</p>
           </section>
 
           <section aria-labelledby="feedback-history-heading" className={cn(cardClass, "space-y-4")}>

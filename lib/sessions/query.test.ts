@@ -9,13 +9,18 @@ const NOW = new Date("2026-10-05T12:00:00.000Z");
 
 test("an empty URL shows active sessions", () => {
   const view = parseSessionView({});
-  assert.deepEqual(view, { q: undefined, status: "active", user: undefined, after: undefined });
+  assert.deepEqual(view, { q: undefined, status: "active", user: undefined, after: undefined, people: undefined });
   assert.equal(sessionViewSearch(view), "");
 });
 
 test("the old ?ended=1 switch still opens every session", () => {
   assert.equal(parseSessionView({ ended: "1" }).status, "all");
   assert.equal(parseSessionView({ ended: "1", status: "ended" }).status, "ended");
+});
+
+test("the people page round-trips, and the first page or junk is left out", () => {
+  assert.equal(sessionViewSearch(parseSessionView({ people: "3" })), "?people=3");
+  for (const people of ["1", "0", "-2", "x", "9999999"]) assert.equal(parseSessionView({ people }).people, undefined);
 });
 
 test("a cursor round-trips to the millisecond and rejects junk", () => {

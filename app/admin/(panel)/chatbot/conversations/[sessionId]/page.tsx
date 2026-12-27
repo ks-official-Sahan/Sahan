@@ -108,12 +108,15 @@ async function ConversationPageContent({ params }: { params: Promise<{ sessionId
         {conversation.messages.length === MESSAGE_LIMIT ? (
           <p className="text-sm text-muted-foreground">Only the last {MESSAGE_LIMIT} messages are shown.</p>
         ) : null}
-        {conversation.messages.length === 0 ? <p className="text-sm text-muted-foreground">No messages were stored.</p> : null}
-        <ol className="space-y-4">
-          {conversation.messages.map((message) => (
-            <Message key={message.id} message={message} />
-          ))}
-        </ol>
+        {conversation.messages.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No messages were stored.</p>
+        ) : (
+          <ol className="space-y-4">
+            {conversation.messages.map((message) => (
+              <Message key={message.id} message={message} />
+            ))}
+          </ol>
+        )}
       </section>
     </div>
   );

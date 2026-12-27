@@ -66,7 +66,7 @@ const HomeHero = ({ content: hero, proof }: HomeHeroProps) => (
 
         <div
           style={stagger(3)}
-          className="hero-rise mt-2 flex w-full short:mt-0 short:items-start flat:mt-0 flex-col gap-3 s480:w-auto s480:flex-row s480:items-center"
+          className="hero-rise mt-2 flex w-full short:mt-0 short:items-start flat:mt-0 flex-col gap-3 s480:w-auto s480:flex-row s480:flex-wrap s480:items-center"
         >
           <Link href={hero.primary.href} className="btn btn-primary arrow-nudge min-h-14 px-7 short:min-h-12 flat:min-h-12">
             {hero.primary.label}

@@ -43,7 +43,7 @@ const SkillGroupCard = ({
       />
 
       {/* SELECTED SKILL */}
-      <div className="relative flex flex-col justify-between">
+      <div className="relative flex min-w-0 flex-col justify-between [overflow-wrap:anywhere]">
         <div aria-hidden="true" className={colorClass}>
           <SkillGlyph skill={selected} size={96} />
         </div>
@@ -62,7 +62,7 @@ const SkillGroupCard = ({
         role="group"
         aria-label={`${type} skills`}
         className={cn(
-          "relative rounded-[20px] border border-bBORDERFADE bg-bFRAME p-2",
+          "relative shrink-0 rounded-[20px] border border-bBORDERFADE bg-bFRAME p-2",
           skills.length > 3
             ? "h-[240px] overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,#000_10%,#000_90%,transparent)]"
             : "flex flex-col gap-2"

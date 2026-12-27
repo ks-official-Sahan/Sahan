@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { countText } from "@/lib/admin/format";
 import { requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import EmptyState from "@/components/admin/ui/EmptyState";
@@ -65,7 +66,7 @@ async function SkillsPageContent() {
               {groups.map((group) => (
                 <tr key={group.id} className="hover:bg-muted/40">
                   <td className={`${tdClass} font-medium`}>{group.label}
-                  <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{group.key} · {group.skills.length} skills</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">{group.key} · {countText(group.skills.length, "skill")}</span>
                   </td>
                   <td className={`${tdClass} text-muted-foreground hidden s640:table-cell`}>{group.key}</td>
                   <td className={`${tdClass} text-muted-foreground hidden s640:table-cell`}>{group.skills.length}</td>

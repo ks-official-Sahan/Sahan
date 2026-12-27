@@ -5,6 +5,7 @@ import { useActionState, useEffect, useMemo, useState, type FormEvent } from "re
 
 import { discardAction, publishAction, restoreAction, saveDraftAction } from "@/lib/actions/content";
 import { idleContentState, type ContentActionState } from "@/lib/actions/content-state";
+import { formatDateTime } from "@/lib/admin/format";
 import { toast } from "@/lib/admin/toast";
 import { validateValues } from "@/lib/cms/field-model";
 import type { FieldDescriptor } from "@/lib/cms/types";
@@ -48,9 +49,6 @@ const SOURCE_TEXT = {
   published: "Showing the published version.",
   defaults: "Nothing saved yet. Showing what the site has today.",
 } as const;
-
-const stamp = (value: string | null) =>
-  value ? new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "";
 
 export default function SectionEditor(props: Props) {
   const { page, section, fields, canEdit, canPublish } = props;
@@ -274,7 +272,7 @@ export default function SectionEditor(props: Props) {
             >
               {props.history.map((item) => (
                 <option key={item.version} value={item.version}>
-                  {`Version ${item.version}${item.status === "PUBLISHED" ? " (live)" : ""}, ${stamp(item.publishedAt ?? item.updatedAt)}${item.note ? `, ${item.note}` : ""}`}
+                  {`Version ${item.version}${item.status === "PUBLISHED" ? " (live)" : ""}, ${formatDateTime(item.publishedAt ?? item.updatedAt)}${item.note ? `, ${item.note}` : ""}`}
                 </option>
               ))}
             </select>

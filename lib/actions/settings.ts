@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 
 import { authorizeAction } from "@/lib/actions/guard";
 import { done, fail, fieldErrorsFrom, type ActionState } from "@/lib/actions/state";
+import { countText } from "@/lib/admin/format";
 import { blogPublishJob, housekeepingPruneJob, sessionCleanupJob } from "@/lib/cron/jobs";
 import { signInLinkRenewJob } from "@/lib/cron/sign-in-links";
 import { auditSafe } from "@/lib/admin/audit";
@@ -323,11 +324,11 @@ function isCronJobName(value: string): value is CronJobName {
  * audit-prune deletes audit rows and needs manageSettings as well (DEVELOPER only).
  */
 export async function runCronJobAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
-  const job = String(formData.get("job") ?? "");
-  if (!isCronJobName(job)) return fail("Unknown job.");
-
   const authz = await authorizeAction("manageCron");
   if (!authz.ok) return fail(authz.error);
+
+  const job = String(formData.get("job") ?? "");
+  if (!isCronJobName(job)) return fail("Unknown job.");
   if (job === "audit-prune" && !hasPermission(authz.user, "manageSettings")) return fail("You do not have permission to do that.");
 
   const result =
@@ -351,9 +352,9 @@ export async function runCronJobAction(_previous: ActionState, formData: FormDat
   });
 
   revalidatePath(ADMIN_SETTINGS_PATH);
-  if ("sent" in result) return done(`${job} ran: ${result.sent} sign-in link(s) emailed.`);
+  if ("sent" in result) return done(`${job} ran: ${countText(result.sent, "sign-in link")} emailed.`);
   const count = "published" in result ? result.published : "deleted" in result ? result.deleted : 0;
-  return done(`${job} ran: ${count} row(s) affected.`);
+  return done(`${job} ran: ${countText(count, "row")} affected.`);
 }
 
 /**

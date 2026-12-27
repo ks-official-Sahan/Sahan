@@ -19,7 +19,7 @@ const UpdatesCard = ({ id, slug, title, date, content, topic, tags }: UpdatesCar
     <div>
       <h3
         id={`update-${id}`}
-        className="text-balance text-xl font-semibold leading-snug s768:text-2xl"
+        className="text-balance text-xl font-semibold leading-snug [overflow-wrap:anywhere] s768:text-2xl"
       >
         {/* The link covers the whole card, so the card is one large target. */}
         <Link href={`/updates/${slug}`} className="focus-visible:outline-none after:absolute after:inset-0 after:rounded-[20px]">

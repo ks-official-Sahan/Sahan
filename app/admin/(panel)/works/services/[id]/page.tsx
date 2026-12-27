@@ -16,6 +16,7 @@ import {
   updateServiceGroupAction,
 } from "@/lib/actions/works";
 import type { ActionState } from "@/lib/actions/state";
+import { countText } from "@/lib/admin/format";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { matchesTraining, parseTrainingFilter } from "@/lib/chatbot/knowledge/tags";
 import { trainingFor } from "@/lib/chatbot/knowledge/training";
@@ -55,7 +56,7 @@ async function EditServiceGroupPageContent({ params, searchParams }: { params: P
       <PageHeader
         back={{ href: "/admin/works/services", label: "Services" }}
         title={group.name}
-        description={`${group.services.length} service(s)`}
+        description={countText(group.services.length, "service")}
       />
 
       <div className={cardClass}>
@@ -75,7 +76,7 @@ async function EditServiceGroupPageContent({ params, searchParams }: { params: P
             <ConfirmSubmitButton
               variant="danger"
               pendingLabel="Deleting…"
-              confirmMessage={`Delete "${group.name}" and its ${group.services.length} service(s)? This cannot be undone.`}
+              confirmMessage={`Delete "${group.name}" and its ${countText(group.services.length, "service")}? This cannot be undone.`}
             >
               Delete group
             </ConfirmSubmitButton>

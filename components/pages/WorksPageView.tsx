@@ -27,7 +27,7 @@ export default function WorksPageView({ content, projects, finalCta, skillGroups
     { value: projects.length, label: "Projects" },
     { value: projects.filter((project) => project.status === "live").length, label: "Live right now" },
     { value: new Set(projects.map(teamOf)).size, label: "Teams and clients" },
-  ];
+  ].filter((stat) => stat.value > 0);
 
   return (
     <div className="w-full overflow-clip font-medium">
@@ -62,7 +62,7 @@ export default function WorksPageView({ content, projects, finalCta, skillGroups
                   {hero.description}
                 </p>
 
-                <dl
+                {stats.length > 0 && <dl
                   style={stagger(3)}
                   className="hero-rise mt-2 flex flex-wrap gap-x-10 gap-y-4"
                 >
@@ -76,7 +76,7 @@ export default function WorksPageView({ content, projects, finalCta, skillGroups
                       </dd>
                     </div>
                   ))}
-                </dl>
+                </dl>}
               </div>
             </HomeContainer>
           </div>

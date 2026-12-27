@@ -1,12 +1,14 @@
 import type { SessionCursor, SessionStatusFilter } from "@/lib/data/user-sessions";
 
-// The sessions screen's view lives in the URL (?q=&status=&user=&after=), so a
+// The sessions screen's view lives in the URL (?q=&status=&user=&after=&people=), so a
 // filtered list can be linked (the users screen links to one person's
 // sessions), reloaded and navigated with Back. Paging is keyset: `after`
 // names the last row of the previous page as `<lastSeenAt ms>.<id>`, so deep
 // pages cost the same as the first. Unknown values fall back to the default.
 
 export const SESSION_PAGE_SIZE = 50;
+/** People per page in the "Force logout" list. */
+export const PEOPLE_PAGE_SIZE = 20;
 
 const STATUSES = ["active", "ended", "all"] as const satisfies readonly SessionStatusFilter[];
 /** Row ids are cuids; anything else in `user` or `after` is ignored rather than sent to the database. */
@@ -18,6 +20,8 @@ export interface SessionView {
   /** Only this person's sessions. */
   user?: string;
   after?: SessionCursor;
+  /** Page of the "Force logout" list; left out for the first. */
+  people?: number;
 }
 
 export type SearchParams = Record<string, string | string[] | undefined>;
@@ -44,11 +48,13 @@ export function parseSessionView(params: SearchParams): SessionView {
       ? "all"
       : "active";
   const user = first(params.user);
+  const people = /^\d{1,5}$/.test(first(params.people) ?? "") ? Number(first(params.people)) : 1;
   return {
     q: first(params.q)?.slice(0, 100),
     status,
     user: user && ID.test(user) ? user : undefined,
     after: decodeCursor(first(params.after)),
+    people: people > 1 ? people : undefined,
   };
 }
 
@@ -60,6 +66,7 @@ export function sessionViewSearch(view: SessionView, patch: Partial<SessionView>
   if (next.status !== "active") params.set("status", next.status);
   if (next.user) params.set("user", next.user);
   if (next.after) params.set("after", encodeCursor(next.after));
+  if (next.people && next.people > 1) params.set("people", String(next.people));
   const text = params.toString();
   return text ? `?${text}` : "";
 }

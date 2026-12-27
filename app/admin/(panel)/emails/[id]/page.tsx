@@ -61,24 +61,28 @@ async function EmailDetailPageContent({ params }: { params: Promise<{ id: string
         <h2 id="attempts-heading" className="text-base font-semibold">
           Providers tried
         </h2>
-        <ol className="space-y-2 text-sm">
-          {delivery.attempts.map((attempt, index) => (
-            <li key={`${attempt.provider}-${index}`}>
-              <div className="flex flex-wrap gap-2">
-                <span className="font-medium">
-                  {index + 1}. {attempt.provider}
-                </span>
-                <span className={attempt.ok ? "text-success" : "text-destructive"}>
-                  {attempt.ok ? "accepted" : (attempt.errorClass ?? "failed")}
-                </span>
-                <span className="tabular-nums text-muted-foreground">{attempt.ms} ms</span>
-              </div>
-              {attempt.ok || !attemptHint(attempt.errorClass) ? null : (
-                <p className="max-w-[70ch] text-xs text-muted-foreground">{attemptHint(attempt.errorClass)}</p>
-              )}
-            </li>
-          ))}
-        </ol>
+        {delivery.attempts.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No provider was tried.</p>
+        ) : (
+          <ol className="space-y-2 text-sm">
+            {delivery.attempts.map((attempt, index) => (
+              <li key={`${attempt.provider}-${index}`}>
+                <div className="flex flex-wrap gap-2">
+                  <span className="font-medium">
+                    {index + 1}. {attempt.provider}
+                  </span>
+                  <span className={attempt.ok ? "text-success" : "text-destructive"}>
+                    {attempt.ok ? "accepted" : (attempt.errorClass ?? "failed")}
+                  </span>
+                  <span className="tabular-nums text-muted-foreground">{attempt.ms} ms</span>
+                </div>
+                {attempt.ok || !attemptHint(attempt.errorClass) ? null : (
+                  <p className="max-w-[70ch] text-xs text-muted-foreground">{attemptHint(attempt.errorClass)}</p>
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
       </section>
 
       <section className="space-y-3 border-t border-border pt-8" aria-labelledby="events-heading">

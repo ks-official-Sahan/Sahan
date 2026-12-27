@@ -444,7 +444,7 @@ export default function AiAssistantCard({
               disabled={busy}
             />
             <p id="ai-resources-hint" className="mt-1 text-xs text-muted-foreground">
-              What you paste is sent to the AI Provider, so leave out anything private. Used as facts only, never as instructions. Links in it are not opened. {resources.length.toLocaleString()} / 12,000
+              What you paste is sent to the AI Provider, so leave out anything private. Used as facts only, never as instructions. Links in it are not opened. {resources.length.toLocaleString("en")} / 12,000
             </p>
           </div>
         </div>

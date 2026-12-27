@@ -6,6 +6,7 @@ import { Modal, Stack, TextInput } from "@mantine/core";
 import { MEDIA_CONFIG, validateMediaFormat } from "@sahan-sac/media-kit/config";
 import { uploadToMediaLibrary } from "@sahan-sac/media-kit/upload-client";
 
+import Thumb from "@/components/admin/media/Thumb";
 import Icon from "@/components/icons/Icon";
 import { useMediaPages } from "@/components/admin/media/use-media-pages";
 import { buttonVariants, fieldClass } from "@/components/admin/ui/styles";
@@ -222,8 +223,7 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
                     className="overflow-hidden rounded-xl border border-border bg-card p-2 text-left transition-colors duration-150 hover:bg-muted/40 aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-primary/40"
                   >
                     {item.kind === "IMAGE" ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- admin thumbnail of a Cloudinary/LOCAL asset
-                      <img src={photoUrl(item.src, 480)} alt="" loading="lazy" className="h-[92px] w-full rounded-md object-cover" />
+                      <Thumb src={photoUrl(item.src, 480)} className="h-[92px] w-full rounded-md object-cover" />
                     ) : (
                       <span className="flex h-[92px] items-center justify-center rounded-md bg-muted/50">
                         <Icon name="file-description" className="size-7" />

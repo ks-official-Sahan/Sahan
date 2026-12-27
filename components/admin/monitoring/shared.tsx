@@ -16,7 +16,7 @@ export const STATUS: Record<Status, { label: string; badge: string; dot: string 
 };
 
 export const pct = (value: number | null) => (value === null ? "No data" : `${value.toFixed(2)}%`);
-export const ms = (value: number | null) => (value === null ? "No data" : `${Math.round(value)} ms`);
+export const ms = (value: number | null) => (value === null ? "No data" : `${Math.round(value).toLocaleString("en")} ms`);
 /** Colour backs the number, never replaces it: amber under 99%, red under 95%. */
 export const uptimeTone = (value: number | null) => (value === null ? "text-muted-foreground" : value < 95 ? "text-destructive" : value < 99 ? "text-warning" : "");
 /** Summary toggles share one look: no native marker, a ring on keyboard focus. */
@@ -52,7 +52,7 @@ export function latencyRangeText(values: number[]): string {
   if (values.length === 0) return "No data";
   const low = Math.min(...values);
   const high = Math.max(...values);
-  return low === high ? `${low} ms` : `${low}–${high} ms`;
+  return low === high ? ms(low) : `${low.toLocaleString("en")}–${ms(high)}`;
 }
 
 /** Decorative unless `label` is given: callers without the same figures in text nearby pass one. */

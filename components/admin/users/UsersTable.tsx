@@ -258,12 +258,14 @@ export default function UsersTable({
                       <span aria-hidden className="mt-0.5 hidden size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold s640:flex">
                         {initials(row)}
                       </span>
-                      <div className="min-w-0">
-                        <div className="truncate font-medium text-foreground">
-                          {row.name ?? row.email}
-                          {row.self ? <span className="ml-2 text-xs font-normal text-muted-foreground">(you)</span> : null}
+                      <div className="min-w-0 max-w-[8.5rem] s480:max-w-[10rem] s768:max-w-[13rem] s1280:max-w-[20rem]">
+                        <div className="flex items-baseline gap-2 font-medium text-foreground">
+                          <span title={row.name ?? row.email} className="truncate">
+                            {row.name ?? row.email}
+                          </span>
+                          {row.self ? <span className="shrink-0 text-xs font-normal text-muted-foreground">(you)</span> : null}
                         </div>
-                        {row.name ? <div className="truncate text-xs text-muted-foreground">{row.email}</div> : null}
+                        {row.name ? <div title={row.email} className="truncate text-xs text-muted-foreground">{row.email}</div> : null}
                         <span className="mt-0.5 block text-xs text-muted-foreground s640:hidden">Last sign-in {row.lastLogin.label}</span>
                         {/* The columns hidden on small screens, folded under the name. */}
                         <div className="mt-1 flex flex-wrap gap-1.5 s768:hidden">

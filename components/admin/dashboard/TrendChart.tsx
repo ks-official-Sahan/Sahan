@@ -16,6 +16,10 @@ export interface TrendSeries {
 const dayLabel = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
 const label = (day: string) => dayLabel.format(new Date(`${day}T00:00:00Z`));
 
+// "1.4M", so a large figure fits the axis. Exact values are in the tooltip and the table.
+const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+const tick = (value: number) => (Math.abs(value) < 1000 ? String(value) : compact.format(value));
+
 type Row = { day: string } & Record<string, number | string | undefined>;
 
 export default function TrendChart({ days, series: shown, decimals = false }: { days: Row[]; series: TrendSeries[]; /** For amounts below 1, such as costs. Counts stay whole. */ decimals?: boolean }) {
@@ -40,7 +44,7 @@ export default function TrendChart({ days, series: shown, decimals = false }: { 
             minTickGap={24}
             tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }}
           />
-          <YAxis allowDecimals={decimals} tickLine={false} axisLine={false} width={decimals ? 64 : 40} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+          <YAxis allowDecimals={decimals} tickLine={false} axisLine={false} width={decimals ? 64 : 40} tickFormatter={tick} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
           <Tooltip
             labelFormatter={(value) => label(String(value))}
             contentStyle={{

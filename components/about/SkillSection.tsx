@@ -7,11 +7,13 @@ import ChipMarquee from "@/components/common/ChipMarquee";
 import SkillChip from "@/components/common/SkillChip";
 import HomeSection from "@/components/home/HomeSection";
 import SectionHeading from "@/components/home/SectionHeading";
+import SectionEmpty from "@/components/site/SectionEmpty";
 import { MySkills } from "@/contents/skills";
 import type { PageContent } from "@/lib/cms/registry";
 import { cn } from "@/lib/utils";
 import type { Skill } from "@/types/skills";
 import type { SkillCategory } from "@/types/skills";
+import Link from "next/link";
 import React, { useMemo, useState } from "react";
 
 interface SkillSectionProps {
@@ -28,7 +30,7 @@ const groupByType = (skills: Skill[]) => {
 };
 
 const SkillSection = ({ content, categories: managedCategories }: SkillSectionProps) => {
-  const categories = managedCategories ?? MySkills.tabs.categories;
+  const categories = useMemo(() => (managedCategories ?? MySkills.tabs.categories).filter((category) => category.skills.length > 0), [managedCategories]);
   const { layoutFilter } = MySkills;
 
   const [layout, setLayout] = useState(layoutFilter.options[0].id);
@@ -106,7 +108,16 @@ const SkillSection = ({ content, categories: managedCategories }: SkillSectionPr
       </div>
     </div>
   ) : (
-    <p className="mt-8 text-sm opacity-70">No skills are published yet.</p>
+    <SectionEmpty
+      icon={{ name: "code-xml" }}
+      title="No skills listed yet."
+      text="The projects show what I work with."
+      action={
+        <Link href="/works" className="btn btn-primary btn-sm">
+          See the work
+        </Link>
+      }
+    />
   );
 
   return (
@@ -116,7 +127,7 @@ const SkillSection = ({ content, categories: managedCategories }: SkillSectionPr
         title={content.skills.title}
         description={content.skills.description}
         action={
-          <div
+          selected && <div
             role="group"
             aria-label="Skill layout"
             className="flex items-center gap-2 rounded-full border border-bBORDERFADE bg-bCARD p-1"
@@ -141,7 +152,7 @@ const SkillSection = ({ content, categories: managedCategories }: SkillSectionPr
         }
       />
 
-      {layout === layoutFilter.options[0].id ? categoryView : <SkillDrum skills={allSkills} />}
+      {!selected || layout === layoutFilter.options[0].id ? categoryView : <SkillDrum skills={allSkills} />}
     </HomeSection>
   );
 };

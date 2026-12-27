@@ -1,12 +1,14 @@
 "use client";
 
 import { HomeContainer } from "@/components/home/HomeSection";
+import SectionEmpty from "@/components/site/SectionEmpty";
 import ProjectCard from "@/components/works/ProjectCard";
 import { platformLabels } from "@/components/works/ProjectPreview";
 import { teamOf } from "@/lib/works/links";
 import { cn } from "@/lib/utils";
 import type { PageContent } from "@/lib/cms/registry";
 import type { Project, ProjectPlatform } from "@/types/project";
+import Link from "next/link";
 import React, { useMemo, useState, useSyncExternalStore } from "react";
 
 type TabId = "all" | "products" | "client";
@@ -101,6 +103,29 @@ const WorksExplorer = ({ content, projects }: WorksExplorerProps) => {
     document.getElementById(`works-tab-${next.id}`)?.focus();
   };
 
+  if (projects.length === 0) {
+    return (
+      <section id="projects" aria-labelledby="projects-title" className="w-full pt-2">
+        <HomeContainer>
+          <h2 id="projects-title" className="sr-only">
+            Projects
+          </h2>
+          <SectionEmpty
+            className=""
+            icon={{ name: "layers" }}
+            title="No projects published yet."
+            text="Case studies will appear here. Until then, tell me what you want to build."
+            action={
+              <Link href="/contact" className="btn btn-primary btn-sm">
+                Contact me
+              </Link>
+            }
+          />
+        </HomeContainer>
+      </section>
+    );
+  }
+
   const first = visible[0];
   const featuredFirst = Boolean(first?.featured);
 
@@ -120,7 +145,7 @@ const WorksExplorer = ({ content, projects }: WorksExplorerProps) => {
           <div
             role="tablist"
             aria-label="Kind of work"
-            className="no-scrollbar -mx-4 flex snap-x gap-1 overflow-x-auto px-4 s640:mx-0 s640:w-fit s640:overflow-visible s640:rounded-full s640:border s640:border-bBORDERFADE s640:bg-bCARD s640:p-1"
+            className="no-scrollbar -mx-4 flex snap-x gap-1 overflow-x-auto px-4 s640:mx-0 s640:w-fit s640:max-w-full s640:rounded-full s640:border s640:border-bBORDERFADE s640:bg-bCARD s640:p-1 s768:max-w-[60%] s768:shrink-0"
           >
             {tabsArray.map((item, index) => {
               const count = sorted.filter(matchers[item.id]).length;
@@ -161,7 +186,7 @@ const WorksExplorer = ({ content, projects }: WorksExplorerProps) => {
           <div
             role="group"
             aria-label="Filter by platform"
-            className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 s640:mx-0 s640:flex-wrap s640:overflow-visible s640:px-0"
+            className="no-scrollbar -mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 s640:mx-0 s640:flex-wrap s640:overflow-visible s640:px-0"
           >
             {(["all", ...platforms] as PlatformFilter[]).map((value) => (
               <button
@@ -170,7 +195,7 @@ const WorksExplorer = ({ content, projects }: WorksExplorerProps) => {
                 aria-pressed={platform === value}
                 onClick={() => setPlatform(value)}
                 className={cn(
-                  "press min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors",
+                  "press min-h-11 shrink-0 whitespace-nowrap s640:max-w-full s640:truncate rounded-full border px-4 text-sm font-medium transition-colors",
                   platform === value
                     ? "border-transparent bg-bICON_FADE text-bICON"
                     : "border-bBORDERFADE bg-bCHIP opacity-80 hover:opacity-100"
@@ -192,10 +217,11 @@ const WorksExplorer = ({ content, projects }: WorksExplorerProps) => {
             <button
               key={value}
               type="button"
+              title={value === "all" ? undefined : value}
               aria-pressed={team === value}
               onClick={() => setTeam(value)}
               className={cn(
-                "press min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors",
+                "press min-h-11 shrink-0 whitespace-nowrap s640:max-w-full s640:truncate rounded-full border px-4 text-sm font-medium transition-colors",
                 team === value
                   ? "border-transparent bg-bICON_FADE text-bICON"
                   : "border-bBORDERFADE bg-bCHIP opacity-80 hover:opacity-100"
@@ -240,9 +266,17 @@ const WorksExplorer = ({ content, projects }: WorksExplorerProps) => {
               ))}
             </div>
           ) : (
-            <p className="py-16 text-center text-sm opacity-70">
-              {results.empty}
-            </p>
+            <SectionEmpty
+              className=""
+              icon={{ lucideIconName: "SearchX" }}
+              title={results.empty}
+              text="Try another kind of work, platform or team."
+              action={
+                <button type="button" onClick={() => selectTab("all")} className="btn btn-quiet btn-sm">
+                  Show all projects
+                </button>
+              }
+            />
           )}
         </div>
       </HomeContainer>

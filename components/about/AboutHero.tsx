@@ -139,7 +139,7 @@ const AboutHero = ({ content, channels }: AboutHeroProps) => {
 
           <div
             style={stagger(4)}
-            className="hero-rise flex w-full flex-col items-stretch justify-center gap-3 s480:w-auto s480:flex-row s480:items-center"
+            className="hero-rise flex w-full flex-col items-stretch justify-center gap-3 s480:w-auto s480:flex-row s480:flex-wrap s480:items-center"
           >
             <Link
               href="/contact"

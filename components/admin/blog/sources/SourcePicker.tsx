@@ -126,7 +126,7 @@ export default function SourcePicker({
     : value.chosen.length && !value.preview
       ? "Loading the preview…"
       : value.preview?.items.length
-        ? `Preview ready: ${value.preview.items.length} ${value.preview.items.length === 1 ? "source" : "sources"}, ${value.preview.text.length.toLocaleString()} characters.`
+        ? `Preview ready: ${value.preview.items.length} ${value.preview.items.length === 1 ? "source" : "sources"}, ${value.preview.text.length.toLocaleString("en")} characters.`
         : null;
 
   return (

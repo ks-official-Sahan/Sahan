@@ -92,7 +92,7 @@ export default async function CvPage() {
     internship: labels.typeLabelInternship,
     freelance: labels.typeLabelFreelance,
   };
-  const skills = skillGroups ?? MySkills.tabs.categories;
+  const skills = (skillGroups ?? MySkills.tabs.categories).filter((group) => group.skills.length > 0);
   // Shipped work only (live or demo, as in the sitemap), in the works page's order: featured first, then newest.
   const works = projects.filter((project) => isIndexableProject(project.status)).sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || Number(b.year) - Number(a.year));
 
@@ -143,71 +143,80 @@ export default async function CvPage() {
           <p className="max-w-[70ch] text-[15px] leading-relaxed opacity-85">{about.bento.cardDescription}</p>
         </Section>
 
-        <Section id="experience" title={labels.title}>
-          <ol className="flex flex-col gap-6 print:gap-3">
-            {experience.map((entry) => (
-              <li key={`${entry.company}-${entry.period}`} className="break-inside-avoid">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                  <h3 className="font-semibold">
-                    {entry.role} ·{" "}
-                    {entry.companyUrl ? (
-                      <a href={entry.companyUrl} className={`text-bICON ${link}`}>
-                        {entry.company}
-                      </a>
-                    ) : (
-                      entry.company
-                    )}
-                  </h3>
-                  <span className="text-sm tabular-nums opacity-70">{entry.period}</span>
-                </div>
-                <p className="text-sm opacity-70">
-                  {[typeLabels[entry.type] ?? entry.type, entry.location].filter(Boolean).join(" · ")}
-                </p>
-                <ul className="mt-2 list-disc space-y-1 pl-5 text-[15px] leading-relaxed opacity-85">
-                  {entry.highlights.map((highlight, index) => (
-                    <li key={index}>{highlight}</li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ol>
-        </Section>
+        {/* A printed CV leaves out a section with nothing in it. */}
+        {experience.length > 0 && (
+          <Section id="experience" title={labels.title}>
+            <ol className="flex flex-col gap-6 print:gap-3">
+              {experience.map((entry) => (
+                <li key={`${entry.company}-${entry.period}`} className="break-inside-avoid">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                    <h3 className="font-semibold">
+                      {entry.role} ·{" "}
+                      {entry.companyUrl ? (
+                        <a href={entry.companyUrl} className={`text-bICON ${link}`}>
+                          {entry.company}
+                        </a>
+                      ) : (
+                        entry.company
+                      )}
+                    </h3>
+                    <span className="text-sm tabular-nums opacity-70">{entry.period}</span>
+                  </div>
+                  <p className="text-sm opacity-70">
+                    {[typeLabels[entry.type] ?? entry.type, entry.location].filter(Boolean).join(" · ")}
+                  </p>
+                  {entry.highlights.length > 0 && (
+                    <ul className="mt-2 list-disc space-y-1 pl-5 text-[15px] leading-relaxed opacity-85">
+                      {entry.highlights.map((highlight, index) => (
+                        <li key={index}>{highlight}</li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </Section>
+        )}
 
-        <Section id="skills" title="Skills">
-          <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-[15px] s640:grid-cols-[180px_1fr] print:grid-cols-[150px_1fr]">
-            {skills.map((group) => (
-              <div key={group.id} className="contents">
-                <dt className="font-semibold">{group.category}</dt>
-                <dd className="opacity-85">{group.skills.map((skill) => skill.name).join(", ")}</dd>
-              </div>
-            ))}
-          </dl>
-        </Section>
-
-        <Section id="projects" title="Selected projects">
-          <ul className="grid grid-cols-1 gap-4 s640:grid-cols-2 print:grid-cols-2 print:gap-3">
-            {works.map((project) => (
-              <li key={project.slug} className="break-inside-avoid">
-                <div className="flex items-baseline justify-between gap-3">
-                  <Link href={`/works/${project.slug}`} className={`font-semibold ${link}`}>
-                    {project.title}
-                  </Link>
-                  <span className="text-sm tabular-nums opacity-70">{project.year}</span>
+        {skills.length > 0 && (
+          <Section id="skills" title="Skills">
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-[15px] s640:grid-cols-[180px_1fr] print:grid-cols-[150px_1fr]">
+              {skills.map((group) => (
+                <div key={group.id} className="contents">
+                  <dt className="font-semibold">{group.category}</dt>
+                  <dd className="opacity-85">{group.skills.map((skill) => skill.name).join(", ")}</dd>
                 </div>
-                <p className="text-sm leading-snug opacity-75">{project.tagline}</p>
-                {project.tech && project.tech.length > 0 && (
-                  <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label={`${project.title} tech`}>
-                    {project.tech.slice(0, 6).map((tech) => (
-                      <li key={tech} className={chip}>
-                        {tech}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Section>
+              ))}
+            </dl>
+          </Section>
+        )}
+
+        {works.length > 0 && (
+          <Section id="projects" title="Selected projects">
+            <ul className="grid grid-cols-1 gap-4 s640:grid-cols-2 print:grid-cols-2 print:gap-3">
+              {works.map((project) => (
+                <li key={project.slug} className="break-inside-avoid">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <Link href={`/works/${project.slug}`} className={`font-semibold ${link}`}>
+                      {project.title}
+                    </Link>
+                    <span className="text-sm tabular-nums opacity-70">{project.year}</span>
+                  </div>
+                  <p className="text-sm leading-snug opacity-75">{project.tagline}</p>
+                  {project.tech && project.tech.length > 0 && (
+                    <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label={`${project.title} tech`}>
+                      {project.tech.slice(0, 6).map((tech) => (
+                        <li key={tech} className={chip}>
+                          {tech}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
 
         <Suspense fallback={null}>
           <GitHubSection />

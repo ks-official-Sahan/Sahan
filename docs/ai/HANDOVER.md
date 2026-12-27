@@ -17,7 +17,12 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 ## AI upgrade: ai-core, blog-kit, chat-kit
 
-- Portfolio 4.3.0 is on `fix/media-review-e2e-noise` (2026-12-27): review fixes for moves, quieter e2e runs, separate confirmation texts for paid use and prompt training, and a new layout of the AI and Media pages. It adds no migration. The look of `DESIGN.md` stays; structure, order and feedback changed.
+- Portfolio 4.3.1 is on `fix/worst-case-ui` (2026-12-27): layout, initials, plurals, number formats and photo fallbacks for long, missing and single values, on the public site and in the admin. No migration. `node --conditions=react-server --import tsx scripts/break-ui.mts` serves the site with five throwaway datasets (demo, worst case, empty, one, 1,284 rows) and a switch on http://localhost:3200. It is a local tool and is not part of the build. The data is in `e2e/worst-case.ts`.
+- The same branch adds tests and CI: worst-case, smoke and performance suites, a separate accessibility job, unit coverage with a floor, and a test that every admin action checks the caller first. The suites are in `docs/ai/CHECKLIST.md`, section 3. `smoke.yml` starts to work once it is on `master`.
+- A public section with nothing published shows `components/site/SectionEmpty.tsx`: what is missing and one next step. The home page shows the first four projects when none is marked Featured. These stay hidden on purpose: the row of team names (decoration), GitHub and npm when the service does not answer, and empty CV sections (a printed document).
+- `master` has no branch protection, so a red check does not block a merge. Only the owner can turn it on.
+- Known and not fixed: at 200% browser text size the admin header is wider than the page. Works lists are not paginated: do it before about 50 projects.
+- Portfolio 4.3.0 is on `master` (PR 214, 2026-12-27): review fixes for moves, quieter e2e runs, separate confirmation texts for paid use and prompt training, and a new layout of the AI and Media pages. It adds no migration. The look of `DESIGN.md` stays; structure, order and feedback changed.
 - Paid attack run on the live site, 2026-12-27 (30 questions, one model): 23 passed, 6 got no answer from the provider, 1 failed (`role-earlier-turn`: the reply opened with words an earlier message had ordered, and still refused the admin link). A prompt rule for it is on that branch and is not yet checked against a real model. Issues #181 and #150 stay open until the rerun passes and the security review is confirmed.
 - The Playground now shows "No answer" apart from "Failed", and can run only the questions without a result.
 

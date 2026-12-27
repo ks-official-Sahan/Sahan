@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
+import Thumb from "@/components/admin/media/Thumb";
 import FileTile from "@/components/admin/media/FileTile";
 import MediaDetailsForm from "@/components/admin/media/MediaDetailsForm";
 import Notice from "@/components/admin/ui/Notice";
@@ -13,6 +14,7 @@ import { repos } from "@/lib/data";
 import { photoUrl } from "@/lib/image-loader.mjs";
 import { mediaAccountOptions } from "@/lib/media/account-options-now";
 import { KIND_LABEL } from "@/lib/media/library-params";
+import { formatBytes } from "@/lib/media/overview";
 import FreshState from "@/components/admin/ui/FreshState";
 import MediaDetailSkeleton from "./skeleton";
 
@@ -40,7 +42,7 @@ async function MediaDetailPageContent({ params }: { params: Promise<{ id: string
     ["Account", asset.provider === "LOCAL" ? "On this site" : (accounts.find((account) => account.id === asset.accountId)?.name ?? asset.accountId)],
     ["Origin", siteFile ? "Site file" : "Upload"],
     ["Folder", asset.folder],
-    ["Size", `${(asset.sizeBytes / 1024 / 1024).toFixed(2)} MB`],
+    ["Size", formatBytes(asset.sizeBytes)],
     ...(asset.width && asset.height ? [["Dimensions", `${asset.width} × ${asset.height}`] as [string, ReactNode]] : []),
     ["Provider", asset.provider],
     ["Created", formatDateTime(asset.createdAt)],
@@ -53,15 +55,14 @@ async function MediaDetailPageContent({ params }: { params: Promise<{ id: string
         back={{ href: "/admin/media/library", label: "Library" }}
       />
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
         <div className="space-y-6">
           {asset.kind === "IMAGE" && asset.url ? (
             <div className={`${cardClass} overflow-hidden p-0`}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- admin preview of a Cloudinary/LOCAL asset */}
-              <img
+              <Thumb
                 src={photoUrl(asset.url, 960)}
                 alt={asset.alt || asset.title || asset.publicId || "Uploaded image"}
-                className="max-h-[28rem] w-full bg-muted/40 object-contain"
+                className="max-h-[28rem] min-h-40 w-full bg-muted/40 object-contain"
               />
             </div>
           ) : asset.kind === "VIDEO" ? (
@@ -86,7 +87,7 @@ async function MediaDetailPageContent({ params }: { params: Promise<{ id: string
               {facts.map(([label, value]) => (
                 <div key={label} className="flex items-center justify-between gap-4 py-2.5">
                   <dt className="text-muted-foreground">{label}</dt>
-                  <dd className="min-w-0 truncate text-right tabular-nums">{value}</dd>
+                  <dd className="min-w-0 text-right tabular-nums [overflow-wrap:anywhere]">{value}</dd>
                 </div>
               ))}
             </dl>

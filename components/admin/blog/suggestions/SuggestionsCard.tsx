@@ -2,6 +2,7 @@
 
 import { type ReactNode, useRef, useState } from "react";
 
+import Thumb from "@/components/admin/media/Thumb";
 import { buttonVariants } from "@/components/admin/ui/styles";
 import type { LinkSuggestion } from "@/lib/blog/suggestions/links";
 import { bodyImages, linkPhrase, setImageAlt, type BodyImage } from "@sahan-sac/blog-kit/suggestion-html";
@@ -278,8 +279,7 @@ function Images({
             return (
               <li key={item.key} className="space-y-3 rounded-md border border-border p-3">
                 <div className="flex flex-wrap items-center gap-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- a small admin thumbnail of any library address */}
-                  <img src={item.src} alt="" loading="lazy" className="size-12 shrink-0 rounded-md border border-border object-cover" />
+                  <Thumb src={item.src} className="size-12 shrink-0 rounded-md border border-border object-cover" />
                   <p className="min-w-0 flex-1 break-words text-sm">
                     <span className="font-medium">{item.name}</span>
                     <span className="mt-0.5 block text-xs text-muted-foreground">{item.alt || "No description"}</span>

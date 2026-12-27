@@ -49,18 +49,20 @@ const WorksBehind = ({ content, skillGroups }: WorksBehindProps) => {
           ))}
         </ChipMarquee>
 
-        <ChipMarquee
-          label={behind.stackLabel}
-          heading={<h3 className="text-sm font-semibold opacity-70">{behind.stackLabel}</h3>}
-          className="flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:[&_h3]:col-span-2"
-          duration={45}
-          reverse
-          minItems={3}
-        >
-          {stack.map((skill) => (
-            <SkillChip key={skill.name} skill={skill} />
-          ))}
-        </ChipMarquee>
+        {stack.length > 0 && (
+          <ChipMarquee
+            label={behind.stackLabel}
+            heading={<h3 className="text-sm font-semibold opacity-70">{behind.stackLabel}</h3>}
+            className="flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:[&_h3]:col-span-2"
+            duration={45}
+            reverse
+            minItems={3}
+          >
+            {stack.map((skill) => (
+              <SkillChip key={skill.name} skill={skill} />
+            ))}
+          </ChipMarquee>
+        )}
       </div>
     </HomeSection>
   );

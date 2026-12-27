@@ -1,22 +1,18 @@
+import ClampedText from "@/components/feedback/ClampedText";
 import Photo from "@/components/site/Photo";
 import type { PublicFeedback } from "@/lib/data/feedback";
+import { initialsOf } from "@/lib/initials";
 import { cn } from "@/lib/utils";
 
-/** Up to two initials, for writers who sent no photo. */
-export function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const letters = parts.length > 1 ? [parts[0], parts[parts.length - 1]] : parts;
-  return letters.map((part) => [...part][0]?.toUpperCase() ?? "").join("") || "?";
-}
-
-export const FeedbackAvatar = ({ name, url, className }: { name: string; url: string | null; className?: string }) =>
-  url ? (
-    <Photo src={url} alt="" width={48} height={48} sizes="48px" className={cn("size-12 shrink-0 rounded-full object-cover", className)} />
-  ) : (
+/** The writer's photo, or their initials when there is none or it does not load. */
+export const FeedbackAvatar = ({ name, url, className }: { name: string; url: string | null; className?: string }) => {
+  const initials = (
     <span aria-hidden="true" className={cn("grid size-12 shrink-0 place-items-center rounded-full bg-bICON_FADE text-sm font-semibold text-bICON", className)}>
       {initialsOf(name)}
     </span>
   );
+  return url ? <Photo src={url} alt="" width={48} height={48} sizes="48px" fallback={initials} className={cn("size-12 shrink-0 rounded-full object-cover", className)} /> : initials;
+};
 
 /** Five stars, read as one phrase by screen readers. A span, because it also sits inside a paragraph. */
 export const Rating = ({ value }: { value: number }) => (
@@ -39,15 +35,17 @@ const FeedbackCard = ({ item, className, large = false }: { item: PublicFeedback
       </span>
     )}
     {item.rating ? <Rating value={item.rating} /> : null}
-    <blockquote className={cn("flex-1 whitespace-pre-line text-pretty text-[15px] leading-relaxed s640:text-base", large && "text-[length:clamp(1.05rem,0.95rem+0.5vw,1.35rem)] s640:text-[length:clamp(1.05rem,0.95rem+0.5vw,1.35rem)]")}>
-      <p>{item.message}</p>
+    <blockquote className={cn("flex-1 whitespace-pre-line text-pretty [overflow-wrap:anywhere] text-[15px] leading-relaxed s640:text-base", large && "text-[length:clamp(1.05rem,0.95rem+0.5vw,1.35rem)] s640:text-[length:clamp(1.05rem,0.95rem+0.5vw,1.35rem)]")}>
+      {large ? <p>{item.message}</p> : <ClampedText text={item.message} />}
     </blockquote>
     <figcaption className="flex items-center gap-3 border-t border-bBORDERFADE pt-5">
       <FeedbackAvatar name={item.name} url={item.avatarUrl} />
       <span className="min-w-0">
-        <span className="block truncate font-semibold">{item.name}</span>
+        <span title={item.name} className="line-clamp-2 font-semibold [overflow-wrap:anywhere]">{item.name}</span>
         {item.roleLine || item.serviceName ? (
-          <span className="block truncate text-sm opacity-70">{[item.roleLine, item.serviceName].filter(Boolean).join(" · ")}</span>
+          <span title={[item.roleLine, item.serviceName].filter(Boolean).join(" · ")} className="line-clamp-2 text-sm opacity-70 [overflow-wrap:anywhere]">
+            {[item.roleLine, item.serviceName].filter(Boolean).join(" · ")}
+          </span>
         ) : null}
       </span>
     </figcaption>

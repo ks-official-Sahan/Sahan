@@ -2,13 +2,14 @@
 
 import Icon from "@/components/icons/Icon";
 import { HomeContainer } from "@/components/home/HomeSection";
+import SectionEmpty from "@/components/site/SectionEmpty";
 import UpdatesCard from "@/components/updates/UpdatesCard";
 import type { PageContent } from "@/lib/cms/registry";
 import { cn } from "@/lib/utils";
 import React, { useMemo, useState } from "react";
 
 const chip =
-  "press min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors";
+  "press inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors lg:max-w-full";
 const on = "border-transparent bg-bICON_FADE text-bICON";
 const off = "border-bBORDERFADE bg-bCHIP text-secondaryT hover:text-foreground";
 // Hick's law: the filter shows the few tags that matter until asked for the rest.
@@ -98,6 +99,26 @@ const UpdatesExplorer = ({ content, posts: initialPosts, nextCursor: initialCurs
     }
   };
 
+  if (posts.length === 0 && !nextCursor) {
+    return (
+      <section aria-label="Updates" className="w-full">
+        <HomeContainer>
+          <SectionEmpty
+            className=""
+            icon={{ lucideIconName: "Rss" }}
+            title="No updates published yet."
+            text="New posts will appear here. Follow the RSS feed to get the first one."
+            action={
+              <a href="/rss.xml" className="btn btn-primary btn-sm">
+                RSS feed
+              </a>
+            }
+          />
+        </HomeContainer>
+      </section>
+    );
+  }
+
   return (
     <section aria-label="Updates" className="w-full">
       <HomeContainer>
@@ -148,7 +169,7 @@ const UpdatesExplorer = ({ content, posts: initialPosts, nextCursor: initialCurs
                     }
                     className={cn(chip, topic === item.name ? on : off)}
                   >
-                    {item.name}
+                    <span className="truncate" title={item.name}>{item.name}</span>
                     <span className="ml-2 tabular-nums opacity-70">
                       {item.count}
                     </span>
@@ -157,32 +178,34 @@ const UpdatesExplorer = ({ content, posts: initialPosts, nextCursor: initialCurs
               </div>
             </div>
 
-            <div className="flex flex-col gap-3">
-              <h2 className="text-sm font-semibold">{content.filters.tagsTitle}</h2>
-              <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 s640:-mx-8 s640:px-8 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
-                {shownTags.map((item) => (
-                  <button
-                    key={item.name}
-                    type="button"
-                    aria-pressed={tag === item.name}
-                    onClick={() => setTag(tag === item.name ? null : item.name)}
-                    className={cn(chip, tag === item.name ? on : off)}
-                  >
-                    #{item.name}
-                  </button>
-                ))}
-                {tags.length > TAG_CAP && (
-                  <button
-                    type="button"
-                    aria-expanded={allTags}
-                    onClick={() => setAllTags(!allTags)}
-                    className="press min-h-11 shrink-0 whitespace-nowrap rounded-full px-3 text-sm font-semibold text-bICON hover:underline"
-                  >
-                    {allTags ? "Show fewer tags" : `Show all ${tags.length} tags`}
-                  </button>
-                )}
+            {tags.length > 0 && (
+              <div className="flex flex-col gap-3">
+                <h2 className="text-sm font-semibold">{content.filters.tagsTitle}</h2>
+                <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 s640:-mx-8 s640:px-8 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
+                  {shownTags.map((item) => (
+                    <button
+                      key={item.name}
+                      type="button"
+                      aria-pressed={tag === item.name}
+                      onClick={() => setTag(tag === item.name ? null : item.name)}
+                      className={cn(chip, tag === item.name ? on : off)}
+                    >
+                      <span className="truncate" title={item.name}>#{item.name}</span>
+                    </button>
+                  ))}
+                  {tags.length > TAG_CAP && (
+                    <button
+                      type="button"
+                      aria-expanded={allTags}
+                      onClick={() => setAllTags(!allTags)}
+                      className="press min-h-11 shrink-0 whitespace-nowrap rounded-full px-3 text-sm font-semibold text-bICON hover:underline"
+                    >
+                      {allTags ? "Show fewer tags" : `Show all ${tags.length} tags`}
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             {filtered && (
               <button

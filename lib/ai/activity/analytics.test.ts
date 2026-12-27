@@ -162,6 +162,7 @@ describe("limitMeters", () => {
 
 test("formatMicros shows dollars with four decimals, prefixed as estimated by the caller", () => {
   assert.equal(formatMicros(1_500_000), "$1.5000");
+  assert.equal(formatMicros(1_284_000_000), "$1,284.0000");
 });
 
 describe("loadActivityAnalytics", () => {

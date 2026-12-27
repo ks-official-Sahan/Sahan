@@ -16,6 +16,7 @@ import {
   updateSkillGroupAction,
 } from "@/lib/actions/works";
 import type { ActionState } from "@/lib/actions/state";
+import { countText } from "@/lib/admin/format";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { matchesTraining, parseTrainingFilter } from "@/lib/chatbot/knowledge/tags";
 import { trainingFor } from "@/lib/chatbot/knowledge/training";
@@ -58,7 +59,7 @@ async function EditSkillGroupPageContent({ params, searchParams }: { params: Pro
         title={group.label}
         description={
           <>
-            <span className="font-mono">{group.key}</span> · {group.skills.length} skill(s)
+            <span className="font-mono">{group.key}</span> · {countText(group.skills.length, "skill")}
           </>
         }
       />
@@ -80,7 +81,7 @@ async function EditSkillGroupPageContent({ params, searchParams }: { params: Pro
             <ConfirmSubmitButton
               variant="danger"
               pendingLabel="Deleting…"
-              confirmMessage={`Delete "${group.label}" and its ${group.skills.length} skill(s)? This cannot be undone.`}
+              confirmMessage={`Delete "${group.label}" and its ${countText(group.skills.length, "skill")}? This cannot be undone.`}
             >
               Delete group
             </ConfirmSubmitButton>
@@ -100,8 +101,8 @@ async function EditSkillGroupPageContent({ params, searchParams }: { params: Pro
         ) : (
           shown.map(({ skill, index }) => (
             <div key={skill.id} className={cardClass}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-medium">{skill.name}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{skill.name}</span>
                 <div className="flex items-center gap-2">
                   <span className={skill.published ? badgeSuccessClass : badgeClass}>{skill.published ? "Published" : "Draft"}</span>
                   {canPublish ? (

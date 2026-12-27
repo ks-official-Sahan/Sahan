@@ -1,6 +1,7 @@
 import Icon from "@/components/icons/Icon";
 import HomeSection from "@/components/home/HomeSection";
 import SectionHeading from "@/components/home/SectionHeading";
+import SectionEmpty from "@/components/site/SectionEmpty";
 import type { PageContent } from "@/lib/cms/registry";
 import type { ExperienceEntry } from "@/types/experience";
 import Link from "next/link";
@@ -33,6 +34,7 @@ const ExperienceSection = ({ content, entries }: ExperienceSectionProps) => {
       description={content.experience.description}
     />
 
+    {entries.length > 0 ? (
     <ol className="mt-10 flex flex-col gap-3">
       {entries.map((entry) => (
         <li
@@ -74,15 +76,30 @@ const ExperienceSection = ({ content, entries }: ExperienceSectionProps) => {
               <div className="text-sm opacity-70">{entry.location}</div>
             )}
 
-            <ul className="max-w-[70ch] list-disc space-y-1.5 pl-5 text-[15px] leading-relaxed opacity-80">
-              {entry.highlights.map((highlight, index) => (
-                <li key={index}>{highlight}</li>
-              ))}
-            </ul>
+            {entry.highlights.length > 0 && (
+              <ul className="max-w-[70ch] list-disc space-y-1.5 pl-5 text-[15px] leading-relaxed opacity-80">
+                {entry.highlights.map((highlight, index) => (
+                  <li key={index}>{highlight}</li>
+                ))}
+              </ul>
+            )}
           </div>
         </li>
       ))}
     </ol>
+    ) : (
+      <SectionEmpty
+        icon={{ name: "file-description" }}
+        title="No roles listed yet."
+        text="My work history is also on LinkedIn."
+        action={
+          <a href="https://www.linkedin.com/in/sahan-sachintha" target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
+            Open LinkedIn
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        }
+      />
+    )}
   </HomeSection>
 );
 };
