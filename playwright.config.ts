@@ -19,11 +19,11 @@ const channel = process.env.E2E_BROWSER_CHANNEL || (existsSync(chromium.executab
 const desktop = devices["Desktop Chrome"];
 const ALONE = /(global-settings|content|auth-flows|ai-admin|ai-chains|ai-history|ai-strict-limits|ai-writing|ai-topics|ai-topic-schedule|media-chain)\.spec\.ts/;
 const A11Y = /(a11y|keyboard-ux|responsive)\.spec\.ts/;
-const OWN_SERVER = /(performance|worst-case)\.spec\.ts/;
+const OWN_PROJECT = /(smoke|performance|worst-case)\.spec\.ts/;
 
 // E2E_SUITE picks the projects. CI gives each suite its own server and job (.github/workflows/e2e.yml).
 const SUITES = {
-  all: ["setup", "chromium", "a11y", "global"],
+  all: ["setup", "smoke", "chromium", "a11y", "global"],
   functional: ["setup", "chromium", "global"],
   a11y: ["setup", "a11y"],
   smoke: ["smoke"],
@@ -58,7 +58,7 @@ export default defineConfig({
   projects: [
     // Signs each role in once and saves the session for the specs that need it.
     { name: "setup", testMatch: /.*\.setup\.ts/, use: desktop },
-    { name: "chromium", dependencies: ["setup"], testIgnore: [ALONE, A11Y, OWN_SERVER], use: desktop },
+    { name: "chromium", dependencies: ["setup"], testIgnore: [ALONE, A11Y, OWN_PROJECT], use: desktop },
     // Accessibility, keyboard and every-width checks: read-only, so CI runs them beside the rest.
     { name: "a11y", dependencies: ["setup"], testMatch: A11Y, use: desktop },
     // Site-wide switches (maintenance, features, cache): alone, one worker, after
@@ -76,7 +76,7 @@ export default defineConfig({
       workers: 1,
       use: desktop,
     },
-    // These need no sign-in, and a quiet server or data of their own: only their suite has them.
+    // These need no sign-in. The last two need a quiet server or data of their own: only their suite has them.
     { name: "smoke", testMatch: /smoke\.spec\.ts/, use: desktop },
     { name: "performance", dependencies: ["smoke"], testMatch: /performance\.spec\.ts/, fullyParallel: false, workers: 1, use: desktop },
     { name: "worst-case", testMatch: /worst-case\.spec\.ts/, timeout: 90_000, use: desktop },

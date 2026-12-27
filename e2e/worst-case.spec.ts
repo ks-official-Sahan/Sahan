@@ -70,6 +70,12 @@ test.describe("the checks themselves", () => {
     });
   }
 
+  test("accept a link whose long name is cut with an ellipsis", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 600 });
+    await page.setContent(`<div style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis;width:120px"><a href="#">Northwind Industries Holdings customer onboarding</a></div>`);
+    expect(await layoutProblems(page)).toEqual([]);
+  });
+
   test("accept a control inside a list that scrolls sideways", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 600 });
     await page.setContent(`<div style="overflow-x:auto;width:200px;display:flex"><span style="flex:0 0 300px">name</span><button>Menu</button></div>`);
@@ -112,11 +118,16 @@ for (const dataset of DATASETS) {
     if (dataset === "empty") return;
     for (const list of DETAILS) {
       test(`${list}: the pages it opens hold`, async ({ page }) => {
-        await visit(page, list);
-        const links = await page.locator(`main a[href^="${list === "/admin/media/library" ? "/admin/media" : list}/"]`).evaluateAll((all) => all.map((a) => new URL((a as HTMLAnchorElement).href).pathname));
-        // Forms, sub-lists and files have their own tests above.
-        const pages = [...new Set(links)].filter((path) => !/\.\w+$|\/(?:new|create)$/.test(path) && !ADMIN.includes(path)).slice(0, dataset === "one" ? 1 : 2);
-        expect(pages.length, "the list links to its rows").toBeGreaterThan(0);
+        // Feedback opens on Pending, and the only entry of "one" is approved.
+        await visit(page, list === "/admin/feedback" ? `${list}?tab=all` : list);
+        let pages: string[] = [];
+        // Some lists load their rows after the page.
+        await expect(async () => {
+          const links = await page.locator(`main a[href^="${list === "/admin/media/library" ? "/admin/media" : list}/"]`).evaluateAll((all) => all.map((a) => new URL((a as HTMLAnchorElement).href).pathname));
+          // Forms, sub-lists and files have their own tests above.
+          pages = [...new Set(links)].filter((path) => !/\.\w+$|\/(?:new|create)$/.test(path) && !ADMIN.includes(path)).slice(0, dataset === "one" ? 1 : 2);
+          expect(pages.length, "the list links to its rows").toBeGreaterThan(0);
+        }).toPass({ timeout: 15_000 });
         for (const path of pages) {
           const errors = await visit(page, path);
           expect([...errors, ...(await problems(page))], path).toEqual([]);
@@ -140,11 +151,11 @@ if (DATASETS.includes("worst")) {
 
     test("a long review is cut, and opens", async ({ page }) => {
       await page.goto("/feedback");
-      const more = page.getByRole("button", { name: "Read more" }).first();
-      const card = page.locator("figure").filter({ has: more }).first();
+      // Found by either label, so it is the same card after the click.
+      const card = page.locator("figure").filter({ has: page.getByRole("button", { name: /Read more|Show less/ }) }).first();
       const height = async () => (await card.locator("blockquote").boundingBox())!.height;
       const cut = await height();
-      await more.click();
+      await card.getByRole("button", { name: "Read more" }).click();
       await expect(card.getByRole("button", { name: "Show less" })).toHaveAttribute("aria-expanded", "true");
       expect(await height()).toBeGreaterThan(cut);
     });

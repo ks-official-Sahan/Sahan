@@ -33,7 +33,8 @@ export function layoutProblems(page: Page): Promise<string[]> {
       if (box.width <= 1 || box.height <= 1) continue; // sr-only
       if (el.matches("a, button, select, textarea, input")) {
         const around = frame(el);
-        const centre = box.left + box.width / 2;
+        // A link inside a line of text may be cut by "…": its start is enough. Anything else needs its centre.
+        const centre = getComputedStyle(el).display === "inline" ? box.left + 24 : box.left + box.width / 2;
         if (!around?.scrolls && (centre > width || (around && centre > around.box.right + 1))) out.add(`cannot be reached: ${describe(el)}`);
       }
       const name = el.getAttribute("class") ?? "";

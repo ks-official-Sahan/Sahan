@@ -133,7 +133,8 @@ test.describe("permissions", () => {
       const fb = uniqueFeedback();
       const id = seedFeedback(fb);
       await page.goto(`/admin/feedback/${id}`);
-      await expect(page.getByText(fb.message)).toBeVisible();
+      // By role: while the page streams in, a hidden copy of the text is there too.
+      await expect(page.getByRole("region", { name: "Message" }).getByText(fb.message)).toBeVisible();
       await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Move to Trash" })).toHaveCount(0);
     });

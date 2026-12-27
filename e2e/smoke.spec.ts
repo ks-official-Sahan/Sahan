@@ -26,7 +26,10 @@ test("the server answers its own health check", async ({ request }) => {
 test("crawlers get a sitemap and rules", async ({ request }) => {
   const sitemap = await request.get("/sitemap.xml");
   expect(sitemap.status()).toBe(200);
-  expect(await sitemap.text()).toContain("<urlset");
+  // An index: its files name the site's main address, so only their paths are asked of this server.
+  const files = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => new URL(match[1]).pathname);
+  expect(files.length).toBeGreaterThan(0);
+  for (const file of files) expect(await (await request.get(file)).text(), file).toMatch(/<urlset[\s\S]*<loc>/);
   const robots = await request.get("/robots.txt");
   expect(robots.status()).toBe(200);
   expect(await robots.text()).toContain("Sitemap:");
