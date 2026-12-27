@@ -17,5 +17,7 @@ allowBuilds:
 
 # Never loaded here (the site is on Postgres): Better Auth's adapters pull it in. The floor
 # keeps its known advisories out of `pnpm audit` (.github/workflows/security.yml).
+# The same value is in package.json (pnpm.overrides): Vercel installs with pnpm 9, which reads
+# only that one and refuses the lockfile when the two differ. Change both together.
 overrides:
   mysql2: '>=3.25.0'
