@@ -34,7 +34,7 @@ interface HomePageViewProps {
 export default function HomePageView({ content, projects, experience, serviceGroups, skillGroups, feedback }: HomePageViewProps) {
   return (
     <div>
-      <HomeHero content={content.hero} proof={<ProofStrip content={content.proof} projects={projects} />} />
+      <HomeHero content={content.hero} proof={<ProofStrip content={content.proof} projects={projects} skillGroups={skillGroups} />} />
       <TeamsMarquee content={content.teams} experience={experience} />
       <FeaturedWorksSection content={content.home} projects={projects} />
       <ServiceOverviewSection content={content.home} serviceGroups={serviceGroups} />

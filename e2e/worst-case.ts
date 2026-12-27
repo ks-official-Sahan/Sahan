@@ -183,6 +183,8 @@ async function main() {
   if (count === undefined) throw new Error("Set BREAK_DATA to worst, empty, one or huge");
 
   await clearLists();
+  // With no post rows at all the site shows its built-in updates (lib/blog/queries.ts); a lone draft shows the real empty page.
+  if (mode === "empty") await db.post.create({ data: { slug: "first-draft", title: "First draft", content: "", contentHtml: "", contentText: "", topic: "General" } });
   if (count > 0) {
     const owner = await db.user.findFirstOrThrow({ select: { id: true } });
     if (mode !== "one") await pageText();

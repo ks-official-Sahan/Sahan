@@ -26,6 +26,11 @@ export function layoutProblems(page: Page): Promise<string[]> {
       out.add(`page is ${root.scrollWidth}px wide on ${width}px: ${wide.slice(0, 3).map(describe).join(", ")}`);
     }
 
+    // A list, tab bar or panel with nothing in it is a heading over a blank box.
+    for (const el of document.querySelectorAll("main :is(ul, ol, dl, [role=tablist], [role=tabpanel])")) {
+      if (!el.childElementCount && !el.textContent?.trim() && !el.closest("[aria-hidden=true], [aria-live]") && el.checkVisibility()) out.add(`empty list: ${describe(el)}`);
+    }
+
     for (const el of document.body.querySelectorAll("a[href], button, select, textarea, input:not([type=hidden]), img, .rounded-full")) {
       // `break-ui` is the dataset switch of scripts/break-ui.mts, not part of the site.
       if (el.closest("[inert], [aria-hidden=true], #break-ui") || !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;

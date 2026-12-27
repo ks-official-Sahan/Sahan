@@ -44,7 +44,7 @@ const AboutPageView = ({ content, home, githubStats, github, packages, projects,
   <div className="w-full overflow-clip font-medium">
     <AboutHero content={content} channels={home.channels} />
     <HomeContainer className="mt-10">
-      <ProofStrip content={home.proof} projects={projects} />
+      <ProofStrip content={home.proof} projects={projects} skillGroups={skillGroups} />
     </HomeContainer>
     <AboutFacts />
     <AboutBento content={content} githubStats={githubStats} />

@@ -1,12 +1,14 @@
 "use client";
 
 import { HomeContainer } from "@/components/home/HomeSection";
+import SectionEmpty from "@/components/site/SectionEmpty";
 import ProjectCard from "@/components/works/ProjectCard";
 import { platformLabels } from "@/components/works/ProjectPreview";
 import { teamOf } from "@/lib/works/links";
 import { cn } from "@/lib/utils";
 import type { PageContent } from "@/lib/cms/registry";
 import type { Project, ProjectPlatform } from "@/types/project";
+import Link from "next/link";
 import React, { useMemo, useState, useSyncExternalStore } from "react";
 
 type TabId = "all" | "products" | "client";
@@ -100,6 +102,29 @@ const WorksExplorer = ({ content, projects }: WorksExplorerProps) => {
     selectTab(next.id);
     document.getElementById(`works-tab-${next.id}`)?.focus();
   };
+
+  if (projects.length === 0) {
+    return (
+      <section id="projects" aria-labelledby="projects-title" className="w-full pt-2">
+        <HomeContainer>
+          <h2 id="projects-title" className="sr-only">
+            Projects
+          </h2>
+          <SectionEmpty
+            className=""
+            icon={{ name: "layers" }}
+            title="No projects published yet."
+            text="Case studies will appear here. Until then, tell me what you want to build."
+            action={
+              <Link href="/contact" className="btn btn-primary btn-sm">
+                Contact me
+              </Link>
+            }
+          />
+        </HomeContainer>
+      </section>
+    );
+  }
 
   const first = visible[0];
   const featuredFirst = Boolean(first?.featured);
@@ -241,9 +266,17 @@ const WorksExplorer = ({ content, projects }: WorksExplorerProps) => {
               ))}
             </div>
           ) : (
-            <p className="py-16 text-center text-sm opacity-70">
-              {results.empty}
-            </p>
+            <SectionEmpty
+              className=""
+              icon={{ lucideIconName: "SearchX" }}
+              title={results.empty}
+              text="Try another kind of work, platform or team."
+              action={
+                <button type="button" onClick={() => selectTab("all")} className="btn btn-quiet btn-sm">
+                  Show all projects
+                </button>
+              }
+            />
           )}
         </div>
       </HomeContainer>

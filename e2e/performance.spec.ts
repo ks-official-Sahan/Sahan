@@ -9,6 +9,8 @@ import { expect, test } from "./test";
 
 const PAGES = ["/", "/about", "/works", "/updates", `/updates/${E2E_POSTS.published.slug}`, "/contact", "/feedback", "/cv"];
 const KB = 1024;
+/** The home page also loads three.js for its 3D hero, after the first paint. */
+const HOME_SCRIPT_BYTES = 410 * KB;
 const BUDGET = { scriptBytes: 340 * KB, documentBytes: 90 * KB, elements: 5_000, largestPaintMs: 2_500, layoutShift: 0.1 };
 
 for (const path of PAGES) {
@@ -39,7 +41,8 @@ for (const path of PAGES) {
     console.log(path, JSON.stringify(seen));
     expect(seen.scriptBytes, "the page loaded scripts").toBeGreaterThan(0);
     expect(seen.largestPaintMs, "a largest paint was seen").toBeGreaterThan(0);
-    for (const key of Object.keys(BUDGET) as (keyof typeof BUDGET)[]) expect.soft(seen[key], key).toBeLessThanOrEqual(BUDGET[key]);
+    const budget = path === "/" ? { ...BUDGET, scriptBytes: HOME_SCRIPT_BYTES } : BUDGET;
+    for (const key of Object.keys(budget) as (keyof typeof BUDGET)[]) expect.soft(seen[key], key).toBeLessThanOrEqual(budget[key]);
   });
 }
 

@@ -63,7 +63,7 @@ export default function GitHubSection({ data, content }: { data: GitHubShowcase;
         </div>
       )}
 
-      <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-8">
+      <div className={`mt-10 grid grid-cols-1 gap-10 lg:gap-8 ${data.repos.length > 0 ? "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]" : ""}`}>
         {data.repos.length > 0 && (
           <div>
             <h3 className="text-xs uppercase tracking-[0.12em] opacity-70">{content.reposTitle}</h3>

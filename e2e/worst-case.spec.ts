@@ -61,6 +61,7 @@ test.describe("the checks themselves", () => {
     ["a control pushed out of a clipped row", `<div style="overflow:hidden;width:200px;display:flex"><span style="flex:0 0 300px">name</span><button>Menu</button></div>`, /cannot be reached: button.*Menu/],
     ["a squashed avatar", `<span class="size-9 rounded-full" style="display:block;width:20px;height:36px">J</span>`, /squashed to 20x36/],
     ["a photo that did not load", `<img alt="" src="data:image/png;base64,AAAA" width="40" height="40">`, /broken image/],
+    ["a list with nothing in it", `<main><h2>Services</h2><ul class="card"></ul></main>`, /empty list: ul/],
   ];
   for (const [name, html, expected] of CASES) {
     test(`find ${name}`, async ({ page }) => {
@@ -115,7 +116,31 @@ for (const dataset of DATASETS) {
       });
     }
 
-    if (dataset === "empty") return;
+    if (dataset === "empty") {
+      const EMPTY: [string, string[]][] = [
+        ["/", ["No projects published yet.", "No services listed yet.", "No tools listed yet."]],
+        ["/about", ["No services listed yet.", "No skills listed yet.", "No roles listed yet."]],
+        ["/works", ["No projects published yet."]],
+        ["/updates", ["No updates published yet."]],
+        ["/feedback", ["No feedback published yet."]],
+      ];
+      for (const [route, titles] of EMPTY) {
+        test(`${route} says what is missing and offers a next step`, async ({ page }) => {
+          await visit(page, route);
+          for (const title of titles) await expect(page.getByText(title, { exact: true })).toBeVisible();
+          for (const empty of await page.locator("[data-empty]").all()) await expect(empty.getByRole("link")).toHaveCount(1);
+          // Counting to zero is not proof, and there is nothing to filter.
+          await expect(page.getByText(/Projects shipped|Technologies used/)).toHaveCount(0);
+          await expect(page.getByRole("button", { name: "Clear filters" })).toHaveCount(0);
+        });
+      }
+      test("/cv leaves out the sections it cannot fill", async ({ page }) => {
+        await visit(page, "/cv");
+        await expect(page.getByRole("heading", { level: 2, name: "Education" })).toBeVisible();
+        await expect(page.getByRole("heading", { level: 2, name: /Experience|Skills|Selected projects/ })).toHaveCount(0);
+      });
+      return;
+    }
     for (const list of DETAILS) {
       test(`${list}: the pages it opens hold`, async ({ page }) => {
         // Feedback opens on Pending, and the only entry of "one" is approved.
