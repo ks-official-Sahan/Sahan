@@ -7,7 +7,7 @@ import FreshState from "@/components/admin/ui/FreshState";
 import LinkRow from "@/components/admin/ui/LinkRow";
 import PageHeader from "@/components/admin/ui/PageHeader";
 import { badgeClass, badgeWarningClass, buttonVariants, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
-import { relativeTime } from "@/lib/admin/format";
+import { countText, relativeTime } from "@/lib/admin/format";
 import { requirePermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
 import TrainingSkeleton from "../training/skeleton";
@@ -63,7 +63,7 @@ async function ImprovementsPageContent() {
             </thead>
             <tbody className="divide-y divide-border">
               {drafts.map((draft) => {
-                const origin = `${ORIGINS[draft.origin] ?? draft.origin}${draft.askCount > 0 ? `, asked ${draft.askCount} times` : ""}`;
+                const origin = `${ORIGINS[draft.origin] ?? draft.origin}${draft.askCount > 0 ? `, asked ${countText(draft.askCount, "time")}` : ""}`;
                 return (
                   <LinkRow key={draft.id} href={`/admin/chatbot/improvements/${draft.id}`} className="hover:bg-muted/40">
                     <td className={`${tdClass} max-w-md`}>

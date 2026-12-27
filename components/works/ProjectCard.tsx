@@ -72,7 +72,7 @@ const ProjectCard = ({ project, variant = "default", priority = false }: Project
       <article
       id={project.slug}
       className={cn(
-        "surface lift group flex h-full flex-col overflow-hidden rounded-[20px] bg-bCARD",
+        "surface lift group relative flex h-full flex-col overflow-hidden rounded-[20px] bg-bCARD",
         featured && "lg:flex-row"
       )}
     >
@@ -82,12 +82,12 @@ const ProjectCard = ({ project, variant = "default", priority = false }: Project
         className={cn(featured && "lg:aspect-auto lg:w-[46%] lg:shrink-0")}
       />
 
-      <div className="flex flex-1 flex-col gap-4 p-6">
+      <div className="flex min-w-0 flex-1 flex-col gap-4 p-6">
         <div>
           <h3
             id={titleId}
             className={cn(
-              "font-semibold leading-snug",
+              "font-semibold leading-snug [overflow-wrap:anywhere]",
               featured ? "text-2xl" : "text-lg"
             )}
           >
@@ -95,7 +95,7 @@ const ProjectCard = ({ project, variant = "default", priority = false }: Project
               {project.title}
             </Link>
           </h3>
-          <p className="mt-1 text-sm opacity-70">{project.tagline}</p>
+          <p className="mt-1 text-sm opacity-70 [overflow-wrap:anywhere]">{project.tagline}</p>
         </div>
 
         <p
@@ -122,7 +122,7 @@ const ProjectCard = ({ project, variant = "default", priority = false }: Project
             {project.organization ?? project.role} · {project.year}
           </span>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={open}
@@ -159,14 +159,14 @@ const ProjectCard = ({ project, variant = "default", priority = false }: Project
       >
         <div className="swap-in flex max-h-[85svh] flex-col gap-6 overflow-y-auto overscroll-contain p-6 s640:p-8">
           <div className="flex items-start justify-between gap-4">
-            <div>
+            <div className="min-w-0">
               <h2
                 id={`${titleId}-dialog`}
-                className="text-2xl font-semibold leading-snug"
+                className="text-2xl font-semibold leading-snug [overflow-wrap:anywhere]"
               >
                 {project.title}
               </h2>
-              <p className="mt-1 text-sm opacity-70">{project.tagline}</p>
+              <p className="mt-1 text-sm opacity-70 [overflow-wrap:anywhere]">{project.tagline}</p>
             </div>
             <button
               type="button"

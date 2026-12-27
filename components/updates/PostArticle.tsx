@@ -148,7 +148,7 @@ export default function PostArticle({ post, related, banner }: { post: BlogPostV
             <details className="surface mt-8 rounded-[20px] bg-bCARD text-sm s1280:hidden">
               <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-5 font-semibold">
                 On this page
-                <span className="text-xs font-medium tabular-nums text-secondaryT">{toc.length} sections</span>
+                <span className="text-xs font-medium tabular-nums text-secondaryT">{toc.length} {toc.length === 1 ? "section" : "sections"}</span>
               </summary>
               <nav aria-label="On this page" className="px-5 pb-4">
                 {tocList}
@@ -181,8 +181,8 @@ export default function PostArticle({ post, related, banner }: { post: BlogPostV
               </h2>
               <ul className="mt-5 grid gap-3 s640:grid-cols-2">
                 {related.map((item) => (
-                  <li key={item.slug} className="s640:only:col-span-2">
-                    <Link href={`/updates/${item.slug}`} className="press surface group block h-full rounded-2xl bg-bCARD p-5">
+                  <li key={item.slug} className="min-w-0 s640:only:col-span-2">
+                    <Link href={`/updates/${item.slug}`} className="press surface group block h-full rounded-2xl bg-bCARD p-5 [overflow-wrap:anywhere]">
                       <span className="mb-2 block text-xs font-medium text-secondaryT">
                         {item.topic} · {item.readMinutes} min read
                       </span>

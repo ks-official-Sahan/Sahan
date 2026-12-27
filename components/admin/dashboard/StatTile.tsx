@@ -34,7 +34,7 @@ export default function StatTile({ href, label, value, icon, caption, trend, del
         <span className="text-sm font-semibold text-muted-foreground">{label}</span>
         <span
           aria-hidden="true"
-          className={`flex size-9 items-center justify-center rounded-full ${tone === "attention" && value > 0 ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+          className={`flex size-9 shrink-0 items-center justify-center rounded-full ${tone === "attention" && value > 0 ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
         >
           {icon}
         </span>

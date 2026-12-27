@@ -24,6 +24,8 @@ const TeamsMarquee = ({ content: teams, experience }: TeamsMarqueeProps) => {
     ]),
   ];
 
+  if (names.length === 0) return null;
+
   return (
     <section aria-label={teams.label} className="w-full pt-2">
       <HomeContainer>
@@ -32,7 +34,7 @@ const TeamsMarquee = ({ content: teams, experience }: TeamsMarqueeProps) => {
         {/* Screen readers get a plain list; the moving copy is decoration. */}
         <ul className="sr-only motion-reduce:not-sr-only motion-reduce:flex motion-reduce:flex-wrap motion-reduce:gap-x-8 motion-reduce:gap-y-2">
           {names.map((name) => (
-            <li key={name} className="text-lg font-semibold opacity-70">
+            <li key={name} className="min-w-0 [overflow-wrap:anywhere] text-lg font-semibold opacity-70">
               {name}
             </li>
           ))}

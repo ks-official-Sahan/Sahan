@@ -30,7 +30,7 @@ export default function ProjectLinks({
             <li
               key={link.url}
               data-link-state="down"
-              className="inline-flex min-h-12 items-center gap-2 rounded-full border border-dashed border-bBORDERFADE px-5 text-[15px] opacity-70"
+              className="inline-flex min-h-12 max-w-full flex-wrap items-center gap-2 rounded-full border border-dashed border-bBORDERFADE px-5 text-[15px] opacity-70"
             >
               <Icon {...linkIcons[link.kind]} size={17} />
               {label}
@@ -39,7 +39,7 @@ export default function ProjectLinks({
           );
         }
         return (
-          <li key={link.url}>
+          <li key={link.url} className="max-w-full">
             <a
               href={link.url}
               target="_blank"

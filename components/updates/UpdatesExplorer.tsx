@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import React, { useMemo, useState } from "react";
 
 const chip =
-  "press min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors";
+  "press inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors lg:max-w-full";
 const on = "border-transparent bg-bICON_FADE text-bICON";
 const off = "border-bBORDERFADE bg-bCHIP text-secondaryT hover:text-foreground";
 // Hick's law: the filter shows the few tags that matter until asked for the rest.
@@ -148,7 +148,7 @@ const UpdatesExplorer = ({ content, posts: initialPosts, nextCursor: initialCurs
                     }
                     className={cn(chip, topic === item.name ? on : off)}
                   >
-                    {item.name}
+                    <span className="truncate" title={item.name}>{item.name}</span>
                     <span className="ml-2 tabular-nums opacity-70">
                       {item.count}
                     </span>
@@ -168,7 +168,7 @@ const UpdatesExplorer = ({ content, posts: initialPosts, nextCursor: initialCurs
                     onClick={() => setTag(tag === item.name ? null : item.name)}
                     className={cn(chip, tag === item.name ? on : off)}
                   >
-                    #{item.name}
+                    <span className="truncate" title={item.name}>#{item.name}</span>
                   </button>
                 ))}
                 {tags.length > TAG_CAP && (

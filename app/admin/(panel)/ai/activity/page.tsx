@@ -45,7 +45,7 @@ function Tokens({ row }: { row: AiRequestView }) {
   return (
     <span className="whitespace-nowrap text-xs">
       {row.estimated ? "about " : ""}
-      {row.inputTokens ?? "?"} in · {row.outputTokens ?? "?"} out
+      {row.inputTokens?.toLocaleString("en") ?? "?"} in · {row.outputTokens?.toLocaleString("en") ?? "?"} out
     </span>
   );
 }

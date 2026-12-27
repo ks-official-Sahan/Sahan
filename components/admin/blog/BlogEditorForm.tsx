@@ -543,7 +543,7 @@ export default function BlogEditorForm({
       <div>
         {/* One column below xl; from xl the sidebar sits beside the main
             column and scrolls on its own, so long posts keep it in reach. */}
-        <div className="grid gap-6 [@media(min-width:1280px)]:grid-cols-[minmax(0,1fr)_360px] [@media(min-width:1536px)]:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 [@media(min-width:1280px)]:grid-cols-[minmax(0,1fr)_360px] [@media(min-width:1536px)]:grid-cols-[minmax(0,1fr)_400px]">
           {/* Main column */}
           <div className="min-w-0 space-y-6">
             <div className={cardClass}>
@@ -612,7 +612,7 @@ export default function BlogEditorForm({
           </div>
 
           {/* Sidebar: two columns of cards on tablets, one sticky column from xl. */}
-          <div className="grid content-start items-start gap-6 lg:grid-cols-2 [@media(min-width:1280px)]:sticky [@media(min-width:1280px)]:top-[8.5rem] [@media(min-width:1280px)]:max-h-[calc(100dvh-9.5rem)] [@media(min-width:1280px)]:grid-cols-1 [@media(min-width:1280px)]:overflow-y-auto [@media(min-width:1280px)]:overscroll-contain [@media(min-width:1280px)]:pb-2 [@media(min-width:1280px)]:pr-1">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start items-start gap-6 lg:grid-cols-2 [@media(min-width:1280px)]:sticky [@media(min-width:1280px)]:top-[8.5rem] [@media(min-width:1280px)]:max-h-[calc(100dvh-9.5rem)] [@media(min-width:1280px)]:grid-cols-1 [@media(min-width:1280px)]:overflow-y-auto [@media(min-width:1280px)]:overscroll-contain [@media(min-width:1280px)]:pb-2 [@media(min-width:1280px)]:pr-1">
             <FeaturedImageCard
               canGenerate={canGenerateImages}
               generating={coverBusy}

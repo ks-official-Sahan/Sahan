@@ -159,13 +159,13 @@ export function LeadDetail({ inquiry, canViewChats = false, children }: LeadDeta
             {inquiry.userAgent && (
               <div>
                 <div className="font-semibold text-muted-foreground">User Agent</div>
-                <div className="truncate text-xs">{inquiry.userAgent}</div>
+                <div title={inquiry.userAgent} className="truncate text-xs">{inquiry.userAgent}</div>
               </div>
             )}
             {inquiry.pagePath && (
               <div>
                 <div className="font-semibold text-muted-foreground">Page</div>
-                <div className="truncate text-xs">{inquiry.pagePath}</div>
+                <div title={inquiry.pagePath} className="truncate text-xs">{inquiry.pagePath}</div>
               </div>
             )}
           </div>
@@ -175,7 +175,7 @@ export function LeadDetail({ inquiry, canViewChats = false, children }: LeadDeta
       {/* Message */}
       <div className={cardClass}>
         <h2 className="mb-2 text-base font-medium">Message</h2>
-        <p className="whitespace-pre-wrap text-sm text-muted-foreground">{inquiry.message}</p>
+        <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm text-muted-foreground">{inquiry.message}</p>
       </div>
 
       {children}

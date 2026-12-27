@@ -6,6 +6,8 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 ## Known open issues
 
+- At 200% browser text size the admin header is wider than the page, also with ordinary names.
+- `/admin/works/projects` and `/works` render every project at once: about 14,000 elements at 120 projects.
 - `next dev` prints the arguments of Server Actions in the terminal, so a credential typed into a local admin form shows there. Production does not. `logging.serverFunctions: false` in `next.config.ts` would stop it.
 - Portfolio 4.1.0: a rollback to 4.0.0 after "Sync site files" can delete a site photo's only original, and the library may fail on music rows. See `docs/ai/ROLLBACK.md`, section 9.
 - Portfolio 4.1.0: a server keeps the list of Media accounts for up to 30 seconds, so another server may use an old setting for that long.
@@ -56,6 +58,12 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-27 | `fix/worst-case-ui` | public layout | The home page scrolled sideways at 320px, and long button labels, titles, topics and team names left their box | `ProjectCard` contains its hidden text; `.btn` wraps once it is as wide as its container; long words break | not checked |
+| 2026-12-27 | `fix/worst-case-ui` | admin layout | A long name pushed Sign out off the header; the blog editor and the lead, media, skill and service pages were wider than a phone | Capped name with a title; `minmax(0,1fr)` columns; long words break | not checked |
+| 2026-12-27 | `fix/worst-case-ui` | hydration | Version dates used the browser's locale, and initials cut an emoji in half, so server and browser text differed | `formatDateTime`; one `initialsOf` (`lib/initials.ts`) on whole graphemes, with a test | not checked |
+| 2026-12-27 | `fix/worst-case-ui` | admin text | "1 inquiries", "skill(s)" and ungrouped tokens, costs and milliseconds | `countText` in `lib/admin/format.ts`; grouped numbers | not checked |
+| 2026-12-27 | `fix/worst-case-ui` | photos | A photo that did not load showed a broken image | Initials or the project placeholder; a photo with an inline preview stays on it | not checked |
+| 2026-12-27 | `fix/worst-case-ui` | sessions | The force logout list rendered every signed-in person | 20 people per page (`people` in `lib/sessions/query.ts`) | not checked |
 | 2026-12-26 | 8acecfe | AI limits | Saving a provider's usage limit silently deleted every saved strict limit | `withLimit` keeps `limits.strict` (`lib/ai/admin/limits.ts`), with a test | not checked |
 | 2026-12-26 | 259f3ff | settings | The maintenance end time was shown and saved as if the local time were UTC | Converted both ways in the Settings form | not checked |
 | 2026-12-26 | d68bc6f | admin dialogs | Confirmations used the browser's own dialogs, which look foreign and cannot name the action | `ConfirmDialog.tsx`; no `window.confirm`, `alert` or `prompt` is left | no |

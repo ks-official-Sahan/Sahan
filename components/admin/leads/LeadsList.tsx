@@ -9,7 +9,7 @@ import type { InquiryRow as Inquiry } from "@/lib/data/inquiries";
 
 import { cn } from "@/lib/utils";
 import { badgeClass, badgeDangerClass, badgeWarningClass, buttonVariants, fieldClass, linkClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
-import { formatDateTime } from "@/lib/admin/format";
+import { countText, formatDateTime } from "@/lib/admin/format";
 
 // A neutral badge matches every other admin list (see users/sessions pages);
 // SPAM alone gets a destructive tint so it still stands out at a glance.
@@ -219,8 +219,7 @@ export function LeadsList({ inquiries, total, page, totalPages, status, source, 
       {/* Pagination */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-sm text-muted-foreground">
-          Showing {inquiries.length === 0 ? 0 : (page - 1) * 50 + 1} to {Math.min(page * 50, total)} of {total}{" "}
-          inquiries
+          Showing {inquiries.length === 0 ? 0 : (page - 1) * 50 + 1} to {Math.min(page * 50, total)} of {countText(total, "inquiry", "inquiries")}
         </div>
         <div className="flex gap-2">
           <button

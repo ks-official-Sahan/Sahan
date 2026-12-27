@@ -259,7 +259,7 @@ const FeedbackForm = ({ services }: FeedbackFormProps) => {
           className={cn(fieldClass, "min-h-[160px] resize-y py-3")}
         />
         <p id={`${id}-count`} className="mt-2 text-right text-xs tabular-nums opacity-60">
-          {length < FEEDBACK_MESSAGE_MIN ? `${FEEDBACK_MESSAGE_MIN - length} more characters needed` : `${length} / ${FEEDBACK_MESSAGE_MAX}`}
+          {length < FEEDBACK_MESSAGE_MIN ? `${FEEDBACK_MESSAGE_MIN - length} more ${FEEDBACK_MESSAGE_MIN - length === 1 ? "character" : "characters"} needed` : `${length} / ${FEEDBACK_MESSAGE_MAX}`}
         </p>
         {error("message")}
       </div>

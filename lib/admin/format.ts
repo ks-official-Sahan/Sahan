@@ -1,4 +1,4 @@
-// Dates for admin tables. Fixed to UTC so the server render and the browser agree
+// Dates and counts for the admin. Dates are fixed to UTC so the server render and the browser agree
 // and a screenshot means the same thing wherever it was taken.
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -25,3 +25,6 @@ export function relativeTime(value: Date | null | undefined, now: number = Date.
   if (days < 14) return unit(days, "day");
   return formatDateTime(value);
 }
+
+/** "1 row", "1,284 rows". */
+export const countText = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;

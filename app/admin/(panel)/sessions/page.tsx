@@ -12,7 +12,7 @@ import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { SUPER_ROLE } from "@/lib/auth/permissions";
 import { getRoleCatalog } from "@/lib/auth/roles";
 import { repos } from "@/lib/data";
-import { parseSessionView, SESSION_PAGE_SIZE, sessionViewSearch, type SearchParams } from "@/lib/sessions/query";
+import { parseSessionView, PEOPLE_PAGE_SIZE, SESSION_PAGE_SIZE, sessionViewSearch, type SearchParams } from "@/lib/sessions/query";
 import { Suspense } from "react";
 import FreshState from "@/components/admin/ui/FreshState";
 import SessionsSkeleton from "./skeleton";
@@ -66,6 +66,10 @@ async function SessionsPageContent({ searchParams }: { searchParams: Promise<Sea
 
   // One entry per signed-in person this actor may sign out.
   const reachable = signedIn.filter((person) => person.id !== actor.id && catalog.canManage(actor, { id: person.id, role: person.role }));
+  const peoplePages = Math.max(1, Math.ceil(reachable.length / PEOPLE_PAGE_SIZE));
+  const peoplePage = Math.min(view.people ?? 1, peoplePages);
+  const people = reachable.slice((peoplePage - 1) * PEOPLE_PAGE_SIZE, peoplePage * PEOPLE_PAGE_SIZE);
+  const peopleHref = (target: number) => `${SESSIONS_PATH}${sessionViewSearch(view, { people: target })}`;
   const narrowed = Boolean(view.q || view.user || view.status !== "active");
 
   return (
@@ -128,7 +132,7 @@ async function SessionsPageContent({ searchParams }: { searchParams: Promise<Sea
             <p className="text-sm text-muted-foreground">Nobody else you manage is signed in.</p>
           ) : (
             <ul className="divide-y divide-border">
-              {reachable.map((person) => (
+              {people.map((person) => (
                 <li key={person.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                   <span className="break-all text-sm">{person.name ?? person.email}</span>
                   <ForceLogoutUserForm userId={person.id} email={person.email} />
@@ -136,6 +140,23 @@ async function SessionsPageContent({ searchParams }: { searchParams: Promise<Sea
               ))}
             </ul>
           )}
+          {peoplePages > 1 ? (
+            <nav aria-label="People pagination" className="mt-4 flex flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground">
+              {peoplePage > 1 ? (
+                <Link href={peopleHref(peoplePage - 1)} scroll={false} className="rounded-md border border-input px-3 py-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
+                  Previous
+                </Link>
+              ) : null}
+              <span aria-current="page">
+                Page {peoplePage} of {peoplePages}
+              </span>
+              {peoplePage < peoplePages ? (
+                <Link href={peopleHref(peoplePage + 1)} scroll={false} className="rounded-md border border-input px-3 py-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
+                  Next
+                </Link>
+              ) : null}
+            </nav>
+          ) : null}
         </section>
       ) : null}
 

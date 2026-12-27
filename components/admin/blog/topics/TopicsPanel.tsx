@@ -205,7 +205,7 @@ export default function TopicsPanel({ topics, available, defaults }: { topics: T
                   move(from, index, from > index ? "up" : "down");
                 }}
                 onKeyDown={(event) => onRowKey(event, index)}
-                className={cn("px-4 py-4 transition-colors duration-150 s640:px-5", dragId === topic.id && "bg-muted/60")}
+                className={cn("px-4 py-4 [contain-intrinsic-size:auto_9rem] [content-visibility:auto] transition-colors duration-150 s640:px-5", dragId === topic.id && "bg-muted/60")}
               >
                 <div
                   // Only the heading row drags, so text in the edit form can be selected.

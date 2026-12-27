@@ -18,8 +18,8 @@ const ROLE_LABEL: Record<string, string> = {
 export default function UserMenu({ user }: { user: UserMenuUser }) {
   return (
     <div className="flex items-center gap-2">
-      <div className="hidden min-w-0 text-right s640:block">
-        <p className="truncate text-sm font-semibold leading-tight">{user.name ?? user.email}</p>
+      <div className="hidden min-w-0 max-w-32 text-right s768:block s1280:max-w-48">
+        <p title={user.name ?? user.email} className="truncate text-sm font-semibold leading-tight">{user.name ?? user.email}</p>
         <p className="truncate text-xs leading-tight text-muted-foreground">
           {ROLE_LABEL[user.role] ?? user.role}
         </p>

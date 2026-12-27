@@ -34,7 +34,7 @@ export default function PageHeader({
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
         <div className="min-w-0 flex-1 basis-72">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+            <h1 className="min-w-0 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">{title}</h1>
             {meta}
           </div>
           {description ? <p className="mt-1.5 max-w-[70ch] text-pretty text-sm text-muted-foreground">{description}</p> : null}

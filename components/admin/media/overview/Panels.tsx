@@ -5,10 +5,10 @@ import FileTile from "@/components/admin/media/FileTile";
 import TrendChartLazy from "@/components/admin/dashboard/TrendChartLazy";
 import ProgressBar from "@/components/admin/ui/ProgressBar";
 import { badgeClass, badgeDangerClass, badgeSuccessClass, badgeWarningClass, linkClass, listFrameClass, thClass } from "@/components/admin/ui/styles";
-import { formatDateTime } from "@/lib/admin/format";
+import { countText, formatDateTime } from "@/lib/admin/format";
 import type { MediaStatFile } from "@/lib/data/media-stats";
 import { photoUrl } from "@/lib/image-loader.mjs";
-import { countText, fileName, fileNote, formatBytes, type AccountHealth, type MediaOverviewData, type Share } from "@/lib/media/overview";
+import { fileName, fileNote, formatBytes, type AccountHealth, type MediaOverviewData, type Share } from "@/lib/media/overview";
 
 // The parts of the Media overview, all rendered on the server except the trend
 // chart. Every bar is decoration: the words beside it carry the figures.

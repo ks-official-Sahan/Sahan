@@ -40,7 +40,7 @@ export type AiLogResult = (typeof AI_RESULTS)[number];
 
 /** Micro-dollars as dollars with four decimals (no currency conversion; the caller says "estimated"). */
 export function formatMicros(micros: number): string {
-  return `$${(micros / 1_000_000).toFixed(4)}`;
+  return `$${(micros / 1_000_000).toLocaleString("en", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`;
 }
 
 export const ACTIVITY_PAGE_SIZE = 50;
@@ -193,5 +193,5 @@ export function activityCursor(row: { createdAt: Date; id: string }): string {
 
 /** A cost for display. Null means the attempt is unpriced: show "Unknown", never zero. */
 export function costLabel(costMicros: number | null): string {
-  return costMicros === null ? "Unknown" : `~$${(costMicros / 1_000_000).toFixed(4)}`;
+  return costMicros === null ? "Unknown" : `~${formatMicros(costMicros)}`;
 }

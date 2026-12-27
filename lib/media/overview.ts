@@ -1,5 +1,6 @@
 import { evaluateCaps } from "@sahan-sac/media-kit/usage";
 
+import { countText } from "@/lib/admin/format";
 import type { MediaKind } from "@/lib/data/media";
 import type { MediaAccountHealthRow, MediaFileList, MediaStatFile, MediaStatsRepo, MediaStorageGroup } from "@/lib/data/media-stats";
 
@@ -29,8 +30,6 @@ export function formatBytes(bytes: number): string {
   }
   return `${value.toLocaleString("en", { maximumFractionDigits: unit === 0 ? 0 : 1 })} ${bytes === 1 ? "byte" : UNITS[unit]}`;
 }
-
-export const countText = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
 
 function percentText(part: number, whole: number): string {
   const percent = whole > 0 ? (part / whole) * 100 : 0;

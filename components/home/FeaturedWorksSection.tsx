@@ -17,6 +17,8 @@ interface FeaturedWorksSectionProps {
 const FeaturedWorksSection = ({ content: home, projects }: FeaturedWorksSectionProps) => {
   const featuredProjects = projects.filter((project) => project.featured);
 
+  if (featuredProjects.length === 0) return null;
+
   return (
     <HomeSection id="works" labelledBy="works-title">
       <SectionHeading

@@ -147,7 +147,7 @@ function modelName(providerId: string, model: string, facts?: DiffFacts): string
 function formatMetric(metric: string, value: unknown): string {
   if (value === undefined || value === null) return "No limit";
   if (typeof value !== "number") return String(value);
-  return metric === "cost" ? `US$${(value / 1_000_000).toFixed(2)}` : String(value);
+  return metric === "cost" ? `US$${(value / 1_000_000).toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : value.toLocaleString("en");
 }
 
 /** The chain list in words; with facts, each entry that will be skipped says why (a plain sentence, not a path). */
