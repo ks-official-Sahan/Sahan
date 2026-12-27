@@ -1,6 +1,6 @@
 name: Smoke
 
-# After each production deployment: is the live site up? Twelve read-only checks in a real
+# After each production deployment: is the live site up? Read-only checks in a real
 # browser (e2e/smoke.spec.ts). No secrets, no sign-in, nothing is written. GitHub runs this
 # event from the default branch, so a change here takes effect once it is on master.
 on:

@@ -59,7 +59,7 @@ Rules:
 | `a11y` | `a11y`, `keyboard-ux`, `responsive`. CI runs it in two shards | `E2E_SUITE=a11y pnpm e2e:local` |
 | `performance` | the smoke checks, then page budgets and a burst of requests (`e2e/performance.spec.ts`) | `E2E_SUITE=performance pnpm e2e:local` |
 | `worst-case` | every page with long, missing, single and very many values (`e2e/worst-case.spec.ts`) | `pnpm e2e:worst` |
-| `smoke` | read-only checks, safe on the live site (`e2e/smoke.spec.ts`) | `E2E_SUITE=smoke E2E_BASE_URL=<site> pnpm e2e` |
+| `smoke` | read-only checks, safe on the live site: every public page, the first project and post, header navigation, feeds and text files, the content API, the form token, headers, the hidden admin, cron secrets (`e2e/smoke.spec.ts`) | `E2E_SUITE=smoke E2E_BASE_URL=<site> pnpm e2e` |
 
 A new page belongs in the route list of `e2e/worst-case.spec.ts`. A new public section that lists saved content uses `SectionEmpty` when the list is empty, and its title belongs in the `EMPTY` list of the same file. The local servers never call GitHub: `scripts/e2e-offline.mjs` answers for it.
 

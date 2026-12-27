@@ -13,7 +13,7 @@ Summary = PR branch name (text after the last `/`), not a reviewed description. 
 
 Portfolio 4.3.0 (review fixes, e2e noise, AI and Media pages) is on master (PR 214).
 
-Not on master yet: Portfolio 4.3.2 (security probes, `security.yml`, sharded e2e jobs, proxy matcher and signed session cookie fixes) on `test/security-ci`, not committed. Portfolio 4.3.1 (worst-case UI fixes, the `break-ui` datasets, and the worst-case, smoke, performance and coverage checks in CI) on `fix/worst-case-ui`; group 3 of the resource audit (portfolio 2.3.3) on `fix/audit-group-3`, and portfolio 2.4.0 (scheduler and Neon fallbacks, photos on Cloudinary, npm 1.0.0) on `feat/resilience-and-images`, which contains it.
+Not on master yet: Portfolio 4.3.2 (security probes, `security.yml`, sharded e2e jobs, proxy matcher and signed session cookie fixes) on `test/security-ci`. Portfolio 4.3.1 (worst-case UI fixes, the `break-ui` datasets, and the worst-case, smoke, performance and coverage checks in CI) on `fix/worst-case-ui`; group 3 of the resource audit (portfolio 2.3.3) on `fix/audit-group-3`, and portfolio 2.4.0 (scheduler and Neon fallbacks, photos on Cloudinary, npm 1.0.0) on `feat/resilience-and-images`, which contains it.
 
 Portfolio 4.0.0 is on master (PR 196): Settings redesign, new email layout, sign-in link in the new-device alert, in-app confirm dialogs, Mistral as a paid provider, default limits under each provider's free allowance, paid use and prompt training set from Providers and Chains.
 
