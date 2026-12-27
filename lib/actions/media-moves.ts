@@ -134,10 +134,10 @@ export async function mediaMoveProgressAction(input: unknown) {
   const parsed = idSchema.safeParse(input);
   if (!parsed.success) return refuse("invalid");
   return run("reading a media move", async () => {
-    const [move, counts, resting] = await Promise.all([repos.mediaMoves.get(parsed.data.id), repos.mediaMoves.counts([parsed.data.id]), movesRest()]);
+    const [move, counts, resting, inFlight] = await Promise.all([repos.mediaMoves.get(parsed.data.id), repos.mediaMoves.counts([parsed.data.id]), movesRest(), repos.mediaMoves.inFlight(parsed.data.id)]);
     if (!move) return refuse("invalid");
     const open = counts.some(({ state, files }) => (state === "waiting" || state === "copied") && files > 0);
     if (!resting && move.state !== "paused" && (open || move.state === "running")) await reviveStalled(move.id);
-    return { ok: true as const, state: move.state, note: move.note, counts, resting };
+    return { ok: true as const, state: move.state, note: move.note, counts, resting, inFlight };
   });
 }

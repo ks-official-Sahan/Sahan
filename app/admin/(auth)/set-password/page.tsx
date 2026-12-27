@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 
 import SetPasswordForm from "@/components/admin/auth/SetPasswordForm";
 import { hashToken, tokenState, verifyTokenTag } from "@/lib/auth/invite-token";
@@ -28,6 +29,8 @@ const card = "rounded-3xl border border-border bg-card p-6 text-card-foreground 
 export const instant = false;
 
 export default async function SetPasswordPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
+  // The database driver draws random bytes when it connects, which a prerender may not do.
+  await connection();
   const { token } = await searchParams;
 
   // The proxy only lets a link with a valid tag reach this page; check again here

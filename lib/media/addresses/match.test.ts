@@ -25,6 +25,10 @@ test("a Cloudinary address keeps its transformation, format and place in a srcse
   assert.equal(swap(`${CLOUD}/sahan/a.b_c.jpg ${CLOUD}/v1/sahan/a.b_c`), `${NEW} https://res.cloudinary.com/two/image/upload/v1800000000/sahan/new`);
 });
 
+test("a Cloudinary address with a variable is the same file", () => {
+  assert.equal(swap(`${CLOUD}/$width_200/c_scale,w_$width/v1/sahan/a.b_c.jpg`), "https://res.cloudinary.com/two/image/upload/$width_200/c_scale,w_$width/v1800000000/sahan/new.jpg");
+});
+
 test("moved to a bucket, a transformed address becomes the plain new one", () => {
   assert.equal(swap(`${CLOUD}/w_480/v1700000000/sahan/a.b_c.webp`, OLD, BUCKET), BUCKET);
   assert.equal(swap(BUCKET, BUCKET, OLD), OLD);

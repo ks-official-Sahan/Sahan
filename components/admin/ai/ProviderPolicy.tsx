@@ -3,7 +3,8 @@
 import { fieldClass } from "@/components/admin/ui/styles";
 import { useId } from "react";
 
-import { POLICY_EMPTY, POLICY_HELP, POLICY_LABEL, usePolicyChange, type PolicyAnswer, type PolicyField } from "./use-policy-change";
+import { POLICY_EMPTY, POLICY_HELP, POLICY_LABEL } from "./policy-copy";
+import { usePolicyChange, type PolicyAnswer, type PolicyField } from "./use-policy-change";
 import { useStepUp } from "./use-step-up";
 
 // Paid use and prompt-training permission for one provider (ticket #139), on its page.

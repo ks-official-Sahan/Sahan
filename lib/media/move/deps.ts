@@ -23,6 +23,8 @@ import { changedKnowledge, planFor } from "./refresh";
 
 /** The search for an address reads all content, so a switch may take longer than the default 5 s. */
 const TX = { timeout: 20_000, maxWait: 5_000 };
+/** The same, inside what is left of the request. */
+const within = (budgetMs = Infinity) => ({ maxWait: Math.min(TX.maxWait, Math.max(1_000, budgetMs * 0.3)), timeout: Math.min(TX.timeout, Math.max(1_000, budgetMs * 0.7)) });
 
 const REFUSED = {
   "read-only": "is read-only",
@@ -56,8 +58,8 @@ async function refresh(changed: ChangedEntity[]): Promise<void> {
 export function moveDeps(): MoveDeps {
   return {
     moves: repos.mediaMoves,
-    transaction: (fn) =>
-      withTx(
+    async transaction(fn, budgetMs) {
+      const result = await withTx(
         (tx) =>
           fn({
             moves: tx.mediaMoves,
@@ -72,8 +74,12 @@ export function moveDeps(): MoveDeps {
               await audit(event, tx);
             },
           }),
-        TX
-      ),
+        within(budgetMs)
+      );
+      // The next file is measured against the room this one left.
+      forgetUsage();
+      return result;
+    },
     files: moveFiles({ fetchFor: (account) => accountFetch(account), cloudinaryFor, remove: ({ account, publicId, resourceType }) => fileStore(account).remove(publicId, resourceType) }),
     account: findAccount,
     target: roomOn,

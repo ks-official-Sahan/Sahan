@@ -43,6 +43,53 @@ function sourceText(chain: OverviewChain): string {
   return "Set by environment variables. No configuration is saved yet.";
 }
 
+type Skipped = OverviewChain["skipped"];
+
+/** The models a chain leaves out, by reason: each reason is read once, with every provider it holds for. */
+function LeftOut({ skipped }: { skipped: Skipped }) {
+  const reasons = new Map<Skipped[number]["reason"], Map<string, Skipped>>();
+  for (const skip of skipped) {
+    const providers = reasons.get(skip.reason) ?? new Map<string, Skipped>();
+    providers.set(skip.provider, [...(providers.get(skip.provider) ?? []), skip]);
+    reasons.set(skip.reason, providers);
+  }
+  return (
+    <div className="space-y-3">
+      <h4 className="text-sm font-semibold">Left out</h4>
+      <dl className="space-y-3 text-sm">
+        {[...reasons].map(([reason, providers]) => (
+          <div key={reason}>
+            <dt className="text-muted-foreground">{SKIP_REASON_TEXT[reason]}</dt>
+            {[...providers].map(([id, skips]) => {
+              const label = providerLabel(id) ?? id;
+              const models = [...new Set(skips.flatMap((skip) => skip.model ?? []))];
+              const details = [...new Set(skips.flatMap((skip) => skip.detail ?? []))];
+              return (
+                <dd key={id} className="mt-1">
+                  {reason === "needs_paid_use" || reason === "trains_on_prompts" ? (
+                    <Link href={`/admin/ai/providers/${id}#policy`} className={`${linkClass} inline-flex min-h-6 items-center`}>
+                      <span className="sr-only">Review </span>
+                      {label}
+                    </Link>
+                  ) : (
+                    <span className="font-medium">{label}</span>
+                  )}
+                  {models.length > 0 ? <code className="block font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">{models.join(", ")}</code> : null}
+                  {details.map((detail) => (
+                    <span key={detail} className="block text-xs text-muted-foreground">
+                      {detail}
+                    </span>
+                  ))}
+                </dd>
+              );
+            })}
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 /** The providers a request tries, in order: the first answers, each next one only if those before it fail. */
 function ChainCard({ chain }: { chain: OverviewChain }) {
   const text = PURPOSE_TEXT[chain.purpose];
@@ -84,31 +131,8 @@ function ChainCard({ chain }: { chain: OverviewChain }) {
           <span className="text-muted-foreground">Nothing answers this purpose yet, so requests show as unavailable until a provider is set up.</span>
         </p>
       )}
-      {leftOut.length > 0 ? (
-        <div className="space-y-2">
-          <h4 className="text-sm font-semibold">Left out</h4>
-          <ul className="space-y-2 text-sm">
-            {leftOut.map((skip, index) => (
-              <li key={`${skip.provider}-${index}`}>
-                <span className="font-medium">{providerLabel(skip.provider) ?? skip.provider}</span>
-                <span className="text-muted-foreground"> · {SKIP_REASON_TEXT[skip.reason]}</span>
-                {skip.reason === "needs_paid_use" || skip.reason === "trains_on_prompts" ? (
-                  <>
-                    {" "}
-                    <Link href={`/admin/ai/providers/${skip.provider}#policy`} className={`${linkClass} inline-block min-h-6`}>
-                      Review<span className="sr-only"> {providerLabel(skip.provider) ?? skip.provider}</span>
-                    </Link>
-                  </>
-                ) : null}
-                {skip.model ? <code className="block break-all font-mono text-xs text-muted-foreground">{skip.model}</code> : null}
-                {skip.detail ? <span className="block text-xs text-muted-foreground">{skip.detail}</span> : null}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      {leftOut.length > 0 ? <LeftOut skipped={leftOut} /> : null}
       <p className="mt-auto border-t border-border pt-4 text-xs text-muted-foreground">
-        {chain.entries.length === 1 ? "Only one provider is configured. If it fails, nothing else is tried. " : ""}
         {sourceText(chain)}
         {notSetUp > 0 ? ` ${notSetUp} more ${notSetUp === 1 ? "provider has" : "providers have"} no key.` : ""}
       </p>
@@ -166,7 +190,10 @@ async function AiOverviewContent() {
   const fallback = chains.find((chain) => chain.source === "last_known" || chain.source === "free_only");
   const limitReached = repliesToday !== null && repliesToday >= dailyReplyLimit;
   const setUp = providers.filter((status) => status.configured).length;
-  const attention = Boolean(fallback) || unreadable.length > 0 || repliesToday === null || nearLimits.length > 0 || waiting.length > 0 || retired.length > 0;
+  // A purpose nothing answers, or that has no second provider: the first thing to know on this page.
+  const unanswered = chains.filter((chain) => chain.entries.length === 0).map((chain) => PURPOSE_TEXT[chain.purpose].title);
+  const noBackup = chains.filter((chain) => new Set(chain.entries.map((entry) => entry.group)).size === 1).map((chain) => PURPOSE_TEXT[chain.purpose].title);
+  const attention = unanswered.length > 0 || noBackup.length > 0 || Boolean(fallback) || unreadable.length > 0 || repliesToday === null || nearLimits.length > 0 || waiting.length > 0 || retired.length > 0;
 
   return (
     <div className="space-y-8">
@@ -228,6 +255,28 @@ async function AiOverviewContent() {
           {fallback ? (
             <Notice tone="danger" alert title={<h3 className="font-semibold">The saved configuration could not be read</h3>}>
               <p>{fallback.source === "last_known" ? `Using version ${fallback.version} from before.` : "Only free providers from the environment are used."}</p>
+            </Notice>
+          ) : null}
+          {unanswered.length > 0 ? (
+            <Notice tone="danger" title={<h3 className="font-semibold">Nothing answers {unanswered.join(" or ")}</h3>}>
+              <p>
+                Requests show as unavailable. Set up a provider on{" "}
+                <Link href="/admin/ai/providers" className={linkClass}>
+                  Providers
+                </Link>
+                .
+              </p>
+            </Notice>
+          ) : null}
+          {noBackup.length > 0 ? (
+            <Notice tone="warning" title={<h3 className="font-semibold">{noBackup.join(" and ")}: only one provider can answer</h3>}>
+              <p>
+                If it fails, no other provider is tried. Add a second one on{" "}
+                <Link href="/admin/ai/chains" className={linkClass}>
+                  Chains
+                </Link>
+                {" "}or allow one that is left out below.
+              </p>
             </Notice>
           ) : null}
           {unreadable.length > 0 ? (

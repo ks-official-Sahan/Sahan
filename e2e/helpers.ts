@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+
 import { expect, type Page } from "@playwright/test";
 
 import { totpAt } from "../packages/auth-kit/src/mfa/totp";
@@ -13,6 +15,9 @@ export const STORAGE_STATE = {
   manager: ".tmp-e2e/state/manager.json",
   developer: ".tmp-e2e/state/developer.json",
 } as const;
+
+/** Node's flag for .env.local, only when the file exists: Node prints a warning for a missing one. */
+export const ENV_FILE = existsSync(".env.local") ? ["--env-file=.env.local"] : [];
 
 /** Required environment for the admin specs; the CI job sets all three. */
 export function adminEnv() {

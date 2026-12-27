@@ -20,6 +20,8 @@ const smallBase = `${buttonBase} h-9 px-3.5 text-[13px] [@media(pointer:coarse)]
 
 export const buttonVariants = {
   primary: `${buttonBase} h-12 bg-primary px-6 text-[1.0625rem] text-primary-foreground shadow-[var(--admin-glow)] hover:brightness-110`,
+  /** The main action where a 48px pill is too big: a toolbar, or a card that saves by itself. */
+  smallPrimary: `${smallBase} bg-primary text-primary-foreground hover:brightness-110`,
   secondary: `${buttonBase} h-12 border border-input bg-card px-6 text-[0.9375rem] hover:border-foreground/50 hover:bg-muted`,
   danger: `${buttonBase} h-12 bg-destructive px-6 text-[0.9375rem] text-destructive-foreground hover:brightness-110`,
   small: `${smallBase} border border-input bg-card hover:border-foreground/50 hover:bg-muted`,
@@ -38,6 +40,10 @@ export const tableFrameClass = "relative overflow-x-auto overscroll-x-contain ro
 export const listFrameClass = "overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--admin-lift)]";
 /** Rows inside a section card: a quiet outline, no second lift. */
 export const insetListClass = "divide-y divide-border overflow-hidden rounded-xl border border-border";
+/** On a `small` button beside others that matter more: no outline until it is pointed at. */
+export const quietButtonClass = "border-transparent bg-transparent text-muted-foreground hover:text-foreground";
+/** The tiles of the Media library: 2 columns on phones, 5 from 1280px. */
+export const tileGridClass = "grid grid-cols-2 gap-4 s640:grid-cols-3 lg:grid-cols-4 s1280:grid-cols-5";
 /**
  * A table's selection box. `block` drops the inline baseline gap, which pushed
  * the box below its row's text; a body cell adds `mt-0.5` so the 16px box

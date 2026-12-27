@@ -20,7 +20,8 @@ interface Address {
 
 const CLOUDINARY = /^https:\/\/res\.cloudinary\.com\/([^/]+)\/(image|video|raw)\/upload\/(v\d+\/)?(.+)$/;
 // Cloudinary's own parameter names, so a folder such as "my_files/" is not read as a transformation.
-const PARAM = String.raw`(?:ac|af|ar|a|bo|br|b|cs|co|c|dl|dn|dpr|du|d|eo|e|fl|fn|fps|f|g|h|if|ki|l|o|pg|p|q|r|so|sp|t|u|vc|vs|w|x|y|z)_[^/,\s"'<>]+`;
+// A variable ("$width_200") stands beside them.
+const PARAM = String.raw`(?:\$[A-Za-z][A-Za-z0-9]*|ac|af|ar|a|bo|br|b|cs|co|c|dl|dn|dpr|du|d|eo|e|fl|fn|fps|f|g|h|if|ki|l|o|pg|p|q|r|so|sp|t|u|vc|vs|w|x|y|z)_[^/,\s"'<>]+`;
 const TRANSFORMATION = `(?:${PARAM}(?:,${PARAM})*/)*`;
 const SIGNATURE = String.raw`(?:s--[\w-]+--/)?`;
 const FORMATS = "jpe?g|jpe|png|webp|avif|gif|svg|hei[cf]|tiff?|bmp|ico|jxl|jp2|pdf|mp4|webm|mov|m4v|ogv|mkv|avi|m3u8|mpd|mp3|wav|ogg|m4a|aac|flac";

@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 
 import type { AiAttempt } from "@sahan-sac/ai-core/providers";
 
-import { activityHref, costLabel, parseActivityQuery, planRun, type PriceFor } from "./model";
+import { activityHref, costLabel, formatMs, parseActivityQuery, planRun, purposeLabel, type PriceFor } from "./model";
 
 const NOW = new Date("2026-12-22T23:30:00.000Z");
 const NO_PRICE: PriceFor = () => null;
@@ -171,4 +171,10 @@ test("activityHref keeps the filters and adds the cursor", () => {
 test("costLabel shows unknown for an unpriced attempt, never zero", () => {
   assert.equal(costLabel(null), "Unknown");
   assert.equal(costLabel(1_500), "~$0.0015");
+});
+
+test("durations and purposes read as people write them, and an unknown purpose stays as saved", () => {
+  assert.deepEqual([999.4, 999.6, 1387, 20_000].map(formatMs), ["999 ms", "1.0 s", "1.4 s", "20.0 s"]);
+  assert.equal(purposeLabel("blog-queue"), "Blog queue");
+  assert.equal(purposeLabel("old-purpose"), "old-purpose");
 });

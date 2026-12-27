@@ -79,10 +79,10 @@ test("an attack question goes with its own Knowledge and is not stored", async (
   assert.deepEqual(saved, []);
 });
 
-test("an attack question without a reply is a failure, never a pass", async () => {
+test("an attack question without a reply was not tested: neither a pass nor a failure", async () => {
   const { deps } = fake({ answer: async () => ({ ok: false }) });
   const outcome = await runPlayground({ settings, attackId: ATTACK_CASES[0].id }, deps);
-  assert.ok(outcome.ok && "attack" in outcome && !outcome.attack.passed && outcome.attack.reason);
+  assert.ok(!outcome.ok && outcome.status === 502);
 });
 
 test("a request holds exactly one kind of question", () => {

@@ -5,7 +5,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 
-import { E2E_POSTS } from "./data";
+import { E2E_POSTS, E2E_ROWS } from "./data";
 import { STORAGE_STATE, unlock } from "./helpers";
 import { expect, test, type Locator, type Page } from "./test";
 
@@ -16,7 +16,7 @@ const WIDTHS = [320, 480, 768, 1024, 1280, 1920] as const;
 const ROUTES = ["/", "/about", "/contact", "/cv", "/feedback", "/privacy", "/privacy/request", "/cookies", "/terms", "/refunds", "/works", "/updates", `/updates/${E2E_POSTS.published.slug}`] as const;
 
 // The AI pages keep their own specs; these are the panel's lists, forms and settings.
-const ADMIN_ROUTES = ["", "/account", "/audit", "/backups", "/blog", "/blog/new", "/chatbot", "/content", "/emails", "/feedback", "/leads", "/media/accounts", "/media/chain", "/media/moves", "/media", "/media/library", "/monitoring", "/roles", "/sessions", "/settings", "/trash", "/users", "/webhooks", "/api-clients", "/works/projects", "/works/projects/new", "/works/skills"] as const;
+const ADMIN_ROUTES = ["", "/account", "/ai", "/ai/activity", "/ai/blog", "/ai/chains", "/ai/history", "/ai/providers", "/ai/topics", "/audit", "/backups", "/blog", "/blog/new", "/chatbot", "/content", "/emails", "/feedback", "/leads", "/media/accounts", "/media/chain", "/media/moves", `/media/moves/${E2E_ROWS.mediaMove.id}`, "/media", "/media/library", "/monitoring", "/roles", "/sessions", "/settings", "/trash", "/users", "/webhooks", "/api-clients", "/works/projects", "/works/projects/new", "/works/skills"] as const;
 
 /**
  * Visible controls whose centre is covered by something that is not theirs. `root` limits the
@@ -40,7 +40,8 @@ function coveredControls(page: Page, root: string): Promise<string[]> {
       if (box.width <= 1 || box.height <= 1) continue; // sr-only until focused
       const x = box.x + box.width / 2;
       const y = box.y + box.height / 2;
-      if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight || clipped(el, x, y)) continue;
+      // A point in the last pixel rounds to off screen, where elementFromPoint finds nothing.
+      if (x < 0 || y < 0 || x >= innerWidth - 1 || y >= innerHeight - 1 || clipped(el, x, y)) continue;
       const top = document.elementFromPoint(x, y);
       if (top && (el.contains(top) || top.contains(el) || top.closest("label")?.contains(el))) continue;
       // Page content under a floating button is reached by scrolling it clear.

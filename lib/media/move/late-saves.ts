@@ -7,8 +7,8 @@ import { correctAddresses } from "../addresses/match";
 
 /** An editor left open longer than this may save an address whose old copy is gone. */
 const REMEMBER_MS = 30 * 86_400_000;
-/** A file moved this often while one editor was open. */
-const MAX_ROUNDS = 5;
+/** One round follows one move. Ends at the address a file has now; the limit only stops an endless loop. */
+const MAX_ROUNDS = 50;
 
 /**
  * What an editor opened before a move sends, with the address each file has

@@ -37,7 +37,7 @@ function Row({ label, figure, format = plain, warn = false }: { label: string; f
 }
 
 const gridClass = "grid grid-cols-1 gap-x-6 gap-y-3 s640:grid-cols-2";
-const summaryClass = "inline-flex min-h-6 cursor-pointer items-center rounded-sm text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const summaryClass = "admin-disclosure min-h-6 w-fit text-sm [@media(pointer:coarse)]:min-h-11";
 
 export default function StorageFigures({ usage }: { usage: AccountUsage }) {
   const { recorded, measured, storageCapBytes, creditCap, usedBytes, state, reason, listing, lastTry, creditNote, cloudinary, r2 } = usage;

@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { expect, test } from "./test";
 
-import { acceptConfirm, STORAGE_STATE, expectAdminNotFound, waitForHydration } from "./helpers";
+import { ENV_FILE, acceptConfirm, STORAGE_STATE, expectAdminNotFound, waitForHydration } from "./helpers";
 
 const ROOT = process.cwd();
 
@@ -21,7 +21,7 @@ function seedFeedback(fields: { name: string; email: string; message: string; st
   `;
   const out = execFileSync(
     process.execPath,
-    ["--env-file-if-exists=.env.local", "--conditions=react-server", "--import", "tsx", "--input-type=module", "-e", script],
+    [...ENV_FILE, "--conditions=react-server", "--import", "tsx", "--input-type=module", "-e", script],
     { cwd: ROOT, env: process.env, encoding: "utf8" },
   );
   return out.trim().split("\n").pop() as string;

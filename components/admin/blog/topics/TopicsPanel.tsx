@@ -183,7 +183,7 @@ export default function TopicsPanel({ topics, available, defaults }: { topics: T
       )}
 
       {rows.length === 0 ? (
-        <EmptyState title="No topics yet" description="Add a subject and write it when you are ready." />
+        <EmptyState title="No topics yet" description="Choose Add a topic, give it a subject, and write it when you are ready." />
       ) : (
         <ol ref={list} aria-label="Topics in order" className={cn(listFrameClass, "divide-y divide-border")}>
           {rows.map((topic, index) => {

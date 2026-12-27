@@ -7,6 +7,7 @@ import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
 import { setProviderPolicyAction } from "@/lib/actions/ai-policy";
 import { toast } from "@/lib/admin/toast";
 import type { PolicyAnswer, PolicyField } from "@/lib/ai/admin/policy";
+import { POLICY_CONFIRM, POLICY_LABEL } from "./policy-copy";
 import type { useStepUp } from "./use-step-up";
 
 // One way to change a provider's paid use or prompt training, for the provider's page,
@@ -14,14 +15,6 @@ import type { useStepUp } from "./use-step-up";
 // owns the window (`step`) and must render `step.dialog`.
 
 export type { PolicyAnswer, PolicyField };
-
-export const POLICY_LABEL: Record<PolicyField, string> = { paidUse: "Paid use", promptTraining: "Prompt training" };
-// The empty choice: paid use follows the environment; prompt training has no environment value, so it is "Not decided".
-export const POLICY_EMPTY: Record<PolicyField, string> = { paidUse: "Follow the environment", promptTraining: "Not decided" };
-export const POLICY_HELP: Record<PolicyField, string> = {
-  paidUse: "Allows requests to this provider to cost money.",
-  promptTraining: "Allows chat messages to be sent to this provider, which may train on them.",
-};
 
 export function usePolicyChange(step: ReturnType<typeof useStepUp>, version: number) {
   const router = useRouter();
@@ -32,8 +25,8 @@ export function usePolicyChange(step: ReturnType<typeof useStepUp>, version: num
 
   /** True when the answer was saved. */
   async function change(provider: { id: string; label: string }, field: PolicyField, next: PolicyAnswer): Promise<boolean> {
-    const choice = next === "environment" ? POLICY_EMPTY[field].toLowerCase() : next === "allowed" ? "allow" : "block";
-    if (!(await confirmAction(`${POLICY_LABEL[field]} for ${provider.label}: ${choice}? ${POLICY_HELP[field]}`, "Change it"))) return false;
+    const { question, confirm } = POLICY_CONFIRM[field][next](provider.label);
+    if (!(await confirmAction(question, confirm))) return false;
     setSaving(true);
     setNotice(null);
     try {

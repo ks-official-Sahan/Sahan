@@ -266,6 +266,8 @@ Shared base (`buttonBase` in `components/admin/ui/styles.ts`): inline-flex, cent
 - **Quick-action pills**: small button at 44px (`h-11`) with 16px side padding, 14px text and a muted icon. Scroll sideways below 768px (`no-scrollbar`).
 
 - **Icon button** (`iconButtonClass`): 36px circle, 44px on a coarse pointer, muted icon, always with an `aria-label`. `MoveButtons` is the Up and Down pair of an ordered list.
+- **Small primary** (`buttonVariants.smallPrimary`): the one main action inside a dense card or toolbar (Upload image, Save an upload chain). It counts as the view's one primary button.
+- **Quiet button** (`quietButtonClass` on `small`): a rare action in a row of actions (Make read-only, Empty account). Muted and borderless until it is pointed at or focused.
 - **Quiet delete** (`quietDangerClass` on `small`): a row's delete is muted until it is pointed at or focused, so a list is not a column of red.
 
 ### Switch
@@ -372,6 +374,7 @@ One 12px grid, used in every place a surface waits, is empty or identifies the p
 - **Cascade** (`.admin-cascade`): list items rise 6px with opacity 0 to 1, 280ms. The first eight step in at 35 to 145ms; the rest arrive with the last one (158ms).
 - **Rise** (`admin-rise`): error text, 180ms. Also the content of an opened `<details>` and of an editor card (`.admin-reveal`), 200ms.
 - **Disclosure chevron** (`.admin-disclosure` on a plain-text `<summary>`): rotates 90 degrees, 150ms.
+- **Numbers by day**: a chart's daily table sits in a closed disclosure under the chart. A long run of zero days is never on screen by default.
 - **Roll** (`.admin-roll`, `RollingNumber`): each digit strip starts 70% up at 0.4 opacity and settles, 300ms, staggered 25ms per digit.
 - **Sweep** (`.admin-skeleton::after`): highlight moves across, infinite, 1.4s.
 - **Toast slide**: transform and opacity transition, 300ms. A `@starting-style` gives the entry.

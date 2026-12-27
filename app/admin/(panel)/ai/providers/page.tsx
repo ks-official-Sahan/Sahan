@@ -41,7 +41,7 @@ type BaseRow = Omit<ProviderRow, "credential">;
 
 function rowsFor(chains: OverviewChain[], env: AiEnv, config: AiConfig): BaseRow[] {
   return BUILTIN_ADAPTERS.map((adapter) => {
-    const purposes: Array<{ label: string; text: string }> = chains.map((chain) => {
+    const purposes: ProviderRow["purposes"] = chains.map((chain) => {
       const entry = chain.entries.find((each) => each.group === adapter.id);
       const skip = chain.skipped.find((each) => each.provider === adapter.id);
       const text = entry?.warning
@@ -51,7 +51,7 @@ function rowsFor(chains: OverviewChain[], env: AiEnv, config: AiConfig): BaseRow
           : skip
             ? SKIP_REASON_TEXT[skip.reason]
             : "Not in this chain";
-      return { label: PURPOSE_LABEL[chain.purpose], text };
+      return { label: PURPOSE_LABEL[chain.purpose], text, state: entry ? (entry.warning ? "warning" : "on") : "off" };
     });
     const answers = config.providers?.[adapter.id];
     const policies: ProviderRow["policies"] = [];
@@ -91,7 +91,7 @@ function searchRows(env: AiEnv, config: AiConfig): BaseRow[] {
       on: providerOn(config, "voyage"),
       configured: requiredPresent(env, "voyage"),
       developerOnly: true,
-      purposes: [{ label: "Search", text: "The chatbot's Knowledge" }],
+      purposes: [{ label: "Search", text: "The chatbot's Knowledge", state: providerOn(config, "voyage") && requiredPresent(env, "voyage") ? "on" : "off" }],
       policies: [],
       lastFor: [],
     },

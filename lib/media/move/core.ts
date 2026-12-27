@@ -22,6 +22,8 @@ export const KEEP_MS = 7 * DAY_MS;
 const START_WITHIN_MS = 20_000;
 /** Every request of a run ends by then: the routes may run 60 s. */
 const HARD_STOP_MS = 50_000;
+/** The switch has ended by then, which leaves time to refresh the pages and ask for the next run. */
+const SWITCHED_BY_MS = 57_000;
 /** Longer than a run can last, so a claim is only taken over from a run that died. */
 const CLAIM_MS = 90_000;
 const MAX_ATTEMPTS = 3;
@@ -50,9 +52,9 @@ export interface MoveTx {
 }
 
 export interface MoveDeps {
-  moves: Pick<MediaMoveRepo, "get" | "claimNext" | "claimSwitched" | "claimCleanUp" | "update" | "counts" | "setState" | "dropWaiting">;
+  moves: Pick<MediaMoveRepo, "get" | "claimNext" | "claimSwitched" | "claimCleanUp" | "movedFrom" | "update" | "counts" | "setState" | "dropWaiting">;
   /** One transaction: a throw inside rolls back every write in it. */
-  transaction<T>(fn: (tx: MoveTx) => Promise<T>): Promise<T>;
+  transaction<T>(fn: (tx: MoveTx) => Promise<T>, /** The most it may take in all. */ budgetMs?: number): Promise<T>;
   files: MoveFiles;
   account(id: string): Promise<MediaAccount | null>;
   /** The account when it can take a file of this size now, or why not. */
@@ -112,8 +114,7 @@ async function runFiles(moveId: string, changed: ChangedEntity[], deps: MoveDeps
     const now = deps.now();
     const item = await deps.moves.claimNext(moveId, { token, now: new Date(now), until: new Date(now + CLAIM_MS) });
     if (!item) return settle(moveId, deps);
-    const signal = AbortSignal.timeout(Math.max(1_000, started + HARD_STOP_MS - now));
-    const note = await step(item, token, signal, changed, deps);
+    const note = await step(item, token, started, changed, deps);
     if (note) {
       await deps.moves.setState(moveId, ["running"], "paused", note);
       return "paused";
@@ -135,10 +136,11 @@ async function settle(moveId: string, deps: MoveDeps): Promise<RunOutcome> {
 }
 
 /** One step of one file. Returns why the whole move must pause, or null. */
-async function step(item: ClaimedItem, token: string, signal: AbortSignal, changed: ChangedEntity[], deps: MoveDeps): Promise<string | null> {
+async function step(item: ClaimedItem, token: string, started: number, changed: ChangedEntity[], deps: MoveDeps): Promise<string | null> {
+  const signal = AbortSignal.timeout(Math.max(1_000, started + HARD_STOP_MS - deps.now()));
   try {
     if (item.state === "waiting") await copyStep(item, token, signal, deps);
-    else changed.push(...(await switchStep(item, token, signal, deps)));
+    else changed.push(...(await switchStep(item, token, signal, started + SWITCHED_BY_MS, deps)));
     return null;
   } catch (error) {
     if (error instanceof LostClaim) return null;
@@ -202,7 +204,7 @@ async function copyStep(item: ClaimedItem, token: string, signal: AbortSignal, d
   await deps.moves.update(item.id, token, { ...RELEASED, state: "copied", toPublicId: copied.publicId, toUrl: copied.url, sha256: copied.sha256, sizeBytes: copied.bytes });
 }
 
-async function switchStep(item: ClaimedItem, token: string, signal: AbortSignal, deps: MoveDeps): Promise<ChangedEntity[]> {
+async function switchStep(item: ClaimedItem, token: string, signal: AbortSignal, deadline: number, deps: MoveDeps): Promise<ChangedEntity[]> {
   const target = await deps.account(item.toAccountId);
   if (!target) throw new MustPause(`${item.toAccountId} is not set up any more.`);
   const from = fromOf(item);
@@ -223,7 +225,7 @@ async function switchStep(item: ClaimedItem, token: string, signal: AbortSignal,
       await tx.moves.update(item.id, token, { ...RELEASED, state: "switched", error: null, openKey: null, switchedAt: new Date(now), cleanAfter: new Date(now + KEEP_MS) });
       await tx.audit({ action: "media.file.moved", actor: null, entityType: item.entityType, entityId: item.entityId, meta: { from: from.accountId, to: to.accountId, moveId: item.moveId, startedBy: item.startedBy } });
       return rows;
-    })
+    }, deadline - now)
     .catch((error: unknown) => {
       if (error instanceof AccountGoneError) throw new MustPause(`${target.id} was removed.`);
       throw error;
@@ -289,6 +291,20 @@ export async function cleanUp(deadline: number, deps: MoveDeps): Promise<{ remov
   return result;
 }
 
+/** Where a file is now that was at `file` once: later moves and undos may have taken it further. */
+async function currentOf(file: FileLocation, deps: MoveDeps): Promise<FileLocation> {
+  const seen = new Set<string>();
+  let current = file;
+  for (;;) {
+    const next = await deps.moves.movedFrom(current);
+    // Each item is one step, so meeting one again would be a circle.
+    if (!next || seen.has(next.id)) return current;
+    seen.add(next.id);
+    const target = await deps.account(next.toAccountId);
+    current = next.state === "undone" ? fromOf(next) : toOf(next, target ? deps.providerOf(target) : next.fromProvider);
+  }
+}
+
 async function cleanItem(item: ClaimedItem, token: string, deps: MoveDeps): Promise<boolean> {
   const oldOne = item.state === "switched";
   const accountId = oldOne ? item.fromAccountId : item.toAccountId;
@@ -301,7 +317,8 @@ async function cleanItem(item: ClaimedItem, token: string, deps: MoveDeps): Prom
     const target = oldOne ? await deps.account(item.toAccountId) : account;
     const from = fromOf(item);
     const to = toOf(item, target ? deps.providerOf(target) : from.provider);
-    const [gone, stays] = oldOne ? [from, to] : [to, from];
+    const gone = oldOne ? from : to;
+    const stays = await currentOf(oldOne ? to : from, deps);
     const { changed, used } = await deps.transaction(async (tx) => {
       if (!(await tx.moves.lockClaimed(item.id, token))) throw new LostClaim();
       const rows = await tx.replace(gone, stays);

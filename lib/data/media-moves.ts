@@ -115,6 +115,10 @@ export interface MediaMoveRepo {
   claimNext(moveId: string, claim: Claim): Promise<ClaimedItem | null>;
   /** Takes one switched item for an undo. */
   claimSwitched(id: string, claim: Claim): Promise<ClaimedItem | null>;
+  /** The move that took the file away from this place, or the undo that did. */
+  movedFrom(file: Pick<FileLocation, "accountId" | "publicId">): Promise<ClaimedItem | null>;
+  /** True while a run holds a file of this move. */
+  inFlight(moveId: string): Promise<boolean>;
   /** Takes the next item with a copy whose time is up. */
   claimCleanUp(claim: Claim): Promise<ClaimedItem | null>;
   /** Locks an item until the transaction ends. Null when the claim is no longer held. */

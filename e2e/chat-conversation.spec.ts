@@ -5,7 +5,7 @@ import path from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
 
-import { STORAGE_STATE } from "./helpers";
+import { ENV_FILE, STORAGE_STATE } from "./helpers";
 import { expect, hydrating, test } from "./test";
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -19,7 +19,7 @@ function fillOwnerKnowledge() {
   `;
   execFileSync(
     process.execPath,
-    ["--env-file-if-exists=.env.local", "--conditions=react-server", "--import", "tsx", "--input-type=module", "-e", script],
+    [...ENV_FILE, "--conditions=react-server", "--import", "tsx", "--input-type=module", "-e", script],
     { cwd: process.cwd(), env: process.env },
   );
 }

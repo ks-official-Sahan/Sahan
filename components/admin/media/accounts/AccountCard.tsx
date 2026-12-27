@@ -1,7 +1,7 @@
 "use client";
 
 import TypedConfirm from "@/components/admin/ui/TypedConfirm";
-import { badgeClass, badgeDangerClass, badgeSuccessClass, badgeWarningClass, buttonVariants, cardClass } from "@/components/admin/ui/styles";
+import { badgeClass, badgeDangerClass, badgeSuccessClass, badgeWarningClass, buttonVariants, cardClass, quietButtonClass } from "@/components/admin/ui/styles";
 import { removeMediaAccountAction, setMediaAccountLimitsAction, testMediaAccountAction } from "@/lib/actions/media-accounts";
 import { measureMediaAccountAction } from "@/lib/actions/media-usage";
 import { formatDateTime } from "@/lib/admin/format";
@@ -92,27 +92,33 @@ export default function AccountCard({ account, usage, canReveal, keyMissing, unr
       </div>
 
       {canReveal ? (
-        <ul className="space-y-2">
-          {secrets
-            .filter((field) => field.saved)
-            .map((field) => {
-              const shown = revealed?.field === field.name;
-              return (
-                <li key={field.name} className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-                  <span className="font-medium">{field.label}</span>
-                  <code className={cn("min-w-0 break-all font-mono text-xs", !shown && "text-muted-foreground")}>{shown ? revealed.value : field.hint ? `…${field.hint}` : "saved"}</code>
-                  <button {...button} className={look} aria-label={`${shown ? "Hide" : "Reveal"} ${field.label} of ${name}`} onClick={() => (shown ? onHide() : onReveal(field.name, field.label))}>
-                    {shown ? "Hide" : "Reveal"}
-                  </button>
-                </li>
-              );
-            })}
-        </ul>
+        // Stays open while a value is shown.
+        <details open={revealed ? true : undefined}>
+          <summary className="admin-disclosure min-h-6 w-fit text-sm [@media(pointer:coarse)]:min-h-11">
+            Credentials<span className="sr-only"> of {name}</span>
+          </summary>
+          <ul className="mt-3 space-y-2">
+            {secrets
+              .filter((field) => field.saved)
+              .map((field) => {
+                const shown = revealed?.field === field.name;
+                return (
+                  <li key={field.name} className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+                    <span className="font-medium">{field.label}</span>
+                    <code className={cn("min-w-0 break-all font-mono text-xs", !shown && "text-muted-foreground")}>{shown ? revealed.value : field.hint ? `…${field.hint}` : "saved"}</code>
+                    <button {...button} className={look} aria-label={`${shown ? "Hide" : "Reveal"} ${field.label} of ${name}`} onClick={() => (shown ? onHide() : onReveal(field.name, field.label))}>
+                      {shown ? "Hide" : "Reveal"}
+                    </button>
+                  </li>
+                );
+              })}
+          </ul>
+        </details>
       ) : null}
 
       {usage ? <StorageFigures usage={usage} /> : null}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 border-t border-border pt-4">
         <button {...button} className={look} aria-label={`Edit ${name}`} onClick={onEdit}>
           Edit
         </button>
@@ -126,16 +132,16 @@ export default function AccountCard({ account, usage, canReveal, keyMissing, unr
             </button>
           </>
         )}
-        <button {...button} className={look} aria-label={`${readOnly ? "Take new files" : "Make read-only"}: ${name}`} onClick={() => void switchReadOnly()}>
+        <button {...button} className={cn(look, quietButtonClass)} aria-label={`${readOnly ? "Take new files" : "Make read-only"}: ${name}`} onClick={() => void switchReadOnly()}>
           {readOnly ? "Take new files" : "Make read-only"}
         </button>
-        <button {...button} className={look} aria-label={`Empty account: ${name}`} onClick={onEmpty}>
+        <button {...button} className={cn(look, quietButtonClass)} aria-label={`Empty account: ${name}`} onClick={onEmpty}>
           Empty account
         </button>
       </div>
 
       <details>
-        <summary className="inline-flex min-h-6 cursor-pointer items-center rounded-sm text-sm font-semibold text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <summary className="admin-disclosure min-h-6 w-fit text-sm text-destructive [@media(pointer:coarse)]:min-h-11">
           Remove<span className="sr-only"> {name}</span>
         </summary>
         <div className="mt-3 max-w-md">

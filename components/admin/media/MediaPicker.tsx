@@ -32,6 +32,8 @@ interface MediaPickerProps {
    * asset would have nothing to return it to.
    */
   uploadOnly?: boolean;
+  /** The button is the page's main action. */
+  primary?: boolean;
 }
 
 interface MediaItem extends MediaPickerResult {
@@ -46,7 +48,7 @@ const LIMITS = { IMAGE: MEDIA_CONFIG.images, DOCUMENT: MEDIA_CONFIG.documents, V
 
 // Modal component for choosing or uploading media. Search and pagination stay
 // server-side, so the browser never downloads the full library to filter it.
-export function MediaPicker({ onSelect, kind = "IMAGE", required = false, uploadOnly = false, label }: MediaPickerProps) {
+export function MediaPicker({ onSelect, kind = "IMAGE", required = false, uploadOnly = false, primary = false, label }: MediaPickerProps) {
   const [opened, setOpened] = useState(false);
   const [mode, setMode] = useState<"browse" | "upload">(uploadOnly ? "upload" : "browse");
   const [search, setSearch] = useState("");
@@ -148,7 +150,7 @@ export function MediaPicker({ onSelect, kind = "IMAGE", required = false, upload
 
   return (
     <>
-      <button type="button" onClick={() => setOpened(true)} className={cn(buttonVariants.small, "gap-1.5")}>
+      <button type="button" onClick={() => setOpened(true)} className={cn(primary ? buttonVariants.smallPrimary : buttonVariants.small, "gap-1.5")}>
         <Icon name="upload" className="size-4" />
         {label ?? `${uploadOnly ? "Upload" : "Choose"} ${kind.toLowerCase()}`}
       </button>

@@ -27,6 +27,8 @@ export interface MoveView {
   note: string | null;
   counts: MoveCount[];
   resting: boolean;
+  /** A file is being worked on, also just after a pause. */
+  inFlight: boolean;
 }
 
 export interface MoveFile {
@@ -52,9 +54,9 @@ export default function MoveProgress({ move, failed, moved, stepUp }: { move: Mo
   const progress = useRef<HTMLHeadingElement>(null);
   const undoable = useRef<HTMLHeadingElement>(null);
   const totals = totalsOf(move.counts);
-  const current = JSON.stringify([move.state, move.note, move.counts, move.resting]);
-  // A cancelled move still finishes the file that is being copied.
-  const working = move.state === "running" || (move.state === "finished" && totals.left > 0);
+  const current = JSON.stringify([move.state, move.note, move.counts, move.resting, move.inFlight]);
+  // A paused or cancelled move still finishes the file that is being copied.
+  const working = move.state === "running" || move.inFlight || (move.state === "finished" && totals.left > 0);
 
   // The server page holds the figures; this only asks whether they changed. A hidden tab asks nothing.
   useEffect(() => {
@@ -65,7 +67,7 @@ export default function MoveProgress({ move, failed, moved, stepUp }: { move: Mo
       asking = true;
       try {
         const now = await mediaMoveProgressAction({ id: move.id });
-        if (now.ok && JSON.stringify([now.state, now.note, now.counts, now.resting]) !== current) router.refresh();
+        if (now.ok && JSON.stringify([now.state, now.note, now.counts, now.resting, now.inFlight]) !== current) router.refresh();
       } catch {
         // The next turn asks again.
       } finally {
@@ -127,8 +129,8 @@ export default function MoveProgress({ move, failed, moved, stepUp }: { move: Mo
             <p>{move.note}</p>
           </Notice>
         ) : null}
-        {move.resting && working ? <p className="text-sm">The database is resting, so the move waits. It goes on by itself.</p> : null}
-        {working && !move.resting ? <p className="text-sm text-muted-foreground">You can close this page. The move goes on.</p> : null}
+        {move.resting && move.state === "running" ? <p className="text-sm">The database is resting, so the move waits. It goes on by itself.</p> : null}
+        {move.state === "running" && !move.resting ? <p className="text-sm text-muted-foreground">You can close this page. The move goes on.</p> : null}
         <div className="flex flex-wrap gap-2">
           {move.state === "running" ? button("Pause", () => void steer("pause")) : null}
           {move.state === "paused" ? button("Resume", () => void steer("resume")) : null}

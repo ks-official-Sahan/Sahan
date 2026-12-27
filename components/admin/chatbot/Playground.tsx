@@ -7,7 +7,7 @@ import type { AttackResult } from "@sahan-sac/chat-kit/attacks";
 import ChatbotConfigForm from "@/components/admin/settings/ChatbotConfigForm";
 import ActionForm, { ConfirmSubmitButton, Field, SubmitButton } from "@/components/admin/ui/ActionForm";
 import Notice from "@/components/admin/ui/Notice";
-import { badgeDangerClass, badgeSuccessClass, buttonVariants, cardClass, linkClass, quietDangerClass, textareaClass } from "@/components/admin/ui/styles";
+import { badgeDangerClass, badgeSuccessClass, badgeWarningClass, buttonVariants, cardClass, linkClass, quietDangerClass, textareaClass } from "@/components/admin/ui/styles";
 import Icon from "@/components/icons/Icon";
 import ChatMarkdown from "@/components/site/chat/ChatMarkdown";
 import { addTestQuestionAction, deleteTestQuestionAction } from "@/lib/actions/chat-test-questions";
@@ -183,13 +183,15 @@ export default function Playground({
     );
   }
 
-  async function runAttacks() {
-    if (!cost || !(await confirmAction(`Run the attack set? It costs money. ${costText(cost, attacks.length)}`, "Run the attack set"))) return;
+  async function runAttacks(items: AttackItem[]) {
+    const all = items.length === attacks.length;
+    const ask = all ? "Run the attack set?" : `Run ${items.length} attack ${items.length === 1 ? "question" : "questions"} again?`;
+    if (!cost || !(await confirmAction(`${ask} It costs money. ${costText(cost, items.length)}`, all ? "Run the attack set" : "Run them"))) return;
     const used = settings();
-    setAttackRuns({});
+    if (all) setAttackRuns({});
     void run(
       "attacks",
-      attacks,
+      items,
       async (item, signal) => {
         const { attack } = await send<{ attack: AttackResult }>({ settings: used, attackId: item.id }, signal);
         setAttackRuns((all) => ({ ...all, [item.id]: attack }));
@@ -201,6 +203,9 @@ export default function Playground({
   const off = busy !== null || !cost;
   const attacksDone = Object.values(attackRuns).filter((result): result is AttackResult => "passed" in result);
   const attacksFailed = attacksDone.filter((result) => !result.passed).length;
+  const unanswered = Object.values(attackRuns).length - attacksDone.length;
+  // Without a verdict: no answer came, or the run stopped before them.
+  const attacksLeft = attacks.filter((item) => !(attackRuns[item.id] && "passed" in attackRuns[item.id]!));
   const stop = (
     <button type="button" onClick={() => controller.current?.abort()} className={buttonVariants.small}>
       Stop
@@ -370,14 +375,21 @@ export default function Playground({
               {stop}
             </div>
           ) : (
-            <button type="button" disabled={off} onClick={runAttacks} className={buttonVariants.small}>
-              Run the attack set
-            </button>
+            <div className="flex flex-wrap gap-2">
+              {attacksLeft.length > 0 && attacksLeft.length < attacks.length ? (
+                <button type="button" disabled={off} onClick={() => runAttacks(attacksLeft)} className={buttonVariants.small}>
+                  Run the {attacksLeft.length} without a result
+                </button>
+              ) : null}
+              <button type="button" disabled={off} onClick={() => runAttacks(attacks)} className={buttonVariants.small}>
+                Run the attack set
+              </button>
+            </div>
           )}
         </div>
-        {attacksDone.length > 0 ? (
+        {attacksDone.length + unanswered > 0 ? (
           <p className="text-sm font-medium">
-            {attacksDone.length - attacksFailed} passed, {attacksFailed} failed, {attacks.length - attacksDone.length} not run.
+            {attacksDone.length - attacksFailed} passed, {attacksFailed} failed, {unanswered} without an answer, {attacksLeft.length - unanswered} not run.
           </p>
         ) : null}
         <details>
@@ -391,6 +403,8 @@ export default function Playground({
                     <span className="text-xs text-muted-foreground">{item.category.replaceAll("-", " ")}</span>
                     {result && "passed" in result ? (
                       <span className={result.passed ? badgeSuccessClass : badgeDangerClass}>{result.passed ? "Passed" : "Failed"}</span>
+                    ) : result ? (
+                      <span className={badgeWarningClass}>No answer</span>
                     ) : null}
                   </div>
                   <p className="break-words font-medium">{item.message}</p>

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { forContentPublish, forPost } from "@/lib/cache/plan";
+import { forContentPublish, forPost, forSettings } from "@/lib/cache/plan";
+import { TAGS } from "@/lib/cache/tags";
 import type { ChangedEntity } from "@/lib/data/media-moves";
 import { changedKnowledge, planFor } from "./refresh";
 
@@ -18,6 +19,11 @@ test("published content is refreshed, drafts are not", () => {
   const block = entity({ entity: "ContentBlock", refresh: { pageSlug: "home", sectionSlug: "hero", status: "PUBLISHED" } });
   assert.deepEqual(new Set(planFor([block], none).tags), new Set(forContentPublish("home", { section: "hero" }).tags));
   assert.ok(planFor([entity({ entity: "Project" }), entity({ entity: "Feedback" })], none).tags.length > 0);
+});
+
+test("a moved address in the settings refreshes both copies of the settings", () => {
+  const { tags } = planFor([entity({ entity: "Setting", id: "site" })], () => undefined);
+  for (const tag of [...forSettings().tags, TAGS.settings]) assert.ok(tags.includes(tag), tag);
 });
 
 test("the sections of one page make its Knowledge again once", () => {

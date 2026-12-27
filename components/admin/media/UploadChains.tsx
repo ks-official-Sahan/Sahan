@@ -5,7 +5,7 @@ import { useRef, useState, useTransition } from "react";
 
 import { useStepUp } from "@/components/admin/ai/use-step-up";
 import Notice from "@/components/admin/ui/Notice";
-import { buttonVariants, cardClass } from "@/components/admin/ui/styles";
+import { buttonVariants, cardClass, listFrameClass } from "@/components/admin/ui/styles";
 import { saveUploadChainAction, type UploadChainSaveState } from "@/lib/actions/media-chains";
 import { toast } from "@/lib/admin/toast";
 import type { UploadChainType } from "@/lib/data/media-upload-chains";
@@ -57,6 +57,7 @@ interface CardProps {
 function ChainCard({ type, title, files, saved, main, facts, applies, save }: CardProps) {
   const router = useRouter();
   const isMain = type === "main";
+  const Title = isMain ? "h2" : "h3";
   const name = isMain ? "Main upload chain" : `${title} chain`;
   // The edit, with the chain it started from: the server refuses it when that is no longer the saved one.
   const [draft, setDraft] = useState<{ ids: Ids; base: Ids } | null>(null);
@@ -69,6 +70,8 @@ function ChainCard({ type, title, files, saved, main, facts, applies, save }: Ca
   const changed = !same(ids, saved);
   const disabled = saving || refreshing;
   const { next } = explainChain(ids ?? main, facts);
+  // What the server does now, whatever the unsaved edit says. Not once the edit is saved and only the page is behind.
+  const refusedUntilSaved = draft !== null && same(draft.base, saved) && next !== null && explainChain(saved ?? main, facts).next === null;
   const nameOf = (id: string) => facts.accounts.find((account) => account.id === id)?.name ?? id;
 
   const edit = (value: Ids) => {
@@ -100,56 +103,64 @@ function ChainCard({ type, title, files, saved, main, facts, applies, save }: Ca
   }
 
   return (
-    <section aria-labelledby={`upload-chain-${type}`} className={cn(cardClass, "space-y-5 p-4 s640:p-6")}>
-      <div className="space-y-1">
-        <h2 id={`upload-chain-${type}`} ref={heading} tabIndex={-1} className="text-lg font-semibold tracking-tight outline-none">
-          {isMain ? name : title}
-        </h2>
-        {isMain ? (
-          <p className="text-sm text-muted-foreground">
-            {saved ? "Tried from the top. An account that is in no chain takes no files by itself." : "No order is saved yet: every usable account takes files, oldest first. Once you save an order, an account that is not in it takes no files by itself."}
-          </p>
-        ) : null}
-      </div>
+    <section aria-labelledby={`upload-chain-${type}`} className={isMain ? cn(cardClass, "space-y-5 p-4 s640:p-6") : "space-y-4 p-4 s640:px-6"}>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 space-y-1">
+          <Title id={`upload-chain-${type}`} ref={heading} tabIndex={-1} className={cn("font-semibold outline-none", isMain ? "text-lg tracking-tight" : "text-base")}>
+            {isMain ? name : title}
+          </Title>
+          {isMain ? (
+            <p className="text-sm text-muted-foreground">
+              {saved ? "Tried from the top. An account that is in no chain takes no files by itself." : "No order is saved yet: every usable account takes files, oldest first. Once you save an order, an account that is not in it takes no files by itself."}
+            </p>
+          ) : !ids && applies && next !== null ? (
+            <p className="text-sm text-muted-foreground">
+              The next file goes to <span className="font-semibold text-foreground">{nameOf(next)}</span>.
+            </p>
+          ) : null}
+        </div>
 
-      {isMain ? null : (
-        <fieldset>
-          <legend className="sr-only">{title} go to</legend>
-          <div className="flex flex-wrap gap-2">
-            {[
-              { own: false, text: "Follows the Main upload chain" },
-              { own: true, text: "Its own list" },
-            ].map(({ own, text }) => (
-              <label
-                key={text}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-full border border-input px-4 py-1.5 text-sm font-medium transition-colors duration-150 hover:border-foreground/50 has-[:checked]:border-foreground has-[:checked]:bg-muted has-[:disabled]:cursor-not-allowed has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background motion-reduce:transition-none"
-              >
-                <input type="radio" name={`upload-chain-${type}`} checked={(ids !== null) === own} disabled={disabled} onChange={() => edit(own ? (saved ?? main) : null)} className="size-4 shrink-0 accent-[hsl(var(--foreground))] outline-none" />
-                {text}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      )}
+        {isMain ? null : (
+          <fieldset>
+            <legend className="sr-only">{title} go to</legend>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { own: false, text: "Follows the Main upload chain" },
+                { own: true, text: "Its own list" },
+              ].map(({ own, text }) => (
+                <label
+                  key={text}
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-full border border-input px-4 py-1.5 text-sm font-medium transition-colors duration-150 hover:border-foreground/50 has-[:checked]:border-foreground has-[:checked]:bg-muted has-[:disabled]:cursor-not-allowed has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background motion-reduce:transition-none"
+                >
+                  <input type="radio" name={`upload-chain-${type}`} checked={(ids !== null) === own} disabled={disabled} onChange={() => edit(own ? (saved ?? main) : null)} className="size-4 shrink-0 accent-[hsl(var(--foreground))] outline-none" />
+                  {text}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+      </div>
 
       {ids ? <UploadChainList name={name} ids={ids} facts={facts} disabled={disabled} onChange={edit} /> : null}
 
-      {!applies ? null : next === null ? (
+      {/* A type that follows the Main upload chain has nothing to add to its warning. */}
+      {applies && next === null && ids ? (
         <Notice tone="warning">
           <p>
-            No account in {ids ? "this chain" : "the Main upload chain"} can take a file now, so new {files} are refused.{ids && !isMain ? " The Main upload chain is not used in its place." : ""}
+            No account in this chain can take a file now, so new {files} are refused.{!isMain ? " The Main upload chain is not used in its place." : ""}
           </p>
         </Notice>
-      ) : ids ? null : (
-        <p className="text-sm text-muted-foreground">
-          The next file goes to <span className="font-semibold text-foreground">{nameOf(next)}</span>.
-        </p>
-      )}
+      ) : null}
+      {applies && refusedUntilSaved ? (
+        <Notice tone="warning">
+          <p>New {files} are refused until you save this change: no account in the saved chain can take one now.</p>
+        </Notice>
+      ) : null}
 
       {changed ? (
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => void submit()} disabled={disabled || ids?.length === 0} aria-busy={disabled || undefined} aria-label={`Save ${name}`} className={buttonVariants.small}>
-            {disabled ? "Saving..." : "Save"}
+          <button type="button" onClick={() => void submit()} disabled={disabled || ids?.length === 0} aria-busy={disabled || undefined} aria-label={`Save ${name}`} className={buttonVariants.smallPrimary}>
+            {disabled ? "Saving…" : "Save"}
           </button>
           {draft ? (
             <button
@@ -198,9 +209,19 @@ export default function UploadChains({
   return (
     <div className="max-w-4xl space-y-6">
       <ChainCard type="main" title="Main upload chain" files="files" saved={chains.main ?? null} {...shared} />
-      {TYPES.map((each) => (
-        <ChainCard key={each.type} {...each} saved={chains[each.type] ?? null} {...shared} />
-      ))}
+      <section aria-labelledby="upload-chain-types" className="space-y-3">
+        <div className="space-y-1">
+          <h2 id="upload-chain-types" className="text-lg font-semibold tracking-tight">
+            By file type
+          </h2>
+          <p className="text-sm text-muted-foreground">Each type follows the Main upload chain until you give it its own list.</p>
+        </div>
+        <div className={cn(listFrameClass, "divide-y divide-border")}>
+          {TYPES.map((each) => (
+            <ChainCard key={each.type} {...each} saved={chains[each.type] ?? null} {...shared} />
+          ))}
+        </div>
+      </section>
       {step.dialog}
     </div>
   );

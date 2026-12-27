@@ -1,11 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import FileTile from "@/components/admin/media/FileTile";
 import TrendChartLazy from "@/components/admin/dashboard/TrendChartLazy";
 import ProgressBar from "@/components/admin/ui/ProgressBar";
 import { badgeClass, badgeDangerClass, badgeSuccessClass, badgeWarningClass, linkClass, listFrameClass, thClass } from "@/components/admin/ui/styles";
 import { formatDateTime } from "@/lib/admin/format";
 import type { MediaStatFile } from "@/lib/data/media-stats";
+import { photoUrl } from "@/lib/image-loader.mjs";
 import { countText, fileName, fileNote, formatBytes, type AccountHealth, type MediaOverviewData, type Share } from "@/lib/media/overview";
 
 // The parts of the Media overview, all rendered on the server except the trend
@@ -40,25 +42,30 @@ function Quiet({ children }: { children: ReactNode }) {
 export function StoragePanel({ id, title, filter, shares }: { id: string; title: string; filter: "account" | "kind"; shares: Share[] | null }) {
   return (
     <Panel id={id} title={title} note="Recorded here." data={shares}>
-      {(rows) => (
-        <ul className="divide-y divide-border border-t border-border">
-          {rows.map((share) => (
-            <li key={share.key} className="space-y-2 px-5 py-3.5 s640:px-6">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 text-sm">
-                {share.key ? (
-                  <Link href={`${LIBRARY}?${new URLSearchParams({ [filter]: share.key })}`} prefetch={false} className={`${textLink} min-w-0 [overflow-wrap:anywhere]`}>
-                    {share.name}
-                  </Link>
-                ) : (
-                  <span className="font-semibold">{share.name}</span>
-                )}
-                <span className="text-xs tabular-nums text-muted-foreground">{share.text}</span>
-              </div>
-              <ProgressBar done={share.bytes} total={rows[0]!.bytes} />
-            </li>
-          ))}
-        </ul>
-      )}
+      {(rows) => {
+        // Each bar is its share of everything, as the words beside it say.
+        const total = rows.reduce((sum, share) => sum + share.bytes, 0);
+        return (
+          <ul className="divide-y divide-border border-t border-border">
+            {rows.map((share) => (
+              <li key={share.key} className="space-y-2 px-5 py-3.5 s640:px-6">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 text-sm">
+                  {share.key ? (
+                    <Link href={`${LIBRARY}?${new URLSearchParams({ [filter]: share.key })}`} prefetch={false} className={`${textLink} min-w-0 [overflow-wrap:anywhere]`}>
+                      {share.name}
+                    </Link>
+                  ) : (
+                    <span className="font-semibold">{share.name}</span>
+                  )}
+                  <span className="text-xs tabular-nums text-muted-foreground">{share.text}</span>
+                </div>
+                {/* One full bar compares nothing. */}
+                {rows.length > 1 ? <ProgressBar done={share.bytes} total={total} /> : null}
+              </li>
+            ))}
+          </ul>
+        );
+      }}
     </Panel>
   );
 }
@@ -72,33 +79,38 @@ export function UploadsPanel({ uploads }: { uploads: MediaOverviewData["uploads"
           <Quiet>No uploads in the last {days.length} days.</Quiet>
         ) : (
           <>
-            <div className="px-3 pb-4 s640:px-4">
+            <div className="px-3 s640:px-4">
               <TrendChartLazy days={days} series={[{ key: "uploads", label: "Uploads", color: "hsl(var(--chart-1))" }]} />
             </div>
-            <div
-              className="max-h-60 overflow-auto overscroll-contain border-t border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-              tabIndex={0}
-              role="region"
-              aria-label={`${caption}, scrollable table`}
-            >
-              <table className="w-full text-left text-sm">
-                <caption className="sr-only">{caption}</caption>
-                <thead className="sticky top-0 bg-card shadow-[inset_0_-1px_0_hsl(var(--border))]">
-                  <tr>
-                    <th scope="col" className={`${thClass} pl-5 s640:pl-6`}>Day (UTC)</th>
-                    <th scope="col" className={`${thClass} pr-5 text-right s640:pr-6`}>Uploads</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {days.map((row) => (
-                    <tr key={row.day}>
-                      <td className="py-2 pl-5 pr-3 tabular-nums s640:pl-6">{row.day}</td>
-                      <td className="py-2 pl-3 pr-5 text-right tabular-nums s640:pr-6">{row.uploads.toLocaleString("en")}</td>
+            <details className="mt-3 border-t border-border">
+              <summary className="admin-disclosure min-h-11 px-5 text-sm s640:px-6">
+                Numbers by day<span className="sr-only">: Uploads per day</span>
+              </summary>
+              <div
+                className="max-h-60 overflow-auto overscroll-contain border-t border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                tabIndex={0}
+                role="region"
+                aria-label={`${caption}, scrollable table`}
+              >
+                <table className="w-full text-left text-sm">
+                  <caption className="sr-only">{caption}</caption>
+                  <thead className="sticky top-0 bg-card shadow-[inset_0_-1px_0_hsl(var(--border))]">
+                    <tr>
+                      <th scope="col" className={`${thClass} pl-5 s640:pl-6`}>Day (UTC)</th>
+                      <th scope="col" className={`${thClass} pr-5 text-right s640:pr-6`}>Uploads</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {days.map((row) => (
+                      <tr key={row.day}>
+                        <td className="py-2 pl-5 pr-3 tabular-nums s640:pl-6">{row.day}</td>
+                        <td className="py-2 pl-3 pr-5 text-right tabular-nums s640:pr-6">{row.uploads.toLocaleString("en")}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
           </>
         )
       }
@@ -117,14 +129,20 @@ export function FilesPanel({ id, title, note, empty, list, names }: { id: string
           <>
             <ul className="divide-y divide-border border-t border-border">
               {files.map((file) => (
-                <li key={file.id} className="flex items-start justify-between gap-4 px-5 py-3 text-sm s640:px-6">
-                  <div className="min-w-0">
+                <li key={file.id} className="flex items-center gap-4 px-5 py-3 text-sm s640:px-6">
+                  {file.kind === "IMAGE" ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- admin thumbnail of a stored file
+                    <img src={photoUrl(file.url, 160)} alt="" loading="lazy" className="size-11 shrink-0 rounded-lg border border-border bg-muted object-cover" />
+                  ) : (
+                    <FileTile kind={file.kind} small className="size-11 shrink-0 rounded-lg border border-border" />
+                  )}
+                  <div className="min-w-0 flex-1">
                     <Link href={`/admin/media/${file.id}`} prefetch={false} className={`${textLink} max-w-full [overflow-wrap:anywhere]`}>
                       {fileName(file)}
                     </Link>
                     <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{fileNote(file, names)}</p>
                   </div>
-                  <span className="shrink-0 pt-0.5 tabular-nums text-muted-foreground">{formatBytes(file.sizeBytes)}</span>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">{formatBytes(file.sizeBytes)}</span>
                 </li>
               ))}
             </ul>
@@ -159,15 +177,15 @@ function AccountRow({ account }: { account: AccountHealth }) {
     ["Last connection test", account.source === "environment" ? "Not tested here" : formatDateTime(account.testedAt)],
   ];
   return (
-    <li className="grid gap-x-8 gap-y-3 px-5 py-4 s640:px-6 lg:grid-cols-2">
+    <li className="grid gap-x-8 gap-y-3 px-5 py-4 s640:px-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <div className="min-w-0 space-y-2">
-        <h3 className="text-sm font-semibold [overflow-wrap:anywhere]">{account.name}</h3>
-        <p className="flex flex-wrap gap-1.5">
-          <span className={badgeClass}>{account.source === "panel" ? "Added in the panel" : "From the environment"}</span>
-          {account.readOnly ? <span className={badgeClass}>Read-only</span> : null}
-          {test ? <span className={test.className}>{test.text}</span> : null}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <h3 className="text-sm font-semibold [overflow-wrap:anywhere]">{account.name}</h3>
           {state ? <span className={state.className}>{state.text}</span> : null}
-        </p>
+          {test ? <span className={test.className}>{test.text}</span> : null}
+          {account.readOnly ? <span className={badgeClass}>Read-only</span> : null}
+          {account.source === "environment" ? <span className={badgeClass}>From the environment</span> : null}
+        </div>
         {account.caps.map((cap) => (
           <div key={cap.kind} className="space-y-1.5 pt-1">
             <p className="text-xs tabular-nums">{cap.text}</p>
@@ -177,10 +195,10 @@ function AccountRow({ account }: { account: AccountHealth }) {
         {account.state === "full" ? <p className="text-xs text-muted-foreground">New files should go to another account.</p> : null}
         {account.creditsUnknown ? <p className="text-xs text-muted-foreground">Its credit cap cannot be checked: the service has reported no credits.</p> : null}
       </div>
-      <dl className="space-y-1 text-xs">
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm s640:grid-cols-3">
         {facts.map(([label, value]) => (
-          <div key={label} className="flex flex-wrap justify-between gap-x-4">
-            <dt className="text-muted-foreground">{label}</dt>
+          <div key={label} className="min-w-0">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
             <dd className="tabular-nums">{value}</dd>
           </div>
         ))}

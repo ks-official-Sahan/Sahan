@@ -4,7 +4,7 @@ import path from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
 
-import { STORAGE_STATE } from "./helpers";
+import { ENV_FILE, STORAGE_STATE } from "./helpers";
 import { expect, test } from "./test";
 
 test.describe("visitor", () => {
@@ -69,7 +69,7 @@ test.describe("owner", () => {
     `;
     const out = execFileSync(
       process.execPath,
-      ["--env-file-if-exists=.env.local", "--conditions=react-server", "--import", "tsx", "--input-type=module", "-e", script],
+      [...ENV_FILE, "--conditions=react-server", "--import", "tsx", "--input-type=module", "-e", script],
       { cwd: process.cwd(), env: process.env, encoding: "utf8" },
     );
     await page.goto(`/admin/leads/${out.trim().split("\n").pop()}`);

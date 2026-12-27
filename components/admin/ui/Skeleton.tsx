@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { tileGridClass } from "./styles";
+
 // Building blocks for admin loading skeletons. Compose them to mirror one
 // page's real layout (same blocks, same places, same rhythm), so content lands
 // where the grey shapes were. The sweep is skipped for reduced motion
@@ -45,6 +47,24 @@ export function Rows({ count }: { count: number }) {
           <div className={`${bar} h-4 w-2/5`} />
           <div className={`${bar} hidden h-4 w-1/6 s640:block`} />
           <div className={`${bar} ml-auto h-6 w-16`} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Matches the tiles of components/admin/media/MediaLibrary.tsx. */
+export function TilesSkeleton({ count = 10 }: { count?: number }) {
+  return (
+    <div className={tileGridClass}>
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index} className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="admin-skeleton aspect-[4/3]" />
+          <div className="space-y-2 p-3">
+            <div className={`${bar} h-4 w-3/4`} />
+            <div className={`${bar} h-3 w-1/2`} />
+            <div className={`${bar} h-3 w-1/3`} />
+          </div>
         </div>
       ))}
     </div>

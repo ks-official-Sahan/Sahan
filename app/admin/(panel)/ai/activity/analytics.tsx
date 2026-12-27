@@ -6,7 +6,8 @@ import { Figure, FigureStrip } from "@/components/admin/ui/FigureStrip";
 import Notice from "@/components/admin/ui/Notice";
 import { badgeDangerClass, badgeWarningClass, listFrameClass, segmentClass, segmentItemClass, tableClass, tableFrameClass, tdClass, thClass } from "@/components/admin/ui/styles";
 import { dailyTotals, meterText, summarize, type GroupSummary, type LimitMeter } from "@/lib/ai/activity/analytics";
-import { ANALYTICS_PERIODS, ANALYTICS_VIEWS, formatMicros, type AnalyticsPeriod, type AnalyticsView } from "@/lib/ai/activity/model";
+import { ANALYTICS_PERIODS, ANALYTICS_VIEWS, formatMicros, formatMs, purposeLabel, type AnalyticsPeriod, type AnalyticsView } from "@/lib/ai/activity/model";
+import { providerLabel } from "@/lib/ai/credentials/deps";
 import type { AiUsageDayRow } from "@/lib/data/ai-activity";
 
 // The analytics part of Activity: usage against limits, averages, and trends.
@@ -44,48 +45,58 @@ function Meter({ meter }: { meter: LimitMeter }) {
 
 type Day = { day: string; requests: number; costMicros: number; unpriced: number };
 
-/** One trend: its chart when there is something to draw, and always the same numbers as a table. */
+/** One trend: its chart when there is something to draw, and the same numbers as a table, one click away. */
 function Trend({ id, title, caption, rows, columns, chart }: { id: string; title: string; caption: string; rows: Day[]; columns: Array<{ head: string; cell: (row: Day) => string | number }>; chart: ReactNode }) {
   return (
     <section aria-labelledby={id} className={listFrameClass}>
       <h3 id={id} className="px-5 pt-5 text-base font-semibold s640:px-6">
         {title}
       </h3>
-      {chart ? <div className="px-3 pb-4 pt-4 s640:px-4">{chart}</div> : null}
-      <div className="mt-4 max-h-60 overflow-auto overscroll-contain border-t border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" tabIndex={0} role="region" aria-label={`${caption}, scrollable table`}>
-        <table className="w-full text-left text-sm">
-          <caption className="sr-only">{caption}</caption>
-          <thead className="sticky top-0 bg-card shadow-[inset_0_-1px_0_hsl(var(--border))]">
-            <tr>
-              <th scope="col" className={`${thClass} pl-5 s640:pl-6`}>Day (UTC)</th>
-              {columns.map((column) => (
-                <th key={column.head} scope="col" className={`${thClass} text-right last:pr-5 s640:last:pr-6`}>{column.head}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {rows.map((row) => (
-              <tr key={row.day}>
-                <td className="py-2 pl-5 pr-3 tabular-nums s640:pl-6">{row.day}</td>
+      {chart ? <div className="px-3 pt-4 s640:px-4">{chart}</div> : <p className="px-5 pt-2 text-sm text-muted-foreground s640:px-6">Nothing to draw in this period.</p>}
+      <details className="mt-3 border-t border-border">
+        <summary className="admin-disclosure min-h-11 px-5 text-sm s640:px-6">
+          Numbers by day<span className="sr-only">: {title}</span>
+        </summary>
+        <div className="max-h-60 overflow-auto overscroll-contain border-t border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" tabIndex={0} role="region" aria-label={`${caption}, scrollable table`}>
+          <table className="w-full text-left text-sm">
+            <caption className="sr-only">{caption}</caption>
+            <thead className="sticky top-0 bg-card shadow-[inset_0_-1px_0_hsl(var(--border))]">
+              <tr>
+                <th scope="col" className={`${thClass} pl-5 s640:pl-6`}>Day (UTC)</th>
                 {columns.map((column) => (
-                  <td key={column.head} className="px-3 py-2 text-right tabular-nums last:pr-5 s640:last:pr-6">{column.cell(row)}</td>
+                  <th key={column.head} scope="col" className={`${thClass} text-right last:pr-5 s640:last:pr-6`}>{column.head}</th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {rows.map((row) => (
+                <tr key={row.day}>
+                  <td className="py-2 pl-5 pr-3 tabular-nums s640:pl-6">{row.day}</td>
+                  {columns.map((column) => (
+                    <td key={column.head} className="px-3 py-2 text-right tabular-nums last:pr-5 s640:last:pr-6">{column.cell(row)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </section>
   );
 }
 
+/** The group as a person reads it; a model keeps its exact id. */
+function groupName(key: string, view: AnalyticsView): string {
+  return view === "provider" ? (providerLabel(key) ?? key) : view === "purpose" ? purposeLabel(key) : key;
+}
+
 function GroupRow({ group, view }: { group: GroupSummary; view: AnalyticsView }) {
   const avgCost = formatAverage(group.avgCostMicros, formatMicros);
-  const avgMs = formatAverage(group.avgMs, (ms) => `${Math.round(ms)} ms`);
+  const avgMs = formatAverage(group.avgMs, formatMs);
   return (
     <tr>
       <th scope="row" className={`${tdClass} text-left text-sm font-semibold`}>
-        {view === "model" ? <code className="break-all font-mono text-xs">{group.key}</code> : group.key}
+        {view === "model" ? <code className="break-all font-mono text-xs">{group.key}</code> : groupName(group.key, view)}
         {/* Columns hidden on small screens are folded in here instead. */}
         <span className="mt-1 block text-xs font-normal text-muted-foreground s640:hidden">
           {avgCost} and {avgMs} per attempt
@@ -184,7 +195,7 @@ export default function ActivityAnalytics({
               <li key={`${meter.scope}-${meter.providerId}-${meter.model ?? ""}-${meter.period}-${meter.metric}`} className="grid gap-x-6 gap-y-3 px-5 py-4 s768:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] s768:items-center">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                    <span className="min-w-0 break-all">{meter.model ? <code className="font-mono text-xs">{meter.providerId} / {meter.model}</code> : meter.providerId}</span>
+                    <span className="min-w-0 break-all">{providerLabel(meter.providerId) ?? meter.providerId}{meter.model ? <code className="ml-2 font-mono text-xs font-normal">{meter.model}</code> : null}</span>
                     {meter.state === "reached" ? <span className={badgeDangerClass}>Reached</span> : meter.state === "near" ? <span className={badgeWarningClass}>Near</span> : null}
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
@@ -258,7 +269,7 @@ export default function ActivityAnalytics({
             { head: "Estimated cost", cell: (row) => formatMicros(row.costMicros) },
             { head: "Unknown price", cell: (row) => count(row.unpriced) },
           ]}
-          chart={chart.some((day) => day.cost > 0) ? <TrendChartLazy days={chart} series={[{ key: "cost", label: "Estimated cost, $", color: "hsl(var(--chart-2))" }]} /> : null}
+          chart={chart.some((day) => day.cost > 0) ? <TrendChartLazy decimals days={chart} series={[{ key: "cost", label: "Estimated cost, $", color: "hsl(var(--chart-2))" }]} /> : null}
         />
       </div>
     </section>

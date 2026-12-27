@@ -7,7 +7,7 @@ import { progressText, STATE_BADGE, STATE_LABEL, totalsOf } from "@/components/a
 import EmptyState from "@/components/admin/ui/EmptyState";
 import FreshState from "@/components/admin/ui/FreshState";
 import PageHeader from "@/components/admin/ui/PageHeader";
-import { linkClass, listFrameClass } from "@/components/admin/ui/styles";
+import { buttonVariants, linkClass, listFrameClass } from "@/components/admin/ui/styles";
 import { formatDateTime } from "@/lib/admin/format";
 import { getOptionalUser, hasPermission } from "@/lib/auth/dal";
 import { repos } from "@/lib/data";
@@ -39,7 +39,7 @@ async function MovesContent() {
           title="No moves yet"
           description="Select files in the Library, or empty an account on the Accounts page."
           action={
-            <Link href="/admin/media/library" className={linkClass}>
+            <Link href="/admin/media/library" className={buttonVariants.small}>
               Open the Library
             </Link>
           }

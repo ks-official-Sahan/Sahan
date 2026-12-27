@@ -93,6 +93,8 @@ const env = {
   AUTH_URL: `http://localhost:${APP_PORT}`,
   NEXT_PUBLIC_BASE_URL: `http://localhost:${APP_PORT}`,
   AUTH_TRUST_HOST: "true",
+  // e2e/test.ts sends one x-forwarded-for address per test.
+  TRUSTED_PROXY_HOPS: "1",
   ADMIN_UNLOCK_PATH: "/e2e-unlock-form",
   AUTH_SECRET: secret(),
   INTERNAL_SIGNING_SECRET: secret(),

@@ -136,6 +136,17 @@ export function mediaMoveRepo(client: DbClient): MediaMoveRepo {
     claimCleanUp: (input) => claim(Prisma.sql`SELECT c.id FROM ${items} AS c WHERE c."cleanAfter" <= ${at(input.now)} AND c.state IN ('switched', 'failed', 'undone') AND ${free(input.now)} ORDER BY c."cleanAfter", c.id`, input),
     lockClaimed: (id, token) =>
       one(Prisma.sql`SELECT i.*, m."toAccountId", m."createdById" AS "startedBy" FROM ${items} AS i JOIN ${moves} AS m ON m.id = i."moveId" WHERE i.id = ${id} AND i."claimToken" = ${token} FOR UPDATE OF i`),
+    movedFrom: ({ accountId, publicId }) =>
+      one(Prisma.sql`SELECT i.*, m."toAccountId", m."createdById" AS "startedBy" FROM ${items} AS i JOIN ${moves} AS m ON m.id = i."moveId"
+        WHERE (i.state IN ('switched', 'done') AND i."fromAccountId" = ${accountId} AND i."fromPublicId" = ${publicId})
+          OR (i.state = 'undone' AND m."toAccountId" = ${accountId} AND i."toPublicId" = ${publicId})
+        ORDER BY i."switchedAt" DESC LIMIT 1`),
+    async inFlight(moveId) {
+      const [row] = await client.$queryRaw<Array<{ held: boolean }>>(
+        Prisma.sql`SELECT EXISTS (SELECT 1 FROM ${items} WHERE "moveId" = ${moveId} AND state IN ('waiting', 'copied') AND "claimToken" IS NOT NULL AND "claimedUntil" > ${at(new Date())}) AS held`
+      );
+      return row.held;
+    },
     async update(id, token, patch) {
       const set = Object.entries(patch).map(([name, value]) => {
         const type = PATCHES[name as keyof MoveItemPatch];
@@ -147,7 +158,9 @@ export function mediaMoveRepo(client: DbClient): MediaMoveRepo {
     },
     async retryFailed(moveId) {
       await client.$queryRaw(Prisma.sql`SELECT id FROM ${moves} WHERE id = ${moveId} FOR UPDATE`);
-      const failed = await client.$queryRaw<MediaMoveItemRow[]>(Prisma.sql`SELECT * FROM ${items} WHERE "moveId" = ${moveId} AND state = 'failed' AND ("claimedUntil" IS NULL OR "claimedUntil" < ${at(new Date())}) ORDER BY id FOR UPDATE`);
+      const failed = await client.$queryRaw<MediaMoveItemRow[]>(Prisma.sql`SELECT i.* FROM ${items} AS i WHERE i."moveId" = ${moveId} AND i.state = 'failed' AND (i."claimedUntil" IS NULL OR i."claimedUntil" < ${at(new Date())})
+        AND NOT EXISTS (SELECT 1 FROM ${items} AS o WHERE o."fromAccountId" = i."fromAccountId" AND o."fromPublicId" = i."fromPublicId" AND o."resourceType" = i."resourceType" AND o.state IN ('switched', 'done'))
+        ORDER BY i.id FOR UPDATE OF i`);
       if (failed.length === 0) return 0;
       const taken = new Set(
         (await client.$queryRaw<Array<{ openKey: string }>>(Prisma.sql`SELECT "openKey" FROM ${items} WHERE "openKey" IN (${Prisma.join(failed.map(openKeyOf))})`)).map((row) => row.openKey)

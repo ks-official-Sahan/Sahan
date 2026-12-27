@@ -28,6 +28,7 @@ git push -u origin revert/pr-<NNN>
 gh pr create --base master --title "Revert #<NNN>" --body "Reverts <merge-sha>"
 ```
 
+- If the PR added a migration that production has already applied, keep its file. Run `git checkout <merge-sha> -- prisma/migrations` after the revert, commit, then push (see section 6).
 - `-m 1` keeps the first parent (`master`) and undoes the PR's changes.
 - Find `<merge-sha>` with `git log --merges --first-parent master -n 40 --format='%h %s'`.
 - Reverting a merge is one-way: re-applying the PR later needs a revert of the revert.
@@ -140,4 +141,4 @@ If the data must change for the old code, write a new forward migration. Do not 
 - Files that moved keep working: their saved addresses are the new ones, and 4.1.0 reads them as usual.
 - A running move stops. Files that have not switched stay where they were. Rolling forward resumes it.
 - Old copies are no longer deleted and use storage until the roll forward.
-- **Do not remove a Media account while rolled back.** 4.1.0 does not know that a move still needs it, and its old copies could then never be deleted by the site.
+- **Do not remove a Media account while rolled back.** 4.1.0 does not know that a move still needs it, and its old copies could then never be deleted by the site. Do not point that account at other storage either, until its old copies are deleted: the clean-up uses the account's current storage.

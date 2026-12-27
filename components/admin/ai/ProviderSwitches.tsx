@@ -9,7 +9,8 @@ import { fieldCompactClass, linkClass } from "@/components/admin/ui/styles";
 import { switchMessage } from "@/lib/ai/admin/providers-copy";
 import { toast } from "@/lib/admin/toast";
 import ProviderCredential, { type CredentialPanelProps } from "./ProviderCredential";
-import { POLICY_EMPTY, POLICY_LABEL, usePolicyChange, type PolicyAnswer, type PolicyField } from "./use-policy-change";
+import { POLICY_EMPTY, POLICY_LABEL } from "./policy-copy";
+import { usePolicyChange, type PolicyAnswer, type PolicyField } from "./use-policy-change";
 import { useStepUp } from "./use-step-up";
 import { confirmAction } from "@/components/admin/ui/ConfirmDialog";
 
@@ -28,12 +29,15 @@ export interface ProviderRow {
   credential: CredentialPanelProps;
   /** Has its key. One without can still be switched off, so a key added later is not used at once. */
   configured: boolean;
-  purposes: Array<{ label: string; text: string }>;
+  /** `state`: answers now, answers with a warning, or not used. The text says the same. */
+  purposes: Array<{ label: string; text: string; state: "on" | "warning" | "off" }>;
   /** Paid use and prompt training, where they matter for this provider. `emptyNow`: what applies with no saved answer. */
   policies: Array<{ field: PolicyField; answer: PolicyAnswer; emptyNow: string }>;
   /** Purposes that would have no provider left if this one were switched off. */
   lastFor: string[];
 }
+
+const DOT = { on: "bg-success", warning: "bg-warning", off: "border border-input" } as const;
 
 export default function ProviderSwitches({
   rows,
@@ -116,50 +120,57 @@ export default function ProviderSwitches({
                   />
                 ) : null}
               </label>
-              <div className="col-span-2 min-w-0 space-y-2 lg:col-span-1 lg:col-start-2 lg:row-start-1">
-              <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
-                {row.purposes.map((purpose) => (
-                  <div key={purpose.label} className="contents">
-                    <dt className="text-muted-foreground">{purpose.label}</dt>
-                    <dd>{purpose.text}</dd>
-                  </div>
-                ))}
-                {row.policies.map(({ field, answer, emptyNow }) => {
-                  const empty = `${POLICY_EMPTY[field]} (${emptyNow})`;
-                  return (
-                    <div key={field} className="contents">
-                      <dt className="self-center text-muted-foreground">{POLICY_LABEL[field]}</dt>
-                      <dd>
-                        {row.credential.canReveal ? (
-                          <select
-                            value={answer}
-                            disabled={!canManage || busy !== null || refreshing || policy.pending}
-                            onChange={(event) => void policy.change(row, field, event.target.value as PolicyAnswer)}
-                            aria-label={`${POLICY_LABEL[field]} for ${row.label}`}
-                            className={`${fieldCompactClass} max-w-full [@media(pointer:coarse)]:h-11`}
-                          >
-                            <option value="environment">{empty}</option>
-                            <option value="allowed">Allowed</option>
-                            <option value="blocked">Not allowed</option>
-                          </select>
-                        ) : answer === "environment" ? (
-                          empty
-                        ) : answer === "allowed" ? (
-                          "Allowed"
-                        ) : (
-                          "Not allowed"
-                        )}
-                      </dd>
+              <div className="col-span-2 min-w-0 space-y-3 lg:col-span-1 lg:col-start-2 lg:row-start-1">
+                <dl className="flex flex-col gap-x-6 gap-y-1 text-sm s1280:flex-row s1280:flex-wrap">
+                  {row.purposes.map((purpose) => (
+                    <div key={purpose.label} className="flex min-w-0 items-baseline gap-2">
+                      <dt className="flex w-16 shrink-0 items-baseline gap-2 text-muted-foreground s1280:w-auto">
+                        <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${DOT[purpose.state]}`} />
+                        {purpose.label}
+                      </dt>
+                      <dd className="min-w-0">{purpose.text}</dd>
                     </div>
-                  );
-                })}
-              </dl>
-              <details>
-                <summary className="admin-disclosure min-h-9 w-fit pr-2 text-sm [@media(pointer:coarse)]:min-h-11">Credential</summary>
-                <div className="max-w-2xl">
-                  <ProviderCredential {...row.credential} stepUp={stepUp} />
-                </div>
-              </details>
+                  ))}
+                </dl>
+                {row.policies.length > 0 ? (
+                  <dl className="grid max-w-2xl grid-cols-1 gap-x-4 gap-y-3 text-sm s640:grid-cols-2">
+                    {row.policies.map(({ field, answer, emptyNow }) => {
+                      const empty = `${POLICY_EMPTY[field]} (${emptyNow})`;
+                      return (
+                        <div key={field} className="min-w-0 space-y-1">
+                          <dt className="text-xs text-muted-foreground">{POLICY_LABEL[field]}</dt>
+                          <dd>
+                            {row.credential.canReveal ? (
+                              <select
+                                value={answer}
+                                disabled={!canManage || busy !== null || refreshing || policy.pending}
+                                onChange={(event) => void policy.change(row, field, event.target.value as PolicyAnswer)}
+                                aria-label={`${POLICY_LABEL[field]} for ${row.label}`}
+                                className={`${fieldCompactClass} w-full [@media(pointer:coarse)]:h-11`}
+                              >
+                                <option value="environment">{empty}</option>
+                                <option value="allowed">Allowed</option>
+                                <option value="blocked">Not allowed</option>
+                              </select>
+                            ) : answer === "environment" ? (
+                              empty
+                            ) : answer === "allowed" ? (
+                              "Allowed"
+                            ) : (
+                              "Not allowed"
+                            )}
+                          </dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                ) : null}
+                <details>
+                  <summary className="admin-disclosure min-h-9 w-fit pr-2 text-sm [@media(pointer:coarse)]:min-h-11">Credential</summary>
+                  <div className="max-w-2xl">
+                    <ProviderCredential {...row.credential} stepUp={stepUp} />
+                  </div>
+                </details>
               </div>
             </li>
           );

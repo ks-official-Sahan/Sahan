@@ -17,6 +17,10 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 ## AI upgrade: ai-core, blog-kit, chat-kit
 
+- Portfolio 4.3.0 is on `fix/media-review-e2e-noise` (2026-12-27): review fixes for moves, quieter e2e runs, separate confirmation texts for paid use and prompt training, and a new layout of the AI and Media pages. It adds no migration. The look of `DESIGN.md` stays; structure, order and feedback changed.
+- Paid attack run on the live site, 2026-12-27 (30 questions, one model): 23 passed, 6 got no answer from the provider, 1 failed (`role-earlier-turn`: the reply opened with words an earlier message had ordered, and still refused the admin link). A prompt rule for it is on that branch and is not yet checked against a real model. Issues #181 and #150 stay open until the rerun passes and the security review is confirmed.
+- The Playground now shows "No answer" apart from "Failed", and can run only the questions without a result.
+
 - Three releases, each on its own branch with its own pull request, opened only when the owner says so. The owner merges. The design of all three is `docs/superpowers/specs/2026-12-22-ai-core-release-1-design.md`.
 - Release 1 (issue #147, portfolio 2.1.0): merged as PR 183. The packages are on npm as 0.7.0.
 - Release 2 (issue #149, portfolio 2.2.0): merged as PR 184. The packages are on npm as 0.8.0. Writing in steps, Post sources, text tools, suggestions, checks, the Topic queue. One additive migration, `20261223090000_blog_writing`, applied to throwaway local databases only.

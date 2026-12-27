@@ -180,7 +180,10 @@ export default function ChainEditor({ name, initial, facts, canManage, disabled,
                     </p>
                   ) : null}
                   {reason && onAllow
-                    ? (fixesFor?.(row.provider, row.model) ?? []).map((field) => (
+                    ? (fixesFor?.(row.provider, row.model) ?? [])
+                        // One answer covers every model of a provider, so only its first row that needs it offers the button.
+                        .filter((field) => !rows.slice(0, index).some((each) => each.provider === row.provider && fixesFor?.(each.provider, each.model).includes(field)))
+                        .map((field) => (
                         <button
                           key={field}
                           type="button"
