@@ -298,7 +298,7 @@ export default function MediaAccounts({ accounts, usage, keys, canReveal, siteOr
                         Import
                       </button>
                     )}
-                    <button type="button" onClick={() => empty(account.id)} aria-label={`Empty ${account.id}`} className={buttonVariants.small}>
+                    <button type="button" onClick={() => empty(account.id)} aria-label={`Empty account: ${account.id}`} className={buttonVariants.small}>
                       Empty account
                     </button>
                   </div>

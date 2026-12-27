@@ -129,7 +129,7 @@ export default function AccountCard({ account, usage, canReveal, keyMissing, unr
         <button {...button} className={look} aria-label={`${readOnly ? "Take new files" : "Make read-only"}: ${name}`} onClick={() => void switchReadOnly()}>
           {readOnly ? "Take new files" : "Make read-only"}
         </button>
-        <button {...button} className={look} aria-label={`Empty ${name}`} onClick={onEmpty}>
+        <button {...button} className={look} aria-label={`Empty account: ${name}`} onClick={onEmpty}>
           Empty account
         </button>
       </div>

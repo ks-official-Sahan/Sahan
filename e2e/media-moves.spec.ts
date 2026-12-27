@@ -25,7 +25,7 @@ test.describe("super admin", () => {
 
   test("emptying an account cannot start when the other account takes no files", async ({ page }) => {
     await page.goto("/admin/media/accounts");
-    await page.getByRole("button", { name: `Empty ${one.name}`, exact: true }).click();
+    await page.getByRole("button", { name: `Empty account: ${one.name}`, exact: true }).click();
     const panel = page.getByRole("region", { name: `Empty ${one.name}`, exact: true });
     await expect(panel).toContainText("The account becomes read-only at the start");
     await panel.getByRole("textbox", { name: "Move to" }).click();
