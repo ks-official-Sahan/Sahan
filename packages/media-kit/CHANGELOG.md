@@ -1,5 +1,11 @@
 # @sahan-sac/media-kit
 
+## 0.7.0
+
+### Minor Changes
+
+- ba39de6: Copy stored files between accounts: open an object as a stream, put a stream into a bucket, and let Cloudinary fetch a file from an address.
+
 ## 0.6.0
 
 ### Minor Changes
