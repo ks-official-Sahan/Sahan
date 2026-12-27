@@ -57,7 +57,7 @@ Rules:
 | `global` | the specs that change settings for the whole site, one at a time | `E2E_SUITE=global pnpm e2e:local` |
 | `security` | attack probes: cross-site writes, the hidden admin, forged cookies and links, the unlock form, headers, cron secrets (`e2e/security.spec.ts`) | `E2E_SUITE=security pnpm e2e:local` |
 | `a11y` | `a11y`, `keyboard-ux`, `responsive`. CI runs it in two shards | `E2E_SUITE=a11y pnpm e2e:local` |
-| `performance` | the smoke checks, then page budgets and a burst of requests (`e2e/performance.spec.ts`) | `E2E_SUITE=performance pnpm e2e:local` |
+| `performance` | the smoke checks, then page budgets (sizes, requests, first byte, largest paint, blocking time, layout shift, a slow phone, compression and caching) and load: two bursts, a flood of unknown addresses, a ramp to 100 visitors and a steady 3,000 requests (`e2e/performance.spec.ts`). Results go to the job summary | `E2E_SUITE=performance pnpm e2e:local` |
 | `worst-case` | every page with long, missing, single and very many values (`e2e/worst-case.spec.ts`) | `pnpm e2e:worst` |
 | `smoke` | read-only checks, safe on the live site: every public page, the first project and post, header navigation, feeds and text files, the content API, the form token, headers, the hidden admin, cron secrets (`e2e/smoke.spec.ts`) | `E2E_SUITE=smoke E2E_BASE_URL=<site> pnpm e2e` |
 
