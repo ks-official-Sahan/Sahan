@@ -58,6 +58,9 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-27 | `fix/worst-case-ui` | e2e in CI | The `master` run failed when GitHub's API refused the runner (403, rate limit): the Knowledge sync logged errors and a cron answered an error | The test servers answer GitHub calls themselves (`scripts/e2e-offline.mjs`) | no |
+| 2026-12-27 | `fix/worst-case-ui` | about | A long skill name left its card at 320px | The text side can shrink and break (`SkillGroupCard`); found by `e2e/worst-case.spec.ts` | not checked |
+| 2026-12-27 | `fix/worst-case-ui` | settings | `runCronJobAction` checked the job name before the caller's permission; no job could run, but it broke the rule | The permission check comes first; `lib/admin/admin-gate.regression.test.ts` guards every action | not checked |
 | 2026-12-27 | `fix/worst-case-ui` | public layout | The home page scrolled sideways at 320px, and long button labels, titles, topics and team names left their box | `ProjectCard` contains its hidden text; `.btn` wraps once it is as wide as its container; long words break | not checked |
 | 2026-12-27 | `fix/worst-case-ui` | admin layout | A long name pushed Sign out off the header; the blog editor and the lead, media, skill and service pages were wider than a phone | Capped name with a title; `minmax(0,1fr)` columns; long words break | not checked |
 | 2026-12-27 | `fix/worst-case-ui` | hydration | Version dates used the browser's locale, and initials cut an emoji in half, so server and browser text differed | `formatDateTime`; one `initialsOf` (`lib/initials.ts`) on whole graphemes, with a test | not checked |

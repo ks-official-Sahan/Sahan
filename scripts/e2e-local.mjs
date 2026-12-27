@@ -83,6 +83,8 @@ const env = {
   ...process.env,
   ...blanked,
   NODE_ENV: "production",
+  // GitHub answers from a file on this machine: its real API rate-limits shared CI addresses.
+  NODE_OPTIONS: `--import=${new URL("./e2e-offline.mjs", import.meta.url)}`,
   CI: process.env.CI ?? "",
   DATABASE_URL: `postgresql://e2e:e2e@127.0.0.1:${PG_PORT}/e2e?schema=sahan_test`,
   NEON_WS_PROXY: `127.0.0.1:${WS_PORT}`,

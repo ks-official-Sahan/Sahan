@@ -1,6 +1,6 @@
 # AI diff verification checklist: run before approving any AI-written change.
 
-Last updated: 2026-12-24
+Last updated: 2026-12-27
 
 Sources: `package.json` scripts, `.github/workflows/*.yml`, `scripts/e2e-local.mjs`, `scripts/e2e-route-coverage.mjs`, `AGENTS.md`.
 
@@ -20,6 +20,8 @@ Sources: `package.json` scripts, `.github/workflows/*.yml`, `scripts/e2e-local.m
 ## 2. Unit tests
 
 - All: `pnpm test` = `node --conditions=react-server --import tsx --test "lib/**/*.test.ts"`.
+- With coverage: `pnpm test:coverage`. It fails under 88% of lines, 88% of branches or 74% of functions, and writes `.tmp-e2e/lcov.info`; `node scripts/coverage-summary.mjs` prints it by folder. Only files that a unit test loads are counted: most of `lib/actions/*` and part of `lib/data/*` are covered by the e2e suite alone.
+- A fixed bug gets a `*.regression.test.ts` next to the code. `lib/admin/admin-gate.regression.test.ts` fails when a Server Action or an `/api/admin` route does not check the caller first.
 - One file: `node --conditions=react-server --import tsx --test lib/<path>.test.ts`.
 - Packages, only if `packages/*` changed: `pnpm --filter "./packages/<name>" run test`. CI runs this on Node 20 and 22.
 
@@ -47,6 +49,18 @@ Rules:
 - Route coverage: `pnpm e2e:coverage` fails when an app route (`page`/`route` file) is not requested by any spec. Run it when a route is added.
 - Full suite: CI only (`.github/workflows/e2e.yml`).
 
+`E2E_SUITE` picks a part of the suite. Each part is its own CI job, with its own server:
+
+| `E2E_SUITE` | What it runs | Local command |
+| --- | --- | --- |
+| `functional` | every flow except accessibility | `E2E_SUITE=functional pnpm e2e:local` |
+| `a11y` | `a11y`, `keyboard-ux`, `responsive` | `E2E_SUITE=a11y pnpm e2e:local` |
+| `performance` | the smoke checks, then page budgets and a burst of requests (`e2e/performance.spec.ts`) | `E2E_SUITE=performance pnpm e2e:local` |
+| `worst-case` | every page with long, missing, single and very many values (`e2e/worst-case.spec.ts`) | `pnpm e2e:worst` |
+| `smoke` | read-only checks, safe on the live site (`e2e/smoke.spec.ts`) | `E2E_SUITE=smoke E2E_BASE_URL=<site> pnpm e2e` |
+
+A new page belongs in the route list of `e2e/worst-case.spec.ts`. The local servers never call GitHub: `scripts/e2e-offline.mjs` answers for it.
+
 ## 4. Build
 
 - `pnpm build` = `migrate-on-build.mjs`, `next build`, `qstash-schedules.mjs`. Run only when config, routes, Prisma schema, or build scripts change.
@@ -55,7 +69,7 @@ Rules:
 
 Check each in the diff with file and line. Any miss blocks approval.
 
-1. **Auth first.** Server Actions in `lib/actions/*` call `authorizeAction` before any logic. Example: `lib/actions/account.ts`. 24 of 30 action files reference it: confirm the other 6 are intentionally public.
+1. **Auth first.** Server Actions in `lib/actions/*` call `authorizeAction` before any logic. Example: `lib/actions/account.ts`. `lib/admin/admin-gate.regression.test.ts` checks this; a new public action file must be added to its list on purpose.
 2. **Admin routes.** `app/api/admin/*` calls `hasPermission(user, permission)`. On failure it answers 404, never 403: `notFound()` or a bare 404 `NextResponse` (as in `app/api/admin/chatbot/sessions/route.ts`).
 3. **Audit in same transaction.** `audit()` sits inside `db.$transaction` with the mutation. Example: `lib/actions/works.ts` ("All audit and invalidate in the same transaction").
 4. **Cache.** Cache-invalidating actions call `invalidate(plan)` (`lib/cache/invalidate.ts`). Admin list pages showing the changed row also call `revalidatePath`.
@@ -68,8 +82,9 @@ Check each in the diff with file and line. Any miss blocks approval.
 
 ## 6. CI jobs on a PR (names from workflows)
 
-- `ci.yml`: "Lint, Type Check & Build" (lint, type check, tests, `verify:packages`, example apps, build). "Package runtime compatibility (Node 20/22)".
-- `e2e.yml`: "End-to-end (Playwright, Docker)" (`pnpm e2e:coverage`, then `pnpm e2e:local`). "End-to-end (Playwright, Neon)" (skipped without `NEON_API_KEY`; runs `pnpm e2e`).
+- `ci.yml`: "Unit & regression tests" (`test:coverage`, with a table by folder in the job summary). "Lint, Type Check & Build" (lint, type check, `verify:packages`, example apps, build). "Package runtime compatibility (Node 20/22)".
+- `e2e.yml`: four jobs at the same time, one per suite of section 3 (functional with `pnpm e2e:coverage`, accessibility, smoke and performance, worst case). "End-to-end (Playwright, Neon)" (skipped without `NEON_API_KEY`; runs `pnpm e2e`).
+- `smoke.yml`: the smoke checks against the live site after each production deployment, or by hand.
 - `nextjs-cache.yml`: "Build and Cache Next.js" (`pnpm run build`, on pull requests).
 - `docker.yml`: "Docker" (build, manifest/sign/scan with Trivy, VPS deploy job).
 - `claude-pr-review.yml` ("Claude PR review"), `claude.yml` ("Claude").

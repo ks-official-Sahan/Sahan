@@ -1,6 +1,7 @@
 // Every page of the site and the admin with demo data or worst-case data, behind a switch:
 //   node --conditions=react-server --import tsx scripts/break-ui.mts [--skip-compile] [demo worst empty one huge]
 //   then open http://localhost:3200/?data=worst (or /admin, already signed in as the owner).
+//   --test runs e2e/worst-case.spec.ts against the datasets instead, then exits (pnpm e2e:worst).
 //
 // Local only: it binds to loopback, and nothing in the app knows about it. Each dataset
 // gets its own in-memory database (scripts/e2e-pglite.mjs), its own prerendered pages and
@@ -11,9 +12,10 @@
 // `next start` of this checkout first.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, request, type IncomingHttpHeaders } from "node:http";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const DATASETS = { demo: "Demo data", worst: "Worst case", empty: "Empty", one: "One", huge: "1,284 rows" } as const;
 type Dataset = keyof typeof DATASETS;
@@ -32,7 +34,7 @@ const secret = () => randomBytes(24).toString("hex");
 const base: NodeJS.ProcessEnv = {
   ...process.env,
   ...Object.fromEntries([...envKeys(".env.local"), ...envKeys(".env.example"), "VERCEL_ENV", "DIRECT_DATABASE_URL"].map((key) => [key, ""])),
-  MIGRATE_ON_BUILD: "false", QSTASH_SYNC: "false", SITE_URL: ORIGIN, AUTH_URL: ORIGIN, NEXT_PUBLIC_BASE_URL: ORIGIN, AUTH_TRUST_HOST: "true", TRUSTED_PROXY_HOPS: "1",
+  NODE_OPTIONS: `--import=${pathToFileURL(resolve("scripts/e2e-offline.mjs"))}`, MIGRATE_ON_BUILD: "false", QSTASH_SYNC: "false", SITE_URL: ORIGIN, AUTH_URL: ORIGIN, NEXT_PUBLIC_BASE_URL: ORIGIN, AUTH_TRUST_HOST: "true", TRUSTED_PROXY_HOPS: "1",
   ADMIN_UNLOCK_PATH: "/e2e-unlock-form", ENABLE_BLOG_AI: "true", ENABLE_CHATBOT: "true",
   ...Object.fromEntries(["AUTH_SECRET", "INTERNAL_SIGNING_SECRET", "MEDIA_SIGNING_SECRET", "ADMIN_LOGIN_UNLOCK_SECRET", "CRON_SECRET", "AI_CREDENTIALS_KEY", "MEDIA_CREDENTIALS_KEY", "AI_CREDENTIALS_KEY_PREVIOUS", "E2E_PASSWORD"].map((key) => [key, secret()])),
   E2E_TOTP_SECRET: Array.from(randomBytes(32), (byte) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[byte % 32]).join(""),
@@ -155,7 +157,7 @@ const proxy = createServer((req, res) => {
 
 const stop = () => {
   for (const child of children) child.kill("SIGTERM");
-  rmSync(ROOT, { recursive: true, force: true });
+  rmSync(ROOT, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 };
 process.on("SIGINT", () => (stop(), process.exit(0))).on("SIGTERM", () => (stop(), process.exit(0)));
 
@@ -177,9 +179,20 @@ try {
       console.error(`${DATASETS[name]} failed: ${error instanceof Error ? error.message : error}`);
     }
   }
+  if (args.includes("--test")) {
+    const missing = active.filter((name) => !signedIn.has(name));
+    if (missing.length) throw new Error(`Not served: ${missing.join(", ")}`);
+    const tests = spawn("node", ["node_modules/@playwright/test/cli.js", "test"], { env: { ...base, E2E_BASE_URL: ORIGIN, E2E_SUITE: "worst-case", E2E_DATASETS: active.join(",") }, stdio: "inherit" });
+    children.push(tests);
+    const code = await new Promise<number>((done) => tests.on("exit", (status) => done(status ?? 1)));
+    // Not a log of the sign-in: only what the servers said, kept for the CI artifact.
+    for (const name of active) copyFileSync(`${ROOT}/${name}.log`, `.tmp-e2e/break-ui-${name}.log`);
+    stop();
+    process.exit(code);
+  }
   console.log("Ctrl-C stops and removes everything.");
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
-  for (const child of children) child.kill("SIGTERM");
+  stop();
   process.exit(1);
 }

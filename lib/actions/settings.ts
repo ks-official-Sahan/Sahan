@@ -324,11 +324,11 @@ function isCronJobName(value: string): value is CronJobName {
  * audit-prune deletes audit rows and needs manageSettings as well (DEVELOPER only).
  */
 export async function runCronJobAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
-  const job = String(formData.get("job") ?? "");
-  if (!isCronJobName(job)) return fail("Unknown job.");
-
   const authz = await authorizeAction("manageCron");
   if (!authz.ok) return fail(authz.error);
+
+  const job = String(formData.get("job") ?? "");
+  if (!isCronJobName(job)) return fail("Unknown job.");
   if (job === "audit-prune" && !hasPermission(authz.user, "manageSettings")) return fail("You do not have permission to do that.");
 
   const result =
