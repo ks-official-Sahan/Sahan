@@ -47,8 +47,6 @@ export async function POST(request: NextRequest) {
     const ipLimit = await limit("feedback:ip", ipHash);
     if (!ipLimit.ok) return tooMany(ipLimit.resetSeconds);
   }
-  const globalLimit = await limit("feedback:global", "global");
-  if (!globalLimit.ok) return tooMany(globalLimit.resetSeconds);
 
   const body = await readBodyBytes(request, BODY_LIMIT);
   if (body === null) return NextResponse.json({ error: "The photo must be 2 MB or smaller." }, { status: 413 });
@@ -72,6 +70,9 @@ export async function POST(request: NextRequest) {
   if (!(await checkTurnstile(data.turnstileToken, TURNSTILE_FEEDBACK_ACTION)).ok) {
     return NextResponse.json({ error: "Verification failed. Try again." }, { status: 403 });
   }
+  // After every check: only a post that would be stored counts toward the limit shared by every visitor.
+  const globalLimit = await limit("feedback:global", "global");
+  if (!globalLimit.ok) return tooMany(globalLimit.resetSeconds);
   // While the database rests, a group is looked up once and its copy answers after that.
   const groupId = data.serviceGroupId;
   if (groupId && !(await kept("forms", ["service-group", groupId], [TAGS.collection("services")], () => repos.serviceGroups.find(groupId)))) data.serviceGroupId = null;

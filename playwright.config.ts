@@ -19,13 +19,16 @@ const channel = process.env.E2E_BROWSER_CHANNEL || (existsSync(chromium.executab
 const desktop = devices["Desktop Chrome"];
 const ALONE = /(global-settings|content|auth-flows|ai-admin|ai-chains|ai-history|ai-strict-limits|ai-writing|ai-topics|ai-topic-schedule|media-chain)\.spec\.ts/;
 const A11Y = /(a11y|keyboard-ux|responsive)\.spec\.ts/;
-const OWN_PROJECT = /(smoke|performance|worst-case)\.spec\.ts/;
+const OWN_PROJECT = /(smoke|performance|worst-case|security)\.spec\.ts/;
 
 // E2E_SUITE picks the projects. CI gives each suite its own server and job (.github/workflows/e2e.yml).
 const SUITES = {
-  all: ["setup", "smoke", "chromium", "a11y", "global"],
-  functional: ["setup", "chromium", "global"],
+  all: ["setup", "smoke", "chromium", "a11y", "security", "global"],
+  functional: ["setup", "chromium"],
+  // The specs that change the whole site. Alone on their server in CI, so they need not wait for the rest.
+  global: ["setup", "global"],
   a11y: ["setup", "a11y"],
+  security: ["setup", "security"],
   smoke: ["smoke"],
   performance: ["smoke", "performance"],
   "worst-case": ["worst-case"], // pnpm e2e:worst
@@ -70,12 +73,14 @@ export default defineConfig({
     // AI setup too: every save writes one shared row and refuses an older version.
     {
       name: "global",
-      dependencies: suite === "functional" ? ["chromium"] : ["chromium", "a11y"],
+      dependencies: suite === "global" ? ["setup"] : ["chromium", "a11y", "security"],
       testMatch: ALONE,
       fullyParallel: false,
       workers: 1,
       use: desktop,
     },
+    // Attack probes (e2e/security.spec.ts): every request is refused, so they run beside anything.
+    { name: "security", dependencies: ["setup"], testMatch: /security\.spec\.ts/, use: desktop },
     // These need no sign-in. The last two need a quiet server or data of their own: only their suite has them.
     { name: "smoke", testMatch: /smoke\.spec\.ts/, use: desktop },
     { name: "performance", dependencies: ["smoke"], testMatch: /performance\.spec\.ts/, fullyParallel: false, workers: 1, use: desktop },

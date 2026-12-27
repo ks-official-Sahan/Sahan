@@ -43,8 +43,6 @@ export async function POST(request: NextRequest) {
     const ipLimit = await limit("privacy:ip", ipHash);
     if (!ipLimit.ok) return tooMany(ipLimit.resetSeconds);
   }
-  const globalLimit = await limit("privacy:global", "global");
-  if (!globalLimit.ok) return tooMany(globalLimit.resetSeconds);
 
   let body: unknown;
   try {
@@ -66,6 +64,9 @@ export async function POST(request: NextRequest) {
   if (!(await checkTurnstile(data.turnstileToken, TURNSTILE_PRIVACY_ACTION)).ok) {
     return NextResponse.json({ error: "Verification failed. Try again." }, { status: 403 });
   }
+  // After every check: only a post that would be stored counts toward the limit shared by every visitor.
+  const globalLimit = await limit("privacy:global", "global");
+  if (!globalLimit.ok) return tooMany(globalLimit.resetSeconds);
 
   const stored = await storePrivacyRequest({
     name: data.name,

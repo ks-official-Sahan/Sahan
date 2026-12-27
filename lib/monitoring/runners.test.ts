@@ -338,6 +338,13 @@ describe("isPrivateAddress", () => {
     }
   });
 
+  test("blocks IPv6 forms that carry an IPv4 address", () => {
+    // IPv4-compatible, 6to4, Teredo and local NAT64: each can reach 127.0.0.1 or 10.0.0.1 through a gateway.
+    for (const ip of ["::7f00:1", "::127.0.0.1", "2002:7f00:1::1", "2001:0:4136:e378:8000:63bf:3fff:fdd2", "64:ff9b:1::a00:1"]) {
+      assert.equal(isPrivateAddress(ip), true, ip);
+    }
+  });
+
   test("allows public addresses", () => {
     assert.equal(isPrivateAddress("8.8.8.8"), false);
     assert.equal(isPrivateAddress("2606:4700:4700::1111"), false);

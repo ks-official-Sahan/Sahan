@@ -237,6 +237,11 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 | 2026-12-26 | 4f24f50 | ai | With the AI window locked, changing Paid use or Prompt training did nothing and left the control disabled: the MFA dialog was never rendered | `use-policy-change.ts` with `step.dialog` rendered by each caller | not checked |
 | 2026-12-26 | 12312a7 | ai | `OPENROUTER_ALLOW_PAID_MODELS=true` let a paid model run although a developer had saved "Not allowed" | The saved answer wins; the variable is the default only | not checked |
 | 2026-12-26 | e48402d | audit | `audit()` in a transaction read the actor's role on a second connection: an accepted invitation was logged with no role, and a pool of one waited until the 15 s timeout | The role is read through the same transaction | not checked |
+| 2026-12-27 | uncommitted | security | `/admin/x.png`, `/api/admin/y.js` and `/preview/z.svg` did not reach the proxy: no IP list, unlock gate or CSP on them | `proxy.ts` matcher lists `/admin`, `/api` and `/preview` whatever the path ends in | no |
+| 2026-12-27 | uncommitted | security | A made-up session cookie passed the proxy: `/admin` answered 200 with the panel shell, without the unlock cookie | auth-kit `createSessionCookieCheck` verifies the signature when given `secret` | no |
+| 2026-12-27 | uncommitted | email | `attemptHint("constructor")` returned a function instead of null | `Object.hasOwn` before the lookup | no |
+| 2026-12-27 | uncommitted | forms | The hourly limit shared by every visitor was counted before the token and Turnstile checks: 100 junk posts closed the contact form for an hour | The shared limit is counted after every check, in `lib/inquiries/submit.ts`, `/api/feedback` and `/api/privacy-request` | no |
+| 2026-12-27 | uncommitted | monitoring | The uptime check's address guard let IPv4-compatible, 6to4, Teredo and local NAT64 addresses through | Four ranges added to `lib/monitoring/ssrf.ts` | no |
 
 ## Template for new entries
 

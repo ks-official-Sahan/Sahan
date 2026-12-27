@@ -19,7 +19,8 @@ const BLOCKED_IPV4 = [
   "224.0.0.0/4",
   "240.0.0.0/4",
 ];
-const BLOCKED_IPV6 = ["::/128", "::1/128", "fc00::/7", "fe80::/10", "ff00::/8", "64:ff9b::/96", "2001:db8::/32"];
+// "::/96" (IPv4-compatible, with :: and ::1), 6to4, Teredo and both NAT64 prefixes carry an IPv4 address a gateway may deliver.
+const BLOCKED_IPV6 = ["::/96", "fc00::/7", "fe80::/10", "ff00::/8", "64:ff9b::/96", "64:ff9b:1::/48", "2001::/32", "2001:db8::/32", "2002::/16"];
 
 const blocklist = new BlockList();
 for (const cidr of BLOCKED_IPV4) {

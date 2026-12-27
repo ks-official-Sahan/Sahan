@@ -27,5 +27,6 @@ const HINTS: Record<string, string> = {
 };
 
 export function attemptHint(errorClass: string | null | undefined): string | null {
-  return (errorClass && HINTS[errorClass]) || null;
+  // hasOwn: the class is the provider's text, and "constructor" must not find Object's.
+  return errorClass && Object.hasOwn(HINTS, errorClass) ? HINTS[errorClass] : null;
 }

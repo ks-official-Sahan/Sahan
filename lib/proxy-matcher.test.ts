@@ -45,6 +45,12 @@ test("pages, the admin, the API and previews always reach the proxy", async () =
     "/preview/a-post",
     "/preview/opengraph-image",
     "/robots.txt/admin",
+    // A file ending never hides a gated path: the IP allowlist, the unlock gate and the origin check live in the proxy.
+    "/admin/x.png",
+    "/admin/blog/x.js",
+    "/api/admin/blog/x/revisions/y.css",
+    "/api/contact.png",
+    "/preview/post/x.svg",
   ])
     assert.equal(await matches(path), true, path);
 });

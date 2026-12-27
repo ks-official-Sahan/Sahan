@@ -53,8 +53,10 @@ Rules:
 
 | `E2E_SUITE` | What it runs | Local command |
 | --- | --- | --- |
-| `functional` | every flow except accessibility | `E2E_SUITE=functional pnpm e2e:local` |
-| `a11y` | `a11y`, `keyboard-ux`, `responsive` | `E2E_SUITE=a11y pnpm e2e:local` |
+| `functional` | every flow except accessibility, security probes and site-wide settings. CI runs it in two shards (`--project=chromium --shard=1/2`) | `E2E_SUITE=functional pnpm e2e:local` |
+| `global` | the specs that change settings for the whole site, one at a time | `E2E_SUITE=global pnpm e2e:local` |
+| `security` | attack probes: cross-site writes, the hidden admin, forged cookies and links, the unlock form, headers, cron secrets (`e2e/security.spec.ts`) | `E2E_SUITE=security pnpm e2e:local` |
+| `a11y` | `a11y`, `keyboard-ux`, `responsive`. CI runs it in two shards | `E2E_SUITE=a11y pnpm e2e:local` |
 | `performance` | the smoke checks, then page budgets and a burst of requests (`e2e/performance.spec.ts`) | `E2E_SUITE=performance pnpm e2e:local` |
 | `worst-case` | every page with long, missing, single and very many values (`e2e/worst-case.spec.ts`) | `pnpm e2e:worst` |
 | `smoke` | read-only checks, safe on the live site (`e2e/smoke.spec.ts`) | `E2E_SUITE=smoke E2E_BASE_URL=<site> pnpm e2e` |
@@ -83,7 +85,8 @@ Check each in the diff with file and line. Any miss blocks approval.
 ## 6. CI jobs on a PR (names from workflows)
 
 - `ci.yml`: "Unit & regression tests" (`test:coverage`, with a table by folder in the job summary). "Lint, Type Check & Build" (lint, type check, `verify:packages`, example apps, build). "Package runtime compatibility (Node 20/22)".
-- `e2e.yml`: four jobs at the same time, one per suite of section 3 (functional with `pnpm e2e:coverage`, accessibility, smoke and performance, worst case). "End-to-end (Playwright, Neon)" (skipped without `NEON_API_KEY`; runs `pnpm e2e`).
+- `e2e.yml`: eight jobs at the same time (functional in two shards, site-wide settings, accessibility in two shards, security probes, smoke and performance, worst case). The first functional shard also runs the route-coverage check. "End-to-end (Playwright, Neon)" (skipped without `NEON_API_KEY`; runs `pnpm e2e`).
+- `security.yml`: "Dependency audit" (`pnpm audit --prod --audit-level=high`) and CodeQL (`javascript-typescript`, `actions`), on each push and pull request and every Monday.
 - `smoke.yml`: the smoke checks against the live site after each production deployment, or by hand.
 - `nextjs-cache.yml`: "Build and Cache Next.js" (`pnpm run build`, on pull requests).
 - `docker.yml`: "Docker" (build, manifest/sign/scan with Trivy, VPS deploy job).
