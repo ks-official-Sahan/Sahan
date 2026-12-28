@@ -38,3 +38,7 @@ test("a streamed body stops at the first chunk past the limit", async () => {
   assert.ok(pulled < parts.length, "the rest of the body is never read");
   assert.equal(await readBodyText(post(stream(["ab", "cd"])), 4), "abcd", "exactly the limit is allowed");
 });
+
+test("a declared Content-Length equal to the limit is read", async () => {
+  assert.equal(await readBodyText(post("12345", { "content-length": "5" }), 5), "12345");
+});

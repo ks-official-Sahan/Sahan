@@ -35,7 +35,23 @@ export const test = base.extend({
   extraHTTPHeaders: async ({}, provide) => provide({ "x-forwarded-for": `198.18.${randomInt(256)}.${randomInt(1, 255)}` }),
   // A stored choice keeps the cookie banner from covering other specs' clicks.
   // e2e/consent.spec.ts clears it to test the banner itself.
-  context: async ({ context, baseURL }, provide) => {
+  context: async ({ context, baseURL, browserName }, provide) => {
+    // WebKit applies the CSP's `upgrade-insecure-requests` to http://localhost too (Chromium and Firefox exempt
+    // it), so every script is asked for over https and no page hydrates. Drop that one directive from pages on a
+    // plain-http test origin. Production is https, where the directive changes nothing.
+    if (browserName === "webkit" && baseURL?.startsWith("http://")) {
+      await context.route(
+        (url) => url.origin === new URL(baseURL).origin,
+        async (route) => {
+          if (route.request().resourceType() !== "document") return route.fallback();
+          const response = await route.fetch();
+          const headers = response.headers();
+          const csp = headers["content-security-policy"];
+          if (csp) headers["content-security-policy"] = csp.replace(/;?\s*upgrade-insecure-requests/, "");
+          await route.fulfill({ response, headers });
+        },
+      );
+    }
     await context.addCookies([{ name: CONSENT_COOKIE, value: "denied", url: baseURL ?? "http://localhost:3100" }]);
     await provide(context);
   },

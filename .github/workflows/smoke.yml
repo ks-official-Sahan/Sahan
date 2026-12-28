@@ -1,24 +1,28 @@
 name: Smoke
 
-# After each production deployment: is the live site up? Twelve read-only checks in a real
-# browser (e2e/smoke.spec.ts). No secrets, no sign-in, nothing is written. GitHub runs this
+# After each production deployment, and every six hours: is the live site up? Read-only
+# checks in a real browser (e2e/smoke.spec.ts). The timed run catches what no deploy
+# causes: an expired certificate or a host outage. It does not prove the database answers: the health route does
+# not read it, and pages and the content API can be served from the cache. No secrets, no sign-in, nothing is written. GitHub runs this
 # event from the default branch, so a change here takes effect once it is on master.
 on:
   deployment_status:
+  schedule:
+    - cron: "41 */6 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: smoke-${{ github.event.deployment.environment || 'manual' }}
+  group: smoke-${{ github.event.deployment.environment || github.event_name }}
   cancel-in-progress: true
 
 jobs:
   smoke:
     name: Smoke (production)
     if: >-
-      github.repository == 'ks-official-Sahan/Sahan' && (github.event_name == 'workflow_dispatch' ||
+      github.repository == 'ks-official-Sahan/Sahan' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' ||
       (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -113,6 +113,14 @@ test("a chat form post becomes a lead, is handed to the linker once, and sends b
   assert.deepEqual(f.queued, []);
 });
 
+test("a post that fails a check does not use up the limit shared by every visitor", async () => {
+  for (const [request, options] of [[post({ token: "a.b" }), {}], [post({ email: "nope" }), {}], [post({ website: "http://spam" }), {}], [post(), { turnstile: false }]] as [NextRequest, FakeOptions][]) {
+    const f = fakes(options);
+    await submitInquiry(request, { source: "contact-form" }, f.deps);
+    assert.ok(!f.buckets.includes("contact:global"));
+  }
+});
+
 test("the contact form keeps its own source", async () => {
   const f = fakes();
   await submitInquiry(post(), { source: "contact-form" }, f.deps);

@@ -79,12 +79,6 @@ export async function submitInquiry(request: NextRequest, options: SubmitInquiry
     }
   }
 
-  // Global rate limit (open fail mode)
-  const globalLimit = await deps.limit("contact:global", "global");
-  if (!globalLimit.ok) {
-    return NextResponse.json({ error: "Too many requests" }, { status: 429, headers: { "Retry-After": String(globalLimit.resetSeconds) } });
-  }
-
   // Parse form data
   let formData: unknown;
   try {
@@ -114,6 +108,13 @@ export async function submitInquiry(request: NextRequest, options: SubmitInquiry
   // Cloudflare Turnstile (fail closed: no secret, no allow-list or no verdict rejects)
   if (!(await deps.checkTurnstile(data.turnstileToken, TURNSTILE_CONTACT_ACTION)).ok) {
     return NextResponse.json({ error: "Verification failed" }, { status: 403 });
+  }
+
+  // Global rate limit (open fail mode). After every check, so only a post that would be stored counts:
+  // a script without a Turnstile pass cannot use up the form for everyone.
+  const globalLimit = await deps.limit("contact:global", "global");
+  if (!globalLimit.ok) {
+    return NextResponse.json({ error: "Too many requests" }, { status: 429, headers: { "Retry-After": String(globalLimit.resetSeconds) } });
   }
 
   // Score for spam

@@ -19,16 +19,23 @@ const channel = process.env.E2E_BROWSER_CHANNEL || (existsSync(chromium.executab
 const desktop = devices["Desktop Chrome"];
 const ALONE = /(global-settings|content|auth-flows|ai-admin|ai-chains|ai-history|ai-strict-limits|ai-writing|ai-topics|ai-topic-schedule|media-chain)\.spec\.ts/;
 const A11Y = /(a11y|keyboard-ux|responsive)\.spec\.ts/;
-const OWN_PROJECT = /(smoke|performance|worst-case)\.spec\.ts/;
+const OWN_PROJECT = /(smoke|performance|worst-case|security|visual|chaos)\.spec\.ts/;
 
 // E2E_SUITE picks the projects. CI gives each suite its own server and job (.github/workflows/e2e.yml).
 const SUITES = {
-  all: ["setup", "smoke", "chromium", "a11y", "global"],
-  functional: ["setup", "chromium", "global"],
+  all: ["setup", "smoke", "chromium", "a11y", "security", "global"],
+  functional: ["setup", "chromium"],
+  // The specs that change the whole site. Alone on their server in CI, so they need not wait for the rest.
+  global: ["setup", "global"],
   a11y: ["setup", "a11y"],
+  security: ["setup", "security"],
   smoke: ["smoke"],
   performance: ["smoke", "performance"],
   "worst-case": ["worst-case"], // pnpm e2e:worst
+  // The read-only smoke checks again, in the other browser engines and as two phones.
+  browsers: ["firefox", "webkit", "phone-chrome", "phone-safari"],
+  visual: ["visual"],
+  chaos: ["chaos"],
 };
 const suite = (process.env.E2E_SUITE || "all") as keyof typeof SUITES;
 if (!(suite in SUITES)) throw new Error(`E2E_SUITE must be one of ${Object.keys(SUITES).join(", ")}, not "${suite}"`);
@@ -70,16 +77,27 @@ export default defineConfig({
     // AI setup too: every save writes one shared row and refuses an older version.
     {
       name: "global",
-      dependencies: suite === "functional" ? ["chromium"] : ["chromium", "a11y"],
+      dependencies: suite === "global" ? ["setup"] : ["chromium", "a11y", "security"],
       testMatch: ALONE,
       fullyParallel: false,
       workers: 1,
       use: desktop,
     },
+    // Attack probes (e2e/security.spec.ts): every request is refused, so they run beside anything.
+    { name: "security", dependencies: ["setup"], testMatch: /security\.spec\.ts/, use: desktop },
     // These need no sign-in. The last two need a quiet server or data of their own: only their suite has them.
     { name: "smoke", testMatch: /smoke\.spec\.ts/, use: desktop },
     { name: "performance", dependencies: ["smoke"], testMatch: /performance\.spec\.ts/, fullyParallel: false, workers: 1, use: desktop },
     { name: "worst-case", testMatch: /worst-case\.spec\.ts/, timeout: 90_000, use: desktop },
+    // Firefox and WebKit come from Playwright, never from a channel. They do not install on macOS 13: CI runs them.
+    { name: "firefox", testMatch: /smoke\.spec\.ts/, use: { ...devices["Desktop Firefox"], channel: undefined } },
+    { name: "webkit", testMatch: /smoke\.spec\.ts/, use: { ...devices["Desktop Safari"], channel: undefined } },
+    { name: "phone-chrome", testMatch: /smoke\.spec\.ts/, use: devices["Pixel 7"] },
+    { name: "phone-safari", testMatch: /smoke\.spec\.ts/, use: { ...devices["iPhone 15"], channel: undefined } },
+    // Pictures of each page against the accepted ones (e2e/visual.spec.ts). Kept out of the repository: they differ per system.
+    { name: "visual", testMatch: /visual\.spec\.ts/, snapshotPathTemplate: ".tmp-e2e/visual/{arg}{ext}", use: desktop },
+    // Stops the database under the running site (e2e/chaos.spec.ts): alone, one worker.
+    { name: "chaos", testMatch: /chaos\.spec\.ts/, fullyParallel: false, workers: 1, retries: 0, use: desktop },
   ].filter(({ name }) => SUITES[suite].includes(name)),
   webServer: process.env.E2E_BASE_URL
     ? undefined

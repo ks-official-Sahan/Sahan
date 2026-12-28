@@ -1,6 +1,6 @@
 # Bug ledger: hallucinations, edge-case regressions, fixes.
 
-Last updated: 2026-12-27
+Last updated: 2026-12-28
 
 Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" column (yes / no / not checked). Hashes must exist in `git log`; write "uncommitted" otherwise.
 
@@ -58,6 +58,12 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-28 | `test/security-ci` | admin sign-in | The proxy checked the session cookie with the raw `AUTH_SECRET`, the issuer with the trimmed one: a space around the value would have turned every admin request into a 404 | `lib/auth/session-cookie.ts` trims it the same way | yes |
+| 2026-12-28 | `test/security-ci` | tests and CI | Review findings: a pull request passed Visual with nothing to compare; the migration guard missed `DECIMAL(10,2) NOT NULL`; the chaos run ignored every server error; `E2E_SUITE` could be emptied by `.env.local`; the mutation check ignored Ctrl-C; the secret guard flagged `=== undefined` with extra spaces | Visual fails without accepted pictures; brackets are emptied before the column check; only the outage stretch of the log is left out; one `SUITE` value; awaited child process; lookarounds take the spaces | yes |
+| 2026-12-27 | `d35b901` | build | Vercel refused the lockfile (`ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`): it installs with pnpm 9, which does not read `overrides` from `pnpm-workspace.yaml` | The `mysql2` override is also in `package.json` `pnpm.overrides`; change both together | yes |
+| 2026-12-27 | `3c1fa51` | auth-kit | `examples/hono-api` did not typecheck: `CryptoKey` is not a global type there (`better-auth-cookie.ts`) | The key's type is inferred from `crypto.subtle.importKey` | yes |
+| 2026-12-27 | `b9a7b16` | e2e in WebKit | No page hydrated in WebKit and iPhone runs: WebKit applies the CSP's `upgrade-insecure-requests` to `http://localhost`, so scripts were asked for over https | The fixture (`e2e/test.ts`) drops that directive on a plain-http test origin; the site's header is unchanged | no |
+| 2026-12-27 | `c062862` | e2e in WebKit | The smoke page check failed on two WebKit-only messages: a cancelled link prefetch, and the https Turnstile frame on the http test origin | `e2e/smoke.spec.ts` ignores those two messages | no |
 | 2026-12-27 | `fix/worst-case-ui` | public empty states | With nothing published, public sections showed blank cards, headings over nothing, "0 projects shipped", or "No updates match those filters" with no filter set | `SectionEmpty` says what is missing and gives one next step; zero figures and useless filters are left out; the layout check in `e2e/layout.ts` fails on an empty list | not checked |
 | 2026-12-27 | `fix/worst-case-ui` | admin pictures | A library file that did not load showed the browser's broken-image icon, or nothing | One `Thumb` (`components/admin/media/Thumb.tsx`) shows a tile that says so, in the library, picker, overview, post and project forms | not checked |
 | 2026-12-27 | `fix/worst-case-ui` | e2e in CI | The `master` run failed when GitHub's API refused the runner (403, rate limit): the Knowledge sync logged errors and a cron answered an error | The test servers answer GitHub calls themselves (`scripts/e2e-offline.mjs`) | no |
@@ -237,6 +243,11 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 | 2026-12-26 | 4f24f50 | ai | With the AI window locked, changing Paid use or Prompt training did nothing and left the control disabled: the MFA dialog was never rendered | `use-policy-change.ts` with `step.dialog` rendered by each caller | not checked |
 | 2026-12-26 | 12312a7 | ai | `OPENROUTER_ALLOW_PAID_MODELS=true` let a paid model run although a developer had saved "Not allowed" | The saved answer wins; the variable is the default only | not checked |
 | 2026-12-26 | e48402d | audit | `audit()` in a transaction read the actor's role on a second connection: an accepted invitation was logged with no role, and a pool of one waited until the 15 s timeout | The role is read through the same transaction | not checked |
+| 2026-12-27 | uncommitted | security | `/admin/x.png`, `/api/admin/y.js` and `/preview/z.svg` did not reach the proxy: no IP list, unlock gate or CSP on them | `proxy.ts` matcher lists `/admin`, `/api` and `/preview` whatever the path ends in | no |
+| 2026-12-27 | uncommitted | security | A made-up session cookie passed the proxy: `/admin` answered 200 with the panel shell, without the unlock cookie | auth-kit `createSessionCookieCheck` verifies the signature when given `secret` | no |
+| 2026-12-27 | uncommitted | email | `attemptHint("constructor")` returned a function instead of null | `Object.hasOwn` before the lookup | no |
+| 2026-12-27 | uncommitted | forms | The hourly limit shared by every visitor was counted before the token and Turnstile checks: 100 junk posts closed the contact form for an hour | The shared limit is counted after every check, in `lib/inquiries/submit.ts`, `/api/feedback` and `/api/privacy-request` | no |
+| 2026-12-27 | uncommitted | monitoring | The uptime check's address guard let IPv4-compatible, 6to4, Teredo and local NAT64 addresses through | Four ranges added to `lib/monitoring/ssrf.ts` | no |
 
 ## Template for new entries
 

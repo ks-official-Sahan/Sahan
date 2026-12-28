@@ -498,5 +498,9 @@ export const config = {
     // Skipped as well: robots.txt, the sitemaps and the generated share images. They are public and cached,
     // and crawlers ask for them often. The share image paths are spelled out so no /admin or /api path can match.
     "/((?!_next/static|_next/image|favicon.ico|robots\\.txt$|sitemap\\.xml$|sitemaps/|(?:about/|works/(?:[^/]+/)?|updates/[^/]+/)?opengraph-image[^/]*$|.*\\.(?:png|jpg|jpeg|gif|webp|avif|svg|ico|css|js|map|woff2?|ttf|otf|mp3|mp4|webm)$).*)",
+    // Gated paths reach the proxy whatever they end in: /admin/blog/x.png is still an admin page.
+    "/admin/:path*",
+    "/api/:path*",
+    "/preview/:path*",
   ],
 };

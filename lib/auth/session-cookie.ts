@@ -8,5 +8,6 @@ import { SESSION_COOKIE } from "./constants";
 
 export const { sessionCookies: SESSION_COOKIES, hasSessionCookie } = createSessionCookieCheck({
   cookieName: SESSION_COOKIE,
-  secret: process.env.AUTH_SECRET,
+  // Trimmed as lib/env.ts trims it for the issuer (lib/auth/kit.ts): both sides must use the same secret.
+  secret: process.env.AUTH_SECRET?.trim() || undefined,
 });

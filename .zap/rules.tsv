@@ -1,0 +1,9 @@
+# OWASP ZAP baseline rules (.github/workflows/deep.yml). Tab-separated: rule id, action, why.
+# Only warnings a person has read are ignored here. Any other warning fails the weekly run.
+10019	IGNORE	(Content-Type missing: only on 308 redirects with no body)
+10024	IGNORE	(Sensitive information in URL: the spider sends the forms as GET; the site posts them with fetch)
+10031	IGNORE	(User-controllable attribute: the same spider GETs; React escapes attribute values)
+10049	IGNORE	(Non-storable content: no-store and private answers are meant)
+10055	IGNORE	(CSP wildcard and unsafe-inline: cached public pages cannot carry a nonce, see lib/security/public-csp.ts)
+10098	IGNORE	(Cross-domain: the read-only content API allows every origin on purpose)
+90004	IGNORE	(COEP missing: it would block the embedded previews and third-party images)
