@@ -2,6 +2,12 @@
 
 All notable changes to this package are documented in this file.
 
+## 0.16.1
+
+### Patch Changes
+
+- b35e46d: `createSessionCookieCheck` from `./engines/better-auth/cookie` now checks the cookie's signature when it gets `secret`. Before, any value under the session cookie's name passed the proxy's optimistic check, so a made-up cookie reached the admin shell (the data access layer still refused it). Without `secret` the check stays presence only.
+
 ## 0.16.0
 
 ### Minor Changes
