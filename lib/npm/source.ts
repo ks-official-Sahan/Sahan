@@ -1,6 +1,6 @@
 import "server-only";
 
-import { cached } from "@/lib/cache/cached";
+import { cached, EXTERNAL_REVALIDATE_SECONDS } from "@/lib/cache/cached";
 import { kv } from "@/lib/cache/redis";
 import { TAGS } from "@/lib/cache/tags";
 import { assertNoBackoff, loadWithLastGood, rememberLastGood } from "@/lib/github-feed/last-good";
@@ -8,7 +8,7 @@ import { log } from "@/lib/log";
 
 import { NPM_SCOPE, toNpmPackages, type NpmSnapshot } from "./view";
 
-// Lists the owner's npm packages once an hour (tag npm:packages) from the
+// Lists the owner's npm packages (tag npm:packages; how often: see cachedSnapshot below) from the
 // public registry: no token, the scope's packages are public. One request: the
 // search answer already carries each package's weekly downloads. A failed
 // fetch throws, so an error is never cached; getNpmSnapshot then serves the
@@ -36,7 +36,8 @@ async function fetchAndRemember(): Promise<NpmSnapshot> {
   return snapshot;
 }
 
-const cachedSnapshot = cached(fetchAndRemember, ["npm", "packages"], { tags: [TAGS.npmPackages], revalidate: 3600, live: true });
+// The page life only: at request time Redis keeps a copy five minutes (REDIS_CACHE_CAP_SECONDS), so the feed API and the admin stay that fresh.
+const cachedSnapshot = cached(fetchAndRemember, ["npm", "packages"], { tags: [TAGS.npmPackages], revalidate: EXTERNAL_REVALIDATE_SECONDS, live: true });
 
 const withLastGood = (load: () => Promise<NpmSnapshot>) =>
   loadWithLastGood(kv, LAST_GOOD_KEY, load, (error, copy) =>

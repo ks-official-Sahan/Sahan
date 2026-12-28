@@ -24,8 +24,8 @@ import { forgetKept } from "@/lib/neon/kept";
 // secret is shown once, in the action's response, and stored sealed.
 
 const PAGE_PATH = "/admin/api-clients";
-/** The public page with the GitHub and Packages sections. */
-const PUBLIC_GITHUB_PATH = "/about";
+/** The public pages that show GitHub or npm data: `/about` (both sections) and `/cv` (GitHub stats and top repositories). */
+const PUBLIC_GITHUB_PATHS = ["/about", "/cv"];
 const NO_KEY = "API clients need INTERNAL_SIGNING_SECRET to be set on the server.";
 const MAX_CLIENTS = 10;
 const NAME_MAX = 80;
@@ -225,7 +225,7 @@ export async function updateGitHubFeedAction(_previous: ActionState, formData: F
   await updateSetting("github.feed", next, auth.user);
   await syncShown("repository");
   // /about's GitHub section reads these settings (lib/github-feed/public.ts).
-  await invalidate({ tags: [TAGS.githubFeed], paths: [PUBLIC_GITHUB_PATH] });
+  await invalidate({ tags: [TAGS.githubFeed], paths: PUBLIC_GITHUB_PATHS });
   // Clients that follow the site show these choices on their own page.
   revalidatePath("/admin/(panel)/api-clients/[id]", "page");
   revalidatePath(PAGE_PATH);
@@ -242,7 +242,7 @@ export async function updateSitePackagesAction(_previous: ActionState, formData:
 
   await updateSetting("npm.packages", next, auth.user);
   await syncShown("package");
-  await invalidate({ tags: [TAGS.npmPackages], paths: [PUBLIC_GITHUB_PATH] });
+  await invalidate({ tags: [TAGS.npmPackages], paths: PUBLIC_GITHUB_PATHS });
   // Clients that follow the site show these choices on their own page.
   revalidatePath("/admin/(panel)/api-clients/[id]", "page");
   revalidatePath(PAGE_PATH);
@@ -329,7 +329,7 @@ export async function updateApiClientPackagesAction(_previous: ActionState, form
 export async function refreshGitHubFeedAction(_previous: ActionState, _formData: FormData): Promise<ActionState> {
   const auth = await authorizeAction("manageApiClients");
   if (!auth.ok) return fail(auth.error);
-  await invalidate({ tags: [TAGS.githubFeed, TAGS.npmPackages], paths: [PUBLIC_GITHUB_PATH] });
+  await invalidate({ tags: [TAGS.githubFeed, TAGS.npmPackages], paths: PUBLIC_GITHUB_PATHS });
   revalidatePath(PAGE_PATH);
   return done("GitHub and npm data refreshed.");
 }

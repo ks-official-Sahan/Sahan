@@ -1,6 +1,6 @@
 import "server-only";
 
-import { cached } from "@/lib/cache/cached";
+import { cached, EXTERNAL_REVALIDATE_SECONDS } from "@/lib/cache/cached";
 import { kv } from "@/lib/cache/redis";
 import { TAGS } from "@/lib/cache/tags";
 import { env } from "@/lib/env";
@@ -10,7 +10,7 @@ import { assertNoBackoff, loadWithLastGood, rememberLastGood } from "./last-good
 import { parseTokenExpiry } from "./token-expiry";
 import type { ContributionDay, EventSnapshot, GitHubSnapshot, RepoSnapshot } from "./types";
 
-// Fetches the owner's GitHub data once an hour (tag github:feed). With
+// Fetches the owner's GitHub data (tag github:feed; how often: see cachedSnapshot below). With
 // GITHUB_TOKEN it reads as the owner (GraphQL viewer + authenticated events), so
 // private repos, private events and the contribution calendar are included;
 // without one it falls back to public REST and has no calendar. A failed fetch
@@ -252,7 +252,8 @@ async function fetchAndRemember(tokenSet: boolean): Promise<GitHubSnapshot> {
   return snapshot;
 }
 
-const cachedSnapshot = cached(fetchAndRemember, ["github", "feed"], { tags: [TAGS.githubFeed], revalidate: 3600, live: true });
+// The page life only: at request time Redis keeps a copy five minutes (REDIS_CACHE_CAP_SECONDS), so the feed API and the admin stay that fresh.
+const cachedSnapshot = cached(fetchAndRemember, ["github", "feed"], { tags: [TAGS.githubFeed], revalidate: EXTERNAL_REVALIDATE_SECONDS, live: true });
 
 function withLastGood(tokenSet: boolean, load: () => Promise<GitHubSnapshot>): Promise<GitHubSnapshot> {
   return loadWithLastGood(kv, lastGoodKey(tokenSet), load, (error, copy) =>

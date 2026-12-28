@@ -2,6 +2,7 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 
+import { EXTERNAL_REVALIDATE_SECONDS } from "@/lib/cache/cached";
 import { TAGS } from "@/lib/cache/tags";
 import { log } from "@/lib/log";
 import type { PackageChoice } from "@/lib/settings/schema";
@@ -43,7 +44,7 @@ async function cachedPackages(choice: PackageChoice): Promise<PackagesShowcase |
       weeklyDownloads: pkg.weeklyDownloads,
       featured: pkg.featured,
     }));
-    cacheLife({ stale: 300, revalidate: 3600, expire: 86_400 });
+    cacheLife({ stale: 300, revalidate: EXTERNAL_REVALIDATE_SECONDS, expire: 86_400 });
     return packages.length > 0 ? { packages, generatedAt: snapshot.fetchedAt } : null;
   } catch (error) {
     log.warn("npm packages unavailable", { error: error instanceof Error ? error.message : String(error) });

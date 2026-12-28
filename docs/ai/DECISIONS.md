@@ -208,9 +208,17 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 - Alternatives rejected: a prompt per check (spends tokens; only the Check button sends one).
 - Where: `lib/health/checks.ts` (`CHECK_EVERY_MS`, `CHECK_CAP_MS`); `scripts/qstash-schedules.mjs` (`/api/cron/monitors`, every 30 minutes).
 
+**Vercel builds production only, and only when the site's own files changed.**
+- Why: on 2026-12-28 the project reached Hobby's 200,000 ISR write units a month. Each deployment starts with an empty ISR cache and fills it again: about 3,000 units (8 KB each) for the 30 public pages, their share images and the admin shells. GitHub recorded 189 deployments from 2026-12-13 to 2026-12-28, 105 of them previews. Until 2026-12-25 every page also rebuilt every five minutes (next entry).
+- Preview deployments are skipped: CI builds and tests each PR. A production build is skipped when the change since the last successful one touches only `docs/`, `e2e/`, `.github/`, `.changeset/` or `*.test.ts(x)`. Any doubt builds.
+- To see a preview again, remove the first test in the script, or deploy by hand with the Vercel CLI.
+- `/about` (about 100 units) and `/cv` (about 50) write when GitHub or npm data changed. Hourly, that was up to about 110,000 units a month; every six hours it is at most about 18,000. A save or "Refresh" in `/admin/api-clients` purges both pages at once (`lib/actions/api-clients.ts`); the GitHub stats and top repositories carry the `github:feed` tag for that.
+- Page size: no single cause. `MaskIcon` keeps its fixed mask rules in `.mask-icon` (`style/globals.css`), which takes about 230 bytes off each of about 600 skill icons. The rest is Tailwind class text, the RSC payload and `Marquee`, which renders its content four times (`repeat`).
+- Where: `scripts/vercel-ignore.sh`; `vercel.json` (`ignoreCommand`); `lib/cache/cached.ts` (`EXTERNAL_REVALIDATE_SECONDS`).
+
 **Public pages rebuild on a change, and otherwise once a day; the monitors job runs every 30 minutes.**
 - Why: Vercel Hobby includes 4 hours of Active CPU a month. On 2026-12-25 the project used 4 h 18 min and was paused. Every page and share image rebuilt every five minutes because all of them read the active domain, and the monitors job ran 8,640 times a month.
-- A page takes the shortest cache life of anything it reads, so one short life in shared code sets the pace of the whole site. `/about` and `/cv` stay hourly: a repository made private on GitHub must leave them soon.
+- A page takes the shortest cache life of anything it reads, so one short life in shared code sets the pace of the whole site. `/about` and `/cv` rebuild every six hours (`EXTERNAL_REVALIDATE_SECONDS`; hourly until 2026-12-28, changed for the ISR write limit). A repository made private on GitHub leaves them within six hours, or at once with "Refresh" in `/admin/api-clients`.
 - Links in emails, copied links and QStash steps use `liveSiteUrl()` (at most five minutes old), so a dead domain is not sent out for a day.
 - The monitors job records the active domain in Redis and purges the pages when it changes (`lib/site/page-origin.ts`). A change counts only when two probes agree, so one slow answer does not rebuild the site.
 - `cacheMaxMemorySize: 0` (`next.config.ts`): Next's in-memory cache hears of a purge only on the instance that ran it. Another warm instance could rebuild a page from its old copy and keep that for a day. Every fill reads Redis, whose tag generations all instances share. The cost is one Redis round trip where a warm instance had a memory hit.

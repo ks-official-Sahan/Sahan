@@ -248,6 +248,7 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 | 2026-12-27 | uncommitted | email | `attemptHint("constructor")` returned a function instead of null | `Object.hasOwn` before the lookup | no |
 | 2026-12-27 | uncommitted | forms | The hourly limit shared by every visitor was counted before the token and Turnstile checks: 100 junk posts closed the contact form for an hour | The shared limit is counted after every check, in `lib/inquiries/submit.ts`, `/api/feedback` and `/api/privacy-request` | no |
 | 2026-12-27 | uncommitted | monitoring | The uptime check's address guard let IPv4-compatible, 6to4, Teredo and local NAT64 addresses through | Four ranges added to `lib/monitoring/ssrf.ts` | no |
+| 2026-12-28 | uncommitted | deploy | Vercel Hobby ISR write limit reached: 189 deployments in 16 days, each refilling about 3,000 write units | `scripts/vercel-ignore.sh` skips preview builds and production builds with no site change | no |
 
 ## Template for new entries
 

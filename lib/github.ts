@@ -1,4 +1,7 @@
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
+
+import { EXTERNAL_REVALIDATE_SECONDS } from "@/lib/cache/cached";
+import { TAGS } from "@/lib/cache/tags";
 
 export interface GitHubStats {
   username: string;
@@ -13,7 +16,7 @@ const GITHUB_USERNAME = "ks-official-sahan";
 const REQUEST_TIMEOUT_MS = 5000;
 // Same lives as the GitHub feed (lib/github-feed/public.ts). Expire stays over
 // five minutes so the result remains part of the prerendered page.
-const GOOD_LIFE = { stale: 300, revalidate: 3600, expire: 86_400 };
+const GOOD_LIFE = { stale: 300, revalidate: EXTERNAL_REVALIDATE_SECONDS, expire: 86_400 };
 const RETRY_LIFE = { stale: 60, revalidate: 300, expire: 3600 };
 
 /**
@@ -33,6 +36,8 @@ export async function getGitHubStats(): Promise<GitHubStats> {
   // bare fetch is uncached data, and a page revalidating in the background
   // (/about after a publish) fails on it instead of serving the last copy.
   "use cache";
+  // "Refresh" in /admin/api-clients expires this tag (lib/actions/api-clients.ts).
+  cacheTag(TAGS.githubFeed);
   cacheLife(GOOD_LIFE);
   const profileUrl = `https://github.com/${GITHUB_USERNAME}`;
   const token = process.env.GITHUB_TOKEN;
@@ -45,7 +50,7 @@ export async function getGitHubStats(): Promise<GitHubStats> {
   const viaPublicApi = await getStatsViaPublicApi();
   if (viaPublicApi) return { ...viaPublicApi, profileUrl };
 
-  // GitHub did not answer: retry soon instead of showing no stats for an hour.
+  // GitHub did not answer: retry soon instead of showing no stats for six hours.
   cacheLife(RETRY_LIFE);
   return {
     username: GITHUB_USERNAME,
@@ -81,7 +86,7 @@ async function getStatsViaGraphql(
       },
       body: JSON.stringify({ query, variables: { login: GITHUB_USERNAME } }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      next: { revalidate: 3600 },
+      next: { revalidate: EXTERNAL_REVALIDATE_SECONDS },
     });
     if (!res.ok) return null;
     const json = await res.json();
@@ -170,6 +175,7 @@ export function rankRepos(raw: unknown, limit: number): GitHubRepo[] {
 /** Top public repos for the CV; [] when GitHub cannot be reached. Cached like the stats. */
 export async function getTopRepos(limit = 6): Promise<GitHubRepo[]> {
   "use cache";
+  cacheTag(TAGS.githubFeed);
   const token = process.env.GITHUB_TOKEN;
   const raw = await fetchJson(
     `https://api.github.com/users/${GITHUB_USERNAME}/repos?type=owner&sort=pushed&per_page=100`,
@@ -185,7 +191,7 @@ async function fetchJson(url: string, auth?: Record<string, string>) {
     const res = await fetch(url, {
       headers: { Accept: "application/vnd.github+json", ...auth },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      next: { revalidate: 3600 },
+      next: { revalidate: EXTERNAL_REVALIDATE_SECONDS },
     });
     if (!res.ok) return null;
     return await res.json();
