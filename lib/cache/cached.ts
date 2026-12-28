@@ -34,6 +34,14 @@ import { kv, setShared } from "./redis";
 export const DEFAULT_REVALIDATE_SECONDS = 86_400;
 
 /**
+ * How often `/about` and `/cv` rebuild for new GitHub and npm data. Each rebuild
+ * with changed data costs Vercel ISR write units (about 150 for the two pages),
+ * so not hourly. A save or "Refresh" in /admin/api-clients shows at once, and
+ * that is also how a repository made private leaves sooner than this.
+ */
+export const EXTERNAL_REVALIDATE_SECONDS = 6 * 3600;
+
+/**
  * Tries a fill makes before a connection-level database failure reaches the
  * caller. A build retries harder: one failed prerender fails the deploy. At
  * request time a real outage should reach the caller's fallback quickly.

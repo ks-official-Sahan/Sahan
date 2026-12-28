@@ -10,18 +10,7 @@ import { cn } from "@/lib/utils";
  * the surrounding label names the thing.
  */
 export default function MaskIcon({ src, size, className }: { src: string; size?: number; className?: string }) {
-  const mask = `url("${src}")`;
-  const style: CSSProperties = {
-    width: size,
-    height: size,
-    maskImage: mask,
-    WebkitMaskImage: mask,
-    maskSize: "contain",
-    WebkitMaskSize: "contain",
-    maskRepeat: "no-repeat",
-    WebkitMaskRepeat: "no-repeat",
-    maskPosition: "center",
-    WebkitMaskPosition: "center",
-  };
-  return <span aria-hidden="true" className={cn("inline-block shrink-0 bg-current", className)} style={style} />;
+  // Only the file differs per icon; the fixed mask rules live in `.mask-icon` (style/globals.css), not in every icon's HTML.
+  const style = { width: size, height: size, "--mask-icon": `url("${src}")` } as CSSProperties;
+  return <span aria-hidden="true" className={cn("mask-icon inline-block shrink-0 bg-current", className)} style={style} />;
 }

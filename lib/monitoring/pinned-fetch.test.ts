@@ -4,7 +4,17 @@ import type { AddressInfo } from "node:net";
 import { after, before, describe, test } from "node:test";
 import { gzipSync } from "node:zlib";
 
-import { pinnedFetch } from "./pinned-fetch";
+import { connectAttemptMs, pinnedFetch } from "./pinned-fetch";
+
+test("every address gets a connect attempt inside the shortest caller deadline", () => {
+  assert.equal(connectAttemptMs(1), 3_000);
+  // Still far over Node's 250 ms, which a slow first address needs.
+  assert.equal(connectAttemptMs(2), 2_000);
+  for (const count of [1, 2, 3, 4, 8, 16]) {
+    assert.ok(connectAttemptMs(count) * (count - 1) < 5_000, `${count} addresses`);
+    assert.ok(connectAttemptMs(count) >= 10);
+  }
+});
 
 // The names used here end in ".invalid" and never resolve: only the pinned address can answer.
 describe("pinnedFetch", () => {

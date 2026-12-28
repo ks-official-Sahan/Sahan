@@ -39,7 +39,7 @@ Key scripts: `build` runs migrate, photo resize, the photo upload to Cloudinary,
 - `e2e/`: Playwright specs (for example `chatbot-admin.spec.ts`, `consent.spec.ts`).
 - `scripts/`: `backup.ts`, `migrate-on-build.mjs`, `qstash-schedules.mjs`, `verify-package-artifacts.mjs`, `e2e-*.mjs`, `upload-assets.mjs` (`pnpm assets:upload`), `check-env-example.mts`, `deploy/`.
 - `contents/`: default site content as TS objects (fallbacks, see `docs/plan/redesign-ux-2026-12-adr.md`).
-- Root files: `proxy.ts` (request gate), `instrumentation.ts` (startup env check), `vercel.json` (`regions`, `git`, `deploymentEnabled`, one daily cron for `/api/cron/catch-up`), `Dockerfile` and `compose.yaml` (container build).
+- Root files: `proxy.ts` (request gate), `instrumentation.ts` (startup env check), `vercel.json` (`regions`, `git`, `deploymentEnabled`, `ignoreCommand` running `scripts/vercel-ignore.sh`, one daily cron for `/api/cron/catch-up`), `Dockerfile` and `compose.yaml` (container build).
 
 ## Prisma models (`prisma/schema.prisma`)
 

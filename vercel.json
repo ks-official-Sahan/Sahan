@@ -40,6 +40,7 @@
       "supportsCancellation": true
     }
   },
+  "ignoreCommand": "sh scripts/vercel-ignore.sh",
   "git": {
     "deploymentEnabled": {
       "changeset-release/*": false,

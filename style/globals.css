@@ -282,6 +282,12 @@ html:has(.consent-banner) {
     animation: home-ping 2.2s var(--ease-out) infinite;
   }
 
+  /* components/common/MaskIcon.tsx: an SVG file painted in the current text colour. */
+  .mask-icon {
+    -webkit-mask: var(--mask-icon) center / contain no-repeat;
+    mask: var(--mask-icon) center / contain no-repeat;
+  }
+
   /* Press feedback for every tappable card and button. */
   .press {
     transition: transform 160ms var(--ease-out);

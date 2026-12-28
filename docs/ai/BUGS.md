@@ -248,6 +248,10 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 | 2026-12-27 | uncommitted | email | `attemptHint("constructor")` returned a function instead of null | `Object.hasOwn` before the lookup | no |
 | 2026-12-27 | uncommitted | forms | The hourly limit shared by every visitor was counted before the token and Turnstile checks: 100 junk posts closed the contact form for an hour | The shared limit is counted after every check, in `lib/inquiries/submit.ts`, `/api/feedback` and `/api/privacy-request` | no |
 | 2026-12-27 | uncommitted | monitoring | The uptime check's address guard let IPv4-compatible, 6to4, Teredo and local NAT64 addresses through | Four ranges added to `lib/monitoring/ssrf.ts` | no |
+| 2026-12-28 | uncommitted | deploy | Vercel Hobby ISR write limit reached: 189 deployments in 16 days, each refilling about 3,000 write units | `scripts/vercel-ignore.sh` skips preview builds and production builds with no site change | no |
+| 2026-12-28 | uncommitted | monitoring | With several approved addresses, 3 s per connect attempt used up the caller's 5 or 10 s deadline before the later addresses were tried | `connectAttemptMs` shares 4 s between the addresses, in `lib/monitoring/pinned-fetch.ts` | no |
+| 2026-12-28 | uncommitted | cache | `/about` built from the last good GitHub copy kept it six hours, and "Refresh" in `/admin/api-clients` reported success without a new answer | A last good copy gets the five-minute life (`isLastGoodCopy`), and "Refresh" reads both sources and says which did not answer | no |
+| 2026-12-28 | uncommitted | deploy | The Vercel build gate cancelled a redeploy of the live commit, so a changed env var or secret would not take effect | `scripts/vercel-ignore.sh` builds when the previous SHA is HEAD | no |
 
 ## Template for new entries
 

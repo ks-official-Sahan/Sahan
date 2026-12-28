@@ -145,6 +145,8 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 ## Branch and production state (as of 2026-12-21)
 
+- 2026-12-28 (uncommitted): Vercel reached Hobby's ISR write limit. `vercel.json` `ignoreCommand` now runs `scripts/vercel-ignore.sh`: no preview builds, and no production build for a change to docs, tests or workflows only. Reason and numbers: `docs/ai/DECISIONS.md`, "Vercel builds production only". `/about` and `/cv` rebuild every six hours, not hourly (`EXTERNAL_REVALIDATE_SECONDS`), and a save or "Refresh" in `/admin/api-clients` purges both. Not checked on Vercel yet: the first push after this must show a preview as "Canceled by Ignored Build Step".
+
 - Production: `master` at `9e94e4c` (fast-forwarded from `feat/site-redesign-1` on owner request, 2026-12-21, no PR). Adds the feedback sections and layouts, the SEO identity work and canonical host switch, the 8-repo About GitHub list and the accent contrast fix. Deploy not verified after push.
 - 2026-12-22 (pushed to `master` on owner request): `components/admin/ui/Sheet.tsx` closes its modal when its page is hidden by a navigation. Any new `showModal()` caller needs the same cleanup, because `cacheComponents` keeps left pages mounted. Regression test in `e2e/users-roles.spec.ts`.
 - Production now also has the card surfaces and footer contact list (`dc44134`, pushed 2026-12-21).
