@@ -10,6 +10,14 @@ import type { Kv } from "@/lib/cache/memory";
 export const LAST_GOOD_TTL_SECONDS = 7 * 24 * 3600;
 export const BACKOFF_SECONDS = 60;
 
+/** A fetch that just ran is seconds old. Older than this, an uncached read was answered from the last good copy. */
+const FRESH_FETCH_MS = 2 * 60_000;
+
+/** True when an uncached read (readGitHubSnapshot, readNpmSnapshot) returned the last good copy, not a new fetch. */
+export function isLastGoodCopy(fetchedAt: string, now = Date.now()): boolean {
+  return now - Date.parse(fetchedAt) > FRESH_FETCH_MS;
+}
+
 type Store = Pick<Kv, "get" | "set">;
 
 const quiet = <T>(work: Promise<T>): Promise<T | null> => work.catch(() => null);

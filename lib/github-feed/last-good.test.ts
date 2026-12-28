@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { assertNoBackoff, BACKOFF_SECONDS, loadWithLastGood, rememberLastGood } from "./last-good";
+import { assertNoBackoff, BACKOFF_SECONDS, isLastGoodCopy, loadWithLastGood, rememberLastGood } from "./last-good";
+
+test("a copy fetched minutes ago is the last good copy, one fetched just now is not", () => {
+  const now = Date.parse("2026-12-28T12:00:00Z");
+  assert.equal(isLastGoodCopy("2026-12-28T11:59:50Z", now), false);
+  assert.equal(isLastGoodCopy("2026-12-28T11:00:00Z", now), true);
+});
 
 function memoryStore() {
   const data = new Map<string, unknown>();

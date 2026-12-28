@@ -12,7 +12,10 @@ import { TAGS } from "@/lib/cache/tags";
 import { loadExternal, syncKnowledge } from "@/lib/chatbot/knowledge/sync";
 import { withTx } from "@/lib/data";
 import { newApiCredentials, ROTATION_OVERLAP_MS } from "@/lib/github-feed/signing";
+import { isLastGoodCopy } from "@/lib/github-feed/last-good";
+import { readGitHubSnapshot } from "@/lib/github-feed/source";
 import { log } from "@/lib/log";
+import { readNpmSnapshot } from "@/lib/npm/source";
 import { githubFeedSchema, sitePackagesSchema, type GitHubFeedSetting, type PackageChoice } from "@/lib/settings/schema";
 import { getSetting, updateSetting } from "@/lib/settings/service";
 import { webhookMasterSecret } from "@/lib/webhooks/dispatch";
@@ -325,11 +328,23 @@ export async function updateApiClientPackagesAction(_previous: ActionState, form
   );
 }
 
-/** Fetches GitHub and npm again on the next read instead of waiting for the hourly refresh. */
+/** True when the source answered just now; false for the last good copy or no copy at all. */
+async function freshlyRead(read: () => Promise<{ fetchedAt: string }>): Promise<boolean> {
+  try {
+    return !isLastGoodCopy((await read()).fetchedAt);
+  } catch {
+    return false;
+  }
+}
+
+/** Fetches GitHub and npm again now, not at the six-hour refresh, and says whether both answered. */
 export async function refreshGitHubFeedAction(_previous: ActionState, _formData: FormData): Promise<ActionState> {
   const auth = await authorizeAction("manageApiClients");
   if (!auth.ok) return fail(auth.error);
   await invalidate({ tags: [TAGS.githubFeed, TAGS.npmPackages], paths: PUBLIC_GITHUB_PATHS });
   revalidatePath(PAGE_PATH);
-  return done("GitHub and npm data refreshed.");
+  // The purge alone does not prove new data: a failed fetch serves the last good copy, which may still list a repository made private since.
+  const [github, npm] = await Promise.all([freshlyRead(readGitHubSnapshot), freshlyRead(readNpmSnapshot)]);
+  if (github && npm) return done("GitHub and npm data refreshed.");
+  return fail(`${github ? "npm" : npm ? "GitHub" : "GitHub and npm"} did not answer, so the site still shows the older copy and asks again every five minutes. Refresh again to check.`);
 }

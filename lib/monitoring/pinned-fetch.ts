@@ -12,6 +12,13 @@ const NULL_BODY_STATUS = new Set([204, 205, 304]);
  * the IPv4 attempt is dropped at 250 ms and the IPv6 one has no route on the server.
  */
 const CONNECT_ATTEMPT_MS = 3_000;
+/** Time for all connect attempts together: under the shortest caller deadline (5 s, lib/webhooks/policy.ts), so the last address is still tried. */
+const CONNECT_BUDGET_MS = 4_000;
+
+/** One address's share of the connect budget: 3 s for one address, 2 s each for an A and an AAAA record, less for more. Node's floor is 10 ms. */
+export function connectAttemptMs(addressCount: number): number {
+  return Math.max(10, Math.min(CONNECT_ATTEMPT_MS, Math.floor(CONNECT_BUDGET_MS / Math.max(1, addressCount))));
+}
 
 // Identity is asked for, but some servers compress anyway, and callers read the body as text.
 const DECODERS: Record<string, () => NodeJS.ReadWriteStream> = {
@@ -48,7 +55,7 @@ export async function pinnedFetch(addresses: string[], input: string | URL | Req
 
   // No shared agent: a pooled socket for this name may belong to an older address.
   // A variable, since the http types leave out the socket option that Node passes on to net.connect.
-  const options = { method: outgoing.method, headers, lookup, agent: false, autoSelectFamilyAttemptTimeout: CONNECT_ATTEMPT_MS };
+  const options = { method: outgoing.method, headers, lookup, agent: false, autoSelectFamilyAttemptTimeout: connectAttemptMs(pinned.length) };
 
   return new Promise((resolve, reject) => {
     const request = (url.protocol === "https:" ? httpsRequest : httpRequest)(

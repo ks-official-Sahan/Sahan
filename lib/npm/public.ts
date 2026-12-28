@@ -4,6 +4,7 @@ import { cacheLife, cacheTag } from "next/cache";
 
 import { EXTERNAL_REVALIDATE_SECONDS } from "@/lib/cache/cached";
 import { TAGS } from "@/lib/cache/tags";
+import { isLastGoodCopy } from "@/lib/github-feed/last-good";
 import { log } from "@/lib/log";
 import type { PackageChoice } from "@/lib/settings/schema";
 import { getSetting } from "@/lib/settings/service";
@@ -29,6 +30,8 @@ export interface PackagesShowcase {
   generatedAt: string;
 }
 
+const RETRY_LIFE = { stale: 60, revalidate: 300, expire: 3600 };
+
 async function cachedPackages(choice: PackageChoice): Promise<PackagesShowcase | null> {
   "use cache";
   cacheTag(TAGS.npmPackages);
@@ -44,11 +47,13 @@ async function cachedPackages(choice: PackageChoice): Promise<PackagesShowcase |
       weeklyDownloads: pkg.weeklyDownloads,
       featured: pkg.featured,
     }));
-    cacheLife({ stale: 300, revalidate: EXTERNAL_REVALIDATE_SECONDS, expire: 86_400 });
+    // The older copy (npm did not answer): ask again in five minutes, as lib/github-feed/public.ts does.
+    if (isLastGoodCopy(snapshot.fetchedAt)) cacheLife(RETRY_LIFE);
+    else cacheLife({ stale: 300, revalidate: EXTERNAL_REVALIDATE_SECONDS, expire: 86_400 });
     return packages.length > 0 ? { packages, generatedAt: snapshot.fetchedAt } : null;
   } catch (error) {
     log.warn("npm packages unavailable", { error: error instanceof Error ? error.message : String(error) });
-    cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
+    cacheLife(RETRY_LIFE);
     return null;
   }
 }
