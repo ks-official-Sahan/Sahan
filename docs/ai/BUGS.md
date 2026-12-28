@@ -1,6 +1,6 @@
 # Bug ledger: hallucinations, edge-case regressions, fixes.
 
-Last updated: 2026-12-27
+Last updated: 2026-12-28
 
 Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" column (yes / no / not checked). Hashes must exist in `git log`; write "uncommitted" otherwise.
 
@@ -58,6 +58,8 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-28 | `test/security-ci` | admin sign-in | The proxy checked the session cookie with the raw `AUTH_SECRET`, the issuer with the trimmed one: a space around the value would have turned every admin request into a 404 | `lib/auth/session-cookie.ts` trims it the same way | yes |
+| 2026-12-28 | `test/security-ci` | tests and CI | Review findings: a pull request passed Visual with nothing to compare; the migration guard missed `DECIMAL(10,2) NOT NULL`; the chaos run ignored every server error; `E2E_SUITE` could be emptied by `.env.local`; the mutation check ignored Ctrl-C; the secret guard flagged `=== undefined` with extra spaces | Visual fails without accepted pictures; brackets are emptied before the column check; only the outage stretch of the log is left out; one `SUITE` value; awaited child process; lookarounds take the spaces | yes |
 | 2026-12-27 | `d35b901` | build | Vercel refused the lockfile (`ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`): it installs with pnpm 9, which does not read `overrides` from `pnpm-workspace.yaml` | The `mysql2` override is also in `package.json` `pnpm.overrides`; change both together | yes |
 | 2026-12-27 | `3c1fa51` | auth-kit | `examples/hono-api` did not typecheck: `CryptoKey` is not a global type there (`better-auth-cookie.ts`) | The key's type is inferred from `crypto.subtle.importKey` | yes |
 | 2026-12-27 | `b9a7b16` | e2e in WebKit | No page hydrated in WebKit and iPhone runs: WebKit applies the CSP's `upgrade-insecure-requests` to `http://localhost`, so scripts were asked for over https | The fixture (`e2e/test.ts`) drops that directive on a plain-http test origin; the site's header is unchanged | no |

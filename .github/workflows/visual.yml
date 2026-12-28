@@ -62,13 +62,29 @@ jobs:
         if: steps.accepted.outputs.cache-matched-key != ''
         run: pnpm e2e:local
 
-      # The default branch, or a pull request before the first pictures exist.
+      # A pull request with nothing to compare against must not pass as if it had been compared.
+      # The one exception is the pull request that adds the pictures: its base has no visual spec.
+      - name: Stop when the accepted pictures are missing
+        id: first
+        if: github.event_name == 'pull_request' && steps.accepted.outputs.cache-matched-key == ''
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --quiet --depth=1 origin "$BASE_SHA"
+          if git cat-file -e "$BASE_SHA:e2e/visual.spec.ts" 2>/dev/null; then
+            echo "::error::No accepted pictures in the cache (GitHub removes a cache unused for 7 days). Run the Visual workflow on the default branch (Actions, Visual, Run workflow), then re-run this job."
+            exit 1
+          fi
+          echo "::notice::The base branch has no visual spec yet: pictures are taken, nothing is compared."
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
+      # The default branch (a push or a manual run), or the pull request that adds the spec.
       - name: Take the pictures
-        if: steps.accepted.outputs.cache-matched-key == ''
+        if: github.event_name != 'pull_request' || steps.first.outputs.run == 'true'
         run: pnpm e2e:local --update-snapshots
 
       - name: Keep the pictures as accepted
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .tmp-e2e/visual

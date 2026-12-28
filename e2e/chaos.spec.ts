@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { appendFileSync, existsSync, statSync, writeFileSync } from "node:fs";
 
 import { expect, test } from "./test";
 
@@ -20,6 +21,10 @@ const docker = (() => {
   }
 })();
 
+// scripts/e2e-local.mjs fails a run whose server logged an error. The outage errors are wanted, so both ends of
+// the outage are marked as sizes of the server log, and only that stretch is left out.
+const logSize = () => (existsSync(".tmp-e2e/server.log") ? statSync(".tmp-e2e/server.log").size : 0);
+
 /** Text that would tell a visitor how the server is built. */
 const LEAK = /PrismaClient|node_modules|DATABASE_URL|ECONNREFUSED|\bat (async )?[\w.]+ \(|postgres(ql)?:\/\//i;
 const STATIC_PAGES = ["/terms", "/privacy", "/cookies", "/refunds"];
@@ -35,6 +40,7 @@ test.afterAll(() => {
 test("with the database unreachable, the site still answers and leaks nothing", async ({ request }) => {
   // Fill the caches first, as a site that has had visitors.
   for (const path of [...STATIC_PAGES, ...DATA_PAGES]) expect((await request.get(path)).status(), path).toBe(200);
+  writeFileSync(".tmp-e2e/chaos-window", String(logSize()));
   compose("stop", "wsproxy");
 
   expect((await request.get("/api/health")).status()).toBe(200);
@@ -66,4 +72,5 @@ test("when the database is back, the site reads it again without a restart", asy
   // A new limit is a new cache key, so this answer comes from the database.
   await expect.poll(async () => (await request.get("/api/content/v1/posts?limit=7", { timeout: 20_000 })).status(), { timeout: 60_000 }).toBe(200);
   for (const path of DATA_PAGES) expect((await request.get(path)).status(), path).toBe(200);
+  appendFileSync(".tmp-e2e/chaos-window", ` ${logSize()}`);
 });

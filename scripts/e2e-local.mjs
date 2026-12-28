@@ -33,6 +33,8 @@ const COMPOSE = ["compose", "-f", "e2e/compose.yaml"];
 const args = process.argv.slice(2).filter((arg) => arg !== "--");
 const serve = args.includes("--serve");
 const playwrightArgs = args.filter((arg) => arg !== "--serve");
+// Read once: the same value picks the Playwright projects and decides how the server log is judged.
+const SUITE = process.env.E2E_SUITE ?? "";
 
 mkdirSync(".tmp-e2e", { recursive: true });
 // One run at a time: runs share the Docker project, port and .tmp-e2e, so a second
@@ -91,6 +93,8 @@ const env = {
   MIGRATE_ON_BUILD: "false",
   QSTASH_SYNC: "false",
   E2E_PORT: APP_PORT,
+  // After `blanked`, which would empty it when .env.local names it.
+  E2E_SUITE: SUITE,
   SITE_URL: `http://localhost:${APP_PORT}`,
   AUTH_URL: `http://localhost:${APP_PORT}`,
   NEXT_PUBLIC_BASE_URL: `http://localhost:${APP_PORT}`,
@@ -152,6 +156,17 @@ function serverErrors(log) {
   return log.split("\n").filter((line) => line.includes('"level":"error"') || /^\s*⨯ /.test(line));
 }
 
+const CHAOS_WINDOW = ".tmp-e2e/chaos-window";
+
+/** The server log without what was written while the chaos suite had the database stopped (e2e/chaos.spec.ts marks both ends). */
+function judgedLog() {
+  const log = readFileSync(SERVER_LOG);
+  if (SUITE !== "chaos" || !existsSync(CHAOS_WINDOW)) return log.toString();
+  const [start, end] = readFileSync(CHAOS_WINDOW, "utf8").split(" ").map(Number);
+  // No end mark: the database never came back, so everything after the stop belongs to the outage.
+  return Buffer.concat([log.subarray(0, start), end ? log.subarray(end) : Buffer.alloc(0)]).toString();
+}
+
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 // Starts the PGlite fallback as a child process (the steps below block this
@@ -205,11 +220,12 @@ try {
     exitCode = 0;
   } else {
     rmSync(SERVER_LOG, { force: true });
+    rmSync(CHAOS_WINDOW, { force: true });
     exitCode = runLive("playwright", "pnpm", ["exec", "playwright", "test", ...playwrightArgs]);
     // A test can pass while the server behind it failed (an error after the
     // response, a broken cron step). Any error the app logged fails the run.
-    // The chaos suite stops the database on purpose: the errors that follow are the test.
-    const errors = existsSync(SERVER_LOG) && process.env.E2E_SUITE !== "chaos" ? serverErrors(readFileSync(SERVER_LOG, "utf8")) : [];
+    // The chaos suite stops the database on purpose: errors from that stretch are the test, any other still fails the run.
+    const errors = existsSync(SERVER_LOG) ? serverErrors(judgedLog()) : [];
     if (errors.length > 0) {
       console.error(`\nThe server logged ${errors.length} error(s) during the run (${SERVER_LOG}):\n${errors.slice(0, 20).join("\n")}`);
       exitCode = 1;

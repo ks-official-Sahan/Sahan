@@ -67,9 +67,17 @@ test("no screen uses the browser's own confirm, alert or prompt", () => {
   assert.deepEqual(found, []);
 });
 
+// A secret on either side of === or !==. "Is it set?" (undefined, null, "") is not a comparison of secrets; the
+// lookarounds take the spaces with them, so no spacing gets around them.
+const SECRET = String.raw`(?:process\.)?env\.\w*(?:SECRET|TOKEN|KEY)\b`;
+const UNSET = String.raw`(?:undefined|null|"")`;
+const SECRET_COMPARED = new RegExp(`(?<!${UNSET}\\s*)[!=]==\\s*${SECRET}|${SECRET}\\s*[!=]==(?!\\s*${UNSET})`);
+
 test("secrets are compared in constant time, never with ===", () => {
-  const compared = [...files("lib", /\.ts$/), ...files("app/api", /\.ts$/), "proxy.ts"]
-    .filter((path) => !/\.test\.ts$/.test(path))
-    .filter((path) => /(?:[!=]==\s*(?:process\.)?env\.\w*(?:SECRET|TOKEN|KEY)\b|(?:process\.)?env\.\w*(?:SECRET|TOKEN|KEY)\s*[!=]==\s*(?!undefined|null|""))/.test(read(path)));
+  for (const line of ["token === env.CRON_SECRET", "process.env.CRON_SECRET!==header", "env.API_KEY  ===  given", 'if ("x" === env.UNLOCK_TOKEN)']) assert.match(line, SECRET_COMPARED);
+  for (const line of ["env.CRON_SECRET === undefined", 'env.API_KEY  !==  ""', "process.env.UNLOCK_TOKEN===null", "undefined === env.CRON_SECRET", 'if ("" !== env.API_KEY)']) {
+    assert.doesNotMatch(line, SECRET_COMPARED);
+  }
+  const compared = [...files("lib", /\.ts$/), ...files("app/api", /\.ts$/), "proxy.ts"].filter((path) => !/\.test\.ts$/.test(path)).filter((path) => SECRET_COMPARED.test(read(path)));
   assert.deepEqual(compared, []);
 });

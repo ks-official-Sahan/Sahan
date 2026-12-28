@@ -34,11 +34,17 @@ test("no migration after the first one destroys data without saying so", () => {
   }
 });
 
+/** `ADD COLUMN ... NOT NULL` definitions with no DEFAULT. */
+function requiredWithoutDefault(code: string): string[] {
+  // Empty every bracket first, innermost out: the comma in DECIMAL(10,2) is not the end of the column.
+  let flat = code.replace(/--.*$/gm, "");
+  for (let before = ""; before !== flat; ) [before, flat] = [flat, flat.replace(/\([^()]*\)/g, "()")];
+  return [...flat.matchAll(/ADD\s+COLUMN[^,;]*NOT\s+NULL[^,;]*/gi)].map(([statement]) => statement.trim()).filter((statement) => !/\bDEFAULT\b/i.test(statement));
+}
+
 test("a new required column has a default, so it can be added to a table with rows", () => {
-  for (const name of NAMES.filter((name) => name !== "0_init")) {
-    const code = sql(name).replace(/--.*$/gm, "");
-    for (const [statement] of code.matchAll(/ADD\s+COLUMN[^,;]*NOT\s+NULL[^,;]*/gi)) {
-      assert.match(statement, /\bDEFAULT\b/i, `${name}: ${statement.trim().slice(0, 80)}`);
-    }
-  }
+  assert.equal(requiredWithoutDefault('ALTER TABLE "a" ADD COLUMN "price" DECIMAL(10,2) NOT NULL;').length, 1);
+  assert.equal(requiredWithoutDefault('ALTER TABLE "a" ADD COLUMN "price" DECIMAL(10,2) NOT NULL DEFAULT 0;').length, 0);
+  assert.equal(requiredWithoutDefault('ALTER TABLE "a" ADD COLUMN "note" TEXT, ADD COLUMN "at" TIMESTAMP(3) NOT NULL DEFAULT (now());').length, 0);
+  for (const name of NAMES.filter((name) => name !== "0_init")) assert.deepEqual(requiredWithoutDefault(sql(name)), [], name);
 });

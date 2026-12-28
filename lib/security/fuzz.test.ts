@@ -135,8 +135,10 @@ test("no changed, cut or made-up form token is accepted", () => {
     // A change after the second dot is ignored by the format, and one that only alters unused base64 bits decodes to the same bytes.
     const [payload, signature] = forged.split(".");
     const same = payload && signature && Buffer.from(payload, "base64url").equals(Buffer.from(good.split(".")[0], "base64url")) && signature === good.split(".")[1];
-    if (!same) assert.equal(result, null, `seed ${SEED}, run ${run}, token ${forged}`);
-    assert.equal(verifyToken(forged, "another-secret".repeat(3), later), null);
+    // The real token and the clock are not from the seed, so a failure prints both: with them the case repeats exactly.
+    const replay = `seed ${SEED}, run ${run}, forged ${forged}, from ${good}, checked at ${later}`;
+    if (!same) assert.equal(result, null, replay);
+    assert.equal(verifyToken(forged, "another-secret".repeat(3), later), null, replay);
   }
 });
 

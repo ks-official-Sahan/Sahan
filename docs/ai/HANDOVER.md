@@ -2,7 +2,7 @@
 
 Purpose: give a new chat session the state it needs in one read. Update at the end of each session.
 
-Last updated: 2026-12-27
+Last updated: 2026-12-28
 
 ## What this repo is
 
@@ -21,7 +21,7 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
   - Fixed: the proxy skipped `/admin/*`, `/api/*` and `/preview/*` paths that end in a file extension (`.png`, `.js`), so the IP list, the unlock gate and the CSP did not run there. `proxy.ts` now matches those three prefixes whatever they end in.
   - Fixed: any value in the session cookie passed the proxy and got the admin shell (no data) without the unlock cookie. `createSessionCookieCheck` in auth-kit now verifies the cookie's signature when it gets `secret` (changeset `signed-session-cookie-check`).
   - Fixed: `attemptHint("constructor")` returned a function. Lockfile: better-auth 1.7.32, es-toolkit and hono raised, `mysql2` floor in `pnpm-workspace.yaml`. `pnpm audit --prod` has no high advisory left (one moderate: esbuild through drizzle-kit).
-  - New: `e2e/security.spec.ts` (suite `security`), `.github/workflows/security.yml` (audit and CodeQL), `e2e.yml` with functional and accessibility in two shards each and site-wide settings as its own job (`global`). The new workflows have not run on GitHub yet.
+  - New: `e2e/security.spec.ts` (suite `security`), `.github/workflows/security.yml` (audit and CodeQL), `e2e.yml` with functional and accessibility in two shards each and site-wide settings as its own job (`global`). These ran and passed on PR #216; what has not run yet is listed below (`deep.yml`, the scheduled smoke run).
   - Fixed after the review: the shared hourly limit of the contact, feedback and privacy forms now counts only a post that passed every check (it was counted first, so a script could use it up); `/api/consent` reads at most 1 KB; `lib/monitoring/ssrf.ts` also blocks `::/96`, `2002::/16`, `2001::/32` and `64:ff9b:1::/48`.
   - Smoke suite (`e2e/smoke.spec.ts`) went from 12 to 23 read-only checks: four more public pages, the first project and post, header navigation without a reload, missing build files, feeds and text files, the content API, the form token, `/admin/x.png` and `/preview/about` as 404, cron secrets. On the live site 22 pass; the `/admin/x.png` check fails there until this branch is deployed.
   - Performance suite (`e2e/performance.spec.ts`) went from 9 to 19 tests: three more pages and the first project, five more measures per page, a slow phone, compression and caching, and four more load tests. Measured on the Mac over three runs: 400 pages from 20 visitors p95 554 to 662 ms; 100 visitors p95 1764 to 3012 ms with no failure; a steady load does not slow down; real pages answer in 224 ms right after a flood of unknown addresses.
