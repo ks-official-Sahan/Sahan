@@ -214,6 +214,7 @@ Design records: [`docs/plan/admin-cms-adr.md`](../plan/admin-cms-adr.md), [`docs
 - To see a preview again, remove the first test in the script, or deploy by hand with the Vercel CLI.
 - `/about` (about 100 units) and `/cv` (about 50) write when GitHub or npm data changed. Hourly, that was up to about 110,000 units a month; every six hours it is at most about 18,000. A save or "Refresh" in `/admin/api-clients` purges both pages at once (`lib/actions/api-clients.ts`); the GitHub stats and top repositories carry the `github:feed` tag for that.
 - Page size: no single cause. `MaskIcon` keeps its fixed mask rules in `.mask-icon` (`style/globals.css`), which takes about 230 bytes off each of about 600 skill icons. The rest is Tailwind class text, the RSC payload and `Marquee`, which renders its content four times (`repeat`).
+- The cost of a deployment grows with the content: with nine published posts a build measured 3,947 units, about 50 production deployments a month. A post's share image is about 66 units, a project's about 9.
 - Where: `scripts/vercel-ignore.sh`; `vercel.json` (`ignoreCommand`); `lib/cache/cached.ts` (`EXTERNAL_REVALIDATE_SECONDS`).
 
 **Public pages rebuild on a change, and otherwise once a day; the monitors job runs every 30 minutes.**
