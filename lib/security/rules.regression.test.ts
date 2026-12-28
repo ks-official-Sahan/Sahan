@@ -70,11 +70,15 @@ test("no screen uses the browser's own confirm, alert or prompt", () => {
 // A secret on either side of === or !==. "Is it set?" (undefined, null, "") is not a comparison of secrets; the
 // lookarounds take the spaces with them, so no spacing gets around them.
 const SECRET = String.raw`(?:process\.)?env\.\w*(?:SECRET|TOKEN|KEY)\b`;
-const UNSET = String.raw`(?:undefined|null|"")`;
-const SECRET_COMPARED = new RegExp(`(?<!${UNSET}\\s*)[!=]==\\s*${SECRET}|${SECRET}\\s*[!=]==(?!\\s*${UNSET})`);
+// Whole operands only: `nullableToken` and `possiblynull` are names, not null.
+const UNSET_BEFORE = String.raw`(?:(?<![\w$.])(?:undefined|null)|"")`;
+const UNSET_AFTER = String.raw`(?:(?:undefined|null)(?![\w$])|"")`;
+const SECRET_COMPARED = new RegExp(`(?<!${UNSET_BEFORE}\\s*)[!=]==\\s*${SECRET}|${SECRET}\\s*[!=]==(?!\\s*${UNSET_AFTER})`);
 
 test("secrets are compared in constant time, never with ===", () => {
-  for (const line of ["token === env.CRON_SECRET", "process.env.CRON_SECRET!==header", "env.API_KEY  ===  given", 'if ("x" === env.UNLOCK_TOKEN)']) assert.match(line, SECRET_COMPARED);
+  for (const line of ["token === env.CRON_SECRET", "process.env.CRON_SECRET!==header", "env.API_KEY  ===  given", 'if ("x" === env.UNLOCK_TOKEN)', "env.CRON_SECRET === nullableToken", "possiblynull === env.CRON_SECRET"]) {
+    assert.match(line, SECRET_COMPARED);
+  }
   for (const line of ["env.CRON_SECRET === undefined", 'env.API_KEY  !==  ""', "process.env.UNLOCK_TOKEN===null", "undefined === env.CRON_SECRET", 'if ("" !== env.API_KEY)']) {
     assert.doesNotMatch(line, SECRET_COMPARED);
   }
