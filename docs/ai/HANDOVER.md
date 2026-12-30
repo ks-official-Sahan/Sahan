@@ -17,6 +17,7 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 ## AI upgrade: ai-core, blog-kit, chat-kit
 
+- Portfolio 4.3.4 (2026-12-30, `fix/education-line`): the education line on /cv, /about, `llms.txt` and the Person JSON-LD names only the degree and IIC University of Cambodia. The owner asked for the teaching institute to be removed; do not add it back. No migration.
 - Portfolio 4.3.2 is on `test/security-ci` (2026-12-27): a security pass with fixes and new CI. No migration.
   - Fixed: the proxy skipped `/admin/*`, `/api/*` and `/preview/*` paths that end in a file extension (`.png`, `.js`), so the IP list, the unlock gate and the CSP did not run there. `proxy.ts` now matches those three prefixes whatever they end in.
   - Fixed: any value in the session cookie passed the proxy and got the admin shell (no data) without the unlock cookie. `createSessionCookieCheck` in auth-kit now verifies the cookie's signature when it gets `secret` (changeset `signed-session-cookie-check`).

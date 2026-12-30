@@ -78,7 +78,7 @@ export const Identity = {
   nearby: "Matara",
   locationLine: "Tangalle (near Matara), Southern Province, Sri Lanka; also works from Colombo",
   /** One source for the CV, About, llms.txt and the Person JSON-LD. */
-  education: { degree: "BEng (Hons) in Software Engineering", name: "IIC University of Cambodia", via: "Java Institute" },
+  education: { degree: "BEng (Hons) in Software Engineering", name: "IIC University of Cambodia" },
   /** Profiles that are the owner's own account: schema.org sameAs. */
   profiles: [
     "https://github.com/ks-official-sahan",

@@ -11,7 +11,7 @@ const FACTS: ReadonlyArray<readonly [string, string]> = [
   ["Also known as", Identity.knownAs.join(", ")],
   ["Based in", Identity.locationLine],
   ["Works at", `${Site.org}, remotely`],
-  ["Education", `${Identity.education.degree}, ${Identity.education.name} (via ${Identity.education.via})`],
+  ["Education", `${Identity.education.degree}, ${Identity.education.name}`],
 ];
 
 const PROFILES: ReadonlyArray<readonly [string, string]> = [

@@ -21,7 +21,7 @@ import { siteUrl } from "@/lib/site-url";
 export const metadata: Metadata = pageMetadata("/cv", PageMetadata.cv);
 
 // The portfolio holds no education data yet; this line is carried over from the old CV.
-const EDUCATION = `${Identity.education.degree} — ${Identity.education.name} (via ${Identity.education.via}), graduated April 2026`;
+const EDUCATION = `${Identity.education.degree} — ${Identity.education.name}, graduated April 2026`;
 const LINKEDIN = "https://www.linkedin.com/in/sahan-sachintha";
 
 // Always underlined: a link inside running text must not rely on colour alone (WCAG 1.4.1).

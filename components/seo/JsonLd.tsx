@@ -41,10 +41,7 @@ const JsonLd = ({ origin }: { origin?: string }) => {
       name: Site.org,
       url: Site.orgUrl,
     },
-    alumniOf: [
-      { "@type": "CollegeOrUniversity", name: Identity.education.name },
-      { "@type": "EducationalOrganization", name: Identity.education.via },
-    ],
+    alumniOf: { "@type": "CollegeOrUniversity", name: Identity.education.name },
     knowsAbout: [
       "Full-stack web development",
       "Mobile app development",
