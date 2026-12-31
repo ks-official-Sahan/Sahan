@@ -46,6 +46,8 @@ export interface FeedbackRow {
   notifyStatus: FeedbackEmailState | null;
   thanksStatus: FeedbackEmailState | null;
   approvedEmailStatus: FeedbackEmailState | null;
+  /** Sent through a Feedback invite. Set by feedbackInvites.claim, never by the post itself. */
+  invited: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

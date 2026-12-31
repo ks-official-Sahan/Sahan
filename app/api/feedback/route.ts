@@ -8,6 +8,7 @@ import { repos } from "@/lib/data";
 import type { NewFeedbackAvatar } from "@/lib/data/feedback";
 import { getEnv } from "@/lib/env";
 import { AVATAR_MAX_BYTES, normalizeAvatar, removeAvatar, storeAvatar } from "@/lib/feedback/avatar";
+import { findInvite } from "@/lib/feedback/invites";
 import { feedbackFormSchema, fieldErrors } from "@/lib/feedback/schema";
 import { submitFeedback } from "@/lib/feedback/service";
 import { verifyToken } from "@/lib/inquiries/token";
@@ -28,6 +29,9 @@ import { siteOrigins } from "@/lib/site-url";
 const BODY_LIMIT = AVATAR_MAX_BYTES + 32 * 1024;
 
 const tooMany = (seconds: number) => NextResponse.json({ error: "Too many submissions. Try again later." }, { status: 429, headers: { "Retry-After": String(seconds) } });
+
+const inviteClosed = () =>
+  NextResponse.json({ error: "This link was already used or no longer works. You can still send your feedback from the Feedback page.", inviteClosed: true }, { status: 410 });
 
 export async function POST(request: NextRequest) {
   const env = getEnv();
@@ -70,6 +74,9 @@ export async function POST(request: NextRequest) {
   if (!(await checkTurnstile(data.turnstileToken, TURNSTILE_FEEDBACK_ACTION)).ok) {
     return NextResponse.json({ error: "Verification failed. Try again." }, { status: 403 });
   }
+  // Before the photo is stored: a dead link costs nothing more.
+  const invite = fields.invite ? await findInvite(fields.invite) : null;
+  if (fields.invite && invite?.status !== "OPEN") return inviteClosed();
   // After every check: only a post that would be stored counts toward the limit shared by every visitor.
   const globalLimit = await limit("feedback:global", "global");
   if (!globalLimit.ok) return tooMany(globalLimit.resetSeconds);
@@ -91,9 +98,11 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const outcome = await submitFeedback(data, { ipHash, userAgent: h.get("user-agent")?.slice(0, 500) || null, avatar });
-    // A duplicate stores nothing, so its upload is not kept either.
-    if (outcome.kind === "duplicate" && avatar) await removeAvatar(avatar);
+    const outcome = await submitFeedback(data, { ipHash, userAgent: h.get("user-agent")?.slice(0, 500) || null, avatar, invite: invite?.status === "OPEN" ? invite.use : null });
+    // These store nothing, so the upload is not kept either.
+    if (avatar && (outcome.kind === "duplicate" || outcome.kind === "closed" || outcome.kind === "sending")) await removeAvatar(avatar);
+    if (outcome.kind === "closed") return inviteClosed();
+    if (outcome.kind === "sending") return NextResponse.json({ error: "Your feedback is already being sent. Wait a moment, then reload the page." }, { status: 409 });
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (avatar) await removeAvatar(avatar);

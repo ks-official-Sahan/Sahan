@@ -248,6 +248,7 @@ export default function FeedbackList({ rows, total, page, pageSize, tab, q, sort
                       <p className="text-sm text-foreground/90">{excerpt(row.message)}</p>
                       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <span className={STATUS_BADGE[row.status]}>{STATUS_LABEL[row.status]}</span>
+                        {row.invited ? <span className={badgeClass}>Invited</span> : null}
                         {row.featured ? <span className={badgeSuccessClass}>Featured</span> : null}
                         {row.rating !== null ? (
                           <span role="img" aria-label={`Rated ${row.rating} of 5`} className="tabular-nums">

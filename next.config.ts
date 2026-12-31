@@ -64,6 +64,15 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // A Feedback invite's path is a secret: other sites get the origin at most, and no cache or index keeps it.
+      {
+        source: "/f/:path*",
+        headers: [
+          { key: "Referrer-Policy", value: "strict-origin" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Cache-Control", value: "private, no-store" },
+        ],
+      },
       // Agents fetch the catalog cross-origin.
       { source: "/.well-known/api-catalog", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
       // Admin pages and admin APIs: strictly private, no-store, no-cache so proxies and browsers never retain sensitive data

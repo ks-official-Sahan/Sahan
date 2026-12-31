@@ -22,6 +22,8 @@ const hintClass = "font-normal opacity-60";
 interface FeedbackFormProps {
   content: PageContent<"feedback">["form"];
   services: Array<{ id: string; name: string }>;
+  /** The Feedback invite it is opened from: its token goes with the post, the rest prefills the form. */
+  invite?: { token: string; name: string; email: string | null; serviceGroupId: string | null };
 }
 
 /** Client-side checks mirror lib/feedback/schema.ts; the server is the authority. */
@@ -39,7 +41,7 @@ function validate(form: FormData): Errors {
 
 const ORDER: Field[] = ["name", "email", "roleLine", "serviceGroupId", "rating", "message", "avatar", "consent"];
 
-const FeedbackForm = ({ content, services }: FeedbackFormProps) => {
+const FeedbackForm = ({ content, services, invite }: FeedbackFormProps) => {
   const id = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -123,6 +125,7 @@ const FeedbackForm = ({ content, services }: FeedbackFormProps) => {
 
     form.set("token", token);
     form.set("turnstileToken", turnstileToken);
+    if (invite) form.set("invite", invite.token);
     const file = form.get("avatar");
     if (file instanceof File && file.size === 0) form.delete("avatar");
 
@@ -182,14 +185,14 @@ const FeedbackForm = ({ content, services }: FeedbackFormProps) => {
       <div className="grid grid-cols-1 gap-5 s640:grid-cols-2">
         <div>
           <label htmlFor={fieldId("name")} className={labelClass}>Name</label>
-          <input {...aria("name")} name="name" autoComplete="name" required maxLength={120} onChange={() => clear("name")} className={fieldClass} />
+          <input {...aria("name")} name="name" defaultValue={invite?.name} autoComplete="name" required maxLength={120} onChange={() => clear("name")} className={fieldClass} />
           {error("name")}
         </div>
         <div>
           <label htmlFor={fieldId("email")} className={labelClass}>
             Email <span className={hintClass}>(never shown)</span>
           </label>
-          <input {...aria("email")} name="email" type="email" inputMode="email" autoComplete="email" required maxLength={254} onChange={() => clear("email")} placeholder="you@example.com" className={fieldClass} />
+          <input {...aria("email")} name="email" defaultValue={invite?.email ?? undefined} type="email" inputMode="email" autoComplete="email" required maxLength={254} onChange={() => clear("email")} placeholder="you@example.com" className={fieldClass} />
           {error("email")}
         </div>
       </div>
@@ -207,7 +210,7 @@ const FeedbackForm = ({ content, services }: FeedbackFormProps) => {
             <label htmlFor={fieldId("serviceGroupId")} className={labelClass}>
               Service <span className={hintClass}>(optional)</span>
             </label>
-            <select {...aria("serviceGroupId")} name="serviceGroupId" defaultValue="" className={cn(fieldClass, "appearance-none")}>
+            <select {...aria("serviceGroupId")} name="serviceGroupId" defaultValue={invite?.serviceGroupId ?? ""} className={cn(fieldClass, "appearance-none")}>
               <option value="">Choose a service</option>
               {services.map((service) => (
                 <option key={service.id} value={service.id}>{service.name}</option>

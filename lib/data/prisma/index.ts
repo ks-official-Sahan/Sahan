@@ -21,6 +21,7 @@ import { contentBlockRepo } from "./content";
 import { draftAnswerRepo } from "./draft-answers";
 import { emailDeliveryRepo } from "./email-deliveries";
 import { feedbackRepo } from "./feedback";
+import { feedbackInviteRepo } from "./feedback-invites";
 import { inquiryRepo } from "./inquiries";
 import { knowledgeRepo } from "./knowledge";
 import { dashboardRepo, maintenanceRepo } from "./maintenance";
@@ -67,6 +68,7 @@ export function createRepos(client: DbClient): Repos {
     experiences: experienceRepo(client),
     inquiries: inquiryRepo(client),
     feedback: feedbackRepo(client),
+    feedbackInvites: feedbackInviteRepo(client),
     knowledge: knowledgeRepo(client),
     maintenance: maintenanceRepo(client),
     monitors: monitorRepo(client),

@@ -41,6 +41,10 @@ export default function PrivacyPage() {
           Feedback is published only after review and only with your consent.
         </li>
         <li>
+          <strong>Feedback invitations:</strong> if I have worked with you, I may send you a personal link to that form. It holds your
+          name and, if given, your email, the service and a short note, used only to ask you once and to fill in the form for you.
+        </li>
+        <li>
           <strong>Chat assistant:</strong> the messages you send and its replies, linked to a random conversation id kept in the open
           page and in a cookie that ends with your browser session, so the conversation can continue. If you leave your contact
           details in the chat, they are saved as an enquiry together with the conversation. Two necessary cookies support the chat:
@@ -77,8 +81,8 @@ export default function PrivacyPage() {
       </ul>
       <p>
         The legal bases are your consent (feedback, optional analytics), steps you ask for before a possible contract (contact
-        form), and a legitimate interest in running a secure, working site and in improving the chat assistant&apos;s answers (visit
-        counts, security, reviewing questions). You can object to this use at any time. Nothing is sold, and nothing is used for
+        form), and a legitimate interest in running a secure, working site and in improving the chat assistant&apos;s answers, and in asking past clients for feedback (visit
+        counts, security, reviewing questions, feedback invitations). You can object to this use at any time. Nothing is sold, and nothing is used for
         advertising or automated decisions about you.
       </p>
 
@@ -119,6 +123,10 @@ export default function PrivacyPage() {
           needed.
         </li>
         <li>Rejected feedback and its photo: deleted automatically after 30 days.</li>
+        <li>
+          Feedback invitations, holding a name and, if given, an email and a short note: deleted automatically 30 days after they
+          are used, withdrawn or expire. An unused one expires after 30 days.
+        </li>
         <li>Deleted items: held in a trash for 30 days, then removed for good.</li>
         <li>Email delivery records: 90 days.</li>
         <li>
@@ -153,7 +161,8 @@ export default function PrivacyPage() {
 
       <h2>Email</h2>
       <p>
-        You only receive emails you caused: a reply to your message, a thank-you for feedback, or a note that it was published. There
+        You only receive emails you caused: a reply to your message, a thank-you for feedback, or a note that it was published. The
+        one exception is a personal invitation to give feedback, sent once to someone I have worked with, with no reminders. There
         is no newsletter or marketing list, so there is nothing to unsubscribe from. Reply to any email to have your data removed.
       </p>
 

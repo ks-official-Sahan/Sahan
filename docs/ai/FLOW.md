@@ -41,7 +41,7 @@ Route specifics (verified in the route files):
 | Route | Content-type / size | Origin | Rate limit buckets | Token + Turnstile action | Stores |
 |-------|---------------------|--------|--------------------|--------------------------|--------|
 | `app/api/contact/route.ts` | body cap 16 KB | local check | `contact:ip`, `contact:global` | contact token, `TURNSTILE_CONTACT_ACTION` | `Inquiry` (`contact-form`) |
-| `app/api/feedback/route.ts` | multipart/form-data, optional avatar | local check | `feedback:ip`, `feedback:global` | feedback token, `TURNSTILE_FEEDBACK_ACTION` | `Feedback` via `submitFeedback` (`lib/feedback/service`) |
+| `app/api/feedback/route.ts` | multipart/form-data, optional avatar | local check | `feedback:ip`, `feedback:global` | feedback token, `TURNSTILE_FEEDBACK_ACTION` | `Feedback` via `submitFeedback` (`lib/feedback/service`). With an `invite` token from `/f/<token>`: 410 when the invite is no longer open, 409 while another post with it is being stored |
 | `app/api/privacy-request/route.ts` | JSON required (415 otherwise), 413 if too large | local origin (403) | rate limit (see route) | `TURNSTILE_PRIVACY_ACTION` | `Inquiry` (`privacy-request`) |
 
 Notes: `proxy.ts` origin check covers all unsafe `/api/*`; routes also check origin locally.

@@ -2,7 +2,7 @@
 
 Purpose: give a new chat session the state it needs in one read. Update at the end of each session.
 
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 ## What this repo is
 
@@ -17,6 +17,12 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 ## AI upgrade: ai-core, blog-kit, chat-kit
 
+- Portfolio 4.5.0 (2026-12-31, `feat/feedback-invites`, merged to `master`): Feedback invites. One additive migration, `20261231120000_feedback_invites`, tested on a throwaway local database; the production build applies it. Not tested before release: a full submit in the browser (Turnstile fails closed in e2e) and a delivered invite email.
+  - `/f/<token>` opens the Feedback form for one person, once, within 30 days. The token is `<random>.<tag>` like the sign-in links; only its hash is stored, so a link is shown once. The proxy answers 404 for a token this site never signed.
+  - The database decides who uses a link: the Feedback and the claim commit together (`saver(area, check)` in `lib/neon/outbox.ts` undoes the save when the claim fails). Redis covers a post still in the queue (`lib/feedback/invite-use.ts`). A queued post whose link ended meanwhile stays as ordinary Pending Feedback.
+  - Admin: `/admin/feedback/invites`, only with `feedback:approve`. Invites are deleted 30 days after they were used, revoked or expired.
+  - `lib/feedback/invites.db.test.ts` needs a database and is skipped by default; its first lines say how to run it.
+  - Design: `docs/superpowers/specs/2026-12-31-feedback-invites-design.md`.
 - Portfolio 4.4.0 (2026-12-30, `feat/cms-coverage`, not merged): the CMS covers every public page except the four legal ones. No migration; nothing changes on the site until something is published.
   - New CMS pages in `lib/cms/pages/`: `feedback`, `cv`, `privacy-request` and `site` (identity, accounts, menus, search titles). `config/nav.ts` is gone; the menu defaults are in `site.ts`, and `Identity.accounts` replaces `Identity.profiles`.
   - New field kind `toggle`, and `visibilitySection()` (`lib/cms/define.ts`) for the show or hide switches. There is no reordering.

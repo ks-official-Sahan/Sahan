@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
@@ -5,6 +6,7 @@ import { trainingIds } from "@/lib/chatbot/knowledge/tags";
 import { trainingFor } from "@/lib/chatbot/knowledge/training";
 import { repos } from "@/lib/data";
 import PageHeader from "@/components/admin/ui/PageHeader";
+import { buttonVariants } from "@/components/admin/ui/styles";
 import FreshState from "@/components/admin/ui/FreshState";
 import FeedbackSkeleton from "./skeleton";
 import FeedbackList from "@/components/admin/feedback/FeedbackList";
@@ -48,6 +50,13 @@ async function FeedbackPageContent({ searchParams }: PageProps) {
       <PageHeader
         title="Feedback"
         description="Words clients write about working with you. Approve what may go on the site, reject what may not, and order the Featured ones."
+        actions={
+          canModerate ? (
+            <Link href="/admin/feedback/invites" className={buttonVariants.smallPrimary}>
+              Invites
+            </Link>
+          ) : null
+        }
       />
 
       {canModerate && featured.length > 0 ? <FeaturedOrder rows={featured} /> : null}

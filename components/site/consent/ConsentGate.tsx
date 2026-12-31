@@ -2,6 +2,7 @@
 
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { isFeedbackInvitePath } from "@/lib/feedback/invite-path";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 
@@ -68,6 +69,9 @@ const readChoice = () => readConsent(document.cookie);
 // undefined on the server and during hydration, so both renders agree.
 const serverChoice = () => undefined;
 
+/** A Feedback invite's path is a secret: Vercel never gets it. */
+const withoutInvites = <T extends { url: string }>(event: T): T | null => (isFeedbackInvitePath(new URL(event.url, window.location.origin).pathname) ? null : event);
+
 /**
  * Loads Vercel Analytics and Speed Insights only after "Allow analytics", and
  * shows the cookie banner: 30s after a first visit's load (or once the visitor
@@ -133,8 +137,8 @@ export default function ConsentGate({ vercel }: { vercel: boolean }) {
     <>
       {vercel && choice === "granted" ? (
         <>
-          <SpeedInsights />
-          <Analytics />
+          <SpeedInsights beforeSend={withoutInvites} />
+          <Analytics beforeSend={withoutInvites} />
         </>
       ) : null}
       {open ? (

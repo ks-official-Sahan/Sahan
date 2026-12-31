@@ -109,14 +109,21 @@ export type Save = (...writes: Write[]) => Promise<unknown[] | null>;
  * `area` rests or the database does not answer. Once something was queued the
  * rest of the request is queued too, so a later write never runs before the
  * row it changes exists. Without Redis everything goes to the database.
+ * `check` sees the results of a save of several writes before it commits, and
+ * undoes it by throwing. A queued save is never checked: the queue has nobody to refuse.
  */
-export function saver(area: FallbackArea): Save {
+export function saver(area: FallbackArea, check?: (results: unknown[]) => void): Save {
   let queued: Promise<boolean> | null = null;
   return async (...writes) => {
     queued ??= databaseResting(area);
     if ((await queued) && (await enqueue(writes))) return null;
     try {
-      return writes.length === 1 ? await run(repos, writes) : await withTx((tx) => run(tx, writes));
+      if (writes.length === 1) return await run(repos, writes);
+      return await withTx(async (tx) => {
+        const results = await run(tx, writes);
+        check?.(results);
+        return results;
+      });
     } catch (error) {
       if (!isDbUnavailable(error) || !(await enqueue(writes))) throw error;
       queued = Promise.resolve(true);

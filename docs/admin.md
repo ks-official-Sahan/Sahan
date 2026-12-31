@@ -1095,6 +1095,14 @@ public until a Developer or Super admin approves it.
 - **Removal:** every email says "reply to have it removed"; Delete moves it to
   the Trash. Rejected Feedback and its photo are deleted automatically after
   30 days by the daily housekeeping cron.
+- **Invites:** `/admin/feedback/invites` makes a link for one person, only for
+  roles with `feedback:approve`. The link opens the form with their name filled
+  in, works once, and ends after 30 days. It is shown only when it is made;
+  "New link" makes another and stops the old one. "Email the link to them"
+  sends one email and no reminders. A new invite to the same email revokes that
+  person's unused one. Invited Feedback always waits as Pending, whatever its
+  spam score. Invites are deleted 30 days after they were used, revoked or
+  expired.
 - **Limits:** 3 submissions per IP per hour, 60 per hour site-wide, photos
   JPEG/PNG/WebP up to 2 MB (re-encoded to a 256px WebP, metadata stripped).
 

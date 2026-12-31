@@ -441,13 +441,14 @@ model Experience {
 }
 
 model ServiceGroup {
-  id        String     @id @default(cuid())
+  id        String           @id @default(cuid())
   name      String
-  sortOrder Int        @default(0)
+  sortOrder Int              @default(0)
   services  Service[]
   feedback  Feedback[]
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  invites   FeedbackInvite[]
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
 
   @@map("service_groups")
 }
@@ -1282,31 +1283,31 @@ enum FeedbackStatus {
 // Words a client writes about working with Sahan (GLOSSARY.md "Feedback").
 // Shown on the site only once Approved; Featured ones lead, in sortOrder.
 model Feedback {
-  id                  String         @id @default(cuid())
+  id                  String          @id @default(cuid())
   name                String
   /**
    * Never shown publicly; used to thank the writer.
    */
   email               String
   roleLine            String?
-  message             String         @db.Text
+  message             String          @db.Text
   rating              Int?
   serviceGroupId      String?
-  serviceGroup        ServiceGroup?  @relation(fields: [serviceGroupId], references: [id], onDelete: SetNull)
+  serviceGroup        ServiceGroup?   @relation(fields: [serviceGroupId], references: [id], onDelete: SetNull)
   avatarAccountId     String?
   avatarPublicId      String?
   avatarUrl           String?
-  status              FeedbackStatus @default(PENDING)
-  featured            Boolean        @default(false)
-  sortOrder           Int            @default(0)
-  spamScore           Int            @default(0)
+  status              FeedbackStatus  @default(PENDING)
+  featured            Boolean         @default(false)
+  sortOrder           Int             @default(0)
+  spamScore           Int             @default(0)
   ipHash              String?
-  userAgent           String?        @db.Text
+  userAgent           String?         @db.Text
   approvedById        String?
-  approvedBy          User?          @relation("FeedbackApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedBy          User?           @relation("FeedbackApprover", fields: [approvedById], references: [id], onDelete: SetNull)
   approvedAt          DateTime?
   rejectedById        String?
-  rejectedBy          User?          @relation("FeedbackRejecter", fields: [rejectedById], references: [id], onDelete: SetNull)
+  rejectedBy          User?           @relation("FeedbackRejecter", fields: [rejectedById], references: [id], onDelete: SetNull)
   rejectedAt          DateTime?
   /**
    * Email delivery, each PENDING, SENT or FAILED; null when not sent.
@@ -1314,14 +1315,42 @@ model Feedback {
   notifyStatus        String?
   thanksStatus        String?
   approvedEmailStatus String?
-  createdAt           DateTime       @default(now())
-  updatedAt           DateTime       @updatedAt
+  /**
+   * Sent through a Feedback invite. Kept here because the invite itself is deleted after 30 days.
+   */
+  invited             Boolean         @default(false)
+  invite              FeedbackInvite?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
 
   @@index([status, createdAt])
   @@index([featured, sortOrder])
   @@index([email])
   @@index([rejectedAt])
   @@map("feedback")
+}
+
+// A single-use link asking one person for Feedback (GLOSSARY.md "Feedback invite").
+// Only the token's hash is stored. Deleted 30 days after it is used, expired or revoked.
+model FeedbackInvite {
+  id             String        @id @default(cuid())
+  tokenHash      String        @unique
+  name           String
+  email          String?
+  note           String?
+  serviceGroupId String?
+  serviceGroup   ServiceGroup? @relation(fields: [serviceGroupId], references: [id], onDelete: SetNull)
+  createdById    String?
+  expiresAt      DateTime
+  usedAt         DateTime?
+  revokedAt      DateTime?
+  feedbackId     String?       @unique
+  feedback       Feedback?     @relation(fields: [feedbackId], references: [id], onDelete: SetNull)
+  createdAt      DateTime      @default(now())
+
+  @@index([createdAt])
+  @@index([email])
+  @@map("feedback_invites")
 }
 
 // ─── AI setup (release 1, #132) ───────────────────────────────────────────────

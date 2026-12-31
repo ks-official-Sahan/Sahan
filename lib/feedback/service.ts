@@ -10,9 +10,10 @@ import type { FeedbackRow, NewFeedback, NewFeedbackAvatar } from "@/lib/data/fee
 import { alreadySent, sentKey } from "@/lib/inquiries/duplicate";
 import { scoreSpam, SPAM_THRESHOLD } from "@/lib/inquiries/spam";
 import { log } from "@/lib/log";
-import { saver } from "@/lib/neon/outbox";
+import { saver, type Write } from "@/lib/neon/outbox";
 import { databaseResting } from "@/lib/neon/rest";
 import type { FeedbackFormData } from "./schema";
+import { inviteUseKey, inviteUseSeconds, SENDING, USED, type InviteUse } from "./invite-use";
 import { notifyModerators, sendThanks } from "./notify";
 
 const DUPLICATE_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -29,7 +30,24 @@ const liveDeps = {
 };
 export type SubmitFeedbackDeps = typeof liveDeps;
 
-export type SubmitOutcome = { kind: "created"; feedback: FeedbackRow } | { kind: "duplicate" } | { kind: "spam" };
+type StoreOutcome = { kind: "created"; feedback: FeedbackRow } | { kind: "duplicate" } | { kind: "spam" };
+/** `closed`: the invite was used or ended meanwhile. `sending`: another post with the same invite is being stored. */
+export type SubmitOutcome = StoreOutcome | { kind: "closed" } | { kind: "sending" };
+
+interface SubmitMeta {
+  ipHash: string | null;
+  userAgent: string | null;
+  avatar: NewFeedbackAvatar | null;
+  /** The open Feedback invite it came through. */
+  invite?: InviteUse | null;
+}
+
+/** Undoes a save whose invite was no longer open. */
+class InviteClosed extends Error {}
+
+const requireClaim = (results: unknown[]) => {
+  if (results.at(-1) !== true) throw new InviteClosed();
+};
 
 /**
  * Stores a Feedback submission. Spam is kept as Rejected and sends no email,
@@ -38,18 +56,38 @@ export type SubmitOutcome = { kind: "created"; feedback: FeedbackRow } | { kind:
  * While the database rests or does not answer, the row waits in the queue
  * (lib/neon/outbox), Redis answers the duplicate check, and the emails still go out.
  */
-export async function submitFeedback(
-  data: FeedbackFormData,
-  meta: { ipHash: string | null; userAgent: string | null; avatar: NewFeedbackAvatar | null },
-  now = new Date(),
-  deps: SubmitFeedbackDeps = liveDeps,
-): Promise<SubmitOutcome> {
+export async function submitFeedback(data: FeedbackFormData, meta: SubmitMeta, now = new Date(), deps: SubmitFeedbackDeps = liveDeps): Promise<SubmitOutcome> {
+  const { invite } = meta;
+  if (!invite) return store(data, meta, now, deps);
+
+  // The database decides who uses an invite. This key covers what it cannot see:
+  // a post still waiting in the queue. A key that cannot be set stops nobody.
+  const key = inviteUseKey(invite.tokenHash);
+  if (!(await deps.kv.set(key, SENDING, { nx: true, ttlSeconds: 120 }).catch(() => true))) {
+    return { kind: (await deps.kv.get(key).catch(() => null)) === USED ? "closed" : "sending" };
+  }
+  const release = () => deps.kv.del(key).catch(() => 0);
+  let outcome: StoreOutcome;
+  try {
+    outcome = await store(data, meta, now, deps);
+  } catch (error) {
+    await release();
+    if (error instanceof InviteClosed) return { kind: "closed" };
+    throw error;
+  }
+  if (outcome.kind === "created") await deps.kv.set(key, USED, { ttlSeconds: inviteUseSeconds(invite, now) }).catch(() => false);
+  else await release();
+  return outcome;
+}
+
+async function store(data: FeedbackFormData, meta: SubmitMeta, now: Date, deps: SubmitFeedbackDeps): Promise<StoreOutcome> {
   const sent = sentKey("feedback", data.email, data.message);
   const inDatabase = () => deps.hasRecentDuplicate({ email: data.email, message: data.message, since: new Date(now.getTime() - DUPLICATE_WINDOW_MS) });
   if (await alreadySent(sent, DUPLICATE_WINDOW_MS / 1000, inDatabase, deps)) return { kind: "duplicate" };
 
   const spamScore = scoreSpam({ email: data.email, message: data.message });
-  const spam = spamScore >= SPAM_THRESHOLD;
+  // Someone who was asked is never rejected unseen: their link would be used up for nothing.
+  const spam = !meta.invite && spamScore >= SPAM_THRESHOLD;
   // The id and the time are made here, so the row is the same whenever the queue stores it.
   const input: NewFeedback & { id: string; createdAt: Date } = {
     id: randomUUID(),
@@ -70,12 +108,17 @@ export async function submitFeedback(
     avatar: meta.avatar,
   };
   // One writer: once the row is queued, the email status writes are queued behind it.
-  const save = deps.saver("forms");
+  const save = deps.saver("forms", meta.invite ? requireClaim : undefined);
   let saved: unknown[] | null;
   try {
     // The hold and the row commit together, so the avatar's account cannot be removed in between.
     // Applied from the queue after a removal, the row is saved without the avatar.
-    saved = meta.avatar?.panel ? await save(["mediaAccounts", "hold", meta.avatar.accountId], ["feedback", "create", input]) : await save(["feedback", "create", input]);
+    // The claim is last, so requireClaim finds it. Applied from the queue to an invite that ended meanwhile,
+    // it changes nothing and the row stays as ordinary Pending Feedback.
+    const writes: Write[] = [["feedback", "create", input]];
+    if (meta.avatar?.panel) writes.unshift(["mediaAccounts", "hold", meta.avatar.accountId]);
+    if (meta.invite) writes.push(["feedbackInvites", "claim", meta.invite.tokenHash, input.id, now]);
+    saved = await save(...writes);
   } catch (error) {
     // A retry must not be answered as a duplicate of a post that was never stored.
     await deps.kv.del(sent).catch(() => 0);
@@ -85,7 +128,7 @@ export async function submitFeedback(
 
   const { avatar, ...row } = input;
   // Queued: the row as the database will hold it. The emails use nothing the database adds.
-  const feedback: FeedbackRow = (saved?.at(-1) as FeedbackRow | undefined) ?? {
+  const feedback: FeedbackRow = (saved?.at(meta.invite ? -2 : -1) as FeedbackRow | undefined) ?? {
     ...row,
     serviceName: null,
     avatarAccountId: avatar?.accountId ?? null,
@@ -99,6 +142,7 @@ export async function submitFeedback(
     rejectedById: null,
     rejectedByName: null,
     approvedEmailStatus: null,
+    invited: Boolean(meta.invite),
     updatedAt: now,
   };
 

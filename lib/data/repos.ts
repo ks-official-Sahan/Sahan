@@ -17,6 +17,7 @@ import type { ContentBlockRepo } from "./content";
 import type { DraftAnswerRepo } from "./draft-answers";
 import type { EmailDeliveryRepo } from "./email-deliveries";
 import type { FeedbackRepo } from "./feedback";
+import type { FeedbackInviteRepo } from "./feedback-invites";
 import type { InquiryRepo } from "./inquiries";
 import type { KnowledgeRepo } from "./knowledge";
 import type { DashboardRepo, MaintenanceRepo } from "./maintenance";
@@ -64,6 +65,7 @@ export interface Repos {
   experiences: ExperienceRepo;
   inquiries: InquiryRepo;
   feedback: FeedbackRepo;
+  feedbackInvites: FeedbackInviteRepo;
   knowledge: KnowledgeRepo;
   maintenance: MaintenanceRepo;
   monitors: MonitorRepo;
