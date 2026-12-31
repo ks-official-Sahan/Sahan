@@ -925,7 +925,7 @@ is triggered by an Upstash QStash schedule, by `GET` or `POST`, with
 job runs on Vercel and uses its Active CPU. `blog-publish` and `session-cleanup` have no
 schedule: they stay for "Run now" in Settings and for Docker. Schedules sync themselves: with
 `QSTASH_TOKEN` set on Vercel (Production), every production build ends by
-running `scripts/qstash-schedules.mjs`, which upserts the eight schedules under
+running `scripts/qstash-schedules.mjs`, which upserts the nine schedules, and the watchdog's, under
 fixed ids (`sahan-*`) and deletes any other schedule aimed at this site's
 `/api/cron/*` (a hand-made one, or a job dropped from the list). A rotated
 `CRON_SECRET` reaches QStash on the next deploy. A sync failure only warns;
@@ -936,8 +936,8 @@ Destination is the first host, among `SITE_URLS`, Vercel's
 `VERCEL_PROJECT_PRODUCTION_URL` and the default domains, whose
 `/api/cron/monitors` answers 401 itself (live, https, no redirect). It is
 chosen once per deploy, so redeploy after a domain change. `QSTASH_URL` picks a regional
-endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 8 of 10
-schedules, at most 55 of 1,000 messages a day (68 when every retry is used), plus the
+endpoint; `QSTASH_SYNC=false` turns the sync off. Free plan fit: 10 of 10
+schedules, at most 80 of 1,000 messages a day (118 when every retry is used), plus the
 Topic queue's step messages below. The sync
 refuses a schedule list that could cost more than 950 messages a day, and a
 unit test fails on such a list first.
@@ -969,10 +969,21 @@ run the jobs that are late, all through `/api/cron/catch-up`:
 
 | Caller | How often | Needs |
 | --- | --- | --- |
-| GitHub Actions, `.github/workflows/watchdog.yml` | every hour, at 17 minutes past | the repository secret `CRON_SECRET`, the same value as on Vercel |
+| GitHub Actions, `.github/workflows/watchdog.yml` | every hour, at 47 minutes past, started by QStash; also by GitHub at 17 past | the repository secret `CRON_SECRET`, the same value as on Vercel, and `GITHUB_DISPATCH_TOKEN` on Vercel |
 | Vercel Cron, `vercel.json` | once a day, 05:00 UTC | nothing: Vercel sends `CRON_SECRET` itself |
 | Docker, the `cron` service in `compose.yaml` | every hour | nothing more |
 
+- **Why QStash starts the workflow.** GitHub skips most runs of its own hourly
+  schedule (22 of about 140 in the last week of 2026), and the standby database
+  needs an hourly report. `GITHUB_DISPATCH_TOKEN` is a fine-grained GitHub token
+  for this repository only, with "Actions: Read and write". QStash stores a copy
+  and sends it to GitHub. When it expires, GitHub's own schedule goes on alone;
+  put a new one on Vercel and redeploy.
+- **When the site is down or paused** it cannot send email, so the workflow run
+  fails at 00, 06, 12 and 18 UTC and GitHub emails you, if failed-workflow
+  emails are on in your GitHub notification settings.
+- **Starting jobs from GitHub does not save Vercel's Active CPU.** The job runs on
+  Vercel whoever calls it, and a paused project answers 503 to every caller.
 - **What counts as late.** Every job records its last good run. The limit for
   each job is `OVERDUE_MS` in `lib/cron/schedule.ts`. A job that is on time is
   not run again, and that check reads Redis only, so it does not wake the

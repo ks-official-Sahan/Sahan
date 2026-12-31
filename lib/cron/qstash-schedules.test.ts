@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { MAX_STEPS, STEP_RETRIES } from "@/lib/blog/topics/schedule";
 import { DEFAULT_SITE_URLS } from "@/lib/site/active-url";
 
-import { candidateOrigins, DAILY_MESSAGE_CAP, dailyMessages, decide, DEFAULT_ORIGINS, pickOrigin, SCHEDULES, stale, sync } from "../../scripts/qstash-schedules.mjs";
+import { candidateOrigins, DAILY_MESSAGE_CAP, dailyMessages, decide, DEFAULT_ORIGINS, pickOrigin, SCHEDULES, stale, sync, WATCHDOG } from "../../scripts/qstash-schedules.mjs";
 
 test("syncs only on Vercel production with a token, unless forced", () => {
   assert.equal(decide({ VERCEL: "1", VERCEL_ENV: "production" }).run, false);
@@ -59,8 +59,9 @@ test("the schedules stay under the daily message cap, retries included", () => {
   assert.equal(dailyMessages([{ cron: "0 2 * * 1", retries: 2 }]), 3);
   assert.throws(() => dailyMessages([{ cron: "0 2 1 * *", retries: 0 }]));
   assert.throws(() => dailyMessages([{ cron: "0 2 * * 1-5", retries: 0 }]));
-  // QStash's free plan holds ten schedules.
+  // QStash's free plan holds ten schedules: these and the watchdog.
   assert.equal(SCHEDULES.length, 9);
+  assert.equal(dailyMessages([WATCHDOG]), 48);
   assert.equal(dailyMessages(SCHEDULES), 70);
   // blog-topics adds 3 of those: one run and two retries.
   assert.equal(dailyMessages(SCHEDULES.filter((s) => s.id === "sahan-blog-topics")), 3);
@@ -68,5 +69,29 @@ test("the schedules stay under the daily message cap, retries included", () => {
   // The last one, MAX_STEPS + 1, only marks the topic failed.
   const stepMessages = (MAX_STEPS + 1) * (1 + STEP_RETRIES);
   assert.equal(stepMessages, 124);
-  assert.ok(dailyMessages(SCHEDULES) + stepMessages <= DAILY_MESSAGE_CAP);
+  assert.ok(dailyMessages([...SCHEDULES, WATCHDOG]) + stepMessages <= DAILY_MESSAGE_CAP);
+});
+
+test("QStash starts the watchdog with its own token only, and keeps the schedule when the token is missing", async (t) => {
+  const calls: Array<{ url: string; method: string; headers: Record<string, string>; body?: string }> = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit = {}) => {
+    calls.push({ url, method: init.method ?? "GET", headers: (init.headers ?? {}) as Record<string, string>, body: init.body as string | undefined });
+    if (url.endsWith("/api/cron/monitors") && !url.includes("qstash")) return new Response(null, { status: 401 });
+    return url.endsWith("/v2/schedules") ? Response.json([{ scheduleId: WATCHDOG.id, destination: WATCHDOG.url }]) : Response.json({});
+  });
+  const quiet = { log: () => {}, warn: () => {} } as unknown as Console;
+  const env = { VERCEL: "1", VERCEL_ENV: "production", QSTASH_TOKEN: "q", CRON_SECRET: "cron-secret", SITE_URLS: "https://a.com" };
+  const toGitHub = () => calls.filter((c) => c.url.includes("api.github.com"));
+
+  assert.equal(await sync(env, quiet), true);
+  assert.equal(calls.filter((c) => c.method === "POST").length, SCHEDULES.length);
+  assert.equal(toGitHub().length, 0);
+  assert.equal(calls.filter((c) => c.method === "DELETE").length, 0);
+
+  assert.equal(await sync({ ...env, GITHUB_DISPATCH_TOKEN: "gh-token" }, quiet), true);
+  const [start] = toGitHub();
+  assert.equal(start.headers["Upstash-Forward-Authorization"], "Bearer gh-token");
+  assert.equal(start.body, JSON.stringify({ ref: "master" }));
+  assert.ok(calls.every((c) => c === start || !JSON.stringify(c).includes("gh-token")), "the GitHub token goes to GitHub's schedule only");
+  assert.ok(!JSON.stringify(start).includes("cron-secret"));
 });

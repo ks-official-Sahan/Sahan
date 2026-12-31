@@ -31,8 +31,11 @@
 // Two routes have no schedule: the monitors job publishes due posts (blog-publish), and
 // audit-prune cleans up sessions (session-cleanup). Both stay for "Run now" and Docker.
 //
-// Free plan budget: 48 monitor runs + 6 daily jobs + 1 weekly job = 55 messages on
-// its day, 68 when every retry is used. blog-topics is 3 of those (1 run, 2 retries). A topic it
+// The hourly watchdog runs in GitHub Actions (.github/workflows/watchdog.yml). GitHub starts
+// its own schedule late or not at all, so QStash starts it through GitHub's API.
+//
+// Free plan budget: 48 monitor runs + 24 watchdog starts + 7 daily jobs + 1 weekly job =
+// 80 messages on its day, 118 when every retry is used. blog-topics is 3 of those (1 run, 2 retries). A topic it
 // starts sends its own step messages on top: at most 31 a day, 124 with every
 // retry (lib/blog/topics/schedule.ts). DAILY_MESSAGE_CAP keeps the list under the plan's limit:
 // a list that could pass it is refused, here and in the unit test.
@@ -51,6 +54,14 @@ export const SCHEDULES = [
   // After the other daily jobs, while the database is still awake.
   { id: "sahan-standby", path: "/api/cron/standby", cron: "45 2 * * *", retries: 1 },
 ];
+
+/** Starts the watchdog workflow. Half an hour from the workflow's own schedule, which stays as the fallback. */
+export const WATCHDOG = {
+  id: "sahan-watchdog",
+  url: "https://api.github.com/repos/ks-official-Sahan/Sahan/actions/workflows/watchdog.yml/dispatches",
+  cron: "47 * * * *",
+  retries: 1,
+};
 
 /** Most QStash messages a day this list may cost, retries included. Under the free plan's daily limit, with room. */
 export const DAILY_MESSAGE_CAP = 950;
@@ -135,7 +146,8 @@ export async function pickOrigin(env, fetchImpl = fetch) {
 
 /** Schedules to delete: ours by id prefix, or aimed at this site's /api/cron/*, that the list no longer names. */
 export function stale(existing, origin) {
-  const keep = new Set(SCHEDULES.map((s) => s.id));
+  // The watchdog stays even when this build has no token to renew it with.
+  const keep = new Set([...SCHEDULES, WATCHDOG].map((s) => s.id));
   return existing.filter((s) => {
     if (keep.has(s.scheduleId)) return false;
     if (s.scheduleId?.startsWith("sahan-")) return true;
@@ -164,7 +176,7 @@ export async function sync(env, log = console) {
     log.log(`${TAG} skipped: ${decision.reason}`);
     return true;
   }
-  const daily = dailyMessages(SCHEDULES);
+  const daily = dailyMessages([...SCHEDULES, WATCHDOG]);
   if (daily > DAILY_MESSAGE_CAP) {
     log.warn(`${TAG} skipped: the schedules could cost ${daily} messages a day, over the cap of ${DAILY_MESSAGE_CAP}`);
     return false;
@@ -197,6 +209,29 @@ export async function sync(env, log = console) {
   }
   // Only prune once every upsert landed, so a half-failed run never leaves a job unscheduled.
   if (!ok) return false;
+  const dispatchToken = env.GITHUB_DISPATCH_TOKEN?.trim();
+  if (dispatchToken) {
+    try {
+      await call(api, token, `/v2/schedules/${WATCHDOG.url}`, {
+        method: "POST",
+        headers: {
+          "Upstash-Schedule-Id": WATCHDOG.id,
+          "Upstash-Cron": WATCHDOG.cron,
+          "Upstash-Retries": String(WATCHDOG.retries),
+          "Upstash-Forward-Authorization": `Bearer ${dispatchToken}`,
+          "Upstash-Forward-Accept": "application/vnd.github+json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ ref: "master" }),
+      });
+      log.log(`${TAG} ok ${WATCHDOG.id} ${WATCHDOG.cron}`);
+    } catch (error) {
+      ok = false;
+      log.warn(`${TAG} ${WATCHDOG.id} failed: ${error.message}`);
+    }
+  } else {
+    log.log(`${TAG} ${WATCHDOG.id} not synced: GITHUB_DISPATCH_TOKEN is not set`);
+  }
   try {
     const existing = await (await call(api, token, "/v2/schedules")).json();
     for (const s of stale(existing, site.origin)) {

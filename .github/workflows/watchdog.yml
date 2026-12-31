@@ -7,6 +7,8 @@ name: Watchdog
 # NEON_BACKUP_API_KEY and NEON_BACKUP_PROJECT_ID. Without CRON_SECRET it does nothing.
 # GitHub turns a schedule off after 60 days without a commit; the Actions page
 # then shows a button to turn it on again.
+# QStash starts it at 47 past (scripts/qstash-schedules.mjs). The schedule below is the
+# fallback for when QStash stops: GitHub starts it late, and skips most hours.
 on:
   schedule:
     - cron: "17 * * * *"
@@ -69,3 +71,8 @@ jobs:
           # Uses the usage just reported: copies to the standby database, or moves the site between the two.
           standby=$(curl -sS --max-time 90 -o /dev/null -w '%{http_code}' "$SITE_ORIGIN/api/cron/standby" -H "Authorization: Bearer $CRON_SECRET" || true)
           [ "$standby" = "200" ] || echo "::warning::The standby database run answered $standby."
+          # A site that does not answer cannot send email. A failed run makes GitHub send one;
+          # only every sixth hour, so a long outage is not an email an hour.
+          if [ "$status" = "503" ] || [ "$status" = "000" ]; then
+            [ $((10#$(date -u +%H) % 6)) -ne 0 ] || { echo "::error::The site is down or paused ($status)."; exit 1; }
+          fi
