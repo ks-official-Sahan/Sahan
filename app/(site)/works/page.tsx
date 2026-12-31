@@ -12,13 +12,14 @@ import { withPreviews } from "@/lib/works/previews";
 import { Projects } from "@/contents/projects";
 
 const Works = async () => {
-  const [works, home, projects, skillGroups, origin, feedback] = await Promise.all([
+  const [works, home, projects, skillGroups, origin, feedback, { block, list }] = await Promise.all([
     getPageContent("works"),
     getPageContent("home"),
     getProjects(Projects),
     getSkills(),
     siteUrl(),
     getApprovedFeedback(),
+    getPageContent("feedback"),
   ]);
   const itemList = {
     "@context": "https://schema.org",
@@ -39,7 +40,7 @@ const Works = async () => {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(itemList) }} />
-      <WorksPageView content={works} projects={projects.map(withPreviews)} finalCta={finalCta} skillGroups={skillGroups} feedback={homeFeedback(feedback)} />
+      <WorksPageView content={works} projects={projects.map(withPreviews)} finalCta={finalCta} skillGroups={skillGroups} feedback={homeFeedback(feedback)} feedbackText={{ block, list }} />
     </>
   );
 };

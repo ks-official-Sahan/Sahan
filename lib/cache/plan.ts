@@ -11,14 +11,18 @@ export interface InvalidationPlan {
   paths: PathEntry[];
 }
 
-/** Public routes each page slug feeds. `site` feeds all of them. */
-export const PAGE_PATHS: Record<PageSlug, string[]> = {
+/** Public routes each page slug feeds. `site` is in the menu, footer and profile data of every page, and in the text files about the owner. */
+export const PAGE_PATHS: Record<PageSlug, PathEntry[]> = {
   home: ["/"],
   about: ["/about"],
   works: ["/works"],
   updates: ["/updates"],
   contact: ["/contact"],
-  site: ["/", "/about", "/works", "/updates", "/contact", "/cv"],
+  // The feedback wording is also the section on these three pages.
+  feedback: ["/feedback", "/", "/about", "/works"],
+  cv: ["/cv"],
+  "privacy-request": ["/privacy/request"],
+  site: [{ path: "/", type: "layout" }, "/llms.txt", "/md", "/humans.txt"],
 };
 
 /**
@@ -47,8 +51,8 @@ export function forContentPublish(
   const tags = [TAGS.page(page), TAGS.chatbotKnowledge];
   if (page === "site") tags.push(TAGS.siteConfig);
 
-  const paths: PathEntry[] = [...(options.consumers ?? PAGE_PATHS[page])];
-  if (page !== "site") paths.push(`/api/content/v1/pages/${page}`);
+  const paths: PathEntry[] = page === "site" ? [...PAGE_PATHS.site] : [...(options.consumers ?? PAGE_PATHS[page])];
+  paths.push(`/api/content/v1/pages/${page}`);
   if (page === "site" && options.section === "seo") paths.push(...SITEMAP_PATHS);
   // llms-txt.ts's generateLlmsTxt() reads the About page's hero/bento sections
   // for its "## Author" bio line — publishing either revalidates /llms.txt too,
@@ -60,12 +64,12 @@ export function forContentPublish(
   return { tags: unique(tags), paths: unique(paths) };
 }
 
-/** Create, update, delete, reorder or publish-toggle in a works collection. */
-/** Any change to what the site shows of Feedback: the home section and /feedback. */
+/** Any change to what the site shows of Feedback: /feedback and the section on home, about and works. */
 export function forFeedback(): InvalidationPlan {
-  return { tags: [TAGS.feedback, TAGS.chatbotKnowledge], paths: ["/", "/feedback"] };
+  return { tags: [TAGS.feedback, TAGS.chatbotKnowledge], paths: ["/", "/about", "/works", "/feedback"] };
 }
 
+/** Create, update, delete, reorder or publish-toggle in a works collection. */
 export function forCollection(name: CollectionName): InvalidationPlan {
   const paths: string[] = ["/", "/about", "/works"];
   // app/(site)/cv reads every collection except services.

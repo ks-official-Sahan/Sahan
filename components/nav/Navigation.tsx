@@ -7,24 +7,10 @@ import { Site } from "@/config/site";
 import SideBar from "./SideBar";
 import NavBar from "./Nav";
 
-const SECTIONS = new Set(["about", "works", "updates", "blog", "contact"]);
-
-// Active nav section from the first path segment, so nested pages such as
-// /updates/<slug> keep their section lit. Derived during render, so the
-// server HTML already carries the active state. On Vercel, the ISR re-render of
-// `/` sees its canonical URL as `/index` (a local `next build` does not);
-// matching only `/` made the drawer's active dot differ from the client, a
-// #418 that threw away and re-rendered the whole body.
-const sectionFor = (path: string) => {
-  if (path === "/" || path === "/index") return "home";
-  const first = path.split("/")[1] ?? "";
-  return SECTIONS.has(first) ? first : "";
-};
-
-const Navigation = () => {
+/** `menu` and `action` come from the CMS (Site-wide, Menus). */
+const Navigation = ({ menu, action }: { menu: NavLink[]; action: NavLink }) => {
   const [compact, setCompact] = useState(false);
   const pathname = usePathname();
-  const currentPath = sectionFor(pathname);
 
   // The path the menu was opened on, so arriving anywhere else closes it: the layout
   // stays mounted across a navigation and would otherwise keep the new page inert.
@@ -68,7 +54,9 @@ const Navigation = () => {
         title={Site.siteName}
         opened={opened}
         close={close}
-        currentPath={currentPath}
+        menu={menu}
+        action={action}
+        pathname={pathname}
       />
 
       {/* .site-header (style/globals.css) plays the slide-in from CSS, so the
@@ -81,7 +69,9 @@ const Navigation = () => {
         <WrapperBody>
           <NavBar
             title={Site.siteName}
-            currentPath={currentPath}
+            menu={menu}
+            action={action}
+            pathname={pathname}
             opened={opened}
             toggle={toggle}
           />

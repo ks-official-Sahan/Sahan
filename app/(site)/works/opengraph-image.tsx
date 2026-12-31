@@ -1,19 +1,20 @@
 import { ImageResponse } from "next/og";
 
 import { PageMetadata, SiteMetadata } from "@/config/site";
+import { getPageContent } from "@/lib/cms/loaders";
 import { siteUrl } from "@/lib/site-url";
 
-// Static per-segment social card, no dynamic data — same design language as
-// the root app/opengraph-image.tsx, swapped to this page's own title and
-// description (config/site.ts's PageMetadata.works). Fully static: no
-// params, no fetch, so it is prerendered once and cached like any other
-// static asset.
-export const alt = PageMetadata.works.description;
+// The social card of this page: the same design as app/opengraph-image.tsx, with
+// this page's own title and description (the CMS, Site-wide). No params and only
+// cached reads, so it is prerendered.
+export const alt = PageMetadata.works.title;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 export default async function Image() {
-  const host = (await siteUrl()).replace("https://", "");
+  const [origin, site] = await Promise.all([siteUrl(), getPageContent("site")]);
+  const host = origin.replace("https://", "");
+  const meta = site.seo.works;
   return new ImageResponse(
     (
       <div
@@ -52,7 +53,7 @@ export default async function Image() {
             display: "flex",
           }}
         >
-          {PageMetadata.works.title}
+          {meta.title}
         </div>
         <div
           style={{
@@ -63,7 +64,7 @@ export default async function Image() {
             maxWidth: "85%",
           }}
         >
-          {PageMetadata.works.description}
+          {meta.description}
         </div>
         <div
           style={{

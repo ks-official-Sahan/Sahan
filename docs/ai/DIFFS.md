@@ -1,6 +1,6 @@
 # Audit trail: merged PRs and recent commits on master.
 
-Last updated: 2026-12-27
+Last updated: 2026-12-30
 
 Source of truth: git. This table is a snapshot generated from `git log`. Regenerate with:
 
@@ -12,6 +12,8 @@ git log --no-merges -n 60 --format='%h|%ad|%s' --date=short
 Summary = PR branch name (text after the last `/`), not a reviewed description. Read the PR for detail.
 
 Portfolio 4.3.0 (review fixes, e2e noise, AI and Media pages) is on master (PR 214).
+
+Not on master yet: Portfolio 4.4.0 (CMS pages for Feedback, CV, Privacy request and Site-wide, show or hide switches) on `feat/cms-coverage`.
 
 Not on master yet: Portfolio 4.3.2 (security probes, `security.yml` with a secret scan, sharded e2e jobs, `visual.yml`, `deep.yml`, contract, fuzz, chaos and mutation tests, proxy matcher and signed session cookie fixes) on `test/security-ci`. Portfolio 4.3.1 (worst-case UI fixes, the `break-ui` datasets, and the worst-case, smoke, performance and coverage checks in CI) on `fix/worst-case-ui`; group 3 of the resource audit (portfolio 2.3.3) on `fix/audit-group-3`, and portfolio 2.4.0 (scheduler and Neon fallbacks, photos on Cloudinary, npm 1.0.0) on `feat/resilience-and-images`, which contains it.
 

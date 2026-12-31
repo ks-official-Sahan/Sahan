@@ -37,6 +37,9 @@ function checkShape(value: unknown, fields: FieldDescriptor[], fixed: Set<string
       case "select":
         if (typeof item !== "string") problems.push(`${here} should be a string`);
         break;
+      case "toggle":
+        if (typeof item !== "boolean") problems.push(`${here} should be on or off`);
+        break;
       case "link":
         if (!isObject(item) || typeof item.label !== "string" || typeof item.href !== "string") {
           problems.push(`${here} should be { label, href }`);

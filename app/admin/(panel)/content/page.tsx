@@ -9,6 +9,7 @@ import { badgeWarningClass, cardClass } from "@/components/admin/ui/styles";
 import { CMS_PAGE_INFO } from "@/lib/admin/cms-pages";
 import { hasPermission, requirePermission } from "@/lib/auth/dal";
 import { matchesTraining, parseTrainingFilter } from "@/lib/chatbot/knowledge/tags";
+import { PAGES_WITHOUT_TEXT } from "@/lib/chatbot/knowledge/pages";
 import { trainingFor } from "@/lib/chatbot/knowledge/training";
 import { CMS_PAGES } from "@/lib/cms/registry";
 import { loadPageSummary } from "@/lib/cms/service";
@@ -25,7 +26,7 @@ async function ContentPageContent({ searchParams }: PageProps) {
   const canTrain = hasPermission(await requirePermission("editPages"), "manageChatbotTraining");
   const filter = parseTrainingFilter((await searchParams).training);
   const training = await trainingFor("page");
-  const pages = CMS_PAGES.filter((page) => matchesTraining(training, page, filter));
+  const pages = CMS_PAGES.filter((page) => (!filter || !PAGES_WITHOUT_TEXT.has(page)) && matchesTraining(training, page, filter));
   const summaries = await Promise.all(pages.map((page) => loadPageSummary(page)));
 
   return (
@@ -63,7 +64,9 @@ async function ContentPageContent({ searchParams }: PageProps) {
                   {sections.length} sections, {live} edited and published
                 </span>
               </Link>
-              <TrainingControl kind="page" refId={page} name={info.label} status={training[page]} canManage={canTrain} canAdd />
+              {PAGES_WITHOUT_TEXT.has(page) ? null : (
+                <TrainingControl kind="page" refId={page} name={info.label} status={training[page]} canManage={canTrain} canAdd />
+              )}
             </li>
           );
         })}

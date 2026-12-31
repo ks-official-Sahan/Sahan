@@ -26,6 +26,19 @@ export const href = z
   .trim()
   .refine(isSafeHref, "Use a path such as /contact, an anchor, or an https, mailto or tel link");
 
+/** A page of this site, for the menus: they use the router, which cannot open other hosts. */
+export const sitePath = z
+  .string()
+  .trim()
+  .refine((value) => value.startsWith("/") && isSafeHref(value), "Use a page of this site, such as /about");
+
+/** A link to another site. */
+export const httpsUrl = z
+  .string()
+  .trim()
+  .max(300, "Use at most 300 characters")
+  .refine((value) => value.startsWith("https://") && isSafeHref(value) && URL.canParse(value), "Use a link that starts with https://");
+
 export const linkSchema = z.object({ label: str(60), href });
 
 /** A list of plain strings with bounds. */

@@ -13,7 +13,7 @@ import type { GitHubSnapshot } from "@/lib/github-feed/types";
 import type { NpmSnapshot } from "@/lib/npm/view";
 import type { GitHubFeedSetting, PackageChoice } from "@/lib/settings/schema";
 
-import { chatSite } from "../site";
+import { publishedOwner } from "../site";
 import { pageSections } from "./pages";
 
 // Reads what is public now, as approved text. Kinds shared with Post sources use
@@ -45,8 +45,10 @@ const MOST = 1000;
 /** The originals of `kind` that are public now, all of them or those in `refIds`. */
 export async function publicOriginals(repos: OriginalRepos, kind: KnowledgeKind, refIds: readonly string[] | undefined, external: ExternalData): Promise<Original[]> {
   switch (kind) {
-    case "owner":
-      return [{ refId: "site", name: chatSite.authorFullName, sections: [{ title: `About ${chatSite.authorFullName}`, text: profileSection(chatSite), url: "/about", core: true }] }];
+    case "owner": {
+      const owner = publishedOwner(await publishedContent(repos, "site"));
+      return [{ refId: "site", name: owner.authorFullName, sections: [{ title: `About ${owner.authorFullName}`, text: profileSection(owner), url: "/about", core: true }] }];
+    }
 
     case "page":
       return Promise.all((refIds ? refIds.filter(isCmsPage) : CMS_PAGES).map((page) => pageOriginal(repos, page)));
@@ -90,8 +92,12 @@ function needed<T>(value: T | undefined): T {
   return value;
 }
 
-async function pageOriginal(repos: OriginalRepos, page: CmsPage): Promise<Original> {
+async function publishedContent<P extends CmsPage>(repos: OriginalRepos, page: P): Promise<PageContent<P>> {
   const stored = new Map((await repos.contentBlocks.listPageData(page, ["PUBLISHED"])).map((row) => [row.sectionSlug, row.data]));
   const content = Object.fromEntries(Object.entries(sectionsOf(page)).map(([key, section]) => [key, resolveSection(section.schema, section.defaults(), stored.get(key)).data]));
-  return { refId: page, name: page, sections: pageSections(page, content as PageContent<typeof page>) };
+  return content as PageContent<P>;
+}
+
+async function pageOriginal(repos: OriginalRepos, page: CmsPage): Promise<Original> {
+  return { refId: page, name: page, sections: pageSections(page, await publishedContent(repos, page)) };
 }

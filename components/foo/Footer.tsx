@@ -7,22 +7,11 @@ import Icon from "@/components/icons/Icon";
 import { BackToTop, CopyEmailButton } from "@/components/foo/FooterActions";
 import CookieSettingsButton from "@/components/site/consent/CookieSettingsButton";
 import { Identity, Site } from "@/config/site";
+import type { PageContent } from "@/lib/cms/registry";
 import { cn } from "@/lib/utils";
 
-const SITE_LINKS = [
-  { href: "/", label: "Home" },
-  { href: "/about", label: "About" },
-  { href: "/works", label: "Works" },
-  { href: "/updates", label: "Updates" },
-  { href: "/cv", label: "CV" },
-  { href: "/feedback", label: "Feedback" },
-  { href: "/contact", label: "Contact" },
-] as const;
-
-const ELSEWHERE = [
-  { href: Site.gitHubUrl, label: "GitHub" },
-  { href: "https://www.linkedin.com/in/sahan-sachintha", label: "LinkedIn" },
-  { href: "https://www.npmjs.com/org/sahan-sac", label: "npm" },
+// Built from the phone number (config/site.ts), so they are not in the list of accounts.
+const CHATS = [
   { href: Site.whatsAppUrl, label: "WhatsApp" },
   { href: Site.telegramUrl, label: "Telegram" },
 ] as const;
@@ -46,7 +35,7 @@ const fact = "text-xs text-secondaryT";
 
 // The last screen of every page, on one card: who this is, every way to reach
 // him, where to go next, and the name set large enough to leave with.
-const Footer = () => (
+const Footer = ({ site: { identity, profiles, navigation } }: { site: PageContent<"site"> }) => (
   <footer className="relative w-full overflow-hidden">
     <div className={cn(homeContainer, "pt-12")}>
       <div className="surface rounded-[28px] bg-bCARD p-[clamp(1.5rem,4vw,3rem)]">
@@ -57,10 +46,10 @@ const Footer = () => (
             </span>
             <p className="flex flex-col gap-1">
               <span className="text-[17px] font-semibold leading-tight">{Site.authorFullName}</span>
-              <span className="text-sm text-secondaryT">{Site.myRole}</span>
+              <span className="text-sm text-secondaryT">{identity.role}</span>
               {/* Visible on every page so name searches ("Sahan Sac", "Sahan Subasinghe") match page text, not only JSON-LD. */}
               <span className="text-xs text-secondaryT">
-                Also known as {Identity.knownAs.join(", ")} · {Identity.fullNameVariant}
+                Also known as {profiles.knownAs.join(", ")} · {Identity.fullNameVariant}
               </span>
             </p>
           </div>
@@ -87,7 +76,7 @@ const Footer = () => (
               </div>
               <div className="grid min-h-11 grid-cols-1 items-center gap-x-2 py-1.5 s640:grid-cols-[4rem_minmax(0,1fr)] s640:py-0">
                 <dt className={fact}>Based in</dt>
-                <dd className="text-[15px] font-medium">{Site.location}</dd>
+                <dd className="text-[15px] font-medium">{identity.location}</dd>
               </div>
             </dl>
           </div>
@@ -99,7 +88,7 @@ const Footer = () => (
                 Site
               </h2>
               <ul>
-                {SITE_LINKS.map((link) => (
+                {navigation.footer.map((link) => (
                   <li key={link.href}>
                     <Link href={link.href} prefetch={false} className={item}>
                       <span className={line}>{link.label}</span>
@@ -114,8 +103,8 @@ const Footer = () => (
                 Elsewhere
               </h2>
               <ul>
-                {ELSEWHERE.map((link) => (
-                  <li key={link.label}>
+                {[...profiles.accounts.filter((account) => account.footer), ...CHATS].map((link) => (
+                  <li key={link.href}>
                     <a href={link.href} target="_blank" rel="noopener noreferrer" className={item}>
                       <span className={line}>{link.label}</span>
                       <Icon

@@ -2,15 +2,17 @@
 
 import { useEffect, useRef } from "react";
 
+import type { PageContent } from "@/lib/cms/registry";
+import { homeHref } from "@/lib/nav";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 
 // The product, taken apart. Each labelled layer is also a link to the part of
 // the page that proves it, so the picture doubles as navigation.
 const LAYERS = [
-  { label: "Interface", href: "#works" },
-  { label: "API", href: "#services" },
-  { label: "Database", href: "#toolbox" },
-  { label: "Deploy", href: "#process" },
+  { label: "Interface", section: "works" },
+  { label: "API", section: "services" },
+  { label: "Database", section: "toolbox" },
+  { label: "Deploy", section: "process" },
 ] as const;
 
 const PLATE_TONES = ["accent", "card", "mid", "ink", "card"] as const;
@@ -21,7 +23,7 @@ const PLATE_TONES = ["accent", "card", "mid", "ink", "card"] as const;
  * lifts a layer, scrolling puts it back together. The server also sends a
  * static CSS stack and the four links, shown only without JavaScript or WebGL.
  */
-const HeroAssembly = ({ className }: { className?: string }) => {
+const HeroAssembly = ({ show, className }: { show: PageContent<"home">["visibility"]; className?: string }) => {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const reduceMotion = useReducedMotion();
@@ -42,10 +44,11 @@ const HeroAssembly = ({ className }: { className?: string }) => {
         cleanup = mountAssembly(wrap, canvas, {
           labels,
           reduceMotion,
-          onSelect: (index) =>
-            document
-              .querySelector(LAYERS[index].href)
-              ?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" }),
+          onSelect: (index) => {
+            const target = document.getElementById(LAYERS[index].section);
+            if (target) target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
+            else labels[index].click();
+          },
         });
       } catch (error) {
         // No WebGL, or the chunk failed to load: show the static stack, which is a complete hero.
@@ -85,7 +88,7 @@ const HeroAssembly = ({ className }: { className?: string }) => {
       <ul aria-label="What I build, layer by layer" className="assembly-labels">
         {LAYERS.map((layer, i) => (
           <li key={layer.label}>
-            <a href={layer.href} data-layer style={{ top: `calc(24% + ${i} * max(15%, 24px))` }}>
+            <a href={homeHref(`#${layer.section}`, show)} data-layer style={{ top: `calc(24% + ${i} * max(15%, 24px))` }}>
               <span aria-hidden="true" className="assembly-n">
                 {i + 1}
               </span>

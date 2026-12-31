@@ -7,7 +7,7 @@ import type { ContentBlockRow } from "@/lib/data/content";
 import { UniqueViolation } from "@/lib/data/errors";
 import { log } from "@/lib/log";
 
-import { resolveSection } from "./merge";
+import { deepMerge, resolveSection } from "./merge";
 import { getDefinition, sectionsOf, type CmsPage, type PageContent } from "./registry";
 import type { SectionDefinition } from "./types";
 import { findDraft, findPublished, HISTORY_KEPT, issuePath, nextVersion, planSave, type BlockStatus } from "./versions";
@@ -262,8 +262,9 @@ async function publishIn(
     throw new Abort(fail("conflict", CONFLICT));
   }
 
-  // The schema may have been tightened since the draft was saved.
-  const parsed = definition.schema.safeParse(draft.data);
+  // The schema may have changed since the draft was saved. A field added since then
+  // gets its default, exactly as the page renders it.
+  const parsed = definition.schema.safeParse(deepMerge(definition.defaults(), draft.data));
   if (!parsed.success) {
     throw new Abort(fail("invalid", "The draft no longer passes validation.", fieldErrorsOf(parsed.error)));
   }
@@ -277,6 +278,9 @@ async function publishIn(
   });
   if (!promoted) throw new Abort(fail("conflict", CONFLICT));
   await syncKnowledge(tx, "page", [definition.page]);
+  // The owner's part is built from the site-wide details. It also marks the Knowledge
+  // as filled once (lib/chatbot/knowledge/job.ts), so a publish never creates the first one.
+  if (definition.page === "site" && (await tx.knowledge.states("owner")).length > 0) await syncKnowledge(tx, "owner");
 
   await audit(
     auditFor("content.published", actor, definition, {
@@ -347,7 +351,7 @@ export async function restoreVersion(input: {
       const source = rows.find((row) => row.version === input.version && row.status !== "DRAFT");
       if (!source) throw new Abort(fail("not_found", "That version does not exist."));
 
-      const parsed = definition.schema.safeParse(source.data);
+      const parsed = definition.schema.safeParse(deepMerge(definition.defaults(), source.data));
       if (!parsed.success) {
         throw new Abort(
           fail("invalid", "That version no longer passes validation and cannot be restored.", fieldErrorsOf(parsed.error))

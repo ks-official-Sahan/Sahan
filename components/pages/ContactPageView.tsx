@@ -14,9 +14,12 @@ import React from "react";
 interface ContactPageViewProps {
   content: PageContent<"contact">;
   home: PageContent<"home">;
+  /** Edited under Site-wide. */
+  location: string;
 }
 
-const ContactPageView = ({ content, home }: ContactPageViewProps) => {
+const ContactPageView = ({ content, home, location }: ContactPageViewProps) => {
+  const { cards, visibility: show } = content;
   return (
     <div className="w-full overflow-clip font-medium">
       <section aria-labelledby="contact-title" className="w-full">
@@ -78,7 +81,7 @@ const ContactPageView = ({ content, home }: ContactPageViewProps) => {
                 icon={<Icon name="whatsapp" className="size-5" />}
                 title="WhatsApp"
                 value={Site.phone}
-                displayValue="Chat now"
+                displayValue={cards.whatsAppText}
               />
               <ContactDetailsCard
                 external
@@ -86,30 +89,30 @@ const ContactPageView = ({ content, home }: ContactPageViewProps) => {
                 icon={<Icon name="brand-telegram" className="size-5" />}
                 title="Telegram"
                 value={Site.phone}
-                displayValue="Message me"
+                displayValue={cards.telegramText}
               />
               <ContactDetailsCard
                 icon={<Icon name="map-pin" className="size-5" />}
                 title="Location"
-                value={Site.location}
+                value={location}
               />
 
-              <div className="mt-2 rounded-[16px] border border-bBORDERFADE bg-bCARD p-6">
+              {show.tips && <div className="mt-2 rounded-[16px] border border-bBORDERFADE bg-bCARD p-6">
                 <h2 className="text-base font-semibold">{content.tips.title}</h2>
                 <ul className="mt-3 list-disc space-y-2 pl-5 text-[15px] leading-relaxed opacity-80">
                   {content.tips.items.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
                 </ul>
-              </div>
+              </div>}
 
-              <Link href="/feedback#share" className="arrow-nudge flex items-center justify-between gap-4 rounded-[16px] border border-bBORDERFADE bg-bCARD p-6 transition-colors hover:bg-bFCARD">
+              {show.feedback && <Link href="/feedback#share" className="arrow-nudge flex items-center justify-between gap-4 rounded-[16px] border border-bBORDERFADE bg-bCARD p-6 transition-colors hover:bg-bFCARD">
                 <span>
-                  <span className="block text-base font-semibold">Worked with me before?</span>
-                  <span className="mt-1 block text-[15px] opacity-70">Share your feedback</span>
+                  <span className="block text-base font-semibold">{cards.feedbackTitle}</span>
+                  <span className="mt-1 block text-[15px] opacity-70">{cards.feedbackText}</span>
                 </span>
                 <Icon name="arrow-up-right" className="arrow-nudge-icon size-5 shrink-0" />
-              </Link>
+              </Link>}
             </div>
 
             <ContactForm content={content} />
@@ -117,8 +120,8 @@ const ContactPageView = ({ content, home }: ContactPageViewProps) => {
         </HomeContainer>
       </section>
 
-      <SocialMedia content={content} />
-      <ProcessSection content={home.process} labels={home.home} />
+      {show.socials && <SocialMedia content={content} />}
+      {show.process && <ProcessSection content={home.process} labels={home.home} />}
       <div className="pb-[clamp(4rem,8vw,7rem)]" />
     </div>
   );

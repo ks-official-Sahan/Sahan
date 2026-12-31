@@ -12,7 +12,7 @@ import { jsonLdHtml } from "@/lib/seo/json-ld";
 import { siteUrl } from "@/lib/site-url";
 
 const About = async () => {
-  const [about, home, githubStats, github, packages, projects, experience, serviceGroups, skillGroups, origin, feedback] = await Promise.all([
+  const [about, home, githubStats, github, packages, projects, experience, serviceGroups, skillGroups, origin, feedback, feedbackText, site] = await Promise.all([
     getPageContent("about"),
     getPageContent("home"),
     getGitHubStats(),
@@ -24,6 +24,8 @@ const About = async () => {
     getSkills(),
     siteUrl(),
     getApprovedFeedback(),
+    getPageContent("feedback"),
+    getPageContent("site"),
   ]);
   // ProfilePage points at the shared Person entity (components/seo/JsonLd.tsx) by @id.
   const profilePage = {
@@ -37,7 +39,7 @@ const About = async () => {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(profilePage) }} />
-      <AboutPageView content={about} home={home} githubStats={githubStats} github={github} packages={packages} projects={projects} experience={experience} serviceGroups={serviceGroups} skillGroups={skillGroups} feedback={homeFeedback(feedback)} />
+      <AboutPageView content={about} home={home} site={site} githubStats={githubStats} github={github} packages={packages} projects={projects} experience={experience} serviceGroups={serviceGroups} skillGroups={skillGroups} feedback={homeFeedback(feedback)} feedbackText={feedbackText} />
     </>
   );
 };

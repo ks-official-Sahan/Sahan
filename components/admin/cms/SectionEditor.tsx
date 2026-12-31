@@ -41,7 +41,8 @@ interface Props {
   ignoredReason?: string;
   canEdit: boolean;
   canPublish: boolean;
-  previewHref: string;
+  /** Not set for content with no page of its own. */
+  previewHref?: string;
 }
 
 const SOURCE_TEXT = {
@@ -204,10 +205,12 @@ export default function SectionEditor(props: Props) {
                 {publishing ? "Publishing..." : "Publish"}
               </button>
             ) : null}
-            <a href={props.previewHref} target="_blank" rel="noreferrer" className={buttonVariants.secondary}>
-              Preview
-              <span className="sr-only"> (opens in a new tab, shows saved drafts)</span>
-            </a>
+            {props.previewHref ? (
+              <a href={props.previewHref} target="_blank" rel="noreferrer" className={buttonVariants.secondary}>
+                Preview
+                <span className="sr-only"> (opens in a new tab, shows saved drafts)</span>
+              </a>
+            ) : null}
           </div>
           {canPublish ? (
             <div>

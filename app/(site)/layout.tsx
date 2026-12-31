@@ -5,6 +5,7 @@ import ChatWidgetLoader from "@/components/site/chat/ChatWidgetLoader";
 import SiteShell from "@/components/site/SiteShell";
 import { SiteMetadata } from "@/config/site";
 import { chatWidgetAvailable } from "@/lib/ai/chat-widget";
+import { getPageContent } from "@/lib/cms/loaders";
 import { RSS_ALTERNATES } from "@/lib/metadata";
 import { getSetting } from "@/lib/settings/service";
 import { siteUrl } from "@/lib/site-url";
@@ -37,10 +38,10 @@ export default async function SiteLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [chatbotConfig, origin] = await Promise.all([getSetting("chatbot.config"), siteUrl()]);
+  const [chatbotConfig, origin, site] = await Promise.all([getSetting("chatbot.config"), siteUrl(), getPageContent("site")]);
 
   return (
-    <SiteShell origin={origin}>
+    <SiteShell origin={origin} site={site}>
       {children}
       <PageViewBeacon />
       {/* The chatbot switch decides (chatWidgetAvailable); the stored enabled flag it replaces is not read here.

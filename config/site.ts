@@ -78,21 +78,25 @@ export const Identity = {
   nearby: "Matara",
   locationLine: "Tangalle (near Matara), Southern Province, Sri Lanka; also works from Colombo",
   /** One source for the CV, About, llms.txt and the Person JSON-LD. */
-  education: { degree: "BEng (Hons) in Software Engineering", name: "IIC University of Cambodia" },
-  /** Profiles that are the owner's own account: schema.org sameAs. */
-  profiles: [
-    "https://github.com/ks-official-sahan",
-    "https://www.linkedin.com/in/sahan-sachintha",
-    "https://x.com/SahanSubasingha",
-    "https://www.npmjs.com/~ks-official-sahan",
-    "https://www.npmjs.com/org/sahan-sac",
-    "https://www.facebook.com/sahan.sachintha.52",
-    "https://www.instagram.com/sahan.subasinghe",
-    "https://www.youtube.com/@Sahan.Motion",
-    "https://www.tiktok.com/@sahan.sn",
-    "https://www.skool.com/@sahan-sachintha-3378",
-    "https://www.skool.com/@sahan-sachintha-5401",
-    // The site's own hosts stay out: the .com names do not resolve, and the other vercel.app names redirect to the canonical one (already the Person url).
+  education: { degree: "BEng (Hons) in Software Engineering", name: "IIC University of Cambodia", note: "graduated April 2026" },
+  /**
+   * The owner's own accounts: schema.org sameAs. `footer` and `about` say where a
+   * link is also shown. The site's own hosts stay out: the .com names do not
+   * resolve, and the other vercel.app names redirect to the canonical one
+   * (already the Person url).
+   */
+  accounts: [
+    { label: "GitHub", href: "https://github.com/ks-official-sahan", footer: true, about: true },
+    { label: "LinkedIn", href: "https://www.linkedin.com/in/sahan-sachintha", footer: true, about: true },
+    { label: "npm", href: "https://www.npmjs.com/org/sahan-sac", footer: true, about: true },
+    { label: "X", href: "https://x.com/SahanSubasingha", footer: false, about: true },
+    { label: "YouTube", href: "https://www.youtube.com/@Sahan.Motion", footer: false, about: true },
+    { label: "npm profile", href: "https://www.npmjs.com/~ks-official-sahan", footer: false, about: false },
+    { label: "Facebook", href: "https://www.facebook.com/sahan.sachintha.52", footer: false, about: false },
+    { label: "Instagram", href: "https://www.instagram.com/sahan.subasinghe", footer: false, about: false },
+    { label: "TikTok", href: "https://www.tiktok.com/@sahan.sn", footer: false, about: false },
+    { label: "Skool", href: "https://www.skool.com/@sahan-sachintha-3378", footer: false, about: false },
+    { label: "Skool (second account)", href: "https://www.skool.com/@sahan-sachintha-5401", footer: false, about: false },
   ],
   /** Developer pages on client sites he built: pages about him, not his accounts (schema.org subjectOf). */
   developerPages: [
@@ -110,6 +114,10 @@ export const Identity = {
 } as const;
 
 export const PageMetadata = {
+  home: {
+    title: `${SiteMetadata.title} (Sahan Sac) | ${Site.myRole}`,
+    description: SiteMetadata.description,
+  },
   about: {
     title: "About Sahan Sachintha, software engineer in Sri Lanka",
     description:

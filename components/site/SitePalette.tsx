@@ -1,14 +1,15 @@
 "use client";
 
-import CommandPalette, { type CommandGroup } from "@/components/common/CommandPalette";
-import { SiteNavigations } from "@/config/nav";
+import { useMemo } from "react";
 
-const GROUPS: CommandGroup[] = [
-  { heading: "Pages", items: SiteNavigations.sidebar.map((r) => ({ id: r.path, label: r.title, href: r.path })) },
+import CommandPalette, { type CommandGroup } from "@/components/common/CommandPalette";
+
+const groupsOf = (menu: NavLink[], action: NavLink): CommandGroup[] => [
+  { heading: "Pages", items: menu.map((item) => ({ id: item.href, label: item.label, href: item.href })) },
   {
     heading: "Work with me",
     items: [
-      { id: "start", label: "Start a project", href: "/contact", keywords: "hire contact freelance quote" },
+      { id: "start", label: action.label, href: action.href, keywords: "hire contact freelance quote" },
       { id: "cv", label: "View CV", href: "/cv", keywords: "resume experience" },
     ],
   },
@@ -47,6 +48,7 @@ async function loadContent(signal: AbortSignal): Promise<CommandGroup[]> {
 }
 
 /** The public site's palette, mounted once by SiteShell. */
-export default function SitePalette() {
-  return <CommandPalette groups={GROUPS} recentKey="site:palette-recent" placeholder="Search pages, projects and posts…" load={loadContent} />;
+export default function SitePalette({ menu, action }: { menu: NavLink[]; action: NavLink }) {
+  const groups = useMemo(() => groupsOf(menu, action), [menu, action]);
+  return <CommandPalette groups={groups} recentKey="site:palette-recent" placeholder="Search pages, projects and posts…" load={loadContent} />;
 }

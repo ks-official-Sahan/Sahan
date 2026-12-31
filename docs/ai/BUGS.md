@@ -1,11 +1,13 @@
 # Bug ledger: hallucinations, edge-case regressions, fixes.
 
-Last updated: 2026-12-28
+Last updated: 2026-12-30
 
 Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" column (yes / no / not checked). Hashes must exist in `git log`; write "uncommitted" otherwise.
 
 ## Known open issues
 
+- pnpm 12 refuses to run scripts here (`ERR_PNPM_VERIFY_DEPS_BEFORE_RUN`): it no longer reads `pnpm.overrides` from `package.json`, and an install would drop the overrides. Move them to `pnpm-workspace.yaml` before the next install.
+- Portfolio 4.4.0: the "not found" page and the chatbot's redaction word list use the code defaults, not the published Site-wide details.
 - At 200% browser text size the admin header is wider than the page, also with ordinary names.
 - `/admin/works/projects` and `/works` render every project at once: about 14,000 elements at 120 projects.
 - `next dev` prints the arguments of Server Actions in the terminal, so a credential typed into a local admin form shows there. Production does not. `logging.serverFunctions: false` in `next.config.ts` would stop it.

@@ -1,7 +1,8 @@
-import { defineSection, group, longtext, text } from "@/lib/cms/define";
-import { long, optStr, str, strings } from "@/lib/cms/schema-parts";
+import { defineSection, longtext, text, visibilitySection } from "@/lib/cms/define";
+import { long, str } from "@/lib/cms/schema-parts";
 import { AboutContent } from "@/contents/about";
 import { HomeContent } from "@/contents/home";
+import { Identity, Site, SiteMetadata } from "@/config/site";
 import { z } from "zod";
 
 // Sections of the about page (docs/plan/admin-cms-adr.md, section 8).
@@ -12,6 +13,18 @@ const heroSchema = z.object({
   description: long(400),
   primaryLabel: str(30),
   secondaryLabel: str(30),
+  cvLabel: str(30),
+});
+
+const factsSchema = z.object({
+  title: str(80),
+  intro: long(600),
+  fullNameLabel: str(30),
+  knownAsLabel: str(30),
+  basedInLabel: str(30),
+  worksAtLabel: str(30),
+  educationLabel: str(30),
+  profilesLabel: str(30),
 });
 
 const bentoSchema = z.object({
@@ -89,6 +102,7 @@ export const aboutSections = {
       longtext("description", "Description", { maxLength: 400, rows: 4 }),
       text("primaryLabel", "Primary Button", { maxLength: 30, placeholder: "Start a project" }),
       text("secondaryLabel", "Secondary Button", { maxLength: 30, placeholder: "See my work" }),
+      text("cvLabel", "CV Link", { maxLength: 30, placeholder: "Read my CV" }),
     ],
     defaults: () => ({
       titleLine1: AboutContent.SE1.title.line1,
@@ -96,6 +110,36 @@ export const aboutSections = {
       description: AboutContent.SE1.description,
       primaryLabel: "Start a project",
       secondaryLabel: "See my work",
+      cvLabel: "Read my CV",
+    }),
+    consumers: ["/about"],
+  }),
+
+  facts: defineSection({
+    page: "about",
+    key: "facts",
+    label: "Facts Section",
+    description: "The direct answer to who you are. The location, employer, education and profile links are edited under Site-wide.",
+    schema: factsSchema,
+    fields: [
+      text("title", "Section Title", { maxLength: 80 }),
+      longtext("intro", "Introduction", { maxLength: 600, rows: 5, help: "Several people share your name. Say what tells you apart." }),
+      text("fullNameLabel", "Full Name Label", { maxLength: 30 }),
+      text("knownAsLabel", "Other Names Label", { maxLength: 30 }),
+      text("basedInLabel", "Location Label", { maxLength: 30 }),
+      text("worksAtLabel", "Employer Label", { maxLength: 30 }),
+      text("educationLabel", "Education Label", { maxLength: 30 }),
+      text("profilesLabel", "Profile Links Label", { maxLength: 30 }),
+    ],
+    defaults: () => ({
+      title: `Who is ${SiteMetadata.legalName}?`,
+      intro: `${SiteMetadata.legalName} is a full-stack software engineer from ${Identity.locality}, Sri Lanka. He works remotely at ${Site.org} and builds websites, web apps and mobile apps for clients in Sri Lanka and the UAE. Other people share this name: this one is ${SiteMetadata.githubUsername} on GitHub and @sahan-sac on npm.`,
+      fullNameLabel: "Full name",
+      knownAsLabel: "Also known as",
+      basedInLabel: "Based in",
+      worksAtLabel: "Works at",
+      educationLabel: "Education",
+      profilesLabel: "Profiles",
     }),
     consumers: ["/about"],
   }),
@@ -263,4 +307,18 @@ export const aboutSections = {
     }),
     consumers: ["/about"],
   }),
+  visibility: visibilitySection(
+    "about",
+    {
+      facts: "Facts",
+      bento: { label: "Story cards", help: "The story text stays on the CV." },
+      services: "Services",
+      skills: "Skills",
+      experience: "Work experience",
+      github: "GitHub",
+      packages: "Packages",
+      feedback: "Feedback",
+    },
+    ["/about"]
+  ),
 } as const;

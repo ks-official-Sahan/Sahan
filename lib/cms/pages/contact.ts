@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { defineSection, group, link, list, longtext, stringList, text } from "../define";
-import { href, items, linkSchema, long, optStr, str, strings } from "../schema-parts";
+import { defineSection, group, list, longtext, stringList, text, visibilitySection } from "../define";
+import { href, items, optStr, str, strings } from "../schema-parts";
 
 // Sections of the contact page (docs/plan/admin-cms-adr.md, section 8).
 
@@ -283,4 +283,35 @@ export const contactSections = {
       ],
     }),
   }),
+  cards: defineSection({
+    page: "contact",
+    key: "cards",
+    label: "Contact cards",
+    description: "The words on the cards beside the form. The email, phone and chat links stay fixed; the location is edited under Site-wide.",
+    schema: z.object({
+      whatsAppText: str(40),
+      telegramText: str(40),
+      feedbackTitle: str(60),
+      feedbackText: str(80),
+    }),
+    fields: [
+      text("whatsAppText", "WhatsApp card", { maxLength: 40 }),
+      text("telegramText", "Telegram card", { maxLength: 40 }),
+      text("feedbackTitle", "Feedback card title", { maxLength: 60 }),
+      text("feedbackText", "Feedback card text", { maxLength: 80 }),
+    ],
+    consumers: ["/contact"],
+    defaults: () => ({
+      whatsAppText: "Chat now",
+      telegramText: "Message me",
+      feedbackTitle: "Worked with me before?",
+      feedbackText: "Share your feedback",
+    }),
+  }),
+
+  visibility: visibilitySection(
+    "contact",
+    { tips: "Tips", feedback: "Feedback card", socials: "Social media links", process: { label: "Process", help: "Its words are edited on Home." } },
+    ["/contact"]
+  ),
 } as const;

@@ -5,7 +5,8 @@ import type { BlogSiteProfile } from "@sahan-sac/blog-kit/prompts";
 import type { ChatSite } from "@sahan-sac/chat-kit/types";
 
 import { blogSite } from "@/lib/ai/blog-site";
-import { chatSite } from "@/lib/chatbot/site";
+import { chatSite, publishedOwner } from "@/lib/chatbot/site";
+import { getPageContent } from "@/lib/cms/loaders";
 import { log } from "@/lib/log";
 import { siteUrl } from "@/lib/site-url";
 import type { AiContextScope } from "@/lib/settings/schema";
@@ -31,7 +32,22 @@ export async function blogSiteWithGuidance(scope: "blog" | "seo" = "blog"): Prom
   return { ...blogSite, guidance: await aiGuidance(scope) };
 }
 
+/**
+ * The one piece of site content a chat request reads outside the Knowledge: who
+ * the owner is, already public on every page. It is read here because
+ * lib/chatbot may not import the CMS (lib/chatbot/isolation.test.ts). A failed
+ * read means the code defaults, never a failed answer.
+ */
+async function owner(): Promise<ChatSite> {
+  try {
+    return publishedOwner(await getPageContent("site"));
+  } catch (error) {
+    log.warn("site identity unavailable, using defaults", { error: String(error) });
+    return chatSite;
+  }
+}
+
 /** The chatbot's owner identity with the chatbot guidance attached. */
 export async function chatSiteWithGuidance(): Promise<ChatSite> {
-  return { ...chatSite, siteUrl: await siteUrl(), guidance: await aiGuidance("chatbot") };
+  return { ...(await owner()), siteUrl: await siteUrl(), guidance: await aiGuidance("chatbot") };
 }

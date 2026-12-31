@@ -1,16 +1,17 @@
 import { Identity, Site, SiteMetadata } from "@/config/site";
+import { getPageContent } from "@/lib/cms/loaders";
 import { siteUrl } from "@/lib/site-url";
 
 // humanstxt.org: who built the site, in plain text. Same identity data as the
-// Person JSON-LD and llms.txt (config/site.ts), so the three never disagree.
+// Person JSON-LD and llms.txt (the CMS, Site-wide), so the three never disagree.
 export async function GET() {
-  const origin = await siteUrl();
+  const [origin, { identity, profiles }] = await Promise.all([siteUrl(), getPageContent("site")]);
   const body = [
     "/* TEAM */",
     `Developer: ${SiteMetadata.legalName} (${Identity.fullLegalName})`,
-    `Also known as: ${Identity.aliases.join(", ")}`,
-    `Role: ${Site.myRole} at ${Site.org}`,
-    `Location: ${Identity.locationLine}`,
+    `Also known as: ${profiles.aliases.join(", ")}`,
+    `Role: ${identity.role} at ${identity.org}`,
+    `Location: ${identity.locationLine}`,
     `Contact: ${Site.email}`,
     `Site: ${origin}`,
     `GitHub: ${Site.gitHubUrl}`,

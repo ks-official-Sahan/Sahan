@@ -29,7 +29,7 @@ async function openHero(page: Page): Promise<Locator> {
 test("content list shows the editable pages", async ({ page }) => {
   await page.goto("/admin/content");
   await expect(page.getByRole("heading", { name: "Content", exact: true })).toBeVisible();
-  for (const label of ["Home", "About", "Works", "Updates", "Contact"]) {
+  for (const label of ["Home", "About", "Works", "Updates", "Contact", "Feedback", "CV", "Privacy request", "Site-wide"]) {
     await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
   }
   await expect(page.locator('a[href="/admin/content/updates"]').first()).toBeVisible();
@@ -97,5 +97,69 @@ test("preview renders for a signed-in editor and not for a visitor", async ({ pa
     expect(body).not.toContain("Preview with your saved drafts.");
   } finally {
     await visitor.close();
+  }
+});
+
+/** Opens one section of a Content page editor, whichever state it was left in. */
+async function openSection(page: Page, slug: string, label: string): Promise<Locator> {
+  await page.goto(`/admin/content/${slug}`);
+  const section = page.locator("details").filter({ has: page.getByText(label, { exact: true }) });
+  if (!(await section.evaluate((el) => (el as HTMLDetailsElement).open))) await section.locator("summary").first().click();
+  return section;
+}
+
+async function publishSection(page: Page, section: Locator) {
+  await section.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect(page.getByText("Draft saved. Visitors do not see it until it is published.")).toBeVisible();
+  await section.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByText("Published. The public pages update within moments.")).toBeVisible();
+}
+
+test("a section switched off leaves the public page, and comes back", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const card = 'href="/feedback#share"';
+  const set = async (shown: boolean) => {
+    const section = await openSection(page, "contact", "Show or hide sections");
+    const box = section.getByLabel("Feedback card", { exact: true });
+    if ((await box.isChecked()) === shown) return;
+    await box.setChecked(shown);
+    await publishSection(page, section);
+  };
+  try {
+    await set(false);
+    await expect(async () => expect(await (await request.get("/contact")).text()).not.toContain(card)).toPass(EVENTUAL);
+  } finally {
+    await set(true);
+  }
+  await expect(async () => expect(await (await request.get("/contact")).text()).toContain(card)).toPass(EVENTUAL);
+});
+
+test("the main button in Site-wide menus changes on every page", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const marker = `E2E ${Date.now().toString(36)}`;
+  const set = async (value: string) => {
+    const section = await openSection(page, "site", "Menus");
+    const label = section.getByRole("group", { name: "Main button" }).getByRole("textbox").first();
+    const before = await label.inputValue();
+    if (before === value) return before;
+    await label.fill(value);
+    await publishSection(page, section);
+    return before;
+  };
+  const original = await set(marker);
+  try {
+    for (const path of ["/", "/cv", "/privacy"]) {
+      await expect(async () => expect(await (await request.get(path)).text()).toContain(marker)).toPass(EVENTUAL);
+    }
+  } finally {
+    await set(original);
+  }
+  await expect(async () => expect(await (await request.get("/cv")).text()).not.toContain(marker)).toPass(EVENTUAL);
+});
+
+test("each page with its own view has a preview", async ({ page }) => {
+  for (const [slug, heading] of [["feedback", "Client feedback"], ["cv", "Sahan"], ["privacy-request", "Ask about your data"]]) {
+    await page.goto(`/preview/${slug}`);
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
   }
 });

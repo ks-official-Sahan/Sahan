@@ -174,6 +174,31 @@ function One({ field, path, ...shared }: { field: FieldDescriptor; path: Path } 
         </Frame>
       );
 
+    case "toggle":
+      return (
+        <div className="flex items-start justify-between gap-6">
+          <div className="min-w-0">
+            <label htmlFor={id} className={cn("inline-flex min-h-6 items-center text-sm font-medium", !disabled && "cursor-pointer")}>
+              {field.label}
+            </label>
+            {field.help ? (
+              <p id={`${id}-help`} className="mt-1 text-xs text-muted-foreground">
+                {field.help}
+              </p>
+            ) : null}
+          </div>
+          <input
+            id={id}
+            type="checkbox"
+            checked={value === true}
+            disabled={disabled}
+            aria-describedby={field.help ? `${id}-help` : undefined}
+            className="admin-switch"
+            onChange={(event) => set(event.target.checked)}
+          />
+        </div>
+      );
+
     case "link": {
       const link = (value ?? {}) as { label?: string; href?: string };
       const labelError = errors[`${key}.label`];

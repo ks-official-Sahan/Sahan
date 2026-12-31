@@ -1,11 +1,7 @@
-import { PageMetadata } from "@/config/site";
-import { pageMetadata } from "@/lib/metadata";
+import { sitePageMetadata } from "@/lib/cms/page-metadata";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = pageMetadata(
-  "/contact",
-  PageMetadata.contact
-);
+export const generateMetadata = (): Promise<Metadata> => sitePageMetadata("/contact", "contact");
 
 export default function ContactLayout({
   children,

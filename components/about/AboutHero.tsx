@@ -15,13 +15,14 @@ import React from "react";
 interface AboutHeroProps {
   content: PageContent<"about">;
   channels: PageContent<"home">["channels"];
+  identity: PageContent<"site">["identity"];
 }
 
 // The home hero is a left-aligned pitch with a portrait card. This one is a
 // person, not a pitch: a banner with a small journey (the runner heads for
 // the current employer), the portrait sitting on its lower edge, and the name
 // leading. Centered, so the two pages never read as the same layout.
-const AboutHero = ({ content, channels }: AboutHeroProps) => {
+const AboutHero = ({ content, channels, identity }: AboutHeroProps) => {
   const { hero } = content;
   const roles = [hero.titleLine1, hero.titleLine2]
     .join(" ")
@@ -55,14 +56,14 @@ const AboutHero = ({ content, channels }: AboutHeroProps) => {
 
               {/* destination: where the journey currently ends */}
               <a
-                href={Site.orgUrl}
+                href={identity.orgUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="press arrow-nudge absolute right-4 top-4 z-10 inline-flex min-h-11 items-center gap-2 rounded-full border border-bBORDERFADE bg-bFCARD px-4 text-[13px] font-semibold shadow-md s640:bottom-6 s640:right-6 s640:top-auto"
               >
                 <Icon lucideIconName="Flag" className="size-3.5 text-bICON" />
                 <span>
-                  Now at {Site.org}
+                  Now at {identity.org}
                   <span className="sr-only"> (opens in a new tab)</span>
                 </span>
                 <Icon name="arrow-up-right" className="size-3.5" />
@@ -134,7 +135,7 @@ const AboutHero = ({ content, channels }: AboutHeroProps) => {
             style={stagger(3)}
             className="hero-rise text-sm font-medium opacity-80"
           >
-            {Site.tagline}
+            {identity.tagline}
           </p>
 
           <div
@@ -159,7 +160,7 @@ const AboutHero = ({ content, channels }: AboutHeroProps) => {
               href="/cv"
               className="press arrow-nudge inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold underline-offset-4 hover:underline"
             >
-              Read my CV
+              {hero.cvLabel}
               <Icon name="file-description" className="size-[18px]" />
             </Link>
           </div>

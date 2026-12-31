@@ -9,7 +9,7 @@ import HomeHero from "@/components/home/HomeHero";
 import TeamsMarquee from "@/components/home/TeamsMarquee";
 import ProofStrip from "@/components/home/ProofStrip";
 import FeaturedWorksSection from "@/components/home/FeaturedWorksSection";
-import FeedbackSection from "@/components/home/FeedbackSection";
+import FeedbackSection, { type FeedbackText } from "@/components/home/FeedbackSection";
 import WhySection from "@/components/home/WhySection";
 import ServiceOverviewSection from "@/components/home/ServiceOverviewSection";
 import ProcessSection from "@/components/home/ProcessSection";
@@ -25,26 +25,28 @@ interface HomePageViewProps {
   serviceGroups: ServiceCategory[] | null;
   skillGroups: SkillCategory[] | null;
   feedback: PublicFeedback[];
+  feedbackText: FeedbackText;
 }
 
 // Story order: who (hero) -> proof (teams, numbers, work) -> what (services) -> why me
 // -> how (process, tools) -> other people's word (feedback) -> objections (FAQ) ->
 // action (contact). Work is followed by what can be built, the question it raises;
 // feedback sits late, as the last reassurance before the ask.
-export default function HomePageView({ content, projects, experience, serviceGroups, skillGroups, feedback }: HomePageViewProps) {
+export default function HomePageView({ content, projects, experience, serviceGroups, skillGroups, feedback, feedbackText }: HomePageViewProps) {
+  const { visibility: show } = content;
   return (
     <div>
-      <HomeHero content={content.hero} proof={<ProofStrip content={content.proof} projects={projects} skillGroups={skillGroups} />} />
-      <TeamsMarquee content={content.teams} experience={experience} />
-      <FeaturedWorksSection content={content.home} projects={projects} />
-      <ServiceOverviewSection content={content.home} serviceGroups={serviceGroups} />
-      <WhySection content={content.why} />
-      <ProcessSection content={content.process} labels={content.home} />
-      <ToolboxSection content={content.home} skillGroups={skillGroups} />
-      <FeedbackSection items={feedback} />
-      <FAQSection content={content.faq} labels={content.home} />
+      <HomeHero content={content.hero} show={show} proof={<ProofStrip content={content.proof} projects={projects} skillGroups={skillGroups} />} />
+      {show.teams && <TeamsMarquee content={content.teams} experience={experience} />}
+      {show.works && <FeaturedWorksSection content={content.home} projects={projects} />}
+      {show.services && <ServiceOverviewSection content={content.home} serviceGroups={serviceGroups} />}
+      {show.why && <WhySection content={content.why} />}
+      {show.process && <ProcessSection content={content.process} labels={content.home} />}
+      {show.toolbox && <ToolboxSection content={content.home} skillGroups={skillGroups} />}
+      {show.feedback && <FeedbackSection items={feedback} content={feedbackText} />}
+      {show.faq && <FAQSection content={content.faq} labels={content.home} />}
       <FinalCta content={content.finalCta} channels={content.channels} />
-      <FaqJsonLd content={content.faq} />
+      {show.faq && <FaqJsonLd content={content.faq} />}
     </div>
   );
 }

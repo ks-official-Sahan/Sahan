@@ -56,7 +56,7 @@ const KEY_SKILL_NAMES = [
 /** Builds fresh llms.txt content from the same data sources the site itself renders. */
 export async function generateLlmsTxt(): Promise<string> {
   const origin = await siteUrl();
-  const [projects, experience, posts, about] = await Promise.all([
+  const [projects, experience, posts, about, site] = await Promise.all([
     getProjects(Projects),
     getExperience(Experience),
     getRecentIndexablePosts(10),
@@ -65,7 +65,10 @@ export async function generateLlmsTxt(): Promise<string> {
     // (lib/cms/pages/about.ts's `bento` section). Publishing About's hero or
     // bento section revalidates this file too (lib/cache/plan.ts).
     getPageContent("about"),
+    // Role, location, education, accounts and the page description (Site-wide).
+    getPageContent("site"),
   ]);
+  const { identity, profiles } = site;
 
   const featured = projects.filter((project) => project.featured && isIndexableProject(project.status));
   const latestRole = experience.find((entry) => entry.current) ?? experience[0];
@@ -77,7 +80,7 @@ export async function generateLlmsTxt(): Promise<string> {
   const lines: string[] = [
     `# ${SiteMetadata.title}`,
     "",
-    `> ${SiteMetadata.description}`,
+    `> ${site.seo.home.description}`,
     "",
     "## Core pages",
     link(origin, "", "Home", "overview, featured work, and current role"),
@@ -88,17 +91,17 @@ export async function generateLlmsTxt(): Promise<string> {
     link(origin, "/cv", "CV", "printable résumé: experience, skills, projects, and GitHub"),
     "",
     "## Author",
-    `${SiteMetadata.author} — ${Site.myRole} at ${Site.org}, from ${Identity.locationLine}. Available for remote work.`,
-    `Full name: ${Identity.fullLegalName}. Also known as: ${Identity.aliases.join(", ")}.`,
-    `Education: ${Identity.education.degree}, ${Identity.education.name}.`,
+    `${SiteMetadata.author} — ${identity.role} at ${identity.org}, from ${identity.locationLine}. Available for remote work.`,
+    `Full name: ${Identity.fullLegalName}. Also known as: ${profiles.aliases.join(", ")}.`,
+    `Education: ${identity.education.degree}, ${identity.education.school}.`,
     about.bento.cardDescription,
     ...(keySkills.length > 0 ? [`Key skills: ${keySkills.join(", ")}.`] : []),
     externalLink(`mailto:${Site.email}`, "Email", Site.email),
     externalLink(Site.gitHubUrl, "GitHub", Site.gitHubUser),
-    externalLink(Site.orgUrl, Site.org, "current organization"),
+    externalLink(identity.orgUrl, identity.org, "current organization"),
     "",
     "## Profiles",
-    ...Identity.profiles.map((url) => externalLink(url, new URL(url).hostname.replace(/^www\./, ""))),
+    ...profiles.accounts.map(({ href }) => externalLink(href, new URL(href).hostname.replace(/^www\./, ""))),
     "",
     "## Developer pages on client sites",
     ...Identity.developerPages.map((url) => externalLink(url, new URL(url).hostname.replace(/^www\./, ""), "built by Sahan Sachintha")),
