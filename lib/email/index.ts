@@ -51,6 +51,9 @@ function currentConfig(): EmailConfig {
 /** Brevo's free plan allows 300 sends a day; BREVO_DAILY_LIMIT=0 turns the check off. */
 const BREVO_FREE_DAILY_LIMIT = 300;
 
+/** The daily limit in force for Brevo; 0 when the check is off. */
+export const brevoDailyLimit = () => getEnv().BREVO_DAILY_LIMIT ?? BREVO_FREE_DAILY_LIMIT;
+
 const quotaStore: QuotaStore = {
   increment: (key, ttlSeconds) => kv.incr(key, ttlSeconds),
   get: async (key) => Number((await kv.get<number>(key)) ?? 0),
@@ -85,7 +88,7 @@ export async function sendEmail(message: EmailMessage, options?: SendOptions): P
   return createEmailService({
     providers: buildProviders(currentConfig(), await preferredOrder()),
     audit: (event) => auditSafe(event, { audit: { create: async (row: Parameters<AuditTarget["audit"]["create"]>[0]) => void (await save(["audit", "create", row])) } } as unknown as AuditTarget, !resting),
-    quota: createDailyQuota({ limits: { "brevo-api": env.BREVO_DAILY_LIMIT ?? BREVO_FREE_DAILY_LIMIT }, store: quotaStore }),
+    quota: createDailyQuota({ limits: { "brevo-api": brevoDailyLimit() }, store: quotaStore }),
     track: async (record) => {
       // capture (tests) never gets a webhook, so it counts as delivered at once.
       const status = !record.ok ? "failed" : record.provider === "capture" ? "delivered" : "sent";

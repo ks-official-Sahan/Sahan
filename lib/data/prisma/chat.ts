@@ -128,6 +128,9 @@ export function chatTrainingRepo(client: DbClient): ChatTrainingRepo {
     find(id) {
       return client.chatTrainingEntry.findUnique({ where: { id } });
     },
+    findMany(ids) {
+      return client.chatTrainingEntry.findMany({ where: { id: { in: [...ids] } } });
+    },
     create(input) {
       return client.chatTrainingEntry.create({ data: input });
     },

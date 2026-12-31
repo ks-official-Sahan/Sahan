@@ -6,7 +6,7 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 ## Known open issues
 
-- The hourly watchdog has never reported Neon usage: the GitHub Actions secret `CRON_SECRET` is missing, so the site does not slow down before the quota runs out. On 2026-12-31 Neon stopped the database. Setup: `docs/admin.md`, "Neon free limits".
+- On 2026-12-31 Neon stopped the primary database at 110% of its compute hours. The watchdog reports usage since `CRON_SECRET` was added to GitHub that day. About 70% of the database wakes came at times no scheduled job explains; the cause is not known. Look at `pg_stat_statements` and the other apps on that database.
 - pnpm 12 refuses to run scripts here (`ERR_PNPM_VERIFY_DEPS_BEFORE_RUN`): it no longer reads the `pnpm` field of `package.json`. The one override (`mysql2`) is already in `pnpm-workspace.yaml` too, and both copies must stay: Vercel installs with pnpm 9. Use pnpm 9 here, or set `pnpm_config_verify_deps_before_run=false` for a run.
 - Portfolio 4.4.0: the "not found" page and the chatbot's redaction word list use the code defaults, not the published Site-wide details.
 - At 200% browser text size the admin header is wider than the page, also with ordinary names.

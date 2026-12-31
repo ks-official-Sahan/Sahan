@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { PGlite } from "@electric-sql/pglite";
+import { Prisma } from "@prisma/client";
+
 import type { DbClient } from "./client";
+import { table } from "./raw";
 import { writingRepo } from "./writing";
 
 type Where = Record<string, unknown>;
@@ -22,9 +26,9 @@ function fakeClient({ counts, sections = [], version = 1 }: { counts: number[]; 
       findMany: record("section.findMany", () => sections),
       deleteMany: record("section.deleteMany", () => ({ count: 0 })),
       createMany: record("section.createMany", () => ({ count: 0 })),
-      update: record("section.update", () => ({})),
       updateMany: record("section.updateMany", () => ({ count: counts.shift() ?? 0 })),
     },
+    $executeRaw: async () => void calls.push({ on: "section.updates", args: {} }),
   } as unknown as DbClient;
   return { repo: writingRepo(client), calls, on: (name: string) => calls.filter((call) => call.on === name).map((call) => call.args) };
 }
@@ -55,10 +59,7 @@ test("saving an Outline keeps known sections, adds new ones and deletes the rest
   ]);
   assert.deepEqual(on("section.deleteMany")[0]!.where, { sessionId: "s", id: { notIn: ["b", "a"] } });
   assert.deepEqual(on("section.createMany")[0]!.data, [{ sessionId: "s", heading: "New", notes: "n", position: 2 }]);
-  assert.deepEqual(on("section.update").map(({ where, data }) => ({ where, data })), [
-    { where: { id: "b" }, data: { heading: "B", notes: "", position: 0 } },
-    { where: { id: "a" }, data: { heading: "A2", notes: "", position: 1, version: { increment: 1 } } },
-  ]);
+  assert.equal(on("section.updates").length, 1, "one statement for every changed section");
 });
 
 test("a claim is one conditional update that an expired claim does not block", async () => {
@@ -90,4 +91,32 @@ test("stored JSON that no longer parses reads as no model and a private source, 
   const row = await fakeClient({ counts: [] }).repo.find("s");
   assert.equal(row?.model, null);
   assert.deepEqual(row?.sources, [{ kind: "unpublishedPost", id: "unreadable" }]);
+});
+
+test("the one update moves and rewords each kept section, and raises the version of the reworded ones only", async () => {
+  const sections = table("blog_writing_sections").sql;
+  const pg = new PGlite();
+  await pg.exec(`CREATE SCHEMA IF NOT EXISTS ${sections.split(".")[0]};
+    CREATE TABLE ${sections} ("id" text PRIMARY KEY, "heading" text, "notes" text, "position" integer, "version" integer DEFAULT 1, "updatedAt" timestamp(3));
+    INSERT INTO ${sections} VALUES ('a', 'A', '', 0), ('b', 'B', '', 1), ('c', 'C', '', 2);`);
+  const stored = [["a", "A"], ["b", "B"], ["c", "C"]].map(([id, heading], position) => ({ id, heading, notes: "", position }));
+  const client = {
+    blogWritingSession: { updateMany: async () => ({ count: 1 }), findUnique: async () => null },
+    blogWritingSection: { findMany: async () => stored, deleteMany: async () => ({ count: 0 }) },
+    $executeRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
+      const statement = Prisma.sql(strings, ...(values as string[]));
+      return (await pg.query(statement.text, statement.values)).affectedRows;
+    },
+  } as unknown as DbClient;
+  await writingRepo(client).saveOutline("s", 1, [
+    { id: "b", heading: "B", notes: "" },
+    { id: "a", heading: "A2", notes: "it's" },
+    { id: "c", heading: "C", notes: "" },
+  ]);
+  const { rows } = await pg.query(`SELECT "id", "heading", "notes", "position", "version", "updatedAt" IS NOT NULL AS touched FROM ${sections} ORDER BY "position"`);
+  assert.deepEqual(rows, [
+    { id: "b", heading: "B", notes: "", position: 0, version: 1, touched: true },
+    { id: "a", heading: "A2", notes: "it's", position: 1, version: 2, touched: true },
+    { id: "c", heading: "C", notes: "", position: 2, version: 1, touched: false },
+  ]);
 });

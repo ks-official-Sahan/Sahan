@@ -48,6 +48,8 @@ export const SCHEDULES = [
   { id: "sahan-token-expiry", path: "/api/cron/token-expiry", cron: "30 2 * * *", retries: 2 },
   { id: "sahan-blog-topics", path: "/api/cron/blog-topics", cron: "35 2 * * *", retries: 2 },
   { id: "sahan-draft-answers", path: "/api/cron/draft-answers", cron: "40 2 * * 1", retries: 2 },
+  // After the other daily jobs, while the database is still awake.
+  { id: "sahan-standby", path: "/api/cron/standby", cron: "45 2 * * *", retries: 1 },
 ];
 
 /** Most QStash messages a day this list may cost, retries included. Under the free plan's daily limit, with room. */

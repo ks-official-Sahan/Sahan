@@ -5,6 +5,9 @@ import { monitorsPassDeps, runMonitorsLocked } from "@/lib/monitoring/deps";
 import { monitorsPass, type Carried } from "@/lib/monitoring/quiet";
 import { healthDeps } from "@/lib/health/deps";
 import { runHealthPass, runMonitorsAndHealth } from "@/lib/health/run";
+import { watchIntegrations } from "@/lib/health/watch";
+import { alertDatabaseDown, watchDeps } from "@/lib/health/watch-deps";
+import { isDbUnavailable } from "@/lib/data";
 import { log } from "@/lib/log";
 import { refreshSiteUrl } from "@/lib/site-url";
 
@@ -16,7 +19,7 @@ import { refreshSiteUrl } from "@/lib/site-url";
 // Authorization: Bearer CRON_SECRET, checked in constant time. A pass that
 // finds the lock held answers 200 { skipped: true }, so QStash does not retry it.
 //
-// While the Neon free plan runs low, most passes are quiet: they check the Monitors
+// On the Neon free plan most passes are quiet: they check the Monitors
 // from a snapshot in Redis and leave the database asleep (lib/monitoring/quiet.ts).
 
 export const maxDuration = 60;
@@ -39,12 +42,16 @@ export const GET = cronRoute("monitors", async (pass) => {
     return result;
   };
   try {
-    // The domain check uses Redis only, so it runs on every pass.
-    const [outcome] = await Promise.all([monitorsPass(monitorsPassDeps(full)), refreshSiteUrl()]);
+    // The domain check and the integration watch use Redis only, so they run on every pass, also while the database is down.
+    const [monitored, , domain] = await Promise.allSettled([monitorsPass(monitorsPassDeps(full)), watchIntegrations(watchDeps()), refreshSiteUrl()]);
+    if (monitored.status === "rejected") throw monitored.reason;
+    if (domain.status === "rejected") throw domain.reason;
+    const outcome = monitored.value;
     if (outcome.quiet) pass.quiet();
     return Response.json(outcome.result);
   } catch (err) {
     log.error("cron monitors: unexpected error", { error: String(err) });
+    if (isDbUnavailable(err)) await alertDatabaseDown();
     return Response.json({ error: "monitor run failed" }, { status: 500 });
   }
 });

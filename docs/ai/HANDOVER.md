@@ -17,7 +17,12 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 ## AI upgrade: ai-core, blog-kit, chat-kit
 
-- Portfolio 4.5.1 (2026-12-31, `fix/sign-in-database-down`): sign-in shows a message when the database is down. Neon stopped production at its quota that day; the owner still has to add the GitHub secret `CRON_SECRET` so the usage guard runs.
+- Portfolio 4.6.0 (2026-12-31, `feat/standby-database`, not merged): standby database. No migration. Operator guide: `docs/admin.md`, "Standby database".
+  - `lib/db/routing.ts` sends each statement to the database in use (Redis key `sahan:db:standby`, read at most every 15 s); `lib/standby/` copies, switches and recovers; triggers named `standby_fence` keep the other database closed.
+  - Checked on two local databases with a production build: copy, switch at 96%, writes on the standby, and the way back. Not run on the real databases.
+  - `lib/health/watch.ts` checks the email providers and limits without the database. `docs/admin.md` lists every alert.
+  - Before release: set `BACKUP_DATABASE_URL` on Vercel, `NEON_BACKUP_API_KEY` and `NEON_BACKUP_PROJECT_ID` in GitHub.
+- Portfolio 4.5.1 (2026-12-31, on `master`, `bc305008`): sign-in no longer fails silently while the database is down. Its Vercel deployment failed, so 4.5.0 is live until a redeploy.
 - Portfolio 4.5.0 (2026-12-31, `feat/feedback-invites`, merged to `master`): Feedback invites. One additive migration, `20261231120000_feedback_invites`, tested on a throwaway local database; the production build applies it. Not tested before release: a full submit in the browser (Turnstile fails closed in e2e) and a delivered invite email.
   - `/f/<token>` opens the Feedback form for one person, once, within 30 days. The token is `<random>.<tag>` like the sign-in links; only its hash is stored, so a link is shown once. The proxy answers 404 for a token this site never signed.
   - The database decides who uses a link: the Feedback and the claim commit together (`saver(area, check)` in `lib/neon/outbox.ts` undoes the save when the claim fails). Redis covers a post still in the queue (`lib/feedback/invite-use.ts`). A queued post whose link ended meanwhile stays as ordinary Pending Feedback.

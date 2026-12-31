@@ -1055,6 +1055,9 @@ Developers get one email for each level in each period. "Save" goes back to
 normal after two days without a new report. "Rest" and "hold" stay until the
 period ends.
 
+- **Every day, at every level,** monitors use the database about every two hours
+  instead of every 30 minutes, because each wake costs at least five minutes of
+  compute. A changed state is still mailed at once.
 - **Turn it on.** Add the GitHub Actions secret `NEON_API_KEY` and the variable
   `NEON_PROJECT_ID`, beside `CRON_SECRET`. Never put the Neon key on Vercel.
 - **Also set** the autoscaling maximum to 0.25 CU in the Neon console. A larger
@@ -1070,6 +1073,64 @@ period ends.
 
 Seed the first Products once with `pnpm db:seed-monitoring`. It writes only
 while no Product exists.
+
+### Standby database
+
+A second Neon project holds a full copy of the site's schema. The site uses one
+database at a time. The other one refuses every write (a trigger on each table),
+so the two can never drift apart.
+
+- **Copies.** One full copy a day at 02:45 UTC, and one every six hours while the
+  primary is above its first limit. A copy replaces everything in the other
+  database.
+- **The switch.** When the primary reaches 95% of its Neon limits, the next hourly
+  watchdog run closes the primary for writes, copies it, and continues on the
+  standby. Saving can fail for a few seconds. Visitors' entries wait in the queue.
+- **The way back.** When the primary's new period starts, the same steps run in
+  the other direction, so nothing written meanwhile is lost.
+- **No switch on a sudden outage.** The last copy can be a day old, and going on
+  from it would lose what was saved since. The site then runs from its saved
+  copies (above) and mails you.
+- **No switch when the standby is full too.** You get an email.
+- **See it** in **Backups, Standby database**: the database in use, the age of the
+  copy and a running switch.
+- **By hand:** `pnpm db:standby status`, `pnpm db:standby copy --yes` or
+  `pnpm db:standby switch --yes`, with the production variables set. Both change
+  real data.
+- **Set it up.** On Vercel set `BACKUP_DATABASE_URL` to the standby project, with
+  the same `schema=` as `DATABASE_URL`. In GitHub Actions add the secret
+  `NEON_BACKUP_API_KEY` and the variable `NEON_BACKUP_PROJECT_ID`; CI then makes
+  its test branches in that project too. Upstash Redis is required: it holds which
+  database is in use.
+- **Limits.** A copy refuses to run above 150 MB, or when the two databases have
+  different migrations; deploy again to migrate both. Keep the schema small
+  enough for the copy to finish within 60 seconds.
+- **Turn it off** only while the primary is in use: remove `BACKUP_DATABASE_URL`
+  and redeploy. While the standby is in use, switch back first, or the newest
+  entries stay behind.
+- **Neon read replicas are not used.** They spend the same project's compute hours.
+
+### Emails about limits and outages
+
+Active developers get one email for each of these, and one more when a failed
+service recovers. `RESEND_RECIPIENT_EMAILS` is used when the database cannot say
+who they are.
+
+| What | When |
+| --- | --- |
+| Database not answering | At once, then once a day |
+| Neon limits | At each level and at 95%, for each database |
+| Standby database | The site moved to the other database, a copy or switch failed, or it has no room left |
+| Neon usage report | None for a day |
+| Resend, Brevo, IndexNow | Three failed checks in a row, also while the database is down |
+| Redis, media accounts | Three failed checks in a row |
+| Brevo's daily emails | At 80% and at the limit |
+| Media storage and credits | Near and at an account's limit, once a month |
+| AI providers | No provider left for a purpose, or a limit is near |
+| Scheduled jobs | A job was missed or failed |
+
+If every email provider is down, no email can arrive. The Settings page still
+shows the state.
 
 ## Feedback
 

@@ -5,11 +5,13 @@ import { catchUp } from "@/lib/cron/catch-up";
 import { claimLateRun, lastRun } from "@/lib/cron/route";
 import type { CronJob } from "@/lib/cron/schedule";
 import { isDbUnavailable } from "@/lib/data";
+import { activeDatabase } from "@/lib/db/active";
 import { siteAlert } from "@/lib/email/templates";
 import { alertDevelopersOnce } from "@/lib/health/alert-once";
+import { alertDatabaseDown } from "@/lib/health/watch-deps";
 import { log } from "@/lib/log";
 import { neonUsageSchema } from "@/lib/neon/budget";
-import { recordNeonUsage } from "@/lib/neon/level";
+import { recordNeonUsage, recordStandbyUsage } from "@/lib/neon/level";
 import { drainOutbox } from "@/lib/neon/outbox";
 import { readNeonState } from "@/lib/neon/rest";
 
@@ -34,9 +36,11 @@ const ROUTES: Record<CronJob, () => Promise<{ GET: Handler }>> = {
   "token-expiry": () => import("../token-expiry/route"),
   "blog-topics": () => import("../blog-topics/route"),
   "draft-answers": () => import("../draft-answers/route"),
+  standby: () => import("../standby/route"),
 };
 
-const bodySchema = z.object({ neon: neonUsageSchema.optional() });
+/** `neon` is the primary project, `neonBackup` the standby one. */
+const bodySchema = z.object({ neon: neonUsageSchema.optional(), neonBackup: neonUsageSchema.optional() });
 const DAY_SECONDS = 86_400;
 
 export async function POST(request: Request): Promise<Response> {
@@ -54,7 +58,9 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const state = body.neon ? await recordNeonUsage(body.neon) : { ...(await readNeonState()), back: false };
+    const [used, spare] = (await activeDatabase()) === "primary" ? [body.neon, body.neonBackup] : [body.neonBackup, body.neon];
+    if (spare) await recordStandbyUsage(spare);
+    const state = used ? await recordNeonUsage(used) : { ...(await readNeonState()), back: false };
     const { level, hold } = state;
     const run = async (job: CronJob) => (await (await ROUTES[job]()).GET(request)).ok;
     const result = await catchUp({ now: Date.now, lastRun, claim: claimLateRun, run, drain: drainOutbox }, state.back);
@@ -78,17 +84,7 @@ export async function POST(request: Request): Promise<Response> {
   } catch (error) {
     log.error("cron catch-up: failed", { error: String(error) });
     if (!isDbUnavailable(error)) return new Response(null, { status: 500 });
-    await alertDevelopersOnce(
-      "database-down",
-      DAY_SECONDS,
-      siteAlert({
-        title: "The database is not answering",
-        lines: [
-          "Public pages, the chatbot and the forms keep working from saved copies, and what visitors send waits in the encrypted queue. The admin and sign-in need the database.",
-          "Check the project in the Neon console. A used-up compute or transfer limit stops it until the next period or an upgrade.",
-        ],
-      }),
-    );
+    await alertDatabaseDown();
     return Response.json({ database: "unavailable" }, { status: 503 });
   }
 }

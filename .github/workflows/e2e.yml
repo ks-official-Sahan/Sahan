@@ -136,7 +136,7 @@ jobs:
 
   # Manual only (Actions > E2E > Run workflow): the same suite on a throwaway
   # schema-only Neon branch, with the real driver, TLS and Postgres host.
-  # Needs the NEON_API_KEY secret and NEON_PROJECT_ID (a repo variable, or a
+  # Needs the NEON_BACKUP_API_KEY secret and NEON_BACKUP_PROJECT_ID (a repo variable, or a
   # secret); without them it skips with a notice. The branch is deleted when
   # the job ends.
   e2e:
@@ -147,8 +147,9 @@ jobs:
     permissions:
       contents: read
     env:
-      HAS_NEON: ${{ secrets.NEON_API_KEY != '' && (vars.NEON_PROJECT_ID || secrets.NEON_PROJECT_ID) != '' }}
-      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID || secrets.NEON_PROJECT_ID }}
+      HAS_NEON: ${{ secrets.NEON_BACKUP_API_KEY != '' && (vars.NEON_BACKUP_PROJECT_ID || secrets.NEON_BACKUP_PROJECT_ID) != '' }}
+      # The standby project, so CI never spends the primary's compute hours.
+      NEON_PROJECT_ID: ${{ vars.NEON_BACKUP_PROJECT_ID || secrets.NEON_BACKUP_PROJECT_ID }}
       NEON_BRANCH: ci-e2e-${{ github.run_id }}-${{ github.run_attempt }}
       CI: "true"
       E2E_PORT: "3100"
@@ -161,7 +162,7 @@ jobs:
     steps:
       - name: Skip notice
         if: env.HAS_NEON != 'true'
-        run: echo "::notice::Neon e2e skipped. Set the NEON_API_KEY secret and NEON_PROJECT_ID (variable or secret) to run it."
+        run: echo "::notice::Neon e2e skipped. Set the NEON_BACKUP_API_KEY secret and NEON_BACKUP_PROJECT_ID (variable or secret) to run it."
 
       - name: Checkout
         if: env.HAS_NEON == 'true'
@@ -202,7 +203,7 @@ jobs:
           branch_name: ${{ env.NEON_BRANCH }}
           branch_type: schema-only
           expires_at: ${{ env.NEON_EXPIRES_AT }}
-          api_key: ${{ secrets.NEON_API_KEY }}
+          api_key: ${{ secrets.NEON_BACKUP_API_KEY }}
           database: ${{ vars.NEON_DATABASE || 'neondb' }}
           role: ${{ vars.NEON_ROLE || 'neondb_owner' }}
 
@@ -275,4 +276,4 @@ jobs:
         with:
           project_id: ${{ env.NEON_PROJECT_ID }}
           branch: ${{ env.NEON_BRANCH }}
-          api_key: ${{ secrets.NEON_API_KEY }}
+          api_key: ${{ secrets.NEON_BACKUP_API_KEY }}

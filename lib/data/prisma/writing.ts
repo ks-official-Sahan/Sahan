@@ -8,6 +8,7 @@ import { POST_SOURCE_KINDS } from "@sahan-sac/blog-kit/sources";
 import type { SectionClaim, WritingRepo, WritingSectionRow, WritingSessionRow, WritingSettings } from "../writing";
 import type { DbClient } from "./client";
 import { translateUnique } from "./errors";
+import { table } from "./raw";
 
 const WITH_SECTIONS = { sections: { orderBy: [{ position: "asc" }, { id: "asc" }] } } satisfies Prisma.BlogWritingSessionInclude;
 const NO_CLAIM = { claimToken: null, claimedSectionId: null, claimUntil: null };
@@ -117,15 +118,17 @@ export function writingRepo(client: DbClient): WritingRepo {
           data: added.map(({ heading, notes, position }) => ({ sessionId: id, heading, notes, position })),
         });
       }
-      // One UPDATE per changed section only; an Outline has at most OUTLINE_MAX_SECTIONS.
-      for (const { before, heading, notes, position } of placed) {
-        if (!before) continue;
+      const changed = placed.flatMap(({ before, heading, notes, position }) => {
+        if (!before) return [];
         const reworded = before.heading !== heading || before.notes !== notes;
-        if (!reworded && before.position === position) continue;
-        await client.blogWritingSection.update({
-          where: { id: before.id },
-          data: { heading, notes, position, ...(reworded ? { version: { increment: 1 } } : {}) },
-        });
+        return reworded || before.position !== position ? [Prisma.sql`(${before.id}::text, ${heading}::text, ${notes}::text, ${position}::integer, ${reworded ? 1 : 0}::integer)`] : [];
+      });
+      if (changed.length > 0) {
+        await client.$executeRaw`
+          UPDATE ${table("blog_writing_sections")} AS s
+          SET "heading" = v.heading, "notes" = v.notes, "position" = v.position, "version" = s."version" + v.reworded, "updatedAt" = ${new Date()}::timestamp(3)
+          FROM (VALUES ${Prisma.join(changed)}) AS v(id, heading, notes, position, reworded)
+          WHERE s."id" = v.id`;
       }
       return find({ id });
     },

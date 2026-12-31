@@ -55,7 +55,7 @@ export async function publicOriginals(repos: OriginalRepos, kind: KnowledgeKind,
 
     case "training": {
       const rows = refIds
-        ? (await Promise.all(refIds.map((id) => repos.chatTraining.find(id)))).filter((row) => row !== null)
+        ? await repos.chatTraining.findMany(refIds)
         : await repos.chatTraining.list({ active: true, limit: MOST, offset: 0 });
       return rows
         .filter((row) => row.isActive)

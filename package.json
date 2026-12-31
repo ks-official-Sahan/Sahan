@@ -1,7 +1,7 @@
 {
   "name": "Sahan",
   "description": "Portfolio website of Sahan Sachintha",
-  "version": "4.5.1",
+  "version": "4.6.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -38,6 +38,7 @@
     "e2e:coverage": "node scripts/e2e-route-coverage.mjs",
     "e2e:fixtures": "node --env-file-if-exists=.env.local --conditions=react-server --import tsx e2e/fixtures.ts",
     "db:backup": "node --env-file-if-exists=.env.local --conditions=react-server --import tsx scripts/backup.ts",
+    "db:standby": "node --env-file-if-exists=.env.local --conditions=react-server --import tsx scripts/standby.ts",
     "db:upgrade-check": "node --env-file-if-exists=.env.local --import tsx scripts/pg-upgrade-check.ts"
   },
   "dependencies": {

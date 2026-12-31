@@ -20,6 +20,7 @@ Project rules live in [`AGENTS.md`](../../AGENTS.md) (section "Admin CMS, cache 
 ## Database and data
 
 - NEVER run a real backup restore against the dev or prod database. Restore flow and its pre-restore safety backup: [`docs/backups.md`](../backups.md).
+  - One exception, approved by the owner on 2026-12-31: `lib/standby/` replaces the contents of the database that is NOT in use with a copy of the one in use, also on the way back to the primary. Never point it at a database that takes writes, and never run `pnpm db:standby copy` or `switch` on real databases without asking.
 - NEVER add or apply a migration without owner approval. Note: `scripts/migrate-on-build.mjs` runs `prisma migrate deploy` on every production build (see MENTAL-MODEL.md). Approval covers any new migration file.
 - NEVER write raw SQL against prod to "fix" data. Use the admin paths or ask the owner.
 - NEVER bypass `withTx` for a mutation that needs an audit row. See [DECISIONS.md](DECISIONS.md) on audit-in-transaction.

@@ -13,7 +13,7 @@ import { monitorAlert } from "@/lib/email/templates";
 import { getEnv } from "@/lib/env";
 import { log } from "@/lib/log";
 import { keepSealed, readSealed } from "@/lib/neon/kept";
-import { databaseOnHold, databaseResting } from "@/lib/neon/rest";
+import { databaseOnHold, monitorsSpareDatabase } from "@/lib/neon/rest";
 import { siteOrigins } from "@/lib/site-url";
 
 import type { Carried, PassDeps, Snapshot } from "./quiet";
@@ -93,7 +93,7 @@ async function keepSnapshot(monitors: RunnableMonitor[], scheduled: boolean, rec
 export function monitorsPassDeps<T>(full: (carried?: Carried) => Promise<T>): PassDeps<T> {
   return {
     now: Date.now,
-    resting: () => databaseResting("jobs"),
+    resting: () => monitorsSpareDatabase(),
     onHold: () => databaseOnHold(),
     read: () => readSealed<Snapshot>(SNAPSHOT_KEY),
     write: (snapshot) => keepSealed(SNAPSHOT_KEY, snapshot, SNAPSHOT_TTL_SECONDS),

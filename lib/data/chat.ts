@@ -116,6 +116,7 @@ export interface ChatTrainingRepo {
   /** Highest priority first, then newest. */
   list(options: { active?: boolean; category?: string; limit: number; offset: number }): Promise<ChatTrainingRow[]>;
   find(id: string): Promise<ChatTrainingRow | null>;
+  findMany(ids: readonly string[]): Promise<ChatTrainingRow[]>;
   create(input: ChatTrainingInput & { createdById: string }): Promise<ChatTrainingRow>;
   update(id: string, input: ChatTrainingInput): Promise<ChatTrainingRow>;
   delete(id: string): Promise<void>;

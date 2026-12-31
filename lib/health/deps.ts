@@ -8,7 +8,7 @@ import { outcomeOf, type Outcome } from "@sahan-sac/ai-core/incidents";
 
 import { providerLabel } from "@/lib/ai/credentials/deps";
 import { mailDevelopers } from "@/lib/email/developers";
-import { checkBrevo, checkDatabase, checkIndexNow, checkMediaAccounts, checkRedis, checkResend, type IntegrationStatus } from "@/lib/admin/integrations";
+import { checkDatabase, checkMediaAccounts, checkRedis, type IntegrationStatus } from "@/lib/admin/integrations";
 import { guardedFetch } from "@/lib/ai/credentials/address";
 import { readCredentialedEnv } from "@/lib/ai/credentials/server";
 import { limitMeters } from "@/lib/ai/activity/analytics";
@@ -66,13 +66,10 @@ export function healthDeps(now: () => Date = () => new Date()): HealthDeps {
       claimClock: (key, at, everyMs) => repos.healthState.claimClock(key, at, everyMs),
       providerIds: () => configuredProviderIds(credentials),
       checkProvider: (id) => checkProvider(id, credentials),
-      // One group per check, each capped on its own: a late one gives no outcome and is named in the log. Media names stay out of the log.
+      // One group per check, each capped on its own: a late one gives no outcome and is named in the log. Media names stay out of the log. The services that need no database are in ./watch.ts.
       probes: [
         { name: "Database", run: async () => [await checkDatabase()].map(toProbe) },
         { name: "Redis", run: async () => [await checkRedis()].map(toProbe) },
-        { name: "Resend", run: async () => [await checkResend()].map(toProbe) },
-        { name: "Brevo", run: async () => [await checkBrevo()].map(toProbe) },
-        { name: "IndexNow", run: async () => [await checkIndexNow()].map(toProbe) },
         { name: "Media storage", run: async () => (await checkMediaAccounts()).map(toProbe) },
       ],
     },

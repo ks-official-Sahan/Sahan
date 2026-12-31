@@ -4,9 +4,9 @@ import { CONCURRENCY, mapLimit, safeCheck, sendAlerts, type Alert, type RunSumma
 import { nextState, type MonitorState } from "./state";
 import { clip, type CheckResult } from "./types";
 
-// The scheduled monitors pass while the Neon free plan runs low. Every pass
+// The scheduled monitors pass on the Neon free plan. Every full pass
 // wakes the database for five minutes (about 0.02 CU-hours), and 48 passes a
-// day cost more than the plan has left. So while the jobs rest, a pass checks
+// day were about a third of the plan's hours. So a pass checks
 // the Monitors from a sealed snapshot in Redis and uses the database only when
 // it must: a Monitor changed state, the snapshot is missing or old, or a post
 // is due. That is a full pass about every two hours: 12 wakes a day, not 48.
@@ -51,7 +51,7 @@ export interface Carried {
 
 export interface PassDeps<T> {
   now(): number;
-  /** The scheduled jobs save the database (lib/neon/rest.ts, area "jobs"). */
+  /** Passes leave the database asleep when they can (lib/neon/rest.ts, monitorsSpareDatabase). */
   resting(): Promise<boolean>;
   onHold(): Promise<boolean>;
   read(): Promise<Snapshot | null>;

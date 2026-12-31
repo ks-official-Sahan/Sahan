@@ -20,6 +20,11 @@ S3-compatible bucket kept only for backups. Code: `lib/backup/`.
   AI request log; its daily totals in `ai_usage_daily` are kept). A restore
   leaves the live log as it is. Add more with `BACKUP_EXCLUDE_TABLES`.
 
+The [standby database](admin.md#standby-database) is not a backup: it follows
+every change within a day, also a wrong delete. Backups keep the older states.
+A backup and a restore use the database in use at that moment, and a restore
+reaches the other one with the next copy.
+
 ## When it runs
 
 - Every night at 02:20 UTC (QStash schedule in `scripts/qstash-schedules.mjs`, `/api/cron/backup`, guarded by

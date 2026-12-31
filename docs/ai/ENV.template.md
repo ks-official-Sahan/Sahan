@@ -46,7 +46,7 @@ Sources: `lib/env.ts` (Zod schema), `lib/env-rules.ts` (production rules), `.env
 | DATABASE_URL | Yes for admin | Pooled Postgres URL. Its presence turns on production checks | Neon project connection string (pooled) | Reset DB password in Neon, update env, redeploy |
 | DIRECT_DATABASE_URL | No | Non-pooled URL for Prisma CLI | Neon direct connection | Same as above |
 | MIGRATE_ON_BUILD | No | Controls running migrations at build. Read the .env.example comment first | n/a | n/a |
-| BACKUP_DATABASE_URL, BACKUP_DIRECT_DATABASE_URL | No | Second database that gets the same migrations | Second Neon database | As DATABASE_URL |
+| BACKUP_DATABASE_URL, BACKUP_DIRECT_DATABASE_URL | No | Standby database: same migrations, a daily copy, in use while the primary is at its Neon limits | Second Neon database | As DATABASE_URL |
 | NEON_API_KEY, NEON_PROJECT_ID, NEON_BRANCH_ID | No. Local scripts and GitHub Actions only, never Vercel | Neon API for scripts, the CI e2e job and the usage report of the watchdog | Neon console, project-scoped key | Revoke key in Neon, create new one |
 | NEON_BUDGET | No | `off` on a paid Neon plan: the site ignores the free-plan guard (limits are set in Settings, Database limits) | You choose | Edit value and redeploy |
 | NEON_WS_PROXY | No | Read directly by code (Neon driver setting; exact effect not verified here) | Your setup | Edit value |

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 
 import type { EncryptionKey } from "./config";
-import { type Manifest, unseal } from "./format";
+import { type Manifest, type ManifestTable, unseal } from "./format";
 import { type BackupDb, ident, parentsFirst, type Query, qualified, readSchema } from "./sql";
 
 // Restore: verify everything first, then write everything in ONE transaction.
@@ -79,7 +79,12 @@ function chunks(lines: string[]): string[][] {
   return out;
 }
 
-export async function restoreBackup(db: BackupDb, manifest: Manifest, data: Map<string, string[]>, options: RestoreOptions): Promise<RestoreResult> {
+/** What a restore needs to know about the tables. A stored backup's manifest fits. */
+export interface RestoreSource {
+  tables: Pick<ManifestTable, "name" | "rows" | "columns">[];
+}
+
+export async function restoreBackup(db: BackupDb, manifest: RestoreSource, data: Map<string, string[]>, options: RestoreOptions): Promise<RestoreResult> {
   const schema = options.targetSchema;
   return db.transaction(
     async (query) => {

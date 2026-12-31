@@ -7,7 +7,8 @@ import { siteAlert } from "@/lib/email/templates";
 import { alertDevelopersOnce } from "@/lib/health/alert-once";
 
 import type { NeonLevel, NeonUsage, UsageReport } from "./budget";
-import { USAGE_KEY, forgetNeonState, readNeonState, type NeonState } from "./rest";
+import { activeDatabase, otherDatabase } from "@/lib/db/active";
+import { forgetNeonState, readNeonState, type NeonState, usageKey } from "./rest";
 
 // Takes the usage report of the watchdog workflow. It is kept in Redis, so
 // reading it never wakes the database, and measured against the limits on each
@@ -39,27 +40,50 @@ export function backToNormal(before: Seen, after: Seen): boolean {
   return before.level !== "normal" || before.hold || before.periodStart !== after.periodStart;
 }
 
+/** Kept a day past the period, for the settings screen. */
+const save = (key: string, usage: NeonUsage, now: number) =>
+  kv.set(key, { usage, at: now } satisfies UsageReport, { ttlSeconds: Math.max(3600, Math.ceil((Date.parse(usage.periodEnd) - now) / 1000) + 86_400) });
+
+/** The report of the database the site does not use now: only the standby decision reads it. */
+export async function recordStandbyUsage(usage: NeonUsage, now = Date.now()): Promise<void> {
+  const name = otherDatabase(await activeDatabase(now));
+  await save(usageKey(name), usage, now);
+  // The primary's own limit was already mailed while it was in use. A standby without room is news: no switch can happen.
+  if (name === "backup" && (await readNeonState(now, name)).hold) {
+    await alertDevelopersOnce(
+      `neon:backup:${usage.periodStart}:no-room`,
+      40 * 86_400,
+      siteAlert({
+        title: "The standby database has no room left this period",
+        lines: ["It used 95% of its own Neon free plan, so the site cannot switch to it.", `Its period ends on ${usage.periodEnd.slice(0, 10)}.`],
+      }),
+    );
+  }
+}
+
 /**
- * Saves a usage report and mails developers once for each level in each billing period,
+ * Saves a usage report of the database in use and mails developers once for each level in each billing period,
  * and once when the hold starts. `back` asks the caller to save the write queue now.
  */
 export async function recordNeonUsage(usage: NeonUsage, now = Date.now()): Promise<NeonState & { back: boolean }> {
   // Read before the new report replaces it. An old period reads as "normal", so its start is compared too.
   const before = await readNeonState(now);
-  // Kept a day past the period, for the settings screen.
-  const ttlSeconds = Math.max(3600, Math.ceil((Date.parse(usage.periodEnd) - now) / 1000) + 86_400);
-  await kv.set(USAGE_KEY, { usage, at: now } satisfies UsageReport, { ttlSeconds });
+  const name = await activeDatabase(now);
+  await save(usageKey(name), usage, now);
   forgetNeonState();
   const state = await readNeonState(now);
   const { level, used, storageFull } = state;
+  // Each database has its own limits, so each gets its own emails.
+  const about = name === "primary" ? "neon" : "neon:backup";
+  const plan = name === "primary" ? "Neon free plan" : "Neon free plan (standby database)";
   if (level !== "stop") await purgeRedisTag(TAGS.neonRest).catch(() => undefined);
 
   if (level !== "normal" || storageFull) {
     await alertDevelopersOnce(
-      `neon:${usage.periodStart}:${level}:${storageFull ? "storage" : ""}`,
+      `${about}:${usage.periodStart}:${level}:${storageFull ? "storage" : ""}`,
       40 * 86_400,
       siteAlert({
-        title: `Neon free plan: ${percent(Math.max(used.compute, used.transfer, used.storage))} used`,
+        title: `${plan}: ${percent(Math.max(used.compute, used.transfer, used.storage))} used`,
         lines: [
           `Compute time: ${percent(used.compute)}. Data transfer: ${percent(used.transfer)}. Storage: ${percent(used.storage)}.`,
           `The period ends on ${usage.periodEnd.slice(0, 10)}.`,
@@ -72,10 +96,10 @@ export async function recordNeonUsage(usage: NeonUsage, now = Date.now()): Promi
   }
   if (state.hold) {
     await alertDevelopersOnce(
-      `neon:${usage.periodStart}:hold`,
+      `${about}:${usage.periodStart}:hold`,
       40 * 86_400,
       siteAlert({
-        title: "Neon free plan: 95% used, the database is used as little as possible",
+        title: `${plan}: 95% used, the database is used as little as possible`,
         lines: [
           `Compute time: ${percent(used.compute)}. Data transfer: ${percent(used.transfer)}.`,
           "Nothing is switched off. The daily jobs still run, and each one saves the new messages and results that waited in the encrypted queue, so those reach the admin within a day. A scheduled post is published when it is due.",

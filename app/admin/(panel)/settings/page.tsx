@@ -22,6 +22,7 @@ import { hasPermission, requireUser } from "@/lib/auth/dal";
 import { SUPER_ROLE } from "@/lib/auth/permissions";
 import { getKnownIps } from "@/lib/auth/session-store";
 import { getEnv } from "@/lib/env";
+import { watchedResults } from "@/lib/health/watch-deps";
 import { outboxSizes } from "@/lib/neon/outbox";
 import { budgetOff, readNeonState } from "@/lib/neon/rest";
 import { clientIp, UNKNOWN_IP } from "@/lib/security/ip";
@@ -265,8 +266,9 @@ function MovedRow({ id, href, title, text }: { id: string; href: string; title: 
 
 async function IntegrationHealth() {
   // One read of the scheduled results, beside the cached live statuses (#144).
-  const [statuses, scheduled] = await Promise.all([getCachedIntegrationHealth(), repos.healthState.integrationResults()]);
-  return <IntegrationHealthPanel statuses={statuses} scheduled={scheduled} foldUnconfigured />;
+  const [statuses, recorded, watched] = await Promise.all([getCachedIntegrationHealth(), repos.healthState.integrationResults(), watchedResults()]);
+  // The watched ones come last: they replace the rows an older version left in the database.
+  return <IntegrationHealthPanel statuses={statuses} scheduled={[...recorded, ...watched]} foldUnconfigured />;
 }
 
 function HealthSkeleton() {

@@ -5,6 +5,8 @@ import { PrismaNeon } from "@prisma/adapter-neon";
 import { PrismaClient } from "@prisma/client";
 import ws from "ws";
 
+import { activeDatabase, type DatabaseName, noteActive, standbyConfigured } from "./active";
+import { routedAdapter } from "./routing";
 import { dbConfigured, isBuildPhase } from "./state";
 import { localDatabaseHost, runtimeConnectionString, runtimeSchema } from "./url";
 
@@ -26,16 +28,29 @@ if (process.env.NEON_WS_PROXY && localDatabaseHost(runtimeConnectionString(proce
 
 const globalForDb = globalThis as unknown as { sahanDb?: PrismaClient };
 
-function createClient(): PrismaClient {
-  const connectionString = runtimeConnectionString(process.env);
-  if (!connectionString) throw new Error("DATABASE_URL is not set");
+function adapterFor(name: DatabaseName): PrismaNeon {
+  const env = name === "primary" ? process.env : { DATABASE_URL: process.env.BACKUP_DATABASE_URL };
+  const connectionString = runtimeConnectionString(env);
+  if (!connectionString) throw new Error(name === "primary" ? "DATABASE_URL is not set" : "BACKUP_DATABASE_URL is not set");
 
   // The schema goes through the adapter option, not the URL (Prisma 7).
-  const adapter = new PrismaNeon(
+  return new PrismaNeon(
     // Without a limit a connection that never opens holds its caller forever.
     { connectionString, connectionTimeoutMillis: 10_000 },
-    { schema: runtimeSchema(process.env) }
+    { schema: runtimeSchema(env) }
   );
+}
+
+/** A client of its own on one named database, for the copy between the two. The caller disconnects it. */
+export function openDatabase(name: DatabaseName): PrismaClient {
+  return new PrismaClient({ adapter: adapterFor(name) });
+}
+
+function createClient(): PrismaClient {
+  // With a standby database, each statement goes to the one in use (./routing.ts).
+  const adapter = standbyConfigured()
+    ? routedAdapter({ primary: adapterFor("primary"), backup: adapterFor("backup") }, { active: activeDatabase, note: noteActive })
+    : adapterFor("primary");
 
   return new PrismaClient({
     adapter,

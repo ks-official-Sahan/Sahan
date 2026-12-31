@@ -17,6 +17,7 @@ export const OVERDUE_MS = {
   "token-expiry": 26 * HOUR,
   "blog-topics": 26 * HOUR,
   "draft-answers": 7 * DAY + 2 * HOUR,
+  standby: 26 * HOUR,
 } as const;
 
 export type CronJob = keyof typeof OVERDUE_MS;

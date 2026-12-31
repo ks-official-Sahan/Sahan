@@ -13,7 +13,9 @@ Summary = PR branch name (text after the last `/`), not a reviewed description. 
 
 Portfolio 4.3.0 (review fixes, e2e noise, AI and Media pages) is on master (PR 214).
 
-On `fix/sign-in-database-down`: Portfolio 4.5.1 (sign-in answers when the database is down).
+On `feat/standby-database`, not merged: Portfolio 4.6.0 (standby database, alerts for limits and outages, quieter monitors). No migration.
+
+On master: Portfolio 4.5.1 (sign-in answers when the database is down).
 
 On master: Portfolio 4.5.0 (Feedback invites: single-use links, one additive migration), from `feat/feedback-invites`.
 

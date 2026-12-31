@@ -1,6 +1,6 @@
 import "server-only";
 
-import { Prisma } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 
 import { reposFor } from "@/lib/data";
 import type { Repos } from "@/lib/data/repos";
@@ -27,10 +27,11 @@ export interface TransactionHooks {
 
 export const prismaBackupDb: BackupDb = withHooks({});
 
-export function withHooks(hooks: TransactionHooks): BackupDb {
+/** Over `client`: by default the database the site uses now. */
+export function withHooks(hooks: TransactionHooks, client: Pick<PrismaClient, "$transaction"> = db): BackupDb {
   return {
   transaction(fn, { snapshot, timeoutMs }) {
-    return db.$transaction(
+    return client.$transaction(
       async (tx) => {
         if (snapshot) await tx.$executeRawUnsafe("SET TRANSACTION READ ONLY");
         const query: Query = async <Row,>(text: string, params: unknown[] = []) => {

@@ -49,7 +49,7 @@ function fake(data: { works?: Row[]; experience?: Row[]; posts?: Row[]; training
     },
     feedback: { listPublic: async () => data.feedback ?? [] },
     contentBlocks: { listPageData: async (page: string) => (data.blocks?.[page] ?? []).map((row) => ({ status: "PUBLISHED", ...row })) },
-    chatTraining: { find: async (id: string) => (data.training ?? []).find((row) => row.id === id) ?? null, list: async () => (data.training ?? []).filter((row) => row.isActive) },
+    chatTraining: { findMany: async (ids: readonly string[]) => (data.training ?? []).filter((row) => ids.includes(row.id)), list: async () => (data.training ?? []).filter((row) => row.isActive) },
     knowledge: {
       lock: async (kind: string) => void log.push(`lock ${kind}`),
       decisions: async (kind: string, ids?: readonly string[]) => decisions.filter((row) => row.kind === kind).filter(pick(ids)),

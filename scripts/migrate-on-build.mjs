@@ -55,6 +55,35 @@ export function directUrl(source) {
   return url.toString();
 }
 
+/**
+ * Lets this connection write to a database that is fenced as the standby
+ * (lib/standby/fence.ts), because a migration may change rows. Spaces must be
+ * %20: the schema engine takes a plus sign literally.
+ */
+export function pastFence(source) {
+  const url = new URL(source);
+  if (!url.searchParams.has("options")) url.searchParams.set("options", "-c sahan.copy=on");
+  return url.toString().replaceAll("+", "%20");
+}
+
+/** Which database the site uses now (lib/db/active.ts). "primary" when Redis cannot say. */
+export async function activeName(env, fetcher = fetch) {
+  const { UPSTASH_REDIS_REST_URL: url, UPSTASH_REDIS_REST_TOKEN: token } = env;
+  if (!env.BACKUP_DATABASE_URL || !url || !token) return "primary";
+  try {
+    const response = await fetcher(`${url}/get/sahan:db:standby`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5_000) });
+    const { result } = await response.json();
+    return JSON.parse(result ?? "{}").active === "backup" ? "backup" : "primary";
+  } catch {
+    return "primary";
+  }
+}
+
+/** True for Neon's refusal of a project whose free hours or transfer ran out. */
+export function isOverQuota(output) {
+  return /exceeded the (?:data transfer |compute time )?quota/i.test(output);
+}
+
 /** Databases to migrate, primary first. */
 export function targets(env) {
   const list = [];
@@ -93,7 +122,8 @@ function migrateOnce(bin, url) {
   return new Promise((resolve) => {
     // Both URL variables point at the target, so prisma.config.ts resolves it
     // whichever one it reads.
-    const env = { ...process.env, DATABASE_URL: url, DIRECT_DATABASE_URL: url };
+    const target = pastFence(url);
+    const env = { ...process.env, DATABASE_URL: target, DIRECT_DATABASE_URL: target };
     const child = spawn(process.execPath, [bin, "migrate", "deploy"], { env, stdio: ["ignore", "pipe", "pipe"] });
     let output = "";
     const relay = (stream) => (chunk) => {
@@ -114,7 +144,8 @@ async function migrate(bin, target) {
     if (ok) return;
     const locked = isLockTimeout(output);
     if ((!locked && !isUnreachable(output)) || attempt >= RETRIES) {
-      throw new Error(`${target.name} database migration failed`);
+      const error = new Error(`${target.name} database migration failed`);
+      throw Object.assign(error, { unavailable: isUnreachable(output) || isOverQuota(output) });
     }
     console.log(
       locked
@@ -135,7 +166,17 @@ async function main() {
   if (list.length === 0) throw new Error("migrations requested but DATABASE_URL is not set");
   console.log(`[migrate-on-build] ${decision.reason}: ${list.map((t) => t.name).join(", ")}`);
   const bin = prismaBin();
-  for (const target of list) await migrate(bin, target);
+  const active = await activeName(process.env);
+  for (const target of list) {
+    try {
+      await migrate(bin, target);
+    } catch (error) {
+      // The database the site does not use may be out of hours. The switch back to it waits
+      // until a later deploy has migrated it (lib/standby/copy.ts compares the migrations).
+      if (target.name === active || !error.unavailable) throw error;
+      console.warn(`[migrate-on-build] ${target.name}: not reachable, and the site does not use it now. Deploy again when it answers.`);
+    }
+  }
   console.log("[migrate-on-build] done");
 }
 

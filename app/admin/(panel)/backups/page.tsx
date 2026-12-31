@@ -10,6 +10,7 @@ import { formatDateTime, relativeTime } from "@/lib/admin/format";
 import { requirePermission } from "@/lib/auth/dal";
 import { RESTORE_MAINTENANCE_REASON } from "@/lib/backup/admin-restore";
 import { currentBackupConfig, lastBackupStatus } from "@/lib/backup/run";
+import { readStandbyState, standbyConfigured, type StandbyState } from "@/lib/db/active";
 import { getSetting } from "@/lib/settings/service";
 import { listStoredBackups, type StoredBackup } from "@/lib/backup/store";
 import { Suspense } from "react";
@@ -33,9 +34,11 @@ async function BackupsPageContent() {
   await requirePermission("manageBackups");
   const nowMs = clock();
   const resolved = currentBackupConfig();
-  const [status, maintenance, listing] = await Promise.all([
+  const withStandby = standbyConfigured();
+  const [status, maintenance, standby, listing] = await Promise.all([
     lastBackupStatus(),
     getSetting("maintenance"),
+    withStandby ? readStandbyState().catch(() => null) : null,
     resolved.ok
       ? listStoredBackups(resolved.config.account, resolved.config.prefix).then(
           (backups) => ({ ok: true as const, backups }),
@@ -106,6 +109,13 @@ async function BackupsPageContent() {
         )}
       </section>
 
+      <section className="space-y-3 border-t border-border pt-8" aria-labelledby="standby-heading">
+        <h2 id="standby-heading" className="text-base font-semibold">
+          Standby database
+        </h2>
+        <Standby configured={withStandby} state={standby} nowMs={nowMs} />
+      </section>
+
       <section className="space-y-3 border-t border-border pt-8" aria-labelledby="backups-heading">
         <h2 id="backups-heading" className="text-base font-semibold">
           Stored backups
@@ -145,6 +155,27 @@ async function BackupsPageContent() {
           </div>
         )}
       </section>
+    </div>
+  );
+}
+
+/** Which database the site uses and how old its copy in the other one is. Switching is automatic (lib/standby). */
+function Standby({ configured, state, nowMs }: { configured: boolean; state: StandbyState | null; nowMs: number }) {
+  if (!configured) return <p className="text-sm text-muted-foreground">Not set up: BACKUP_DATABASE_URL is missing, or names another schema than DATABASE_URL.</p>;
+  if (!state) return <p className="text-sm text-muted-foreground">The state could not be read just now, because Redis did not answer.</p>;
+  const onStandby = state.active === "backup";
+  const late = !state.copy || nowMs - state.copy.at > STALE_MS;
+  return (
+    <div className="space-y-1 text-sm">
+      <p>
+        The site uses the <span className={onStandby ? "font-medium text-warning" : "font-medium"}>{onStandby ? "standby" : "primary"} database</span>
+        {state.since ? ` since ${relativeTime(new Date(state.since), nowMs)}` : ""}.
+        {onStandby ? " It goes back by itself when the primary's new period starts." : " It switches by itself when the primary reaches 95% of its Neon limits."}
+      </p>
+      <p className={late ? "font-medium text-warning" : undefined}>
+        {state.copy ? `Last copy to the other database: ${relativeTime(new Date(state.copy.at), nowMs)}, ${state.copy.rows} rows.` : "Nothing was copied to the other database yet."}
+      </p>
+      {state.switching ? <p className="font-medium text-warning">A switch is running. Changes may be refused for a minute.</p> : null}
     </div>
   );
 }
