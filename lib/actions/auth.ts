@@ -8,6 +8,7 @@ import { KNOWN_BROWSER_COOKIE, knownBrowserCookieOptions } from "@/lib/admin/log
 import { retryMessage } from "@/lib/admin/rate-limited";
 import { hasValidUnlock } from "@/lib/admin/unlock-request";
 import { getOptionalUser } from "@/lib/auth/dal";
+import { DATABASE_DOWN, unlessDatabaseDown } from "@/lib/auth/database-down";
 import { attemptSignIn, signOutAndRedirect } from "@/lib/auth/engine";
 import {
   challengeOwner,
@@ -114,42 +115,44 @@ async function finish(challengeId: string, callbackUrl: unknown): Promise<SignIn
 }
 
 export async function startSignIn(_previous: SignInState, formData: FormData): Promise<SignInState> {
-  const email = formData.get("email");
-  const password = formData.get("password");
-  const target = safeCallbackUrl(formData.get("callbackUrl"));
+  return unlessDatabaseDown(async () => {
+    const email = formData.get("email");
+    const password = formData.get("password");
+    const target = safeCallbackUrl(formData.get("callbackUrl"));
 
-  // Before the unlock check: the verdict depends only on the token, so its
-  // distinct message reveals nothing about who holds the unlock cookie.
-  if (turnstileEnabled() && !(await checkTurnstile(formData.get(TURNSTILE_FIELD), TURNSTILE_SIGN_IN_ACTION)).ok) {
-    return stamp({ error: CHECK_FAILED });
-  }
-
-  // Same answer as a wrong password, so this cannot be used to probe the unlock.
-  if (!(await hasValidUnlock())) return stamp({ error: GENERIC });
-
-  const refused = await attemptSignIn({
-    email: typeof email === "string" ? email : "",
-    password: typeof password === "string" ? password : "",
-  });
-
-  if (refused?.code === "mfa_required") {
-    // The password was right (Auth.js only says so after the limiter and the hash
-    // check), so it is safe to look the account up and open its second step.
-    const user = await repos.users.findRefByEmail(String(email).trim().toLowerCase());
-    if (!user || user.disabledAt) return stamp({ error: GENERIC });
-    const methods = await signInMethods(user.id);
-    if (!methods) return stamp({ error: GENERIC });
-    if (methods.totp || methods.passkey) {
-      // The user picks the method; nothing is emailed until they ask for it.
-      const opened = await openTicket({ userId: user.id, purpose: "SIGN_IN" });
-      return opened.ok ? secondStep(opened.challengeId, methods) : issueError(opened);
+    // Before the unlock check: the verdict depends only on the token, so its
+    // distinct message reveals nothing about who holds the unlock cookie.
+    if (turnstileEnabled() && !(await checkTurnstile(formData.get(TURNSTILE_FIELD), TURNSTILE_SIGN_IN_ACTION)).ok) {
+      return stamp({ error: CHECK_FAILED });
     }
-    const issued = await issueChallenge({ userId: user.id, email: user.email, name: user.name, purpose: "SIGN_IN" });
-    return issued.ok ? secondStep(issued.challengeId, methods, { emailSent: true, notice: emailedNotice(user.email) }) : issueError(issued);
-  }
-  if (refused) return stamp({ error: messageFor(refused.code) });
 
-  redirect(target);
+    // Same answer as a wrong password, so this cannot be used to probe the unlock.
+    if (!(await hasValidUnlock())) return stamp({ error: GENERIC });
+
+    const refused = await attemptSignIn({
+      email: typeof email === "string" ? email : "",
+      password: typeof password === "string" ? password : "",
+    });
+
+    if (refused?.code === "mfa_required") {
+      // The password was right (Auth.js only says so after the limiter and the hash
+      // check), so it is safe to look the account up and open its second step.
+      const user = await repos.users.findRefByEmail(String(email).trim().toLowerCase());
+      if (!user || user.disabledAt) return stamp({ error: GENERIC });
+      const methods = await signInMethods(user.id);
+      if (!methods) return stamp({ error: GENERIC });
+      if (methods.totp || methods.passkey) {
+        // The user picks the method; nothing is emailed until they ask for it.
+        const opened = await openTicket({ userId: user.id, purpose: "SIGN_IN" });
+        return opened.ok ? secondStep(opened.challengeId, methods) : issueError(opened);
+      }
+      const issued = await issueChallenge({ userId: user.id, email: user.email, name: user.name, purpose: "SIGN_IN" });
+      return issued.ok ? secondStep(issued.challengeId, methods, { emailSent: true, notice: emailedNotice(user.email) }) : issueError(issued);
+    }
+    if (refused) return stamp({ error: messageFor(refused.code) });
+
+    redirect(target);
+  }, () => stamp({ error: DATABASE_DOWN }));
 }
 
 /** A wrong code keeps the step open; anything else needs a fresh sign-in. */
@@ -158,61 +161,69 @@ function verifyError(result: Extract<VerifyResult, { ok: false }>, keep: SignInS
 }
 
 export async function completeSignIn(_previous: SignInState, formData: FormData): Promise<SignInState> {
-  if (!(await hasValidUnlock())) return stamp({ error: GENERIC });
-  const open = await ticket(formData.get("challengeId"));
-  if (!open) return stamp({ error: EXPIRED });
+  return unlessDatabaseDown(async () => {
+    if (!(await hasValidUnlock())) return stamp({ error: GENERIC });
+    const open = await ticket(formData.get("challengeId"));
+    if (!open) return stamp({ error: EXPIRED });
 
-  const code = normalizeCode(String(formData.get("code") ?? ""));
-  const keep = secondStep(open.challengeId, open.methods, { emailSent: true });
-  if (!code) return stamp({ ...keep, error: "Enter the 6 digit code." });
+    const code = normalizeCode(String(formData.get("code") ?? ""));
+    const keep = secondStep(open.challengeId, open.methods, { emailSent: true });
+    if (!code) return stamp({ ...keep, error: "Enter the 6 digit code." });
 
-  const verified = await verifyChallenge({ challengeId: open.challengeId, userId: open.owner.userId, email: open.owner.user.email, purpose: "SIGN_IN", code });
-  if (!verified.ok) return verifyError(verified, keep);
-  return finish(open.challengeId, formData.get("callbackUrl"));
+    const verified = await verifyChallenge({ challengeId: open.challengeId, userId: open.owner.userId, email: open.owner.user.email, purpose: "SIGN_IN", code });
+    if (!verified.ok) return verifyError(verified, keep);
+    return finish(open.challengeId, formData.get("callbackUrl"));
+  }, () => stamp({ error: DATABASE_DOWN }));
 }
 
 /** The second step with an authenticator-app code or a recovery code (`method`). */
 export async function completeFactorSignIn(_previous: SignInState, formData: FormData): Promise<SignInState> {
-  if (!(await hasValidUnlock())) return stamp({ error: GENERIC });
-  const open = await ticket(formData.get("challengeId"));
-  if (!open) return stamp({ error: EXPIRED });
+  return unlessDatabaseDown(async () => {
+    if (!(await hasValidUnlock())) return stamp({ error: GENERIC });
+    const open = await ticket(formData.get("challengeId"));
+    if (!open) return stamp({ error: EXPIRED });
 
-  const method = formData.get("method") === "recovery" ? "recovery" : "totp";
-  const code = String(formData.get("code") ?? "").trim();
-  const keep = secondStep(open.challengeId, open.methods);
-  if (!open.methods[method]) return stamp({ ...keep, error: "That sign-in method is not set up for this account." });
-  if (!code) return stamp({ ...keep, error: method === "totp" ? "Enter the 6 digit code from your app." : "Enter one of your recovery codes." });
+    const method = formData.get("method") === "recovery" ? "recovery" : "totp";
+    const code = String(formData.get("code") ?? "").trim();
+    const keep = secondStep(open.challengeId, open.methods);
+    if (!open.methods[method]) return stamp({ ...keep, error: "That sign-in method is not set up for this account." });
+    if (!code) return stamp({ ...keep, error: method === "totp" ? "Enter the 6 digit code from your app." : "Enter one of your recovery codes." });
 
-  const input = { challengeId: open.challengeId, userId: open.owner.userId, email: open.owner.user.email, purpose: "SIGN_IN" as const, code };
-  const verified = method === "totp" ? await verifyTotp(input) : await verifyRecoveryCode(input);
-  if (!verified.ok) return verifyError(verified, keep);
-  return finish(open.challengeId, formData.get("callbackUrl"));
+    const input = { challengeId: open.challengeId, userId: open.owner.userId, email: open.owner.user.email, purpose: "SIGN_IN" as const, code };
+    const verified = method === "totp" ? await verifyTotp(input) : await verifyRecoveryCode(input);
+    if (!verified.ok) return verifyError(verified, keep);
+    return finish(open.challengeId, formData.get("callbackUrl"));
+  }, () => stamp({ error: DATABASE_DOWN }));
 }
 
 /** Emails a code for this sign-in: the first one, or a new one. Any other method still works afterwards. */
 export async function resendSignInCode(_previous: SignInState, formData: FormData): Promise<SignInState> {
-  if (!(await hasValidUnlock())) return stamp({ error: GENERIC });
-  const open = await ticket(formData.get("challengeId"));
-  if (!open) return stamp({ error: EXPIRED });
-  if (!open.methods.email) return secondStep(open.challengeId, open.methods, { error: NO_EMAIL });
+  return unlessDatabaseDown(async () => {
+    if (!(await hasValidUnlock())) return stamp({ error: GENERIC });
+    const open = await ticket(formData.get("challengeId"));
+    if (!open) return stamp({ error: EXPIRED });
+    if (!open.methods.email) return secondStep(open.challengeId, open.methods, { error: NO_EMAIL });
 
-  // Wrong tries carry over to the new code, so asking again is no way around the limit.
-  const issued = await issueChallenge({ userId: open.owner.userId, email: open.owner.user.email, name: open.owner.user.name, purpose: "SIGN_IN" });
-  return issued.ok
-    ? secondStep(issued.challengeId, open.methods, { emailSent: true, notice: emailedNotice(open.owner.user.email) })
-    : issueError(issued);
+    // Wrong tries carry over to the new code, so asking again is no way around the limit.
+    const issued = await issueChallenge({ userId: open.owner.userId, email: open.owner.user.email, name: open.owner.user.name, purpose: "SIGN_IN" });
+    return issued.ok
+      ? secondStep(issued.challengeId, open.methods, { emailSent: true, notice: emailedNotice(open.owner.user.email) })
+      : issueError(issued);
+  }, () => stamp({ error: DATABASE_DOWN }));
 }
 
 export type PasskeyOptionsResult = { ok: true; passkeyChallengeId: string; options: unknown } | { ok: false; error: string };
 
 /** WebAuthn options for the passkey button on the second step. */
 export async function passkeySignInOptions(challengeId: string): Promise<PasskeyOptionsResult> {
-  if (!(await hasValidUnlock())) return { ok: false, error: GENERIC };
-  const open = await ticket(challengeId);
-  if (!open) return { ok: false, error: EXPIRED };
-  if (!open.methods.passkey) return { ok: false, error: "No passkey is set up for this account." };
-  const created = await passkeys.authenticationOptions(open.owner.userId, { rpID: await requestRelyingParty() });
-  return created ? { ok: true, passkeyChallengeId: created.challengeId, options: created.options } : { ok: false, error: "No passkey is set up for this account." };
+  return unlessDatabaseDown(async () => {
+    if (!(await hasValidUnlock())) return { ok: false, error: GENERIC };
+    const open = await ticket(challengeId);
+    if (!open) return { ok: false, error: EXPIRED };
+    if (!open.methods.passkey) return { ok: false, error: "No passkey is set up for this account." };
+    const created = await passkeys.authenticationOptions(open.owner.userId, { rpID: await requestRelyingParty() });
+    return created ? { ok: true, passkeyChallengeId: created.challengeId, options: created.options } : { ok: false, error: "No passkey is set up for this account." };
+  }, () => ({ ok: false, error: DATABASE_DOWN }));
 }
 
 /** Verifies the browser's passkey assertion and starts the session. */
@@ -222,27 +233,29 @@ export async function completePasskeySignIn(input: {
   response: AuthenticationResponseJSON;
   callbackUrl: string;
 }): Promise<SignInState> {
-  if (!input || typeof input.challengeId !== "string") return stamp({ error: GENERIC });
-  if (!(await hasValidUnlock())) return stamp({ error: GENERIC });
-  const open = await ticket(input.challengeId);
-  if (!open) return stamp({ error: EXPIRED });
-  if (!input.response || typeof input.response.id !== "string" || typeof input.passkeyChallengeId !== "string") {
-    return secondStep(open.challengeId, open.methods, { error: "The passkey answer was not readable. Try again." });
-  }
+  return unlessDatabaseDown(async () => {
+    if (!input || typeof input.challengeId !== "string") return stamp({ error: GENERIC });
+    if (!(await hasValidUnlock())) return stamp({ error: GENERIC });
+    const open = await ticket(input.challengeId);
+    if (!open) return stamp({ error: EXPIRED });
+    if (!input.response || typeof input.response.id !== "string" || typeof input.passkeyChallengeId !== "string") {
+      return secondStep(open.challengeId, open.methods, { error: "The passkey answer was not readable. Try again." });
+    }
 
-  const verified = await passkeys.verifyAuthentication({
-    ticketId: open.challengeId,
-    challengeId: input.passkeyChallengeId,
-    userId: open.owner.userId,
-    email: open.owner.user.email,
-    response: input.response,
-  });
-  if (!verified.ok) {
-    return verified.reason === "invalid"
-      ? secondStep(open.challengeId, open.methods, { error: PASSKEY_FAILED })
-      : stamp({ error: CODE_ERRORS[verified.reason] });
-  }
-  return finish(open.challengeId, input.callbackUrl);
+    const verified = await passkeys.verifyAuthentication({
+      ticketId: open.challengeId,
+      challengeId: input.passkeyChallengeId,
+      userId: open.owner.userId,
+      email: open.owner.user.email,
+      response: input.response,
+    });
+    if (!verified.ok) {
+      return verified.reason === "invalid"
+        ? secondStep(open.challengeId, open.methods, { error: PASSKEY_FAILED })
+        : stamp({ error: CODE_ERRORS[verified.reason] });
+    }
+    return finish(open.challengeId, input.callbackUrl);
+  }, () => stamp({ error: DATABASE_DOWN }));
 }
 
 /** The gate for passwordless sign-in: unlock cookie, the setting, and a per-address limit. */
@@ -261,26 +274,30 @@ export type PasswordlessOptionsResult = { ok: true; options: unknown } | { ok: f
  * browser shows every passkey saved for this site and the person picks theirs.
  */
 export async function passwordlessSignInOptions(): Promise<PasswordlessOptionsResult> {
-  const refused = await passwordlessAllowed();
-  if (refused) return { ok: false, error: refused };
-  return { ok: true, options: await passkeys.passwordlessOptions({ rpID: await requestRelyingParty() }) };
+  return unlessDatabaseDown(async () => {
+    const refused = await passwordlessAllowed();
+    if (refused) return { ok: false, error: refused };
+    return { ok: true, options: await passkeys.passwordlessOptions({ rpID: await requestRelyingParty() }) };
+  }, () => ({ ok: false, error: DATABASE_DOWN }));
 }
 
 /** Verifies a passwordless passkey assertion and starts the session for the passkey's owner. */
 export async function completePasswordlessSignIn(input: { response: AuthenticationResponseJSON; callbackUrl: string }): Promise<SignInState> {
-  // Each attempt needs fresh options, which count against the per-address limit.
-  if (!(await hasValidUnlock())) return stamp({ error: GENERIC });
-  if (!(await passkeySignInEnabled())) return stamp({ error: PASSWORDLESS_OFF });
-  if (!input?.response || typeof input.response.id !== "string") return stamp({ error: PASSKEY_FAILED });
+  return unlessDatabaseDown(async () => {
+    // Each attempt needs fresh options, which count against the per-address limit.
+    if (!(await hasValidUnlock())) return stamp({ error: GENERIC });
+    if (!(await passkeySignInEnabled())) return stamp({ error: PASSWORDLESS_OFF });
+    if (!input?.response || typeof input.response.id !== "string") return stamp({ error: PASSKEY_FAILED });
 
-  const verified = await passkeys.verifyPasswordless(input.response);
-  if (!verified.ok) return stamp({ error: verified.reason === "expired" ? "The passkey prompt expired. Try again." : PASSKEY_FAILED });
+    const verified = await passkeys.verifyPasswordless(input.response);
+    if (!verified.ok) return stamp({ error: verified.reason === "expired" ? "The passkey prompt expired. Try again." : PASSKEY_FAILED });
 
-  const user = await repos.users.findRef(verified.userId);
-  if (!user || user.disabledAt) return stamp({ error: PASSKEY_FAILED });
-  const opened = await openVerifiedTicket({ userId: user.id, email: user.email, method: "passkey" });
-  if (!opened.ok) return issueError(opened);
-  return finish(opened.challengeId, input.callbackUrl);
+    const user = await repos.users.findRef(verified.userId);
+    if (!user || user.disabledAt) return stamp({ error: PASSKEY_FAILED });
+    const opened = await openVerifiedTicket({ userId: user.id, email: user.email, method: "passkey" });
+    if (!opened.ok) return issueError(opened);
+    return finish(opened.challengeId, input.callbackUrl);
+  }, () => stamp({ error: DATABASE_DOWN }));
 }
 
 export async function signOutAction(): Promise<void> {

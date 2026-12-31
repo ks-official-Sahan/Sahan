@@ -1,11 +1,12 @@
 # Bug ledger: hallucinations, edge-case regressions, fixes.
 
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" column (yes / no / not checked). Hashes must exist in `git log`; write "uncommitted" otherwise.
 
 ## Known open issues
 
+- The hourly watchdog has never reported Neon usage: the GitHub Actions secret `CRON_SECRET` is missing, so the site does not slow down before the quota runs out. On 2026-12-31 Neon stopped the database. Setup: `docs/admin.md`, "Neon free limits".
 - pnpm 12 refuses to run scripts here (`ERR_PNPM_VERIFY_DEPS_BEFORE_RUN`): it no longer reads the `pnpm` field of `package.json`. The one override (`mysql2`) is already in `pnpm-workspace.yaml` too, and both copies must stay: Vercel installs with pnpm 9. Use pnpm 9 here, or set `pnpm_config_verify_deps_before_run=false` for a run.
 - Portfolio 4.4.0: the "not found" page and the chatbot's redaction word list use the code defaults, not the published Site-wide details.
 - At 200% browser text size the admin header is wider than the page, also with ordinary names.
@@ -60,6 +61,7 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 | Date | Hash | Area | What broke | Fix | AI hallucination? |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-31 | `fix/sign-in-database-down` | admin sign-in | Neon stopped the database at its quota (`53000`). Every sign-in step threw, and the page crashed with React error 441 | `lib/auth/database-down.ts`: each step says that the database is not answering | not checked |
 | 2026-12-28 | `test/security-ci` | admin sign-in | The proxy checked the session cookie with the raw `AUTH_SECRET`, the issuer with the trimmed one: a space around the value would have turned every admin request into a 404 | `lib/auth/session-cookie.ts` trims it the same way | yes |
 | 2026-12-28 | `test/security-ci` | tests and CI | Review findings: a pull request passed Visual with nothing to compare; the migration guard missed `DECIMAL(10,2) NOT NULL`; the chaos run ignored every server error; `E2E_SUITE` could be emptied by `.env.local`; the mutation check ignored Ctrl-C; the secret guard flagged `=== undefined` with extra spaces | Visual fails without accepted pictures; brackets are emptied before the column check; only the outage stretch of the log is left out; one `SUITE` value; awaited child process; lookarounds take the spaces | yes |
 | 2026-12-27 | `d35b901` | build | Vercel refused the lockfile (`ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`): it installs with pnpm 9, which does not read `overrides` from `pnpm-workspace.yaml` | The `mysql2` override is also in `package.json` `pnpm.overrides`; change both together | yes |

@@ -17,6 +17,7 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 ## AI upgrade: ai-core, blog-kit, chat-kit
 
+- Portfolio 4.5.1 (2026-12-31, `fix/sign-in-database-down`): sign-in shows a message when the database is down. Neon stopped production at its quota that day; the owner still has to add the GitHub secret `CRON_SECRET` so the usage guard runs.
 - Portfolio 4.5.0 (2026-12-31, `feat/feedback-invites`, merged to `master`): Feedback invites. One additive migration, `20261231120000_feedback_invites`, tested on a throwaway local database; the production build applies it. Not tested before release: a full submit in the browser (Turnstile fails closed in e2e) and a delivered invite email.
   - `/f/<token>` opens the Feedback form for one person, once, within 30 days. The token is `<random>.<tag>` like the sign-in links; only its hash is stored, so a link is shown once. The proxy answers 404 for a token this site never signed.
   - The database decides who uses a link: the Feedback and the claim commit together (`saver(area, check)` in `lib/neon/outbox.ts` undoes the save when the claim fails). Redis covers a post still in the queue (`lib/feedback/invite-use.ts`). A queued post whose link ended meanwhile stays as ordinary Pending Feedback.

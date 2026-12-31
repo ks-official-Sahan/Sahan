@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, statSync, writeFileSync } from "node:fs";
 
+import { E2E_USERS } from "./data";
+import { adminEnv, unlock } from "./helpers";
 import { expect, test } from "./test";
 
 /**
@@ -65,6 +67,17 @@ test("with the database unreachable, the site still answers and leaks nothing", 
 
   // The hidden admin stays hidden: an outage must not turn the 404 into an error page.
   expect((await request.get("/admin", { timeout: 20_000 })).status()).toBe(404);
+});
+
+test("signing in with the database unreachable says so instead of crashing", async ({ page }) => {
+  compose("start", "wsproxy");
+  await unlock(page);
+  compose("stop", "wsproxy");
+  await page.locator('input[name="email"]').fill(E2E_USERS.owner.email);
+  await page.locator('input[name="password"]').fill(adminEnv().password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "The database is not answering" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('input[name="email"]')).toHaveValue(E2E_USERS.owner.email);
 });
 
 test("when the database is back, the site reads it again without a restart", async ({ request }) => {
