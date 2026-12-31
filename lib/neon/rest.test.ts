@@ -19,16 +19,28 @@ afterEach(() => {
 
 const resting = async () => Object.fromEntries(await Promise.all(AREAS.map(async (area) => [area, await databaseResting(area)])));
 
-test("nothing rests before the first report, or at the normal level", async () => {
-  assert.deepEqual(Object.values(await resting()), [false, false, false, false, false, false]);
+test("only the feeds rest before the first report, or at the normal level", async () => {
+  assert.deepEqual(Object.values(await resting()), [false, false, false, false, true, false]);
   await setNeonLevel("normal");
-  assert.deepEqual(Object.values(await resting()), [false, false, false, false, false, false]);
+  assert.deepEqual(Object.values(await resting()), [false, false, false, false, true, false]);
   assert.equal(await databaseOnHold(), false);
 });
 
-test("at the save level only the scheduled jobs rest", async () => {
+test("at the save level only the scheduled jobs and the feeds rest", async () => {
   await setNeonLevel("save");
-  assert.deepEqual(await resting(), { chat: false, forms: false, email: false, jobs: true, feeds: false, pages: false });
+  assert.deepEqual(await resting(), { chat: false, forms: false, email: false, jobs: true, feeds: true, pages: false });
+});
+
+test("the feeds use the database when switched off, on a paid plan, or without a shared Redis", async () => {
+  await setNeonLevel("normal", { feeds: false });
+  assert.equal(await databaseResting("feeds"), false);
+  await setNeonLevel("normal");
+  process.env.NEON_BUDGET = "off";
+  assert.equal(await databaseResting("feeds"), false);
+  delete process.env.NEON_BUDGET;
+  plantStores({ redis: false });
+  await setNeonLevel("normal");
+  assert.equal(await databaseResting("feeds"), false);
 });
 
 test("at the stop level every area rests, except those switched off", async () => {

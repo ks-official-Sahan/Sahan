@@ -1,7 +1,10 @@
 import "server-only";
 
+import { after } from "next/server";
+
 import { getKv } from "@/lib/cache/redis";
 import { purgeRedisTag, readThrough } from "@/lib/cache/cached";
+import { purgeTags, retryPurge } from "@/lib/cache/purge";
 import type { Kv } from "@/lib/cache/memory";
 import { isDbUnavailable } from "@/lib/data";
 import { getEnv } from "@/lib/env";
@@ -64,9 +67,15 @@ export async function kept<T>(area: FallbackArea, name: string[], tags: string[]
   return readThrough(store, ["kept", ...name], tags, maxAgeSeconds ?? 0, read, async () => maxAgeSeconds === undefined);
 }
 
-/** Drops every copy under `tag`, after a change the copy must not outlive. A failed purge is logged, not thrown. */
+/** Drops every copy under `tag`, after a change the copy must not outlive. A failed purge is logged and tried again after the response, not thrown. */
 export async function forgetKept(tag: string): Promise<void> {
-  await purgeRedisTag(tag).catch((error: unknown) => log.warn("saved copy not purged", { tag, error: String(error) }));
+  const failed = await purgeTags([tag], purgeRedisTag);
+  if (failed.length === 0) return;
+  try {
+    after(() => retryPurge(failed, purgeRedisTag));
+  } catch {
+    // Outside a request: the failure is already logged.
+  }
 }
 
 /** Reads the database now and keeps the answer, for a copy that must be there before it is needed. */

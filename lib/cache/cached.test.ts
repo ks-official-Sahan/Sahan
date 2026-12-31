@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 
 import { purgeRedisTag, readThrough, retryUnavailable } from "./cached";
 import { MemoryKv } from "./memory";
@@ -116,4 +116,26 @@ test("while the database rests an old copy answers, a missing one is read once, 
   await store.set("tagversion:tag", "next-generation");
   assert.equal(await read(), "read 2");
   assert.equal(await readThrough(store, ["t", "resting"], ["tag"], 0, load), "read 3");
+});
+
+test("a copy is fresh for its whole life in one deployment, and for five minutes in another", async () => {
+  mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  try {
+    const store = new MemoryKv();
+    let loads = 0;
+    const read = (deployment?: string) => readThrough(store, ["t", "deploy"], ["tag"], 86_400, async () => `read ${(loads += 1)}`, undefined, deployment);
+    assert.equal(await read("one"), "read 1");
+    mock.timers.tick(23 * 3_600_000);
+    assert.equal(await read("one"), "read 1");
+    assert.equal(await read("two"), "read 2");
+    mock.timers.tick(299_000);
+    assert.equal(await read("one"), "read 2");
+    mock.timers.tick(2_000);
+    assert.equal(await read("one"), "read 3");
+    // A purge still drops it at once.
+    await store.set("tagversion:tag", "saved");
+    assert.equal(await read("one"), "read 4");
+  } finally {
+    mock.timers.reset();
+  }
 });

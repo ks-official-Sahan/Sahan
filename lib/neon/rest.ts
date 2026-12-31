@@ -1,6 +1,6 @@
 import "server-only";
 
-import { kv } from "@/lib/cache/redis";
+import { kv, kvBackend } from "@/lib/cache/redis";
 import { activeDatabase, type DatabaseName } from "@/lib/db/active";
 import { isBuildPhase } from "@/lib/db/state";
 import { readKvSetting } from "@/lib/settings/kv";
@@ -54,7 +54,11 @@ export async function databaseResting(area: FallbackArea, now = Date.now()): Pro
   if (isBuildPhase()) return false;
   if (!memo || now - memo.at >= MEMO_MS) memo = { at: now, state: await readNeonState(now) };
   const { level, fallbacks } = memo.state;
-  return fallbacks[area] && (level === "stop" || (area === "jobs" && level === "save"));
+  if (!fallbacks[area]) return false;
+  // Other sites call the feed about hourly, day and night, and each call woke the database for five minutes.
+  // Only with a shared Redis: on another instance's memory a removed key would live on.
+  if (area === "feeds" && !budgetOff() && kvBackend() === "upstash") return true;
+  return level === "stop" || (area === "jobs" && level === "save");
 }
 
 /** True when the monitors leave the database asleep between their two-hourly full passes: on Neon Free, unless switched off. */

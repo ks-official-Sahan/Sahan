@@ -21,9 +21,9 @@ import { kv, setShared } from "./redis";
 // (cacheMaxMemorySize: 0 in next.config.ts): a purge would reach only the
 // instance that ran it. A Redis (Upstash, or in-memory when unconfigured)
 // read-through runs inside the scope as the durable layer, so any instance
-// answers a warm key in one round trip instead of a database query. It is capped to a short
-// TTL and purged by tag on invalidate(), so it never outlives the data it
-// caches by more than that cap even if a purge is ever missed.
+// answers a warm key in one round trip instead of a database query. It is purged by tag on
+// invalidate(). Within one deployment a copy lives as long as the page does: a shorter
+// life woke the Neon database for five minutes each time one visitor came by.
 
 /**
  * Safety net: how often a page rebuilds when nothing invalidated it. A saved
@@ -55,8 +55,14 @@ const fillAttempts = () => (isBuildPhase() ? 4 : 2);
  */
 const FILL_ATTEMPT_MS = 10_000;
 
-/** Upper bound on how long the Redis read-through layer may serve a value. */
+/**
+ * Upper bound for a copy another deployment made (its code may have stored another shape, and a
+ * migration may have changed the data), and for a `live` source.
+ */
 const REDIS_CACHE_CAP_SECONDS = 300;
+
+/** This deployment, at build and at run time. Undefined off Vercel, where every copy keeps the short cap. */
+const DEPLOYMENT = process.env.VERCEL_DEPLOYMENT_ID || undefined;
 
 /**
  * How long a value stays in Redis after that, as the answer of last resort
@@ -90,6 +96,8 @@ interface Envelope<T> {
   g: string[];
   /** When it was read. Fresh for the caller's TTL, the last good copy after that. */
   t: number;
+  /** The deployment that read it, when the caller names one. */
+  d?: string;
 }
 
 const isEnvelope = <T,>(value: unknown): value is Envelope<T> =>
@@ -110,6 +118,7 @@ const sameGenerations = (a: readonly string[], b: readonly string[]) => a.length
  * content never comes back.
  * While the database rests (`resting`), any copy that no purge replaced
  * answers, and a value with no copy is read once and kept.
+ * With `deployment`, a copy from another one is fresh for REDIS_CACHE_CAP_SECONDS at most.
  * Exported for tests; use cached() everywhere else.
  */
 export async function readThrough<T>(
@@ -118,7 +127,8 @@ export async function readThrough<T>(
   tags: string[],
   ttlSeconds: number,
   load: () => Promise<T>,
-  resting: () => Promise<boolean> = async () => false
+  resting: () => Promise<boolean> = async () => false,
+  deployment?: string
 ): Promise<T> {
   const dataKey = redisDataKey(keyParts);
   let hit: unknown;
@@ -134,7 +144,8 @@ export async function readThrough<T>(
     return load();
   }
   const kept = isEnvelope<T>(hit) && sameGenerations(hit.g, generations) ? hit : null;
-  if (kept && Date.now() - kept.t < ttlSeconds * 1000) {
+  const freshSeconds = kept?.d === deployment ? ttlSeconds : Math.min(ttlSeconds, REDIS_CACHE_CAP_SECONDS);
+  if (kept && Date.now() - kept.t < freshSeconds * 1000) {
     noteCache("redisHit");
     return kept.v;
   }
@@ -154,7 +165,7 @@ export async function readThrough<T>(
     log.warn("database unavailable, serving the last good copy", { key: dataKey, ageSeconds: Math.round((Date.now() - kept.t) / 1000) });
     return kept.v;
   }
-  const envelope: Envelope<T> = { v: value, g: generations, t: Date.now() };
+  const envelope: Envelope<T> = { v: value, g: generations, t: Date.now(), d: deployment };
   // "Not found" answers stay short-lived: made-up addresses must not fill Redis.
   await store.set(dataKey, envelope, { ttlSeconds: value == null ? (rests ? 86_400 : ttlSeconds) : LAST_GOOD_SECONDS }).catch(() => false);
   return value;
@@ -233,7 +244,8 @@ async function cachedRun(id: string, args: unknown[]): Promise<unknown> {
     value = await load();
   } else {
     const keyParts = args.length === 0 ? id.split(":") : [...id.split(":"), JSON.stringify(args)];
-    value = await readThrough(kv, keyParts, entry.tags, Math.min(entry.revalidate, REDIS_CACHE_CAP_SECONDS), load, entry.live ? undefined : () => databaseResting("pages"));
+    const ttlSeconds = entry.live || !DEPLOYMENT ? Math.min(entry.revalidate, REDIS_CACHE_CAP_SECONDS) : entry.revalidate;
+    value = await readThrough(kv, keyParts, entry.tags, ttlSeconds, load, entry.live ? undefined : () => databaseResting("pages"), DEPLOYMENT);
   }
   return entry.select ? entry.select(value) : value;
 }

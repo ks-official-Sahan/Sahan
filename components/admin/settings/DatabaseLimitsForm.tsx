@@ -61,7 +61,7 @@ const AREAS: { area: FallbackArea; label: string; hint: string }[] = [
   { area: "forms", label: "Forms", hint: "Contact, feedback and privacy requests wait in the queue. Message emails still go out at once." },
   { area: "email", label: "Email", hint: "Delivery records wait in the queue." },
   { area: "jobs", label: "Scheduled jobs", hint: "Scheduled jobs wake the database less often. This one starts at the saving level." },
-  { area: "feeds", label: "Feeds", hint: "The GitHub feed API answers from a kept copy." },
+  { area: "feeds", label: "Feeds", hint: "The GitHub feed API answers from a kept copy. On Neon Free it always does." },
   { area: "pages", label: "Pages", hint: "Public pages and media links use kept copies." },
 ];
 

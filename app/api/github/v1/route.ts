@@ -34,8 +34,11 @@ export const maxDuration = 60;
 const NO_STORE = { "Cache-Control": "private, no-store" } as const;
 // lastUsedAt is written at most this often per client, not on every request.
 const TOUCH_EVERY_MS = 60 * 60 * 1000;
-/** A removed key stops working at once (its copy is dropped), and within this long if that purge failed. */
-const CLIENT_COPY_SECONDS = 3600;
+/**
+ * A removed key stops working at once (its copy is dropped), and within this long if that purge and its
+ * retries failed. Longer than the hour between two calls of a client, or the copy would never be used.
+ */
+const CLIENT_COPY_SECONDS = 6 * 3600;
 
 export const GET = timed(async function GET(request: NextRequest) {
   // Every answer carries the request id; answers past the key check also carry that key's rate headers.
@@ -56,8 +59,8 @@ export const GET = timed(async function GET(request: NextRequest) {
   const keyId = request.headers.get(KEY_HEADER) ?? "";
   if (!master || !KEY_ID_PATTERN.test(keyId)) return unauthorized();
 
-  // While the database rests the row comes from its encrypted copy (lib/neon/kept.ts). The copy is sealed with
-  // the server's own secret, dropped by every change in /admin/api-clients, and read again after an hour at most.
+  // On Neon Free the row comes from its encrypted copy (lib/neon/rest.ts, kept.ts). The copy is sealed with the
+  // server's own secret, dropped by every change in /admin/api-clients, and read again after six hours at most.
   const client = await kept("feeds", ["api-client", keyId], [TAGS.apiClients], () => repos.apiClients.findByKeyId(keyId), CLIENT_COPY_SECONDS);
   if (!client) return unauthorized();
   const now = new Date();
