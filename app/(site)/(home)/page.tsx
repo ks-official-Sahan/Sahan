@@ -10,7 +10,7 @@ import HomePageView from "@/components/pages/HomePageView";
 export const generateMetadata = (): Promise<Metadata> => sitePageMetadata("/", "home");
 
 export default async function Home() {
-  const [content, projects, experience, serviceGroups, skillGroups, feedback, feedbackText] = await Promise.all([
+  const [content, projects, experience, serviceGroups, skillGroups, feedback, feedbackText, about] = await Promise.all([
     getPageContent("home"),
     getProjects(Projects),
     getExperience(Experience),
@@ -18,6 +18,7 @@ export default async function Home() {
     getSkills(),
     getApprovedFeedback(),
     getPageContent("feedback"),
+    getPageContent("about"),
   ]);
-  return <HomePageView content={content} projects={projects} experience={experience} serviceGroups={serviceGroups} skillGroups={skillGroups} feedback={homeFeedback(feedback)} feedbackText={feedbackText} />;
+  return <HomePageView content={content} projects={projects} experience={experience} serviceGroups={serviceGroups} skillGroups={skillGroups} feedback={homeFeedback(feedback)} feedbackText={feedbackText} about={about.visibility} />;
 }

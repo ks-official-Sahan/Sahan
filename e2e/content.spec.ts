@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page, hydrating } from "./test";
+import type { APIRequestContext } from "@playwright/test";
 
 import { STORAGE_STATE } from "./helpers";
 
@@ -108,6 +109,13 @@ async function openSection(page: Page, slug: string, label: string): Promise<Loc
   return section;
 }
 
+/** The HTML of a public page. An error page must not pass for one that lacks something. */
+async function htmlOf(request: APIRequestContext, path: string): Promise<string> {
+  const response = await request.get(path);
+  expect(response.status(), path).toBe(200);
+  return response.text();
+}
+
 async function publishSection(page: Page, section: Locator) {
   await section.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect(page.getByText("Draft saved. Visitors do not see it until it is published.")).toBeVisible();
@@ -127,34 +135,36 @@ test("a section switched off leaves the public page, and comes back", async ({ p
   };
   try {
     await set(false);
-    await expect(async () => expect(await (await request.get("/contact")).text()).not.toContain(card)).toPass(EVENTUAL);
+    await expect(async () => expect(await htmlOf(request, "/contact")).not.toContain(card)).toPass(EVENTUAL);
   } finally {
     await set(true);
   }
-  await expect(async () => expect(await (await request.get("/contact")).text()).toContain(card)).toPass(EVENTUAL);
+  await expect(async () => expect(await htmlOf(request, "/contact")).toContain(card)).toPass(EVENTUAL);
 });
 
 test("the main button in Site-wide menus changes on every page", async ({ page, request }) => {
   test.setTimeout(120_000);
   const marker = `E2E ${Date.now().toString(36)}`;
-  const set = async (value: string) => {
+  const open = async () => {
     const section = await openSection(page, "site", "Menus");
-    const label = section.getByRole("group", { name: "Main button" }).getByRole("textbox").first();
-    const before = await label.inputValue();
-    if (before === value) return before;
+    return { section, label: section.getByRole("group", { name: "Main button" }).getByRole("textbox").first() };
+  };
+  const set = async (value: string) => {
+    const { section, label } = await open();
+    if ((await label.inputValue()) === value) return;
     await label.fill(value);
     await publishSection(page, section);
-    return before;
   };
-  const original = await set(marker);
+  const original = await (await open()).label.inputValue();
   try {
+    await set(marker);
     for (const path of ["/", "/cv", "/privacy"]) {
-      await expect(async () => expect(await (await request.get(path)).text()).toContain(marker)).toPass(EVENTUAL);
+      await expect(async () => expect(await htmlOf(request, path)).toContain(marker)).toPass(EVENTUAL);
     }
   } finally {
     await set(original);
   }
-  await expect(async () => expect(await (await request.get("/cv")).text()).not.toContain(marker)).toPass(EVENTUAL);
+  await expect(async () => expect(await htmlOf(request, "/cv")).not.toContain(marker)).toPass(EVENTUAL);
 });
 
 test("each page with its own view has a preview", async ({ page }) => {

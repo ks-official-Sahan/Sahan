@@ -82,7 +82,7 @@ async function ContentPageEditorContent({ params }: { params: Promise<{ page: st
                   history={editor.history}
                   ignoredReason={editor.ignoredReason}
                   canEdit={hasPermission(actor, definition.editPermission)}
-                  canPublish={hasPermission(actor, definition.publishPermission)}
+                  canPublish={hasPermission(actor, definition.editPermission) && hasPermission(actor, definition.publishPermission)}
                   previewHref={page === "site" ? undefined : `/preview/${page}`}
                 />
               </div>

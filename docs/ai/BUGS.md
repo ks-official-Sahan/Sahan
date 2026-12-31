@@ -6,7 +6,7 @@ Rule: one row per fix. Record the AI-caused part in the "AI hallucination?" colu
 
 ## Known open issues
 
-- pnpm 12 refuses to run scripts here (`ERR_PNPM_VERIFY_DEPS_BEFORE_RUN`): it no longer reads `pnpm.overrides` from `package.json`, and an install would drop the overrides. Move them to `pnpm-workspace.yaml` before the next install.
+- pnpm 12 refuses to run scripts here (`ERR_PNPM_VERIFY_DEPS_BEFORE_RUN`): it no longer reads the `pnpm` field of `package.json`. The one override (`mysql2`) is already in `pnpm-workspace.yaml` too, and both copies must stay: Vercel installs with pnpm 9. Use pnpm 9 here, or set `pnpm_config_verify_deps_before_run=false` for a run.
 - Portfolio 4.4.0: the "not found" page and the chatbot's redaction word list use the code defaults, not the published Site-wide details.
 - At 200% browser text size the admin header is wider than the page, also with ordinary names.
 - `/admin/works/projects` and `/works` render every project at once: about 14,000 elements at 120 projects.

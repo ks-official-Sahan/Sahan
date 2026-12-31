@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import type { PageContent } from "@/lib/cms/registry";
+import Link from "next/link";
 import { homeHref } from "@/lib/nav";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 
@@ -88,12 +89,12 @@ const HeroAssembly = ({ show, className }: { show: PageContent<"home">["visibili
       <ul aria-label="What I build, layer by layer" className="assembly-labels">
         {LAYERS.map((layer, i) => (
           <li key={layer.label}>
-            <a href={homeHref(`#${layer.section}`, show)} data-layer style={{ top: `calc(24% + ${i} * max(15%, 24px))` }}>
+            <Link href={homeHref(`#${layer.section}`, show)} data-layer style={{ top: `calc(24% + ${i} * max(15%, 24px))` }}>
               <span aria-hidden="true" className="assembly-n">
                 {i + 1}
               </span>
               {layer.label}
-            </a>
+            </Link>
           </li>
         ))}
       </ul>

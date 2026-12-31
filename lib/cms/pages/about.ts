@@ -319,6 +319,7 @@ export const aboutSections = {
       packages: "Packages",
       feedback: "Feedback",
     },
-    ["/about"]
+    // Home links to the services and skills here, and drops the link when they are hidden.
+    ["/about", "/"]
   ),
 } as const;

@@ -6,6 +6,7 @@ import { homeHref, isCurrentPage } from "./nav";
 test("a menu link is current on its page and the pages below it", () => {
   assert.equal(isCurrentPage("/updates", "/updates"), true);
   assert.equal(isCurrentPage("/updates/a-post", "/updates"), true);
+  assert.equal(isCurrentPage("/updates/a-post", "/updates/"), true);
   assert.equal(isCurrentPage("/updates-old", "/updates"), false);
   assert.equal(isCurrentPage("/about", "/updates"), false);
 });

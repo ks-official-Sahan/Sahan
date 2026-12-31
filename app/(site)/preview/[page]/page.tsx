@@ -60,7 +60,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ page: 
   let view: React.ReactNode;
   switch (page) {
     case "home":
-      view = <HomePageView content={home} projects={projects} experience={experience} serviceGroups={serviceGroups} skillGroups={skillGroups} feedback={feedback} feedbackText={feedbackText} />;
+      view = <HomePageView content={home} projects={projects} experience={experience} serviceGroups={serviceGroups} skillGroups={skillGroups} feedback={feedback} feedbackText={feedbackText} about={(await loadPreviewContent("about")).visibility} />;
       break;
     case "about": {
       const [about, githubStats, github, packages] = await Promise.all([loadPreviewContent("about"), getGitHubStats(), getGitHubShowcase(), getPackagesShowcase()]);

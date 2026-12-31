@@ -9,7 +9,8 @@ export function isCurrentPage(pathname: string, href: string): boolean {
   // A link to a part of a page is not a page of its own.
   if (/[?#]/.test(href)) return false;
   if (href === "/") return pathname === "/" || pathname === "/index";
-  return pathname === href || pathname.startsWith(`${href}/`);
+  const page = href.replace(/\/+$/, "");
+  return pathname === page || pathname.startsWith(`${page}/`);
 }
 
 /** Where a link to a part of Home goes when that part is hidden (Content, Home, Show or hide sections). */

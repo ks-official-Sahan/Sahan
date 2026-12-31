@@ -61,7 +61,7 @@ async function ContentPageContent({ searchParams }: PageProps) {
                 </span>
                 <span className="mt-1 block text-sm text-muted-foreground">{info.blurb}</span>
                 <span className="mt-3 block text-xs tabular-nums text-muted-foreground">
-                  {sections.length} sections, {live} edited and published
+                  {sections.length} {sections.length === 1 ? "section" : "sections"}, {live} edited and published
                 </span>
               </Link>
               {PAGES_WITHOUT_TEXT.has(page) ? null : (
