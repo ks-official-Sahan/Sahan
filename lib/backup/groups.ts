@@ -12,7 +12,7 @@ export const RESTORE_GROUPS = [
   { key: "leads", label: "Leads", tables: ["inquiries", "inquiry_email_events"] },
   { key: "emails", label: "Email log", tables: ["email_deliveries", "email_delivery_events"] },
   { key: "chatbot", label: "Chatbot", tables: ["chat_sessions", "chat_messages", "chat_training_entries", "knowledge_parts", "training_sources", "draft_answers", "chat_test_questions", "chat_daily_counts"] },
-  { key: "feedback", label: "Feedback", tables: ["feedback"] },
+  { key: "feedback", label: "Feedback", tables: ["feedback", "feedback_invites"] },
   { key: "trash", label: "Trash", tables: ["trash_items"] },
   { key: "apiClients", label: "API clients", tables: ["api_clients", "api_client_usage"] },
   { key: "webhooks", label: "Webhooks", tables: ["webhook_endpoints", "webhook_deliveries"] },

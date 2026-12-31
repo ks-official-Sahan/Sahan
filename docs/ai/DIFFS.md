@@ -1,6 +1,6 @@
 # Audit trail: merged PRs and recent commits on master.
 
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 Source of truth: git. This table is a snapshot generated from `git log`. Regenerate with:
 
@@ -12,6 +12,8 @@ git log --no-merges -n 60 --format='%h|%ad|%s' --date=short
 Summary = PR branch name (text after the last `/`), not a reviewed description. Read the PR for detail.
 
 Portfolio 4.3.0 (review fixes, e2e noise, AI and Media pages) is on master (PR 214).
+
+On master: Portfolio 4.5.0 (Feedback invites: single-use links, one additive migration), from `feat/feedback-invites`.
 
 Not on master yet: Portfolio 4.4.0 (CMS pages for Feedback, CV, Privacy request and Site-wide, show or hide switches) on `feat/cms-coverage`.
 

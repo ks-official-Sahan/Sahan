@@ -274,6 +274,18 @@ export function feedbackNotify(input: { name: string; roleLine?: string | null; 
   });
 }
 
+/** To a client the owner asks for Feedback. `note` is the owner's own words, as plain text. */
+export function feedbackInvite(input: { name: string; note?: string | null; url: string; days: number }): Rendered {
+  return renderVisitorEmail(`${oneLine(input.name, 40)}, how was it working with me?`, {
+    preheader: "A short form, about two minutes",
+    heading: "How was it working together?",
+    paragraphs: [`Hi ${who(input.name)}, I would love to hear how it was to work with me. It takes about two minutes, and you choose what to say.`],
+    ...(input.note ? { quote: input.note } : {}),
+    button: { label: "Share your feedback", url: input.url },
+    footnote: `This link is only for you, works once and ends in ${input.days} days. I asked you personally: there is no mailing list and no reminder. Reply to this email to have your details removed.`,
+  });
+}
+
 /** To the writer, on submit. Fixed words and their name only: their message is never echoed back. */
 export function feedbackThanks(input: { name: string }): Rendered {
   return renderVisitorEmail(`Thank you for your feedback, ${oneLine(input.name, 40)}`, {

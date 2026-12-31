@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 
 import { chatShownOn, questionsFor, type ChatPageSettings } from "@/lib/chatbot/pages";
+import { isFeedbackInvitePath } from "@/lib/feedback/invite-path";
 
 // `next/dynamic` with `ssr: false` is only allowed from a Client Component in
 // Next 16, so the lazy import lives here, one boundary below the server
@@ -16,6 +17,7 @@ const ChatWidget = dynamic(() => import("./ChatWidget"), { ssr: false });
 // when the visitor moves between pages.
 export default function ChatWidgetLoader({ greeting, ...settings }: ChatPageSettings & { greeting: string }) {
   const pathname = usePathname();
-  if (!chatShownOn(settings, pathname)) return null;
+  // The chat stores the page it was opened on, and an invite's path is a secret.
+  if (isFeedbackInvitePath(pathname) || !chatShownOn(settings, pathname)) return null;
   return <ChatWidget greeting={greeting} suggestedQuestions={questionsFor(settings, pathname)} />;
 }

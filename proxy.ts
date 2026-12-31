@@ -44,6 +44,7 @@ import { hasSessionCookie } from "@/lib/auth/session-cookie";
 import { previewRequestAllowed } from "@/lib/blog/preview-gate";
 import { deriveShareKey } from "@/lib/blog/share-link";
 import { limit } from "@/lib/cache/ratelimit";
+import { feedbackInviteToken } from "@/lib/feedback/invite-path";
 import { log } from "@/lib/log";
 import { maintenancePageHtml, retryAfterSeconds, type MaintenanceNotice } from "@/lib/admin/maintenance-page";
 import { adminHosts, type MediaHosts } from "@/lib/media/csp-hosts";
@@ -318,6 +319,11 @@ export async function proxy(request: NextRequest) {
     const allowed = previewRequestAllowed(pathname, searchParams.get("t"), await hasSessionCookie(request), secret ? deriveShareKey(secret) : null, Date.now());
     if (allowed === false) return locked(request);
   }
+
+  // 1d. A Feedback invite this site never signed gets a real 404 here, for the
+  // same reason, and without a database read.
+  const inviteToken = feedbackInviteToken(pathname);
+  if (inviteToken !== null && !verifyTokenTag(inviteToken, process.env.AUTH_SECRET)) return locked(request);
 
   const adminPage = isAdminPage(pathname);
   const adminApi = isAdminApi(pathname);

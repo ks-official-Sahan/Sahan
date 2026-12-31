@@ -53,7 +53,12 @@ function FeedbackDetail({ row, canModerate }: FeedbackDetailProps) {
       <PageHeader
         back={{ href: "/admin/feedback", label: "Feedback" }}
         title={row.name}
-        meta={<span className={STATUS_BADGE[row.status]}>{STATUS_LABEL[row.status]}</span>}
+        meta={
+          <>
+            <span className={STATUS_BADGE[row.status]}>{STATUS_LABEL[row.status]}</span>
+            {row.invited ? <span className={badgeClass}>Invited</span> : null}
+          </>
+        }
         description={row.roleLine ?? undefined}
         actions={
           <a href={`mailto:${encodeURIComponent(row.email)}`} className="inline-flex h-11 items-center rounded-full border border-input bg-card px-5 text-sm font-semibold hover:border-foreground/50 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

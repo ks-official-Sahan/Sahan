@@ -42,6 +42,8 @@ export const TAGS = {
   npmPackages: "npm:packages",
   /** Approved Feedback on the home page and /feedback (lib/feedback/public). */
   feedback: "feedback:public",
+  /** Saved copies of Feedback invites, read while the database rests (lib/feedback/invites). */
+  feedbackInvites: "feedback:invites",
   /** Copies that are only right within one stretch of saving the database (lib/neon). Purged when it ends. */
   neonRest: "neon:rest",
   /** The Monitors and the next scheduled post, as the saving checks know them (lib/monitoring/quiet). */

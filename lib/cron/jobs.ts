@@ -221,6 +221,18 @@ const FEEDBACK_PRUNE_BATCH = 100;
 
 export type FeedbackPruneDb = Pick<Repos, "feedback">;
 
+export const FEEDBACK_INVITE_KEEP_DAYS = 30;
+
+/** Deletes Feedback invites used, expired or revoked over 30 days ago: they hold a name and an email. */
+export async function feedbackInvitePruneJob(client: Pick<Repos, "feedbackInvites"> = repos, now = Date.now()): Promise<{ deleted: number; error?: string }> {
+  try {
+    return { deleted: await client.feedbackInvites.prune(new Date(now - FEEDBACK_INVITE_KEEP_DAYS * 24 * 60 * 60 * 1000)) };
+  } catch (error) {
+    log.error("feedback invite prune failed", { error: error instanceof Error ? error.message : String(error) });
+    return { deleted: 0, error: "feedback invite prune failed" };
+  }
+}
+
 /** Deletes Feedback Rejected over 30 days ago, and its avatar. Never restorable: it was never shown. */
 export async function feedbackPruneJob(
   client: FeedbackPruneDb = repos,
@@ -282,7 +294,7 @@ export async function conversationPruneJob(tx: typeof withTx = withTx, now = Dat
 export async function housekeepingPruneJob(
   options: { retentionDays?: number } = {}
 ): Promise<{ deleted: number; auditRows: number; revisions: number; sectionVersions: number; trash: number; webhooks: number; emails: number; apiUsage: number; conversations: number; error?: string }> {
-  const [auditResult, revisionResult, sectionResult, trashResult, webhookResult, emailResult, monitorResult, apiUsageResult, feedbackResult, aiResult, aiConfigResult, conversationResult, knowledgeResult, sessionResult] = await Promise.all([
+  const [auditResult, revisionResult, sectionResult, trashResult, webhookResult, emailResult, monitorResult, apiUsageResult, feedbackResult, feedbackInviteResult, aiResult, aiConfigResult, conversationResult, knowledgeResult, sessionResult] = await Promise.all([
     auditPruneJob(options),
     revisionPruneJob(),
     sectionPruneJob(),
@@ -292,6 +304,7 @@ export async function housekeepingPruneJob(
     monitorPruneJob(),
     apiUsagePruneJob(),
     feedbackPruneJob(),
+    feedbackInvitePruneJob(),
     aiActivityPruneJob(),
     aiConfigPruneJob(),
     conversationPruneJob(),
@@ -308,6 +321,7 @@ export async function housekeepingPruneJob(
     monitorResult.error ??
     apiUsageResult.error ??
     feedbackResult.error ??
+    feedbackInviteResult.error ??
     aiResult.error ??
     aiConfigResult.error ??
     conversationResult.error ??
@@ -324,6 +338,7 @@ export async function housekeepingPruneJob(
       monitorResult.deleted +
       apiUsageResult.deleted +
       feedbackResult.deleted +
+      feedbackInviteResult.deleted +
       aiResult.deleted +
       aiConfigResult.deleted +
       conversationResult.deleted +
