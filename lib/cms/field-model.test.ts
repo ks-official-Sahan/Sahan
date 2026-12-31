@@ -24,6 +24,7 @@ const fields: FieldDescriptor[] = [
   { kind: "select", key: "icon", label: "Icon", options: [{ value: "a", label: "A" }, { value: "b", label: "B" }] },
   { kind: "stringList", key: "tags", label: "Tags", itemLabel: "Tag", min: 1, max: 2, maxLength: 5 },
   listField,
+  { kind: "toggle", key: "shown", label: "Shown" },
 ];
 
 const valid = {
@@ -33,6 +34,7 @@ const valid = {
   icon: "a",
   tags: ["one"],
   points: [{ label: "First", meta: { note: "" } }],
+  shown: false,
 };
 
 describe("isSafeHref", () => {
@@ -56,6 +58,7 @@ describe("blank values", () => {
     assert.deepEqual(blankValue(fields[2]), { label: "", href: "" });
     assert.deepEqual(blankValue(fields[4]), []);
     assert.equal(blankValue(fields[3]), "a");
+    assert.equal(blankValue(fields[6]), false);
   });
 
   it("builds nested objects and list items", () => {
@@ -116,6 +119,11 @@ describe("validateValues", () => {
     assert.equal(errors.title, "Required");
     assert.equal(errors.icon, "Choose an option");
     assert.match(validateValues(fields, { ...valid, title: "x".repeat(11) }).title, /at most 10/);
+  });
+
+  it("wants a toggle to be on or off, and accepts off", () => {
+    assert.equal(validateValues(fields, { ...valid, shown: undefined }).shown, "Choose on or off");
+    assert.equal(validateValues(fields, { ...valid, shown: false }).shown, undefined);
   });
 
   it("leaves an optional text empty", () => {

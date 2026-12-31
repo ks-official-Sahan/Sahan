@@ -333,6 +333,28 @@ the same page (`manageUsers`); the system refuses to demote, disable or
 delete the last enabled `DEVELOPER`, so you can't lock yourself out of user
 management entirely.
 
+## Edit the public pages
+
+Open Content. Each page lists its sections; a section is saved as a draft, previewed,
+published, and can be put back to an earlier version.
+
+- **Pages:** Home, About, Works, Updates, Contact, Feedback, CV and Privacy request.
+- **Show or hide sections** is a section of its own on Home, About, Works, Contact and
+  CV. A part that is switched off keeps its words, and its text also leaves the
+  chatbot's Knowledge. The order of the sections is fixed.
+- **Site-wide** holds what every page shares: your role, employer, location and
+  education, your other names and online accounts, the menus, and the search titles
+  and descriptions. It needs the "manage settings" permission. It has no preview of its
+  own: identity drafts show in the previews of the other pages, menus and search titles
+  only once published.
+- Publishing a Site-wide section refreshes every public page, which uses Vercel ISR
+  write units. Collect small changes and publish them together.
+- **The client feedback section** on Home, About and Works is edited once, on Feedback.
+
+Still in the code: the email, phone and legal name (`config/site.ts`), the four legal
+pages, the consent line and field names of the feedback form. The "not found" page
+always shows the default menus, because reading them would make it answer 200.
+
 ## Restore a content version
 
 Every CMS section (`ContentBlock`) and every collection publish keeps its
@@ -340,9 +362,9 @@ previous versions. On the section's edit page, open version history and pick
 "Restore" on the version you want back — this writes a new draft from that
 version's data (never a hard rewrite of history) and still runs the same
 publish flow, so publishing the restored draft is a separate, explicit step.
-If the version no longer passes the current schema (a field was added since
-it was saved), the restore is refused with a message saying so, rather than
-silently dropping data.
+A field that was added since then gets its default text. If the version still
+does not pass the current schema (a limit was tightened, for example), the
+restore is refused with a message saying so, rather than silently dropping data.
 
 ## Rotate a secret
 

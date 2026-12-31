@@ -2,7 +2,7 @@
 
 Purpose: give a new chat session the state it needs in one read. Update at the end of each session.
 
-Last updated: 2026-12-28
+Last updated: 2026-12-30
 
 ## What this repo is
 
@@ -17,6 +17,11 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 ## AI upgrade: ai-core, blog-kit, chat-kit
 
+- Portfolio 4.4.0 (2026-12-30, `feat/cms-coverage`, not merged): the CMS covers every public page except the four legal ones. No migration; nothing changes on the site until something is published.
+  - New CMS pages in `lib/cms/pages/`: `feedback`, `cv`, `privacy-request` and `site` (identity, accounts, menus, search titles). `config/nav.ts` is gone; the menu defaults are in `site.ts`, and `Identity.accounts` replaces `Identity.profiles`.
+  - New field kind `toggle`, and `visibilitySection()` (`lib/cms/define.ts`) for the show or hide switches. There is no reordering.
+  - Page metadata comes from `sitePageMetadata()` (`lib/cms/page-metadata.ts`). The root layout keeps the code defaults, and the 404 shows the default menus: it must not await (it would answer 200).
+  - A `site` publish refreshes every public page (`lib/cache/plan.ts`). It also syncs the owner part of the Knowledge, only when that part exists already.
 - Portfolio 4.3.4 (2026-12-30, `fix/education-line`): the education line on /cv, /about, `llms.txt` and the Person JSON-LD names only the degree and IIC University of Cambodia. The owner asked for the teaching institute to be removed; do not add it back. No migration.
 - Portfolio 4.3.2 is on `test/security-ci` (2026-12-27): a security pass with fixes and new CI. No migration.
   - Fixed: the proxy skipped `/admin/*`, `/api/*` and `/preview/*` paths that end in a file extension (`.png`, `.js`), so the IP list, the unlock gate and the CSP did not run there. `proxy.ts` now matches those three prefixes whatever they end in.

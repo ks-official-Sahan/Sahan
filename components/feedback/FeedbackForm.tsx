@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Icon from "@/components/icons/Icon";
 import TurnstileWidget from "@/components/security/TurnstileWidget";
+import type { PageContent } from "@/lib/cms/registry";
 import { FEEDBACK_MESSAGE_MAX, FEEDBACK_MESSAGE_MIN } from "@/lib/feedback/limits";
 import { TURNSTILE_FEEDBACK_ACTION } from "@/lib/security/turnstile";
 import { cn } from "@/lib/utils";
@@ -19,6 +20,7 @@ const labelClass = "mb-2 block text-sm font-semibold";
 const hintClass = "font-normal opacity-60";
 
 interface FeedbackFormProps {
+  content: PageContent<"feedback">["form"];
   services: Array<{ id: string; name: string }>;
 }
 
@@ -37,7 +39,7 @@ function validate(form: FormData): Errors {
 
 const ORDER: Field[] = ["name", "email", "roleLine", "serviceGroupId", "rating", "message", "avatar", "consent"];
 
-const FeedbackForm = ({ services }: FeedbackFormProps) => {
+const FeedbackForm = ({ content, services }: FeedbackFormProps) => {
   const id = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -160,9 +162,9 @@ const FeedbackForm = ({ services }: FeedbackFormProps) => {
             <path className="feedback-check" d="M5 12.5l4.5 4.5L19 7.5" />
           </svg>
         </span>
-        <h2 className="text-xl font-semibold">Thank you for your feedback</h2>
+        <h2 className="text-xl font-semibold">{content.successTitle}</h2>
         <p className="max-w-[52ch] leading-relaxed opacity-80">
-          It means a lot. We&apos;ll review it soon, and you&apos;ll get an email when it&apos;s live on the site. A thank-you note is on its way to your inbox.
+          {content.successText}
         </p>
       </div>
     );
@@ -173,8 +175,8 @@ const FeedbackForm = ({ services }: FeedbackFormProps) => {
   return (
     <form ref={formRef} noValidate onSubmit={submit} aria-busy={submitting} className="flex flex-col gap-5 rounded-[20px] border border-bBORDERFADE bg-bCARD p-6 s640:p-8">
       <div>
-        <h2 className="text-xl font-semibold">Share your feedback</h2>
-        <p className="mt-2 text-sm leading-relaxed opacity-70">Worked with me? A few honest lines help others decide.</p>
+        <h2 className="text-xl font-semibold">{content.title}</h2>
+        <p className="mt-2 text-sm leading-relaxed opacity-70">{content.intro}</p>
       </div>
 
       <div className="grid grid-cols-1 gap-5 s640:grid-cols-2">
@@ -316,7 +318,7 @@ const FeedbackForm = ({ services }: FeedbackFormProps) => {
 
       <button type="submit" disabled={submitting} className="btn btn-primary">
         {submitting ? <Icon name="refresh" className="size-[18px] animate-spin" /> : <Icon name="send" className="size-[18px]" />}
-        {submitting ? "Sending…" : "Send feedback"}
+        {submitting ? "Sending…" : content.submitLabel}
       </button>
 
       <p role="alert" className="text-sm leading-relaxed text-red-700 empty:hidden dark:text-red-400">{formError}</p>

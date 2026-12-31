@@ -1,7 +1,7 @@
 "use client";
 
 import CountUp from "@/components/home/CountUp";
-import FeedbackSection from "@/components/home/FeedbackSection";
+import FeedbackSection, { type FeedbackText } from "@/components/home/FeedbackSection";
 import { HomeContainer, stagger } from "@/components/home/HomeSection";
 import WorksBehind from "@/components/works/WorksBehind";
 import WorksExplorer from "@/components/works/WorksExplorer";
@@ -19,14 +19,15 @@ interface WorksPageViewProps {
   skillGroups: SkillCategory[] | null;
   /** Featured Feedback; empty shows the invitation to write some. */
   feedback: PublicFeedback[];
+  feedbackText: FeedbackText;
 }
 
-export default function WorksPageView({ content, projects, finalCta, skillGroups, feedback }: WorksPageViewProps) {
-  const { hero } = content;
+export default function WorksPageView({ content, projects, finalCta, skillGroups, feedback, feedbackText }: WorksPageViewProps) {
+  const { hero, stats: labels, visibility: show } = content;
   const stats = [
-    { value: projects.length, label: "Projects" },
-    { value: projects.filter((project) => project.status === "live").length, label: "Live right now" },
-    { value: new Set(projects.map(teamOf)).size, label: "Teams and clients" },
+    { value: projects.length, key: "projects", label: labels.projects },
+    { value: projects.filter((project) => project.status === "live").length, key: "live", label: labels.live },
+    { value: new Set(projects.map(teamOf)).size, key: "teams", label: labels.teams },
   ].filter((stat) => stat.value > 0);
 
   return (
@@ -62,12 +63,12 @@ export default function WorksPageView({ content, projects, finalCta, skillGroups
                   {hero.description}
                 </p>
 
-                {stats.length > 0 && <dl
+                {show.stats && stats.length > 0 && <dl
                   style={stagger(3)}
                   className="hero-rise mt-2 flex flex-wrap gap-x-10 gap-y-4"
                 >
                   {stats.map((stat) => (
-                    <div key={stat.label} className="flex flex-col gap-1">
+                    <div key={stat.key} className="flex flex-col gap-1">
                       <dt className="order-2 text-sm opacity-70">
                         {stat.label}
                       </dt>
@@ -84,8 +85,8 @@ export default function WorksPageView({ content, projects, finalCta, skillGroups
       </section>
 
       <WorksExplorer content={content} projects={projects} />
-      <WorksBehind content={content} skillGroups={skillGroups} />
-      <FeedbackSection items={feedback} />
+      {show.behind && <WorksBehind content={content} skillGroups={skillGroups} />}
+      {show.feedback && <FeedbackSection items={feedback} content={feedbackText} />}
       {finalCta}
     </div>
   );

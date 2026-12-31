@@ -9,11 +9,13 @@ import Link from "next/link";
 import React from "react";
 
 interface ServiceOverviewSectionProps {
+  /** Off when About hides the full list this links to. */
+  linkToAll: boolean;
   content: PageContent<"home">["home"];
   serviceGroups?: ServiceCategory[] | null;
 }
 
-const ServiceOverviewSection = ({ content: home, serviceGroups }: ServiceOverviewSectionProps) => {
+const ServiceOverviewSection = ({ content: home, linkToAll, serviceGroups }: ServiceOverviewSectionProps) => {
   const categories = serviceGroups ?? MyServices.categories;
   const featuredServices = categories.find((category) => category.services.length > 0)?.services.slice(0, 3) ?? [];
 
@@ -24,7 +26,7 @@ const ServiceOverviewSection = ({ content: home, serviceGroups }: ServiceOvervie
         title={home.services.title}
         description={home.services.subtitle}
         action={
-          featuredServices.length > 0 && (
+          linkToAll && featuredServices.length > 0 && (
             <Link
               href="/about#services"
               className="btn btn-quiet btn-sm arrow-nudge"

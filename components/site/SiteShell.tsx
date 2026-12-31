@@ -9,6 +9,7 @@ import Navigation from "@/components/nav/Navigation";
 import JsonLd from "@/components/seo/JsonLd";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { AudioProvider } from "@/context/AudioContext";
+import type { PageContent } from "@/lib/cms/registry";
 
 /**
  * Public site chrome: skip link, providers, navigation, audio switch,
@@ -29,14 +30,17 @@ import { AudioProvider } from "@/context/AudioContext";
 export default function SiteShell({
   children,
   origin,
+  site,
 }: Readonly<{
   children: React.ReactNode;
   /** Host that answers. Omitted on the 404, which stays free of awaits. */
   origin?: string;
+  /** The site-wide content. The 404 passes the code defaults, for the same reason. */
+  site: PageContent<"site">;
 }>) {
   return (
     <ThemeProvider enableSystem attribute="class" defaultTheme="light" barColors={{ light: "#e7e7e3", dark: "#141517" }}>
-      <JsonLd origin={origin} />
+      <JsonLd origin={origin} site={site} />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[2000] focus:rounded-full focus:bg-bCHIPSELECTED focus:px-4 focus:py-2 focus:text-[#16171a] focus:outline-none"
@@ -48,9 +52,9 @@ export default function SiteShell({
         {/* Header and drawer sit outside <main>: the drawer pushes and scales
             <main> (style/globals.css .site-page), and a transformed ancestor
             would capture these fixed-position elements. */}
-        <Navigation />
+        <Navigation menu={site.navigation.menu} action={site.navigation.action} />
         <FloatingAudioSwitch />
-        <SitePalette />
+        <SitePalette menu={site.navigation.menu} action={site.navigation.action} />
         <PortraitViewer />
         {/* Vercel's scripts are served only on Vercel (elsewhere they 404 and log
             console errors), and load only after the visitor allows analytics. */}
@@ -59,7 +63,7 @@ export default function SiteShell({
           <div id="main-content" className="flex-1">
             {children}
           </div>
-          <Footer />
+          <Footer site={site} />
         </main>
       </AudioProvider>
     </ThemeProvider>

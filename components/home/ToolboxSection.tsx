@@ -21,11 +21,13 @@ const stackCategories = MySkills.tabs.categories.filter(
 // can be dragged, stepped or paused; reduced-motion visitors get wrapped chips.
 
 interface ToolboxSectionProps {
+  /** Off when About hides the full list this links to. */
+  linkToAll: boolean;
   content: PageContent<"home">["home"];
   skillGroups?: SkillCategory[] | null;
 }
 
-const ToolboxSection = ({ content: home, skillGroups }: ToolboxSectionProps) => {
+const ToolboxSection = ({ content: home, linkToAll, skillGroups }: ToolboxSectionProps) => {
   const categories = skillGroups ?? MySkills.tabs.categories;
   const stackCategories = categories.filter((category) => !softCategories.includes(category.category) && category.skills.length > 0);
 
@@ -36,7 +38,7 @@ const ToolboxSection = ({ content: home, skillGroups }: ToolboxSectionProps) => 
         title={home.toolbox.title}
         description={home.toolbox.subtitle}
         action={
-          stackCategories.length > 0 && (
+          linkToAll && stackCategories.length > 0 && (
             <Link
               href="/about#skills"
               className="btn btn-quiet btn-sm arrow-nudge"

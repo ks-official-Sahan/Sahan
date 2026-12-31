@@ -1,7 +1,7 @@
 // Cache tag scheme (docs/plan/admin-cms-adr.md, section 5.3). Pure: no Next
 // import, so the tags can be tested and reused by the invalidation plans.
 
-export const PAGE_SLUGS = ["home", "about", "works", "updates", "contact", "site"] as const;
+export const PAGE_SLUGS = ["home", "about", "works", "updates", "contact", "feedback", "cv", "privacy-request", "site"] as const;
 export type PageSlug = (typeof PAGE_SLUGS)[number];
 
 export const COLLECTIONS = ["projects", "experience", "services", "skills"] as const;

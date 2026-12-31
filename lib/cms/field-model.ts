@@ -22,6 +22,8 @@ export function blankValue(field: FieldDescriptor): unknown {
       return blankObject(field.fields);
     case "select":
       return field.options[0]?.value ?? "";
+    case "toggle":
+      return false;
   }
 }
 
@@ -103,6 +105,9 @@ export function validateValues(
         if (typeof value !== "string" || !field.options.some((option) => option.value === value)) {
           errors[key] = "Choose an option";
         }
+        break;
+      case "toggle":
+        if (typeof value !== "boolean") errors[key] = "Choose on or off";
         break;
       case "link": {
         const link = isObject(value) ? value : {};

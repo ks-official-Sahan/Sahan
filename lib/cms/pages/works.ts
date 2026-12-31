@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { defineSection, group, link, longtext, stringList, text } from "../define";
-import { href, items, long, optLong, str, strings } from "../schema-parts";
+import { defineSection, longtext, stringList, text, visibilitySection } from "../define";
+import { long, str, strings } from "../schema-parts";
 
 // Sections of the works page. Filled in by the page module of step 9.
 // Each section's `defaults()` adapts the current `contents/works.ts`.
@@ -30,6 +30,21 @@ export const worksSections = {
       description:
         "App-store products, client websites and the business systems behind them, such as POS and inventory. Open any project for its links and the story.",
     }),
+    consumers: ["/works"],
+  }),
+
+  stats: defineSection({
+    page: "works",
+    key: "stats",
+    label: "Numbers",
+    description: "Labels of the three numbers under the hero. The numbers are counted from your projects.",
+    schema: z.object({ projects: str(40), live: str(40), teams: str(40) }),
+    fields: [
+      text("projects", "All projects", { maxLength: 40 }),
+      text("live", "Live projects", { maxLength: 40 }),
+      text("teams", "Teams and clients", { maxLength: 40 }),
+    ],
+    defaults: () => ({ projects: "Projects", live: "Live right now", teams: "Teams and clients" }),
     consumers: ["/works"],
   }),
 
@@ -153,4 +168,5 @@ export const worksSections = {
     }),
     consumers: ["/works"],
   }),
+  visibility: visibilitySection("works", { stats: "Numbers", behind: "Behind the work", feedback: "Feedback" }, ["/works"]),
 } as const;

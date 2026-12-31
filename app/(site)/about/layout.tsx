@@ -1,8 +1,7 @@
-import { PageMetadata } from "@/config/site";
-import { pageMetadata } from "@/lib/metadata";
+import { sitePageMetadata } from "@/lib/cms/page-metadata";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = pageMetadata("/about", PageMetadata.about);
+export const generateMetadata = (): Promise<Metadata> => sitePageMetadata("/about", "about");
 
 export default function AboutLayout({
   children,

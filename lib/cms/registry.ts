@@ -1,6 +1,10 @@
 import { aboutSections } from "./pages/about";
 import { contactSections } from "./pages/contact";
+import { cvSections } from "./pages/cv";
+import { feedbackSections } from "./pages/feedback";
 import { homeSections } from "./pages/home";
+import { privacyRequestSections } from "./pages/privacy-request";
+import { siteSections } from "./pages/site";
 import { updatesSections } from "./pages/updates";
 import { worksSections } from "./pages/works";
 import type { PageContentOf, SectionDefinition } from "./types";
@@ -16,6 +20,11 @@ export const REGISTRY = {
   works: worksSections,
   updates: updatesSections,
   contact: contactSections,
+  feedback: feedbackSections,
+  cv: cvSections,
+  "privacy-request": privacyRequestSections,
+  /** What every page shares. It has no page of its own. */
+  site: siteSections,
 } as const;
 
 export type Registry = typeof REGISTRY;

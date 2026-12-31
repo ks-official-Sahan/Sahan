@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { HomeContent } from "@/contents/home";
-import { defineSection } from "@/lib/cms/define";
+import { defineSection, visibilitySection } from "@/lib/cms/define";
 import { str, long, optLong, href, linkSchema, strings, items } from "@/lib/cms/schema-parts";
 
 // Icon options for Why section benefits
@@ -27,7 +27,7 @@ export const heroSection = defineSection({
   fields: [
     { kind: "text", key: "status", label: "Status badge", maxLength: 50 },
     { kind: "text", key: "title", label: "Headline", maxLength: 100 },
-    { kind: "text", key: "subtitle", label: "Tagline", maxLength: 150, help: "Site.myRole and Site.org are interpolated at render time" },
+    { kind: "text", key: "subtitle", label: "Tagline", maxLength: 150, help: "One line under the heading. Mention your role and employer if you like: they are not filled in for you." },
     { kind: "link", key: "primary", label: "Primary button" },
     { kind: "link", key: "secondary", label: "Secondary button" },
   ],
@@ -382,4 +382,18 @@ export const homeSections = {
   process: processSection,
   finalCta: finalCtaSection,
   faq: faqSection,
+  visibility: visibilitySection(
+    "home",
+    {
+      teams: "Teams marquee",
+      works: "Featured works",
+      services: "Services",
+      why: "Why work with me",
+      process: { label: "Process", help: "Contact shows it too, with its own switch." },
+      toolbox: "Toolbox",
+      feedback: "Feedback",
+      faq: { label: "FAQ", help: "Off also removes the questions from search engines and the chatbot." },
+    },
+    ["/"]
+  ),
 };

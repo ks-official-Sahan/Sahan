@@ -39,7 +39,7 @@ test("staticTags lists every slug-independent tag once", () => {
   assert.equal(tags.some((tag) => tag.startsWith("blog:post:")), false);
 });
 
-test("isPageSlug accepts only the six page slugs", () => {
+test("isPageSlug accepts only the known page slugs", () => {
   for (const slug of PAGE_SLUGS) assert.equal(isPageSlug(slug), true);
   assert.equal(isPageSlug("blog"), false);
   assert.equal(isPageSlug(""), false);

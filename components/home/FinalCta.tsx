@@ -61,7 +61,7 @@ const FinalCta = ({ content: finalCta, channels }: FinalCtaProps) => {
       if (navigator.share) {
         await navigator.share({
           title: SiteMetadata.title,
-          text: `${SiteMetadata.title}, ${Site.myRole}`,
+          text: `${SiteMetadata.title}'s portfolio`,
           url: shareUrl,
         });
         return;

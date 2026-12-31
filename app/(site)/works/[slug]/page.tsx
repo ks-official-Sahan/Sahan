@@ -9,7 +9,8 @@ import ProjectLinks from "@/components/works/ProjectLinks";
 import ProjectPreview, { platformLabels, StatusBadge } from "@/components/works/ProjectPreview";
 import { Projects } from "@/contents/projects";
 import { developerPageOf, isWebsiteOnly, previewLink, resolveLinks, teamOf } from "@/lib/works/links";
-import { Site, SiteMetadata } from "@/config/site";
+import { SiteMetadata } from "@/config/site";
+import { getPageContent } from "@/lib/cms/loaders";
 import { getProjects } from "@/lib/collections";
 import { assetUrl } from "@/lib/image-loader.mjs";
 import { pageMetadata } from "@/lib/metadata";
@@ -51,7 +52,7 @@ export async function generateMetadata({
 
 export default async function ProjectPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const [projects, origin] = await Promise.all([getProjects(Projects), siteUrl()]);
+  const [projects, origin, { identity }] = await Promise.all([getProjects(Projects), siteUrl(), getPageContent("site")]);
   const index = projects.findIndex((item) => item.slug === slug);
   if (!projects[index]) notFound();
   const project = withPreviews(projects[index]);
@@ -83,7 +84,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
         "@id": SiteMetadata.personId,
         name: SiteMetadata.legalName,
         url: origin,
-        jobTitle: Site.myRole,
+        jobTitle: identity.role,
       },
       ...(project.organization
         ? { publisher: { "@type": "Organization", name: project.organization, url: project.organizationUrl } }

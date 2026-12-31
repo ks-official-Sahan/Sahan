@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { z } from "zod";
 
 import type { FieldDescriptor, SectionDefinition } from "./types";
 
@@ -68,3 +68,33 @@ export const select = (
   options: ReadonlyArray<{ value: string; label: string }>,
   extra: { help?: string } = {}
 ): FieldDescriptor => ({ kind: "select", key, label, options, ...extra });
+
+export const toggle = (key: string, label: string, extra: { help?: string } = {}): FieldDescriptor => ({
+  kind: "toggle",
+  key,
+  label,
+  ...extra,
+});
+
+/** The `visibility` section of a page: one switch per part that may be hidden, all on by default. */
+export function visibilitySection<K extends string>(
+  page: SectionDefinition["page"],
+  parts: Record<K, string | { label: string; help: string }>,
+  consumers: string[]
+): SectionDefinition<Record<K, boolean>> {
+  const keys = Object.keys(parts) as K[];
+  const every = <V>(value: V) => Object.fromEntries(keys.map((key) => [key, value])) as Record<K, V>;
+  return defineSection({
+    page,
+    key: "visibility",
+    label: "Show or hide sections",
+    description: "Switch a part of this page off without losing its words.",
+    schema: z.object(every(z.boolean())) as unknown as z.ZodType<Record<K, boolean>>,
+    fields: keys.map((key) => {
+      const part: string | { label: string; help: string } = parts[key];
+      return typeof part === "string" ? toggle(key, part) : toggle(key, part.label, { help: part.help });
+    }),
+    defaults: () => every(true),
+    consumers,
+  });
+}

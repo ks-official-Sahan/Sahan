@@ -27,7 +27,7 @@ type Access =
 
 const refuse = (error: string): ContentActionState => ({ ok: false, message: null, error });
 
-async function access(formData: FormData, permission: "edit" | "publish" | "both"): Promise<Access> {
+async function access(formData: FormData, permission: "edit" | "both"): Promise<Access> {
   const signedIn = await authorizeAction(null);
   if (!signedIn.ok) return { ok: false, state: refuse(signedIn.error) };
 
@@ -39,9 +39,7 @@ async function access(formData: FormData, permission: "edit" | "publish" | "both
   const needed =
     permission === "edit"
       ? [definition.editPermission]
-      : permission === "publish"
-        ? [definition.publishPermission]
-        : [definition.editPermission, definition.publishPermission];
+      : [definition.editPermission, definition.publishPermission];
   if (!needed.every(function (key) { return hasPermission(signedIn.user, key); })) {
     return { ok: false, state: refuse("You do not have permission to do that.") };
   }
@@ -134,9 +132,10 @@ export async function publishAction(_previous: ContentActionState, formData: For
   };
 }
 
-// Restoring an old version is a publishing decision (docs/plan/admin-cms-adr.md, section 9).
+// Restoring an old version is a publishing decision (docs/plan/admin-cms-adr.md, section 9),
+// and it replaces the draft, so it takes both permissions.
 export async function restoreAction(_previous: ContentActionState, formData: FormData): Promise<ContentActionState> {
-  const allowed = await access(formData, "publish");
+  const allowed = await access(formData, "both");
   if (!allowed.ok) return allowed.state;
 
   const version = Number.parseInt(String(formData.get("version") ?? ""), 10);

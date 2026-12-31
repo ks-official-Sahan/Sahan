@@ -32,10 +32,12 @@ test("a shared section revalidates every page that shows it", () => {
 test("publishing a site section also expires the site config, and seo adds the sitemap", () => {
   const identity = forContentPublish("site", { section: "identity" });
   assert.deepEqual(identity.tags, ["cms:page:site", "chatbot:knowledge", "site:config"]);
-  assert.deepEqual(identity.paths, PAGE_PATHS.site);
+  assert.deepEqual(identity.paths, [...PAGE_PATHS.site, "/api/content/v1/pages/site"]);
+  assert.deepEqual(identity.paths[0], { path: "/", type: "layout" });
+  assert.deepEqual(forContentPublish("site", { consumers: ["/about"] }).paths, identity.paths, "a site section is on every page, whatever it lists");
 
   const seo = forContentPublish("site", { section: "seo" });
-  assert.deepEqual(seo.paths, [...PAGE_PATHS.site, ...SITEMAP_PATHS]);
+  assert.deepEqual(seo.paths, [...PAGE_PATHS.site, "/api/content/v1/pages/site", ...SITEMAP_PATHS]);
 });
 
 test("a collection change refreshes home, about and works", () => {

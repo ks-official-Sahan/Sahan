@@ -6,14 +6,14 @@ import React from "react";
 import ThemeSwitch from "../theme/theme-switch";
 import Link from "next/link";
 import Icon from "@/components/icons/Icon";
-import { SiteNavigations } from "@/config/nav";
+import { isCurrentPage } from "@/lib/nav";
 import NavItem from "./NavItem";
 import { CommandPaletteTrigger } from "@/components/common/CommandPalette";
 
 // A floating island: brand first, the one filled action last (the two places
 // the eye lands), links between them. The island is ink in both themes, so it
 // carries the `dark` token scope itself and its children need no theme logic.
-const NavBar = ({ title, currentPath, opened, toggle }: NavBarProps) => {
+const NavBar = ({ title, menu, action, pathname, opened, toggle }: NavBarProps) => {
   // The portrait docks here once the hero's own portrait has scrolled under the
   // island. Pages with no hero portrait show it docked from the start (CSS).
   const [docked, setDocked] = React.useState(false);
@@ -23,7 +23,7 @@ const NavBar = ({ title, currentPath, opened, toggle }: NavBarProps) => {
     const seen = new IntersectionObserver(([entry]) => setDocked(!entry.isIntersecting), { rootMargin: "-72px 0px 0px 0px" });
     seen.observe(hero);
     return () => seen.disconnect();
-  }, [currentPath]);
+  }, [pathname]);
 
   return (
     <nav className="dark pointer-events-auto mx-auto flex h-14 w-full max-w-[26rem] items-center gap-1 rounded-full bg-[#16171a] pl-5 [html.dark_&]:bg-[#26272b] pr-1.5 text-[#e7e7e3] shadow-[inset_0_1px_0_rgb(255_255_255/0.1),0_14px_30px_-14px_rgb(0_0_0/0.5)] lg:w-fit lg:max-w-none">
@@ -35,12 +35,12 @@ const NavBar = ({ title, currentPath, opened, toggle }: NavBarProps) => {
         {title}
       </Link>
 
-      {/* The brand already links home. */}
+      {/* The brand already links home, and the button already goes to its page. */}
       <div className="hidden items-center gap-0.5 lg:flex">
-        {SiteNavigations.navbar
-          .filter((item) => item.path !== "/")
+        {menu
+          .filter((item) => item.href !== "/" && item.href !== action.href)
           .map((item) => (
-            <NavItem key={item.title} currentPath={currentPath} title={item.title} />
+            <NavItem key={item.href} item={item} current={isCurrentPage(pathname, item.href)} />
           ))}
       </div>
 
@@ -49,8 +49,8 @@ const NavBar = ({ title, currentPath, opened, toggle }: NavBarProps) => {
         <div className="hidden lg:block">
           <ThemeSwitch />
         </div>
-        <Link href="/contact" className="nav-cta btn btn-sm hidden s480:inline-flex lg:ml-1">
-          Start a project
+        <Link href={action.href} className="nav-cta btn btn-sm hidden s480:inline-flex lg:ml-1">
+          {action.label}
         </Link>
         <button
           type="button"

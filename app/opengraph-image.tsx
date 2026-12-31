@@ -1,13 +1,15 @@
 import { ImageResponse } from "next/og";
-import { Site, SiteMetadata } from "@/config/site";
+import { SiteMetadata } from "@/config/site";
+import { getPageContent } from "@/lib/cms/loaders";
 import { siteUrl } from "@/lib/site-url";
 
-export const alt = SiteMetadata.description;
+export const alt = `${SiteMetadata.legalName}, portfolio`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 export default async function OpengraphImage() {
-  const host = (await siteUrl()).replace("https://", "");
+  const [origin, site] = await Promise.all([siteUrl(), getPageContent("site")]);
+  const host = origin.replace("https://", "");
   return new ImageResponse(
     (
       <div
@@ -47,7 +49,7 @@ export default async function OpengraphImage() {
             display: "flex",
           }}
         >
-          {Site.myRole}
+          {site.identity.role}
         </div>
         <div
           style={{
@@ -57,7 +59,7 @@ export default async function OpengraphImage() {
             display: "flex",
           }}
         >
-          {SiteMetadata.description}
+          {site.seo.home.description}
         </div>
         <div
           style={{

@@ -67,6 +67,11 @@ export interface SelectField extends FieldBase {
   options: ReadonlyArray<{ value: string; label: string }>;
 }
 
+/** An on/off choice, stored as a boolean. */
+export interface ToggleField extends FieldBase {
+  kind: "toggle";
+}
+
 export type FieldDescriptor =
   | TextField
   | LongTextField
@@ -74,7 +79,8 @@ export type FieldDescriptor =
   | StringListField
   | ListField
   | GroupField
-  | SelectField;
+  | SelectField
+  | ToggleField;
 
 export interface SectionDefinition<T = unknown> {
   page: PageSlug;

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import NotFoundContent from "@/components/site/NotFoundContent";
 import SiteShell from "@/components/site/SiteShell";
+import { mergePage } from "@/lib/cms/loaders";
 
 // Every unmatched URL lands here, inside the thin root layout, so the page wraps
 // its content in SiteShell to keep the public navigation and footer. Unmatched
@@ -22,10 +23,11 @@ export const metadata: Metadata = {
 };
 
 // Keep SiteShell free of Suspense boundaries and suspending awaits, or the 404
-// would stream and answer 200.
+// would stream and answer 200. That is why the menu and footer here show the code
+// defaults and not what is published.
 export default function NotFound() {
   return (
-    <SiteShell>
+    <SiteShell site={mergePage("site", null)}>
       <NotFoundContent />
     </SiteShell>
   );

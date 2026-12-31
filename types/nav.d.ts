@@ -1,20 +1,25 @@
+type NavLink = { label: string; href: string };
+
 type NavItemProps = {
-  currentPath: string;
-  title: string;
-  path?: string;
+  item: NavLink;
+  current: boolean;
   className?: string;
 };
 
 type NavBarProps = {
   title: string;
-  currentPath: string;
+  menu: NavLink[];
+  action: NavLink;
+  pathname: string;
   opened: boolean;
   toggle: () => void;
 };
 
 type SideBarProps = {
-  currentPath: string;
   title: string;
+  menu: NavLink[];
+  action: NavLink;
+  pathname: string;
   opened: boolean;
   close: () => void;
 };

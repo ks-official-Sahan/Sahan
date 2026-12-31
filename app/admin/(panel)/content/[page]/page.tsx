@@ -29,11 +29,12 @@ async function ContentPageEditorContent({ params }: { params: Promise<{ page: st
   return (
     <div className="space-y-8">
       <PageHeader
-        title={`${info.label} page`}
+        title={page === "site" ? "Site-wide details" : `${info.label} page`}
         back={{ href: "/admin/content", label: "Content" }}
         description={
           <>
-            Open a section to change its wording. Visitors see a section only after it is published. Public page:{" "}
+            Open a section to change its wording. Visitors see a section only after it is published.{" "}
+            {page === "site" ? "Your drafts also show in the previews of the other pages, except the menus and search titles. See the site:" : "Public page:"}{" "}
             <a href={info.path} target="_blank" rel="noreferrer" className={linkClass}>
               {info.path}
               <span className="sr-only"> (opens in a new tab)</span>
@@ -81,8 +82,8 @@ async function ContentPageEditorContent({ params }: { params: Promise<{ page: st
                   history={editor.history}
                   ignoredReason={editor.ignoredReason}
                   canEdit={hasPermission(actor, definition.editPermission)}
-                  canPublish={hasPermission(actor, definition.publishPermission)}
-                  previewHref={`/preview/${page}`}
+                  canPublish={hasPermission(actor, definition.editPermission) && hasPermission(actor, definition.publishPermission)}
+                  previewHref={page === "site" ? undefined : `/preview/${page}`}
                 />
               </div>
             </details>

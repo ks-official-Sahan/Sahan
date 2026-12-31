@@ -1,6 +1,7 @@
 import FeedbackCard from "@/components/feedback/FeedbackCard";
 import SnapRow from "@/components/home/SnapRow";
 import Icon from "@/components/icons/Icon";
+import type { PageContent } from "@/lib/cms/registry";
 import type { PublicFeedback } from "@/lib/data/feedback";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
@@ -9,15 +10,17 @@ import Link from "next/link";
 // two entries never leaves a lone card in a three-column grid: below three,
 // the invitation to write fills the remaining cell.
 
-const WriteLink = ({ href }: { href: string }) => (
+type InviteText = PageContent<"feedback">["list"];
+
+const WriteLink = ({ href, label }: { href: string; label: string }) => (
   <Link href={href} className="btn btn-primary arrow-nudge">
-    Write feedback
+    {label}
     <Icon name="arrow-up-right" className="size-[18px]" />
   </Link>
 );
 
 /** A grid cell asking the visitor to add theirs, beside one or two cards. */
-export const FeedbackInvite = ({ href, className }: { href: string; className?: string }) => (
+export const FeedbackInvite = ({ href, content, className }: { href: string; content: InviteText; className?: string }) => (
   <div
     className={cn(
       "flex h-full flex-col items-start justify-between gap-6 rounded-[20px] border border-dashed border-bBORDERFADE bg-bCARD/40 p-6 s640:p-7",
@@ -25,12 +28,10 @@ export const FeedbackInvite = ({ href, className }: { href: string; className?: 
     )}
   >
     <div>
-      <p className="text-lg font-semibold">Worked with me too?</p>
-      <p className="mt-2 max-w-[40ch] leading-relaxed opacity-70">
-        Add a few honest lines about the project. They help the next client decide.
-      </p>
+      <p className="text-lg font-semibold">{content.inviteTitle}</p>
+      <p className="mt-2 max-w-[40ch] leading-relaxed opacity-70">{content.inviteText}</p>
     </div>
-    <WriteLink href={href} />
+    <WriteLink href={href} label={content.writeLabel} />
   </div>
 );
 
@@ -60,13 +61,13 @@ const GhostCard = ({ className }: { className?: string }) => (
 );
 
 /** Nothing published yet: the call to write, beside a preview of where it will show. */
-export const FeedbackEmpty = ({ href, title, text }: { href: string; title: string; text: string }) => (
+export const FeedbackEmpty = ({ href, title, text, content }: { href: string; title: string; text: string; content: InviteText }) => (
   <div className="reveal grid grid-cols-1 items-center gap-8 overflow-hidden rounded-[24px] border border-bBORDERFADE bg-bCARD/40 p-[clamp(1.5rem,4vw,2.75rem)] s768:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
     <div className="flex flex-col items-start gap-5">
       <p className="text-[length:clamp(1.25rem,1.05rem+0.8vw,1.6rem)] font-semibold leading-snug tracking-[-0.02em]">{title}</p>
       <p className="max-w-[46ch] leading-relaxed opacity-70">{text}</p>
-      <WriteLink href={href} />
-      <p className="text-sm opacity-75">Reviewed before it appears. Your email is never shown.</p>
+      <WriteLink href={href} label={content.writeLabel} />
+      <p className="text-sm opacity-75">{content.reviewNote}</p>
     </div>
     {/* Two offset outlines; the back one only from tablet up, where there is room. */}
     <div className="relative hidden s480:block">
@@ -78,13 +79,14 @@ export const FeedbackEmpty = ({ href, title, text }: { href: string; title: stri
 
 interface FeedbackGridProps {
   items: PublicFeedback[];
+  content: InviteText;
   /** Where "Write feedback" goes: the form's anchor. */
   inviteHref: string;
   /** "row": a swipe row on phones (sections). "wall": balanced columns (the Feedback page). */
   layout: "row" | "wall";
 }
 
-const FeedbackGrid = ({ items, inviteHref, layout }: FeedbackGridProps) => {
+const FeedbackGrid = ({ items, content, inviteHref, layout }: FeedbackGridProps) => {
   const count = items.length;
 
   if (count <= 2) {
@@ -95,6 +97,7 @@ const FeedbackGrid = ({ items, inviteHref, layout }: FeedbackGridProps) => {
         ))}
         <FeedbackInvite
           href={inviteHref}
+          content={content}
           className={cn("reveal", count === 2 && "s768:col-span-2 s768:flex-row s768:items-center lg:col-span-1 lg:flex-col lg:items-start")}
         />
       </div>

@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useRef } from "react";
 import Icon from "@/components/icons/Icon";
 import { useSwipeToClose } from "@/lib/use-swipe-to-close";
 import ThemeSwitch from "../theme/theme-switch";
-import { SiteNavigations } from "@/config/nav";
+import { isCurrentPage } from "@/lib/nav";
 import { Site } from "@/config/site";
 import LinkPendingHint from "./LinkPendingHint";
 
@@ -15,7 +15,7 @@ import LinkPendingHint from "./LinkPendingHint";
 // .site-page). role="dialog" + aria-modal, a focus trap, Escape, and focus returned to
 // the burger keep it a WCAG 2.2 AA modal; the page is inert while open, so a tap on the
 // card falls through to this layer and closes it.
-const SideBar = ({ currentPath, title, opened, close }: SideBarProps) => {
+const SideBar = ({ title, menu, action, pathname, opened, close }: SideBarProps) => {
   const panelRef = useRef<HTMLDivElement>(null);
   const columnRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -151,17 +151,17 @@ const SideBar = ({ currentPath, title, opened, close }: SideBarProps) => {
         {/* Big rows, right-aligned under the thumb and pushed to the bottom; hairlines group them. */}
         <nav aria-label="Site" className="-mr-1 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pr-1">
           <ul className="mt-auto flex flex-col pt-6">
-            {SiteNavigations.sidebar.map((item, index) => {
-              const current = currentPath === item.title.toLowerCase();
+            {menu.map((item, index) => {
+              const current = isCurrentPage(pathname, item.href);
               return (
-                <li key={item.title} className="drawer-item border-b border-black/10 dark:border-white/10" style={{ "--i": index + 1 } as React.CSSProperties}>
+                <li key={item.href} className="drawer-item border-b border-black/10 dark:border-white/10" style={{ "--i": index + 1 } as React.CSSProperties}>
                   <Link
-                    href={item.path}
+                    href={item.href}
                     aria-current={current ? "page" : undefined}
                     className="press relative flex min-h-14 items-center justify-end gap-3 py-2 text-right text-[26px] font-bold uppercase leading-none tracking-[-0.01em] text-black/50 transition-colors hover:text-black aria-[current=page]:text-black dark:text-white/50 dark:hover:text-white dark:aria-[current=page]:text-white"
                   >
                     {current && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-bCHIPSELECTED shadow-[0_0_12px_#91FF00]" />}
-                    {item.title}
+                    {item.label}
                     <LinkPendingHint />
                   </Link>
                 </li>
@@ -171,7 +171,7 @@ const SideBar = ({ currentPath, title, opened, close }: SideBarProps) => {
         </nav>
 
         {/* Ends on the main action: big, last, closest to the thumb. */}
-        <div className="drawer-item flex flex-col items-end gap-4 pt-5" style={{ "--i": SiteNavigations.sidebar.length + 1 } as React.CSSProperties}>
+        <div className="drawer-item flex flex-col items-end gap-4 pt-5" style={{ "--i": menu.length + 1 } as React.CSSProperties}>
           <div className="-mr-2.5 flex">
             <a href={Site.whatsAppUrl} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp (opens in a new tab)" className="press grid size-11 place-items-center rounded-full text-secondaryT transition-colors hover:text-black dark:hover:text-white">
               <Icon name="whatsapp" className="size-5" />
@@ -184,10 +184,10 @@ const SideBar = ({ currentPath, title, opened, close }: SideBarProps) => {
             </a>
           </div>
           <Link
-            href="/contact"
+            href={action.href}
             className="press flex h-12 w-full items-center justify-between gap-2 whitespace-nowrap rounded-full bg-bCHIPSELECTED pl-4 pr-1.5 text-[15px] font-semibold text-black shadow-[inset_0_1px_0_rgba(255,255,255,0.5),0_0_24px_rgba(145,255,0,0.25)]"
           >
-            Start a project
+            {action.label}
             <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-black text-bICON">
               <Icon name="arrow-narrow-right" className="size-4" />
             </span>

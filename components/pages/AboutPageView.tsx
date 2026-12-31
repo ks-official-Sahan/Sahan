@@ -6,7 +6,7 @@ import GitHubSection from "@/components/about/GitHubSection";
 import PackagesSection from "@/components/about/PackagesSection";
 import ServiceSection from "@/components/about/ServiceSection";
 import SkillSection from "@/components/about/SkillSection";
-import FeedbackSection from "@/components/home/FeedbackSection";
+import FeedbackSection, { type FeedbackText } from "@/components/home/FeedbackSection";
 import FinalCta from "@/components/home/FinalCta";
 import { HomeContainer } from "@/components/home/HomeSection";
 import ProofStrip from "@/components/home/ProofStrip";
@@ -24,6 +24,7 @@ import React from "react";
 interface AboutPageViewProps {
   content: PageContent<"about">;
   home: PageContent<"home">;
+  site: PageContent<"site">;
   githubStats: GitHubStats;
   /** Null when GitHub is unreachable: the section is left out. */
   github: GitHubShowcase | null;
@@ -35,27 +36,31 @@ interface AboutPageViewProps {
   skillGroups: SkillCategory[] | null;
   /** Featured Feedback; empty shows the invitation to write some. */
   feedback: PublicFeedback[];
+  feedbackText: FeedbackText;
 }
 
 // Story order: who -> proof -> the facts -> the person behind it -> what I do -> what I
 // use -> where I have done it -> what I am building now -> what others say ->
 // how to reach me.
-const AboutPageView = ({ content, home, githubStats, github, packages, projects, experience, serviceGroups, skillGroups, feedback }: AboutPageViewProps) => (
-  <div className="w-full overflow-clip font-medium">
-    <AboutHero content={content} channels={home.channels} />
-    <HomeContainer className="mt-10">
-      <ProofStrip content={home.proof} projects={projects} skillGroups={skillGroups} />
-    </HomeContainer>
-    <AboutFacts />
-    <AboutBento content={content} githubStats={githubStats} />
-    <ServiceSection content={content} home={home} serviceGroups={serviceGroups} />
-    <SkillSection content={content} categories={skillGroups} />
-    <ExperienceSection content={content} entries={experience} />
-    {github && <GitHubSection data={github} content={content.github} />}
-    {packages && <PackagesSection data={packages} content={content.packages} />}
-    <FeedbackSection items={feedback} />
-    <FinalCta content={home.finalCta} channels={home.channels} />
-  </div>
-);
+const AboutPageView = ({ content, home, site, githubStats, github, packages, projects, experience, serviceGroups, skillGroups, feedback, feedbackText }: AboutPageViewProps) => {
+  const { visibility: show } = content;
+  return (
+    <div className="w-full overflow-clip font-medium">
+      <AboutHero content={content} channels={home.channels} identity={site.identity} />
+      <HomeContainer className="mt-10">
+        <ProofStrip content={home.proof} projects={projects} skillGroups={skillGroups} />
+      </HomeContainer>
+      {show.facts && <AboutFacts content={content.facts} site={site} />}
+      {show.bento && <AboutBento content={content} githubStats={githubStats} />}
+      {show.services && <ServiceSection content={content} home={home} serviceGroups={serviceGroups} />}
+      {show.skills && <SkillSection content={content} categories={skillGroups} />}
+      {show.experience && <ExperienceSection content={content} entries={experience} />}
+      {show.github && github && <GitHubSection data={github} content={content.github} />}
+      {show.packages && packages && <PackagesSection data={packages} content={content.packages} />}
+      {show.feedback && <FeedbackSection items={feedback} content={feedbackText} />}
+      <FinalCta content={home.finalCta} channels={home.channels} />
+    </div>
+  );
+};
 
 export default AboutPageView;
