@@ -1,5 +1,11 @@
 # @sahan-sac/media-kit
 
+## 0.7.2
+
+### Patch Changes
+
+- b4e955f: Text with one character repeated many thousands of times no longer stalls the parsers. The regular expressions for HTML tags, chart tables, slugs, page paths, email addresses, mailboxes, bearer tokens and bucket listings took time that grew with the square of the length or worse; they now read the text once.
+
 ## 0.7.1
 
 ### Patch Changes
