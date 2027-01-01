@@ -1,5 +1,12 @@
 # @sahan-sac/blog-kit
 
+## 1.1.4
+
+### Patch Changes
+
+- 0c20041: A backslash in a table cell is escaped in Markdown. A cell with `\|` was split in two and the last cell of the row was lost.
+- @sahan-sac/ai-core@1.1.4
+
 ## 1.1.3
 
 ### Patch Changes
