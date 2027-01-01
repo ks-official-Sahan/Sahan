@@ -1,5 +1,12 @@
 # @sahan-sac/chat-kit
 
+## 1.1.3
+
+### Patch Changes
+
+- 0748262: The reply filter reads each Markdown link target once. A reply with "](" repeated about a thousand times took seconds.
+- @sahan-sac/ai-core@1.1.3
+
 ## 1.1.2
 
 ### Patch Changes
