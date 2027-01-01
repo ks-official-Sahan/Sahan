@@ -18,6 +18,7 @@ test("tags are removed without building a new one, and a lone < stays", () => {
 
 test("repeated characters do not stall a reply or a visitor message", () => {
   quick(() => filterModelOutput("<".repeat(100_000)));
+  quick(() => filterModelOutput("](".repeat(50_000)));
   quick(() => extractContact("a".repeat(100_000)));
 });
 

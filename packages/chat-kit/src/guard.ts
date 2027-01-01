@@ -81,7 +81,9 @@ function repeatsPrivate(text: string, privateText: string, publicText: string): 
 const ADMIN_PATH = /\/(?:a|%[46]1)(?:d|%[46]4)(?:m|%[46]d)(?:i|%[46]9)(?:n|%[46]e)[^\s]*/gi;
 const URL_LIKE = /(?:https?:|mailto:|www\.)[^\s<>\[\]()]+/gi;
 // A Markdown target a browser reads differently from URL_LIKE, e.g. "/\\evil.com" or "https://site[@evil.com".
-const TRICK_TARGET = /\]\([^)\s]*[[\]\\(<>][^)\s]*\)/g;
+// The ")" is optional so that an unclosed target is read once, not again from every "](" in it.
+const LINK_TARGET = /\]\(([^)\s]*)(\)?)/g;
+const TRICK_CHARACTER = /[[\]\\(<>]/;
 const EMAIL = /[\w.+-]+@(?:[a-z0-9-]+\.)+[a-z]{2,}\b/gi;
 // Never across ". ", or a number that ends a sentence would run into the next one.
 const PHONE = /\+\d(?:(?:[ .-]| ?\(|\)[ .-]?)?\d){7,14}/g;
@@ -148,7 +150,9 @@ export function filterReply(text: string, options: ReplyFilter = {}): string | n
   const hostAllowed = (host: string) =>
     allowedHosts.has(host) || Boolean(options.siteHostname && host.endsWith("." + options.siteHostname));
 
-  filtered = filtered.replace(TRICK_TARGET, "]([link])");
+  filtered = filtered.replace(LINK_TARGET, (whole, target: string, close: string) =>
+    close && TRICK_CHARACTER.test(target) ? "]([link])" : whole
+  );
   // Requires a scheme or "www.", so prose like "Next.js" or "e.g." is not a URL.
   filtered = filtered.replace(URL_LIKE, (url) => {
     const lowered = url.toLowerCase();

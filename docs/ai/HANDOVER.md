@@ -17,7 +17,8 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 ## AI upgrade: ai-core, blog-kit, chat-kit
 
-- Portfolio 4.6.2 (2027-01-01, `fix/code-scanning`): the valid CodeQL alerts. No migration.
+- Portfolio 4.6.3 (2027-01-01): the same fix for the link-target pattern in `packages/chat-kit/src/guard.ts` (alert 91).
+- Portfolio 4.6.2 (2027-01-01, `b4e955ff`): the valid CodeQL alerts. No migration.
   - Regular expressions that stalled on repeated characters are linear now, in six packages (changeset `linear-patterns`, tests in `redos.regression.test.ts`). Do not replace `stripTags` with `/<[^<>]*>/g`: `<<b>script>` would become `<script>`.
   - `claude-pr-review.yml` takes the Claude and bun settings from the default branch before the step that holds the OAuth token. Not run on a real pull request yet.
   - CodeQL may keep the two checkout alerts open: the review has to read the pull request's code. The other open alerts are in tests, local scripts, or false positives.
