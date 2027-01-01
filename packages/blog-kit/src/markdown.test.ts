@@ -147,3 +147,11 @@ test("empty input converts to an empty string in both directions", () => {
   assert.equal(htmlToMarkdown(""), "");
   assert.equal(htmlToMarkdown("   "), "");
 });
+
+test("a table cell keeps its backslashes and pipes through Markdown", () => {
+  for (const cell of ["a\\|b", "a\\b", "C:\\*x", "a|b", "end\\"]) {
+    const html = `<table><thead><tr><th>H</th><th>V</th></tr></thead><tbody><tr><th>${cell}</th><td>z</td></tr></tbody></table>`;
+    const cells = [...markdownToHtml(htmlToMarkdown(html)).matchAll(/<td>(.*?)<\/td>/g)].map((match) => match[1]);
+    assert.deepEqual(cells, [cell, "z"]);
+  }
+});

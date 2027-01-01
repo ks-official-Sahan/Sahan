@@ -17,6 +17,7 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 ## AI upgrade: ai-core, blog-kit, chat-kit
 
+- Portfolio 4.6.4 (2027-01-01): a backslash in a blog table cell survives the trip through Markdown (alert 21).
 - Portfolio 4.6.3 (2027-01-01): the same fix for the link-target pattern in `packages/chat-kit/src/guard.ts` (alert 91).
 - Portfolio 4.6.2 (2027-01-01, `b4e955ff`): the valid CodeQL alerts. No migration.
   - Regular expressions that stalled on repeated characters are linear now, in six packages (changeset `linear-patterns`, tests in `redos.regression.test.ts`). Do not replace `stripTags` with `/<[^<>]*>/g`: `<<b>script>` would become `<script>`.

@@ -191,7 +191,7 @@ turndown.addRule("table", {
     const table = node as HTMLElement;
     const rows = Array.from(table.querySelectorAll("tr"));
     if (rows.length === 0) return "";
-    const cellText = (cell: Element) => (cell.textContent || "").trim().replace(/\|/g, "\\|") || " ";
+    const cellText = (cell: Element) => (cell.textContent || "").trim().replace(/[\\|]/g, "\\$&") || " ";
     const lines = rows.map((row) => `| ${Array.from(row.children).map(cellText).join(" | ")} |`);
     const columnCount = rows[0].children.length;
     lines.splice(1, 0, `| ${Array.from({ length: columnCount }, () => "---").join(" | ")} |`);
