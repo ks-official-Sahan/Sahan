@@ -64,7 +64,7 @@ const SAFE_PATH = /^\/[A-Za-z0-9\-._~%/]*$/;
 export function normalizePath(raw: unknown): string | null {
   if (typeof raw !== "string" || !raw.startsWith("/") || raw.startsWith("//")) return null;
   let path = raw.split(/[?#]/, 1)[0] ?? "";
-  if (path.length > 1) path = path.replace(/\/+$/, "");
+  if (path.length > 1) path = path.replace(/(?<!\/)\/+$/, "");
   if (path.length === 0 || path.length > MAX_PATH || !SAFE_PATH.test(path)) return null;
   if (/^\/(admin|api|_next)(\/|$)/.test(path) || path.includes("..")) return null;
   return path;

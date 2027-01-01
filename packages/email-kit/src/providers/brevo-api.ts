@@ -17,10 +17,10 @@ interface Mailbox {
 
 /** `"Name" <a@b.cd>` or `a@b.cd` to Brevo's `{ email, name }`. */
 export function toBrevoMailbox(mailbox: string): Mailbox {
-  const match = /^\s*"?([^"<]*?)"?\s*<([^<>]+)>\s*$/.exec(mailbox);
+  const match = /^(?:"([^"<]*)"\s*|([^"<]*))<([^<>]+)>$/.exec(mailbox.trim());
   if (!match) return { email: mailbox.trim() };
-  const name = match[1]?.trim();
-  const email = (match[2] ?? "").trim();
+  const name = (match[1] ?? match[2] ?? "").trim();
+  const email = (match[3] ?? "").trim();
   return name ? { email, name } : { email };
 }
 

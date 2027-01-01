@@ -1,5 +1,6 @@
 import { findSecrets } from "@sahan-sac/ai-core/guard";
 
+import { stripTags } from "./chart";
 import { repositoryText, workText, type PrivateSourceKind, type RepositorySource, type WorkSource } from "./sources";
 
 // What a private Post source may send, and what its text may not contain.
@@ -190,7 +191,7 @@ export function mentionIn(text: string, watch: SourceWatch): "name" | "link" | n
   const linked = watch.links.map(linkForm).some((link) => link.length > 1 && new RegExp(`${link.startsWith("/") ? "" : "(?<![\\p{L}\\p{N}_])"}${escape(link)}(?![\\p{L}\\p{N}_-])`, "u").test(raw));
   if (linked) return "link";
 
-  const variants = [words(decoded), words(decoded.replace(/<[^>]*>/g, ""))];
+  const variants = [words(decoded), words(stripTags(decoded))];
   const named = watch.names.map(words).some((name) => {
     if (!name) return false;
     const joined = name.replaceAll(" ", "");

@@ -48,7 +48,31 @@ export function unescapeHtml(value: string): string {
 }
 
 export function stripTags(html: string): string {
-  return html.replace(/<[^>]+>/g, "");
+  // Not a regex: /<[^>]+>/g is quadratic on a run of "<".
+  let text = "";
+  let from = 0;
+  for (;;) {
+    const open = html.indexOf("<", from);
+    const close = open === -1 ? -1 : html.indexOf(">", open);
+    if (close === -1) return text + html.slice(from);
+    text += html.slice(from, open);
+    from = close + 1;
+  }
+}
+
+/** What is inside each `<tag>` element, in order. The chart table never nests one tag in itself. */
+function contentsOf(html: string, tag: string): string[] {
+  const found: string[] = [];
+  const closing = `</${tag}>`;
+  let from = 0;
+  for (;;) {
+    const open = html.indexOf(`<${tag}`, from);
+    const start = open === -1 ? -1 : html.indexOf(">", open);
+    const end = start === -1 ? -1 : html.indexOf(closing, start);
+    if (end === -1) return found;
+    found.push(html.slice(start + 1, end));
+    from = end + closing.length;
+  }
 }
 
 /** Plain text (already HTML-decoded) out of a fragment sanitizeRich has kept — trims incidental whitespace from multi-line source. */
@@ -110,26 +134,25 @@ export function extractChartSpec(figureHtml: string): ChartSpec | null {
   const type = figureMatch[1] as ChartType;
   const inner = figureMatch[2];
 
-  const captionMatch = inner.match(/<figcaption>([\s\S]*?)<\/figcaption>/);
-  const title = captionMatch ? textOf(captionMatch[1]) || undefined : undefined;
+  const [caption] = contentsOf(inner, "figcaption");
+  const title = caption ? textOf(caption) || undefined : undefined;
 
-  const theadMatch = inner.match(/<thead>([\s\S]*?)<\/thead>/);
-  const tbodyMatch = inner.match(/<tbody>([\s\S]*?)<\/tbody>/);
-  if (!theadMatch || !tbodyMatch) return null;
+  const [thead] = contentsOf(inner, "thead");
+  const [tbody] = contentsOf(inner, "tbody");
+  if (thead === undefined || tbody === undefined) return null;
 
-  const headerCells = [...theadMatch[1].matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((match) => textOf(match[1]));
+  const headerCells = contentsOf(thead, "th").map(textOf);
   if (headerCells.length < 2) return null;
   const seriesNames = headerCells.slice(1);
 
   const labels: string[] = [];
   const seriesData: number[][] = seriesNames.map(() => []);
-  for (const rowMatch of tbodyMatch[1].matchAll(/<tr>([\s\S]*?)<\/tr>/g)) {
-    const row = rowMatch[1];
-    const rowHeaderMatch = row.match(/<th[^>]*>([\s\S]*?)<\/th>/);
-    if (!rowHeaderMatch) return null;
-    labels.push(textOf(rowHeaderMatch[1]));
+  for (const row of contentsOf(tbody, "tr")) {
+    const [rowHeader] = contentsOf(row, "th");
+    if (rowHeader === undefined) return null;
+    labels.push(textOf(rowHeader));
 
-    const values = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((match) => Number(textOf(match[1])));
+    const values = contentsOf(row, "td").map((cell) => Number(textOf(cell)));
     if (values.length !== seriesNames.length || values.some((value) => !Number.isFinite(value))) return null;
     values.forEach((value, index) => seriesData[index].push(value));
   }

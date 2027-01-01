@@ -20,9 +20,9 @@ export function slugify(input: string): string {
     .replace(/[̀-ͯ]/g, "") // strip accents
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
+    .replace(/^-|-$/g, "") // one at most: the line above joins every run
     .slice(0, SLUG_MAX_LENGTH)
-    .replace(/-+$/g, "");
+    .replace(/-$/, "");
   return base;
 }
 

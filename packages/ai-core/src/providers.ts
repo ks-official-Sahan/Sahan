@@ -878,7 +878,7 @@ export function anthropicProvider(config: {
     apiKey: config.apiKey,
     // The SDK sends an apiKey as Authorization: Bearer; Anthropic's key header is x-api-key.
     defaultHeaders: { "x-api-key": config.apiKey, Authorization: null },
-    baseURL: (config.baseUrl || "https://api.anthropic.com").replace(/\/+$/, ""),
+    baseURL: (config.baseUrl || "https://api.anthropic.com").replace(/(?<!\/)\/+$/, ""),
     fetch: config.fetchImpl,
     maxRetries: 0,
     // The chain's abort signal sets the real limit. This one is out of its way,

@@ -40,7 +40,7 @@ function specPatterns() {
       patterns.push(new RegExp(`^${body}/?$`));
     }
     // A route reached by clicking counts when the spec asserts it: toHaveURL(/…/).
-    for (const [, regex] of source.matchAll(/toHaveURL\(\s*\/((?:\\.|\[(?:\\.|[^\]\n])*\]|[^/\n[])+)\/[a-z]*/g)) {
+    for (const [, regex] of source.matchAll(/toHaveURL\(\s*\/((?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+)\/[a-z]*/g)) {
       patterns.push(new RegExp(regex));
     }
   }

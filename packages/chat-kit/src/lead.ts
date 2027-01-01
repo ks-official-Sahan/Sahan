@@ -8,7 +8,8 @@ export interface ChatContact {
   phone?: string;
 }
 
-const EMAIL = /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/i;
+// The lookbehind starts a match only where a run of address characters starts, so a long run is read once.
+const EMAIL = /(?<![a-z0-9._%+-])[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/i;
 // Dates and times, cut out before phone matching.
 const DATE_OR_TIME = /\b\d{4}[-./]\d{1,2}[-./]\d{1,2}\b|\b\d{1,2}[-./]\d{1,2}[-./]\d{2,4}\b|\b\d{1,2}:\d{2}(?::\d{2})?\b/g;
 // A run of digits, optionally led by "+" or "00", allowing spaces, dots,

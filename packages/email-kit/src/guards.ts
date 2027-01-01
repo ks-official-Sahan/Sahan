@@ -53,9 +53,9 @@ export function assertAddress(input: string, label = "address"): string {
 export function assertMailbox(input: string, label = "sender"): string {
   const value = input.trim();
   assertNoHeaderInjection(value, label);
-  const match = /^(?:(.*?)\s*)?<([^<>]+)>$/.exec(value);
+  const match = /^(.*)<([^<>]+)>$/.exec(value);
   if (!match) return assertAddress(value, label);
-  const name = (match[1] ?? "").trim().replace(/^"(.*)"$/, "$1");
+  const name = match[1].trim().replace(/^"(.*)"$/, "$1");
   const address = assertAddress(match[2], label);
   if (name.length === 0) return address;
   if (name.length > 100) throw new EmailGuardError("bad_address", `${label} name is too long`);

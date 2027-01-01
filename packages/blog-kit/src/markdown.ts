@@ -1,7 +1,7 @@
 import { marked, Renderer, type Tokens } from "marked";
 import TurndownService from "turndown";
 
-import { chartFigureHtml, escapeHtml, extractChartSpec, parseChartBlock } from "./chart";
+import { chartFigureHtml, escapeHtml, extractChartSpec, parseChartBlock, stripTags } from "./chart";
 import { slugify } from "./slug";
 
 // Markdown <-> HTML conversion for the blog editor's Visual/Markdown toggle
@@ -39,7 +39,7 @@ function buildRenderer(): Renderer {
   renderer.heading = ({ tokens, depth }: Tokens.Heading) => {
     const level = Math.min(Math.max(depth, 2), 4); // marked's H1 downgrade below only guards a literal "#"; nested depths still clamp here.
     const html = renderer.parser.parseInline(tokens);
-    const text = html.replace(/<[^>]+>/g, "").trim();
+    const text = stripTags(html).trim();
     const base = slugify(text) || "section";
     const count = seenIds.get(base) ?? 0;
     seenIds.set(base, count + 1);

@@ -39,7 +39,7 @@ export function objectPublicUrl(account: BucketAccount, key: string): string {
  * another account can never overwrite an existing file.
  */
 export function newObjectKey(folder: string, extension: string, now = new Date()): string {
-  const safeFolder = folder.replace(/[^A-Za-z0-9/_-]/g, "").replace(/^\/+|\/+$/g, "") || "uploads";
+  const safeFolder = folder.replace(/[^A-Za-z0-9/_-]/g, "").replace(/^\/+|(?<!\/)\/+$/g, "") || "uploads";
   const ext = extension.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10) || "bin";
   const month = String(now.getUTCMonth() + 1).padStart(2, "0");
   return `${safeFolder}/${now.getUTCFullYear()}/${month}/${randomBytes(12).toString("hex")}.${ext}`;
@@ -158,14 +158,20 @@ const tagText = (xml: string, tag: string) => {
   return match ? unescapeXml(match[1]) : null;
 };
 
+const blocksOf = (xml: string, tag: string) =>
+  xml
+    .split(`</${tag}>`)
+    .slice(0, -1)
+    .map((part) => part.slice(part.indexOf(`<${tag}>`) + 1));
+
 /** Parses a ListObjectsV2 response body. Exported for tests. */
 export function parseObjectListing(xml: string): ObjectListing {
-  const objects = [...xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)].map(([, block]) => ({
+  const objects = blocksOf(xml, "Contents").map((block) => ({
     key: tagText(block, "Key") ?? "",
     bytes: Number(tagText(block, "Size") ?? 0),
     lastModified: tagText(block, "LastModified") ?? "",
   }));
-  const prefixes = [...xml.matchAll(/<CommonPrefixes>([\s\S]*?)<\/CommonPrefixes>/g)].map(([, block]) => tagText(block, "Prefix") ?? "");
+  const prefixes = blocksOf(xml, "CommonPrefixes").map((block) => tagText(block, "Prefix") ?? "");
   const truncated = tagText(xml, "IsTruncated") === "true";
   return { objects: objects.filter((object) => object.key), prefixes: prefixes.filter(Boolean), nextToken: truncated ? tagText(xml, "NextContinuationToken") : null };
 }

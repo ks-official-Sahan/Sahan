@@ -17,6 +17,10 @@ Next.js 16 portfolio site plus admin CMS. Postgres (Neon, schema `sahan`) via Pr
 
 ## AI upgrade: ai-core, blog-kit, chat-kit
 
+- Portfolio 4.6.2 (2027-01-01, `fix/code-scanning`): the valid CodeQL alerts. No migration.
+  - Regular expressions that stalled on repeated characters are linear now, in six packages (changeset `linear-patterns`, tests in `redos.regression.test.ts`). Do not replace `stripTags` with `/<[^<>]*>/g`: `<<b>script>` would become `<script>`.
+  - `claude-pr-review.yml` takes the Claude and bun settings from the default branch before the step that holds the OAuth token. Not run on a real pull request yet.
+  - CodeQL may keep the two checkout alerts open: the review has to read the pull request's code. The other open alerts are in tests, local scripts, or false positives.
 - Portfolio 4.6.1 (2026-12-31, `perf/neon-wakes`, on top of `feat/watchdog-qstash`, not merged): fewer Neon wakes. Redis copies last a day within one deployment, and the GitHub feed reads its sealed copy and queues its counts on Neon Free. Why: `DECISIONS.md`, "What uses Neon's compute hours". Not measured in production yet: compare wakes a day in Neon's System operations with about 90 before.
 - Portfolio 4.6.0 (2026-12-31, `feat/standby-database`, not merged): standby database. No migration. Operator guide: `docs/admin.md`, "Standby database".
   - `lib/db/routing.ts` sends each statement to the database in use (Redis key `sahan:db:standby`, read at most every 15 s); `lib/standby/` copies, switches and recovers; triggers named `standby_fence` keep the other database closed.

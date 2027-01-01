@@ -170,7 +170,7 @@ export function parseResendEvent(payload: unknown): DeliveryEvent | null {
  */
 export function verifyBrevoWebhook(input: { token: string; authorization: string | null }): boolean {
   if (!input.token || !input.authorization) return false;
-  const match = /^Bearer\s+(.+)$/i.exec(input.authorization.trim());
+  const match = /^Bearer\s+(\S.*)$/i.exec(input.authorization.trim());
   return match?.[1] !== undefined && sameSecret(match[1], input.token);
 }
 

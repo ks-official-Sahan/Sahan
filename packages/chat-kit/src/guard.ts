@@ -115,6 +115,19 @@ export function filterModelOutput(text: string, options: ReplyFilter = {}): stri
   return filtered || "I apologize, but I cannot provide that response.";
 }
 
+function stripTags(html: string): string {
+  // Not a regex: /<[^>]+>/g is quadratic on a run of "<".
+  let text = "";
+  let from = 0;
+  for (;;) {
+    const open = html.indexOf("<", from);
+    const close = open === -1 ? -1 : html.indexOf(">", open);
+    if (close === -1) return text + html.slice(from);
+    text += html.slice(from, open);
+    from = close + 1;
+  }
+}
+
 /** filterModelOutput without its two stand-in replies: null when the text must not be shown, "" when nothing is left. */
 export function filterReply(text: string, options: ReplyFilter = {}): string | null {
   // Characters nobody sees go first: they can split a secret or a path in two.
@@ -122,7 +135,7 @@ export function filterReply(text: string, options: ReplyFilter = {}): string | n
   const visible = text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\u00AD\u200B\u2060\uFEFF]/g, "");
 
   // Strip HTML tags completely
-  let filtered = visible.replace(/<[^>]*>/g, "");
+  let filtered = stripTags(visible);
 
   // Checked again without the tags, which can also hide a secret ("sk-<b></b>...").
   if (revealsSecret(visible) || revealsSecret(filtered)) {

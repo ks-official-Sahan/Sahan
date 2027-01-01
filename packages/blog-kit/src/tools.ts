@@ -3,6 +3,7 @@ import "server-only";
 import { DATA_END, DATA_START, guidanceSection, looksLikeLeak, wrapUserData, type ModelPrompt } from "@sahan-sac/ai-core/guard";
 import { createAiService, runReport } from "@sahan-sac/ai-core/providers";
 
+import { stripTags } from "./chart";
 import { answeringModel, type AiHelperFailure, type BlogAiDeps } from "./deps";
 import type { WritingTone } from "./outline";
 import type { BlogSiteProfile } from "./prompts";
@@ -94,7 +95,7 @@ export async function improveText(
     return { ok: false, error: "The AI response looked unsafe and was discarded. Try again." };
   }
   // An empty replacement would delete the writer's text.
-  if (!html.replace(/<[^>]*>|&nbsp;|\s/g, "")) return { ok: false, error: "The AI response had no text in it. Try again." };
+  if (!stripTags(html).replace(/&nbsp;|\s/g, "")) return { ok: false, error: "The AI response had no text in it. Try again." };
 
   const model = answeringModel(result.attempts);
   return { ok: true, html, provider: result.provider ?? "unknown", ...(model ? { model } : {}) };

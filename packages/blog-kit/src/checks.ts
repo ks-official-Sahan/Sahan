@@ -170,7 +170,7 @@ export function checkPost(post: CheckablePost, rules: CheckRules): CheckFinding[
   const scanText = (text: string, place: (match: string) => CheckPlace) => {
     scanSecrets(text, place);
     for (const [match] of text.matchAll(URL_TEXT)) {
-      const raw = match.replace(/[.,;:!?)\]}]+$/, "");
+      const raw = match.replace(/(?<![.,;:!?)\]}])[.,;:!?)\]}]+$/, "");
       const url = toUrl(/^https?:/i.test(raw) ? raw : `http://${raw}`);
       const problem = url && urlProblem(url, rules);
       if (problem) add(url.host + url.pathname + url.search, { ...problem, place: place(raw) });

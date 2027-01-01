@@ -3,7 +3,7 @@
 // check that a suggestion can be applied before it offers it.
 
 /** One tag, honouring quoted attribute values that contain ">". */
-const TAG = /<(?:"[^"]*"|'[^']*'|[^'">])*>/g;
+const TAG = /<(?:"[^"]*"|'[^']*'|[^'"<>])*>/g;
 /** Text in these is left alone: a link cannot nest, and headings, code and figures are not prose. */
 const SKIPPED = new Set(["a", "h1", "h2", "h3", "h4", "h5", "h6", "code", "pre", "figure", "details", "svg", "button"]);
 
